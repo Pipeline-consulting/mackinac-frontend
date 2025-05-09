@@ -73,24 +73,37 @@ export default function HomePage() {
             <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
               <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[11px]">
                 <div className="flex justify-between items-start">
-                  <div>
-                    <div className="flex items-center space-x-2 mb-1">
-                      <div className="text-sm text-muted-foreground">{regulation.regulationId}</div>
+                  <div className="w-full">
+                    {/* Title: Rule Set Number + Rule Set Title */}
+                    <div className="flex items-baseline gap-2 mb-1">
+                      <span className="text-sm font-medium text-muted-foreground">{regulation.regulationId}</span>
                       <h3 className="text-lg font-medium">{regulation.title}</h3>
                     </div>
+                    
+                    {/* Department - Bureau */}
                     <div className="text-sm text-muted-foreground mb-2">
                       {regulation.department} - {regulation.division}
                     </div>
-                    <p className="text-sm">{regulation.description}</p>
+                    
+                    {/* Quick Summary */}
+                    <p className="text-sm mb-3">{regulation.description}</p>
+                    
+                    {/* Filing Date and Effective Date */}
+                    <div className="flex justify-between items-center mt-3 text-xs">
+                      <div className="flex items-center gap-4">
+                        <div>
+                          <span className="text-muted-foreground">Filed:</span> {regulation.filed}
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Effective:</span> {regulation.effective}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <StatusBadge status={regulation.status} />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <StatusBadge status={regulation.status} />
-                  </div>
-                </div>
-                
-                <div className="flex justify-between items-center mt-3 text-xs text-muted-foreground">
-                  <div>Filed: {regulation.filed}</div>
-                  <div>Effective: {regulation.effective}</div>
                 </div>
               </div>
             </Link>
