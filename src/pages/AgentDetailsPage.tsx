@@ -230,13 +230,15 @@ export default function AgentDetailsPage() {
                         <CommandItem
                           key={rule.id}
                           onSelect={() => selectRule(rule)}
-                          className="flex flex-col items-start py-3"
+                          className="py-3"
                         >
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-xs text-muted-foreground">{rule.regulationId}</span>
+                          <div className="flex flex-col space-y-1 w-full">
+                            <div className="flex items-center">
+                              <span className="text-xs text-muted-foreground">{rule.regulationId}</span>
+                            </div>
                             <span className="font-medium">{rule.title}</span>
+                            <span className="text-xs text-muted-foreground">{rule.department}</span>
                           </div>
-                          <span className="text-xs text-muted-foreground mt-1">{rule.department}</span>
                         </CommandItem>
                       ))}
                     </CommandGroup>
