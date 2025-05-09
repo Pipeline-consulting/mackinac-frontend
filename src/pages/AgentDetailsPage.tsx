@@ -1,3 +1,4 @@
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents, mockRegulations } from "../data/mockData";
@@ -209,10 +210,12 @@ export default function AgentDetailsPage() {
                   aria-expanded={isRuleDropdownOpen}
                   className="w-full justify-between"
                 >
-                  {selectedRule ? 
-                    mockRegulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
-                    "Select a Rule..."
-                  }
+                  <span className="truncate">
+                    {selectedRule ? 
+                      mockRegulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
+                      "Select a Rule..."
+                    }
+                  </span>
                   <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
@@ -236,7 +239,7 @@ export default function AgentDetailsPage() {
                             <div className="flex items-center">
                               <span className="text-xs text-muted-foreground">{rule.regulationId}</span>
                             </div>
-                            <span className="font-medium">{rule.title}</span>
+                            <span className="font-medium truncate">{rule.title}</span>
                             <span className="text-xs text-muted-foreground">{rule.department}</span>
                           </div>
                         </CommandItem>
