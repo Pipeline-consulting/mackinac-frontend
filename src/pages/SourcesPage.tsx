@@ -9,6 +9,8 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
+import { toast } from "../hooks/use-toast";
+import { Source } from "../types";
 
 export default function SourcesPage() {
   const [search, setSearch] = useState("");
@@ -18,8 +20,11 @@ export default function SourcesPage() {
   const [analysisComplete, setAnalysisComplete] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [detectedFields, setDetectedFields] = useState<{name: string, type: string}[]>([]);
+  const [sources, setSources] = useState<Source[]>(mockSources);
+  const [updateFrequency, setUpdateFrequency] = useState("1hour");
+  const [dialogOpen, setDialogOpen] = useState(false);
 
-  const filteredSources = mockSources.filter(source => source.title.toLowerCase().includes(search.toLowerCase()));
+  const filteredSources = sources.filter(source => source.title.toLowerCase().includes(search.toLowerCase()));
   
   const handleAnalyze = () => {
     if (!sourceUrl) return;
@@ -77,6 +82,35 @@ export default function SourcesPage() {
     setAnalysisComplete(false);
     setAnalysisProgress(0);
     setDetectedFields([]);
+    setUpdateFrequency("1hour");
+  };
+
+  const handleCreateSource = () => {
+    if (!sourceTitle || !sourceUrl || !analysisComplete) return;
+    
+    // Create a new source with the entered information
+    const newSource: Source = {
+      id: `src-${Date.now()}`,
+      title: sourceTitle,
+      description: `Data source for ${sourceTitle}`,
+      url: sourceUrl,
+      status: "Active",
+      lastSync: "Just now",
+      updateFrequency: updateFrequency
+    };
+    
+    // Add the new source to the sources list
+    setSources(prev => [newSource, ...prev]);
+    
+    // Show a success toast
+    toast({
+      title: "Source created",
+      description: `${sourceTitle} has been added to your sources.`
+    });
+    
+    // Close the dialog and reset form
+    setDialogOpen(false);
+    resetAnalysis();
   };
 
   return <div className="p-6">
@@ -88,9 +122,9 @@ export default function SourcesPage() {
             <Input placeholder="Search sources..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
-          <Dialog onOpenChange={() => resetAnalysis()}>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button onClick={() => resetAnalysis()}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Source
               </Button>
@@ -154,7 +188,7 @@ export default function SourcesPage() {
                   <>
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Update Frequency</label>
-                      <Select>
+                      <Select value={updateFrequency} onValueChange={setUpdateFrequency}>
                         <SelectTrigger>
                           <SelectValue placeholder="Every 15 minutes" />
                         </SelectTrigger>
@@ -204,8 +238,13 @@ export default function SourcesPage() {
                 )}
               </div>
               <div className="flex justify-end gap-3">
-                <Button variant="outline">Cancel</Button>
-                <Button disabled={!analysisComplete}>Create Source</Button>
+                <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button 
+                  disabled={!analysisComplete || !sourceTitle} 
+                  onClick={handleCreateSource}
+                >
+                  Create Source
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
