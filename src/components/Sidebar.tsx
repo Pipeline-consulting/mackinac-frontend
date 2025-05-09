@@ -10,6 +10,7 @@ import {
   History,
   User, 
 } from "lucide-react";
+import { CommandBar } from "./CommandBar";
 
 export function Sidebar() {
   const location = useLocation();
@@ -26,14 +27,7 @@ export function Sidebar() {
       </div>
       
       <div className="p-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input 
-            className="w-full pl-9 pr-3 py-2 bg-sidebar-foreground/10 rounded-md text-sm"
-            placeholder="Search"
-            type="search"
-          />
-        </div>
+        <CommandBar />
       </div>
 
       <nav className="p-2">
