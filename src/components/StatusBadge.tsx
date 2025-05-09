@@ -7,22 +7,20 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-  let badgeClass = "";
-  
-  switch (status) {
-    case "Active":
-      badgeClass = "status-badge-active";
-      break;
-    case "Pending":
-      badgeClass = "status-badge-pending";
-      break;
-    case "Under Review":
-      badgeClass = "status-badge-review";
-      break;
-    case "Inactive":
-      badgeClass = "status-badge-inactive";
-      break;
-  }
+  const badgeClass = (() => {
+    switch (status) {
+      case "Active":
+        return "bg-green-100 text-green-800 border-green-200 status-badge-active";
+      case "Pending":
+        return "bg-yellow-100 text-yellow-800 border-yellow-200 status-badge-pending";
+      case "Under Review":
+        return "bg-blue-100 text-blue-800 border-blue-200 status-badge-review";
+      case "Inactive":
+        return "bg-gray-100 text-gray-800 border-gray-200 status-badge-inactive";
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200";
+    }
+  })();
   
   return (
     <span className={cn(
