@@ -1,4 +1,3 @@
-
 import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
@@ -136,7 +135,6 @@ export default function RegulationDetailsPage() {
       </div>
       
       <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
-        {/* Left panel - Chat (previously on the right) */}
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="p-4 border-b">
             <h2 className="font-medium">Chat with Rule Assistant</h2>
@@ -209,8 +207,33 @@ export default function RegulationDetailsPage() {
                           {currentRegulation.department} - {currentRegulation.division}
                         </div>
                         
-                        {/* Quick Summary (matching feed layout) */}
-                        <p className="text-sm mb-3">{currentRegulation.description}</p>
+                        {/* Main summary content from the provided text */}
+                        <div className="text-sm space-y-4 mt-4">
+                          <p>The Michigan Bureau of Construction Codes updated the elevator rules, which became effective on June 27, 2023 (Rule Set #2019-138 LR). These rules establish minimum safety requirements for elevator inspection, construction, installation, alteration, maintenance, repair, and operation across Michigan.</p>
+                          
+                          <div>
+                            <h4 className="font-medium mb-2">Updated Code Adoption:</h4>
+                            <p>The 2023 rules update incorporates several new standards, including:</p>
+                            <ul className="list-disc pl-6 space-y-1 mt-2">
+                              <li>ASME A17.1 2016 Safety Code for Elevators and Escalators</li>
+                              <li>ASME A17.2 2017 Guide for Inspection of Elevators, Escalators, and Moving Walks</li>
+                              <li>ASME 17.3-2017 Safety Code for Existing Elevators and Escalators</li>
+                              <li>ASME A17.6-2017 Standard for Elevator Suspension, Compensation and Governor Systems</li>
+                              <li>ASME A18.1-2017 Safety Code for Platform Lifts and Stairway Chairlifts</li>
+                              <li>ASME A90.1-2009 Safety Standard for Belt Manlifts</li>
+                              <li>ANSI A10.4-2016 Safety Requirements for Personnel Hoists</li>
+                            </ul>
+                          </div>
+                          
+                          <div>
+                            <h4 className="font-medium mb-2">Ownership Responsibilities:</h4>
+                            <ul className="list-disc pl-6 space-y-1">
+                              <li>Building owners and property managers must adhere to specific requirements for elevator safety</li>
+                              <li>The current certificate holder is responsible for registering elevators and updating information regardless of ownership changes</li>
+                              <li>Certificate holders must report accidents involving personal injury or elevator damage within 48 hours</li>
+                            </ul>
+                          </div>
+                        </div>
                         
                         <div className="mt-6 text-sm text-muted-foreground">
                           Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
@@ -243,13 +266,12 @@ export default function RegulationDetailsPage() {
                       </div>
                     </div>
                     
-                    {/* Additional content from mockRegulationDetail */}
+                    {/* Additional content */}
                     <div>
-                      <h3 className="text-md font-medium mb-2">Key Features:</h3>
+                      <h3 className="text-md font-medium mb-2">Permit Requirements:</h3>
                       <ul className="list-disc pl-6 space-y-1">
-                        {mockRegulationDetail.keyFeatures.map((feature, index) => (
-                          <li key={index}>{feature}</li>
-                        ))}
+                        <li>Licensed elevator contractors must obtain permits before installation or alteration of any elevating device</li>
+                        <li>Detailed plans and specifications must be submitted in triplicate and approved before permits are issued</li>
                       </ul>
                     </div>
                     
@@ -290,35 +312,78 @@ export default function RegulationDetailsPage() {
               </TabsContent>
               
               <TabsContent value="commentary" className="divide-y h-full m-0 overflow-auto">
-                {mockRegulationDetail.commentary.map((comment, index) => (
-                  <div key={index} className="p-6">
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h3 className="font-medium">{comment.expert}</h3>
-                        <div className="flex items-center space-x-3 text-sm">
-                          <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">{comment.type}</span>
-                          <span className="text-muted-foreground">{comment.date}</span>
-                        </div>
-                      </div>
-                      <div className="flex space-x-2">
-                        <Button variant="ghost" size="sm">
-                          <ThumbsUp className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <ThumbsDown className="h-4 w-4" />
-                        </Button>
+                {/* New AI Commentary based on the provided content */}
+                <div className="p-6">
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <h3 className="font-medium">Elevator Safety Expert</h3>
+                      <div className="flex items-center space-x-3 text-sm">
+                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Industry Impact</span>
+                        <span className="text-muted-foreground">May 4, 2025</span>
                       </div>
                     </div>
-                    <p>{comment.content}</p>
+                    <div className="flex space-x-2">
+                      <Button variant="ghost" size="sm">
+                        <ThumbsUp className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <ThumbsDown className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                ))}
+                  <p className="mb-4">The updated elevator rules represent a significant modernization of Michigan's safety standards. By adopting the latest ASME and ANSI codes, Michigan has aligned with best practices in the industry. Building owners should pay particular attention to the new accident reporting requirements and certificate holder responsibilities.</p>
+                  <p>For citizens, these rules ensure greater safety in public and private buildings with elevating devices. The comprehensive adoption of multiple technical standards demonstrates Michigan's commitment to a holistic approach to elevator safety.</p>
+                </div>
+                
+                <div className="p-6">
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <h3 className="font-medium">Regulatory Compliance Analyst</h3>
+                      <div className="flex items-center space-x-3 text-sm">
+                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Compliance</span>
+                        <span className="text-muted-foreground">May 2, 2025</span>
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button variant="ghost" size="sm">
+                        <ThumbsUp className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <ThumbsDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="mb-4">These regulations place significant new responsibilities on building owners and property managers. The requirement to report accidents within 48 hours is particularly notable, as it's a shorter timeframe than previous requirements.</p>
+                  <p>Product acknowledgment processes for manufacturers have also been streamlined, which should help reduce regulatory burden while maintaining safety standards. Organizations should review the exemptions and amendments to understand which aspects of the ASME and ANSI codes have been modified for Michigan-specific applications.</p>
+                </div>
+                
+                <div className="p-6">
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <h3 className="font-medium">Building Safety Consultant</h3>
+                      <div className="flex items-center space-x-3 text-sm">
+                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Implementation</span>
+                        <span className="text-muted-foreground">April 30, 2025</span>
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button variant="ghost" size="sm">
+                        <ThumbsUp className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <ThumbsDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="mb-4">The permit requirements highlight Michigan's focus on professional oversight of elevator installations and alterations. Licensed elevator contractors play a crucial role in ensuring safety standards are met from the beginning of any project.</p>
+                  <p>Building owners should note that these rules align with three major regulatory frameworks: ASME standards, International Building Code (IBC), and Americans with Disabilities Act (ADA) requirements. This alignment simplifies compliance efforts by harmonizing various code requirements into a single regulatory approach.</p>
+                </div>
               </TabsContent>
             </div>
           </Tabs>
         </div>
       </div>
       
-      {/* Feedback Dialog */}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent>
           <DialogHeader>
