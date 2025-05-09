@@ -1,42 +1,22 @@
-
 import { useState } from "react";
 import { mockSources } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { 
-  Search,
-  Plus,
-  Database,
-  BookOpen,
-  BarChart,
-  Link2,
-  Clock
-} from "lucide-react";
+import { Search, Plus, Database, BookOpen, BarChart, Link2, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-
 export default function SourcesPage() {
   const [search, setSearch] = useState("");
-
-  const filteredSources = mockSources.filter(source => 
-    source.title.toLowerCase().includes(search.toLowerCase())
-  );
-  
-  return (
-    <div className="p-6">
+  const filteredSources = mockSources.filter(source => source.title.toLowerCase().includes(search.toLowerCase()));
+  return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Sources</h1>
         <div className="flex space-x-3">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search sources..." 
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Input placeholder="Search sources..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
           <Dialog>
@@ -120,9 +100,8 @@ export default function SourcesPage() {
       </div>
       
       <div className="space-y-4">
-        {filteredSources.map(source => (
-          <Link to={`/sources/${source.id}`} key={source.id}>
-            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card">
+        {filteredSources.map(source => <Link to={`/sources/${source.id}`} key={source.id}>
+            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card my-[14px]">
               <div className="flex items-start">
                 <div className="p-2 rounded bg-primary/10 text-primary mr-4">
                   {getSourceIcon(source.title)}
@@ -142,13 +121,10 @@ export default function SourcesPage() {
                 </div>
               </div>
             </div>
-          </Link>
-        ))}
+          </Link>)}
       </div>
-    </div>
-  );
+    </div>;
 }
-
 function getSourceIcon(title: string) {
   if (title.includes("Database") || title.includes("Registry")) {
     return <Database className="h-5 w-5" />;
