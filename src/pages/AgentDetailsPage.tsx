@@ -202,14 +202,17 @@ export default function AgentDetailsPage() {
             {messages.map((msg) => (
               <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
-                  <Avatar className="h-8 w-8">
-                    {msg.sender === 'agent' ? (
+                  {msg.sender === 'agent' ? (
+                    <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
                       <Bot className="h-5 w-5 text-primary" />
-                    ) : null}
-                    <AvatarFallback className="flex items-center justify-center">
-                      {msg.sender === 'agent' ? '' : 'U'}
-                    </AvatarFallback>
-                  </Avatar>
+                    </div>
+                  ) : (
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="flex items-center justify-center">
+                        U
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                   
                   <div className={`rounded-lg p-3 ${
                     msg.sender === 'agent' 
