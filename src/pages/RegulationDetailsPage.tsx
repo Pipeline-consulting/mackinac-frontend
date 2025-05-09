@@ -228,69 +228,20 @@ export default function RegulationDetailsPage() {
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
                 {currentRegulation && (
                   <>
-                    <div className="flex justify-between items-start">
-                      <div className="w-full">
-                        {/* Title: Rule Set Number + Rule Set Title (matching feed layout) */}
-                        <div className="flex items-baseline gap-2 mb-1">
+                    {/* Modified section: Title and buttons on the same line */}
+                    <div className="flex justify-between items-center mb-4">
+                      <div className="flex flex-col">
+                        <div className="flex items-baseline gap-2">
                           <span className="text-sm font-medium text-muted-foreground">{currentRegulation.regulationId}</span>
                           <h3 className="text-lg font-medium">{currentRegulation.title}</h3>
                         </div>
                         
-                        {/* Department - Bureau (matching feed layout) */}
-                        <div className="text-sm text-muted-foreground mb-2">
+                        <div className="text-sm text-muted-foreground">
                           {currentRegulation.department} - {currentRegulation.division}
-                        </div>
-                        
-                        {/* Main summary content from the provided text */}
-                        <div className="text-sm space-y-4 mt-4">
-                          <p>The Michigan Bureau of Construction Codes updated the elevator rules, which became effective on June 27, 2023 (Rule Set #2019-138 LR). These rules establish minimum safety requirements for elevator inspection, construction, installation, alteration, maintenance, repair, and operation across Michigan.</p>
-                          
-                          <div>
-                            <h4 className="font-medium mb-2">Updated Code Adoption:</h4>
-                            <p>The 2023 rules update incorporates several new standards, including:</p>
-                            <ul className="list-disc pl-6 space-y-1 mt-2">
-                              <li>ASME A17.1 2016 Safety Code for Elevators and Escalators</li>
-                              <li>ASME A17.2 2017 Guide for Inspection of Elevators, Escalators, and Moving Walks</li>
-                              <li>ASME 17.3-2017 Safety Code for Existing Elevators and Escalators</li>
-                              <li>ASME A17.6-2017 Standard for Elevator Suspension, Compensation and Governor Systems</li>
-                              <li>ASME A18.1-2017 Safety Code for Platform Lifts and Stairway Chairlifts</li>
-                              <li>ASME A90.1-2009 Safety Standard for Belt Manlifts</li>
-                              <li>ANSI A10.4-2016 Safety Requirements for Personnel Hoists</li>
-                            </ul>
-                          </div>
-                          
-                          <div>
-                            <h4 className="font-medium mb-2">Ownership Responsibilities:</h4>
-                            <ul className="list-disc pl-6 space-y-1">
-                              <li>Building owners and property managers must adhere to specific requirements for elevator safety</li>
-                              <li>The current certificate holder is responsible for registering elevators and updating information regardless of ownership changes</li>
-                              <li>Certificate holders must report accidents involving personal injury or elevator damage within 48 hours</li>
-                            </ul>
-                          </div>
-                        </div>
-                        
-                        <div className="mt-6 text-sm text-muted-foreground">
-                          Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
-                        </div>
-                        
-                        {/* Filing Date and Effective Date (matching feed layout) */}
-                        <div className="flex justify-between items-center mt-3 text-xs">
-                          <div className="flex items-center gap-4">
-                            <div>
-                              <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
-                            </div>
-                            <div>
-                              <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
-                            </div>
-                          </div>
-                          
-                          <div>
-                            <StatusBadge status={currentRegulation.status} />
-                          </div>
                         </div>
                       </div>
                       
-                      <div className="flex space-x-2">
+                      <div className="flex space-x-2 ml-4">
                         <Button variant="ghost" onClick={handleLike} className={liked ? "text-green-600" : ""}>
                           <ThumbsUp className={`h-4 w-4 ${liked ? "fill-green-600" : ""}`} />
                         </Button>
@@ -300,31 +251,79 @@ export default function RegulationDetailsPage() {
                       </div>
                     </div>
                     
-                    {/* Additional content */}
-                    <div>
-                      <h3 className="text-md font-medium mb-2">Permit Requirements:</h3>
-                      <ul className="list-disc pl-6 space-y-1">
-                        <li>Licensed elevator contractors must obtain permits before installation or alteration of any elevating device</li>
-                        <li>Detailed plans and specifications must be submitted in triplicate and approved before permits are issued</li>
-                      </ul>
+                    {/* Content in its own full-width div */}
+                    <div className="w-full space-y-4">
+                      <div className="text-sm space-y-4">
+                        <p>The Michigan Bureau of Construction Codes updated the elevator rules, which became effective on June 27, 2023 (Rule Set #2019-138 LR). These rules establish minimum safety requirements for elevator inspection, construction, installation, alteration, maintenance, repair, and operation across Michigan.</p>
+                        
+                        <div>
+                          <h4 className="font-medium mb-2">Updated Code Adoption:</h4>
+                          <p>The 2023 rules update incorporates several new standards, including:</p>
+                          <ul className="list-disc pl-6 space-y-1 mt-2">
+                            <li>ASME A17.1 2016 Safety Code for Elevators and Escalators</li>
+                            <li>ASME A17.2 2017 Guide for Inspection of Elevators, Escalators, and Moving Walks</li>
+                            <li>ASME 17.3-2017 Safety Code for Existing Elevators and Escalators</li>
+                            <li>ASME A17.6-2017 Standard for Elevator Suspension, Compensation and Governor Systems</li>
+                            <li>ASME A18.1-2017 Safety Code for Platform Lifts and Stairway Chairlifts</li>
+                            <li>ASME A90.1-2009 Safety Standard for Belt Manlifts</li>
+                            <li>ANSI A10.4-2016 Safety Requirements for Personnel Hoists</li>
+                          </ul>
+                        </div>
+                        
+                        <div>
+                          <h4 className="font-medium mb-2">Ownership Responsibilities:</h4>
+                          <ul className="list-disc pl-6 space-y-1">
+                            <li>Building owners and property managers must adhere to specific requirements for elevator safety</li>
+                            <li>The current certificate holder is responsible for registering elevators and updating information regardless of ownership changes</li>
+                            <li>Certificate holders must report accidents involving personal injury or elevator damage within 48 hours</li>
+                          </ul>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-md font-medium mb-2">Permit Requirements:</h3>
+                        <ul className="list-disc pl-6 space-y-1">
+                          <li>Licensed elevator contractors must obtain permits before installation or alteration of any elevating device</li>
+                          <li>Detailed plans and specifications must be submitted in triplicate and approved before permits are issued</li>
+                        </ul>
+                      </div>
+                      
+                      <div className="mt-6 text-sm text-muted-foreground">
+                        Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
+                      </div>
+                      
+                      <div className="flex justify-between items-center mt-3 text-xs">
+                        <div className="flex items-center gap-4">
+                          <div>
+                            <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <StatusBadge status={currentRegulation.status} />
+                        </div>
+                      </div>
+                      
+                      <Button variant="outline" className="mt-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4 mr-2"
+                        >
+                          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                          <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                        View Full Rulemaking Request (RFR)
+                      </Button>
                     </div>
-                    
-                    <Button variant="outline" className="mt-4">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-4 w-4 mr-2"
-                      >
-                        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                        <polyline points="14 2 14 8 20 8" />
-                      </svg>
-                      View Full Rulemaking Request (RFR)
-                    </Button>
                   </>
                 )}
               </TabsContent>
