@@ -5,7 +5,6 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
 import { useState } from "react";
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../components/ui/resizable";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,9 +71,9 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      <ResizablePanelGroup direction="horizontal" className="min-h-[600px] border rounded-lg bg-card overflow-hidden">
+      <div className="flex flex-col md:flex-row gap-6 min-h-[600px]">
         {/* Left panel - Rule content */}
-        <ResizablePanel defaultSize={50} minSize={30}>
+        <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden">
           <Tabs defaultValue="summary" className="h-full flex flex-col">
             <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
               <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
@@ -174,54 +173,49 @@ export default function RegulationDetailsPage() {
               </TabsContent>
             </div>
           </Tabs>
-        </ResizablePanel>
-        
-        {/* Resizer handle */}
-        <ResizableHandle withHandle />
+        </div>
         
         {/* Right panel - Chat */}
-        <ResizablePanel defaultSize={50} minSize={30}>
-          <div className="flex flex-col h-full">
-            <div className="p-4 border-b">
-              <h2 className="font-medium">Chat with Rule Assistant</h2>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((msg) => (
-                <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-lg p-3 ${
-                    msg.sender === 'agent' 
-                      ? 'bg-secondary text-secondary-foreground' 
-                      : 'bg-primary text-primary-foreground'
-                  }`}>
-                    {msg.content}
-                  </div>
+        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col min-h-[600px]">
+          <div className="p-4 border-b">
+            <h2 className="font-medium">Chat with Rule Assistant</h2>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map((msg) => (
+              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[85%] rounded-lg p-3 ${
+                  msg.sender === 'agent' 
+                    ? 'bg-secondary text-secondary-foreground' 
+                    : 'bg-primary text-primary-foreground'
+                }`}>
+                  {msg.content}
                 </div>
-              ))}
-            </div>
-            
-            <div className="border-t p-4">
-              <div className="flex gap-2">
-                <input 
-                  type="text" 
-                  placeholder="Type your question..." 
-                  className="flex-1 border rounded-md px-3 py-2 text-sm"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      sendMessage();
-                    }
-                  }}
-                />
-                <Button size="sm" onClick={sendMessage}>
-                  <Send className="h-4 w-4" />
-                </Button>
               </div>
+            ))}
+          </div>
+          
+          <div className="border-t p-4">
+            <div className="flex gap-2">
+              <input 
+                type="text" 
+                placeholder="Type your question..." 
+                className="flex-1 border rounded-md px-3 py-2 text-sm"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    sendMessage();
+                  }
+                }}
+              />
+              <Button size="sm" onClick={sendMessage}>
+                <Send className="h-4 w-4" />
+              </Button>
             </div>
           </div>
-        </ResizablePanel>
-      </ResizablePanelGroup>
+        </div>
+      </div>
     </div>
   );
 }
