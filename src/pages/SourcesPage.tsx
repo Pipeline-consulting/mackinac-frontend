@@ -4,13 +4,81 @@ import { mockSources } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, Plus, Database, BookOpen, BarChart, Link2, Clock } from "lucide-react";
+import { Search, Plus, Database, BookOpen, BarChart, Link2, Clock, Loader } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Progress } from "../components/ui/progress";
+
 export default function SourcesPage() {
   const [search, setSearch] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisComplete, setAnalysisComplete] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [detectedFields, setDetectedFields] = useState<{name: string, type: string}[]>([]);
+
   const filteredSources = mockSources.filter(source => source.title.toLowerCase().includes(search.toLowerCase()));
+  
+  const handleAnalyze = () => {
+    if (!sourceUrl) return;
+    
+    setAnalyzing(true);
+    setAnalysisProgress(0);
+    setDetectedFields([]);
+    
+    // Simulate analysis progress
+    const interval = setInterval(() => {
+      setAnalysisProgress(prev => {
+        const newProgress = prev + Math.random() * 15;
+        
+        if (newProgress >= 100) {
+          clearInterval(interval);
+          setTimeout(() => {
+            setAnalyzing(false);
+            setAnalysisComplete(true);
+            
+            // Simulate detected fields based on URL
+            if (sourceUrl.includes("lara.state.mi.us")) {
+              setDetectedFields([
+                { name: "Title", type: "String" },
+                { name: "DocumentID", type: "String" },
+                { name: "Date", type: "DateTime" },
+                { name: "Status", type: "Enum" },
+                { name: "Content", type: "Text" },
+                { name: "Agency", type: "String" },
+                { name: "RuleNumber", type: "String" },
+                { name: "FilingDate", type: "Date" }
+              ]);
+            } else {
+              setDetectedFields([
+                { name: "Title", type: "String" },
+                { name: "Date", type: "DateTime" },
+                { name: "Status", type: "Enum" },
+                { name: "Content", type: "Text" }
+              ]);
+            }
+          }, 500);
+          return 100;
+        }
+        
+        return newProgress;
+      });
+    }, 200);
+    
+    return () => clearInterval(interval);
+  };
+  
+  const resetAnalysis = () => {
+    setSourceUrl("");
+    setSourceTitle("");
+    setAnalyzing(false);
+    setAnalysisComplete(false);
+    setAnalysisProgress(0);
+    setDetectedFields([]);
+  };
+
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Sources</h1>
@@ -20,7 +88,7 @@ export default function SourcesPage() {
             <Input placeholder="Search sources..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
-          <Dialog>
+          <Dialog onOpenChange={() => resetAnalysis()}>
             <DialogTrigger asChild>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
@@ -30,70 +98,114 @@ export default function SourcesPage() {
             <DialogContent className="sm:max-w-[600px]">
               <DialogHeader>
                 <DialogTitle>New Data Source Setup</DialogTitle>
+                <DialogDescription>
+                  Enter the source details to begin analysis and configuration.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-5 py-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Source Title</label>
-                  <Input placeholder="Enter source title" />
+                  <Input 
+                    placeholder="Enter source title" 
+                    value={sourceTitle}
+                    onChange={e => setSourceTitle(e.target.value)}
+                  />
                 </div>
                 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Source URL</label>
-                  <Input placeholder="https://" />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Update Frequency</label>
-                  <Select>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Every 15 minutes" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="15min">Every 15 minutes</SelectItem>
-                      <SelectItem value="30min">Every 30 minutes</SelectItem>
-                      <SelectItem value="1hour">Every hour</SelectItem>
-                      <SelectItem value="3hours">Every 3 hours</SelectItem>
-                      <SelectItem value="6hours">Every 6 hours</SelectItem>
-                      <SelectItem value="12hours">Every 12 hours</SelectItem>
-                      <SelectItem value="daily">Daily</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <label className="text-sm font-medium">Data Structure Analysis</label>
-                    <Button variant="ghost" size="sm" className="h-8 px-2 text-xs">
-                      <span className="mr-1">↻</span> Reanalyze
-                    </Button>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="https://" 
+                      value={sourceUrl}
+                      onChange={e => setSourceUrl(e.target.value)}
+                      disabled={analyzing || analysisComplete}
+                    />
+                    {!analysisComplete && (
+                      <Button 
+                        onClick={handleAnalyze} 
+                        disabled={!sourceUrl || analyzing}
+                        className="whitespace-nowrap"
+                      >
+                        {analyzing ? (
+                          <>
+                            <Loader className="h-4 w-4 mr-2 animate-spin" />
+                            Analyzing...
+                          </>
+                        ) : (
+                          "Analyze"
+                        )}
+                      </Button>
+                    )}
                   </div>
-                  
-                  <div className="border rounded-md">
-                    <div className="p-3 border-b font-medium text-sm">Detected Fields</div>
-                    <div className="divide-y">
-                      <div className="flex justify-between items-center p-3">
-                        <span>Title</span>
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">String</span>
+                </div>
+                
+                {analyzing && (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Analyzing website structure...</span>
+                      <span>{Math.round(analysisProgress)}%</span>
+                    </div>
+                    <Progress value={analysisProgress} className="h-2" />
+                  </div>
+                )}
+                
+                {analysisComplete && (
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Update Frequency</label>
+                      <Select>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Every 15 minutes" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="15min">Every 15 minutes</SelectItem>
+                          <SelectItem value="30min">Every 30 minutes</SelectItem>
+                          <SelectItem value="1hour">Every hour</SelectItem>
+                          <SelectItem value="3hours">Every 3 hours</SelectItem>
+                          <SelectItem value="6hours">Every 6 hours</SelectItem>
+                          <SelectItem value="12hours">Every 12 hours</SelectItem>
+                          <SelectItem value="daily">Daily</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <label className="text-sm font-medium">Data Structure Analysis</label>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-8 px-2 text-xs"
+                          onClick={() => {
+                            setAnalyzing(true);
+                            setAnalysisComplete(false);
+                            setAnalysisProgress(0);
+                            setTimeout(() => handleAnalyze(), 100);
+                          }}
+                        >
+                          <span className="mr-1">↻</span> Reanalyze
+                        </Button>
                       </div>
-                      <div className="flex justify-between items-center p-3">
-                        <span>Date</span>
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">DateTime</span>
-                      </div>
-                      <div className="flex justify-between items-center p-3">
-                        <span>Status</span>
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">Enum</span>
-                      </div>
-                      <div className="flex justify-between items-center p-3">
-                        <span>Content</span>
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">Text</span>
+                      
+                      <div className="border rounded-md">
+                        <div className="p-3 border-b font-medium text-sm">Detected Fields</div>
+                        <div className="divide-y max-h-64 overflow-y-auto">
+                          {detectedFields.map((field, index) => (
+                            <div key={index} className="flex justify-between items-center p-3">
+                              <span>{field.name}</span>
+                              <span className="text-xs bg-gray-100 px-2 py-1 rounded">{field.type}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
               <div className="flex justify-end gap-3">
                 <Button variant="outline">Cancel</Button>
-                <Button>Create Source</Button>
+                <Button disabled={!analysisComplete}>Create Source</Button>
               </div>
             </DialogContent>
           </Dialog>
