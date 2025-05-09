@@ -55,7 +55,7 @@ export default function HomePage() {
         <div className="flex justify-between items-center mb-3">
           <h2 className="text-lg font-medium">Recent Rules and Statements</h2>
           <div className="text-sm text-muted-foreground">
-            From Michigan Administrative Rules System
+            Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
           </div>
         </div>
         
