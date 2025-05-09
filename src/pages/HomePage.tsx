@@ -1,20 +1,62 @@
+
 import { useState } from "react";
 import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight, Bookmark, BookmarkCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [activeTab, setActiveTab] = useState("all");
+  const [savedRegulations, setSavedRegulations] = useState<string[]>([]);
+  
   const itemsPerPage = 5;
-  const filteredRegulations = mockRegulations.filter(reg => reg.title.toLowerCase().includes(search.toLowerCase()) || reg.description.toLowerCase().includes(search.toLowerCase()));
-  const paginatedRegulations = filteredRegulations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  
+  // Filter regulations based on search and active tab
+  const filteredRegulations = mockRegulations.filter(reg => {
+    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || 
+                          reg.description.toLowerCase().includes(search.toLowerCase());
+    
+    if (activeTab === "all") {
+      return matchesSearch;
+    } else {
+      return matchesSearch && savedRegulations.includes(reg.id);
+    }
+  });
+  
+  const paginatedRegulations = filteredRegulations.slice(
+    (currentPage - 1) * itemsPerPage, 
+    currentPage * itemsPerPage
+  );
+  
   const totalPages = Math.ceil(filteredRegulations.length / itemsPerPage);
+  
+  const toggleSaved = (id: string, event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    setSavedRegulations(prev => 
+      prev.includes(id) 
+        ? prev.filter(regId => regId !== id) 
+        : [...prev, id]
+    );
+  };
+
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Feed</h1>
+        <div className="flex items-center gap-4">
+          <h1 className="text-2xl font-bold">Feed</h1>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[200px]">
+            <TabsList>
+              <TabsTrigger value="all">All</TabsTrigger>
+              <TabsTrigger value="saved">Saved</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
         <div className="flex space-x-3">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -37,7 +79,8 @@ export default function HomePage() {
         </div>
         
         <div className="space-y-6">
-          {paginatedRegulations.map(regulation => <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
+          {paginatedRegulations.map(regulation => (
+            <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
               <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[11px]">
                 <div className="flex justify-between items-start">
                   <div>
@@ -50,7 +93,20 @@ export default function HomePage() {
                     </div>
                     <p className="text-sm">{regulation.description}</p>
                   </div>
-                  <StatusBadge status={regulation.status} />
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      onClick={(e) => toggleSaved(regulation.id, e)}
+                      className="h-8 w-8"
+                    >
+                      {savedRegulations.includes(regulation.id) ? 
+                        <BookmarkCheck className="h-5 w-5 text-primary" /> : 
+                        <Bookmark className="h-5 w-5" />
+                      }
+                    </Button>
+                    <StatusBadge status={regulation.status} />
+                  </div>
                 </div>
                 
                 <div className="flex justify-between items-center mt-3 text-xs text-muted-foreground">
@@ -58,12 +114,13 @@ export default function HomePage() {
                   <div>Effective: {regulation.effective}</div>
                 </div>
               </div>
-            </Link>)}
+            </Link>
+          ))}
         </div>
         
         <div className="flex justify-between items-center mt-6">
           <div className="text-sm text-muted-foreground">
-            Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredRegulations.length)} of {filteredRegulations.length} rules
+            Showing {filteredRegulations.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRegulations.length)} of {filteredRegulations.length} rules
           </div>
           
           <div className="flex space-x-2">
