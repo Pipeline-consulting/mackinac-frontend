@@ -1,10 +1,11 @@
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Check, Pencil, Send, X } from "lucide-react";
+import { Check, Pencil, Send, X, Bot } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
@@ -147,7 +148,7 @@ export default function AgentDetailsPage() {
                   Cancel
                 </Button>
                 <Button size="sm" onClick={handleSavePrompt}>
-                  <Save className="h-3 w-3 mr-1" />
+                  <Check className="h-3 w-3 mr-1" />
                   Save
                 </Button>
               </div>
@@ -189,7 +190,7 @@ export default function AgentDetailsPage() {
                 <div className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
                   <Avatar className="h-8 w-8">
                     {msg.sender === 'agent' ? (
-                      <AvatarImage src="/lovable-uploads/67e2eaad-aeb7-49a1-b447-754cab136a19.png" />
+                      <Bot className="h-5 w-5 text-primary" />
                     ) : null}
                     <AvatarFallback>
                       {msg.sender === 'agent' ? 'AI' : 'U'}
