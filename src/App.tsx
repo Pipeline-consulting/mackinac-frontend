@@ -1,26 +1,48 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Index from "./pages/Index";
+import { AuthProvider } from "./contexts/AuthContext";
+import { MainLayout } from "./layouts/MainLayout";
+import HomePage from "./pages/HomePage";
+import SourcesPage from "./pages/SourcesPage";
+import SourceDetailsPage from "./pages/SourceDetailsPage";
+import AgentsPage from "./pages/AgentsPage";
+import AgentDetailsPage from "./pages/AgentDetailsPage";
+import HistoryPage from "./pages/HistoryPage";
+import RegulationDetailsPage from "./pages/RegulationDetailsPage";
+import SettingsPage from "./pages/SettingsPage";
+import LoginPage from "./pages/LoginPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
+    <AuthProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<MainLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="sources" element={<SourcesPage />} />
+              <Route path="sources/:id" element={<SourceDetailsPage />} />
+              <Route path="agents" element={<AgentsPage />} />
+              <Route path="agents/:id" element={<AgentDetailsPage />} />
+              <Route path="history" element={<HistoryPage />} />
+              <Route path="regulation/:id" element={<RegulationDetailsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 
