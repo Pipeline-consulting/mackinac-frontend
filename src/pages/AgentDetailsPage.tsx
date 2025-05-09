@@ -1,16 +1,16 @@
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
-import { mockAgents } from "../data/mockData";
+import { mockAgents, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Check, Send, Bot, Save, Pencil, X } from "lucide-react";
+import { Check, Send, Bot, Save, Pencil, X, Search } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { cn } from "../lib/utils";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,9 +39,20 @@ export default function AgentDetailsPage() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [agentName, setAgentName] = useState(agent?.name || "");
   
+  // State for rule selection dropdown
+  const [selectedRule, setSelectedRule] = useState("");
+  const [isRuleDropdownOpen, setIsRuleDropdownOpen] = useState(false);
+  const [ruleSearchQuery, setRuleSearchQuery] = useState("");
+  
   if (!agent) {
     return <div className="p-6">Agent not found</div>;
   }
+  
+  // Filter rules based on search query
+  const filteredRules = mockRegulations.filter(rule => 
+    rule.title.toLowerCase().includes(ruleSearchQuery.toLowerCase()) || 
+    rule.regulationId.toLowerCase().includes(ruleSearchQuery.toLowerCase())
+  );
   
   const sendMessage = () => {
     if (!message.trim()) return;
@@ -93,6 +104,11 @@ export default function AgentDetailsPage() {
     // Reset to original value and exit edit mode
     setAgentName(agent.name);
     setIsEditingName(false);
+  };
+
+  const selectRule = (rule) => {
+    setSelectedRule(rule.regulationId);
+    setIsRuleDropdownOpen(false);
   };
 
   return (
@@ -185,17 +201,49 @@ export default function AgentDetailsPage() {
         
         <div className="border rounded-lg bg-card flex flex-col">
           <div className="border-b p-4">
-            <Select>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a Rule..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="building-code">Building Code Requirements</SelectItem>
-                <SelectItem value="fire-safety">Fire Safety Regulations</SelectItem>
-                <SelectItem value="accessibility">Accessibility Standards</SelectItem>
-                <SelectItem value="energy-code">Energy Code Compliance</SelectItem>
-              </SelectContent>
-            </Select>
+            <Popover open={isRuleDropdownOpen} onOpenChange={setIsRuleDropdownOpen}>
+              <PopoverTrigger asChild>
+                <Button 
+                  variant="outline" 
+                  role="combobox" 
+                  aria-expanded={isRuleDropdownOpen}
+                  className="w-full justify-between"
+                >
+                  {selectedRule ? 
+                    mockRegulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
+                    "Select a Rule..."
+                  }
+                  <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[400px] p-0">
+                <Command>
+                  <CommandInput 
+                    placeholder="Search rules..." 
+                    value={ruleSearchQuery}
+                    onValueChange={setRuleSearchQuery}
+                  />
+                  <CommandList>
+                    <CommandEmpty>No rules found.</CommandEmpty>
+                    <CommandGroup>
+                      {filteredRules.map((rule) => (
+                        <CommandItem
+                          key={rule.id}
+                          onSelect={() => selectRule(rule)}
+                          className="flex flex-col items-start py-3"
+                        >
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-xs text-muted-foreground">{rule.regulationId}</span>
+                            <span className="font-medium">{rule.title}</span>
+                          </div>
+                          <span className="text-xs text-muted-foreground mt-1">{rule.department}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
           
           <div className="flex-1 overflow-auto p-4 space-y-4">
