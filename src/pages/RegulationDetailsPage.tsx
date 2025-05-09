@@ -2,7 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot } from "lucide-react";
 import { useState } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { toast } from "@/components/ui/use-toast";
@@ -331,15 +331,25 @@ export default function RegulationDetailsPage() {
               
               <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
                 <h2 className="text-xl font-medium mb-4">Timeline</h2>
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {timeline.map((item, index) => (
-                    <div key={index} className="timeline-item relative pl-6 pb-6 border-l">
-                      <div className="absolute w-3 h-3 bg-primary rounded-full -left-1.5 mt-1.5 flex items-center justify-center">
-                        <div className="w-1.5 h-1.5 bg-background rounded-full"></div>
+                    <div key={index} className="relative pl-8 pb-1">
+                      {/* Timeline connector line */}
+                      {index < timeline.length - 1 && (
+                        <div className="absolute left-[0.875rem] top-[1.75rem] bottom-0 w-[1px] bg-border" />
+                      )}
+                      
+                      {/* Timeline marker dot */}
+                      <div className="absolute left-0 top-1.5">
+                        <CircleDot className="h-5 w-5 text-primary" />
                       </div>
-                      <div className="font-medium">{item.stage}</div>
-                      <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
-                      <p className="text-sm">{item.description}</p>
+                      
+                      {/* Timeline content */}
+                      <div>
+                        <div className="font-medium text-base">{item.stage}</div>
+                        <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
+                        <p className="text-sm">{item.description}</p>
+                      </div>
                     </div>
                   ))}
                 </div>
