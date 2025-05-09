@@ -4,7 +4,7 @@ import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, Filter, ChevronLeft, ChevronRight, Bookmark, BookmarkCheck } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 
@@ -34,17 +34,6 @@ export default function HomePage() {
   );
   
   const totalPages = Math.ceil(filteredRegulations.length / itemsPerPage);
-  
-  const toggleSaved = (id: string, event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    
-    setSavedRegulations(prev => 
-      prev.includes(id) 
-        ? prev.filter(regId => regId !== id) 
-        : [...prev, id]
-    );
-  };
 
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
@@ -93,18 +82,7 @@ export default function HomePage() {
                     </div>
                     <p className="text-sm">{regulation.description}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      onClick={(e) => toggleSaved(regulation.id, e)}
-                      className="h-8 w-8"
-                    >
-                      {savedRegulations.includes(regulation.id) ? 
-                        <BookmarkCheck className="h-5 w-5 text-primary" /> : 
-                        <Bookmark className="h-5 w-5" />
-                      }
-                    </Button>
+                  <div>
                     <StatusBadge status={regulation.status} />
                   </div>
                 </div>
