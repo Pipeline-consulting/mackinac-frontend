@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
@@ -65,7 +66,7 @@ export default function AgentsPage() {
       
       <div className="space-y-4">
         {filteredAgents.map(agent => <Link to={`/agents/${agent.id}`} key={agent.id}>
-            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card my-[14px]">
+            <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
               <div className="flex items-start">
                 <div className="p-2 rounded bg-primary/10 text-primary mr-4">
                   <MessageSquare className="h-5 w-5" />
