@@ -1,16 +1,32 @@
 
 import { useState } from "react";
-import { mockAgents } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Link } from "react-router-dom";
-import { Search, MessageSquare, Plus } from "lucide-react";
+import { Search, Plus, Bot } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
+
+const agents = [
+  {
+    id: "1",
+    name: "Rules Agent Version 1",
+    status: "Active",
+  },
+  {
+    id: "2",
+    name: "Rules Agent Version 2",
+    status: "Inactive",
+  }
+];
+
 export default function AgentsPage() {
   const [search, setSearch] = useState("");
-  const filteredAgents = mockAgents.filter(agent => agent.name.toLowerCase().includes(search.toLowerCase()) || agent.description.toLowerCase().includes(search.toLowerCase()));
+  const filteredAgents = agents.filter(agent => 
+    agent.name.toLowerCase().includes(search.toLowerCase())
+  );
+  
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">AI Agents</h1>
@@ -35,11 +51,6 @@ export default function AgentsPage() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Agent Name</label>
                   <Input placeholder="Enter agent name" />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Description</label>
-                  <Input placeholder="Enter a brief description" />
                 </div>
                 
                 <div className="space-y-2">
@@ -69,7 +80,7 @@ export default function AgentsPage() {
             <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
               <div className="flex items-start">
                 <div className="p-2 rounded bg-primary/10 text-primary mr-4">
-                  <MessageSquare className="h-5 w-5" />
+                  <Bot className="h-5 w-5" />
                 </div>
                 
                 <div className="flex-1">
@@ -77,7 +88,6 @@ export default function AgentsPage() {
                     <h3 className="text-lg font-medium">{agent.name}</h3>
                     <StatusBadge status={agent.status as any} />
                   </div>
-                  <p className="text-muted-foreground mt-1">{agent.description}</p>
                 </div>
               </div>
             </div>
