@@ -1,3 +1,4 @@
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
@@ -7,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Pencil, Send, Save, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
+import { Input } from "../components/ui/input";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +32,10 @@ export default function AgentDetailsPage() {
   // State for editing system prompt
   const [isEditing, setIsEditing] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
+  
+  // State for editing agent name
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [agentName, setAgentName] = useState(agent?.name || "");
   
   if (!agent) {
     return <div className="p-6">Agent not found</div>;
@@ -78,15 +84,54 @@ export default function AgentDetailsPage() {
     setSystemPrompt(agent.systemPrompt);
     setIsEditing(false);
   };
+  
+  const handleSaveName = () => {
+    // In a real app, this would save to the backend
+    setIsEditingName(false);
+    toast({
+      title: "Agent name updated",
+      description: "Your changes have been saved successfully."
+    });
+  };
+  
+  const handleCancelNameEdit = () => {
+    // Reset to original value and exit edit mode
+    setAgentName(agent.name);
+    setIsEditingName(false);
+  };
 
   return (
     <div className="p-6 h-screen flex flex-col">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agent.name}</span></h1>
-        <Button onClick={handleSavePrompt}>
-          <Save className="h-4 w-4 mr-2" />
-          Save Changes
-        </Button>
+        <div className="flex items-center">
+          {!isEditingName ? (
+            <>
+              <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agentName}</span></h1>
+              <Button variant="ghost" size="sm" onClick={() => setIsEditingName(true)} className="ml-2">
+                <Pencil className="h-3 w-3" />
+              </Button>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold">AI Agent </h1>
+              <Input 
+                value={agentName} 
+                onChange={(e) => setAgentName(e.target.value)} 
+                className="text-primary font-bold text-2xl h-9 w-40" 
+                autoFocus
+              />
+              <Button size="sm" onClick={handleSaveName}>
+                <Save className="h-3 w-3 mr-1" />
+                Save
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleCancelNameEdit}>
+                <X className="h-3 w-3 mr-1" />
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+        {/* Save Changes button removed */}
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
