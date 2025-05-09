@@ -15,7 +15,7 @@ export function Sidebar() {
   };
   return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-zinc-800 overflow-hidden">
       <div className="p-4 border-b border-gray-800">
-        <h1 className="text-lg font-semibold">Mackinaw Center</h1>
+        <h1 className="text-lg font-semibold">Mackinac Center</h1>
       </div>
       
       <div className="p-3">
