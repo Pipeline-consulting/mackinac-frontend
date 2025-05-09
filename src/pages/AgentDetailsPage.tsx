@@ -1,10 +1,11 @@
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Check, Send, Bot, Save } from "lucide-react";
+import { Check, Send, Bot, Save, Pencil, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
