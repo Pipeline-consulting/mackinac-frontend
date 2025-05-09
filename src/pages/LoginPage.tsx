@@ -1,22 +1,20 @@
-
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
 import { toast } from "sonner";
-
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const { login } = useAuth();
+  const {
+    login
+  } = useAuth();
   const [loading, setLoading] = useState(false);
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    
     try {
       await login(email, password);
     } catch (error) {
@@ -25,10 +23,8 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-
-  return (
-    <div className="flex min-h-screen">
-      <div className="w-2/5 bg-[#1A1F2C] flex flex-col justify-center px-10 py-12">
+  return <div className="flex min-h-screen">
+      <div className="w-2/5 flex flex-col justify-center px-10 py-12 bg-zinc-800">
         <div className="mb-6 flex items-center">
           <div className="bg-white p-3 rounded-md mr-3">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-black">
@@ -78,35 +74,17 @@ export default function LoginPage() {
             <div className="space-y-6">
               <div className="space-y-2">
                 <label htmlFor="email" className="block text-sm font-medium">Email</label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
+                <Input id="email" type="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} required />
               </div>
               
               <div className="space-y-2">
                 <label htmlFor="password" className="block text-sm font-medium">Password</label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+                <Input id="password" type="password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required />
               </div>
               
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="remember" 
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(checked as boolean)}
-                  />
+                  <Checkbox id="remember" checked={rememberMe} onCheckedChange={checked => setRememberMe(checked as boolean)} />
                   <label htmlFor="remember" className="text-sm">Remember me</label>
                 </div>
                 
@@ -120,6 +98,5 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
-    </div>
-  );
+    </div>;
 }
