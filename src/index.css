@@ -5,71 +5,71 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 0 0% 100%; /* White */
+    --foreground: 0 0% 0%; /* Black */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%; /* White */
+    --card-foreground: 0 0% 0%; /* Black */
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%; /* White */
+    --popover-foreground: 0 0% 0%; /* Black */
 
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 0 0% 0%; /* Black */
+    --primary-foreground: 0 0% 100%; /* White */
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 0 0% 95%; /* Light Gray */
+    --secondary-foreground: 0 0% 0%; /* Black */
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 0 0% 95%; /* Light Gray */
+    --muted-foreground: 0 0% 30%; /* Dark Gray */
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 0 0% 95%; /* Light Gray */
+    --accent-foreground: 0 0% 0%; /* Black */
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 0% 0%; /* Black */
+    --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --border: 0 0% 85%; /* Gray */
+    --input: 0 0% 85%; /* Gray */
+    --ring: 0 0% 0%; /* Black */
 
     --radius: 0.5rem;
 
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
+    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
+    --sidebar-foreground: 0 0% 100%; /* White */
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 5%; /* Almost Black */
+    --foreground: 0 0% 95%; /* Almost White */
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 5%; /* Almost Black */
+    --card-foreground: 0 0% 95%; /* Almost White */
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 5%; /* Almost Black */
+    --popover-foreground: 0 0% 95%; /* Almost White */
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 0 0% 95%; /* Almost White */
+    --primary-foreground: 0 0% 5%; /* Almost Black */
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 0 0% 15%; /* Dark Gray */
+    --secondary-foreground: 0 0% 95%; /* Almost White */
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 0 0% 15%; /* Dark Gray */
+    --muted-foreground: 0 0% 65%; /* Medium Gray */
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 0 0% 15%; /* Dark Gray */
+    --accent-foreground: 0 0% 95%; /* Almost White */
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 0% 95%; /* Almost White */
+    --destructive-foreground: 0 0% 5%; /* Almost Black */
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --border: 0 0% 20%; /* Dark Gray */
+    --input: 0 0% 20%; /* Dark Gray */
+    --ring: 0 0% 85%; /* Light Gray */
 
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
+    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
+    --sidebar-foreground: 0 0% 95%; /* Almost White */
   }
 }
 
@@ -84,15 +84,15 @@
 }
 
 .status-badge-active {
-  @apply bg-green-100 text-green-800 border-green-200;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-pending {
-  @apply bg-yellow-100 text-yellow-800 border-yellow-200;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-review {
-  @apply bg-blue-100 text-blue-800 border-blue-200;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-inactive {
@@ -104,11 +104,11 @@
 }
 
 .log-warn {
-  @apply text-yellow-600;
+  @apply text-gray-600;
 }
 
 .log-error {
-  @apply text-red-600;
+  @apply text-gray-800;
 }
 
 .timeline-item {
@@ -117,7 +117,7 @@
 
 .timeline-item::before {
   content: '';
-  @apply absolute -left-[5px] h-[10px] w-[10px] rounded-full bg-primary;
+  @apply absolute -left-[5px] h-[10px] w-[10px] rounded-full bg-gray-800;
 }
 
 .timeline-item:last-child {
