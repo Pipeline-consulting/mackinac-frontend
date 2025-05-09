@@ -57,15 +57,6 @@ export default function HomePage() {
     setCurrentPage(1); // Reset to first page when filter changes
   };
   
-  const toggleAllSources = () => {
-    if (selectedSources.length === departments.length) {
-      setSelectedSources([]);
-    } else {
-      setSelectedSources([...departments]);
-    }
-    setCurrentPage(1); // Reset to first page when filter changes
-  };
-  
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
@@ -94,27 +85,19 @@ export default function HomePage() {
               <DropdownMenuLabel>Filter by Source</DropdownMenuLabel>
               <DropdownMenuSeparator />
               
-              <div className="px-2 py-1.5">
-                <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="all-sources" 
-                    checked={selectedSources.length === departments.length} 
-                    onCheckedChange={toggleAllSources}
-                  />
-                  <label htmlFor="all-sources" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer">
-                    All Sources
-                  </label>
-                </div>
-              </div>
-              
-              <DropdownMenuSeparator />
-              
               {departments.map((department) => (
                 <DropdownMenuCheckboxItem
                   key={department}
                   checked={selectedSources.includes(department)}
                   onCheckedChange={() => toggleSource(department)}
+                  className="flex items-center gap-2"
                 >
+                  <Checkbox 
+                    id={`source-${department}`}
+                    checked={selectedSources.includes(department)}
+                    onCheckedChange={() => toggleSource(department)}
+                    className="mr-1"
+                  />
                   {department}
                 </DropdownMenuCheckboxItem>
               ))}
@@ -229,3 +212,4 @@ export default function HomePage() {
       </div>
     </div>;
 }
+
