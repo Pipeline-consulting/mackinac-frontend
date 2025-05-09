@@ -2,7 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, Circle, PlusCircle, Trash2, Edit } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot } from "lucide-react";
 import { useState } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { toast } from "@/components/ui/use-toast";
@@ -16,8 +16,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,22 +38,6 @@ export default function RegulationDetailsPage() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackType, setFeedbackType] = useState<"like" | "dislike">("like");
   const [feedbackText, setFeedbackText] = useState("");
-  
-  // New state for training content
-  const [trainingContents, setTrainingContents] = useState<{
-    id: string;
-    title: string;
-    content: string;
-    source: "summary" | "commentary";
-    date: string;
-  }[]>([]);
-  
-  // New state for training dialog
-  const [trainingDialogOpen, setTrainingDialogOpen] = useState(false);
-  const [trainingSource, setTrainingSource] = useState<"summary" | "commentary">("summary");
-  const [trainingTitle, setTrainingTitle] = useState("");
-  const [trainingContent, setTrainingContent] = useState("");
-  const [editingTrainingId, setEditingTrainingId] = useState<string | null>(null);
   
   const saved = id ? isSaved(id) : false;
   
@@ -162,91 +144,6 @@ export default function RegulationDetailsPage() {
     }
   };
 
-  // New functions for training content management
-  const openAddTrainingDialog = (source: "summary" | "commentary") => {
-    setTrainingSource(source);
-    setTrainingTitle("");
-    setTrainingContent("");
-    setEditingTrainingId(null);
-    setTrainingDialogOpen(true);
-  };
-
-  const openEditTrainingDialog = (training: typeof trainingContents[0]) => {
-    setTrainingSource(training.source);
-    setTrainingTitle(training.title);
-    setTrainingContent(training.content);
-    setEditingTrainingId(training.id);
-    setTrainingDialogOpen(true);
-  };
-
-  const handleSaveTraining = () => {
-    if (!trainingTitle.trim() || !trainingContent.trim()) {
-      toast({
-        title: "Missing information",
-        description: "Please provide both a title and content for the training.",
-        variant: "destructive",
-        duration: 3000,
-      });
-      return;
-    }
-
-    if (editingTrainingId) {
-      // Update existing training
-      setTrainingContents(prevContents => 
-        prevContents.map(item => 
-          item.id === editingTrainingId 
-            ? { ...item, title: trainingTitle, content: trainingContent } 
-            : item
-        )
-      );
-      toast({
-        title: "Training updated",
-        description: "Your training content has been updated successfully.",
-        duration: 3000,
-      });
-    } else {
-      // Add new training
-      setTrainingContents(prevContents => [
-        ...prevContents,
-        {
-          id: `training-${Date.now()}`,
-          title: trainingTitle,
-          content: trainingContent,
-          source: trainingSource,
-          date: new Date().toLocaleDateString()
-        }
-      ]);
-      toast({
-        title: "Training added",
-        description: "Your training content has been added successfully.",
-        duration: 3000,
-      });
-    }
-
-    setTrainingDialogOpen(false);
-  };
-
-  const handleDeleteTraining = (id: string) => {
-    setTrainingContents(prevContents => prevContents.filter(item => item.id !== id));
-    toast({
-      title: "Training deleted",
-      description: "Your training content has been deleted.",
-      duration: 3000,
-    });
-  };
-
-  const extractContentFromSummary = () => {
-    // This would be more sophisticated in a real app, for now just pre-fill with sample
-    setTrainingTitle("Elevator Safety Requirements");
-    setTrainingContent("Building owners and property managers must adhere to specific requirements for elevator safety. The current certificate holder is responsible for registering elevators and updating information regardless of ownership changes. Certificate holders must report accidents involving personal injury or elevator damage within 48 hours.");
-  };
-  
-  const extractContentFromCommentary = () => {
-    // This would be more sophisticated in a real app, for now just pre-fill with sample
-    setTrainingTitle("Expert Analysis on Rule Impact");
-    setTrainingContent("The updated elevator rules represent a significant modernization of Michigan's safety standards. By adopting the latest ASME and ANSI codes, Michigan has aligned with best practices in the industry. Building owners should pay particular attention to the new accident reporting requirements and certificate holder responsibilities.");
-  };
-
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] p-6">
       <div className="mb-6">
@@ -312,10 +209,10 @@ export default function RegulationDetailsPage() {
           </div>
         </div>
         
-        {/* Right panel - Rule content */}
+        {/* Right panel - Rule content (previously on the left) */}
         <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
           <Tabs defaultValue="summary" className="h-full flex flex-col">
-            <TabsList className="w-full grid grid-cols-4 h-auto p-0 bg-transparent border-b rounded-none">
+            <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
               <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
                 Rule Summary
               </TabsTrigger>
@@ -324,9 +221,6 @@ export default function RegulationDetailsPage() {
               </TabsTrigger>
               <TabsTrigger value="commentary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
                 AI Commentary
-              </TabsTrigger>
-              <TabsTrigger value="training" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                Training
               </TabsTrigger>
             </TabsList>
             
@@ -351,19 +245,8 @@ export default function RegulationDetailsPage() {
                         <Button variant="ghost" onClick={handleLike} className={liked ? "text-green-600" : ""}>
                           <ThumbsUp className={`h-4 w-4 ${liked ? "fill-green-600" : ""}`} />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          onClick={handleDislike} 
-                          className={disliked ? "text-red-600" : ""}>
+                        <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
                           <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openAddTrainingDialog("summary")}
-                          title="Save to training"
-                        >
-                          <PlusCircle className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>
@@ -452,12 +335,12 @@ export default function RegulationDetailsPage() {
                     <div key={index} className="relative pl-8 pb-1">
                       {/* Timeline connector line */}
                       {index < timeline.length - 1 && (
-                        <div className="absolute left-[0.625rem] top-[1.5rem] bottom-0 w-[1px] bg-primary/30" />
+                        <div className="absolute left-[0.875rem] top-[1.75rem] bottom-0 w-[1px] bg-border" />
                       )}
                       
                       {/* Timeline marker dot */}
                       <div className="absolute left-0 top-1.5">
-                        <Circle className="h-3 w-3 fill-primary stroke-primary" />
+                        <CircleDot className="h-5 w-5 text-primary" />
                       </div>
                       
                       {/* Timeline content */}
@@ -472,9 +355,9 @@ export default function RegulationDetailsPage() {
               </TabsContent>
               
               <TabsContent value="commentary" className="divide-y h-full m-0 overflow-auto">
-                {/* AI Commentary */}
+                {/* New AI Commentary based on the provided content */}
                 <div className="p-6">
-                  <div className="flex justify-between items-center mb-3">
+                  <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-medium">Elevator Safety Expert</h3>
                       <div className="flex items-center space-x-3 text-sm">
@@ -489,24 +372,14 @@ export default function RegulationDetailsPage() {
                       <Button variant="ghost" size="sm">
                         <ThumbsDown className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openAddTrainingDialog("commentary")}
-                        title="Save to training"
-                      >
-                        <PlusCircle className="h-4 w-4" />
-                      </Button>
                     </div>
                   </div>
-                  <div className="w-full">
-                    <p className="mb-4">The updated elevator rules represent a significant modernization of Michigan's safety standards. By adopting the latest ASME and ANSI codes, Michigan has aligned with best practices in the industry. Building owners should pay particular attention to the new accident reporting requirements and certificate holder responsibilities.</p>
-                    <p>For citizens, these rules ensure greater safety in public and private buildings with elevating devices. The comprehensive adoption of multiple technical standards demonstrates Michigan's commitment to a holistic approach to elevator safety.</p>
-                  </div>
+                  <p className="mb-4">The updated elevator rules represent a significant modernization of Michigan's safety standards. By adopting the latest ASME and ANSI codes, Michigan has aligned with best practices in the industry. Building owners should pay particular attention to the new accident reporting requirements and certificate holder responsibilities.</p>
+                  <p>For citizens, these rules ensure greater safety in public and private buildings with elevating devices. The comprehensive adoption of multiple technical standards demonstrates Michigan's commitment to a holistic approach to elevator safety.</p>
                 </div>
                 
                 <div className="p-6">
-                  <div className="flex justify-between items-center mb-3">
+                  <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-medium">Regulatory Compliance Analyst</h3>
                       <div className="flex items-center space-x-3 text-sm">
@@ -521,24 +394,14 @@ export default function RegulationDetailsPage() {
                       <Button variant="ghost" size="sm">
                         <ThumbsDown className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openAddTrainingDialog("commentary")}
-                        title="Save to training"
-                      >
-                        <PlusCircle className="h-4 w-4" />
-                      </Button>
                     </div>
                   </div>
-                  <div className="w-full">
-                    <p className="mb-4">These regulations place significant new responsibilities on building owners and property managers. The requirement to report accidents within 48 hours is particularly notable, as it's a shorter timeframe than previous requirements.</p>
-                    <p>Product acknowledgment processes for manufacturers have also been streamlined, which should help reduce regulatory burden while maintaining safety standards. Organizations should review the exemptions and amendments to understand which aspects of the ASME and ANSI codes have been modified for Michigan-specific applications.</p>
-                  </div>
+                  <p className="mb-4">These regulations place significant new responsibilities on building owners and property managers. The requirement to report accidents within 48 hours is particularly notable, as it's a shorter timeframe than previous requirements.</p>
+                  <p>Product acknowledgment processes for manufacturers have also been streamlined, which should help reduce regulatory burden while maintaining safety standards. Organizations should review the exemptions and amendments to understand which aspects of the ASME and ANSI codes have been modified for Michigan-specific applications.</p>
                 </div>
                 
                 <div className="p-6">
-                  <div className="flex justify-between items-center mb-3">
+                  <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-medium">Building Safety Consultant</h3>
                       <div className="flex items-center space-x-3 text-sm">
@@ -553,96 +416,10 @@ export default function RegulationDetailsPage() {
                       <Button variant="ghost" size="sm">
                         <ThumbsDown className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openAddTrainingDialog("commentary")}
-                        title="Save to training"
-                      >
-                        <PlusCircle className="h-4 w-4" />
-                      </Button>
                     </div>
                   </div>
-                  <div className="w-full">
-                    <p className="mb-4">The permit requirements highlight Michigan's focus on professional oversight of elevator installations and alterations. Licensed elevator contractors play a crucial role in ensuring safety standards are met from the beginning of any project.</p>
-                    <p>Building owners should note that these rules align with three major regulatory frameworks: ASME standards, International Building Code (IBC), and Americans with Disabilities Act (ADA) requirements. This alignment simplifies compliance efforts by harmonizing various code requirements into a single regulatory approach.</p>
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="training" className="h-full m-0 overflow-auto">
-                <div className="p-6">
-                  <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-xl font-medium">Training Content</h2>
-                    <div className="flex space-x-2">
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => openAddTrainingDialog("summary")}
-                        className="flex items-center"
-                      >
-                        <PlusCircle className="h-4 w-4 mr-1" />
-                        Add Training
-                      </Button>
-                    </div>
-                  </div>
-
-                  {trainingContents.length === 0 ? (
-                    <div className="text-center p-8 border border-dashed rounded-lg">
-                      <p className="text-muted-foreground mb-4">
-                        No training content yet. Add content from the summary or AI commentary sections.
-                      </p>
-                      <div className="flex justify-center space-x-4">
-                        <Button variant="outline" size="sm" onClick={() => openAddTrainingDialog("summary")}>
-                          Add from Summary
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => openAddTrainingDialog("commentary")}>
-                          Add from Commentary
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-6">
-                      {trainingContents.map((training) => (
-                        <div key={training.id} className="border rounded-lg p-4">
-                          <div className="flex justify-between items-start mb-2">
-                            <div>
-                              <h3 className="font-medium text-lg">{training.title}</h3>
-                              <div className="flex items-center space-x-3 text-xs">
-                                <span className={cn(
-                                  "px-2 py-0.5 rounded",
-                                  training.source === "summary" 
-                                    ? "bg-blue-100 text-blue-800" 
-                                    : "bg-purple-100 text-purple-800"
-                                )}>
-                                  {training.source === "summary" ? "Rule Summary" : "AI Commentary"}
-                                </span>
-                                <span className="text-muted-foreground">{training.date}</span>
-                              </div>
-                            </div>
-                            <div className="flex space-x-1">
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                onClick={() => openEditTrainingDialog(training)}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="text-red-600 hover:text-red-800"
-                                onClick={() => handleDeleteTraining(training.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                          <p className="text-sm whitespace-pre-wrap">{training.content}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <p className="mb-4">The permit requirements highlight Michigan's focus on professional oversight of elevator installations and alterations. Licensed elevator contractors play a crucial role in ensuring safety standards are met from the beginning of any project.</p>
+                  <p>Building owners should note that these rules align with three major regulatory frameworks: ASME standards, International Building Code (IBC), and Americans with Disabilities Act (ADA) requirements. This alignment simplifies compliance efforts by harmonizing various code requirements into a single regulatory approach.</p>
                 </div>
               </TabsContent>
             </div>
@@ -650,7 +427,6 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      {/* Existing feedback dialog */}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent>
           <DialogHeader>
@@ -672,86 +448,6 @@ export default function RegulationDetailsPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setFeedbackOpen(false)}>Cancel</Button>
             <Button onClick={handleFeedbackSubmit}>Submit Feedback</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* New dialog for training content */}
-      <Dialog open={trainingDialogOpen} onOpenChange={setTrainingDialogOpen}>
-        <DialogContent className="sm:max-w-[525px]">
-          <DialogHeader>
-            <DialogTitle>
-              {editingTrainingId ? "Edit Training Content" : "Add Training Content"}
-            </DialogTitle>
-            <DialogDescription>
-              This content will be available in the training tab for AI agents.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-4 gap-4 items-center">
-              <label htmlFor="source" className="text-sm font-medium">
-                Source:
-              </label>
-              <div className="col-span-3">
-                <select
-                  id="source"
-                  value={trainingSource}
-                  onChange={(e) => setTrainingSource(e.target.value as "summary" | "commentary")}
-                  className="w-full border rounded-md px-3 py-2 text-sm"
-                  disabled={!!editingTrainingId}
-                >
-                  <option value="summary">Rule Summary</option>
-                  <option value="commentary">AI Commentary</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-4 items-center">
-              <label htmlFor="title" className="text-sm font-medium">
-                Title:
-              </label>
-              <div className="col-span-3">
-                <Input
-                  id="title"
-                  value={trainingTitle}
-                  onChange={(e) => setTrainingTitle(e.target.value)}
-                  placeholder="Enter a title for this training content"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-4 items-start">
-              <label htmlFor="content" className="text-sm font-medium pt-2">
-                Content:
-              </label>
-              <div className="col-span-3">
-                <Textarea
-                  id="content"
-                  value={trainingContent}
-                  onChange={(e) => setTrainingContent(e.target.value)}
-                  placeholder="Enter the training content..."
-                  className="min-h-[200px]"
-                />
-              </div>
-            </div>
-
-            {!editingTrainingId && (
-              <div className="flex justify-end space-x-2">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={trainingSource === "summary" ? extractContentFromSummary : extractContentFromCommentary}
-                >
-                  Extract from {trainingSource === "summary" ? "Summary" : "Commentary"}
-                </Button>
-              </div>
-            )}
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTrainingDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveTraining}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
