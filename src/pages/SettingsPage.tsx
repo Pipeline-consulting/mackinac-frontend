@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -153,10 +153,6 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
-      
-      <div className="border-t pt-6 mt-10">
-        <Button variant="destructive" onClick={logout}>Log Out</Button>
-      </div>
     </div>
   );
 }
