@@ -21,7 +21,7 @@ export function Sidebar() {
 
   return (
     <div className="w-56 min-h-screen bg-sidebar text-sidebar-foreground border-r">
-      <div className="p-4 border-b">
+      <div className="p-4 border-b border-gray-800">
         <h1 className="text-lg font-semibold">Mackinaw Center</h1>
       </div>
       
@@ -36,7 +36,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="mt-2">
+      <nav className="p-2">
         <NavItem 
           to="/" 
           icon={<BarChart2 className="h-5 w-5" />} 
@@ -63,7 +63,7 @@ export function Sidebar() {
         />
       </nav>
 
-      <div className="absolute bottom-0 left-0 right-0 p-3 border-t">
+      <div className="absolute bottom-0 left-0 w-56 p-3 border-t border-gray-800">
         <Link to="/settings">
           <Button variant="ghost" className="w-full justify-start gap-3">
             <User className="h-5 w-5" />
