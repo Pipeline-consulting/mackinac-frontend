@@ -1,4 +1,3 @@
-
 import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail } from "../data/mockData";
 import { Button } from "../components/ui/button";
@@ -190,7 +189,9 @@ export default function RegulationDetailsPage() {
                 <div className="space-y-4">
                   {mockRegulationDetail.timeline.map((item, index) => (
                     <div key={index} className="timeline-item relative pl-6 pb-6 border-l">
-                      <div className="absolute w-3 h-3 bg-primary rounded-full -left-1.5 mt-1.5"></div>
+                      <div className="absolute w-3 h-3 bg-primary rounded-full -left-1.5 mt-1.5 flex items-center justify-center">
+                        <div className="w-1.5 h-1.5 bg-background rounded-full"></div>
+                      </div>
                       <div className="font-medium">{item.stage}</div>
                       <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
                       <p className="text-sm">{item.description}</p>

@@ -1,4 +1,3 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -113,11 +112,6 @@
 
 .timeline-item {
   @apply relative pl-8 pb-8 border-l border-gray-200;
-}
-
-.timeline-item::before {
-  content: '';
-  @apply absolute -left-[5px] h-[10px] w-[10px] rounded-full bg-gray-800;
 }
 
 .timeline-item:last-child {
