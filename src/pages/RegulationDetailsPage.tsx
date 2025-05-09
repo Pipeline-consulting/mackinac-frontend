@@ -6,6 +6,15 @@ import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
 import { useState } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { toast } from "@/components/ui/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +29,11 @@ export default function RegulationDetailsPage() {
       sender: "agent"
     }
   ]);
+  
+  // New state for feedback dialog
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<"like" | "dislike">("like");
+  const [feedbackText, setFeedbackText] = useState("");
   
   const saved = id ? isSaved(id) : false;
   
@@ -43,11 +57,19 @@ export default function RegulationDetailsPage() {
   const handleLike = () => {
     setLiked(!liked);
     if (disliked) setDisliked(false);
+    
+    // Open feedback dialog with like type
+    setFeedbackType("like");
+    setFeedbackOpen(true);
   };
   
   const handleDislike = () => {
     setDisliked(!disliked);
     if (liked) setLiked(false);
+    
+    // Open feedback dialog with dislike type
+    setFeedbackType("dislike");
+    setFeedbackOpen(true);
   };
   
   const handleSave = () => {
@@ -56,6 +78,29 @@ export default function RegulationDetailsPage() {
       toast({
         title: saved ? "Regulation removed from saved" : "Regulation saved",
         description: saved ? "This regulation has been removed from your saved list." : "This regulation has been added to your saved list.",
+        duration: 3000,
+      });
+    }
+  };
+  
+  const handleFeedbackSubmit = () => {
+    // In a real implementation, this would save to your backend
+    // For now, we'll just show a toast notification
+    if (feedbackText.trim()) {
+      toast({
+        title: `Feedback ${feedbackType === "like" ? "positive" : "negative"} submitted`,
+        description: "Your feedback has been saved to the AI training data.",
+        duration: 3000,
+      });
+      
+      // Close the dialog and reset the feedback text
+      setFeedbackOpen(false);
+      setFeedbackText("");
+    } else {
+      toast({
+        title: "Feedback text required",
+        description: "Please provide some feedback before submitting.",
+        variant: "destructive",
         duration: 3000,
       });
     }
@@ -228,6 +273,32 @@ export default function RegulationDetailsPage() {
           </Tabs>
         </div>
       </div>
+      
+      {/* Feedback Dialog */}
+      <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {feedbackType === "like" ? "What did you like about this regulation?" : "What issues did you find with this regulation?"}
+            </DialogTitle>
+            <DialogDescription>
+              Your feedback helps train our AI to better understand regulations.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Textarea
+            value={feedbackText}
+            onChange={(e) => setFeedbackText(e.target.value)}
+            placeholder="Please provide specific feedback..."
+            className="min-h-[100px]"
+          />
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFeedbackOpen(false)}>Cancel</Button>
+            <Button onClick={handleFeedbackSubmit}>Submit Feedback</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
