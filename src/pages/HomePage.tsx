@@ -1,32 +1,71 @@
+
 import { useState } from "react";
 import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Filter, ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
+import { Checkbox } from "../components/ui/checkbox";
+
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState("all");
-  const {
-    savedRegulations
-  } = useSavedRegulations();
+  const { savedRegulations } = useSavedRegulations();
+  
+  // Get unique departments from regulations for our sources filter
+  const departments = [...new Set(mockRegulations.map(reg => reg.department))];
+  const [selectedSources, setSelectedSources] = useState<string[]>(departments);
+  
   const itemsPerPage = 10;
 
-  // Filter regulations based on search and active tab
+  // Filter regulations based on search, active tab, and selected sources
   const filteredRegulations = mockRegulations.filter(reg => {
-    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || reg.description.toLowerCase().includes(search.toLowerCase()) || reg.regulationId.toLowerCase().includes(search.toLowerCase()) || reg.department.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || 
+                         reg.description.toLowerCase().includes(search.toLowerCase()) || 
+                         reg.regulationId.toLowerCase().includes(search.toLowerCase()) || 
+                         reg.department.toLowerCase().includes(search.toLowerCase());
+    const matchesSources = selectedSources.includes(reg.department);
+    
     if (activeTab === "all") {
-      return matchesSearch;
+      return matchesSearch && matchesSources;
     } else {
-      return matchesSearch && savedRegulations.includes(reg.id);
+      return matchesSearch && savedRegulations.includes(reg.id) && matchesSources;
     }
   });
+  
   const paginatedRegulations = filteredRegulations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   const totalPages = Math.ceil(filteredRegulations.length / itemsPerPage);
+
+  const toggleSource = (source: string) => {
+    setSelectedSources(current => 
+      current.includes(source)
+        ? current.filter(s => s !== source)
+        : [...current, source]
+    );
+    setCurrentPage(1); // Reset to first page when filter changes
+  };
+  
+  const toggleAllSources = () => {
+    if (selectedSources.length === departments.length) {
+      setSelectedSources([]);
+    } else {
+      setSelectedSources([...departments]);
+    }
+    setCurrentPage(1); // Reset to first page when filter changes
+  };
+  
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
@@ -44,10 +83,43 @@ export default function HomePage() {
             <Input placeholder="Search regulations..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
-          <Button variant="outline">
-            <Filter className="h-4 w-4 mr-2" />
-            Filters
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Filter className="h-4 w-4 mr-2" />
+                Sources
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" align="end">
+              <DropdownMenuLabel>Filter by Source</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              
+              <div className="px-2 py-1.5">
+                <div className="flex items-center space-x-2">
+                  <Checkbox 
+                    id="all-sources" 
+                    checked={selectedSources.length === departments.length} 
+                    onCheckedChange={toggleAllSources}
+                  />
+                  <label htmlFor="all-sources" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer">
+                    All Sources
+                  </label>
+                </div>
+              </div>
+              
+              <DropdownMenuSeparator />
+              
+              {departments.map((department) => (
+                <DropdownMenuCheckboxItem
+                  key={department}
+                  checked={selectedSources.includes(department)}
+                  onCheckedChange={() => toggleSource(department)}
+                >
+                  {department}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       
