@@ -1,4 +1,3 @@
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
@@ -81,7 +80,7 @@ export default function AgentDetailsPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 h-screen flex flex-col">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agent.name}</span></h1>
         <Button onClick={handleSavePrompt}>
@@ -90,8 +89,8 @@ export default function AgentDetailsPage() {
         </Button>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="border rounded-lg bg-card p-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
+        <div className="border rounded-lg bg-card p-5 flex flex-col">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-medium">System Prompt</h2>
             {!isEditing ? (
@@ -117,11 +116,11 @@ export default function AgentDetailsPage() {
             <Textarea 
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
-              className="min-h-[200px] w-full p-3 text-sm"
+              className="min-h-[200px] w-full p-3 text-sm flex-1"
               placeholder="Enter system prompt for the AI agent..."
             />
           ) : (
-            <div className="bg-muted/30 rounded-md p-4 text-sm">
+            <div className="bg-muted/30 rounded-md p-4 text-sm flex-1 overflow-y-auto">
               <p>{systemPrompt}</p>
             </div>
           )}
