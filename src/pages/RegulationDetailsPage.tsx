@@ -83,7 +83,48 @@ export default function RegulationDetailsPage() {
       </div>
       
       <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
-        {/* Left panel - Rule content */}
+        {/* Left panel - Chat (previously on the right) */}
+        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
+          <div className="p-4 border-b">
+            <h2 className="font-medium">Chat with Rule Assistant</h2>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map((msg) => (
+              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[85%] rounded-lg p-3 ${
+                  msg.sender === 'agent' 
+                    ? 'bg-secondary text-secondary-foreground' 
+                    : 'bg-primary text-primary-foreground'
+                }`}>
+                  {msg.content}
+                </div>
+              </div>
+            ))}
+          </div>
+          
+          <div className="border-t p-4">
+            <div className="flex gap-2">
+              <input 
+                type="text" 
+                placeholder="Type your question..." 
+                className="flex-1 border rounded-md px-3 py-2 text-sm"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    sendMessage();
+                  }
+                }}
+              />
+              <Button size="sm" onClick={sendMessage}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+        
+        {/* Right panel - Rule content (previously on the left) */}
         <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
           <Tabs defaultValue="summary" className="h-full flex flex-col">
             <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
@@ -184,47 +225,6 @@ export default function RegulationDetailsPage() {
               </TabsContent>
             </div>
           </Tabs>
-        </div>
-        
-        {/* Right panel - Chat */}
-        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
-          <div className="p-4 border-b">
-            <h2 className="font-medium">Chat with Rule Assistant</h2>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-lg p-3 ${
-                  msg.sender === 'agent' 
-                    ? 'bg-secondary text-secondary-foreground' 
-                    : 'bg-primary text-primary-foreground'
-                }`}>
-                  {msg.content}
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          <div className="border-t p-4">
-            <div className="flex gap-2">
-              <input 
-                type="text" 
-                placeholder="Type your question..." 
-                className="flex-1 border rounded-md px-3 py-2 text-sm"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    sendMessage();
-                  }
-                }}
-              />
-              <Button size="sm" onClick={sendMessage}>
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
