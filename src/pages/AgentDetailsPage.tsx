@@ -124,6 +124,12 @@ export default function AgentDetailsPage() {
             </div>
           )}
         </div>
+        
+        {/* Save button moved to top-right corner */}
+        <Button variant="default" size="sm" onClick={handleSavePrompt}>
+          <Save className="h-3 w-3 mr-1" />
+          Save
+        </Button>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
@@ -157,12 +163,6 @@ export default function AgentDetailsPage() {
             </div>
             
             <TabsContent value="system" className="p-4">
-              <div className="flex justify-end mb-2">
-                <Button variant="outline" size="sm" onClick={handleSavePrompt}>
-                  <Save className="h-3 w-3 mr-1" />
-                  Save
-                </Button>
-              </div>
               <Textarea 
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
@@ -172,12 +172,6 @@ export default function AgentDetailsPage() {
             </TabsContent>
             
             <TabsContent value="training" className="p-4">
-              <div className="flex justify-end mb-2">
-                <Button variant="outline" size="sm" onClick={handleSavePrompt}>
-                  <Save className="h-3 w-3 mr-1" />
-                  Save
-                </Button>
-              </div>
               <Textarea 
                 value={trainingData}
                 onChange={(e) => setTrainingData(e.target.value)}
