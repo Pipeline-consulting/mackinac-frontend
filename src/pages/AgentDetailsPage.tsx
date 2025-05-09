@@ -1,4 +1,3 @@
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents, mockRegulations } from "../data/mockData";
@@ -152,7 +151,7 @@ export default function AgentDetailsPage() {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
         <div className="border rounded-lg bg-card flex flex-col">
-          <Tabs defaultValue="system" className="w-full">
+          <Tabs defaultValue="system" className="w-full h-full flex flex-col">
             <div className="border-b">
               <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
                 <TabsTrigger 
@@ -180,20 +179,20 @@ export default function AgentDetailsPage() {
               </TabsList>
             </div>
             
-            <TabsContent value="system" className="p-4">
+            <TabsContent value="system" className="p-4 flex-1 flex overflow-hidden">
               <Textarea 
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
-                className="min-h-[200px] w-full p-3 text-sm flex-1"
+                className="min-h-0 w-full p-3 text-sm flex-1"
                 placeholder="Enter system prompt for the AI agent..."
               />
             </TabsContent>
             
-            <TabsContent value="training" className="p-4">
+            <TabsContent value="training" className="p-4 flex-1 flex overflow-hidden">
               <Textarea 
                 value={trainingData}
                 onChange={(e) => setTrainingData(e.target.value)}
-                className="min-h-[200px] w-full p-3 text-sm flex-1"
+                className="min-h-0 w-full p-3 text-sm flex-1"
                 placeholder="Enter training data for the AI agent..."
               />
             </TabsContent>
