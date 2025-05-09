@@ -1,11 +1,13 @@
+
 import { useParams, Link } from "react-router-dom";
-import { mockRegulationDetail } from "../data/mockData";
+import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
 import { useState } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { toast } from "@/components/ui/use-toast";
+import { StatusBadge } from "../components/StatusBadge";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +31,9 @@ export default function RegulationDetailsPage() {
       sender: "agent"
     }
   ]);
+  
+  // Find the current regulation data from mockRegulations using the id param
+  const currentRegulation = mockRegulations.find(reg => reg.id === id);
   
   // New state for feedback dialog
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -116,8 +121,12 @@ export default function RegulationDetailsPage() {
         
         <div className="flex justify-between items-start mt-2">
           <div>
-            <div className="text-sm text-muted-foreground">2019-101 LR</div>
-            <h1 className="text-2xl font-bold">Skilled Trades Regulation Rules</h1>
+            {currentRegulation && (
+              <>
+                <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
+                <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
+              </>
+            )}
           </div>
           <Button variant="outline" onClick={handleSave} className={saved ? "bg-primary/10" : ""}>
             <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-primary" : ""}`} />
@@ -185,48 +194,83 @@ export default function RegulationDetailsPage() {
             
             <div className="flex-1 overflow-auto">
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <div className="text-sm text-muted-foreground">{mockRegulationDetail.reference}</div>
-                    <h2 className="text-xl font-medium">{mockRegulationDetail.title}</h2>
-                  </div>
-                  <div className="flex space-x-2">
-                    <Button variant="ghost" onClick={handleLike} className={liked ? "text-green-600" : ""}>
-                      <ThumbsUp className={`h-4 w-4 ${liked ? "fill-green-600" : ""}`} />
+                {currentRegulation && (
+                  <>
+                    <div className="flex justify-between items-start">
+                      <div className="w-full">
+                        {/* Title: Rule Set Number + Rule Set Title (matching feed layout) */}
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="text-sm font-medium text-muted-foreground">{currentRegulation.regulationId}</span>
+                          <h3 className="text-lg font-medium">{currentRegulation.title}</h3>
+                        </div>
+                        
+                        {/* Department - Bureau (matching feed layout) */}
+                        <div className="text-sm text-muted-foreground mb-2">
+                          {currentRegulation.department} - {currentRegulation.division}
+                        </div>
+                        
+                        {/* Quick Summary (matching feed layout) */}
+                        <p className="text-sm mb-3">{currentRegulation.description}</p>
+                        
+                        <div className="mt-6 text-sm text-muted-foreground">
+                          Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
+                        </div>
+                        
+                        {/* Filing Date and Effective Date (matching feed layout) */}
+                        <div className="flex justify-between items-center mt-3 text-xs">
+                          <div className="flex items-center gap-4">
+                            <div>
+                              <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <StatusBadge status={currentRegulation.status} />
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="flex space-x-2">
+                        <Button variant="ghost" onClick={handleLike} className={liked ? "text-green-600" : ""}>
+                          <ThumbsUp className={`h-4 w-4 ${liked ? "fill-green-600" : ""}`} />
+                        </Button>
+                        <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
+                          <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    {/* Additional content from mockRegulationDetail */}
+                    <div>
+                      <h3 className="text-md font-medium mb-2">Key Features:</h3>
+                      <ul className="list-disc pl-6 space-y-1">
+                        {mockRegulationDetail.keyFeatures.map((feature, index) => (
+                          <li key={index}>{feature}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    
+                    <Button variant="outline" className="mt-4">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-4 w-4 mr-2"
+                      >
+                        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                        <polyline points="14 2 14 8 20 8" />
+                      </svg>
+                      View Full Rulemaking Request (RFR)
                     </Button>
-                    <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
-                      <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
-                    </Button>
-                  </div>
-                </div>
-                
-                <p>{mockRegulationDetail.description}</p>
-                
-                <div>
-                  <h3 className="text-md font-medium mb-2">Key Features:</h3>
-                  <ul className="list-disc pl-6 space-y-1">
-                    {mockRegulationDetail.keyFeatures.map((feature, index) => (
-                      <li key={index}>{feature}</li>
-                    ))}
-                  </ul>
-                </div>
-                
-                <Button variant="outline" className="mt-4">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-4 w-4 mr-2"
-                  >
-                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                    <polyline points="14 2 14 8 20 8" />
-                  </svg>
-                  View Full Rulemaking Request (RFR)
-                </Button>
+                  </>
+                )}
               </TabsContent>
               
               <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
