@@ -3,8 +3,9 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
 import { useState } from "react";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../components/ui/resizable";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -71,23 +72,24 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2">
-          <div className="border rounded-lg bg-card">
-            <Tabs defaultValue="summary">
-              <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
-                <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                  Rule Summary
-                </TabsTrigger>
-                <TabsTrigger value="timeline" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                  Timeline
-                </TabsTrigger>
-                <TabsTrigger value="commentary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                  AI Commentary
-                </TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="summary" className="p-6 space-y-4">
+      <ResizablePanelGroup direction="horizontal" className="min-h-[600px] border rounded-lg bg-card overflow-hidden">
+        {/* Left panel - Rule content */}
+        <ResizablePanel defaultSize={50} minSize={30}>
+          <Tabs defaultValue="summary" className="h-full flex flex-col">
+            <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
+              <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
+                Rule Summary
+              </TabsTrigger>
+              <TabsTrigger value="timeline" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
+                Timeline
+              </TabsTrigger>
+              <TabsTrigger value="commentary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
+                AI Commentary
+              </TabsTrigger>
+            </TabsList>
+            
+            <div className="flex-1 overflow-auto">
+              <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
                 <div className="flex justify-between items-start">
                   <div>
                     <div className="text-sm text-muted-foreground">{mockRegulationDetail.reference}</div>
@@ -132,19 +134,21 @@ export default function RegulationDetailsPage() {
                 </Button>
               </TabsContent>
               
-              <TabsContent value="timeline" className="p-6">
+              <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
                 <h2 className="text-xl font-medium mb-4">Timeline</h2>
-                <div className="pl-4">
+                <div className="space-y-4">
                   {mockRegulationDetail.timeline.map((item, index) => (
-                    <div key={index} className="timeline-item">
-                      <div className="font-medium">{item.stage} <span className="text-sm text-muted-foreground ml-2">{item.date}</span></div>
-                      <p className="text-sm mt-1">{item.description}</p>
+                    <div key={index} className="timeline-item relative pl-6 pb-6 border-l">
+                      <div className="absolute w-3 h-3 bg-primary rounded-full -left-1.5 mt-1.5"></div>
+                      <div className="font-medium">{item.stage}</div>
+                      <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
+                      <p className="text-sm">{item.description}</p>
                     </div>
                   ))}
                 </div>
               </TabsContent>
               
-              <TabsContent value="commentary" className="divide-y">
+              <TabsContent value="commentary" className="divide-y h-full m-0 overflow-auto">
                 {mockRegulationDetail.commentary.map((comment, index) => (
                   <div key={index} className="p-6">
                     <div className="flex justify-between items-start mb-3">
@@ -168,61 +172,21 @@ export default function RegulationDetailsPage() {
                   </div>
                 ))}
               </TabsContent>
-            </Tabs>
-            
-            <div className="p-6 border-t">
-              <h2 className="text-xl font-medium mb-4">Additional Sources</h2>
-              <div className="space-y-3">
-                {mockRegulationDetail.sources.map((source, index) => (
-                  <div key={index} className="flex items-center">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-4 w-4 mr-3 text-primary"
-                    >
-                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                    </svg>
-                    <div className="flex-1">
-                      <span className="text-sm text-muted-foreground">{source.type}</span>
-                      <div className="text-primary hover:underline cursor-pointer">{source.url}</div>
-                    </div>
-                  </div>
-                ))}
-                
-                <Button variant="outline" className="w-full mt-2">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-4 w-4 mr-2"
-                  >
-                    <path d="M5 12h14" />
-                    <path d="M12 5v14" />
-                  </svg>
-                  Add Additional Source
-                </Button>
-              </div>
             </div>
-          </div>
-        </div>
+          </Tabs>
+        </ResizablePanel>
         
-        <div className="md:col-span-1">
-          <div className="border rounded-lg bg-card">
+        {/* Resizer handle */}
+        <ResizableHandle withHandle />
+        
+        {/* Right panel - Chat */}
+        <ResizablePanel defaultSize={50} minSize={30}>
+          <div className="flex flex-col h-full">
             <div className="p-4 border-b">
               <h2 className="font-medium">Chat with Rule Assistant</h2>
             </div>
             
-            <div className="h-[400px] overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[85%] rounded-lg p-3 ${
@@ -236,7 +200,7 @@ export default function RegulationDetailsPage() {
               ))}
             </div>
             
-            <div className="border-t p-3">
+            <div className="border-t p-4">
               <div className="flex gap-2">
                 <input 
                   type="text" 
@@ -251,23 +215,55 @@ export default function RegulationDetailsPage() {
                   }}
                 />
                 <Button size="sm" onClick={sendMessage}>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-4 w-4"
-                  >
-                    <path d="m22 2-7 20-4-9-9-4Z" />
-                    <path d="M22 2 11 13" />
-                  </svg>
+                  <Send className="h-4 w-4" />
                 </Button>
               </div>
             </div>
           </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+      
+      <div className="mt-6">
+        <h2 className="text-xl font-medium mb-4">Additional Sources</h2>
+        <div className="space-y-3">
+          {mockRegulationDetail.sources.map((source, index) => (
+            <div key={index} className="flex items-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 mr-3 text-primary"
+              >
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+              <div className="flex-1">
+                <span className="text-sm text-muted-foreground">{source.type}</span>
+                <div className="text-primary hover:underline cursor-pointer">{source.url}</div>
+              </div>
+            </div>
+          ))}
+          
+          <Button variant="outline" className="w-full mt-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 mr-2"
+            >
+              <path d="M5 12h14" />
+              <path d="M12 5v14" />
+            </svg>
+            Add Additional Source
+          </Button>
         </div>
       </div>
     </div>
