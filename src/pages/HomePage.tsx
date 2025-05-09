@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
@@ -8,36 +7,26 @@ import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
-
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState("all");
-  const { savedRegulations } = useSavedRegulations();
-  
+  const {
+    savedRegulations
+  } = useSavedRegulations();
   const itemsPerPage = 10;
-  
+
   // Filter regulations based on search and active tab
   const filteredRegulations = mockRegulations.filter(reg => {
-    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || 
-                          reg.description.toLowerCase().includes(search.toLowerCase()) ||
-                          reg.regulationId.toLowerCase().includes(search.toLowerCase()) ||
-                          reg.department.toLowerCase().includes(search.toLowerCase());
-    
+    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || reg.description.toLowerCase().includes(search.toLowerCase()) || reg.regulationId.toLowerCase().includes(search.toLowerCase()) || reg.department.toLowerCase().includes(search.toLowerCase());
     if (activeTab === "all") {
       return matchesSearch;
     } else {
       return matchesSearch && savedRegulations.includes(reg.id);
     }
   });
-  
-  const paginatedRegulations = filteredRegulations.slice(
-    (currentPage - 1) * itemsPerPage, 
-    currentPage * itemsPerPage
-  );
-  
+  const paginatedRegulations = filteredRegulations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   const totalPages = Math.ceil(filteredRegulations.length / itemsPerPage);
-
   return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
@@ -71,9 +60,8 @@ export default function HomePage() {
         </div>
         
         <div className="space-y-4">
-          {paginatedRegulations.map(regulation => (
-            <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
-              <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card">
+          {paginatedRegulations.map(regulation => <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
+              <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
                 <div className="flex justify-between items-start">
                   <div className="w-full">
                     {/* Title: Rule Set Number + Rule Set Title */}
@@ -108,8 +96,7 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            </Link>
-          ))}
+            </Link>)}
         </div>
         
         <div className="flex justify-between items-center mt-6">
@@ -123,64 +110,43 @@ export default function HomePage() {
               <span className="ml-1">Previous</span>
             </Button>
             
-            {totalPages <= 5 ? (
-              // Display all pages if there are 5 or fewer
-              Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => (
-                <Button 
-                  key={pageNum} 
-                  variant={currentPage === pageNum ? "default" : "outline"} 
-                  size="sm" 
-                  onClick={() => setCurrentPage(pageNum)}
-                >
+            {totalPages <= 5 ?
+          // Display all pages if there are 5 or fewer
+          Array.from({
+            length: totalPages
+          }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)}>
                   {pageNum}
-                </Button>
-              ))
-            ) : (
-              // Display pagination with ellipsis for many pages
-              <>
+                </Button>) :
+          // Display pagination with ellipsis for many pages
+          <>
                 <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)}>
                   1
                 </Button>
                 
-                {currentPage > 3 && (
-                  <Button variant="outline" size="sm" disabled>
+                {currentPage > 3 && <Button variant="outline" size="sm" disabled>
                     ...
-                  </Button>
-                )}
+                  </Button>}
                 
-                {currentPage > 2 && (
-                  <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)}>
+                {currentPage > 2 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)}>
                     {currentPage - 1}
-                  </Button>
-                )}
+                  </Button>}
                 
-                {currentPage !== 1 && currentPage !== totalPages && (
-                  <Button variant="default" size="sm">
+                {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm">
                     {currentPage}
-                  </Button>
-                )}
+                  </Button>}
                 
-                {currentPage < totalPages - 1 && (
-                  <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)}>
+                {currentPage < totalPages - 1 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)}>
                     {currentPage + 1}
-                  </Button>
-                )}
+                  </Button>}
                 
-                {currentPage < totalPages - 2 && (
-                  <Button variant="outline" size="sm" disabled>
+                {currentPage < totalPages - 2 && <Button variant="outline" size="sm" disabled>
                     ...
-                  </Button>
-                )}
+                  </Button>}
                 
-                <Button 
-                  variant={currentPage === totalPages ? "default" : "outline"} 
-                  size="sm" 
-                  onClick={() => setCurrentPage(totalPages)}
-                >
+                <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)}>
                   {totalPages}
                 </Button>
-              </>
-            )}
+              </>}
             
             <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
               <span className="mr-1">Next</span>
