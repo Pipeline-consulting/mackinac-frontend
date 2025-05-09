@@ -222,50 +222,6 @@ export default function RegulationDetailsPage() {
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
-      
-      <div className="mt-6">
-        <h2 className="text-xl font-medium mb-4">Additional Sources</h2>
-        <div className="space-y-3">
-          {mockRegulationDetail.sources.map((source, index) => (
-            <div key={index} className="flex items-center">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4 mr-3 text-primary"
-              >
-                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-              </svg>
-              <div className="flex-1">
-                <span className="text-sm text-muted-foreground">{source.type}</span>
-                <div className="text-primary hover:underline cursor-pointer">{source.url}</div>
-              </div>
-            </div>
-          ))}
-          
-          <Button variant="outline" className="w-full mt-2">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4 mr-2"
-            >
-              <path d="M5 12h14" />
-              <path d="M12 5v14" />
-            </svg>
-            Add Additional Source
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }
