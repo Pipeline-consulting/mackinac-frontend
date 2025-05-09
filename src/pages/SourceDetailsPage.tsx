@@ -34,7 +34,7 @@ export default function SourceDetailsPage() {
           <div className="space-y-4">
             <div>
               <label className="text-sm text-muted-foreground">URL</label>
-              <div className="mt-1">{source.url}</div>
+              <div className="mt-1 truncate" title={source.url}>{source.url}</div>
             </div>
             
             <div>
