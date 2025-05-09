@@ -1,4 +1,3 @@
-
 import { useParams } from "react-router-dom";
 import { mockSources, mockLogs } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
