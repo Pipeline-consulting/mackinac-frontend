@@ -10,11 +10,11 @@ import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuItem,
 } from "../components/ui/dropdown-menu";
 import { Checkbox } from "../components/ui/checkbox";
 
@@ -86,11 +86,13 @@ export default function HomePage() {
               <DropdownMenuSeparator />
               
               {departments.map((department) => (
-                <DropdownMenuCheckboxItem
+                <DropdownMenuItem
                   key={department}
-                  checked={selectedSources.includes(department)}
-                  onCheckedChange={() => toggleSource(department)}
                   className="flex items-center gap-2"
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    toggleSource(department);
+                  }}
                 >
                   <Checkbox 
                     id={`source-${department}`}
@@ -99,7 +101,7 @@ export default function HomePage() {
                     className="mr-1"
                   />
                   {department}
-                </DropdownMenuCheckboxItem>
+                </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -212,4 +214,3 @@ export default function HomePage() {
       </div>
     </div>;
 }
-
