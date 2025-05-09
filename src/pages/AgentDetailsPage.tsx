@@ -1,3 +1,4 @@
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
@@ -205,8 +206,8 @@ export default function AgentDetailsPage() {
                     {msg.sender === 'agent' ? (
                       <Bot className="h-5 w-5 text-primary" />
                     ) : null}
-                    <AvatarFallback>
-                      {msg.sender === 'agent' ? 'AI' : 'U'}
+                    <AvatarFallback className="flex items-center justify-center">
+                      {msg.sender === 'agent' ? '' : 'U'}
                     </AvatarFallback>
                   </Avatar>
                   
