@@ -5,8 +5,9 @@ import { mockAgents } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Pencil, Send } from "lucide-react";
+import { Pencil, Send, Save, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
+import { toast } from "../hooks/use-toast";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +27,10 @@ export default function AgentDetailsPage() {
   
   // Find agent by id
   const agent = mockAgents.find(a => a.id === id);
+  
+  // State for editing system prompt
+  const [isEditing, setIsEditing] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
   
   if (!agent) {
     return <div className="p-6">Agent not found</div>;
@@ -60,12 +65,27 @@ export default function AgentDetailsPage() {
     }, 1000);
   };
 
+  const handleSavePrompt = () => {
+    // In a real app, this would save to the backend
+    setIsEditing(false);
+    toast({
+      title: "System prompt updated",
+      description: "Your changes have been saved successfully."
+    });
+  };
+
+  const handleCancelEdit = () => {
+    // Reset to original value and exit edit mode
+    setSystemPrompt(agent.systemPrompt);
+    setIsEditing(false);
+  };
+
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agent.name}</span></h1>
-        <Button>
-          <Pencil className="h-4 w-4 mr-2" />
+        <Button onClick={handleSavePrompt}>
+          <Save className="h-4 w-4 mr-2" />
           Save Changes
         </Button>
       </div>
@@ -74,15 +94,37 @@ export default function AgentDetailsPage() {
         <div className="border rounded-lg bg-card p-5">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-medium">System Prompt</h2>
-            <Button variant="outline" size="sm">
-              <Pencil className="h-3 w-3 mr-1" />
-              Edit
-            </Button>
+            {!isEditing ? (
+              <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                <Pencil className="h-3 w-3 mr-1" />
+                Edit
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={handleCancelEdit}>
+                  <X className="h-3 w-3 mr-1" />
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleSavePrompt}>
+                  <Save className="h-3 w-3 mr-1" />
+                  Save
+                </Button>
+              </div>
+            )}
           </div>
           
-          <div className="bg-muted/30 rounded-md p-4 text-sm">
-            <p>{agent.systemPrompt}</p>
-          </div>
+          {isEditing ? (
+            <Textarea 
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              className="min-h-[200px] w-full p-3 text-sm"
+              placeholder="Enter system prompt for the AI agent..."
+            />
+          ) : (
+            <div className="bg-muted/30 rounded-md p-4 text-sm">
+              <p>{systemPrompt}</p>
+            </div>
+          )}
         </div>
         
         <div className="border rounded-lg bg-card flex flex-col">
