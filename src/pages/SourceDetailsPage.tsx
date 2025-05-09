@@ -7,6 +7,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Search } from "lucide-react";
 
+const agents = [
+  {
+    id: "1",
+    name: "Rules Agent Version 1",
+    status: "Active",
+  },
+  {
+    id: "2",
+    name: "Rules Agent Version 2",
+    status: "Inactive",
+  }
+];
+
 export default function SourceDetailsPage() {
   const { id } = useParams<{ id: string }>();
   
@@ -50,15 +63,16 @@ export default function SourceDetailsPage() {
           
           <div className="mt-6">
             <h3 className="text-md font-medium mb-3">Connected AI Agents</h3>
-            <Select defaultValue="building-code">
+            <Select defaultValue="1">
               <SelectTrigger>
                 <SelectValue placeholder="Select AI agent" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="building-code">Building Code Analysis Agent</SelectItem>
-                <SelectItem value="safety">Safety Compliance Agent</SelectItem>
-                <SelectItem value="electrical">Electrical Code Agent</SelectItem>
-                <SelectItem value="plumbing">Plumbing Regulations Agent</SelectItem>
+                {agents.map(agent => (
+                  <SelectItem key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
