@@ -26,7 +26,7 @@ export default function HistoryPage() {
                   </div>
                 </div>
                 
-                <div className="bg-secondary min-w-[40px] h-7 rounded-full flex items-center justify-center text-sm font-medium">
+                <div className="bg-secondary min-w-[40px] h-7 rounded-full flex items-center justify-center text-sm font-medium px-[20px]">
                   {item.messageCount} messages
                 </div>
               </div>
