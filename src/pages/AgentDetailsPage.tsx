@@ -1,14 +1,14 @@
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Check, Pencil, Send, X, Bot } from "lucide-react";
+import { Check, Send, Bot, Save } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,9 +29,9 @@ export default function AgentDetailsPage() {
   // Find agent by id
   const agent = mockAgents.find(a => a.id === id);
   
-  // State for editing system prompt
-  const [isEditing, setIsEditing] = useState(false);
+  // State for system prompt and training data
   const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
+  const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
   
   // State for editing agent name
   const [isEditingName, setIsEditingName] = useState(false);
@@ -72,17 +72,10 @@ export default function AgentDetailsPage() {
 
   const handleSavePrompt = () => {
     // In a real app, this would save to the backend
-    setIsEditing(false);
     toast({
-      title: "System prompt updated",
+      title: "Changes saved",
       description: "Your changes have been saved successfully."
     });
-  };
-
-  const handleCancelEdit = () => {
-    // Reset to original value and exit edit mode
-    setSystemPrompt(agent.systemPrompt);
-    setIsEditing(false);
   };
   
   const handleSaveName = () => {
@@ -133,40 +126,39 @@ export default function AgentDetailsPage() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
-        <div className="border rounded-lg bg-card p-5 flex flex-col">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-medium">System Prompt</h2>
-            {!isEditing ? (
-              <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
-                <Pencil className="h-3 w-3 mr-1" />
-                Edit
-              </Button>
-            ) : (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={handleCancelEdit}>
-                  <X className="h-3 w-3 mr-1" />
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={handleSavePrompt}>
-                  <Check className="h-3 w-3 mr-1" />
-                  Save
-                </Button>
-              </div>
-            )}
+        <div className="border rounded-lg bg-card flex flex-col">
+          <div className="flex justify-between items-center p-4 border-b">
+            <h2 className="text-lg font-medium">Agent Configuration</h2>
+            <Button variant="outline" size="sm" onClick={handleSavePrompt}>
+              <Save className="h-3 w-3 mr-1" />
+              Save
+            </Button>
           </div>
           
-          {isEditing ? (
-            <Textarea 
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              className="min-h-[200px] w-full p-3 text-sm flex-1"
-              placeholder="Enter system prompt for the AI agent..."
-            />
-          ) : (
-            <div className="bg-muted/30 rounded-md p-4 text-sm flex-1 overflow-y-auto">
-              <p>{systemPrompt}</p>
-            </div>
-          )}
+          <Tabs defaultValue="system" className="flex-1 flex flex-col">
+            <TabsList className="mx-4 mt-2">
+              <TabsTrigger value="system">System Prompt</TabsTrigger>
+              <TabsTrigger value="training">Training</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="system" className="flex-1 p-4 pt-2">
+              <Textarea 
+                value={systemPrompt}
+                onChange={(e) => setSystemPrompt(e.target.value)}
+                className="min-h-[200px] w-full p-3 text-sm flex-1 h-full"
+                placeholder="Enter system prompt for the AI agent..."
+              />
+            </TabsContent>
+            
+            <TabsContent value="training" className="flex-1 p-4 pt-2">
+              <Textarea 
+                value={trainingData}
+                onChange={(e) => setTrainingData(e.target.value)}
+                className="min-h-[200px] w-full p-3 text-sm flex-1 h-full"
+                placeholder="Enter training data for the AI agent..."
+              />
+            </TabsContent>
+          </Tabs>
         </div>
         
         <div className="border rounded-lg bg-card flex flex-col">
