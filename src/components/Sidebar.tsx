@@ -11,7 +11,7 @@ export function Sidebar() {
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
-  return <div className="w-56 min-h-screen text-sidebar-foreground border-r bg-zinc-900">
+  return <div className="w-56 min-h-screen text-sidebar-foreground border-r bg-zinc-800">
       <div className="p-4 border-b border-gray-800">
         <h1 className="text-lg font-semibold">Mackinaw Center</h1>
       </div>
