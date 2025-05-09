@@ -26,15 +26,6 @@ export default function LoginPage() {
   return <div className="flex min-h-screen">
       <div className="w-2/5 flex flex-col justify-center px-10 py-12 bg-zinc-800">
         <div className="mb-6 flex items-center">
-          <div className="bg-white p-3 rounded-md mr-3">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-black">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M7 7h.01" />
-              <path d="M17 7h.01" />
-              <path d="M7 17h.01" />
-              <path d="M17 17h.01" />
-            </svg>
-          </div>
           <h1 className="text-2xl font-bold text-white">Mackinaw Center</h1>
         </div>
         
