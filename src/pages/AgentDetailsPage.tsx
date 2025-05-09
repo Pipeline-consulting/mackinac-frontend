@@ -1,4 +1,3 @@
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
@@ -10,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { cn } from "../lib/utils";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -129,10 +129,32 @@ export default function AgentDetailsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
         <div className="border rounded-lg bg-card flex flex-col">
           <Tabs defaultValue="system" className="w-full">
-            <TabsList className="ml-4 mt-4">
-              <TabsTrigger value="system">System Prompt</TabsTrigger>
-              <TabsTrigger value="training">Training</TabsTrigger>
-            </TabsList>
+            <div className="border-b">
+              <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
+                <TabsTrigger 
+                  value="system" 
+                  className={cn(
+                    "px-2 data-[state=active]:shadow-none relative h-12",
+                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
+                    "after:h-[1px] after:bg-border",
+                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
+                  )}
+                >
+                  System Prompt
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="training" 
+                  className={cn(
+                    "px-2 data-[state=active]:shadow-none relative h-12",
+                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
+                    "after:h-[1px] after:bg-border",
+                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
+                  )}
+                >
+                  Training
+                </TabsTrigger>
+              </TabsList>
+            </div>
             
             <TabsContent value="system" className="p-4">
               <div className="flex justify-end mb-2">
