@@ -128,34 +128,38 @@ export default function AgentDetailsPage() {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
         <div className="border rounded-lg bg-card flex flex-col">
-          <div className="flex justify-between items-center p-4 border-b">
-            <h2 className="text-lg font-medium">Agent Configuration</h2>
-            <Button variant="outline" size="sm" onClick={handleSavePrompt}>
-              <Save className="h-3 w-3 mr-1" />
-              Save
-            </Button>
-          </div>
-          
-          <Tabs defaultValue="system" className="flex-1 flex flex-col">
-            <TabsList className="mx-4 mt-2">
+          <Tabs defaultValue="system" className="w-full">
+            <TabsList className="ml-4 mt-4">
               <TabsTrigger value="system">System Prompt</TabsTrigger>
               <TabsTrigger value="training">Training</TabsTrigger>
             </TabsList>
             
-            <TabsContent value="system" className="flex-1 p-4 pt-2">
+            <TabsContent value="system" className="p-4">
+              <div className="flex justify-end mb-2">
+                <Button variant="outline" size="sm" onClick={handleSavePrompt}>
+                  <Save className="h-3 w-3 mr-1" />
+                  Save
+                </Button>
+              </div>
               <Textarea 
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
-                className="min-h-[200px] w-full p-3 text-sm flex-1 h-full"
+                className="min-h-[200px] w-full p-3 text-sm flex-1"
                 placeholder="Enter system prompt for the AI agent..."
               />
             </TabsContent>
             
-            <TabsContent value="training" className="flex-1 p-4 pt-2">
+            <TabsContent value="training" className="p-4">
+              <div className="flex justify-end mb-2">
+                <Button variant="outline" size="sm" onClick={handleSavePrompt}>
+                  <Save className="h-3 w-3 mr-1" />
+                  Save
+                </Button>
+              </div>
               <Textarea 
                 value={trainingData}
                 onChange={(e) => setTrainingData(e.target.value)}
-                className="min-h-[200px] w-full p-3 text-sm flex-1 h-full"
+                className="min-h-[200px] w-full p-3 text-sm flex-1"
                 placeholder="Enter training data for the AI agent..."
               />
             </TabsContent>
