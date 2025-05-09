@@ -52,7 +52,7 @@ export default function RegulationDetailsPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="flex flex-col h-[calc(100vh-64px)] p-6">
       <div className="mb-6">
         <Link to="/" className="inline-flex items-center text-sm text-primary hover:underline">
           <ArrowLeft className="h-4 w-4 mr-1" />
@@ -71,9 +71,9 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      <div className="flex flex-col md:flex-row gap-6 min-h-[600px]">
+      <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
         {/* Left panel - Rule content */}
-        <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden">
+        <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
           <Tabs defaultValue="summary" className="h-full flex flex-col">
             <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
               <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
@@ -176,7 +176,7 @@ export default function RegulationDetailsPage() {
         </div>
         
         {/* Right panel - Chat */}
-        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col min-h-[600px]">
+        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="p-4 border-b">
             <h2 className="font-medium">Chat with Rule Assistant</h2>
           </div>
