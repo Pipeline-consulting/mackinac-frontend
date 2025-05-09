@@ -59,7 +59,7 @@ export default function HomePage() {
           </div>
         </div>
         
-        <div className="space-y-4">
+        <div className="space-y-6">
           {paginatedRegulations.map(regulation => (
             <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
               <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card">
