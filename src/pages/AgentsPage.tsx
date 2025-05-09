@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { mockAgents } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
@@ -8,28 +7,16 @@ import { Link } from "react-router-dom";
 import { Search, MessageSquare, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
-
 export default function AgentsPage() {
   const [search, setSearch] = useState("");
-  
-  const filteredAgents = mockAgents.filter(agent =>
-    agent.name.toLowerCase().includes(search.toLowerCase()) ||
-    agent.description.toLowerCase().includes(search.toLowerCase())
-  );
-  
-  return (
-    <div className="p-6">
+  const filteredAgents = mockAgents.filter(agent => agent.name.toLowerCase().includes(search.toLowerCase()) || agent.description.toLowerCase().includes(search.toLowerCase()));
+  return <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">AI Agents</h1>
         <div className="flex space-x-3">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search AI agents..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Input placeholder="Search AI agents..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
           <Dialog>
@@ -56,10 +43,7 @@ export default function AgentsPage() {
                 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">System Prompt</label>
-                  <Textarea 
-                    placeholder="Enter system instructions for the AI agent..."
-                    className="min-h-[120px]"
-                  />
+                  <Textarea placeholder="Enter system instructions for the AI agent..." className="min-h-[120px]" />
                 </div>
                 
                 <div className="space-y-2">
@@ -80,9 +64,8 @@ export default function AgentsPage() {
       </div>
       
       <div className="space-y-4">
-        {filteredAgents.map(agent => (
-          <Link to={`/agents/${agent.id}`} key={agent.id}>
-            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card">
+        {filteredAgents.map(agent => <Link to={`/agents/${agent.id}`} key={agent.id}>
+            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card my-[14px]">
               <div className="flex items-start">
                 <div className="p-2 rounded bg-primary/10 text-primary mr-4">
                   <MessageSquare className="h-5 w-5" />
@@ -97,9 +80,7 @@ export default function AgentsPage() {
                 </div>
               </div>
             </div>
-          </Link>
-        ))}
+          </Link>)}
       </div>
-    </div>
-  );
+    </div>;
 }
