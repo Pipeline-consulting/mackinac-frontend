@@ -19,6 +19,7 @@ export interface Source {
   status: "Active" | "Inactive";
   lastSync: string;
   updateFrequency: string;
+  type?: string; // Added optional type for compatibility
 }
 
 export interface LogEntry {
@@ -55,7 +56,7 @@ export interface Commentary {
   content: string;
 }
 
-export interface Source {
+export interface SourceReference {
   type: string;
   url: string;
 }

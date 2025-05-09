@@ -1,5 +1,5 @@
 
-import { Regulation, Source, LogEntry, Agent, Timeline, Commentary, HistoryItem } from "../types";
+import { Regulation, Source, LogEntry, Agent, Timeline, Commentary, HistoryItem, SourceReference } from "../types";
 
 export const mockRegulations: Regulation[] = [
   {
@@ -122,7 +122,8 @@ export const mockSources: Source[] = [
     url: "https://ars.apps.lara.state.mi.us/",
     status: "Active",
     lastSync: "2 hours ago",
-    updateFrequency: "Every 30 minutes"
+    updateFrequency: "Every 30 minutes",
+    type: "Database"
   },
   {
     id: "2",
@@ -131,7 +132,8 @@ export const mockSources: Source[] = [
     url: "https://www.michigan.gov/lara/",
     status: "Active",
     lastSync: "1 hour ago",
-    updateFrequency: "Every hour"
+    updateFrequency: "Every hour",
+    type: "Registry"
   },
   {
     id: "3",
@@ -140,7 +142,8 @@ export const mockSources: Source[] = [
     url: "https://courts.michigan.gov/api/",
     status: "Active",
     lastSync: "30 minutes ago",
-    updateFrequency: "Every 2 hours"
+    updateFrequency: "Every 2 hours",
+    type: "API"
   },
   {
     id: "4",
@@ -149,7 +152,8 @@ export const mockSources: Source[] = [
     url: "https://michigan.gov/notices/",
     status: "Inactive",
     lastSync: "1 day ago",
-    updateFrequency: "Daily"
+    updateFrequency: "Daily",
+    type: "Feed"
   },
   {
     id: "5",
@@ -158,7 +162,8 @@ export const mockSources: Source[] = [
     url: "https://michigan.gov/economy/data/",
     status: "Active",
     lastSync: "4 hours ago",
-    updateFrequency: "Every 6 hours"
+    updateFrequency: "Every 6 hours",
+    type: "API"
   }
 ];
 
