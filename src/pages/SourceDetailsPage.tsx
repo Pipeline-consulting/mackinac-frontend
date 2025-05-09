@@ -24,8 +24,8 @@ export default function SourceDetailsPage() {
         <Button>Save Changes</Button>
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border rounded-lg bg-card p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="border rounded-lg bg-card p-5 h-fit">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-medium">Source Details</h2>
             <StatusBadge status={source.status as any} />
@@ -64,7 +64,7 @@ export default function SourceDetailsPage() {
           </div>
         </div>
         
-        <div className="border rounded-lg bg-card">
+        <div className="border rounded-lg bg-card col-span-2">
           <div className="flex justify-between items-center p-5 border-b">
             <h2 className="text-lg font-medium">Activity Logs</h2>
             <div className="flex space-x-2">
@@ -76,13 +76,12 @@ export default function SourceDetailsPage() {
           <div className="p-0">
             {mockLogs.map((log, index) => (
               <div key={index} className="border-b last:border-0 p-3 hover:bg-muted/30">
-                <div className="flex justify-between">
-                  <span className={`text-sm font-medium log-${log.level.toLowerCase()}`}>
-                    [{log.timestamp}]
+                <div className="flex justify-between items-center">
+                  <span className={`text-xs font-medium log-${log.level.toLowerCase()} truncate max-w-[70%]`}>
+                    [{log.timestamp}] {log.message}
                   </span>
                   <span className="text-xs bg-gray-100 px-2 py-0.5 rounded">{log.level}</span>
                 </div>
-                <p className="mt-1">{log.message}</p>
               </div>
             ))}
             <div className="p-3 text-center">
