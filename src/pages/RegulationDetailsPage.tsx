@@ -5,12 +5,14 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send } from "lucide-react";
 import { useState } from "react";
+import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
+import { toast } from "@/components/ui/use-toast";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const { isSaved, toggleSavedRegulation } = useSavedRegulations();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([
     {
@@ -19,6 +21,8 @@ export default function RegulationDetailsPage() {
       sender: "agent"
     }
   ]);
+  
+  const saved = id ? isSaved(id) : false;
   
   const sendMessage = () => {
     if (!message.trim()) return;
@@ -48,7 +52,14 @@ export default function RegulationDetailsPage() {
   };
   
   const handleSave = () => {
-    setSaved(!saved);
+    if (id) {
+      toggleSavedRegulation(id);
+      toast({
+        title: saved ? "Regulation removed from saved" : "Regulation saved",
+        description: saved ? "This regulation has been removed from your saved list." : "This regulation has been added to your saved list.",
+        duration: 3000,
+      });
+    }
   };
 
   return (
@@ -66,7 +77,7 @@ export default function RegulationDetailsPage() {
           </div>
           <Button variant="outline" onClick={handleSave} className={saved ? "bg-primary/10" : ""}>
             <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-primary" : ""}`} />
-            Save
+            {saved ? "Saved" : "Save"}
           </Button>
         </div>
       </div>

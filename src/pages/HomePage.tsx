@@ -7,12 +7,13 @@ import { Input } from "../components/ui/input";
 import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState("all");
-  const [savedRegulations, setSavedRegulations] = useState<string[]>([]);
+  const { savedRegulations } = useSavedRegulations();
   
   const itemsPerPage = 5;
   
