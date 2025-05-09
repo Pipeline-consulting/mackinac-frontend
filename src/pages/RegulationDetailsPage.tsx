@@ -41,6 +41,40 @@ export default function RegulationDetailsPage() {
   
   const saved = id ? isSaved(id) : false;
   
+  // Create a timeline array with the provided dates
+  const timeline = [
+    {
+      stage: "Regulatory Impact Statement Received",
+      date: "November 22, 2021",
+      description: "The regulatory impact statement was received for review."
+    },
+    {
+      stage: "Regulatory Impact Statement Approved",
+      date: "January 10, 2022",
+      description: "The regulatory impact statement was approved."
+    },
+    {
+      stage: "Draft Rule Language Approved",
+      date: "January 14, 2022",
+      description: "The draft language for the rule was approved."
+    },
+    {
+      stage: "Joint Committee on Administrative Rules Report Approved",
+      date: "January 13, 2023",
+      description: "JCAR approved the report for the regulation."
+    },
+    {
+      stage: "Filing Date",
+      date: "March 29, 2023",
+      description: "The rule was officially filed with the Secretary of State."
+    },
+    {
+      stage: "Effective Date",
+      date: "June 27, 2023",
+      description: "The rule became effective and enforceable."
+    }
+  ];
+
   const sendMessage = () => {
     if (!message.trim()) return;
     
@@ -298,7 +332,7 @@ export default function RegulationDetailsPage() {
               <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
                 <h2 className="text-xl font-medium mb-4">Timeline</h2>
                 <div className="space-y-4">
-                  {mockRegulationDetail.timeline.map((item, index) => (
+                  {timeline.map((item, index) => (
                     <div key={index} className="timeline-item relative pl-6 pb-6 border-l">
                       <div className="absolute w-3 h-3 bg-primary rounded-full -left-1.5 mt-1.5 flex items-center justify-center">
                         <div className="w-1.5 h-1.5 bg-background rounded-full"></div>
