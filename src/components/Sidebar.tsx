@@ -1,8 +1,10 @@
+
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
 import { Search, BarChart2, MessageSquare, Database, History, User } from "lucide-react";
 import { CommandBar } from "./CommandBar";
+
 export function Sidebar() {
   const location = useLocation();
   const {
@@ -11,7 +13,7 @@ export function Sidebar() {
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
-  return <div className="w-56 min-h-screen text-sidebar-foreground border-r bg-zinc-800">
+  return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-zinc-800 overflow-hidden">
       <div className="p-4 border-b border-gray-800">
         <h1 className="text-lg font-semibold">Mackinaw Center</h1>
       </div>
@@ -20,14 +22,14 @@ export function Sidebar() {
         <CommandBar />
       </div>
 
-      <nav className="p-2">
+      <nav className="p-2 flex-1 overflow-y-auto">
         <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
         <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
         <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} />
         <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
       </nav>
 
-      <div className="absolute bottom-0 left-0 w-56 p-3 border-t border-gray-800">
+      <div className="p-3 border-t border-gray-800">
         <Link to="/settings">
           <Button variant="ghost" className="w-full justify-start gap-3">
             <User className="h-5 w-5" />
@@ -37,12 +39,14 @@ export function Sidebar() {
       </div>
     </div>;
 }
+
 interface NavItemProps {
   to: string;
   icon: React.ReactNode;
   label: string;
   isActive: boolean;
 }
+
 function NavItem({
   to,
   icon,

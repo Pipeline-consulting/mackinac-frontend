@@ -15,7 +15,7 @@ export function MainLayout() {
   }, [isAuthenticated, navigate]);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <Sidebar />
       <div className="flex-1 overflow-auto">
         <Outlet />
