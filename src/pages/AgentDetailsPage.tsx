@@ -1,304 +1,215 @@
+
+import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { useState } from "react";
-import { mockAgents, mockRegulations } from "../data/mockData";
+import { ChatInput } from "../components/ChatInput";
+import { ChatMessage } from "../components/ChatMessage";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Check, Send, Bot, Save, Pencil, X, Search } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
-import { toast } from "../hooks/use-toast";
-import { Input } from "../components/ui/input";
+import { ChatMessage as ChatMessageType } from "../types";
+import { MessageSquare, Info, History, Settings, BookOpen } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { cn } from "../lib/utils";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: "1",
-      content: "Hello! How can I assist you with building codes today?",
-      sender: "agent"
-    },
-    {
-      id: "2",
-      content: "Can you explain the requirements for emergency exits in commercial buildings?",
-      sender: "user"
-    }
-  ]);
+  const [messages, setMessages] = useState<ChatMessageType[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("chat");
   
-  // Find agent by id
-  const agent = mockAgents.find(a => a.id === id);
+  // Mock agent data - in a real implementation this would come from an API
+  const agent = {
+    id: id || "1",
+    name: "Regulatory Analysis Agent",
+    description: "AI assistant specialized in analyzing regulatory documents and answering questions about Michigan regulations.",
+    status: "Active",
+    systemPrompt: "You are a regulatory analysis assistant for the Mackinac Center. Your job is to analyze regulatory documents and provide insights on Michigan state regulations."
+  };
   
-  // State for system prompt and training data
-  const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
-  const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
-  
-  // State for editing agent name
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [agentName, setAgentName] = useState(agent?.name || "");
-  
-  // State for rule selection dropdown
-  const [selectedRule, setSelectedRule] = useState("");
-  const [isRuleDropdownOpen, setIsRuleDropdownOpen] = useState(false);
-  const [ruleSearchQuery, setRuleSearchQuery] = useState("");
-  
-  if (!agent) {
-    return <div className="p-6">Agent not found</div>;
-  }
-  
-  // Filter rules based on search query
-  const filteredRules = mockRegulations.filter(rule => 
-    rule.title.toLowerCase().includes(ruleSearchQuery.toLowerCase()) || 
-    rule.regulationId.toLowerCase().includes(ruleSearchQuery.toLowerCase())
-  );
-  
-  const sendMessage = () => {
-    if (!message.trim()) return;
-    
-    // Add user message
+  useEffect(() => {
+    // Add a welcome message when the chat first loads
     setMessages([
-      ...messages,
       {
-        id: `user-${Date.now()}`,
-        content: message,
-        sender: "user"
+        id: "welcome",
+        content: `Hello! I'm ${agent.name}. How can I assist you with Michigan regulations today?`,
+        sender: "agent",
+        timestamp: new Date().toISOString()
       }
     ]);
+  }, [agent.name]);
+
+  const handleSendMessage = (content: string) => {
+    // Add user message
+    const userMessage: ChatMessageType = {
+      id: `user-${Date.now()}`,
+      content,
+      sender: "user",
+      timestamp: new Date().toISOString()
+    };
     
-    // Clear input
-    setMessage("");
+    setMessages(prev => [...prev, userMessage]);
     
-    // Simulate agent response (in a real app, you would call an API)
+    // Simulate AI response
+    setIsLoading(true);
+    
     setTimeout(() => {
-      setMessages(prev => [
-        ...prev,
-        {
-          id: `agent-${Date.now()}`,
-          content: "I'm analyzing the regulations regarding emergency exits in commercial buildings. According to building code standards, commercial buildings must have clearly marked exits with illuminated signage, unobstructed pathways, and doors that swing in the direction of exit travel. The number of required exits depends on occupancy load and building size.",
-          sender: "agent"
-        }
-      ]);
-    }, 1000);
-  };
-
-  const handleSavePrompt = () => {
-    // In a real app, this would save to the backend
-    toast({
-      title: "Changes saved",
-      description: "Your changes have been saved successfully."
-    });
+      const aiMessage: ChatMessageType = {
+        id: `agent-${Date.now()}`,
+        content: `I've analyzed your query about "${content.substring(0, 30)}..." and found relevant regulations. Based on Michigan's regulatory framework, this would fall under [Department] jurisdiction. Let me provide more details...`,
+        sender: "agent",
+        timestamp: new Date().toISOString()
+      };
+      
+      setMessages(prev => [...prev, aiMessage]);
+      setIsLoading(false);
+    }, 1500);
   };
   
-  const handleSaveName = () => {
-    // In a real app, this would save to the backend
-    setIsEditingName(false);
-    toast({
-      title: "Agent name updated",
-      description: "Your changes have been saved successfully."
-    });
-  };
-  
-  const handleCancelNameEdit = () => {
-    // Reset to original value and exit edit mode
-    setAgentName(agent.name);
-    setIsEditingName(false);
-  };
-
-  const selectRule = (rule) => {
-    setSelectedRule(rule.regulationId);
-    setIsRuleDropdownOpen(false);
-  };
-
   return (
-    <div className="p-6 h-screen flex flex-col">
+    <div className="p-6 h-[calc(100vh-56px)] flex flex-col">
       <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center">
-          {!isEditingName ? (
-            <div className="flex items-center">
-              <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agentName}</span></h1>
-              <Button variant="ghost" size="sm" onClick={() => setIsEditingName(true)} className="ml-2">
-                <Pencil className="h-3 w-3" fill="currentColor" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center w-full">
-              <Input 
-                value={agentName} 
-                onChange={(e) => setAgentName(e.target.value)} 
-                className="text-primary font-bold text-2xl h-9 flex-1" 
-                autoFocus
-              />
-              <div className="flex ml-2">
-                <Button variant="ghost" size="sm" onClick={handleSaveName} className="p-1">
-                  <Check className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleCancelNameEdit} className="p-1">
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+        <div>
+          <h1 className="text-2xl font-bold">{agent.name}</h1>
+          <p className="text-muted-foreground">{agent.description}</p>
         </div>
-        
-        {/* Save button moved to top-right corner */}
-        <Button variant="default" size="sm" onClick={handleSavePrompt}>
-          <Save className="h-3 w-3 mr-1" />
-          Save
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className={`inline-flex h-2 w-2 rounded-full ${agent.status === "Active" ? "bg-green-500" : "bg-yellow-500"}`}></span>
+          <span>{agent.status}</span>
+        </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-hidden">
-        <div className="border rounded-lg bg-card flex flex-col">
-          <Tabs defaultValue="system" className="w-full h-full flex flex-col">
-            <div className="border-b">
-              <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
-                <TabsTrigger 
-                  value="system" 
-                  className={cn(
-                    "px-2 data-[state=active]:shadow-none relative h-12",
-                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
-                    "after:h-[1px] after:bg-border",
-                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
-                  )}
-                >
-                  System Prompt
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="training" 
-                  className={cn(
-                    "px-2 data-[state=active]:shadow-none relative h-12",
-                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
-                    "after:h-[1px] after:bg-border",
-                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
-                  )}
-                >
-                  Training
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            
-            <TabsContent value="system" className="p-4 flex-1 flex overflow-hidden">
-              <Textarea 
-                value={systemPrompt}
-                onChange={(e) => setSystemPrompt(e.target.value)}
-                className="min-h-0 w-full p-3 text-sm flex-1"
-                placeholder="Enter system prompt for the AI agent..."
-              />
-            </TabsContent>
-            
-            <TabsContent value="training" className="p-4 flex-1 flex overflow-hidden">
-              <Textarea 
-                value={trainingData}
-                onChange={(e) => setTrainingData(e.target.value)}
-                className="min-h-0 w-full p-3 text-sm flex-1"
-                placeholder="Enter training data for the AI agent..."
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <TabsList className="mb-4">
+          <TabsTrigger value="chat" className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4" />
+            Chat
+          </TabsTrigger>
+          <TabsTrigger value="info" className="flex items-center gap-2">
+            <Info className="h-4 w-4" />
+            Info
+          </TabsTrigger>
+          <TabsTrigger value="history" className="flex items-center gap-2">
+            <History className="h-4 w-4" />
+            History
+          </TabsTrigger>
+          <TabsTrigger value="sources" className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4" />
+            Sources
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="flex items-center gap-2">
+            <Settings className="h-4 w-4" />
+            Settings
+          </TabsTrigger>
+        </TabsList>
         
-        <div className="border rounded-lg bg-card flex flex-col">
-          <div className="border-b p-4">
-            <Popover open={isRuleDropdownOpen} onOpenChange={setIsRuleDropdownOpen}>
-              <PopoverTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  role="combobox" 
-                  aria-expanded={isRuleDropdownOpen}
-                  className="w-full justify-between"
-                >
-                  <span className="truncate">
-                    {selectedRule ? 
-                      mockRegulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
-                      "Select a Rule..."
-                    }
-                  </span>
-                  <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[400px] p-0">
-                <Command>
-                  <CommandInput 
-                    placeholder="Search rules..." 
-                    value={ruleSearchQuery}
-                    onValueChange={setRuleSearchQuery}
-                  />
-                  <CommandList>
-                    <CommandEmpty>No rules found.</CommandEmpty>
-                    <CommandGroup>
-                      {filteredRules.map((rule) => (
-                        <CommandItem
-                          key={rule.id}
-                          onSelect={() => selectRule(rule)}
-                          className="py-3"
-                        >
-                          <div className="flex flex-col space-y-1 w-full">
-                            <div className="flex items-center">
-                              <span className="text-xs text-muted-foreground">{rule.regulationId}</span>
-                            </div>
-                            <span className="font-medium truncate">{rule.title}</span>
-                            <span className="text-xs text-muted-foreground">{rule.department}</span>
-                          </div>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-          
-          <div className="flex-1 overflow-auto p-4 space-y-4">
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
-                  {msg.sender === 'agent' ? (
-                    <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
-                      <Bot className="h-5 w-5 text-primary" />
-                    </div>
-                  ) : (
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="flex items-center justify-center">
-                        U
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  
-                  <div className={`rounded-lg p-3 ${
-                    msg.sender === 'agent' 
-                      ? 'bg-secondary text-secondary-foreground' 
-                      : 'bg-primary text-primary-foreground'
-                  }`}>
-                    {msg.content}
-                  </div>
+        <TabsContent value="chat" className="flex-1 flex flex-col space-y-4 mt-0">
+          <div className="flex-1 overflow-y-auto border rounded-md">
+            <div className="divide-y">
+              {messages.map(message => (
+                <ChatMessage key={message.id} message={message} />
+              ))}
+              {isLoading && (
+                <div className="p-4 flex items-center gap-2">
+                  <div className="animate-pulse h-8 w-8 rounded-full bg-primary/20"></div>
+                  <div className="animate-pulse h-4 w-32 rounded-md bg-primary/20"></div>
                 </div>
-              </div>
-            ))}
-          </div>
-          
-          <div className="border-t p-3">
-            <div className="flex gap-2">
-              <Textarea 
-                placeholder="Type your message..." 
-                className="min-h-[50px]"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-              />
-              <Button onClick={sendMessage} className="shrink-0">
-                <Send className="h-4 w-4" />
-              </Button>
+              )}
             </div>
           </div>
-        </div>
-      </div>
+          
+          <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading} placeholder="Ask about Michigan regulations..." />
+        </TabsContent>
+        
+        <TabsContent value="info" className="mt-0">
+          <div className="border rounded-md p-4">
+            <h2 className="text-lg font-medium mb-4">Agent Information</h2>
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">System Prompt</h3>
+                <Textarea 
+                  readOnly 
+                  value={agent.systemPrompt} 
+                  className="mt-1 bg-muted/50" 
+                />
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">Capabilities</h3>
+                <ul className="mt-1 text-sm space-y-1">
+                  <li>• Analyzing regulatory documents</li>
+                  <li>• Answering questions about Michigan regulations</li>
+                  <li>• Tracking regulatory changes</li>
+                  <li>• Providing summaries of complex regulations</li>
+                </ul>
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">Last Updated</h3>
+                <p className="mt-1 text-sm">May 9, 2025</p>
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="history" className="mt-0">
+          <div className="border rounded-md p-4">
+            <h2 className="text-lg font-medium mb-4">Chat History</h2>
+            <p className="text-muted-foreground">No previous conversations found.</p>
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="sources" className="mt-0">
+          <div className="border rounded-md p-4">
+            <h2 className="text-lg font-medium mb-4">Connected Sources</h2>
+            <div className="space-y-2">
+              <div className="p-3 border rounded-md flex justify-between">
+                <div>
+                  <h3 className="font-medium">Michigan Regulatory Registry</h3>
+                  <p className="text-sm text-muted-foreground">Last synced: Today at 10:25 AM</p>
+                </div>
+                <Button variant="outline" size="sm">Reconnect</Button>
+              </div>
+              <div className="p-3 border rounded-md flex justify-between">
+                <div>
+                  <h3 className="font-medium">LARA Database</h3>
+                  <p className="text-sm text-muted-foreground">Last synced: Today at 09:15 AM</p>
+                </div>
+                <Button variant="outline" size="sm">Reconnect</Button>
+              </div>
+            </div>
+            <Button className="w-full mt-4">Add Source</Button>
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="settings" className="mt-0">
+          <div className="border rounded-md p-4">
+            <h2 className="text-lg font-medium mb-4">Agent Settings</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium">Agent Name</label>
+                <Input value={agent.name} className="mt-1" />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Description</label>
+                <Textarea value={agent.description} className="mt-1" />
+              </div>
+              <div>
+                <label className="text-sm font-medium">System Prompt</label>
+                <Textarea value={agent.systemPrompt} className="mt-1" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline">Cancel</Button>
+                <Button>Save Changes</Button>
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
+  );
+}
+
+function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      {...props}
+    />
   );
 }
