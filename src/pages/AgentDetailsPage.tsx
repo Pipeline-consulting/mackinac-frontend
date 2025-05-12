@@ -13,7 +13,7 @@ export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("chat");
+  const [activeTab, setActiveTab] = useState("split-view");
   
   // Mock agent data - in a real implementation this would come from an API
   const agent = {
@@ -78,6 +78,10 @@ export default function AgentDetailsPage() {
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <TabsList className="mb-4">
+          <TabsTrigger value="split-view" className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4" />
+            Split View
+          </TabsTrigger>
           <TabsTrigger value="chat" className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4" />
             Chat
@@ -99,6 +103,56 @@ export default function AgentDetailsPage() {
             Settings
           </TabsTrigger>
         </TabsList>
+        
+        {/* New Split View Tab Content */}
+        <TabsContent value="split-view" className="flex-1 flex flex-row gap-4 mt-0">
+          {/* Chat Section on the left */}
+          <div className="flex-1 flex flex-col">
+            <div className="flex-1 overflow-y-auto border rounded-md">
+              <div className="divide-y">
+                {messages.map(message => (
+                  <ChatMessage key={message.id} message={message} />
+                ))}
+                {isLoading && (
+                  <div className="p-4 flex items-center gap-2">
+                    <div className="animate-pulse h-8 w-8 rounded-full bg-primary/20"></div>
+                    <div className="animate-pulse h-4 w-32 rounded-md bg-primary/20"></div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading} placeholder="Ask about Michigan regulations..." />
+          </div>
+          
+          {/* System Prompt / Info on the right */}
+          <div className="w-1/3 border rounded-md p-4 overflow-y-auto">
+            <h2 className="text-lg font-medium mb-4">Agent Information</h2>
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">System Prompt</h3>
+                <Textarea 
+                  readOnly 
+                  value={agent.systemPrompt} 
+                  className="mt-1 bg-muted/50" 
+                />
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">Capabilities</h3>
+                <ul className="mt-1 text-sm space-y-1">
+                  <li>• Analyzing regulatory documents</li>
+                  <li>• Answering questions about Michigan regulations</li>
+                  <li>• Tracking regulatory changes</li>
+                  <li>• Providing summaries of complex regulations</li>
+                </ul>
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground">Last Updated</h3>
+                <p className="mt-1 text-sm">May 9, 2025</p>
+              </div>
+            </div>
+          </div>
+        </TabsContent>
         
         <TabsContent value="chat" className="flex-1 flex flex-col space-y-4 mt-0">
           <div className="flex-1 overflow-y-auto border rounded-md">
