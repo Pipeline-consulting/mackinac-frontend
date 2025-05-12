@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
@@ -27,7 +26,7 @@ export default function LoginPage() {
   return <div className="flex min-h-screen">
       <div className="w-2/5 flex flex-col justify-center px-10 py-12 bg-zinc-800">
         <div className="mb-6 flex items-center">
-          <h1 className="text-2xl font-bold text-white">Mackinac Center</h1>
+          <h1 className="text-2xl font-bold text-white">Mackinaw Center</h1>
         </div>
         
         <div className="text-white mb-10">
