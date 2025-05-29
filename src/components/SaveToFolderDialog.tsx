@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Plus, FolderOpen } from "lucide-react";
+import { useSavedFolders } from "../contexts/SavedFoldersContext";
+
+interface SaveToFolderDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  regulationId: string;
+  currentFolderId?: string;
+  onSave: (folderId: string) => void;
+}
+
+export function SaveToFolderDialog({ 
+  open, 
+  onOpenChange, 
+  regulationId, 
+  currentFolderId, 
+  onSave 
+}: SaveToFolderDialogProps) {
+  const { folders, createFolder } = useSavedFolders();
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+
+  const handleCreateFolder = () => {
+    if (newFolderName.trim()) {
+      const newFolderId = createFolder(newFolderName.trim());
+      onSave(newFolderId);
+      setNewFolderName("");
+      setIsCreatingFolder(false);
+      onOpenChange(false);
+    }
+  };
+
+  const handleSelectFolder = (folderId: string) => {
+    onSave(folderId);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Save to Folder</DialogTitle>
+        </DialogHeader>
+        
+        <div className="space-y-4">
+          {/* Existing Folders */}
+          <div className="grid grid-cols-2 gap-2">
+            {folders.map((folder) => (
+              <Button
+                key={folder.id}
+                variant={currentFolderId === folder.id ? "default" : "outline"}
+                className="h-auto p-4 flex flex-col items-center gap-2"
+                onClick={() => handleSelectFolder(folder.id)}
+              >
+                <FolderOpen className="h-5 w-5" />
+                <span className="text-sm font-medium">{folder.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {folder.regulationIds.length} items
+                </span>
+              </Button>
+            ))}
+          </div>
+
+          {/* Create New Folder */}
+          {!isCreatingFolder ? (
+            <Button
+              variant="outline"
+              className="w-full h-auto p-4 flex flex-col items-center gap-2 border-dashed"
+              onClick={() => setIsCreatingFolder(true)}
+            >
+              <Plus className="h-5 w-5" />
+              <span className="text-sm">Create New Folder</span>
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <Input
+                placeholder="Folder name"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleCreateFolder();
+                  }
+                  if (e.key === 'Escape') {
+                    setIsCreatingFolder(false);
+                    setNewFolderName("");
+                  }
+                }}
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={handleCreateFolder}>
+                  Create
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  onClick={() => {
+                    setIsCreatingFolder(false);
+                    setNewFolderName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

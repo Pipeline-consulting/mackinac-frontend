@@ -1,5 +1,6 @@
 
-import { createContext, useContext, useState, ReactNode, useEffect } from "react";
+import { createContext, useContext, ReactNode } from "react";
+import { useSavedFolders } from "./SavedFoldersContext";
 
 interface SavedRegulationsContextType {
   savedRegulations: string[];
@@ -10,23 +11,18 @@ interface SavedRegulationsContextType {
 const SavedRegulationsContext = createContext<SavedRegulationsContextType | undefined>(undefined);
 
 export const SavedRegulationsProvider = ({ children }: { children: ReactNode }) => {
-  // Load saved regulations from localStorage on component mount
-  const [savedRegulations, setSavedRegulations] = useState<string[]>(() => {
-    const stored = localStorage.getItem("savedRegulations");
-    return stored ? JSON.parse(stored) : [];
-  });
+  const { folders, getRegulationFolder, removeRegulationFromFolder } = useSavedFolders();
 
-  // Save to localStorage whenever the savedRegulations state changes
-  useEffect(() => {
-    localStorage.setItem("savedRegulations", JSON.stringify(savedRegulations));
-  }, [savedRegulations]);
+  // Get all saved regulation IDs from all folders
+  const savedRegulations = folders.flatMap(folder => folder.regulationIds);
 
   const toggleSavedRegulation = (id: string) => {
-    setSavedRegulations(prev => 
-      prev.includes(id) 
-        ? prev.filter(regId => regId !== id) 
-        : [...prev, id]
-    );
+    const currentFolder = getRegulationFolder(id);
+    if (currentFolder) {
+      // If regulation is saved, remove it from its current folder
+      removeRegulationFromFolder(id, currentFolder.id);
+    }
+    // If not saved, the save dialog will handle adding it to a folder
   };
 
   const isSaved = (id: string) => {

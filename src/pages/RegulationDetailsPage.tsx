@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot } from "lucide-react";
 import { useState } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
+import { useSavedFolders } from "../contexts/SavedFoldersContext";
 import { toast } from "@/components/ui/use-toast";
 import { StatusBadge } from "../components/StatusBadge";
 import {
@@ -16,12 +17,14 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const { isSaved, toggleSavedRegulation } = useSavedRegulations();
+  const { getRegulationFolder, addRegulationToFolder, moveRegulation } = useSavedFolders();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([
     {
@@ -39,7 +42,11 @@ export default function RegulationDetailsPage() {
   const [feedbackType, setFeedbackType] = useState<"like" | "dislike">("like");
   const [feedbackText, setFeedbackText] = useState("");
   
+  // New state for save dialog
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  
   const saved = id ? isSaved(id) : false;
+  const currentFolder = id ? getRegulationFolder(id) : null;
   
   // Create a timeline array with the provided dates
   const timeline = [
@@ -111,11 +118,39 @@ export default function RegulationDetailsPage() {
   };
   
   const handleSave = () => {
-    if (id) {
+    if (!id) return;
+    
+    if (saved) {
+      // If already saved, remove it
       toggleSavedRegulation(id);
       toast({
-        title: saved ? "Regulation removed from saved" : "Regulation saved",
-        description: saved ? "This regulation has been removed from your saved list." : "This regulation has been added to your saved list.",
+        title: "Regulation removed from saved",
+        description: "This regulation has been removed from your saved list.",
+        duration: 3000,
+      });
+    } else {
+      // If not saved, open save dialog
+      setSaveDialogOpen(true);
+    }
+  };
+  
+  const handleSaveToFolder = (folderId: string) => {
+    if (!id) return;
+    
+    if (currentFolder && currentFolder.id !== folderId) {
+      // Move to different folder
+      moveRegulation(id, currentFolder.id, folderId);
+      toast({
+        title: "Regulation moved",
+        description: `Moved to ${currentFolder.name}`,
+        duration: 3000,
+      });
+    } else if (!currentFolder) {
+      // Add to folder
+      addRegulationToFolder(id, folderId);
+      toast({
+        title: "Regulation saved",
+        description: `Saved to folder`,
         duration: 3000,
       });
     }
@@ -161,10 +196,17 @@ export default function RegulationDetailsPage() {
               </>
             )}
           </div>
-          <Button variant="outline" onClick={handleSave} className={saved ? "bg-primary/10" : ""}>
-            <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-primary" : ""}`} />
-            {saved ? "Saved" : "Save"}
-          </Button>
+          <div className="flex items-center gap-2">
+            {saved && currentFolder && (
+              <span className="text-xs text-muted-foreground">
+                Saved in {currentFolder.name}
+              </span>
+            )}
+            <Button variant="outline" onClick={handleSave} className={saved ? "bg-primary/10" : ""}>
+              <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-primary" : ""}`} />
+              {saved ? "Saved" : "Save"}
+            </Button>
+          </div>
         </div>
       </div>
       
@@ -451,6 +493,14 @@ export default function RegulationDetailsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SaveToFolderDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        regulationId={id || ""}
+        currentFolderId={currentFolder?.id}
+        onSave={handleSaveToFolder}
+      />
     </div>
   );
 }
