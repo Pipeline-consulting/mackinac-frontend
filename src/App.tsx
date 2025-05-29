@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
+import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { MainLayout } from "./layouts/MainLayout";
 import HomePage from "./pages/HomePage";
@@ -27,22 +28,24 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <SavedRegulationsProvider>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/" element={<MainLayout />}>
-                <Route index element={<HomePage />} />
-                <Route path="sources" element={<SourcesPage />} />
-                <Route path="sources/:id" element={<SourceDetailsPage />} />
-                <Route path="agents" element={<AgentsPage />} />
-                <Route path="agents/:id" element={<AgentDetailsPage />} />
-                <Route path="history" element={<HistoryPage />} />
-                <Route path="regulation/:id" element={<RegulationDetailsPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-              </Route>
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </SavedRegulationsProvider>
+          <SavedFoldersProvider>
+            <SavedRegulationsProvider>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/" element={<MainLayout />}>
+                  <Route index element={<HomePage />} />
+                  <Route path="sources" element={<SourcesPage />} />
+                  <Route path="sources/:id" element={<SourceDetailsPage />} />
+                  <Route path="agents" element={<AgentsPage />} />
+                  <Route path="agents/:id" element={<AgentDetailsPage />} />
+                  <Route path="history" element={<HistoryPage />} />
+                  <Route path="regulation/:id" element={<RegulationDetailsPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </SavedRegulationsProvider>
+          </SavedFoldersProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
