@@ -156,23 +156,13 @@ export default function AgentDetailsPage() {
               <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
                 <TabsTrigger 
                   value="system" 
-                  className={cn(
-                    "px-2 data-[state=active]:shadow-none relative h-12",
-                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
-                    "after:h-[1px] after:bg-border",
-                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
-                  )}
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white"
                 >
                   System Prompt
                 </TabsTrigger>
                 <TabsTrigger 
                   value="training" 
-                  className={cn(
-                    "px-2 data-[state=active]:shadow-none relative h-12",
-                    "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0",
-                    "after:h-[1px] after:bg-border",
-                    "data-[state=active]:after:h-[2px] data-[state=active]:after:bg-primary"
-                  )}
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white"
                 >
                   Training
                 </TabsTrigger>
