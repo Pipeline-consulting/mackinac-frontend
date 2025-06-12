@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
@@ -57,27 +56,32 @@ export default function HomePage() {
     setCurrentPage(1); // Reset to first page when filter changes
   };
   
-  return <div className="p-6">
+  return <div className="p-6 bg-mine-shaft-50 min-h-screen">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold">Feed</h1>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[200px]">
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="saved">Saved</TabsTrigger>
+            <TabsList className="bg-mine-shaft-100">
+              <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
+              <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
         <div className="flex space-x-3">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search regulations..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
+            <Input 
+              placeholder="Search regulations..." 
+              className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
+              value={search} 
+              onChange={e => setSearch(e.target.value)} 
+            />
           </div>
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline">
-                <Filter className="h-4 w-4 mr-2" />
+              <Button className="bg-mine-shaft-800 text-white hover:bg-mine-shaft-700">
+                <Filter className="h-4 w-4 mr-2 text-white" />
                 Sources
               </Button>
             </DropdownMenuTrigger>
@@ -118,7 +122,7 @@ export default function HomePage() {
         
         <div className="space-y-4">
           {paginatedRegulations.map(regulation => <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
-              <div className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
+              <div className="border border-mine-shaft-100 rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
                 <div className="flex justify-between items-start">
                   <div className="w-full">
                     {/* Title: Rule Set Number + Rule Set Title */}
