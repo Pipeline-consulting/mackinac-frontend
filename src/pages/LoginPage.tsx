@@ -3,15 +3,25 @@ import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Textarea } from "../components/ui/textarea";
+import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+  const [requestName, setRequestName] = useState("");
+  const [requestEmail, setRequestEmail] = useState("");
+  const [requestReason, setRequestReason] = useState("");
+  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  
   const {
     login
   } = useAuth();
   const [loading, setLoading] = useState(false);
+  
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -23,7 +33,18 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-  return <div className="flex min-h-screen">
+  
+  const handleRequestAccess = (e: React.FormEvent) => {
+    e.preventDefault();
+    toast.success("Thank you! Will be in touch shortly.");
+    setIsRequestDialogOpen(false);
+    setRequestName("");
+    setRequestEmail("");
+    setRequestReason("");
+  };
+  
+  return (
+    <div className="flex min-h-screen">
       <div className="w-2/5 flex flex-col justify-center px-10 py-12 bg-zinc-800">
         <div className="mb-6 flex items-center">
           <h1 className="text-2xl font-bold text-white">Mackinac Center</h1>
@@ -50,9 +71,59 @@ export default function LoginPage() {
         </div>
         
         <div className="mt-auto">
-          <Button variant="outline" className="w-full bg-transparent text-white border-white/20 hover:bg-white/10">
-            Request Access
-          </Button>
+          <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="w-full bg-transparent text-white border-white/20 hover:bg-white/10">
+                Request Access
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Request Access</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleRequestAccess} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="request-name">Name</Label>
+                  <Input
+                    id="request-name"
+                    type="text"
+                    placeholder="Enter your full name"
+                    value={requestName}
+                    onChange={(e) => setRequestName(e.target.value)}
+                    required
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="request-email">Email</Label>
+                  <Input
+                    id="request-email"
+                    type="email"
+                    placeholder="Enter your email"
+                    value={requestEmail}
+                    onChange={(e) => setRequestEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="request-reason">Reason for Request</Label>
+                  <Textarea
+                    id="request-reason"
+                    placeholder="Please explain why you need access"
+                    value={requestReason}
+                    onChange={(e) => setRequestReason(e.target.value)}
+                    required
+                    className="min-h-[100px]"
+                  />
+                </div>
+                
+                <Button type="submit" className="w-full">
+                  Submit Request
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
       
@@ -89,5 +160,6 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
-    </div>;
+    </div>
+  );
 }
