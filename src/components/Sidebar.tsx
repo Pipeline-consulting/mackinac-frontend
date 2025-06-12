@@ -14,7 +14,7 @@ export function Sidebar() {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
   return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
-      <div className="p-4 border-b border-gray-800">
+      <div className="p-4 border-b border-mine-shaft-800">
         <h1 className="text-lg font-semibold">Mackinac Center</h1>
       </div>
       
@@ -29,7 +29,7 @@ export function Sidebar() {
         <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
       </nav>
 
-      <div className="p-3 border-t border-gray-800">
+      <div className="p-3 border-t border-mine-shaft-800">
         <Link to="/settings">
           <Button variant="ghost" className="w-full justify-start gap-3">
             <User className="h-5 w-5" />
