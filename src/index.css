@@ -1,78 +1,74 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Light mode - Clean professional look */
-    --background: 246 246 246; /* mine-shaft-50 */
-    --foreground: 51 51 51; /* mine-shaft-900 */
+    --background: 0 0% 100%; /* White */
+    --foreground: 0 0% 0%; /* Black */
 
-    --card: 255 255 255; /* Pure white for cards */
-    --card-foreground: 51 51 51; /* mine-shaft-900 */
+    --card: 0 0% 100%; /* White */
+    --card-foreground: 0 0% 0%; /* Black */
 
-    --popover: 255 255 255;
-    --popover-foreground: 51 51 51;
+    --popover: 0 0% 100%; /* White */
+    --popover-foreground: 0 0% 0%; /* Black */
 
-    --primary: 0 179 215; /* calypso-600 - Professional blue */
-    --primary-foreground: 255 255 255;
+    --primary: 0 0% 0%; /* Black */
+    --primary-foreground: 0 0% 100%; /* White */
 
-    --secondary: 231 231 231; /* mine-shaft-100 */
-    --secondary-foreground: 79 79 79; /* mine-shaft-700 */
+    --secondary: 0 0% 95%; /* Light Gray */
+    --secondary-foreground: 0 0% 0%; /* Black */
 
-    --muted: 209 209 209; /* mine-shaft-200 */
-    --muted-foreground: 109 109 109; /* mine-shaft-500 */
+    --muted: 0 0% 95%; /* Light Gray */
+    --muted-foreground: 0 0% 30%; /* Dark Gray */
 
-    --accent: 0 255 253; /* calypso-400 - Bright accent */
-    --accent-foreground: 3 61 81; /* calypso-950 */
+    --accent: 0 0% 95%; /* Light Gray */
+    --accent-foreground: 0 0% 0%; /* Black */
 
-    --destructive: 239 68 68; /* Red for errors */
-    --destructive-foreground: 255 255 255;
+    --destructive: 0 0% 0%; /* Black */
+    --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 209 209 209; /* mine-shaft-200 */
-    --input: 231 231 231; /* mine-shaft-100 */
-    --ring: 0 179 215; /* calypso-600 */
+    --border: 0 0% 85%; /* Gray */
+    --input: 0 0% 85%; /* Gray */
+    --ring: 0 0% 0%; /* Black */
 
-    --radius: 8px;
+    --radius: 0.5rem;
 
-    /* Sidebar - Dark theme for contrast */
-    --sidebar-background: 38 38 38; /* mine-shaft-950 */
-    --sidebar-foreground: 246 246 246; /* mine-shaft-50 */
+    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
+    --sidebar-foreground: 0 0% 100%; /* White */
   }
 
   .dark {
-    /* Dark mode - Sophisticated dark theme */
-    --background: 38 38 38; /* mine-shaft-950 */
-    --foreground: 231 231 231; /* mine-shaft-100 */
+    --background: 0 0% 5%; /* Almost Black */
+    --foreground: 0 0% 95%; /* Almost White */
 
-    --card: 51 51 51; /* mine-shaft-900 */
-    --card-foreground: 231 231 231;
+    --card: 0 0% 5%; /* Almost Black */
+    --card-foreground: 0 0% 95%; /* Almost White */
 
-    --popover: 51 51 51;
-    --popover-foreground: 231 231 231;
+    --popover: 0 0% 5%; /* Almost Black */
+    --popover-foreground: 0 0% 95%; /* Almost White */
 
-    --primary: 0 227 255; /* calypso-500 - Brighter for dark mode */
-    --primary-foreground: 3 61 81;
+    --primary: 0 0% 95%; /* Almost White */
+    --primary-foreground: 0 0% 5%; /* Almost Black */
 
-    --secondary: 69 69 69; /* mine-shaft-800 */
-    --secondary-foreground: 231 231 231;
+    --secondary: 0 0% 15%; /* Dark Gray */
+    --secondary-foreground: 0 0% 95%; /* Almost White */
 
-    --muted: 79 79 79; /* mine-shaft-700 */
-    --muted-foreground: 176 176 176; /* mine-shaft-300 */
+    --muted: 0 0% 15%; /* Dark Gray */
+    --muted-foreground: 0 0% 65%; /* Medium Gray */
 
-    --accent: 71 255 246; /* calypso-300 */
-    --accent-foreground: 3 61 81;
+    --accent: 0 0% 15%; /* Dark Gray */
+    --accent-foreground: 0 0% 95%; /* Almost White */
 
-    --destructive: 248 113 113;
-    --destructive-foreground: 38 38 38;
+    --destructive: 0 0% 95%; /* Almost White */
+    --destructive-foreground: 0 0% 5%; /* Almost Black */
 
-    --border: 79 79 79; /* mine-shaft-700 */
-    --input: 69 69 69; /* mine-shaft-800 */
-    --ring: 0 227 255; /* calypso-500 */
+    --border: 0 0% 20%; /* Dark Gray */
+    --input: 0 0% 20%; /* Dark Gray */
+    --ring: 0 0% 85%; /* Light Gray */
 
-    --sidebar-background: 26 26 26; /* mine-shaft-950 */
-    --sidebar-foreground: 246 246 246;
+    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
+    --sidebar-foreground: 0 0% 95%; /* Almost White */
   }
 }
 
@@ -82,98 +78,42 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
-  }
-
-  /* Improved focus styles */
-  *:focus-visible {
-    @apply ring-2 ring-ring ring-offset-2 ring-offset-background outline-none;
+    @apply bg-background text-foreground;
   }
 }
 
-/* Enhanced status badges with new color scheme */
 .status-badge-active {
-  @apply bg-calypso-50 text-calypso-800 border-calypso-200 dark:bg-calypso-950 dark:text-calypso-200 dark:border-calypso-800;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-pending {
-  @apply bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-800;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-review {
-  @apply bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
 .status-badge-inactive {
-  @apply bg-mine-shaft-100 text-mine-shaft-700 border-mine-shaft-200 dark:bg-mine-shaft-800 dark:text-mine-shaft-300 dark:border-mine-shaft-700;
+  @apply bg-gray-100 text-gray-800 border-gray-200;
 }
 
-/* Enhanced log styles */
 .log-info {
-  @apply text-calypso-600 dark:text-calypso-400;
+  @apply text-gray-600;
 }
 
 .log-warn {
-  @apply text-amber-600 dark:text-amber-400;
+  @apply text-gray-600;
 }
 
 .log-error {
-  @apply text-red-600 dark:text-red-400;
+  @apply text-gray-800;
 }
 
-/* Modern timeline styling */
 .timeline-item {
-  @apply relative pl-8 pb-8 border-l-2 border-mine-shaft-200 dark:border-mine-shaft-700;
+  @apply relative pl-8 pb-8 border-l border-gray-200;
 }
 
 .timeline-item:last-child {
   @apply border-0 pb-0;
-}
-
-.timeline-item::before {
-  content: '';
-  @apply absolute -left-2 top-2 w-4 h-4 bg-calypso-500 rounded-full border-2 border-background;
-}
-
-/* Smooth transitions for all interactive elements */
-@layer components {
-  .transition-smooth {
-    @apply transition-all duration-200 ease-in-out;
-  }
-  
-  .card-hover {
-    @apply hover:shadow-elevation-2 hover:-translate-y-1 transition-smooth;
-  }
-  
-  .gradient-bg {
-    background: linear-gradient(135deg, theme('colors.calypso.600'), theme('colors.calypso.700'));
-  }
-  
-  .gradient-text {
-    background: linear-gradient(135deg, theme('colors.calypso.600'), theme('colors.calypso.400'));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  
-  .glass-effect {
-    @apply backdrop-blur-sm bg-white/80 dark:bg-mine-shaft-900/80 border border-white/20 dark:border-mine-shaft-700/50;
-  }
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-mine-shaft-100 dark:bg-mine-shaft-800;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-mine-shaft-300 dark:bg-mine-shaft-600 rounded-full;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-calypso-500;
 }
