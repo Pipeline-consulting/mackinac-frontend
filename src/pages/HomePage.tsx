@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { mockRegulations } from "../data/mockData";
 import { StatusBadge } from "../components/StatusBadge";
@@ -80,8 +81,8 @@ export default function HomePage() {
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="bg-mine-shaft-800 text-white hover:bg-mine-shaft-700">
-                <Filter className="h-4 w-4 mr-2 text-white" />
+              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Filter className="h-4 w-4 mr-2" />
                 Sources
               </Button>
             </DropdownMenuTrigger>
