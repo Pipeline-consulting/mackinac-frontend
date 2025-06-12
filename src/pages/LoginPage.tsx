@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
@@ -81,6 +82,9 @@ export default function LoginPage() {
               <DialogHeader>
                 <DialogTitle>Request Access</DialogTitle>
               </DialogHeader>
+              <p className="text-sm text-muted-foreground mb-4">
+                Access to our regulatory database is currently limited to ensure data quality and security. Please provide your information below and we'll review your request promptly.
+              </p>
               <form onSubmit={handleRequestAccess} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="request-name">Name</Label>
