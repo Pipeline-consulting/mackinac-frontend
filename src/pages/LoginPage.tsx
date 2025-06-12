@@ -1,5 +1,4 @@
 
-
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
@@ -47,7 +46,16 @@ export default function LoginPage() {
   
   return (
     <div className="flex min-h-screen">
-      <div className="w-2/5 flex flex-col justify-center px-10 py-12 bg-zinc-800">
+      <div className="w-2/5 flex flex-col justify-start px-10 py-12 bg-zinc-800 relative">
+        {/* Hero image at the top */}
+        <div className="w-full h-[380px] mb-6 overflow-hidden rounded-lg">
+          <img 
+            src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
+            alt="Mackinac Center Building" 
+            className="w-full h-full object-cover"
+          />
+        </div>
+        
         <div className="mb-6 flex items-center">
           <img 
             src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
@@ -172,4 +180,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
