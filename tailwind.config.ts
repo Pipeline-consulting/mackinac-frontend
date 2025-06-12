@@ -56,6 +56,19 @@ export default {
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',
+				},
+				calypso: {
+					'50': '#e8fffe',
+					'100': '#c5fffc',
+					'200': '#92fff9',
+					'300': '#47fff6',
+					'400': '#00fffd',
+					'500': '#00e3ff',
+					'600': '#00b3d7',
+					'700': '#008dac',
+					'800': '#006c85',
+					'900': '#055c74',
+					'950': '#003d51',
 				}
 			},
 			borderRadius: {
