@@ -10,24 +10,25 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const badgeClass = (() => {
     switch (status) {
       case "Active":
-        return "bg-green-100 text-green-800 border-green-200 status-badge-active";
+        return "status-badge-active shadow-sm";
       case "Pending":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200 status-badge-pending";
+        return "status-badge-pending shadow-sm";
       case "Under Review":
-        return "bg-blue-100 text-blue-800 border-blue-200 status-badge-review";
+        return "status-badge-review shadow-sm";
       case "Inactive":
-        return "bg-gray-100 text-gray-800 border-gray-200 status-badge-inactive";
+        return "status-badge-inactive shadow-sm";
       default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
+        return "bg-mine-shaft-100 text-mine-shaft-700 border-mine-shaft-200 dark:bg-mine-shaft-800 dark:text-mine-shaft-300 dark:border-mine-shaft-700";
     }
   })();
   
   return (
     <span className={cn(
-      "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
+      "inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold border transition-smooth",
       badgeClass,
       className
     )}>
+      <span className="w-1.5 h-1.5 rounded-full bg-current mr-2 opacity-75"></span>
       {status}
     </span>
   );
