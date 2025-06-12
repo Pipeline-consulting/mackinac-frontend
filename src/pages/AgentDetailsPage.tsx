@@ -1,5 +1,3 @@
-
-
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents, mockRegulations } from "../data/mockData";
@@ -158,15 +156,15 @@ export default function AgentDetailsPage() {
               <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
                 <TabsTrigger 
                   value="system" 
-                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white"
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-primary"
                 >
                   System Prompt
                 </TabsTrigger>
                 <TabsTrigger 
                   value="training" 
-                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white"
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-primary"
                 >
-                  Training
+                  History
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -294,4 +292,3 @@ export default function AgentDetailsPage() {
     </div>
   );
 }
-
