@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
@@ -50,7 +51,7 @@ export default function LoginPage() {
           <img 
             src="/lovable-uploads/8022c7c1-3b5b-4b3e-9a29-466bcd405d45.png" 
             alt="Mackinac Center Logo" 
-            className="h-8 w-auto"
+            className="h-12 w-auto"
           />
         </div>
         
