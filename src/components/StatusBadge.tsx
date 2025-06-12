@@ -16,9 +16,9 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       case "Under Review":
         return "bg-blue-100 text-blue-800 border-blue-200 status-badge-review";
       case "Inactive":
-        return "bg-gray-100 text-gray-800 border-gray-200 status-badge-inactive";
+        return "bg-mine-shaft-100 text-mine-shaft-800 border-mine-shaft-200 status-badge-inactive";
       default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
+        return "bg-mine-shaft-100 text-mine-shaft-800 border-mine-shaft-200";
     }
   })();
   

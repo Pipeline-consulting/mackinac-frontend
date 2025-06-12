@@ -1,27 +1,28 @@
 
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%; /* White */
-    --foreground: 0 0% 0%; /* Black */
+    --background: 0 0% 96%; /* Mine Shaft 50 */
+    --foreground: 210 6% 20%; /* Mine Shaft 900 */
 
     --card: 0 0% 100%; /* White */
-    --card-foreground: 0 0% 0%; /* Black */
+    --card-foreground: 210 6% 20%; /* Mine Shaft 900 */
 
     --popover: 0 0% 100%; /* White */
-    --popover-foreground: 0 0% 0%; /* Black */
+    --popover-foreground: 210 6% 20%; /* Mine Shaft 900 */
 
     --primary: 196 100% 42%; /* Calypso-600 */
     --primary-foreground: 0 0% 100%; /* White */
 
-    --secondary: 0 0% 95%; /* Light Gray */
-    --secondary-foreground: 0 0% 0%; /* Black */
+    --secondary: 0 0% 91%; /* Mine Shaft 100 */
+    --secondary-foreground: 210 6% 31%; /* Mine Shaft 700 */
 
-    --muted: 0 0% 95%; /* Light Gray */
-    --muted-foreground: 0 0% 30%; /* Dark Gray */
+    --muted: 0 0% 82%; /* Mine Shaft 200 */
+    --muted-foreground: 0 0% 43%; /* Mine Shaft 500 */
 
     --accent: 184 100% 50%; /* Calypso-500 */
     --accent-foreground: 0 0% 100%; /* White */
@@ -29,47 +30,47 @@
     --destructive: 0 84% 60%; /* Red */
     --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 0 0% 85%; /* Gray */
-    --input: 0 0% 85%; /* Gray */
+    --border: 0 0% 82%; /* Mine Shaft 200 */
+    --input: 0 0% 82%; /* Mine Shaft 200 */
     --ring: 196 100% 42%; /* Calypso-600 */
 
     --radius: 0.5rem;
 
-    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
-    --sidebar-foreground: 0 0% 100%; /* White */
+    --sidebar-background: 210 6% 31%; /* Mine Shaft 700 */
+    --sidebar-foreground: 0 0% 96%; /* Mine Shaft 50 */
   }
 
   .dark {
-    --background: 0 0% 5%; /* Almost Black */
-    --foreground: 0 0% 95%; /* Almost White */
+    --background: 210 6% 15%; /* Mine Shaft 950 */
+    --foreground: 0 0% 96%; /* Mine Shaft 50 */
 
-    --card: 0 0% 5%; /* Almost Black */
-    --card-foreground: 0 0% 95%; /* Almost White */
+    --card: 210 6% 20%; /* Mine Shaft 900 */
+    --card-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
-    --popover: 0 0% 5%; /* Almost Black */
-    --popover-foreground: 0 0% 95%; /* Almost White */
+    --popover: 210 6% 20%; /* Mine Shaft 900 */
+    --popover-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
     --primary: 184 100% 50%; /* Calypso-500 for dark mode */
     --primary-foreground: 202 100% 16%; /* Calypso-950 */
 
-    --secondary: 0 0% 15%; /* Dark Gray */
-    --secondary-foreground: 0 0% 95%; /* Almost White */
+    --secondary: 210 6% 27%; /* Mine Shaft 800 */
+    --secondary-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
-    --muted: 0 0% 15%; /* Dark Gray */
-    --muted-foreground: 0 0% 65%; /* Medium Gray */
+    --muted: 210 6% 31%; /* Mine Shaft 700 */
+    --muted-foreground: 0 0% 69%; /* Mine Shaft 300 */
 
     --accent: 196 100% 42%; /* Calypso-600 */
-    --accent-foreground: 0 0% 95%; /* Almost White */
+    --accent-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
     --destructive: 0 84% 60%; /* Red */
-    --destructive-foreground: 0 0% 5%; /* Almost Black */
+    --destructive-foreground: 210 6% 15%; /* Mine Shaft 950 */
 
-    --border: 0 0% 20%; /* Dark Gray */
-    --input: 0 0% 20%; /* Dark Gray */
+    --border: 210 6% 31%; /* Mine Shaft 700 */
+    --input: 210 6% 31%; /* Mine Shaft 700 */
     --ring: 184 100% 50%; /* Calypso-500 */
 
-    --sidebar-background: 0 0% 10%; /* Very Dark Gray */
-    --sidebar-foreground: 0 0% 95%; /* Almost White */
+    --sidebar-background: 210 6% 20%; /* Mine Shaft 900 */
+    --sidebar-foreground: 0 0% 91%; /* Mine Shaft 100 */
   }
 }
 
@@ -96,23 +97,23 @@
 }
 
 .status-badge-inactive {
-  @apply bg-gray-100 text-gray-800 border-gray-200;
+  @apply bg-mine-shaft-100 text-mine-shaft-800 border-mine-shaft-200;
 }
 
 .log-info {
-  @apply text-gray-600;
+  @apply text-mine-shaft-600;
 }
 
 .log-warn {
-  @apply text-gray-600;
+  @apply text-mine-shaft-600;
 }
 
 .log-error {
-  @apply text-gray-800;
+  @apply text-mine-shaft-800;
 }
 
 .timeline-item {
-  @apply relative pl-8 pb-8 border-l border-gray-200;
+  @apply relative pl-8 pb-8 border-l border-mine-shaft-200;
 }
 
 .timeline-item:last-child {
