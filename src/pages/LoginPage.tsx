@@ -46,9 +46,9 @@ export default function LoginPage() {
   
   return (
     <div className="flex min-h-screen">
-      <div className="w-2/5 flex flex-col justify-start px-10 py-12 bg-zinc-800 relative">
-        {/* Hero image at the top */}
-        <div className="w-full h-[380px] mb-6 overflow-hidden rounded-lg">
+      <div className="w-2/5 flex flex-col justify-start bg-zinc-800 relative">
+        {/* Hero image at the top - full width with straight corners */}
+        <div className="w-full h-[380px] overflow-hidden">
           <img 
             src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
             alt="Mackinac Center Building" 
@@ -56,91 +56,94 @@ export default function LoginPage() {
           />
         </div>
         
-        <div className="mb-6 flex items-center">
-          <img 
-            src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
-            alt="Mackinac Center Logo" 
-            className="h-12 w-auto"
-          />
-        </div>
-        
-        <div className="text-white mb-10">
-          <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
+        {/* Content section with padding */}
+        <div className="px-10 py-6 flex flex-col h-full">
+          <div className="mb-6 flex items-center">
+            <img 
+              src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
+              alt="Mackinac Center Logo" 
+              className="h-12 w-auto"
+            />
+          </div>
           
-          <div className="space-y-3 mt-6">
-            <div className="flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span>Real-time updates</span>
-            </div>
+          <div className="text-white mb-10">
+            <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
             
-            <div className="flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span>Advanced search</span>
+            <div className="space-y-3 mt-6">
+              <div className="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Real-time updates</span>
+              </div>
+              
+              <div className="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Advanced search</span>
+              </div>
             </div>
           </div>
-        </div>
-        
-        <div className="mt-auto">
-          <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="w-full bg-transparent text-white border-white/20 hover:bg-white/10">
-                Request Access
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Request Access</DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-muted-foreground mb-4">
-                Access to our regulatory database is currently limited to ensure data quality and security. Please provide your information below and we'll review your request promptly.
-              </p>
-              <form onSubmit={handleRequestAccess} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="request-name">Name</Label>
-                  <Input
-                    id="request-name"
-                    type="text"
-                    placeholder="Enter your full name"
-                    value={requestName}
-                    onChange={(e) => setRequestName(e.target.value)}
-                    required
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="request-email">Email</Label>
-                  <Input
-                    id="request-email"
-                    type="email"
-                    placeholder="Enter your email"
-                    value={requestEmail}
-                    onChange={(e) => setRequestEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="request-reason">Reason for Request</Label>
-                  <Textarea
-                    id="request-reason"
-                    placeholder="Please explain why you need access"
-                    value={requestReason}
-                    onChange={(e) => setRequestReason(e.target.value)}
-                    required
-                    className="min-h-[100px]"
-                  />
-                </div>
-                
-                <Button type="submit" className="w-full">
-                  Submit Request
+          
+          <div className="mt-auto">
+            <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" className="w-full bg-transparent text-white border-white/20 hover:bg-white/10">
+                  Request Access
                 </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Request Access</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Access to our regulatory database is currently limited to ensure data quality and security. Please provide your information below and we'll review your request promptly.
+                </p>
+                <form onSubmit={handleRequestAccess} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="request-name">Name</Label>
+                    <Input
+                      id="request-name"
+                      type="text"
+                      placeholder="Enter your full name"
+                      value={requestName}
+                      onChange={(e) => setRequestName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="request-email">Email</Label>
+                    <Input
+                      id="request-email"
+                      type="email"
+                      placeholder="Enter your email"
+                      value={requestEmail}
+                      onChange={(e) => setRequestEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="request-reason">Reason for Request</Label>
+                    <Textarea
+                      id="request-reason"
+                      placeholder="Please explain why you need access"
+                      value={requestReason}
+                      onChange={(e) => setRequestReason(e.target.value)}
+                      required
+                      className="min-h-[100px]"
+                    />
+                  </div>
+                  
+                  <Button type="submit" className="w-full">
+                    Submit Request
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
       </div>
       
