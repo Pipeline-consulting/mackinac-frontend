@@ -13,7 +13,7 @@ export function Sidebar() {
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
-  return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-zinc-800 overflow-hidden">
+  return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
       <div className="p-4 border-b border-gray-800">
         <h1 className="text-lg font-semibold">Mackinac Center</h1>
       </div>
@@ -54,7 +54,10 @@ function NavItem({
   isActive
 }: NavItemProps) {
   return <Link to={to}>
-      <Button variant={isActive ? "secondary" : "ghost"} className="w-full justify-start gap-3 mb-1">
+      <Button 
+        variant={isActive ? "default" : "ghost"} 
+        className={`w-full justify-start gap-3 mb-1 ${isActive ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}`}
+      >
         {icon}
         <span>{label}</span>
       </Button>
