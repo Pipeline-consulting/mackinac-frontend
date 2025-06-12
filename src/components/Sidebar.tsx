@@ -56,7 +56,11 @@ function NavItem({
   return <Link to={to}>
       <Button 
         variant={isActive ? "default" : "ghost"} 
-        className={`w-full justify-start gap-3 mb-1 ${isActive ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}`}
+        className={`w-full justify-start gap-3 mb-1 ${
+          isActive 
+            ? 'bg-primary text-primary-foreground hover:bg-primary/90' 
+            : 'hover:bg-mine-shaft-700 hover:text-sidebar-foreground'
+        }`}
       >
         {icon}
         <span>{label}</span>
