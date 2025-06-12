@@ -1,4 +1,5 @@
 
+
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { mockAgents, mockRegulations } from "../data/mockData";
@@ -174,7 +175,7 @@ export default function AgentDetailsPage() {
               <Textarea 
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
-                className="w-full h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0"
+                className="w-full min-h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 bg-transparent"
                 placeholder="Enter system prompt for the AI agent..."
               />
             </TabsContent>
@@ -183,7 +184,7 @@ export default function AgentDetailsPage() {
               <Textarea 
                 value={trainingData}
                 onChange={(e) => setTrainingData(e.target.value)}
-                className="w-full h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0"
+                className="w-full min-h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 bg-transparent"
                 placeholder="Enter training data for the AI agent..."
               />
             </TabsContent>
@@ -293,3 +294,4 @@ export default function AgentDetailsPage() {
     </div>
   );
 }
+
