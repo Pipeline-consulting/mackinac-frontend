@@ -35,7 +35,7 @@ export function Sidebar() {
 
       <div className="p-3 border-t border-mine-shaft-800">
         <Link to="/settings">
-          <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-mine-shaft-700 hover:text-sidebar-foreground">
+          <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-mine-shaft-600 hover:text-sidebar-foreground">
             <User className="h-5 w-5" />
             <span>User Profile</span>
           </Button>
@@ -63,7 +63,7 @@ function NavItem({
         className={`w-full justify-start gap-3 mb-1 ${
           isActive 
             ? 'bg-primary text-primary-foreground hover:bg-mine-shaft-600' 
-            : 'hover:bg-mine-shaft-700 hover:text-sidebar-foreground'
+            : 'hover:bg-mine-shaft-600 hover:text-sidebar-foreground'
         }`}
       >
         {icon}

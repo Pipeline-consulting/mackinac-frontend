@@ -10,15 +10,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-mine-shaft-600",
+        default: "bg-primary text-primary-foreground hover:bg-mine-shaft-800",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-background hover:bg-mine-shaft-100 hover:text-accent-foreground",
+          "border border-input bg-background hover:bg-mine-shaft-200 hover:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-mine-shaft-200",
-        ghost: "hover:bg-mine-shaft-100 hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline hover:text-mine-shaft-600",
+        ghost: "hover:bg-mine-shaft-200 hover:text-foreground",
+        link: "text-primary underline-offset-4 hover:underline hover:text-mine-shaft-800",
       },
       size: {
         default: "h-10 px-4 py-2",
