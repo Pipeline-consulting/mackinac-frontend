@@ -182,27 +182,30 @@ export default function RegulationDetailsPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] p-6">
       <div className="mb-6">
-        <Link to="/" className="inline-flex items-center text-sm text-primary hover:underline">
-          <ArrowLeft className="h-4 w-4 mr-1" />
-          <span>Back</span>
-        </Link>
-        
         <div className="flex justify-between items-start mt-2">
-          <div>
-            {currentRegulation && (
-              <>
-                <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
-                <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
-              </>
-            )}
+          <div className="flex items-start gap-4">
+            <Link to="/" className="inline-flex items-center text-sm text-primary hover:underline">
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              <span>Back</span>
+            </Link>
+            
+            <div>
+              {currentRegulation && (
+                <>
+                  <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
+                  <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
+                </>
+              )}
+            </div>
           </div>
+          
           <div className="flex items-center gap-2">
             {saved && currentFolder && (
               <span className="text-xs text-muted-foreground">
                 Saved in {currentFolder.name}
               </span>
             )}
-            <Button variant="outline" onClick={handleSave} className={saved ? "bg-primary/10" : ""}>
+            <Button variant="ghost" onClick={handleSave} className={`bg-mine-shaft-100 ${saved ? "bg-primary/10" : ""}`}>
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-primary" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
