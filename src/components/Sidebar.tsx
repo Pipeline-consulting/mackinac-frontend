@@ -1,3 +1,4 @@
+
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
@@ -34,7 +35,7 @@ export function Sidebar() {
 
       <div className="p-3 border-t border-mine-shaft-800">
         <Link to="/settings">
-          <Button variant="ghost" className="w-full justify-start gap-3">
+          <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-mine-shaft-700 hover:text-sidebar-foreground">
             <User className="h-5 w-5" />
             <span>User Profile</span>
           </Button>
