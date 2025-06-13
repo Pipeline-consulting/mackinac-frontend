@@ -9,6 +9,7 @@ import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { MainLayout } from "./layouts/MainLayout";
 import HomePage from "./pages/HomePage";
+import ChatPage from "./pages/ChatPage";
 import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
@@ -34,6 +35,7 @@ const App = () => (
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<HomePage />} />
+                  <Route path="chat" element={<ChatPage />} />
                   <Route path="sources" element={<SourcesPage />} />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />
                   <Route path="agents" element={<AgentsPage />} />
