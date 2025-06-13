@@ -59,7 +59,6 @@ export default function ChatPage() {
     <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4">
         <h1 className="text-2xl font-bold">Chat with AI</h1>
-        <p className="text-muted-foreground">Have a conversation with our AI assistant</p>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
