@@ -1,5 +1,4 @@
 
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -15,8 +14,8 @@
     --popover: 0 0% 100%; /* White */
     --popover-foreground: 210 6% 20%; /* Mine Shaft 900 */
 
-    --primary: 196 100% 42%; /* Calypso-600 */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 210 6% 31%; /* Mine Shaft 700 - changed from hot blue */
+    --primary-foreground: 0 0% 96%; /* Mine Shaft 50 */
 
     --secondary: 0 0% 91%; /* Mine Shaft 100 */
     --secondary-foreground: 210 6% 31%; /* Mine Shaft 700 */
@@ -24,15 +23,15 @@
     --muted: 0 0% 82%; /* Mine Shaft 200 */
     --muted-foreground: 0 0% 43%; /* Mine Shaft 500 */
 
-    --accent: 184 100% 50%; /* Calypso-500 */
-    --accent-foreground: 0 0% 100%; /* White */
+    --accent: 0 0% 82%; /* Mine Shaft 200 - changed from hot blue */
+    --accent-foreground: 210 6% 20%; /* Mine Shaft 900 */
 
     --destructive: 0 84% 60%; /* Red */
     --destructive-foreground: 0 0% 100%; /* White */
 
     --border: 0 0% 82%; /* Mine Shaft 200 */
     --input: 0 0% 82%; /* Mine Shaft 200 */
-    --ring: 196 100% 42%; /* Calypso-600 */
+    --ring: 210 6% 31%; /* Mine Shaft 700 - changed from hot blue */
 
     --radius: 0.5rem;
 
@@ -50,8 +49,8 @@
     --popover: 210 6% 20%; /* Mine Shaft 900 */
     --popover-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
-    --primary: 184 100% 50%; /* Calypso-500 for dark mode */
-    --primary-foreground: 202 100% 16%; /* Calypso-950 */
+    --primary: 0 0% 69%; /* Mine Shaft 300 - changed from hot blue */
+    --primary-foreground: 210 6% 15%; /* Mine Shaft 950 */
 
     --secondary: 210 6% 27%; /* Mine Shaft 800 */
     --secondary-foreground: 0 0% 91%; /* Mine Shaft 100 */
@@ -59,7 +58,7 @@
     --muted: 210 6% 31%; /* Mine Shaft 700 */
     --muted-foreground: 0 0% 69%; /* Mine Shaft 300 */
 
-    --accent: 196 100% 42%; /* Calypso-600 */
+    --accent: 210 6% 31%; /* Mine Shaft 700 - changed from hot blue */
     --accent-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
     --destructive: 0 84% 60%; /* Red */
@@ -67,7 +66,7 @@
 
     --border: 210 6% 31%; /* Mine Shaft 700 */
     --input: 210 6% 31%; /* Mine Shaft 700 */
-    --ring: 184 100% 50%; /* Calypso-500 */
+    --ring: 0 0% 69%; /* Mine Shaft 300 - changed from hot blue */
 
     --sidebar-background: 210 6% 20%; /* Mine Shaft 900 */
     --sidebar-foreground: 0 0% 91%; /* Mine Shaft 100 */
