@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
@@ -8,7 +7,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
-
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,12 +15,10 @@ export default function LoginPage() {
   const [requestEmail, setRequestEmail] = useState("");
   const [requestReason, setRequestReason] = useState("");
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
-  
   const {
     login
   } = useAuth();
   const [loading, setLoading] = useState(false);
-  
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -34,7 +30,6 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-  
   const handleRequestAccess = (e: React.FormEvent) => {
     e.preventDefault();
     toast.success("Thank you! Will be in touch shortly.");
@@ -43,17 +38,11 @@ export default function LoginPage() {
     setRequestEmail("");
     setRequestReason("");
   };
-  
-  return (
-    <div className="flex min-h-screen">
+  return <div className="flex min-h-screen">
       <div className="w-2/5 flex flex-col justify-start bg-zinc-800 relative">
         {/* Hero image at the top - full width with straight corners */}
         <div className="w-full h-[380px] overflow-hidden">
-          <img 
-            src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
-            alt="Mackinac Center Building" 
-            className="w-full h-full object-cover"
-          />
+          <img src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" alt="Mackinac Center Building" className="w-full h-full object-cover" />
         </div>
         
         {/* Content section with padding */}
@@ -95,38 +84,17 @@ export default function LoginPage() {
                 <form onSubmit={handleRequestAccess} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="request-name">Name</Label>
-                    <Input
-                      id="request-name"
-                      type="text"
-                      placeholder="Enter your full name"
-                      value={requestName}
-                      onChange={(e) => setRequestName(e.target.value)}
-                      required
-                    />
+                    <Input id="request-name" type="text" placeholder="Enter your full name" value={requestName} onChange={e => setRequestName(e.target.value)} required />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="request-email">Email</Label>
-                    <Input
-                      id="request-email"
-                      type="email"
-                      placeholder="Enter your email"
-                      value={requestEmail}
-                      onChange={(e) => setRequestEmail(e.target.value)}
-                      required
-                    />
+                    <Input id="request-email" type="email" placeholder="Enter your email" value={requestEmail} onChange={e => setRequestEmail(e.target.value)} required />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="request-reason">Reason for Request</Label>
-                    <Textarea
-                      id="request-reason"
-                      placeholder="Please explain why you need access"
-                      value={requestReason}
-                      onChange={(e) => setRequestReason(e.target.value)}
-                      required
-                      className="min-h-[100px]"
-                    />
+                    <Textarea id="request-reason" placeholder="Please explain why you need access" value={requestReason} onChange={e => setRequestReason(e.target.value)} required className="min-h-[100px]" />
                   </div>
                   
                   <Button type="submit" className="w-full">
@@ -142,12 +110,8 @@ export default function LoginPage() {
       <div className="w-3/5 flex items-center justify-center p-12">
         <div className="w-full max-w-md">
           {/* Centered logo above the form */}
-          <div className="flex justify-center mb-8">
-            <img 
-              src="/lovable-uploads/4bc7db67-7f81-486a-8779-9a27b17b3d57.png" 
-              alt="Mackinac Center Logo" 
-              className="h-16 w-auto"
-            />
+          <div className="flex justify-center mb-8 my-[66px]">
+            <img src="/lovable-uploads/4bc7db67-7f81-486a-8779-9a27b17b3d57.png" alt="Mackinac Center Logo" className="h-16 w-auto" />
           </div>
           
           <h2 className="text-2xl font-bold mb-2">Welcome back</h2>
@@ -181,6 +145,5 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
-    </div>
-  );
+    </div>;
 }
