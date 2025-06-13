@@ -58,14 +58,6 @@ export default function LoginPage() {
         
         {/* Content section with padding */}
         <div className="px-10 py-6 flex flex-col h-full">
-          <div className="mb-6 flex items-center">
-            <img 
-              src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
-              alt="Mackinac Center Logo" 
-              className="h-12 w-auto"
-            />
-          </div>
-          
           <div className="text-white mb-10">
             <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
             
@@ -149,6 +141,15 @@ export default function LoginPage() {
       
       <div className="w-3/5 flex items-center justify-center p-12">
         <div className="w-full max-w-md">
+          {/* Centered logo above the form */}
+          <div className="flex justify-center mb-8">
+            <img 
+              src="/lovable-uploads/4bc7db67-7f81-486a-8779-9a27b17b3d57.png" 
+              alt="Mackinac Center Logo" 
+              className="h-16 w-auto"
+            />
+          </div>
+          
           <h2 className="text-2xl font-bold mb-2">Welcome back</h2>
           <p className="text-gray-600 mb-8">Please enter your details to sign in</p>
           
