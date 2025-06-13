@@ -81,19 +81,24 @@ export default function HistoryPage() {
       </div>
       
       <Tabs defaultValue="history" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-6">
-          <TabsTrigger value="history">History</TabsTrigger>
-          <TabsTrigger value="saved">Saved</TabsTrigger>
-        </TabsList>
+        <div className="flex justify-between items-center mb-6">
+          <TabsList className="grid grid-cols-2">
+            <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="saved">Saved</TabsTrigger>
+          </TabsList>
+          
+          <div className="relative w-64">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search..." 
+              className="pl-9" 
+              value={search} 
+              onChange={e => setSearch(e.target.value)} 
+            />
+          </div>
+        </div>
         
         <TabsContent value="history">
-          <div className="flex justify-between items-center mb-6">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search conversations..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
-            </div>
-          </div>
-          
           <div className="space-y-2">
             {filteredItems.map(item => (
               <Link to={`/regulation/${item.id}`} key={item.id} className="block">
@@ -128,13 +133,6 @@ export default function HistoryPage() {
         </TabsContent>
         
         <TabsContent value="saved">
-          <div className="flex justify-between items-center mb-6">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search saved regulations..." className="pl-9" value={savedSearch} onChange={e => setSavedSearch(e.target.value)} />
-            </div>
-          </div>
-          
           <div className="space-y-6">
             {folders.map(folder => {
               const folderRegulations = folder.regulationIds
