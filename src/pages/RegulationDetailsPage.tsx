@@ -230,7 +230,7 @@ export default function RegulationDetailsPage() {
             ))}
           </div>
           
-          <div className="border-t p-4">
+          <div className="p-4">
             <div className="flex gap-2">
               <input 
                 type="text" 
@@ -254,17 +254,28 @@ export default function RegulationDetailsPage() {
         {/* Right panel - Rule content (previously on the left) */}
         <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
           <Tabs defaultValue="summary" className="h-full flex flex-col">
-            <TabsList className="w-full grid grid-cols-3 h-auto p-0 bg-transparent border-b rounded-none">
-              <TabsTrigger value="summary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                Rule Summary
-              </TabsTrigger>
-              <TabsTrigger value="timeline" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                Timeline
-              </TabsTrigger>
-              <TabsTrigger value="commentary" className="rounded-none border-b-2 data-[state=active]:border-primary py-3">
-                AI Commentary
-              </TabsTrigger>
-            </TabsList>
+            <div className="border-b">
+              <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
+                <TabsTrigger 
+                  value="summary" 
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
+                >
+                  Rule Summary
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="timeline" 
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
+                >
+                  Timeline
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="commentary" 
+                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
+                >
+                  AI Commentary
+                </TabsTrigger>
+              </TabsList>
+            </div>
             
             <div className="flex-1 overflow-auto">
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
