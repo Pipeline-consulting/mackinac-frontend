@@ -18,7 +18,7 @@ export function Sidebar() {
         <img 
           src="/lovable-uploads/966fde04-772c-41e2-b419-dfdaa54503c3.png" 
           alt="Mackinac Center Logo" 
-          className="h-8 w-auto"
+          className="h-8 w-full object-contain"
         />
       </div>
       
