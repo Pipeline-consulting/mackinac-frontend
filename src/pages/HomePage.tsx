@@ -113,12 +113,6 @@ export default function HomePage() {
       </div>
       
       <div className="mb-6">
-        <div className="flex justify-between items-center mb-3">
-          <h2 className="text-lg font-medium">Recent Rules and Statements</h2>
-          <div className="text-sm text-muted-foreground">
-            Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
-          </div>
-        </div>
         
         <div className="space-y-4">
           {paginatedRegulations.map(regulation => <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
