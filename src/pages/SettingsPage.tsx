@@ -205,7 +205,7 @@ export default function SettingsPage() {
                 {/* Avatar on the left */}
                 <div className="flex-shrink-0">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src="/lovable-uploads/67e2eaad-aeb7-49a1-b447-754cab136a19.png" />
+                    <AvatarImage src="/lovable-uploads/9cb73aa3-380b-4f4a-bc04-3547b87729f2.png" />
                     <AvatarFallback>JD</AvatarFallback>
                   </Avatar>
                   <Button variant="outline" className="mt-4 w-full">Change Photo</Button>
