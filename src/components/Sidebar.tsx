@@ -31,7 +31,10 @@ export function Sidebar() {
         <Link to="/settings">
           <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
             <img src="/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png" alt="User Avatar" className="h-5 w-5 rounded-full object-cover" />
-            <span>User Profile</span>
+            <div className="flex flex-col items-start">
+              <span className="text-sm font-medium">Michael Van Beek</span>
+              <span className="text-xs text-muted-foreground">VanBeek@mackinac.org</span>
+            </div>
           </Button>
         </Link>
       </div>
