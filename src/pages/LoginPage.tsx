@@ -46,7 +46,7 @@ export default function LoginPage() {
   
   return (
     <div className="flex min-h-screen">
-      <div className="w-2/5 flex flex-col justify-start bg-zinc-800 relative">
+      <div className="w-2/5 flex flex-col justify-start bg-mine-shaft-800 relative">
         {/* Hero image at the top - full width with straight corners */}
         <div className="w-full h-[380px] overflow-hidden">
           <img 
@@ -150,7 +150,7 @@ export default function LoginPage() {
       <div className="w-3/5 flex items-center justify-center p-12">
         <div className="w-full max-w-md">
           <h2 className="text-2xl font-bold mb-2">Welcome back</h2>
-          <p className="text-gray-600 mb-8">Please enter your details to sign in</p>
+          <p className="text-mine-shaft-600 mb-8">Please enter your details to sign in</p>
           
           <form onSubmit={handleLogin}>
             <div className="space-y-6">

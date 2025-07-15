@@ -228,7 +228,7 @@ export default function SourcesPage() {
                           {detectedFields.map((field, index) => (
                             <div key={index} className="flex justify-between items-center p-3">
                               <span>{field.name}</span>
-                              <span className="text-xs bg-gray-100 px-2 py-1 rounded">{field.type}</span>
+                              <span className="text-xs bg-mine-shaft-100 px-2 py-1 rounded">{field.type}</span>
                             </div>
                           ))}
                         </div>

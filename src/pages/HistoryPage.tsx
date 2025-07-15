@@ -115,7 +115,7 @@ export default function HistoryPage() {
                   
                   <button 
                     onClick={(e) => handleDelete(item.id, e)} 
-                    className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-muted-foreground hover:text-destructive transition-colors"
+                    className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors"
                     aria-label="Delete history item"
                   >
                     <Trash2 size={18} />

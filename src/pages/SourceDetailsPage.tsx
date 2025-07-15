@@ -93,7 +93,7 @@ export default function SourceDetailsPage() {
                   <span className={`text-xs font-medium log-${log.level.toLowerCase()} truncate max-w-[70%]`}>
                     [{log.timestamp}] {log.message}
                   </span>
-                  <span className="text-xs bg-gray-100 px-2 py-0.5 rounded">{log.level}</span>
+                  <span className="text-xs bg-mine-shaft-100 px-2 py-0.5 rounded">{log.level}</span>
                 </div>
               </div>
             ))}

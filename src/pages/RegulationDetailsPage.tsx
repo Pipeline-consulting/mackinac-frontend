@@ -298,8 +298,8 @@ export default function RegulationDetailsPage() {
                       </div>
                       
                       <div className="flex space-x-2 ml-4">
-                        <Button variant="ghost" onClick={handleLike} className={liked ? "text-green-600" : ""}>
-                          <ThumbsUp className={`h-4 w-4 ${liked ? "fill-green-600" : ""}`} />
+                        <Button variant="ghost" onClick={handleLike} className={liked ? "text-calypso-600" : ""}>
+                          <ThumbsUp className={`h-4 w-4 ${liked ? "fill-calypso-600" : ""}`} />
                         </Button>
                         <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
                           <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
