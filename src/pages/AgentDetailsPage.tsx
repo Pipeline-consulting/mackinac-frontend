@@ -176,7 +176,7 @@ export default function AgentDetailsPage() {
                 className="flex-1 overflow-auto p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
                 placeholder="Enter system prompt for the AI agent..."
               />
-              <div className="border-t p-4">
+              <div className="border-t px-4 pt-4 pb-0 mt-auto">
                 <Button onClick={handleSavePrompt} className="w-full">
                   <Save className="h-4 w-4 mr-2" />
                   Save System Prompt
