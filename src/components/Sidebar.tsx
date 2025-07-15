@@ -21,7 +21,6 @@ export function Sidebar() {
       </div>
 
       <nav className="p-2 flex-1 overflow-y-auto">
-        <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
         <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
         <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
         <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} />
