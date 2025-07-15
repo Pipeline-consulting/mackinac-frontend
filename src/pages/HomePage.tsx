@@ -80,7 +80,7 @@ export default function HomePage() {
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="bg-mine-shaft-800 text-white hover:bg-mine-shaft-700">
+              <Button className="bg-mine-shaft-800 text-white hover:bg-shakespeare-50 hover:text-shakespeare-700">
                 <Filter className="h-4 w-4 mr-2 text-white" />
                 Sources
               </Button>
@@ -169,12 +169,12 @@ export default function HomePage() {
           // Display all pages if there are 5 or fewer
           Array.from({
             length: totalPages
-          }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-600 text-white" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+          }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
                   {pageNum}
                 </Button>) :
           // Display pagination with ellipsis for many pages
           <>
-                <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-600 text-white" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+                <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
                   1
                 </Button>
                 
@@ -186,7 +186,7 @@ export default function HomePage() {
                     {currentPage - 1}
                   </Button>}
                 
-                {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
+                {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700">
                     {currentPage}
                   </Button>}
                 
@@ -198,7 +198,7 @@ export default function HomePage() {
                     ...
                   </Button>}
                 
-                <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-600 text-white" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+                <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
                   {totalPages}
                 </Button>
               </>}
