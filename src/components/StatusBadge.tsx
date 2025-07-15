@@ -14,7 +14,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       case "Pending":
         return "bg-yellow-100 text-yellow-800 border-yellow-200 status-badge-pending";
       case "Under Review":
-        return "bg-blue-100 text-blue-800 border-blue-200 status-badge-review";
+        return "bg-calypso-100 text-calypso-800 border-calypso-200 status-badge-review";
       case "Inactive":
         return "bg-mine-shaft-100 text-mine-shaft-800 border-mine-shaft-200 status-badge-inactive";
       default:

@@ -530,7 +530,7 @@ export default function SettingsPage() {
                           <div className="space-y-2">
                             <div className="flex items-center gap-2">
                               {notification.triggerType === "time" ? (
-                                <Clock size={18} className="text-blue-500" />
+                                <Clock size={18} className="text-calypso-500" />
                               ) : (
                                 <BellRing size={18} className="text-amber-500" />
                               )}

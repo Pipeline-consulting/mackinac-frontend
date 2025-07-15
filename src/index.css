@@ -93,7 +93,7 @@
 }
 
 .status-badge-review {
-  @apply bg-blue-100 text-blue-800 border-blue-200;
+  @apply bg-calypso-100 text-calypso-800 border-calypso-200;
 }
 
 .status-badge-inactive {
