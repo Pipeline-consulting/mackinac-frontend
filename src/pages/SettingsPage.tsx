@@ -215,12 +215,12 @@ export default function SettingsPage() {
                 <div className="flex-grow space-y-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Full Name</label>
-                    <Input defaultValue={user?.name || "John Doe"} />
+                    <Input defaultValue={user?.name || "Michael Van Beek"} />
                   </div>
                   
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Email</label>
-                    <Input defaultValue={user?.email || "john.doe@example.com"} />
+                    <Input defaultValue={user?.email || "VanBeek@mackinac.org"} />
                   </div>
                   
                   <div className="space-y-2">
