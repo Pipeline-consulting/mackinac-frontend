@@ -1,6 +1,5 @@
 
-import { useState } from "react";
-import { mockSources } from "../data/mockData";
+import { useState, useEffect } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -9,7 +8,7 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
-import { toast } from "../hooks/use-toast";
+import { toast } from "sonner";
 import { Source } from "../types";
 
 export default function SourcesPage() {
@@ -20,9 +19,51 @@ export default function SourcesPage() {
   const [analysisComplete, setAnalysisComplete] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [detectedFields, setDetectedFields] = useState<{name: string, type: string}[]>([]);
-  const [sources, setSources] = useState<Source[]>(mockSources);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [loading, setLoading] = useState(true);
   const [updateFrequency, setUpdateFrequency] = useState("1hour");
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  useEffect(() => {
+    fetchSources();
+  }, []);
+
+  const fetchSources = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
+        headers: {
+          'accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      // Transform API data to match our Source interface
+      const transformedSources: Source[] = data.sources.map((source: any) => ({
+        id: source.id,
+        title: source.name,
+        description: source.description,
+        url: source.url,
+        status: 'Active', // Default status since API doesn't provide it
+        lastSync: 'Unknown', // Default since API doesn't provide sync info
+        updateFrequency: 'daily' // Default frequency
+      }));
+
+      setSources(transformedSources);
+    } catch (error) {
+      console.error('Error fetching sources:', error);
+      toast('Failed to load sources', {
+        description: 'Please try again later.'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredSources = sources.filter(source => source.title.toLowerCase().includes(search.toLowerCase()));
   
@@ -103,10 +144,7 @@ export default function SourcesPage() {
     setSources(prev => [newSource, ...prev]);
     
     // Show a success toast
-    toast({
-      title: "Source created",
-      description: `${sourceTitle} has been added to your sources.`
-    });
+    toast.success(`${sourceTitle} has been added to your sources.`);
     
     // Close the dialog and reset form
     setDialogOpen(false);
@@ -251,30 +289,46 @@ export default function SourcesPage() {
         </div>
       </div>
       
-      <div className="space-y-4">
-        {filteredSources.map(source => <Link to={`/sources/${source.id}`} key={source.id}>
-            <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card my-[14px]">
-              <div className="flex items-start">
-                <div className="p-2 rounded bg-primary/10 text-primary mr-4">
-                  {getSourceIcon(source.title)}
-                </div>
-                
-                <div className="flex-1">
-                  <div className="flex justify-between">
-                    <h3 className="text-lg font-medium">{source.title}</h3>
-                    <StatusBadge status={source.status as any} />
-                  </div>
-                  <p className="text-muted-foreground mt-1">{source.description}</p>
-                  
-                  <div className="mt-4 flex items-center text-sm text-muted-foreground">
-                    <Clock className="h-4 w-4 mr-1" />
-                    <span>Last sync: {source.lastSync}</span>
-                  </div>
-                </div>
-              </div>
+      {loading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredSources.length === 0 ? (
+            <div className="text-center py-12">
+              <Database className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-medium mb-2">No sources found</h3>
+              <p className="text-muted-foreground">No sources match your search criteria.</p>
             </div>
-          </Link>)}
-      </div>
+          ) : (
+            filteredSources.map(source => (
+              <Link to={`/sources/${source.id}`} key={source.id}>
+                <div className="border rounded-lg p-5 hover:shadow-md transition-shadow bg-card my-[14px]">
+                  <div className="flex items-start">
+                    <div className="p-2 rounded bg-primary/10 text-primary mr-4">
+                      {getSourceIcon(source.title)}
+                    </div>
+                    
+                    <div className="flex-1">
+                      <div className="flex justify-between">
+                        <h3 className="text-lg font-medium">{source.title}</h3>
+                        <StatusBadge status={source.status as any} />
+                      </div>
+                      <p className="text-muted-foreground mt-1">{source.description}</p>
+                      
+                      <div className="mt-4 flex items-center text-sm text-muted-foreground">
+                        <Clock className="h-4 w-4 mr-1" />
+                        <span>Last sync: {source.lastSync}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))
+          )}
+        </div>
+      )}
     </div>;
 }
 function getSourceIcon(title: string) {

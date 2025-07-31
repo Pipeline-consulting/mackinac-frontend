@@ -67,3 +67,61 @@ export interface HistoryItem {
   lastUpdated: string;
   messageCount: number;
 }
+
+// User-specific agent types
+export interface UserAgent {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string;
+  status: "Active" | "Inactive";
+  system_prompt: string;
+  training_data?: string;
+  is_public: boolean;
+  based_on_agent_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentConversation {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  regulation_id?: string;
+  title: string;
+  last_message_at: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentMessage {
+  id: string;
+  conversation_id: string;
+  content: string;
+  sender: "user" | "agent";
+  metadata?: Record<string, any>;
+  created_at: string;
+}
+
+export interface AgentKnowledge {
+  id: string;
+  user_agent_id: string;
+  title: string;
+  content: string;
+  content_type: "text" | "markdown" | "json";
+  source_url?: string;
+  regulation_ids?: string[];
+  tags?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentSettings {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  settings: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
