@@ -2,8 +2,8 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot } from "lucide-react";
-import { useState } from "react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
 import { toast } from "@/components/ui/use-toast";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
+import { api } from "../lib/api";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,8 +35,9 @@ export default function RegulationDetailsPage() {
     }
   ]);
   
-  // Find the current regulation data from mockRegulations using the id param
-  const currentRegulation = mockRegulations.find(reg => reg.id === id);
+  // State for real regulation data
+  const [currentRegulation, setCurrentRegulation] = useState<any>(null);
+  const [loadingRegulation, setLoadingRegulation] = useState(true);
   
   // New state for feedback dialog
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -44,6 +46,10 @@ export default function RegulationDetailsPage() {
   
   // New state for save dialog
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  
+  // Summary state
+  const [summary, setSummary] = useState<any>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
   
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -179,6 +185,165 @@ export default function RegulationDetailsPage() {
     }
   };
 
+  // Function to fetch summary
+  const fetchSummary = async () => {
+    if (!id || !currentRegulation || !currentRegulation.sourceId) {
+      console.log('Cannot fetch summary:', { id, currentRegulation: !!currentRegulation, sourceId: currentRegulation?.sourceId });
+      return;
+    }
+
+    const sourceId = currentRegulation.sourceId;
+    const documentId = id;
+
+    console.log('Fetching summary for:', { sourceId, documentId });
+    setLoadingSummary(true);
+    
+    try {
+      const summaryData = await api.getDocumentSummary(sourceId, documentId);
+      console.log('Summary data received:', summaryData);
+      setSummary(summaryData);
+    } catch (error) {
+      console.error('Error fetching summary:', error);
+      toast({
+        title: "Failed to fetch summary",
+        description: "Could not load the AI summary for this regulation.",
+        variant: "destructive",
+        duration: 3000,
+      });
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  // Function to regenerate summary
+  const regenerateSummary = async () => {
+    if (!id || !currentRegulation || !currentRegulation.sourceId) {
+      return;
+    }
+
+    const sourceId = currentRegulation.sourceId;
+    const documentId = id;
+
+    console.log('Regenerating summary for:', { sourceId, documentId });
+    setLoadingSummary(true);
+    
+    try {
+      const summaryData = await api.getDocumentSummary(sourceId, documentId, true);
+      setSummary(summaryData);
+      toast({
+        title: "Summary regenerated",
+        description: "The AI summary has been regenerated successfully.",
+        duration: 3000,
+      });
+    } catch (error) {
+      console.error('Error regenerating summary:', error);
+      toast({
+        title: "Failed to regenerate summary",
+        description: "Could not regenerate the AI summary.",
+        variant: "destructive",
+        duration: 3000,
+      });
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  // Fetch regulation data when component mounts
+  useEffect(() => {
+    const fetchRegulationData = async () => {
+      if (!id) return;
+      
+      setLoadingRegulation(true);
+      try {
+        // First, get all sources
+        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
+          headers: {
+            'accept': 'application/json'
+          }
+        });
+
+        if (!sourcesResponse.ok) {
+          throw new Error(`HTTP error! status: ${sourcesResponse.status}`);
+        }
+
+        const sourcesData = await sourcesResponse.json();
+        
+        // Search for the document in all sources
+        for (const source of sourcesData.sources) {
+          try {
+            const documentsResponse = await fetch(
+              `https://mackinac-research-api-production.up.railway.app/sources/${source.id}/documents?page=1&page_size=100`,
+              {
+                headers: {
+                  'accept': 'application/json'
+                }
+              }
+            );
+
+            if (documentsResponse.ok) {
+              const documentsData = await documentsResponse.json();
+              
+              if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+                const document = documentsData.documents.find((doc: any) => doc.id === id);
+                
+                if (document) {
+                  // Transform the document to match our regulation format
+                  const content = document.content || {};
+                  
+                  const regulation = {
+                    id: content._id || document.id,
+                    title: content.title || content.section_number || 'Untitled Regulation',
+                    regulationId: content.section_number || content._id || document.id,
+                    department: source.name,
+                    division: content.act_info?.act_description || 'Regulatory Affairs',
+                    filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+                    effective: content.is_active ? 'Active' : 'N/A',
+                    status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+                    sourceId: source.id,
+                    sourceName: source.name,
+                    description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content'
+                  };
+                  
+                  setCurrentRegulation(regulation);
+                  break;
+                }
+              }
+            }
+          } catch (docError) {
+            console.error(`Error fetching documents for source ${source.id}:`, docError);
+            // Continue with other sources
+          }
+        }
+        
+        // If not found in any source, use mock data as fallback
+        if (!currentRegulation) {
+          const mockReg = mockRegulations.find(reg => reg.id === id);
+          if (mockReg) {
+            setCurrentRegulation(mockReg);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching regulation data:', error);
+        // Fallback to mock data
+        const mockReg = mockRegulations.find(reg => reg.id === id);
+        if (mockReg) {
+          setCurrentRegulation(mockReg);
+        }
+      } finally {
+        setLoadingRegulation(false);
+      }
+    };
+
+    fetchRegulationData();
+  }, [id]);
+
+  // Fetch summary when regulation data is available
+  useEffect(() => {
+    if (id && currentRegulation && currentRegulation.sourceId) {
+      fetchSummary();
+    }
+  }, [id, currentRegulation]);
+
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
       <div className="mb-6">
@@ -190,11 +355,18 @@ export default function RegulationDetailsPage() {
             </Link>
             
             <div>
-              {currentRegulation && (
+              {loadingRegulation ? (
+                <div className="flex items-center space-x-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  <span className="text-sm text-muted-foreground">Loading regulation...</span>
+                </div>
+              ) : currentRegulation ? (
                 <>
                   <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
                   <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
                 </>
+              ) : (
+                <div className="text-red-600">Regulation not found</div>
               )}
             </div>
           </div>
@@ -307,8 +479,67 @@ export default function RegulationDetailsPage() {
                       </div>
                     </div>
                     
-                    {/* Content in its own full-width div */}
+                    {/* AI Summary Section */}
                     <div className="w-full space-y-4">
+                      {loadingSummary ? (
+                        <div className="flex items-center justify-center py-8">
+                          <div className="flex items-center space-x-2">
+                            <RefreshCw className="h-5 w-5 animate-spin text-primary" />
+                            <span className="text-sm text-muted-foreground">Generating AI summary...</span>
+                          </div>
+                        </div>
+                      ) : summary ? (
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <div className="flex justify-between items-start mb-3">
+                            <h4 className="font-medium text-blue-900">AI Summary</h4>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={regenerateSummary}
+                              disabled={loadingSummary}
+                              className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                            >
+                              <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
+                            </Button>
+                          </div>
+                          <div className="text-sm text-blue-900 space-y-3">
+                            {summary.summary ? (
+                              <p>{summary.summary}</p>
+                            ) : summary.content ? (
+                              <p>{summary.content}</p>
+                            ) : (
+                              <p>Summary content not available</p>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                              <p className="text-sm text-yellow-700">Generate an AI summary for this regulation</p>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={fetchSummary}
+                              disabled={loadingSummary}
+                              className="text-yellow-700 border-yellow-300 hover:bg-yellow-100"
+                            >
+                              {loadingSummary ? (
+                                <>
+                                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                                  Generating...
+                                </>
+                              ) : (
+                                'Generate Summary'
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Original content as fallback */}
                       <div className="text-sm space-y-4">
                         <p>The Michigan Bureau of Construction Codes updated the elevator rules, which became effective on June 27, 2023 (Rule Set #2019-138 LR). These rules establish minimum safety requirements for elevator inspection, construction, installation, alteration, maintenance, repair, and operation across Michigan.</p>
                         

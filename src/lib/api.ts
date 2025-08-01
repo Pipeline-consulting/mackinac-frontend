@@ -47,4 +47,25 @@ export const api = {
       throw error;
     }
   },
+
+  // Get document summary
+  async getDocumentSummary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/summary?force_regenerate=${forceRegenerate}`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching document summary:', error);
+      throw error;
+    }
+  },
 }; 
