@@ -22,6 +22,31 @@ export interface Source {
   type?: string; // Added optional type for compatibility
 }
 
+// API Source type (from the API endpoint)
+export interface APISource {
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+}
+
+export interface SourcesResponse {
+  sources: APISource[];
+}
+
+// Chat API types
+export interface ChatRequest {
+  user_id: string;
+  query: string;
+  conversation_id: string;
+  source_id: string;
+}
+
+export interface ChatResponse {
+  response: string;
+  conversation_id: string;
+}
+
 export interface LogEntry {
   timestamp: string;
   message: string;

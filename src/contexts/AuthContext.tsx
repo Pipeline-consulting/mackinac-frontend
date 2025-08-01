@@ -28,24 +28,58 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [initialSessionChecked, setInitialSessionChecked] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(false);
 
   useEffect(() => {
     // Get initial session
     const getInitialSession = async () => {
+      if (isInitializing) {
+        console.log('Already initializing, skipping...');
+        return;
+      }
+      
+      setIsInitializing(true);
       try {
+        console.log('Getting initial session...');
+        
         const { data: { session } } = await supabase.auth.getSession();
+        
+        console.log('Session result:', session ? 'Found session' : 'No session');
+        
         if (session?.user) {
+          console.log('User found, handling session...');
           await handleUserSession(session.user);
+          
+          // If user has a valid session and is on login page, redirect to home
+          if (location.pathname === "/login") {
+            navigate("/");
+          }
         } else {
+          console.log('No session found, setting unauthenticated state');
           setUser(null);
           setIsAuthenticated(false);
+          
+          // If no session and not on login page, redirect to login
+          if (location.pathname !== "/login") {
+            navigate("/login");
+          }
         }
       } catch (error) {
         console.error('Error getting session:', error);
         setUser(null);
         setIsAuthenticated(false);
+        
+        // On error, redirect to login if not already there
+        if (location.pathname !== "/login") {
+          navigate("/login");
+        }
+      } finally {
+        console.log('Setting loading to false');
+        setLoading(false);
+        setInitialSessionChecked(true);
+        setIsInitializing(false);
       }
-      setLoading(false);
     };
 
     getInitialSession();
@@ -54,6 +88,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // Skip auth state changes during initial session check
+      if (!initialSessionChecked) {
+        console.log('Skipping auth state change during initial session check');
+        return;
+      }
+
+      console.log('Auth state change:', event, session ? 'has session' : 'no session');
+      
       if (event === 'SIGNED_OUT') {
         setUser(null);
         setIsAuthenticated(false);
@@ -79,15 +121,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, [navigate, location.pathname]);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [navigate, location.pathname, initialSessionChecked]);
 
   const handleUserSession = async (supabaseUser: SupabaseUser) => {
     try {
+      console.log('Handling user session for:', supabaseUser.email);
       let profile = null;
       
-      // Try to fetch profile with a timeout
+      // Try to fetch profile - make it optional and fast
       try {
+        console.log('Attempting to fetch profile for user:', supabaseUser.id);
+        
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('*')
@@ -98,9 +145,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           console.log('Profile fetch error:', profileError.message);
         } else {
           profile = profileData;
+          console.log('Profile fetched successfully:', profile);
         }
       } catch (profileFetchError) {
         console.log('Profile fetch failed:', profileFetchError);
+        // Continue without profile - this is not critical
       }
 
       const user: User = {
@@ -110,6 +159,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         role: profile?.role || 'user',
       };
 
+      console.log('Setting user:', user);
       setUser(user);
       setIsAuthenticated(true);
       setLoading(false);
@@ -122,6 +172,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
         role: 'user',
       };
+      console.log('Setting fallback user:', user);
       setUser(user);
       setIsAuthenticated(true);
       setLoading(false);

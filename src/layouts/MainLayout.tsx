@@ -1,19 +1,10 @@
 
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { Sidebar } from "../components/Sidebar";
 import { useAuth } from "../contexts/AuthContext";
-import { useEffect } from "react";
 
 export function MainLayout() {
-  const { isAuthenticated, loading } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  useEffect(() => {
-    if (!loading && !isAuthenticated && location.pathname !== "/login") {
-      navigate("/login");
-    }
-  }, [isAuthenticated, loading, navigate, location.pathname]);
+  const { loading } = useAuth();
 
   if (loading) {
     return (
@@ -21,6 +12,7 @@ export function MainLayout() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-muted-foreground">Loading...</p>
+          <p className="text-xs text-muted-foreground mt-2">Check console for debug info</p>
         </div>
       </div>
     );
