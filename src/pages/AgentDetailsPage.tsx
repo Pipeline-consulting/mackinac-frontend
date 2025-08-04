@@ -1,6 +1,5 @@
 import { useParams } from "react-router-dom";
-import { useState } from "react";
-import { mockAgents, mockRegulations } from "../data/mockData";
+import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Check, Send, Bot, Save, Pencil, X, Search } from "lucide-react";
@@ -11,9 +10,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { cn } from "../lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+import { supabase } from "../lib/supabase";
+import { useAuth } from "../contexts/AuthContext";
+import { UserAgent } from "../types";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([
     {
@@ -28,28 +31,212 @@ export default function AgentDetailsPage() {
     }
   ]);
   
-  // Find agent by id
-  const agent = mockAgents.find(a => a.id === id);
+  // State for agent data
+  const [agent, setAgent] = useState<UserAgent | null>(null);
+  const [loading, setLoading] = useState(true);
   
   // State for system prompt and training data
-  const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
+  const [systemPrompt, setSystemPrompt] = useState("");
   const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
   
   // State for editing agent name
   const [isEditingName, setIsEditingName] = useState(false);
-  const [agentName, setAgentName] = useState(agent?.name || "");
+  const [agentName, setAgentName] = useState("");
   
   // State for rule selection dropdown
   const [selectedRule, setSelectedRule] = useState("");
   const [isRuleDropdownOpen, setIsRuleDropdownOpen] = useState(false);
   const [ruleSearchQuery, setRuleSearchQuery] = useState("");
   
+  // State for real regulations data
+  const [regulations, setRegulations] = useState<any[]>([]);
+  const [loadingRegulations, setLoadingRegulations] = useState(true);
+
+  // Fetch agent data
+  useEffect(() => {
+    const fetchAgent = async () => {
+      if (!id || !user?.id) return;
+      
+      try {
+        const { data, error } = await supabase
+          .from('user_agents')
+          .select('*')
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .single();
+
+        if (error) {
+          console.error('Error fetching agent:', error);
+          toast({
+            title: "Error",
+            description: "Failed to load agent details.",
+            variant: "destructive",
+          });
+        } else if (data) {
+          setAgent(data);
+          setSystemPrompt(data.system_prompt || "");
+          setAgentName(data.name || "");
+        }
+      } catch (error) {
+        console.error('Error fetching agent:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load agent details.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAgent();
+  }, [id, user?.id]);
+
+  // Fetch regulations data
+  useEffect(() => {
+    const fetchRegulations = async () => {
+      try {
+        setLoadingRegulations(true);
+        
+        // First, get all sources
+        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
+          headers: {
+            'accept': 'application/json'
+          }
+        });
+
+        if (!sourcesResponse.ok) {
+          throw new Error(`HTTP error! status: ${sourcesResponse.status}`);
+        }
+
+        const sourcesData = await sourcesResponse.json();
+        
+        // Then fetch documents from each source
+        const allRegulations: any[] = [];
+
+        for (const source of sourcesData.sources) {
+          try {
+            const documentsResponse = await fetch(
+              `https://mackinac-research-api-production.up.railway.app/sources/${source.id}/documents?page=1&page_size=20`,
+              {
+                headers: {
+                  'accept': 'application/json'
+                }
+              }
+            );
+
+            if (documentsResponse.ok) {
+              const documentsData = await documentsResponse.json();
+              
+              // Ensure we have valid documents array
+              if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+                // Transform each document to match our Regulation interface
+                const sourceRegulations = documentsData.documents.map((doc: any) => {
+                  // Access the nested content object
+                  const content = doc.content || {};
+                  
+                  // Safely extract and clean description from content.content
+                  let description = 'Regulatory content';
+                  if (typeof content.content === 'string') {
+                    // Clean up the content and truncate
+                    const cleanContent = content.content.replace(/\s+/g, ' ').trim();
+                    description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
+                  }
+
+                  // Create a better title
+                  let title = 'Untitled Regulation';
+                  if (content.title && content.title !== 'undefined') {
+                    title = content.title;
+                  } else if (content.section_number) {
+                    title = `Section ${content.section_number}`;
+                  } else if (content.chapter) {
+                    title = `Chapter ${content.chapter}`;
+                  }
+
+                  // Better department/classification handling
+                  let department = source.name;
+                  if (content.bureau && content.bureau !== 'undefined') {
+                    department = content.bureau;
+                  } else if (content.classification && content.classification !== 'undefined') {
+                    department = content.classification.charAt(0).toUpperCase() + content.classification.slice(1);
+                  }
+
+                  // Better division/chapter handling using act_info
+                  let division = 'Regulatory Affairs';
+                  if (content.act_info?.act_description) {
+                    division = content.act_info.act_description;
+                  } else if (content.chapter) {
+                    division = `Chapter ${content.chapter}`;
+                  }
+
+                  // Format filed date better
+                  let filed = 'N/A';
+                  if (content.scraped_at) {
+                    try {
+                      const date = new Date(content.scraped_at);
+                      filed = date.toLocaleDateString();
+                    } catch {
+                      filed = content.scraped_at;
+                    }
+                  }
+
+                  return {
+                    id: content._id || doc.id || Math.random().toString(),
+                    title: title,
+                    description: description,
+                    regulationId: content.section_number || content._id || doc.id,
+                    department: department,
+                    division: division,
+                    filed: filed,
+                    effective: content.is_active ? 'Active' : 'N/A',
+                    status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+                    url: content.source_url || source.url,
+                    sourceId: source.id,
+                    sourceName: source.name
+                  };
+                });
+
+                allRegulations.push(...sourceRegulations);
+              }
+            }
+          } catch (docError) {
+            console.error(`Error fetching documents for source ${source.id}:`, docError);
+            // Continue with other sources even if one fails
+          }
+        }
+
+        setRegulations(allRegulations);
+        
+      } catch (error) {
+        console.error('Error fetching regulations:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load regulations.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoadingRegulations(false);
+      }
+    };
+
+    fetchRegulations();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="p-6 flex justify-center items-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <span className="ml-3 text-muted-foreground">Loading agent...</span>
+      </div>
+    );
+  }
+
   if (!agent) {
     return <div className="p-6">Agent not found</div>;
   }
   
   // Filter rules based on search query
-  const filteredRules = mockRegulations.filter(rule => 
+  const filteredRules = regulations.filter(rule => 
     rule.title.toLowerCase().includes(ruleSearchQuery.toLowerCase()) || 
     rule.regulationId.toLowerCase().includes(ruleSearchQuery.toLowerCase())
   );
@@ -83,26 +270,76 @@ export default function AgentDetailsPage() {
     }, 1000);
   };
 
-  const handleSavePrompt = () => {
-    // In a real app, this would save to the backend
-    toast({
-      title: "Changes saved",
-      description: "Your changes have been saved successfully."
-    });
+  const handleSavePrompt = async () => {
+    if (!agent || !user?.id) return;
+    
+    try {
+      const { error } = await supabase
+        .from('user_agents')
+        .update({ system_prompt: systemPrompt })
+        .eq('id', agent.id)
+        .eq('user_id', user.id);
+
+      if (error) {
+        console.error('Error saving prompt:', error);
+        toast({
+          title: "Error",
+          description: "Failed to save system prompt.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: "System prompt saved successfully."
+        });
+      }
+    } catch (error) {
+      console.error('Error saving prompt:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save system prompt.",
+        variant: "destructive",
+      });
+    }
   };
   
-  const handleSaveName = () => {
-    // In a real app, this would save to the backend
-    setIsEditingName(false);
-    toast({
-      title: "Agent name updated",
-      description: "Your changes have been saved successfully."
-    });
+  const handleSaveName = async () => {
+    if (!agent || !user?.id) return;
+    
+    try {
+      const { error } = await supabase
+        .from('user_agents')
+        .update({ name: agentName })
+        .eq('id', agent.id)
+        .eq('user_id', user.id);
+
+      if (error) {
+        console.error('Error saving name:', error);
+        toast({
+          title: "Error",
+          description: "Failed to save agent name.",
+          variant: "destructive",
+        });
+      } else {
+        setIsEditingName(false);
+        toast({
+          title: "Success",
+          description: "Agent name updated successfully."
+        });
+      }
+    } catch (error) {
+      console.error('Error saving name:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save agent name.",
+        variant: "destructive",
+      });
+    }
   };
   
   const handleCancelNameEdit = () => {
     // Reset to original value and exit edit mode
-    setAgentName(agent.name);
+    setAgentName(agent?.name || "");
     setIsEditingName(false);
   };
 
@@ -207,7 +444,7 @@ export default function AgentDetailsPage() {
                 >
                   <span className="truncate">
                     {selectedRule ? 
-                      mockRegulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
+                      regulations.find(rule => rule.regulationId === selectedRule)?.title || "Select a Rule..." : 
                       "Select a Rule..."
                     }
                   </span>
