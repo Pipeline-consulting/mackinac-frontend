@@ -31,9 +31,9 @@ export default function AgentDetailsPage() {
   // Find agent by id
   const agent = mockAgents.find(a => a.id === id);
   
-  // State for system prompt and training data
+  // State for system prompt and commentary prompt
   const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
-  const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
+  const [commentaryPrompt, setCommentaryPrompt] = useState("");
   
   // State for editing agent name
   const [isEditingName, setIsEditingName] = useState(false);
@@ -161,10 +161,10 @@ export default function AgentDetailsPage() {
                   System Prompt
                 </TabsTrigger>
                 <TabsTrigger 
-                  value="training" 
+                  value="commentary" 
                   className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
                 >
-                  History
+                  Commentary Prompt
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -184,13 +184,19 @@ export default function AgentDetailsPage() {
               </div>
             </TabsContent>
             
-            <TabsContent value="training" className="flex-1 flex overflow-hidden m-0 p-4">
+            <TabsContent value="commentary" className="flex-1 flex flex-col overflow-hidden m-0">
               <Textarea 
-                value={trainingData}
-                onChange={(e) => setTrainingData(e.target.value)}
-                className="w-full min-h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 bg-transparent"
-                placeholder="Enter training data for the AI agent..."
+                value={commentaryPrompt}
+                onChange={(e) => setCommentaryPrompt(e.target.value)}
+                className="flex-1 overflow-auto p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
+                placeholder="Enter commentary prompt for the AI agent..."
               />
+              <div className="border-t px-4 pt-4 pb-0 mt-auto">
+                <Button onClick={handleSavePrompt} className="w-full">
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Commentary Prompt
+                </Button>
+              </div>
             </TabsContent>
           </Tabs>
         </div>
