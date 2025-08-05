@@ -204,7 +204,7 @@ export default function AgentDetailsPage() {
               </div>
             </TabsContent>
             
-            <TabsContent value="commentary" className="flex-1 overflow-auto p-4 m-0">
+            <TabsContent value="commentary" className="flex-1 overflow-auto px-4 pb-4 m-0">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-medium">Commentary Prompts</h3>
                 <Button onClick={addCommentaryPrompt} size="sm" variant="outline">
