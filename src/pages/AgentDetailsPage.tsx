@@ -204,55 +204,53 @@ export default function AgentDetailsPage() {
               </div>
             </TabsContent>
             
-            <TabsContent value="commentary" className="flex-1 flex flex-col overflow-hidden m-0">
-              <div className="flex-1 overflow-auto p-4">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-medium">Commentary Prompts</h3>
-                  <Button onClick={addCommentaryPrompt} size="sm" variant="outline">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Prompt
-                  </Button>
-                </div>
-                
-                <Accordion type="single" collapsible value={activeCommentaryTab} onValueChange={setActiveCommentaryTab} className="w-full">
-                  {commentaryPrompts.map((item) => (
-                    <AccordionItem key={item.id} value={item.id} className="border border-gray-200 rounded-lg mb-3">
-                      <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                        <div className="flex items-center justify-between w-full">
-                          <span className="font-medium text-left">{item.title}</span>
-                          <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
-                        </div>
-                      </AccordionTrigger>
-                      <AccordionContent className="px-4 pb-4">
-                        <div className="space-y-3">
-                          <div>
-                            <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
-                            <Input 
-                              value={item.title}
-                              onChange={(e) => {
-                                setCommentaryPrompts(prev => 
-                                  prev.map(p => p.id === item.id ? { ...p, title: e.target.value } : p)
-                                );
-                              }}
-                              placeholder="Enter title..."
-                              className="w-full"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
-                            <Textarea 
-                              value={item.prompt}
-                              onChange={(e) => updateCommentaryPrompt(item.id, e.target.value)}
-                              placeholder="Enter commentary prompt..."
-                              className="min-h-[120px] w-full resize-none"
-                            />
-                          </div>
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
+            <TabsContent value="commentary" className="flex-1 overflow-auto p-4 m-0">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-medium">Commentary Prompts</h3>
+                <Button onClick={addCommentaryPrompt} size="sm" variant="outline">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Prompt
+                </Button>
               </div>
+              
+              <Accordion type="single" collapsible value={activeCommentaryTab} onValueChange={setActiveCommentaryTab} className="w-full">
+                {commentaryPrompts.map((item) => (
+                  <AccordionItem key={item.id} value={item.id} className="border border-gray-200 rounded-lg mb-3">
+                    <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                      <div className="flex items-center justify-between w-full">
+                        <span className="font-medium text-left">{item.title}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="px-4 pb-4">
+                      <div className="space-y-3">
+                        <div>
+                          <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
+                          <Input 
+                            value={item.title}
+                            onChange={(e) => {
+                              setCommentaryPrompts(prev => 
+                                prev.map(p => p.id === item.id ? { ...p, title: e.target.value } : p)
+                              );
+                            }}
+                            placeholder="Enter title..."
+                            className="w-full"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
+                          <Textarea 
+                            value={item.prompt}
+                            onChange={(e) => updateCommentaryPrompt(item.id, e.target.value)}
+                            placeholder="Enter commentary prompt..."
+                            className="min-h-[120px] w-full resize-none"
+                          />
+                        </div>
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
             </TabsContent>
           </Tabs>
         </div>
