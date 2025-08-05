@@ -3,11 +3,12 @@ import { useState } from "react";
 import { mockAgents, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Check, Send, Bot, Save, Pencil, X, Search } from "lucide-react";
+import { Check, Send, Bot, Save, Pencil, X, Search, Plus, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../components/ui/accordion";
 import { cn } from "../lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
@@ -31,9 +32,13 @@ export default function AgentDetailsPage() {
   // Find agent by id
   const agent = mockAgents.find(a => a.id === id);
   
-  // State for system prompt and commentary prompt
+  // State for system prompt and commentary prompts
   const [systemPrompt, setSystemPrompt] = useState(agent?.systemPrompt || "");
-  const [commentaryPrompt, setCommentaryPrompt] = useState("");
+  const [commentaryPrompts, setCommentaryPrompts] = useState([
+    { id: "1", title: "Introduction Commentary", prompt: "" },
+    { id: "2", title: "Technical Review", prompt: "" }
+  ]);
+  const [activeCommentaryTab, setActiveCommentaryTab] = useState("1");
   
   // State for editing agent name
   const [isEditingName, setIsEditingName] = useState(false);
@@ -111,6 +116,21 @@ export default function AgentDetailsPage() {
     setIsRuleDropdownOpen(false);
   };
 
+  // Functions for managing commentary prompts
+  const updateCommentaryPrompt = (id: string, prompt: string) => {
+    setCommentaryPrompts(prev => 
+      prev.map(item => item.id === id ? { ...item, prompt } : item)
+    );
+  };
+
+  const addCommentaryPrompt = () => {
+    const newId = String(Date.now());
+    setCommentaryPrompts(prev => [
+      ...prev,
+      { id: newId, title: "New Commentary", prompt: "" }
+    ]);
+  };
+
   return (
     <div className="p-6 h-screen flex flex-col">
       <div className="flex justify-between items-center mb-6">
@@ -185,17 +205,53 @@ export default function AgentDetailsPage() {
             </TabsContent>
             
             <TabsContent value="commentary" className="flex-1 flex flex-col overflow-hidden m-0">
-              <Textarea 
-                value={commentaryPrompt}
-                onChange={(e) => setCommentaryPrompt(e.target.value)}
-                className="flex-1 overflow-auto p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
-                placeholder="Enter commentary prompt for the AI agent..."
-              />
-              <div className="border-t px-4 pt-4 pb-0 mt-auto">
-                <Button onClick={handleSavePrompt} className="w-full">
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Commentary Prompt
-                </Button>
+              <div className="flex-1 overflow-auto p-4">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-lg font-medium">Commentary Prompts</h3>
+                  <Button onClick={addCommentaryPrompt} size="sm" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Prompt
+                  </Button>
+                </div>
+                
+                <Accordion type="single" collapsible value={activeCommentaryTab} onValueChange={setActiveCommentaryTab} className="w-full">
+                  {commentaryPrompts.map((item) => (
+                    <AccordionItem key={item.id} value={item.id} className="border border-gray-200 rounded-lg mb-3">
+                      <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                        <div className="flex items-center justify-between w-full">
+                          <span className="font-medium text-left">{item.title}</span>
+                          <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                        </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="px-4 pb-4">
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
+                            <Input 
+                              value={item.title}
+                              onChange={(e) => {
+                                setCommentaryPrompts(prev => 
+                                  prev.map(p => p.id === item.id ? { ...p, title: e.target.value } : p)
+                                );
+                              }}
+                              placeholder="Enter title..."
+                              className="w-full"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
+                            <Textarea 
+                              value={item.prompt}
+                              onChange={(e) => updateCommentaryPrompt(item.id, e.target.value)}
+                              placeholder="Enter commentary prompt..."
+                              className="min-h-[120px] w-full resize-none"
+                            />
+                          </div>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
               </div>
             </TabsContent>
           </Tabs>
