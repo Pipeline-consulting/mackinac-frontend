@@ -189,19 +189,17 @@ export default function AgentDetailsPage() {
               </TabsList>
             </div>
             
-            <TabsContent value="system" className="flex-1 flex flex-col overflow-hidden m-0">
+            <TabsContent value="system" className="flex-1 overflow-auto m-0">
               <Textarea 
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
                 className="flex-1 overflow-auto p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
                 placeholder="Enter system prompt for the AI agent..."
               />
-              <div className="border-t px-4 pt-4 pb-0 mt-auto">
-                <Button onClick={handleSavePrompt} className="w-full">
-                  <Save className="h-4 w-4 mr-2" />
-                  Save System Prompt
-                </Button>
-              </div>
+              <Button onClick={handleSavePrompt} className="w-full mx-4 mb-4">
+                <Save className="h-4 w-4 mr-2" />
+                Save System Prompt
+              </Button>
             </TabsContent>
             
             <TabsContent value="commentary" className="flex-1 overflow-auto m-0">
