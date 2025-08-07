@@ -1,18 +1,19 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Check, Send, Bot, Save, Pencil, X, Trash2 } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
-import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useAuth } from "../contexts/AuthContext";
 import { SystemAgent } from "../types";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+import { cn } from "../lib/utils";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Array<{
@@ -24,18 +25,28 @@ export default function AgentDetailsPage() {
   const [isLoadingMessage, setIsLoadingMessage] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
+  // Document selection state
+  const [documents, setDocuments] = useState<any[]>([]);
+  const [selectedDocument, setSelectedDocument] = useState<any>(null);
+  const [openDocumentSelect, setOpenDocumentSelect] = useState(false);
+  const [loadingDocuments, setLoadingDocuments] = useState(false);
+  
   // State for agent data
   const [agent, setAgent] = useState<SystemAgent | null>(null);
   const [loading, setLoading] = useState(true);
-  const isSystemAdmin = user?.email === 'system_admin@mackinac.org' || user?.role === 'system_admin';
   
   // State for agent instructions and training data
   const [instructions, setInstructions] = useState("");
+  const [description, setDescription] = useState("");
   const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
   
-  // State for editing agent name
-  const [isEditingName, setIsEditingName] = useState(false);
+  // State for editing fields
   const [agentName, setAgentName] = useState("");
+  const [originalValues, setOriginalValues] = useState({
+    name: "",
+    description: "",
+    instructions: ""
+  });
   
 
   // Generate conversation ID on component mount
@@ -61,6 +72,122 @@ export default function AgentDetailsPage() {
     }
   }, [messages]);
 
+  // Clear chat when document selection changes
+  useEffect(() => {
+    if (selectedDocument && agent) {
+      // Generate new conversation ID
+      const timestamp = Date.now();
+      const randomStr = Math.random().toString(36).substring(2, 9);
+      const newConversationId = `conv_${timestamp}_${randomStr}`;
+      setConversationId(newConversationId);
+      
+      // Clear previous messages and add new greeting with document context
+      setMessages([{
+        id: `agent-greeting-${Date.now()}`,
+        content: `Hello! I'm ${agent.name}. I'm ready to help you with "${selectedDocument.title}" from ${selectedDocument.sourceName}. How can I assist you today?`,
+        sender: "agent"
+      }]);
+    }
+  }, [selectedDocument?.id, agent?.id]);
+
+  // Clear chat when instructions are updated (via save)
+  const clearChatAfterSave = () => {
+    if (selectedDocument && agent) {
+      // Generate new conversation ID for fresh context
+      const timestamp = Date.now();
+      const randomStr = Math.random().toString(36).substring(2, 9);
+      const newConversationId = `conv_${timestamp}_${randomStr}`;
+      setConversationId(newConversationId);
+      
+      // Clear messages and add fresh greeting
+      setMessages([{
+        id: `agent-greeting-${Date.now()}`,
+        content: `Hello! I'm ${agent.name} with updated instructions. I'm ready to help you with "${selectedDocument.title}" from ${selectedDocument.sourceName}. How can I assist you today?`,
+        sender: "agent"
+      }]);
+    }
+  };
+
+  // Fetch documents from agent's specific source
+  const fetchDocuments = async (agentSourceId: string) => {
+    setLoadingDocuments(true);
+    try {
+      // Fetch documents only from the agent's associated source
+      const documentsResponse = await fetch(
+        `https://mackinac-research-api-production.up.railway.app/sources/${agentSourceId}/documents?page=1&page_size=100`,
+        { headers: { 'accept': 'application/json' } }
+      );
+      
+      if (!documentsResponse.ok) {
+        throw new Error('Failed to fetch documents');
+      }
+      
+      const documentsData = await documentsResponse.json();
+      const sourceDocuments: any[] = [];
+      
+      if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+        // Also fetch source name for display
+        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
+          headers: { 'accept': 'application/json' }
+        });
+        
+        let sourceName = 'Unknown Source';
+        if (sourcesResponse.ok) {
+          const sourcesData = await sourcesResponse.json();
+          const source = sourcesData.sources.find((s: any) => s.id === agentSourceId);
+          if (source) {
+            sourceName = source.name;
+          }
+        }
+        
+        documentsData.documents.forEach((doc: any) => {
+          // Access the nested content object
+          const content = doc.content || {};
+          
+          // Create a better title
+          let title = 'Untitled Document';
+          if (content.title && content.title !== 'undefined') {
+            title = content.title;
+          } else if (content.section_number) {
+            title = `Section ${content.section_number}`;
+          } else if (content.chapter) {
+            title = `Chapter ${content.chapter}`;
+          } else if (doc.title) {
+            title = doc.title;
+          }
+
+          // Better description handling
+          let description = 'Regulatory content';
+          if (typeof content.content === 'string') {
+            const cleanContent = content.content.replace(/\s+/g, ' ').trim();
+            description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
+          }
+
+          sourceDocuments.push({
+            id: content._id || doc.id || Math.random().toString(),
+            title: title,
+            description: description,
+            regulationId: content.section_number || content._id || doc.id,
+            sourceId: agentSourceId,
+            sourceName: sourceName,
+            content: content
+          });
+        });
+      }
+      
+      setDocuments(sourceDocuments);
+    } catch (error) {
+      console.error('Error fetching documents:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load documents.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingDocuments(false);
+    }
+  };
+
   // Fetch agent data
   useEffect(() => {
     const fetchAgent = async () => {
@@ -81,6 +208,14 @@ export default function AgentDetailsPage() {
             setAgent(foundAgent);
             setInstructions(foundAgent.instructions || "");
             setAgentName(foundAgent.name || "");
+            setDescription(foundAgent.description || "");
+            
+            // Store original values for cancel functionality
+            setOriginalValues({
+              name: foundAgent.name || "",
+              description: foundAgent.description || "",
+              instructions: foundAgent.instructions || ""
+            });
             
             // Add initial greeting message
             setMessages([{
@@ -88,6 +223,11 @@ export default function AgentDetailsPage() {
               content: `Hello! I'm ${foundAgent.name}. ${foundAgent.description} How can I assist you today?`,
               sender: "agent"
             }]);
+
+            // Fetch documents for this agent's source
+            if (foundAgent.source_id) {
+              fetchDocuments(foundAgent.source_id);
+            }
           } else {
             toast({
               title: "Error",
@@ -127,7 +267,7 @@ export default function AgentDetailsPage() {
   
   
   const sendMessage = async () => {
-    if (!message.trim() || !agent || !user?.id || isLoadingMessage) return;
+    if (!message.trim() || !agent || !user?.id || isLoadingMessage || !selectedDocument) return;
     
     const userMessage = {
       id: `user-${Date.now()}`,
@@ -151,7 +291,7 @@ export default function AgentDetailsPage() {
     setIsLoadingMessage(true);
     
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/agent-chat', {
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/feed-chat', {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -160,7 +300,8 @@ export default function AgentDetailsPage() {
         body: JSON.stringify({
           user_id: user.id,
           query: userMessage.content,
-          agent_id: agent.id,
+          source_id: selectedDocument.sourceId,
+          doc_id: selectedDocument.id,
           conversation_id: conversationId
         })
       });
@@ -208,16 +349,7 @@ export default function AgentDetailsPage() {
     }
   };
 
-  const handleSaveInstructions = async () => {
-    if (!isSystemAdmin) {
-      toast({
-        title: "Unauthorized",
-        description: "Only system administrators can modify agents.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
+  const handleSaveChanges = async () => {
     if (!agent) return;
     
     try {
@@ -228,7 +360,9 @@ export default function AgentDetailsPage() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          instructions: instructions
+          name: agentName,
+          instructions: instructions,
+          description: description
         })
       });
 
@@ -236,155 +370,59 @@ export default function AgentDetailsPage() {
         throw new Error('Failed to update agent');
       }
 
+      // Update original values after successful save
+      setOriginalValues({
+        name: agentName,
+        description: description,
+        instructions: instructions
+      });
+
+      // Update successful
+
       toast({
         title: "Success",
-        description: "Agent instructions saved successfully."
+        description: "Agent updated successfully."
       });
+
+      // Clear chat to test updated instructions with fresh context
+      clearChatAfterSave();
     } catch (error) {
-      console.error('Error saving instructions:', error);
+      console.error('Error saving agent:', error);
       toast({
         title: "Error",
-        description: "Failed to save agent instructions.",
+        description: "Failed to save agent changes.",
         variant: "destructive",
       });
     }
   };
   
-  const handleSaveName = async () => {
-    if (!isSystemAdmin) {
-      toast({
-        title: "Unauthorized",
-        description: "Only system administrators can modify agents.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    if (!agent) return;
-    
-    try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/agents/${agent.id}`, {
-        method: 'PUT',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: agentName
-        })
-      });
 
-      if (!response.ok) {
-        throw new Error('Failed to update agent');
-      }
-
-      setIsEditingName(false);
-      toast({
-        title: "Success",
-        description: "Agent name updated successfully."
-      });
-    } catch (error) {
-      console.error('Error saving name:', error);
-      toast({
-        title: "Error",
-        description: "Failed to save agent name.",
-        variant: "destructive",
-      });
-    }
-  };
-  
-  const handleCancelNameEdit = () => {
-    // Reset to original value and exit edit mode
-    setAgentName(agent?.name || "");
-    setIsEditingName(false);
+  const hasChanges = () => {
+    return agentName !== originalValues.name || 
+           description !== originalValues.description || 
+           instructions !== originalValues.instructions;
   };
 
 
-  const handleDeleteAgent = async () => {
-    if (!isSystemAdmin) {
-      toast({
-        title: "Unauthorized",
-        description: "Only system administrators can delete agents.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!agent || !window.confirm("Are you sure you want to delete this agent?")) return;
-
-    try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/agents/${agent.id}`, {
-        method: 'DELETE',
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete agent');
-      }
-
-      toast({
-        title: "Success",
-        description: "Agent deleted successfully."
-      });
-      navigate('/agents');
-    } catch (error) {
-      console.error('Error deleting agent:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete agent.",
-        variant: "destructive",
-      });
-    }
-  };
 
   return (
     <div className="p-6 h-screen flex flex-col max-h-screen">
       <div className="flex justify-between items-center mb-6 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          {!isEditingName ? (
-            <div className="flex items-center">
-              <h1 className="text-2xl font-bold">AI Agent <span className="text-primary">{agentName}</span></h1>
-              {isSystemAdmin && (
-                <Button variant="ghost" size="sm" onClick={() => setIsEditingName(true)} className="ml-2">
-                  <Pencil className="h-3 w-3" fill="currentColor" />
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center w-full">
-              <Input 
-                value={agentName} 
-                onChange={(e) => setAgentName(e.target.value)} 
-                className="text-primary font-bold text-2xl h-9 flex-1" 
-                autoFocus
-              />
-              <div className="flex ml-2">
-                <Button variant="ghost" size="sm" onClick={handleSaveName} className="p-1">
-                  <Check className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleCancelNameEdit} className="p-1">
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold mb-2">AI Agent <span className="text-primary">{agentName}</span></h1>
+          <p className="text-sm text-muted-foreground">{description || "No description"}</p>
         </div>
         
-        {/* Action buttons for system admin */}
-        {isSystemAdmin && (
-          <div className="flex gap-2">
-            <Button variant="default" size="sm" onClick={handleSaveInstructions}>
-              <Save className="h-3 w-3 mr-1" />
-              Save
-            </Button>
-            <Button variant="destructive" size="sm" onClick={handleDeleteAgent}>
-              <Trash2 className="h-3 w-3 mr-1" />
-              Delete
-            </Button>
-          </div>
-        )}
+        {/* Save button */}
+        <Button 
+          className="bg-primary hover:bg-primary/90 text-white"
+          size="sm" 
+          onClick={handleSaveChanges}
+          disabled={!hasChanges()}
+        >
+          <Save className="h-4 w-4 mr-1" />
+          Save
+        </Button>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
@@ -408,21 +446,15 @@ export default function AgentDetailsPage() {
             </div>
             
             <TabsContent value="system" className="flex-1 flex flex-col min-h-0 m-0">
+              <div className="p-4 border-b flex items-center justify-between">
+                <h3 className="text-sm font-medium">Agent Instructions</h3>
+              </div>
               <Textarea 
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 className="flex-1 min-h-0 p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
                 placeholder="Enter instructions for the AI agent..."
-                readOnly={!isSystemAdmin}
               />
-              {isSystemAdmin && (
-                <div className="border-t px-4 pt-4 pb-4 flex-shrink-0">
-                  <Button onClick={handleSaveInstructions} className="w-full">
-                    <Save className="h-4 w-4 mr-2" />
-                    Save Instructions
-                  </Button>
-                </div>
-              )}
             </TabsContent>
             
             <TabsContent value="training" className="flex-1 min-h-0 m-0 p-4">
@@ -437,7 +469,63 @@ export default function AgentDetailsPage() {
         </div>
         
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
-          
+          {/* Document selection dropdown */}
+          <div className="border-b p-4 flex-shrink-0">
+            <Popover open={openDocumentSelect} onOpenChange={setOpenDocumentSelect}>
+              <PopoverTrigger asChild>
+                <Button 
+                  variant="outline" 
+                  role="combobox" 
+                  aria-expanded={openDocumentSelect}
+                  className="w-full justify-between"
+                >
+                  <span className="truncate">
+                    {selectedDocument ? selectedDocument.title : "Select a document..."}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[400px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search documents..." />
+                  <CommandList>
+                    <CommandEmpty>
+                      {loadingDocuments ? "Loading documents..." : "No documents found."}
+                    </CommandEmpty>
+                    <CommandGroup>
+                      {documents.map((doc) => (
+                        <CommandItem
+                          key={doc.id}
+                          onSelect={() => {
+                            setSelectedDocument(doc);
+                            setOpenDocumentSelect(false);
+                          }}
+                          className="py-3"
+                        >
+                          <div className="flex items-start space-x-2 w-full">
+                            <div className="flex flex-col space-y-1 flex-1">
+                              {doc.regulationId && (
+                                <span className="text-xs text-muted-foreground">{doc.regulationId}</span>
+                              )}
+                              <span className="font-medium text-sm">{doc.title}</span>
+                              <span className="text-xs text-muted-foreground">{doc.sourceName}</span>
+                            </div>
+                            <Check
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                selectedDocument?.id === doc.id ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
           <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
             {messages.map((msg) => (
               <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -495,7 +583,7 @@ export default function AgentDetailsPage() {
               <Button 
                 onClick={sendMessage} 
                 className="shrink-0 self-end"
-                disabled={isLoadingMessage || !message.trim()}
+                disabled={isLoadingMessage || !message.trim() || !selectedDocument}
               >
                 {isLoadingMessage ? (
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
