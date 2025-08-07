@@ -61,6 +61,22 @@ export interface Agent {
   systemPrompt: string;
 }
 
+// System Agent type (from the API endpoint)
+export interface SystemAgent {
+  id: string;
+  user_id: string;
+  source_id: string;
+  name: string;
+  instructions: string;
+  description: string;
+  date_created: string;
+  date_updated: string;
+}
+
+export interface SystemAgentsResponse {
+  agents: SystemAgent[];
+}
+
 export interface ChatMessage {
   id: string;
   content: string;

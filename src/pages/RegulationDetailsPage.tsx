@@ -437,12 +437,12 @@ export default function RegulationDetailsPage() {
                 >
                   Rule Summary
                 </TabsTrigger>
-                <TabsTrigger 
+                {/* <TabsTrigger 
                   value="timeline" 
                   className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
                 >
                   Timeline
-                </TabsTrigger>
+                </TabsTrigger> */}
                 <TabsTrigger 
                   value="commentary" 
                   className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
