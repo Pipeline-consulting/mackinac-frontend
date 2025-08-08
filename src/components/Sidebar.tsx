@@ -55,7 +55,13 @@ export function Sidebar() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-red-600 focus:text-red-600">
+            <DropdownMenuItem onClick={async () => {
+              try {
+                await logout();
+              } catch (error) {
+                console.error('Logout failed:', error);
+              }
+            }} className="flex items-center gap-2 text-red-600 focus:text-red-600">
               <LogOut className="h-4 w-4" />
               Sign out
             </DropdownMenuItem>

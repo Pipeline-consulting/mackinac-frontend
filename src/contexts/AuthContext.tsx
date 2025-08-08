@@ -214,13 +214,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.error('Error logging out:', error);
+    try {
+      console.log('Initiating logout...');
+      
+      // Clear local state first
+      setUser(null);
+      setIsAuthenticated(false);
+      
+      // Sign out from Supabase
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('Error logging out from Supabase:', error);
+        // Still proceed with logout even if Supabase logout fails
+      }
+      
+      console.log('Logout successful, navigating to login...');
+      navigate("/login");
+    } catch (error) {
+      console.error('Unexpected error during logout:', error);
+      
+      // Force logout even if there's an error
+      setUser(null);
+      setIsAuthenticated(false);
+      navigate("/login");
+      
+      throw error; // Re-throw so the UI can handle it
     }
-    setUser(null);
-    setIsAuthenticated(false);
-    navigate("/login");
   };
 
   return (
