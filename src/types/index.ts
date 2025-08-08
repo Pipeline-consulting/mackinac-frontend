@@ -77,6 +77,19 @@ export interface SystemAgentsResponse {
   agents: SystemAgent[];
 }
 
+export interface CommentaryAgent {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  date_created: string;
+  date_updated: string;
+}
+
+export interface CommentaryAgentsResponse {
+  agents: CommentaryAgent[];
+}
+
 export interface ChatMessage {
   id: string;
   content: string;

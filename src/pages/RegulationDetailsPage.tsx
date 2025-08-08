@@ -458,83 +458,43 @@ export default function RegulationDetailsPage() {
     }
   }, [id, currentRegulation]);
 
-  // Function to generate AI commentary using the chat API
+  // Function to generate AI commentary using the commentary API
   const generateAICommentary = async () => {
     if (!currentRegulation || !user?.id || loadingCommentary) return;
     
     setLoadingCommentary(true);
     
     try {
-      // Generate unique conversation ID for commentary
-      const commentaryConvId = `commentary_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      
-      // Expert perspectives to generate
-      const perspectives = [
+      // Use the new commentary endpoint
+      const response = await fetch(
+        `https://mackinac-research-api-production.up.railway.app/sources/${currentRegulation.sourceId}/documents/${id}/commentary?force_regenerate=false`,
         {
-          role: "Compliance Expert",
-          type: "Compliance Impact",
-          prompt: `As a compliance expert, analyze this regulation (${currentRegulation.regulationId} - ${currentRegulation.title}) and provide:
-1. Key compliance requirements
-2. Who is affected and how
-3. Implementation challenges
-4. Compliance best practices
-Keep the response concise and practical.`
-        },
-        {
-          role: "Industry Analyst",
-          type: "Industry Impact",
-          prompt: `As an industry analyst, analyze this regulation (${currentRegulation.regulationId} - ${currentRegulation.title}) and provide:
-1. Impact on businesses and industry
-2. Cost implications
-3. Competitive effects
-4. Market opportunities or challenges
-Focus on practical business implications.`
-        },
-        {
-          role: "Legal Advisor",
-          type: "Legal Perspective",
-          prompt: `As a legal advisor, analyze this regulation (${currentRegulation.regulationId} - ${currentRegulation.title}) and provide:
-1. Legal obligations and liabilities
-2. Enforcement mechanisms
-3. Potential legal risks
-4. Recommended legal safeguards
-Provide actionable legal insights.`
+          method: 'POST',
+          headers: {
+            'accept': 'application/json'
+          }
         }
-      ];
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
       
+      // Transform the response to match our existing structure
       const commentaries = [];
       
-      // Generate commentary for each perspective
-      for (const perspective of perspectives) {
-        try {
-          const response = await fetch('https://mackinac-research-api-production.up.railway.app/feed-chat', {
-            method: 'POST',
-            headers: {
-              'accept': 'application/json',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              user_id: user.id,
-              query: perspective.prompt,
-              source_id: currentRegulation.sourceId,
-              doc_id: id,
-              conversation_id: commentaryConvId
-            })
+      if (data.commentaries && Array.isArray(data.commentaries)) {
+        data.commentaries.forEach((item: any, index: number) => {
+          commentaries.push({
+            id: `commentary-${Date.now()}-${index}`,
+            expert: item.agent_name || `Expert ${index + 1}`,
+            type: "Commentary Agent Analysis",
+            content: item.commentary || "No commentary available.",
+            date: data.timestamp ? new Date(data.timestamp).toLocaleDateString() : new Date().toLocaleDateString()
           });
-
-          if (response.ok) {
-            const data = await response.json();
-            commentaries.push({
-              id: `commentary-${Date.now()}-${Math.random()}`,
-              expert: perspective.role,
-              type: perspective.type,
-              content: data.response || "Unable to generate commentary.",
-              date: new Date().toLocaleDateString()
-            });
-          }
-        } catch (error) {
-          console.error(`Error generating ${perspective.role} commentary:`, error);
-        }
+        });
       }
       
       setAiCommentary(commentaries);
@@ -543,7 +503,13 @@ Provide actionable legal insights.`
       if (commentaries.length > 0) {
         toast({
           title: "AI Commentary Generated",
-          description: `Generated ${commentaries.length} expert perspectives on this regulation.`,
+          description: `Generated ${commentaries.length} expert commentary using your commentary agents.`,
+          duration: 3000,
+        });
+      } else {
+        toast({
+          title: "Commentary Generated",
+          description: "Commentary generated successfully, but no specific expert perspectives were returned.",
           duration: 3000,
         });
       }
@@ -551,7 +517,7 @@ Provide actionable legal insights.`
       console.error('Error generating AI commentary:', error);
       toast({
         title: "Failed to generate commentary",
-        description: "Could not generate AI expert commentary.",
+        description: "Could not generate AI expert commentary. Please try again.",
         variant: "destructive",
         duration: 3000,
       });

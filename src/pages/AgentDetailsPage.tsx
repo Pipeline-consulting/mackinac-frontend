@@ -2,14 +2,15 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { toast } from "../hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useAuth } from "../contexts/AuthContext";
-import { SystemAgent } from "../types";
+import { SystemAgent, CommentaryAgent, CommentaryAgentsResponse } from "../types";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../components/ui/accordion";
+import { Input } from "../components/ui/input";
 import { cn } from "../lib/utils";
 
 export default function AgentDetailsPage() {
@@ -35,10 +36,16 @@ export default function AgentDetailsPage() {
   const [agent, setAgent] = useState<SystemAgent | null>(null);
   const [loading, setLoading] = useState(true);
   
-  // State for agent instructions and training data
+  // State for agent instructions and commentary data
   const [instructions, setInstructions] = useState("");
   const [description, setDescription] = useState("");
-  const [trainingData, setTrainingData] = useState("# Commercial Building Safety\n\n- All exits must be clearly marked\n- Emergency lighting required\n- Minimum exit width: 32 inches\n- Maximum travel distance to exit: 200 feet");
+  
+  // Commentary agents state
+  const [commentaryAgents, setCommentaryAgents] = useState<CommentaryAgent[]>([]);
+  const [loadingCommentary, setLoadingCommentary] = useState(false);
+  
+  // Tab state
+  const [activeTab, setActiveTab] = useState<'system' | 'commentary'>('system');
   
   // State for editing fields
   const [agentName, setAgentName] = useState("");
@@ -89,6 +96,30 @@ export default function AgentDetailsPage() {
       }]);
     }
   }, [selectedDocument?.id, agent?.id]);
+
+  // Commentary agents CRUD functions - moved here to be available in useEffect
+  const fetchCommentaryAgents = async () => {
+    setLoadingCommentary(true);
+    try {
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/commentary-agents', {
+        headers: { 'accept': 'application/json' }
+      });
+      
+      if (response.ok) {
+        const data: CommentaryAgentsResponse = await response.json();
+        setCommentaryAgents(data.agents || []);
+      }
+    } catch (error) {
+      console.error('Error fetching commentary agents:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load commentary agents.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingCommentary(false);
+    }
+  };
 
   // Clear chat when instructions are updated (via save)
   const clearChatAfterSave = () => {
@@ -249,6 +280,7 @@ export default function AgentDetailsPage() {
     };
 
     fetchAgent();
+    fetchCommentaryAgents();
   }, [id]);
 
 
@@ -403,6 +435,68 @@ export default function AgentDetailsPage() {
            instructions !== originalValues.instructions;
   };
 
+  // Other commentary agents CRUD functions
+
+
+  const updateCommentaryAgent = async (agentId: string) => {
+    const agent = commentaryAgents.find(a => a.id === agentId);
+    if (!agent || !agent.name.trim() || !agent.instructions.trim()) {
+      return; // Don't save if required fields are empty
+    }
+
+    try {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
+        method: 'PUT',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: agent.name,
+          description: agent.instructions.substring(0, 100) + "...",
+          instructions: agent.instructions
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update commentary agent');
+      }
+      // Don't show toast for auto-save, just silently update
+    } catch (error) {
+      console.error('Error updating commentary agent:', error);
+      // Could optionally show a subtle error indicator
+    }
+  };
+
+  const deleteCommentaryAgent = async (agentId: string) => {
+    if (!window.confirm("Are you sure you want to delete this commentary agent?")) return;
+
+    try {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
+        method: 'DELETE',
+        headers: { 'accept': 'application/json' }
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Success",
+          description: "Commentary agent deleted successfully."
+        });
+        fetchCommentaryAgents();
+      } else {
+        throw new Error('Failed to delete commentary agent');
+      }
+    } catch (error) {
+      console.error('Error deleting commentary agent:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete commentary agent.",
+        variant: "destructive",
+      });
+    }
+  };
+
+
 
 
   return (
@@ -427,45 +521,175 @@ export default function AgentDetailsPage() {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
-          <Tabs defaultValue="system" className="w-full h-full flex flex-col min-h-0">
+          <div className="w-full h-full flex flex-col min-h-0">
+            {/* Custom Tab Headers */}
             <div className="border-b flex-shrink-0">
-              <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
-                <TabsTrigger 
-                  value="system" 
-                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
+              <div className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
+                <button
+                  onClick={() => setActiveTab('system')}
+                  className={`px-2 relative h-12 border-none bg-transparent cursor-pointer transition-colors ${
+                    activeTab === 'system' 
+                      ? 'border-b-2 border-primary text-primary' 
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  style={{ borderBottomWidth: activeTab === 'system' ? '2px' : '0px' }}
                 >
                   Instructions
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="training" 
-                  className="px-2 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
+                </button>
+                <button
+                  onClick={() => setActiveTab('commentary')}
+                  className={`px-2 relative h-12 border-none bg-transparent cursor-pointer transition-colors ${
+                    activeTab === 'commentary' 
+                      ? 'border-b-2 border-primary text-primary' 
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  style={{ borderBottomWidth: activeTab === 'commentary' ? '2px' : '0px' }}
                 >
-                  History
-                </TabsTrigger>
-              </TabsList>
+                  Commentary
+                </button>
+              </div>
             </div>
             
-            <TabsContent value="system" className="flex-1 flex flex-col min-h-0 m-0">
-              <div className="p-4 border-b flex items-center justify-between">
-                <h3 className="text-sm font-medium">Agent Instructions</h3>
+            {/* Instructions Tab Content */}
+            {activeTab === 'system' && (
+              <div className="flex-1 flex flex-col min-h-0">
+                <div className="p-4 border-b flex items-center justify-between">
+                  <h3 className="text-sm font-medium">Agent Instructions</h3>
+                </div>
+                <Textarea 
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  className="flex-1 min-h-0 p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
+                  placeholder="Enter instructions for the AI agent..."
+                />
               </div>
-              <Textarea 
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                className="flex-1 min-h-0 p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
-                placeholder="Enter instructions for the AI agent..."
-              />
-            </TabsContent>
+            )}
             
-            <TabsContent value="training" className="flex-1 min-h-0 m-0 p-4">
-              <Textarea 
-                value={trainingData}
-                onChange={(e) => setTrainingData(e.target.value)}
-                className="w-full h-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 bg-transparent"
-                placeholder="Enter training data for the AI agent..."
-              />
-            </TabsContent>
-          </Tabs>
+            {/* Commentary Tab Content */}
+            {activeTab === 'commentary' && (
+              <div className="flex-1 flex flex-col min-h-0">
+                <div className="flex justify-between items-center px-4 py-3 border-b">
+                  <h3 className="text-sm font-medium">Commentary Prompts</h3>
+                  <Button 
+                    onClick={async () => {
+                      try {
+                        const response = await fetch('https://mackinac-research-api-production.up.railway.app/commentary-agents', {
+                          method: 'POST',
+                          headers: {
+                            'accept': 'application/json',
+                            'Content-Type': 'application/json'
+                          },
+                          body: JSON.stringify({
+                            name: "New Commentary",
+                            description: "New commentary prompt",
+                            instructions: ""
+                          })
+                        });
+
+                        if (response.ok) {
+                          fetchCommentaryAgents(); // Refresh the list
+                        } else {
+                          throw new Error('Failed to create commentary agent');
+                        }
+                      } catch (error) {
+                        console.error('Error creating commentary agent:', error);
+                        toast({
+                          title: "Error",
+                          description: "Failed to create commentary agent.",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                    size="sm" 
+                    variant="outline"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Prompt
+                  </Button>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto p-4">
+                  {loadingCommentary ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      Loading commentary agents...
+                    </div>
+                  ) : (
+                    <Accordion type="single" collapsible className="w-full">
+                      {commentaryAgents.map((agent) => (
+                        <AccordionItem key={agent.id} value={agent.id} className="border border-gray-200 rounded-lg mb-3">
+                          <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                            <div className="flex items-center justify-between w-full">
+                              <span className="font-medium text-left">{agent.name}</span>
+                              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteCommentaryAgent(agent.id);
+                                  }}
+                                  className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                                <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                              </div>
+                            </div>
+                          </AccordionTrigger>
+                          <AccordionContent className="px-4 pb-4">
+                            <div className="space-y-3">
+                              <div>
+                                <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
+                                <Input 
+                                  value={agent.name}
+                                  onChange={(e) => {
+                                    const updatedName = e.target.value;
+                                    setCommentaryAgents(prev => 
+                                      prev.map(a => a.id === agent.id ? { ...a, name: updatedName } : a)
+                                    );
+                                  }}
+                                  onBlur={() => {
+                                    // Auto-save on blur
+                                    updateCommentaryAgent(agent.id);
+                                  }}
+                                  placeholder="Enter title..."
+                                  className="w-full"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
+                                <Textarea 
+                                  value={agent.instructions}
+                                  onChange={(e) => {
+                                    const updatedInstructions = e.target.value;
+                                    setCommentaryAgents(prev => 
+                                      prev.map(a => a.id === agent.id ? { ...a, instructions: updatedInstructions } : a)
+                                    );
+                                  }}
+                                  onBlur={() => {
+                                    // Auto-save on blur
+                                    updateCommentaryAgent(agent.id);
+                                  }}
+                                  placeholder="Enter commentary prompt..."
+                                  className="min-h-[120px] w-full resize-none"
+                                />
+                              </div>
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  )}
+                  
+                  {commentaryAgents.length === 0 && !loadingCommentary && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No commentary prompts found. Click "Add Prompt" to create one.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
