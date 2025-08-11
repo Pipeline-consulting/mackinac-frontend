@@ -213,7 +213,7 @@ export default function LoginPage() {
                 {loading ? (isSignupMode ? "Creating Account..." : "Signing in...") : (isSignupMode ? "Create Account" : "Sign in")}
               </Button>
               
-              <div className="text-center">
+              {/* <div className="text-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -226,7 +226,7 @@ export default function LoginPage() {
                 >
                   {isSignupMode ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
                 </button>
-              </div>
+              </div> */}
             </div>
           </form>
         </div>
