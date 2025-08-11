@@ -82,6 +82,7 @@ export interface CommentaryAgent {
   name: string;
   description: string;
   instructions: string;
+  source_id: string;
   date_created: string;
   date_updated: string;
 }

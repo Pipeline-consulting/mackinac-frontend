@@ -99,9 +99,14 @@ export default function AgentDetailsPage() {
 
   // Commentary agents CRUD functions - moved here to be available in useEffect
   const fetchCommentaryAgents = async () => {
+    if (!agent?.source_id) {
+      console.log('No source_id available for agent:', agent);
+      return;
+    }
+
     setLoadingCommentary(true);
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/commentary-agents', {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents`, {
         headers: { 'accept': 'application/json' }
       });
       
@@ -439,22 +444,22 @@ export default function AgentDetailsPage() {
 
 
   const updateCommentaryAgent = async (agentId: string) => {
-    const agent = commentaryAgents.find(a => a.id === agentId);
-    if (!agent || !agent.name.trim() || !agent.instructions.trim()) {
-      return; // Don't save if required fields are empty
+    const commentaryAgent = commentaryAgents.find(a => a.id === agentId);
+    if (!commentaryAgent || !commentaryAgent.name.trim() || !commentaryAgent.instructions.trim() || !agent?.source_id) {
+      return; // Don't save if required fields are empty or no source_id
     }
 
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents/${agentId}`, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          name: agent.name,
-          description: agent.instructions.substring(0, 100) + "...",
-          instructions: agent.instructions
+          name: commentaryAgent.name,
+          description: commentaryAgent.instructions.substring(0, 100) + "...",
+          instructions: commentaryAgent.instructions
         })
       });
 
@@ -469,10 +474,10 @@ export default function AgentDetailsPage() {
   };
 
   const deleteCommentaryAgent = async (agentId: string) => {
-    if (!window.confirm("Are you sure you want to delete this commentary agent?")) return;
+    if (!window.confirm("Are you sure you want to delete this commentary agent?") || !agent?.source_id) return;
 
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents/${agentId}`, {
         method: 'DELETE',
         headers: { 'accept': 'application/json' }
       });
@@ -572,8 +577,17 @@ export default function AgentDetailsPage() {
                   <h3 className="text-sm font-medium">Commentary Prompts</h3>
                   <Button 
                     onClick={async () => {
+                      if (!agent?.source_id) {
+                        toast({
+                          title: "Error",
+                          description: "No source ID available for this agent.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
+                      
                       try {
-                        const response = await fetch('https://mackinac-research-api-production.up.railway.app/commentary-agents', {
+                        const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents`, {
                           method: 'POST',
                           headers: {
                             'accept': 'application/json',

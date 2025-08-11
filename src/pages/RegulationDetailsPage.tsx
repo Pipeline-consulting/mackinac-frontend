@@ -20,6 +20,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
+import ReactMarkdown from "react-markdown";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -882,8 +883,8 @@ export default function RegulationDetailsPage() {
                                 </Button>
                               </div>
                             </div>
-                            <div className="prose prose-sm max-w-none">
-                              <p className="whitespace-pre-wrap text-sm">{commentary.content}</p>
+                            <div className="prose prose-sm max-w-none text-sm">
+                              <ReactMarkdown>{commentary.content}</ReactMarkdown>
                             </div>
                           </div>
                         ))}
