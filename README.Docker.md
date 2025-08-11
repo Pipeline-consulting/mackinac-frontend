@@ -25,10 +25,10 @@ For development with hot reload:
 
 ```bash
 # Build and start development container
-docker-compose -f docker-compose.dev.yml up --build
+docker compose -f docker-compose.dev.yml up --build
 
 # Or run in background
-docker-compose -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
 The application will be available at:
@@ -42,10 +42,10 @@ For production build:
 
 ```bash
 # Build and start production container
-docker-compose up --build
+docker compose up --build
 
 # Or run in background
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 The application will be available at:
@@ -79,10 +79,10 @@ docker run -p 0.0.0.0:8080:8080 --env-file .env -v $(pwd):/app -v /app/node_modu
 
 ```bash
 # Stop containers
-docker-compose down
+docker compose down
 
 # Stop and remove volumes
-docker-compose down -v
+docker compose down -v
 
 # Remove images
 docker rmi mackinaw-center mackinaw-center-dev

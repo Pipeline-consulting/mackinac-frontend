@@ -24,23 +24,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Copy built application from build stage
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Create a script to inject environment variables at runtime
-RUN cat > /docker-entrypoint.sh << 'EOF'
-#!/bin/sh
-echo "Injecting runtime environment variables..."
-
-# Create the env-config.js file with actual environment variables
-cat > /usr/share/nginx/html/env-config.js << EOL
-window.env = {
-  VITE_SUPABASE_URL: "${VITE_SUPABASE_URL}",
-  VITE_SUPABASE_ANON_KEY: "${VITE_SUPABASE_ANON_KEY}"
-};
-EOL
-
-echo "Environment variables injected successfully"
-exec "$@"
-EOF
-
+# Copy and setup entrypoint script
+COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 
 # Expose port 8080
