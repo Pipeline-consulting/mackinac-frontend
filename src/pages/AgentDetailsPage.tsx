@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown } from "lucide-react";
@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../components/ui/accordion";
 import { Input } from "../components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { cn } from "../lib/utils";
 
 export default function AgentDetailsPage() {
@@ -43,6 +44,13 @@ export default function AgentDetailsPage() {
   // Commentary agents state
   const [commentaryAgents, setCommentaryAgents] = useState<CommentaryAgent[]>([]);
   const [loadingCommentary, setLoadingCommentary] = useState(false);
+  
+  // Create commentary agent dialog state
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [newAgentName, setNewAgentName] = useState("");
+  const [newAgentDescription, setNewAgentDescription] = useState("");
+  const [newAgentInstructions, setNewAgentInstructions] = useState("");
+  const [creatingAgent, setCreatingAgent] = useState(false);
   
   // Tab state
   const [activeTab, setActiveTab] = useState<'system' | 'commentary'>('system');
@@ -98,7 +106,7 @@ export default function AgentDetailsPage() {
   }, [selectedDocument?.id, agent?.id]);
 
   // Commentary agents CRUD functions - moved here to be available in useEffect
-  const fetchCommentaryAgents = async () => {
+  const fetchCommentaryAgents = useCallback(async () => {
     if (!agent?.source_id) {
       console.log('No source_id available for agent:', agent);
       return;
@@ -112,7 +120,10 @@ export default function AgentDetailsPage() {
       
       if (response.ok) {
         const data: CommentaryAgentsResponse = await response.json();
+        console.log('Fetched commentary agents:', data.agents);
         setCommentaryAgents(data.agents || []);
+      } else {
+        console.error('Failed to fetch commentary agents:', response.status, await response.text());
       }
     } catch (error) {
       console.error('Error fetching commentary agents:', error);
@@ -124,7 +135,7 @@ export default function AgentDetailsPage() {
     } finally {
       setLoadingCommentary(false);
     }
-  };
+  }, [agent?.source_id, toast]);
 
   // Clear chat when instructions are updated (via save)
   const clearChatAfterSave = () => {
@@ -285,8 +296,17 @@ export default function AgentDetailsPage() {
     };
 
     fetchAgent();
-    fetchCommentaryAgents();
   }, [id]);
+
+  // Fetch commentary agents when agent is loaded
+  useEffect(() => {
+    if (agent?.source_id) {
+      console.log('Fetching commentary agents for source_id:', agent.source_id);
+      fetchCommentaryAgents();
+    } else {
+      console.log('Agent or source_id not available yet:', { agent: !!agent, source_id: agent?.source_id });
+    }
+  }, [agent?.source_id, fetchCommentaryAgents]);
 
 
   if (loading) {
@@ -440,17 +460,104 @@ export default function AgentDetailsPage() {
            instructions !== originalValues.instructions;
   };
 
-  // Other commentary agents CRUD functions
-
-
-  const updateCommentaryAgent = async (agentId: string) => {
-    const commentaryAgent = commentaryAgents.find(a => a.id === agentId);
-    if (!commentaryAgent || !commentaryAgent.name.trim() || !commentaryAgent.instructions.trim() || !agent?.source_id) {
-      return; // Don't save if required fields are empty or no source_id
+  // Create commentary agent function
+  const createCommentaryAgent = async () => {
+    if (!agent?.source_id || !user?.id) {
+      toast({
+        title: "Error",
+        description: "Missing required information (source ID or user ID).",
+        variant: "destructive",
+      });
+      return;
     }
 
+    if (!newAgentName.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Agent name is required.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!newAgentInstructions.trim()) {
+      toast({
+        title: "Validation Error", 
+        description: "Agent instructions are required.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setCreatingAgent(true);
+    
+    const payload = {
+      name: newAgentName.trim(),
+      description: newAgentDescription.trim() || newAgentInstructions.substring(0, 100) + "...",
+      instructions: newAgentInstructions.trim(),
+      source_id: agent.source_id,
+      user_id: user.id
+    };
+    console.log('Creating commentary agent with payload:', payload);
+    
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents/${agentId}`, {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      console.log('Create agent response status:', response.status);
+      
+      if (response.ok) {
+        console.log('Commentary agent created successfully');
+        
+        // Reset form
+        setNewAgentName("");
+        setNewAgentDescription("");
+        setNewAgentInstructions("");
+        setCreateDialogOpen(false);
+        
+        // Refresh the list
+        await fetchCommentaryAgents();
+        
+        toast({
+          title: "Success",
+          description: "Commentary agent created successfully.",
+        });
+      } else {
+        const errorText = await response.text();
+        console.error('Create agent failed:', { status: response.status, error: errorText });
+        throw new Error(`Failed to create commentary agent: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('Error creating commentary agent:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create commentary agent.",
+        variant: "destructive",
+      });
+    } finally {
+      setCreatingAgent(false);
+    }
+  };
+
+  // Other commentary agents CRUD functions
+  const updateCommentaryAgent = async (agentId: string) => {
+    const commentaryAgent = commentaryAgents.find(a => a.id === agentId);
+    if (!commentaryAgent || !commentaryAgent.name.trim() || !commentaryAgent.instructions.trim()) {
+      return; // Don't save if required fields are empty
+    }
+
+    console.log('Updating commentary agent:', { agentId, commentaryAgent });
+    const url = `https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`;
+    console.log('PUT request URL:', url);
+
+    try {
+      const response = await fetch(url, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
@@ -463,9 +570,14 @@ export default function AgentDetailsPage() {
         })
       });
 
+      console.log('PUT response status:', response.status);
+      
       if (!response.ok) {
-        throw new Error('Failed to update commentary agent');
+        const errorText = await response.text();
+        console.error('PUT request failed:', { status: response.status, error: errorText });
+        throw new Error(`Failed to update commentary agent: ${response.status} ${errorText}`);
       }
+      console.log('Commentary agent updated successfully');
       // Don't show toast for auto-save, just silently update
     } catch (error) {
       console.error('Error updating commentary agent:', error);
@@ -474,10 +586,10 @@ export default function AgentDetailsPage() {
   };
 
   const deleteCommentaryAgent = async (agentId: string) => {
-    if (!window.confirm("Are you sure you want to delete this commentary agent?") || !agent?.source_id) return;
+    if (!window.confirm("Are you sure you want to delete this commentary agent?")) return;
 
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents/${agentId}`, {
+      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
         method: 'DELETE',
         headers: { 'accept': 'application/json' }
       });
@@ -575,51 +687,68 @@ export default function AgentDetailsPage() {
               <div className="flex-1 flex flex-col min-h-0">
                 <div className="flex justify-between items-center px-4 py-3 border-b">
                   <h3 className="text-sm font-medium">Commentary Prompts</h3>
-                  <Button 
-                    onClick={async () => {
-                      if (!agent?.source_id) {
-                        toast({
-                          title: "Error",
-                          description: "No source ID available for this agent.",
-                          variant: "destructive",
-                        });
-                        return;
-                      }
+                  <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Prompt
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Create Commentary Agent</DialogTitle>
+                        <DialogDescription>
+                          Create a new commentary agent for analyzing regulations.
+                        </DialogDescription>
+                      </DialogHeader>
                       
-                      try {
-                        const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents`, {
-                          method: 'POST',
-                          headers: {
-                            'accept': 'application/json',
-                            'Content-Type': 'application/json'
-                          },
-                          body: JSON.stringify({
-                            name: "New Commentary",
-                            description: "New commentary prompt",
-                            instructions: ""
-                          })
-                        });
-
-                        if (response.ok) {
-                          fetchCommentaryAgents(); // Refresh the list
-                        } else {
-                          throw new Error('Failed to create commentary agent');
-                        }
-                      } catch (error) {
-                        console.error('Error creating commentary agent:', error);
-                        toast({
-                          title: "Error",
-                          description: "Failed to create commentary agent.",
-                          variant: "destructive",
-                        });
-                      }
-                    }}
-                    size="sm" 
-                    variant="outline"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Prompt
-                  </Button>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-sm font-medium text-gray-700 mb-1 block">Name</label>
+                          <Input 
+                            value={newAgentName}
+                            onChange={(e) => setNewAgentName(e.target.value)}
+                            placeholder="e.g., Legal Expert, Policy Analyst..."
+                            className="w-full"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium text-gray-700 mb-1 block">Description (Optional)</label>
+                          <Input 
+                            value={newAgentDescription}
+                            onChange={(e) => setNewAgentDescription(e.target.value)}
+                            placeholder="Brief description of this agent's role..."
+                            className="w-full"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium text-gray-700 mb-1 block">Instructions</label>
+                          <Textarea 
+                            value={newAgentInstructions}
+                            onChange={(e) => setNewAgentInstructions(e.target.value)}
+                            placeholder="Enter the detailed instructions for this commentary agent..."
+                            className="min-h-[120px] w-full resize-none"
+                          />
+                        </div>
+                      </div>
+                      
+                      <DialogFooter>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => setCreateDialogOpen(false)}
+                          disabled={creatingAgent}
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={createCommentaryAgent}
+                          disabled={creatingAgent || !newAgentName.trim() || !newAgentInstructions.trim()}
+                        >
+                          {creatingAgent ? "Creating..." : "Create Agent"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
                 
                 <div className="flex-1 overflow-y-auto p-4">
