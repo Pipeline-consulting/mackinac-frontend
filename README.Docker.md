@@ -31,7 +31,10 @@ docker-compose -f docker-compose.dev.yml up --build
 docker-compose -f docker-compose.dev.yml up -d --build
 ```
 
-The application will be available at http://localhost:8080
+The application will be available at:
+- http://localhost:8080 (from the host machine)
+- http://0.0.0.0:8080 (accessible from any network interface)
+- http://<your-host-ip>:8080 (accessible from other machines on the network)
 
 ### Production Mode
 
@@ -45,7 +48,10 @@ docker-compose up --build
 docker-compose up -d --build
 ```
 
-The application will be available at http://localhost:8080
+The application will be available at:
+- http://localhost:8080 (from the host machine)
+- http://0.0.0.0:8080 (accessible from any network interface)
+- http://<your-host-ip>:8080 (accessible from other machines on the network)
 
 ## Docker Commands
 
@@ -63,10 +69,10 @@ docker build -f Dockerfile.dev -t mackinaw-center-dev .
 
 ```bash
 # Run production container
-docker run -p 8080:8080 --env-file .env mackinaw-center
+docker run -p 0.0.0.0:8080:8080 --env-file .env mackinaw-center
 
 # Run development container with volume mounts
-docker run -p 8080:8080 --env-file .env -v $(pwd):/app -v /app/node_modules mackinaw-center-dev
+docker run -p 0.0.0.0:8080:8080 --env-file .env -v $(pwd):/app -v /app/node_modules mackinaw-center-dev
 ```
 
 ### Stop and Clean Up
@@ -114,3 +120,4 @@ This ensures that:
 - Gzip compression is enabled for better performance
 - Security headers are configured
 - Static assets are cached for 1 year
+- Server binds to 0.0.0.0:8080 making it accessible from any network interface
