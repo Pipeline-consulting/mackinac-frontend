@@ -1,30 +1,96 @@
 
-import { useState } from "react";
-import { StatusBadge } from "../components/StatusBadge";
+import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Link } from "react-router-dom";
-import { Search, Plus, Bot } from "lucide-react";
+import { Search, Plus, Shield } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
-
-const agents = [
-  {
-    id: "1",
-    name: "Rules Agent Version 1",
-    status: "Active",
-  },
-  {
-    id: "2",
-    name: "Rules Agent Version 2",
-    status: "Inactive",
-  }
-];
+import { useAuth } from "../contexts/AuthContext";
+import { SystemAgent } from "../types";
+import { toast } from "sonner";
 
 export default function AgentsPage() {
   const [search, setSearch] = useState("");
-  const filteredAgents = agents.filter(agent => 
-    agent.name.toLowerCase().includes(search.toLowerCase())
+  const [systemAgents, setSystemAgents] = useState<SystemAgent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newAgentName, setNewAgentName] = useState("");
+  const [newAgentDescription, setNewAgentDescription] = useState("");
+  const [newAgentInstructions, setNewAgentInstructions] = useState("");
+  const [newAgentSourceId, setNewAgentSourceId] = useState("");
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const { user } = useAuth();
+  const isSystemAdmin = user?.email === 'system_admin@mackinac.org' || user?.role === 'system_admin';
+
+  useEffect(() => {
+    fetchSystemAgents();
+  }, []);
+
+  const fetchSystemAgents = async () => {
+    try {
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/agents/system_admin', {
+        headers: {
+          'accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch system agents');
+      }
+
+      const data = await response.json();
+      setSystemAgents(data.agents || []);
+    } catch (error) {
+      console.error('Error fetching system agents:', error);
+      toast.error('Failed to load system agents');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const createAgent = async () => {
+    if (!newAgentName.trim() || !newAgentInstructions.trim() || !newAgentSourceId.trim()) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/agents', {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          user_id: 'system_admin',
+          source_id: newAgentSourceId,
+          name: newAgentName,
+          instructions: newAgentInstructions,
+          description: newAgentDescription
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create agent');
+      }
+
+      toast.success('Agent created successfully');
+      setIsCreateDialogOpen(false);
+      setNewAgentName("");
+      setNewAgentDescription("");
+      setNewAgentInstructions("");
+      setNewAgentSourceId("");
+      fetchSystemAgents(); // Refresh the list
+    } catch (error) {
+      console.error('Error creating agent:', error);
+      toast.error('Failed to create agent');
+    }
+  };
+
+  const filteredSystemAgents = systemAgents.filter(agent => 
+    agent.name.toLowerCase().includes(search.toLowerCase()) ||
+    agent.description.toLowerCase().includes(search.toLowerCase())
   );
   
   return <div className="p-6">
@@ -36,7 +102,8 @@ export default function AgentsPage() {
             <Input placeholder="Search AI agents..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
-          <Dialog>
+          {isSystemAdmin && (
+            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button>
                 <Plus className="h-4 w-4 mr-2" />
@@ -49,49 +116,95 @@ export default function AgentsPage() {
               </DialogHeader>
               <div className="space-y-5 py-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Agent Name</label>
-                  <Input placeholder="Enter agent name" />
+                  <label className="text-sm font-medium">Agent Name *</label>
+                  <Input 
+                    placeholder="Enter agent name" 
+                    value={newAgentName}
+                    onChange={(e) => setNewAgentName(e.target.value)}
+                  />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">System Prompt</label>
-                  <Textarea placeholder="Enter system instructions for the AI agent..." className="min-h-[120px]" />
+                  <label className="text-sm font-medium">Description</label>
+                  <Input 
+                    placeholder="Enter agent description" 
+                    value={newAgentDescription}
+                    onChange={(e) => setNewAgentDescription(e.target.value)}
+                  />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Status</label>
-                  <div className="flex space-x-3">
-                    <Button variant="outline" className="flex-1 bg-primary/5">Active</Button>
-                    <Button variant="outline" className="flex-1">Inactive</Button>
-                  </div>
+                  <label className="text-sm font-medium">Instructions *</label>
+                  <Textarea 
+                    placeholder="Enter instructions for the AI agent..." 
+                    className="min-h-[120px]"
+                    value={newAgentInstructions}
+                    onChange={(e) => setNewAgentInstructions(e.target.value)}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Source ID *</label>
+                  <Input 
+                    placeholder="Enter source ID" 
+                    value={newAgentSourceId}
+                    onChange={(e) => setNewAgentSourceId(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="flex justify-end gap-3">
-                <Button variant="outline">Cancel</Button>
-                <Button>Create Agent</Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setIsCreateDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={createAgent}>Create Agent</Button>
               </div>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          )}
         </div>
       </div>
-      
-      <div className="space-y-4">
-        {filteredAgents.map(agent => <Link to={`/agents/${agent.id}`} key={agent.id}>
-            <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
-              <div className="flex items-start">
-                <div className="p-2 rounded bg-primary/10 text-primary mr-4">
-                  <Bot className="h-5 w-5" />
-                </div>
-                
-                <div className="flex-1">
-                  <div className="flex justify-between">
-                    <h3 className="text-lg font-medium">{agent.name}</h3>
-                    <StatusBadge status={agent.status as any} />
+
+      {loading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredSystemAgents.length === 0 ? (
+            <div className="text-center py-12">
+              <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-medium mb-2">No agents found</h3>
+              <p className="text-muted-foreground">Try adjusting your search criteria</p>
+            </div>
+          ) : (
+            filteredSystemAgents.map(agent => (
+              <Link to={`/agents/${agent.id}`} key={agent.id}>
+                <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
+                  <div className="flex items-start">
+                    <div className="p-2 rounded bg-blue-500/10 text-blue-500 mr-4">
+                      <Shield className="h-5 w-5" />
+                    </div>
+                    
+                    <div className="flex-1">
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <h3 className="text-lg font-medium">{agent.name}</h3>
+                          <p className="text-sm text-muted-foreground mt-1">{agent.description}</p>
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Created: {new Date(agent.date_created).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          </Link>)}
-      </div>
+              </Link>
+            ))
+          )}
+        </div>
+      )}
     </div>;
 }

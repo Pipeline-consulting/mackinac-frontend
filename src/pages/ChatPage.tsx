@@ -1,9 +1,15 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Send, Bot, User } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Send, Bot, User, Loader2 } from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
+import { api } from "../lib/api";
+import type { APISource } from "../types";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 interface Message {
   id: string;
@@ -13,18 +19,47 @@ interface Message {
 }
 
 export default function ChatPage() {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "1",
-      content: "Hello! I'm your AI assistant. How can I help you today?",
+      content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
       sender: "ai",
       timestamp: new Date()
     }
   ]);
   const [input, setInput] = useState("");
+  const [sources, setSources] = useState<APISource[]>([]);
+  const [selectedSourceId, setSelectedSourceId] = useState<string>("");
+  const [conversationId, setConversationId] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSources, setIsLoadingSources] = useState(true);
 
-  const handleSendMessage = () => {
-    if (!input.trim()) return;
+  // Load sources on component mount
+  useEffect(() => {
+    const loadSources = async () => {
+      try {
+        const sourcesData = await api.getSources();
+        setSources(sourcesData);
+      } catch (error) {
+        console.error('Failed to load sources:', error);
+      } finally {
+        setIsLoadingSources(false);
+      }
+    };
+
+    loadSources();
+  }, []);
+
+  // Generate new conversation ID when source changes
+  useEffect(() => {
+    if (selectedSourceId) {
+      setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+    }
+  }, [selectedSourceId]);
+
+  const handleSendMessage = async () => {
+    if (!input.trim() || !selectedSourceId || !user) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -35,17 +70,38 @@ export default function ChatPage() {
 
     setMessages(prev => [...prev, userMessage]);
     setInput("");
+    setIsLoading(true);
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      const response = await api.sendChatMessage({
+        user_id: user.id,
+        query: input,
+        conversation_id: conversationId,
+        source_id: selectedSourceId,
+      });
+
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
-        content: "I understand your message. This is a simulated AI response. In a real implementation, this would connect to an AI service.",
+        content: response.response,
         sender: "ai",
         timestamp: new Date()
       };
+
       setMessages(prev => [...prev, aiMessage]);
-    }, 1000);
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: "Sorry, I encountered an error while processing your message. Please try again.",
+        sender: "ai",
+        timestamp: new Date()
+      };
+
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -59,6 +115,23 @@ export default function ChatPage() {
     <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4">
         <h1 className="text-2xl font-bold">Chat with AI</h1>
+        <div className="mt-2">
+          <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
+            <SelectTrigger className="w-full max-w-md">
+              <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
+            </SelectTrigger>
+            <SelectContent>
+              {sources.map((source) => (
+                <SelectItem key={source.id} value={source.id}>
+                  <div className="flex flex-col">
+                    <span className="font-medium">{source.name}</span>
+                    <span className="text-xs text-muted-foreground">{source.description}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -79,7 +152,83 @@ export default function ChatPage() {
                 ? "bg-primary text-primary-foreground" 
                 : "bg-muted"
             }`}>
-              <p className="text-sm">{message.content}</p>
+              {message.sender === "ai" ? (
+                <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      // Customize code blocks
+                      code: ({ node, className, children, ...props }: any) => {
+                        const match = /language-(\w+)/.exec(className || '');
+                        const isInline = !match;
+                        return !isInline ? (
+                          <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                            <code className={className} {...props}>
+                              {children}
+                            </code>
+                          </pre>
+                        ) : (
+                          <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                            {children}
+                          </code>
+                        );
+                      },
+                      // Customize links
+                      a: ({ children, href, ...props }) => (
+                        <a 
+                          href={href} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-blue-600 dark:text-blue-400 underline"
+                          {...props}
+                        >
+                          {children}
+                        </a>
+                      ),
+                      // Customize blockquotes
+                      blockquote: ({ children, ...props }) => (
+                        <blockquote 
+                          className="border-l-4 border-primary pl-4 italic text-muted-foreground"
+                          {...props}
+                        >
+                          {children}
+                        </blockquote>
+                      ),
+                      // Customize lists
+                      ul: ({ children, ...props }) => (
+                        <ul className="list-disc list-inside space-y-1" {...props}>
+                          {children}
+                        </ul>
+                      ),
+                      ol: ({ children, ...props }) => (
+                        <ol className="list-decimal list-inside space-y-1" {...props}>
+                          {children}
+                        </ol>
+                      ),
+                      // Customize headings
+                      h1: ({ children, ...props }) => (
+                        <h1 className="text-lg font-bold mb-2" {...props}>
+                          {children}
+                        </h1>
+                      ),
+                      h2: ({ children, ...props }) => (
+                        <h2 className="text-base font-semibold mb-2" {...props}>
+                          {children}
+                        </h2>
+                      ),
+                      h3: ({ children, ...props }) => (
+                        <h3 className="text-sm font-semibold mb-1" {...props}>
+                          {children}
+                        </h3>
+                      ),
+                    }}
+                  >
+                    {message.content}
+                  </ReactMarkdown>
+                </div>
+              ) : (
+                <p className="text-sm">{message.content}</p>
+              )}
               <p className={`text-xs mt-1 ${
                 message.sender === "user" 
                   ? "text-primary-foreground/70" 
@@ -102,12 +251,20 @@ export default function ChatPage() {
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Type your message..."
+            placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."}
             onKeyPress={handleKeyPress}
             className="flex-1"
+            disabled={!selectedSourceId || isLoading}
           />
-          <Button onClick={handleSendMessage} disabled={!input.trim()}>
-            <Send className="h-4 w-4" />
+          <Button 
+            onClick={handleSendMessage} 
+            disabled={!input.trim() || !selectedSourceId || isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </Button>
         </div>
       </div>

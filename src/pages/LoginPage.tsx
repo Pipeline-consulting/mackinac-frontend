@@ -17,19 +17,28 @@ export default function LoginPage() {
   const [requestEmail, setRequestEmail] = useState("");
   const [requestReason, setRequestReason] = useState("");
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  const [isSignupMode, setIsSignupMode] = useState(false);
+  const [name, setName] = useState("");
   
   const {
-    login
+    login,
+    signup,
+    loading: authLoading
   } = useAuth();
   const [loading, setLoading] = useState(false);
   
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await login(email, password);
-    } catch (error) {
-      toast.error("Invalid credentials. Please try again.");
+      if (isSignupMode) {
+        await signup(email, password, name);
+        toast.success("Account created successfully! Please check your email to verify your account.");
+      } else {
+        await login(email, password);
+      }
+    } catch (error: any) {
+      toast.error(error.message || "An error occurred. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -149,11 +158,29 @@ export default function LoginPage() {
       
       <div className="w-3/5 flex items-center justify-center p-12">
         <div className="w-full max-w-md">
-          <h2 className="text-2xl font-bold mb-2">Welcome back</h2>
-          <p className="text-mine-shaft-600 mb-8">Please enter your details to sign in</p>
+          <h2 className="text-2xl font-bold mb-2">
+            {isSignupMode ? "Create Account" : "Welcome back"}
+          </h2>
+          <p className="text-mine-shaft-600 mb-8">
+            {isSignupMode ? "Please enter your details to create an account" : "Please enter your details to sign in"}
+          </p>
           
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleAuth}>
             <div className="space-y-6">
+              {isSignupMode && (
+                <div className="space-y-2">
+                  <label htmlFor="name" className="block text-sm font-medium">Name</label>
+                  <Input 
+                    id="name" 
+                    type="text" 
+                    placeholder="Enter your full name" 
+                    value={name} 
+                    onChange={e => setName(e.target.value)} 
+                    required={isSignupMode}
+                  />
+                </div>
+              )}
+              
               <div className="space-y-2">
                 <label htmlFor="email" className="block text-sm font-medium">Email</label>
                 <Input id="email" type="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} required />
@@ -161,21 +188,45 @@ export default function LoginPage() {
               
               <div className="space-y-2">
                 <label htmlFor="password" className="block text-sm font-medium">Password</label>
-                <Input id="password" type="password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required />
+                <Input 
+                  id="password" 
+                  type="password" 
+                  placeholder={isSignupMode ? "Create a password" : "Enter your password"} 
+                  value={password} 
+                  onChange={e => setPassword(e.target.value)} 
+                  required 
+                />
               </div>
               
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="remember" checked={rememberMe} onCheckedChange={checked => setRememberMe(checked as boolean)} />
-                  <label htmlFor="remember" className="text-sm">Remember me</label>
+              {!isSignupMode && (
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="remember" checked={rememberMe} onCheckedChange={checked => setRememberMe(checked as boolean)} />
+                    <label htmlFor="remember" className="text-sm">Remember me</label>
+                  </div>
+                  
+                  <a href="#" className="text-sm text-primary hover:underline">Forgot password?</a>
                 </div>
-                
-                <a href="#" className="text-sm text-primary hover:underline">Forgot password?</a>
-              </div>
+              )}
               
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Signing in..." : "Sign in"}
+              <Button type="submit" className="w-full" disabled={loading || authLoading}>
+                {loading ? (isSignupMode ? "Creating Account..." : "Signing in...") : (isSignupMode ? "Create Account" : "Sign in")}
               </Button>
+              
+              {/* <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                  setIsSignupMode(!isSignupMode);
+                    setEmail("");
+                    setPassword("");
+                    setName("");
+                  }}
+                  className="text-sm text-primary hover:underline"
+                >
+                  {isSignupMode ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
+                </button>
+              </div> */}
             </div>
           </form>
         </div>

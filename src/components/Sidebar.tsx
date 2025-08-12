@@ -1,12 +1,20 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Search, BarChart2, MessageSquare, Database, History, User } from "lucide-react";
+import { Search, BarChart2, MessageSquare, Database, History, User, LogOut } from "lucide-react";
 import { CommandBar } from "./CommandBar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 export function Sidebar() {
   const location = useLocation();
   const {
-    user
+    user,
+    logout
   } = useAuth();
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -24,19 +32,42 @@ export function Sidebar() {
         <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
         <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
         <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+        {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
+
         <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
       </nav>
 
       <div className="p-3 border-t border-mine-shaft-800 py-[15px]">
-        <Link to="/settings">
-          <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
-            <img src="/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png" alt="User Avatar" className="h-5 w-5 rounded-full object-cover" />
-            <div className="flex flex-col items-start">
-              <span className="text-sm font-medium">Michael Van Beek</span>
-              <span className="text-xs text-muted-foreground">VanBeek@mackinac.org</span>
-            </div>
-          </Button>
-        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
+              <img src="/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png" alt="User Avatar" className="h-5 w-5 rounded-full object-cover" />
+              <div className="flex flex-col items-start">
+                <span className="text-sm font-medium">{user?.name || 'User'}</span>
+                <span className="text-xs text-muted-foreground">{user?.email}</span>
+              </div>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem asChild>
+              <Link to="/settings" className="flex items-center gap-2">
+                <User className="h-4 w-4" />
+                Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={async () => {
+              try {
+                await logout();
+              } catch (error) {
+                console.error('Logout failed:', error);
+              }
+            }} className="flex items-center gap-2 text-red-600 focus:text-red-600">
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>;
 }

@@ -22,6 +22,31 @@ export interface Source {
   type?: string; // Added optional type for compatibility
 }
 
+// API Source type (from the API endpoint)
+export interface APISource {
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+}
+
+export interface SourcesResponse {
+  sources: APISource[];
+}
+
+// Chat API types
+export interface ChatRequest {
+  user_id: string;
+  query: string;
+  conversation_id: string;
+  source_id: string;
+}
+
+export interface ChatResponse {
+  response: string;
+  conversation_id: string;
+}
+
 export interface LogEntry {
   timestamp: string;
   message: string;
@@ -34,6 +59,36 @@ export interface Agent {
   description: string;
   status: "Active" | "Inactive";
   systemPrompt: string;
+}
+
+// System Agent type (from the API endpoint)
+export interface SystemAgent {
+  id: string;
+  user_id: string;
+  source_id: string;
+  name: string;
+  instructions: string;
+  description: string;
+  date_created: string;
+  date_updated: string;
+}
+
+export interface SystemAgentsResponse {
+  agents: SystemAgent[];
+}
+
+export interface CommentaryAgent {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  source_id: string;
+  date_created: string;
+  date_updated: string;
+}
+
+export interface CommentaryAgentsResponse {
+  agents: CommentaryAgent[];
 }
 
 export interface ChatMessage {
@@ -66,4 +121,62 @@ export interface HistoryItem {
   title: string;
   lastUpdated: string;
   messageCount: number;
+}
+
+// User-specific agent types
+export interface UserAgent {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string;
+  status: "Active" | "Inactive";
+  system_prompt: string;
+  training_data?: string;
+  is_public: boolean;
+  based_on_agent_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentConversation {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  regulation_id?: string;
+  title: string;
+  last_message_at: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentMessage {
+  id: string;
+  conversation_id: string;
+  content: string;
+  sender: "user" | "agent";
+  metadata?: Record<string, any>;
+  created_at: string;
+}
+
+export interface AgentKnowledge {
+  id: string;
+  user_agent_id: string;
+  title: string;
+  content: string;
+  content_type: "text" | "markdown" | "json";
+  source_url?: string;
+  regulation_ids?: string[];
+  tags?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentSettings {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  settings: Record<string, any>;
+  created_at: string;
+  updated_at: string;
 }

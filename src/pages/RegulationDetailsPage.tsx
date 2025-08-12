@@ -2,10 +2,11 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot } from "lucide-react";
-import { useState } from "react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
+import { useAuth } from "../contexts/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { StatusBadge } from "../components/StatusBadge";
 import {
@@ -18,6 +19,8 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
+import { api } from "../lib/api";
+import ReactMarkdown from "react-markdown";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -25,17 +28,20 @@ export default function RegulationDetailsPage() {
   const [disliked, setDisliked] = useState(false);
   const { isSaved, toggleSavedRegulation } = useSavedRegulations();
   const { getRegulationFolder, addRegulationToFolder, moveRegulation } = useSavedFolders();
+  const { user } = useAuth();
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: "1",
-      content: "Hello! I can help you understand Rule 2019-101 LR about Skilled Trades Regulation. What would you like to know?",
-      sender: "agent"
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{
+    id: string;
+    content: string;
+    sender: "user" | "agent";
+  }>>([]);
+  const [conversationId, setConversationId] = useState<string>("");
+  const [isLoadingMessage, setIsLoadingMessage] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  // Find the current regulation data from mockRegulations using the id param
-  const currentRegulation = mockRegulations.find(reg => reg.id === id);
+  // State for real regulation data
+  const [currentRegulation, setCurrentRegulation] = useState<any>(null);
+  const [loadingRegulation, setLoadingRegulation] = useState(true);
   
   // New state for feedback dialog
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -44,6 +50,44 @@ export default function RegulationDetailsPage() {
   
   // New state for save dialog
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  
+  // Summary state
+  const [summary, setSummary] = useState<any>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  
+  // AI Commentary state
+  const [aiCommentary, setAiCommentary] = useState<Array<{
+    id: string;
+    expert: string;
+    type: string;
+    content: string;
+    date: string;
+  }>>([]);
+  const [loadingCommentary, setLoadingCommentary] = useState(false);
+  const [commentaryGenerated, setCommentaryGenerated] = useState(false);
+
+  // Generate conversation ID on component mount
+  useEffect(() => {
+    // Generate a unique conversation ID using timestamp and random string
+    const generateConversationId = () => {
+      const timestamp = Date.now();
+      const randomStr = Math.random().toString(36).substring(2, 9);
+      return `feed_conv_${timestamp}_${randomStr}`;
+    };
+    
+    setConversationId(generateConversationId());
+  }, []);
+
+  // Auto scroll to bottom when new messages arrive (only if user is near bottom)
+  useEffect(() => {
+    const scrollContainer = messagesEndRef.current?.parentElement;
+    if (scrollContainer) {
+      const isNearBottom = scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 100;
+      if (isNearBottom) {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  }, [messages]);
   
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -82,21 +126,87 @@ export default function RegulationDetailsPage() {
     }
   ];
 
-  const sendMessage = () => {
-    if (!message.trim()) return;
+  const sendMessage = async () => {
+    if (!message.trim() || !currentRegulation || !user?.id || isLoadingMessage) return;
     
-    // Add user message
-    setMessages([
-      ...messages,
+    const userMessage = {
+      id: `user-${Date.now()}`,
+      content: message,
+      sender: "user" as const
+    };
+    
+    // Add user message and typing indicator
+    setMessages(prev => [
+      ...prev, 
+      userMessage,
       {
-        id: `user-${Date.now()}`,
-        content: message,
-        sender: "user"
+        id: `typing-${Date.now()}`,
+        content: "typing...",
+        sender: "agent" as const
       }
     ]);
     
-    // Clear input
+    // Clear input and set loading
     setMessage("");
+    setIsLoadingMessage(true);
+    
+    try {
+      const response = await fetch('https://mackinac-research-api-production.up.railway.app/feed-chat', {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          user_id: user.id,
+          query: userMessage.content,
+          source_id: currentRegulation.sourceId,
+          doc_id: id,
+          conversation_id: conversationId
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to send message');
+      }
+
+      const data = await response.json();
+      
+      // Remove typing indicator and add agent response
+      setMessages(prev => {
+        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
+        return [
+          ...withoutTyping,
+          {
+            id: `agent-${Date.now()}`,
+            content: data.response || "I'm sorry, I couldn't process your request. Please try again.",
+            sender: "agent"
+          }
+        ];
+      });
+    } catch (error) {
+      console.error('Error sending message:', error);
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive",
+      });
+      
+      // Remove typing indicator and add error message
+      setMessages(prev => {
+        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
+        return [
+          ...withoutTyping,
+          {
+            id: `agent-error-${Date.now()}`,
+            content: "I'm sorry, I encountered an error. Please try again.",
+            sender: "agent"
+          }
+        ];
+      });
+    } finally {
+      setIsLoadingMessage(false);
+    }
   };
   
   const handleLike = () => {
@@ -179,6 +289,244 @@ export default function RegulationDetailsPage() {
     }
   };
 
+  // Function to fetch summary
+  const fetchSummary = async () => {
+    if (!id || !currentRegulation || !currentRegulation.sourceId) {
+      console.log('Cannot fetch summary:', { id, currentRegulation: !!currentRegulation, sourceId: currentRegulation?.sourceId });
+      return;
+    }
+
+    const sourceId = currentRegulation.sourceId;
+    const documentId = id;
+
+    console.log('Fetching summary for:', { sourceId, documentId });
+    setLoadingSummary(true);
+    
+    try {
+      const summaryData = await api.getDocumentSummary(sourceId, documentId);
+      console.log('Summary data received:', summaryData);
+      setSummary(summaryData);
+    } catch (error) {
+      console.error('Error fetching summary:', error);
+      toast({
+        title: "Failed to fetch summary",
+        description: "Could not load the AI summary for this regulation.",
+        variant: "destructive",
+        duration: 3000,
+      });
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  // Function to regenerate summary
+  const regenerateSummary = async () => {
+    if (!id || !currentRegulation || !currentRegulation.sourceId) {
+      return;
+    }
+
+    const sourceId = currentRegulation.sourceId;
+    const documentId = id;
+
+    console.log('Regenerating summary for:', { sourceId, documentId });
+    setLoadingSummary(true);
+    
+    try {
+      const summaryData = await api.getDocumentSummary(sourceId, documentId, true);
+      setSummary(summaryData);
+      toast({
+        title: "Summary regenerated",
+        description: "The AI summary has been regenerated successfully.",
+        duration: 3000,
+      });
+    } catch (error) {
+      console.error('Error regenerating summary:', error);
+      toast({
+        title: "Failed to regenerate summary",
+        description: "Could not regenerate the AI summary.",
+        variant: "destructive",
+        duration: 3000,
+      });
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  // Fetch regulation data when component mounts
+  useEffect(() => {
+    const fetchRegulationData = async () => {
+      if (!id) return;
+      
+      setLoadingRegulation(true);
+      try {
+        // First, get all sources
+        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
+          headers: {
+            'accept': 'application/json'
+          }
+        });
+
+        if (!sourcesResponse.ok) {
+          throw new Error(`HTTP error! status: ${sourcesResponse.status}`);
+        }
+
+        const sourcesData = await sourcesResponse.json();
+        
+        // Search for the document in all sources
+        for (const source of sourcesData.sources) {
+          try {
+            const documentsResponse = await fetch(
+              `https://mackinac-research-api-production.up.railway.app/sources/${source.id}/documents?page=1&page_size=100`,
+              {
+                headers: {
+                  'accept': 'application/json'
+                }
+              }
+            );
+
+            if (documentsResponse.ok) {
+              const documentsData = await documentsResponse.json();
+              
+              if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+                const document = documentsData.documents.find((doc: any) => doc.id === id);
+                
+                if (document) {
+                  // Transform the document to match our regulation format
+                  const content = document.content || {};
+                  
+                  const regulation = {
+                    id: content._id || document.id,
+                    title: content.title || content.section_number || 'Untitled Regulation',
+                    regulationId: content.section_number || content._id || document.id,
+                    department: source.name,
+                    division: content.act_info?.act_description || 'Regulatory Affairs',
+                    filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+                    effective: content.is_active ? 'Active' : 'N/A',
+                    status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+                    sourceId: source.id,
+                    sourceName: source.name,
+                    description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content'
+                  };
+                  
+                  setCurrentRegulation(regulation);
+                  break;
+                }
+              }
+            }
+          } catch (docError) {
+            console.error(`Error fetching documents for source ${source.id}:`, docError);
+            // Continue with other sources
+          }
+        }
+        
+        // If not found in any source, use mock data as fallback
+        if (!currentRegulation) {
+          const mockReg = mockRegulations.find(reg => reg.id === id);
+          if (mockReg) {
+            setCurrentRegulation(mockReg);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching regulation data:', error);
+        // Fallback to mock data
+        const mockReg = mockRegulations.find(reg => reg.id === id);
+        if (mockReg) {
+          setCurrentRegulation(mockReg);
+        }
+      } finally {
+        setLoadingRegulation(false);
+      }
+    };
+
+    fetchRegulationData();
+  }, [id]);
+
+  // Add initial greeting when regulation data is loaded
+  useEffect(() => {
+    if (currentRegulation && messages.length === 0) {
+      setMessages([{
+        id: `agent-greeting-${Date.now()}`,
+        content: `Hello! I can help you understand ${currentRegulation.regulationId} about ${currentRegulation.title}. What would you like to know about this regulation?`,
+        sender: "agent"
+      }]);
+    }
+  }, [currentRegulation]);
+
+  // Fetch summary when regulation data is available
+  useEffect(() => {
+    if (id && currentRegulation && currentRegulation.sourceId) {
+      fetchSummary();
+    }
+  }, [id, currentRegulation]);
+
+  // Function to generate AI commentary using the commentary API
+  const generateAICommentary = async () => {
+    if (!currentRegulation || !user?.id || loadingCommentary) return;
+    
+    setLoadingCommentary(true);
+    
+    try {
+      // Use the new commentary endpoint
+      const response = await fetch(
+        `https://mackinac-research-api-production.up.railway.app/sources/${currentRegulation.sourceId}/documents/${id}/commentary?force_regenerate=false`,
+        {
+          method: 'POST',
+          headers: {
+            'accept': 'application/json'
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      // Transform the response to match our existing structure
+      const commentaries = [];
+      
+      if (data.commentaries && Array.isArray(data.commentaries)) {
+        data.commentaries.forEach((item: any, index: number) => {
+          commentaries.push({
+            id: `commentary-${Date.now()}-${index}`,
+            expert: item.agent_name || `Expert ${index + 1}`,
+            type: "Commentary Agent Analysis",
+            content: item.commentary || "No commentary available.",
+            date: data.timestamp ? new Date(data.timestamp).toLocaleDateString() : new Date().toLocaleDateString()
+          });
+        });
+      }
+      
+      setAiCommentary(commentaries);
+      setCommentaryGenerated(true);
+      
+      if (commentaries.length > 0) {
+        toast({
+          title: "AI Commentary Generated",
+          description: `Generated ${commentaries.length} expert commentary using your commentary agents.`,
+          duration: 3000,
+        });
+      } else {
+        toast({
+          title: "Commentary Generated",
+          description: "Commentary generated successfully, but no specific expert perspectives were returned.",
+          duration: 3000,
+        });
+      }
+    } catch (error) {
+      console.error('Error generating AI commentary:', error);
+      toast({
+        title: "Failed to generate commentary",
+        description: "Could not generate AI expert commentary. Please try again.",
+        variant: "destructive",
+        duration: 3000,
+      });
+    } finally {
+      setLoadingCommentary(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
       <div className="mb-6">
@@ -190,11 +538,18 @@ export default function RegulationDetailsPage() {
             </Link>
             
             <div>
-              {currentRegulation && (
+              {loadingRegulation ? (
+                <div className="flex items-center space-x-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  <span className="text-sm text-muted-foreground">Loading regulation...</span>
+                </div>
+              ) : currentRegulation ? (
                 <>
                   <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
                   <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
                 </>
+              ) : (
+                <div className="text-red-600">Regulation not found</div>
               )}
             </div>
           </div>
@@ -222,15 +577,27 @@ export default function RegulationDetailsPage() {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.map((msg) => (
               <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-lg p-3 ${
+                <div className={`max-w-[85%] rounded-lg p-3 break-words ${
                   msg.sender === 'agent' 
                     ? 'bg-secondary text-secondary-foreground' 
                     : 'bg-primary text-primary-foreground'
                 }`}>
-                  {msg.content}
+                  {msg.content === "typing..." ? (
+                    <div className="flex items-center space-x-1">
+                      <span className="text-sm italic">Typing</span>
+                      <div className="flex space-x-1">
+                        <div className="w-1 h-1 bg-current rounded-full animate-pulse"></div>
+                        <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
+                        <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  )}
                 </div>
               </div>
             ))}
+            <div ref={messagesEndRef} />
           </div>
           
           <div className="p-4">
@@ -247,8 +614,16 @@ export default function RegulationDetailsPage() {
                   }
                 }}
               />
-              <Button size="sm" onClick={sendMessage}>
-                <Send className="h-4 w-4" />
+              <Button 
+                size="sm" 
+                onClick={sendMessage}
+                disabled={isLoadingMessage || !message.trim()}
+              >
+                {isLoadingMessage ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
               </Button>
             </div>
           </div>
@@ -265,12 +640,12 @@ export default function RegulationDetailsPage() {
                 >
                   Rule Summary
                 </TabsTrigger>
-                <TabsTrigger 
+                {/* <TabsTrigger 
                   value="timeline" 
                   className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
                 >
                   Timeline
-                </TabsTrigger>
+                </TabsTrigger> */}
                 <TabsTrigger 
                   value="commentary" 
                   className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
@@ -307,46 +682,67 @@ export default function RegulationDetailsPage() {
                       </div>
                     </div>
                     
-                    {/* Content in its own full-width div */}
+                    {/* AI Summary Section */}
                     <div className="w-full space-y-4">
-                      <div className="text-sm space-y-4">
-                        <p>The Michigan Bureau of Construction Codes updated the elevator rules, which became effective on June 27, 2023 (Rule Set #2019-138 LR). These rules establish minimum safety requirements for elevator inspection, construction, installation, alteration, maintenance, repair, and operation across Michigan.</p>
-                        
-                        <div>
-                          <h4 className="font-medium mb-2">Updated Code Adoption:</h4>
-                          <p>The 2023 rules update incorporates several new standards, including:</p>
-                          <ul className="list-disc pl-6 space-y-1 mt-2">
-                            <li>ASME A17.1 2016 Safety Code for Elevators and Escalators</li>
-                            <li>ASME A17.2 2017 Guide for Inspection of Elevators, Escalators, and Moving Walks</li>
-                            <li>ASME 17.3-2017 Safety Code for Existing Elevators and Escalators</li>
-                            <li>ASME A17.6-2017 Standard for Elevator Suspension, Compensation and Governor Systems</li>
-                            <li>ASME A18.1-2017 Safety Code for Platform Lifts and Stairway Chairlifts</li>
-                            <li>ASME A90.1-2009 Safety Standard for Belt Manlifts</li>
-                            <li>ANSI A10.4-2016 Safety Requirements for Personnel Hoists</li>
-                          </ul>
+                      {loadingSummary ? (
+                        <div className="flex items-center justify-center py-8">
+                          <div className="flex items-center space-x-2">
+                            <RefreshCw className="h-5 w-5 animate-spin text-primary" />
+                            <span className="text-sm text-muted-foreground">Generating AI summary...</span>
+                          </div>
                         </div>
-                        
-                        <div>
-                          <h4 className="font-medium mb-2">Ownership Responsibilities:</h4>
-                          <ul className="list-disc pl-6 space-y-1">
-                            <li>Building owners and property managers must adhere to specific requirements for elevator safety</li>
-                            <li>The current certificate holder is responsible for registering elevators and updating information regardless of ownership changes</li>
-                            <li>Certificate holders must report accidents involving personal injury or elevator damage within 48 hours</li>
-                          </ul>
+                      ) : summary ? (
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <div className="flex justify-between items-start mb-3">
+                            <h4 className="font-medium text-blue-900">AI Summary</h4>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={regenerateSummary}
+                              disabled={loadingSummary}
+                              className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                            >
+                              <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
+                            </Button>
+                          </div>
+                          <div className="text-sm text-blue-900 space-y-3">
+                            {summary.summary ? (
+                              <p>{summary.summary}</p>
+                            ) : summary.content ? (
+                              <p>{summary.content}</p>
+                            ) : (
+                              <p>Summary content not available</p>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                              <p className="text-sm text-yellow-700">Generate an AI summary for this regulation</p>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={fetchSummary}
+                              disabled={loadingSummary}
+                              className="text-yellow-700 border-yellow-300 hover:bg-yellow-100"
+                            >
+                              {loadingSummary ? (
+                                <>
+                                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                                  Generating...
+                                </>
+                              ) : (
+                                'Generate Summary'
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                       
-                      <div>
-                        <h3 className="text-md font-medium mb-2">Permit Requirements:</h3>
-                        <ul className="list-disc pl-6 space-y-1">
-                          <li>Licensed elevator contractors must obtain permits before installation or alteration of any elevating device</li>
-                          <li>Detailed plans and specifications must be submitted in triplicate and approved before permits are issued</li>
-                        </ul>
-                      </div>
-                      
-                      <div className="mt-6 text-sm text-muted-foreground">
-                        Source: <a href="https://ars.apps.lara.state.mi.us/" target="_blank" rel="noopener noreferrer" className="hover:underline">https://ars.apps.lara.state.mi.us/</a>
-                      </div>
+                      {/* Original content as fallback */}
                       
                       <div className="flex justify-between items-center mt-3 text-xs">
                         <div className="flex items-center gap-4">
@@ -363,7 +759,7 @@ export default function RegulationDetailsPage() {
                         </div>
                       </div>
                       
-                      <Button variant="outline" className="mt-2">
+                      {/* <Button variant="outline" className="mt-2">
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           viewBox="0 0 24 24"
@@ -378,7 +774,7 @@ export default function RegulationDetailsPage() {
                           <polyline points="14 2 14 8 20 8" />
                         </svg>
                         View Full Rulemaking Request (RFR)
-                      </Button>
+                      </Button> */}
                     </div>
                   </>
                 )}
@@ -410,73 +806,103 @@ export default function RegulationDetailsPage() {
                 </div>
               </TabsContent>
               
-              <TabsContent value="commentary" className="divide-y h-full m-0 overflow-auto">
-                {/* New AI Commentary based on the provided content */}
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <h3 className="font-medium">Elevator Safety Expert</h3>
-                      <div className="flex items-center space-x-3 text-sm">
-                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Industry Impact</span>
-                        <span className="text-muted-foreground">May 4, 2025</span>
+              <TabsContent value="commentary" className="h-full m-0 overflow-auto">
+                {!commentaryGenerated && !loadingCommentary ? (
+                  <div className="p-6">
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+                      <div className="mb-4">
+                        <h3 className="font-medium text-yellow-900 mb-2">AI Expert Commentary</h3>
+                        <p className="text-sm text-yellow-700">Generate expert analysis and perspectives on this regulation from multiple viewpoints.</p>
                       </div>
-                    </div>
-                    <div className="flex space-x-2">
-                      <Button variant="ghost" size="sm">
-                        <ThumbsUp className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <ThumbsDown className="h-4 w-4" />
+                      <Button
+                        onClick={generateAICommentary}
+                        disabled={loadingCommentary}
+                        className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                      >
+                        {loadingCommentary ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Generating Commentary...
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                            Generate Expert Commentary
+                          </>
+                        )}
                       </Button>
                     </div>
                   </div>
-                  <p className="mb-4">The updated elevator rules represent a significant modernization of Michigan's safety standards. By adopting the latest ASME and ANSI codes, Michigan has aligned with best practices in the industry. Building owners should pay particular attention to the new accident reporting requirements and certificate holder responsibilities.</p>
-                  <p>For citizens, these rules ensure greater safety in public and private buildings with elevating devices. The comprehensive adoption of multiple technical standards demonstrates Michigan's commitment to a holistic approach to elevator safety.</p>
-                </div>
-                
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <h3 className="font-medium">Regulatory Compliance Analyst</h3>
-                      <div className="flex items-center space-x-3 text-sm">
-                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Compliance</span>
-                        <span className="text-muted-foreground">May 2, 2025</span>
-                      </div>
-                    </div>
-                    <div className="flex space-x-2">
-                      <Button variant="ghost" size="sm">
-                        <ThumbsUp className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <ThumbsDown className="h-4 w-4" />
-                      </Button>
+                ) : loadingCommentary ? (
+                  <div className="p-6">
+                    <div className="flex flex-col items-center justify-center py-12">
+                      <RefreshCw className="h-8 w-8 animate-spin text-primary mb-4" />
+                      <p className="text-muted-foreground">Generating expert commentary...</p>
+                      <p className="text-sm text-muted-foreground mt-2">This may take a moment as we analyze from multiple perspectives.</p>
                     </div>
                   </div>
-                  <p className="mb-4">These regulations place significant new responsibilities on building owners and property managers. The requirement to report accidents within 48 hours is particularly notable, as it's a shorter timeframe than previous requirements.</p>
-                  <p>Product acknowledgment processes for manufacturers have also been streamlined, which should help reduce regulatory burden while maintaining safety standards. Organizations should review the exemptions and amendments to understand which aspects of the ASME and ANSI codes have been modified for Michigan-specific applications.</p>
-                </div>
-                
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <h3 className="font-medium">Building Safety Consultant</h3>
-                      <div className="flex items-center space-x-3 text-sm">
-                        <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">Implementation</span>
-                        <span className="text-muted-foreground">April 30, 2025</span>
+                ) : (
+                  <div className="divide-y">
+                    {aiCommentary.length > 0 ? (
+                      <>
+                        <div className="p-4 bg-blue-50 border-b border-blue-200">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h3 className="font-medium text-blue-900">AI-Generated Expert Commentary</h3>
+                              <p className="text-sm text-blue-700">Multiple expert perspectives on this regulation</p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={generateAICommentary}
+                              disabled={loadingCommentary}
+                              className="text-blue-600 hover:text-blue-800"
+                            >
+                              <RefreshCw className={`h-4 w-4 ${loadingCommentary ? 'animate-spin' : ''}`} />
+                            </Button>
+                          </div>
+                        </div>
+                        {aiCommentary.map((commentary) => (
+                          <div key={commentary.id} className="p-6">
+                            <div className="flex justify-between items-start mb-3">
+                              <div>
+                                <h3 className="font-medium">{commentary.expert}</h3>
+                                <div className="flex items-center space-x-3 text-sm">
+                                  <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">
+                                    {commentary.type}
+                                  </span>
+                                  <span className="text-muted-foreground">{commentary.date}</span>
+                                </div>
+                              </div>
+                              <div className="flex space-x-2">
+                                <Button variant="ghost" size="sm">
+                                  <ThumbsUp className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="sm">
+                                  <ThumbsDown className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="prose prose-sm max-w-none text-sm">
+                              <ReactMarkdown>{commentary.content}</ReactMarkdown>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <div className="p-6 text-center">
+                        <p className="text-muted-foreground">No commentary generated yet.</p>
+                        <Button
+                          onClick={generateAICommentary}
+                          className="mt-4"
+                          disabled={loadingCommentary}
+                        >
+                          Generate Commentary
+                        </Button>
                       </div>
-                    </div>
-                    <div className="flex space-x-2">
-                      <Button variant="ghost" size="sm">
-                        <ThumbsUp className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <ThumbsDown className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    )}
                   </div>
-                  <p className="mb-4">The permit requirements highlight Michigan's focus on professional oversight of elevator installations and alterations. Licensed elevator contractors play a crucial role in ensuring safety standards are met from the beginning of any project.</p>
-                  <p>Building owners should note that these rules align with three major regulatory frameworks: ASME standards, International Building Code (IBC), and Americans with Disabilities Act (ADA) requirements. This alignment simplifies compliance efforts by harmonizing various code requirements into a single regulatory approach.</p>
-                </div>
+                )}
               </TabsContent>
             </div>
           </Tabs>
