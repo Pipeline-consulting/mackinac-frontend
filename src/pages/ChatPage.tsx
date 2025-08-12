@@ -113,11 +113,11 @@ export default function ChatPage() {
 
   return (
     <div className="h-screen flex flex-col bg-background">
-      <div className="border-b p-4">
+      <div className="border-b p-4 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Chat with AI</h1>
-        <div className="mt-2">
+        <div className="max-w-md">
           <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
-            <SelectTrigger className="w-full max-w-md">
+            <SelectTrigger className="w-full">
               <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
             </SelectTrigger>
             <SelectContent>
