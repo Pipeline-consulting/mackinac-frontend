@@ -217,7 +217,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setIsSignupMode(!isSignupMode);
+                  setIsSignupMode(!isSignupMode);
                     setEmail("");
                     setPassword("");
                     setName("");
