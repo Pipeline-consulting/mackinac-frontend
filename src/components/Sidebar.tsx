@@ -33,6 +33,7 @@ export function Sidebar() {
         <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
         <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
+
         <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
       </nav>
 
