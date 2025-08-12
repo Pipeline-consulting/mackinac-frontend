@@ -131,10 +131,7 @@ export default function ChatPage() {
                   value={source.id}
                   className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800"
                 >
-                  <div className="flex flex-col">
-                    <span className="font-medium text-foreground">{source.name}</span>
-                    <span className="text-xs text-muted-foreground">{source.description}</span>
-                  </div>
+                  {source.name}
                 </SelectItem>
               ))}
             </SelectContent>
