@@ -2,19 +2,11 @@ import { useState, useEffect } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, Filter, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  DropdownMenuItem,
-} from "../components/ui/dropdown-menu";
-import { Checkbox } from "../components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { toast } from "sonner";
 
 export default function HomePage() {
@@ -24,20 +16,16 @@ export default function HomePage() {
   const { savedRegulations } = useSavedRegulations();
   const [regulations, setRegulations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Get unique departments from regulations for our sources filter
-  const [departments, setDepartments] = useState<string[]>([]);
-  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [sources, setSources] = useState<any[]>([]);
+  const [selectedSource, setSelectedSource] = useState<string>("");
+  const [totalCount, setTotalCount] = useState<number>(0);
   
   const itemsPerPage = 10;
 
-  // Fetch regulations from all sources
+  // Fetch sources on component mount
   useEffect(() => {
-    const fetchRegulations = async () => {
+    const fetchSources = async () => {
       try {
-        setLoading(true);
-        
-        // First, get all sources
         const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
           headers: {
             'accept': 'application/json'
@@ -49,149 +37,152 @@ export default function HomePage() {
         }
 
         const sourcesData = await sourcesResponse.json();
+        setSources(sourcesData.sources);
         
-        // Then fetch documents from each source
-        const allRegulations: any[] = [];
-        const allDepartments: string[] = [];
+        // Set default source (first one)
+        if (sourcesData.sources.length > 0) {
+          setSelectedSource(sourcesData.sources[0].id);
+        }
+      } catch (error) {
+        console.error('Error fetching sources:', error);
+        toast.error('Failed to load sources');
+      }
+    };
 
-        for (const source of sourcesData.sources) {
-          try {
-            const documentsResponse = await fetch(
-              `https://mackinac-research-api-production.up.railway.app/sources/${source.id}/documents?page=1&page_size=20`,
-              {
-                headers: {
-                  'accept': 'application/json'
-                }
-              }
-            );
+    fetchSources();
+  }, []);
 
-            if (documentsResponse.ok) {
-              const documentsData = await documentsResponse.json();
-              
-              // Ensure we have valid documents array
-              if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
-                // Transform each document to match our Regulation interface
-                const sourceRegulations = documentsData.documents.map((doc: any) => {
-                  // Access the nested content object
-                  const content = doc.content || {};
-                  
-                  // Safely extract and clean description from content.content
-                  let description = 'Regulatory content';
-                  if (typeof content.content === 'string') {
-                    // Clean up the content and truncate
-                    const cleanContent = content.content.replace(/\s+/g, ' ').trim();
-                    description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
-                  }
+  // Fetch regulations when selected source changes
+  useEffect(() => {
+    if (!selectedSource) return;
 
-                  // Create a better title
-                  let title = 'Untitled Regulation';
-                  if (content.title && content.title !== 'undefined') {
-                    title = content.title;
-                  } else if (content.section_number) {
-                    title = `Section ${content.section_number}`;
-                  } else if (content.chapter) {
-                    title = `Chapter ${content.chapter}`;
-                  }
-
-                  // Better department/classification handling
-                  let department = source.name;
-                  if (content.bureau && content.bureau !== 'undefined') {
-                    department = content.bureau;
-                  } else if (content.classification && content.classification !== 'undefined') {
-                    department = content.classification.charAt(0).toUpperCase() + content.classification.slice(1);
-                  }
-
-                  // Better division/chapter handling using act_info
-                  let division = 'Regulatory Affairs';
-                  if (content.act_info?.act_description) {
-                    division = content.act_info.act_description;
-                  } else if (content.chapter) {
-                    division = `Chapter ${content.chapter}`;
-                  }
-
-                  // Format filed date better
-                  let filed = 'N/A';
-                  if (content.scraped_at) {
-                    try {
-                      const date = new Date(content.scraped_at);
-                      filed = date.toLocaleDateString();
-                    } catch {
-                      filed = content.scraped_at;
-                    }
-                  }
-
-                  return {
-                    id: content._id || doc.id || Math.random().toString(),
-                    title: title,
-                    description: description,
-                    regulationId: content.section_number || content._id || doc.id,
-                    department: department,
-                    division: division,
-                    filed: filed,
-                    effective: content.is_active ? 'Active' : 'N/A',
-                    status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
-                    url: content.source_url || source.url,
-                    sourceId: source.id,
-                    sourceName: source.name
-                  };
-                });
-
-                allRegulations.push(...sourceRegulations);
-                
-                // Extract departments for filtering
-                sourceRegulations.forEach((reg: any) => {
-                  if (reg.department && !allDepartments.includes(reg.department)) {
-                    allDepartments.push(reg.department);
-                  }
-                });
-              }
+    const fetchRegulations = async () => {
+      try {
+        setLoading(true);
+        
+        const documentsResponse = await fetch(
+          `https://mackinac-research-api-production.up.railway.app/sources/${selectedSource}/documents?page=${currentPage}&page_size=${itemsPerPage}`,
+          {
+            headers: {
+              'accept': 'application/json'
             }
-          } catch (docError) {
-            console.error(`Error fetching documents for source ${source.id}:`, docError);
-            // Continue with other sources even if one fails
           }
+        );
+
+        if (!documentsResponse.ok) {
+          throw new Error(`HTTP error! status: ${documentsResponse.status}`);
         }
 
-        setRegulations(allRegulations);
-        setDepartments(allDepartments);
-        setSelectedSources(allDepartments); // Initially select all sources
+        const documentsData = await documentsResponse.json();
+        const sourceInfo = sources.find(s => s.id === selectedSource);
+        
+        // Update total count from API response
+        setTotalCount(documentsData.total_count || 0);
+        
+        if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+          // Transform each document to match our Regulation interface
+          const sourceRegulations = documentsData.documents.map((doc: any) => {
+            // Access the nested content object
+            const content = doc.content || {};
+            
+            // Safely extract and clean description from content.content
+            let description = 'Regulatory content';
+            if (typeof content.content === 'string') {
+              // Clean up the content and truncate
+              const cleanContent = content.content.replace(/\s+/g, ' ').trim();
+              description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
+            }
+
+            // Create a better title
+            let title = 'Untitled Regulation';
+            if (content.title && content.title !== 'undefined') {
+              title = content.title;
+            } else if (content.section_number) {
+              title = `Section ${content.section_number}`;
+            } else if (content.chapter) {
+              title = `Chapter ${content.chapter}`;
+            }
+
+            // Better department/classification handling
+            let department = sourceInfo?.name || 'Unknown Source';
+            if (content.bureau && content.bureau !== 'undefined') {
+              department = content.bureau;
+            } else if (content.classification && content.classification !== 'undefined') {
+              department = content.classification.charAt(0).toUpperCase() + content.classification.slice(1);
+            }
+
+            // Better division/chapter handling using act_info
+            let division = 'Regulatory Affairs';
+            if (content.act_info?.act_description) {
+              division = content.act_info.act_description;
+            } else if (content.chapter) {
+              division = `Chapter ${content.chapter}`;
+            }
+
+            // Format filed date better
+            let filed = 'N/A';
+            if (content.scraped_at) {
+              try {
+                const date = new Date(content.scraped_at);
+                filed = date.toLocaleDateString();
+              } catch {
+                filed = content.scraped_at;
+              }
+            }
+
+            return {
+              id: content._id || doc.id || Math.random().toString(),
+              title: title,
+              description: description,
+              regulationId: content.section_number || content._id || doc.id,
+              department: department,
+              division: division,
+              filed: filed,
+              effective: content.is_active ? 'Active' : 'N/A',
+              status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+              url: content.source_url || sourceInfo?.url,
+              sourceId: selectedSource,
+              sourceName: sourceInfo?.name || 'Unknown Source'
+            };
+          });
+
+          setRegulations(sourceRegulations);
+        } else {
+          setRegulations([]);
+        }
         
       } catch (error) {
         console.error('Error fetching regulations:', error);
         toast.error('Failed to load regulations');
+        setRegulations([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchRegulations();
-  }, []);
+  }, [selectedSource, currentPage, sources]);
 
-  // Filter regulations based on search, active tab, and selected sources
+  // Filter regulations based on search and active tab
   const filteredRegulations = regulations.filter(reg => {
     const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || 
                          reg.description.toLowerCase().includes(search.toLowerCase()) || 
                          reg.regulationId.toLowerCase().includes(search.toLowerCase()) || 
                          reg.department.toLowerCase().includes(search.toLowerCase());
-    const matchesSources = selectedSources.includes(reg.department);
     
     if (activeTab === "all") {
-      return matchesSearch && matchesSources;
+      return matchesSearch;
     } else {
-      return matchesSearch && savedRegulations.includes(reg.id) && matchesSources;
+      return matchesSearch && savedRegulations.includes(reg.id);
     }
   });
   
-  const paginatedRegulations = filteredRegulations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-  const totalPages = Math.ceil(filteredRegulations.length / itemsPerPage);
+  // Calculate total pages based on server-side total count
+  const totalPages = Math.ceil(totalCount / itemsPerPage);
 
-  const toggleSource = (source: string) => {
-    setSelectedSources(current => 
-      current.includes(source)
-        ? current.filter(s => s !== source)
-        : [...current, source]
-    );
-    setCurrentPage(1); // Reset to first page when filter changes
+  const handleSourceChange = (sourceId: string) => {
+    setSelectedSource(sourceId);
+    setCurrentPage(1); // Reset to first page when source changes
   };
   
   return (
@@ -217,37 +208,18 @@ export default function HomePage() {
             />
           </div>
           
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="bg-mine-shaft-800 text-white hover:bg-shakespeare-50 hover:text-shakespeare-700">
-                <Filter className="h-4 w-4 mr-2 text-white" />
-                Sources
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56" align="end">
-              <DropdownMenuLabel>Filter by Source</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              
-              {departments.map((department) => (
-                <DropdownMenuItem
-                  key={department}
-                  className="flex items-center gap-2"
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    toggleSource(department);
-                  }}
-                >
-                  <Checkbox 
-                    id={`source-${department}`}
-                    checked={selectedSources.includes(department)}
-                    onCheckedChange={() => toggleSource(department)}
-                    className="mr-1"
-                  />
-                  {department}
-                </DropdownMenuItem>
+          <Select value={selectedSource} onValueChange={handleSourceChange}>
+            <SelectTrigger className="w-[200px] bg-white">
+              <SelectValue placeholder="Select a source" />
+            </SelectTrigger>
+            <SelectContent>
+              {sources.map((source) => (
+                <SelectItem key={source.id} value={source.id}>
+                  {source.name}
+                </SelectItem>
               ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </SelectContent>
+          </Select>
         </div>
       </div>
       
@@ -260,12 +232,12 @@ export default function HomePage() {
         ) : (
           <>
             <div className="space-y-4">
-              {paginatedRegulations.length === 0 ? (
+              {filteredRegulations.length === 0 ? (
                 <div className="text-center py-12">
                   <p className="text-muted-foreground">No regulations found matching your criteria.</p>
                 </div>
               ) : (
-                paginatedRegulations.map(regulation => (
+                filteredRegulations.map(regulation => (
                   <Link to={`/regulation/${regulation.id}`} key={regulation.id}>
                     <div className="border border-mine-shaft-100 rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
                       <div className="flex justify-between items-start">
@@ -309,7 +281,7 @@ export default function HomePage() {
             
             <div className="flex justify-between items-center mt-6">
               <div className="text-sm text-muted-foreground">
-                Showing {filteredRegulations.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRegulations.length)} of {filteredRegulations.length} rules
+                Showing {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} rules
               </div>
               
               <div className="flex space-x-2">
