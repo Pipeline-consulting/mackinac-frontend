@@ -41,6 +41,10 @@ export default function ChatPage() {
       try {
         const sourcesData = await api.getSources();
         setSources(sourcesData);
+        // Set first source as default
+        if (sourcesData.length > 0) {
+          setSelectedSourceId(sourcesData[0].id);
+        }
       } catch (error) {
         console.error('Failed to load sources:', error);
       } finally {
@@ -115,16 +119,20 @@ export default function ChatPage() {
     <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Chat with AI</h1>
-        <div className="max-w-md">
+        <div className="w-[340px]">
           <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
             </SelectTrigger>
             <SelectContent>
               {sources.map((source) => (
-                <SelectItem key={source.id} value={source.id}>
+                <SelectItem 
+                  key={source.id} 
+                  value={source.id}
+                  className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800"
+                >
                   <div className="flex flex-col">
-                    <span className="font-medium">{source.name}</span>
+                    <span className="font-medium text-foreground">{source.name}</span>
                     <span className="text-xs text-muted-foreground">{source.description}</span>
                   </div>
                 </SelectItem>
