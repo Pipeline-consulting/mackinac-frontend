@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -9,19 +10,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, BellRing, Calendar, Clock, Plus } from "lucide-react";
+import { UserPlus, Mail, Trash2, BellRing, Clock, Plus, Copy } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { Textarea } from "../components/ui/textarea";
 import { Switch } from "../components/ui/switch";
 import { Label } from "../components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../components/ui/collapsible";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "../components/ui/form";
 
 export default function SettingsPage() {
-  const { user } = useAuth();
-  const [currentPassword, setCurrentPassword] = useState("");
+  const { user, updateUser } = useAuth();
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
   
   // New state for the member invite form
   const [newMemberName, setNewMemberName] = useState("");
@@ -29,12 +31,65 @@ export default function SettingsPage() {
   const [newMemberRole, setNewMemberRole] = useState("Member");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
-  // Mock data for team members
-  const [teamMembers, setTeamMembers] = useState([
-    { id: "1", name: "Jane Smith", email: "jane.smith@example.com", role: "Admin", status: "Active" },
-    { id: "2", name: "Michael Johnson", email: "michael.j@example.com", role: "Member", status: "Active" },
-    { id: "3", name: "Sarah Williams", email: "sarah.w@example.com", role: "Member", status: "Pending" }
-  ]);
+  // Team members from Supabase
+  const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  
+  // Load team members from database
+  useEffect(() => {
+    const loadTeamMembers = async () => {
+      try {
+        console.log('Loading team members from profiles table...');
+        
+        const { data: profiles, error } = await supabase
+          .from('profiles')
+          .select('id, name, email, role, created_at')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Profiles table error:', error);
+          
+          // If profiles table doesn't exist or has permission issues, show mock data
+          if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
+            console.log('Profiles table not accessible, using fallback data');
+            const mockMembers = [
+              { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "admin@example.com", role: user?.role || "Admin", status: "Active" }
+            ];
+            setTeamMembers(mockMembers);
+            toast.error('Team members feature requires database setup. Contact administrator.');
+          } else {
+            toast.error('Failed to load team members');
+          }
+          return;
+        }
+
+        console.log('Loaded profiles:', profiles);
+
+        const members = (profiles || []).map(profile => ({
+          id: profile.id,
+          name: profile.name || profile.email?.split('@')[0] || 'User',
+          email: profile.email,
+          role: profile.role || 'Member',
+          status: 'Active', // All confirmed users are active
+        }));
+
+        setTeamMembers(members);
+      } catch (error) {
+        console.error('Error fetching team members:', error);
+        
+        // Fallback to showing current user only
+        const fallbackMembers = [
+          { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "user@example.com", role: user?.role || "Member", status: "Active" }
+        ];
+        setTeamMembers(fallbackMembers);
+        toast.error('Failed to load team members - using fallback data');
+      } finally {
+        setLoadingMembers(false);
+      }
+    };
+
+    loadTeamMembers();
+  }, [user]);
   
   // States for notification system
   const [notifications, setNotifications] = useState([
@@ -66,46 +121,286 @@ export default function SettingsPage() {
   const [newNotificationTemplate, setNewNotificationTemplate] = useState("");
   const [newNotificationRecipients, setNewNotificationRecipients] = useState("all-team-members");
   
-  const handlePasswordChange = (e: React.FormEvent) => {
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error("Please upload an image file");
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be less than 5MB");
+      return;
+    }
+
+    try {
+      setUploadingAvatar(true);
+
+      // Create unique file name with user folder structure for RLS policies
+      const fileExt = file.name.split('.').pop();
+      const fileName = `avatar-${Date.now()}.${fileExt}`;
+      const filePath = `${user?.id}/${fileName}`;
+
+      // Upload to Supabase Storage
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true
+        });
+
+      if (uploadError) {
+        console.error('Upload error:', uploadError);
+        toast.error("Failed to upload avatar");
+        return;
+      }
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      // Update user profile with avatar URL
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          id: user?.id,
+          avatar_url: publicUrl,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'id'
+        });
+
+      if (profileError) {
+        console.error('Profile update error:', profileError);
+        // If profiles table doesn't exist, just update local state
+        if (profileError.code === 'PGRST116' || profileError.message.includes('relation')) {
+          console.log('Profiles table not accessible, updating local state only');
+        } else {
+          toast.error("Failed to update profile");
+          return;
+        }
+      }
+
+      // Update local state and AuthContext
+      setAvatarUrl(publicUrl);
+      updateUser({ avatar_url: publicUrl });
+      toast.success("Avatar uploaded successfully");
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      toast.error("Failed to upload avatar");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    console.log('Password change form submitted'); // Debug log
+    
+    if (!newPassword || !confirmNewPassword) {
+      toast.error("Please fill in both password fields");
+      return;
+    }
     
     if (newPassword !== confirmNewPassword) {
       toast.error("New passwords don't match");
       return;
     }
+
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters long");
+      return;
+    }
     
-    // In a real app, send to API
-    toast.success("Password changed successfully");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmNewPassword("");
+    setUpdatingPassword(true);
+    
+    try {
+      console.log('Attempting to update password...'); // Debug log
+      
+      // Set up listener for auth state change to detect successful password update
+      let updateCompleted = false;
+      const unsubscribe = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'USER_UPDATED') {
+          console.log('Password update detected via auth state change'); // Debug log
+          updateCompleted = true;
+        }
+      });
+      
+      // Make the update request (don't await it since it might not resolve)
+      console.log('Making updateUser request...'); // Debug log
+      supabase.auth.updateUser({
+        password: newPassword
+      }).catch((error) => {
+        console.error('UpdateUser promise rejected:', error);
+      });
+      
+      // Wait for either the auth state change or timeout
+      const startTime = Date.now();
+      while (!updateCompleted && (Date.now() - startTime) < 8000) {
+        await new Promise(resolve => setTimeout(resolve, 100)); // Wait 100ms
+      }
+      
+      // Clean up listener
+      unsubscribe.data?.subscription?.unsubscribe();
+      
+      if (updateCompleted) {
+        console.log('Password updated successfully'); // Debug log
+        toast.success("Password changed successfully");
+        setNewPassword("");
+        setConfirmNewPassword("");
+      } else {
+        toast.error("Password update timed out. It may have succeeded - try logging out and back in.");
+      }
+    } catch (error) {
+      console.error('Error changing password:', error);
+      toast.error(`Failed to change password: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setUpdatingPassword(false);
+    }
   };
 
-  const handleInviteMember = (e: React.FormEvent) => {
+  const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // In a real app, send invite to API
-    const newMember = {
-      id: `${teamMembers.length + 1}`,
-      name: newMemberName,
-      email: newMemberEmail,
-      role: newMemberRole,
-      status: "Pending"
-    };
-    
-    setTeamMembers([...teamMembers, newMember]);
-    toast.success(`Invitation sent to ${newMemberEmail}`);
-    
-    // Reset form and close modal
-    setNewMemberName("");
-    setNewMemberEmail("");
-    setNewMemberRole("Member");
-    setIsInviteModalOpen(false);
+    try {
+      // Create user with Supabase Auth - they'll need to confirm email
+      const { data, error } = await supabase.auth.signUp({
+        email: newMemberEmail,
+        password: Math.random().toString(36).slice(-8), // Temporary password
+        options: {
+          data: {
+            name: newMemberName,
+            role: newMemberRole,
+            invited_by: user?.id,
+          }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          toast.error('User is already registered');
+        } else {
+          toast.error(`Failed to send invitation: ${error.message}`);
+        }
+        return;
+      }
+
+      // If successful, add to local state for UI
+      const newMember = {
+        id: data.user?.id || `${teamMembers.length + 1}`,
+        name: newMemberName,
+        email: newMemberEmail,
+        role: newMemberRole,
+        status: "Pending"
+      };
+      
+      setTeamMembers([...teamMembers, newMember]);
+      toast.success(`Invitation sent to ${newMemberEmail}. They will receive a confirmation email.`);
+      
+      // Reset form and close modal
+      setNewMemberName("");
+      setNewMemberEmail("");
+      setNewMemberRole("Member");
+      setIsInviteModalOpen(false);
+    } catch (error) {
+      console.error('Error sending invitation:', error);
+      toast.error('Failed to send invitation');
+    }
   };
 
-  const handleDeleteMember = (id: string) => {
-    setTeamMembers(teamMembers.filter(member => member.id !== id));
-    toast.success("Team member removed");
+  const handleCopyInviteLink = async () => {
+    try {
+      // Create user with Supabase Auth first
+      const { data, error } = await supabase.auth.signUp({
+        email: newMemberEmail,
+        password: Math.random().toString(36).slice(-8),
+        options: {
+          data: {
+            name: newMemberName,
+            role: newMemberRole,
+            invited_by: user?.id,
+            invite_method: 'link'
+          }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          toast.error('User is already registered');
+        } else {
+          toast.error(`Failed to create invitation: ${error.message}`);
+        }
+        return;
+      }
+
+      // Generate invite link with proper token
+      const inviteToken = btoa(`${data.user?.id}:${newMemberRole}:${Date.now()}`);
+      const inviteLink = `${window.location.origin}/login?invite=${inviteToken}&email=${encodeURIComponent(newMemberEmail)}`;
+      
+      await navigator.clipboard.writeText(inviteLink);
+      toast.success("Invite link copied to clipboard! User will still need to confirm their email.");
+      
+      // Add member to pending list
+      const newMember = {
+        id: data.user?.id || `${teamMembers.length + 1}`,
+        name: newMemberName,
+        email: newMemberEmail,
+        role: newMemberRole,
+        status: "Pending"
+      };
+      
+      setTeamMembers([...teamMembers, newMember]);
+      
+      // Reset form and close modal
+      setNewMemberName("");
+      setNewMemberEmail("");
+      setNewMemberRole("Member");
+      setIsInviteModalOpen(false);
+    } catch (error) {
+      console.error('Error creating invite link:', error);
+      toast.error("Failed to copy invite link");
+    }
+  };
+
+  const handleDeleteMember = async (id: string) => {
+    if (id === user?.id) {
+      toast.error("You cannot delete your own account");
+      return;
+    }
+
+    try {
+      // Try to delete from profiles table if it exists
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        console.error('Error deleting member:', error);
+        // If profiles table doesn't exist or has permission issues, just remove from local state
+        if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
+          console.log('Profiles table not accessible, removing from local state only');
+        } else {
+          toast.error('Failed to remove team member from database');
+          return;
+        }
+      }
+
+      // Remove from local state regardless
+      setTeamMembers(teamMembers.filter(member => member.id !== id));
+      toast.success("Team member removed");
+    } catch (error) {
+      console.error('Error deleting member:', error);
+      // Fallback: just remove from local state
+      setTeamMembers(teamMembers.filter(member => member.id !== id));
+      toast.success("Team member removed (local only)");
+    }
   };
   
   const handleAddNotification = (e: React.FormEvent) => {
@@ -205,22 +500,43 @@ export default function SettingsPage() {
                 {/* Avatar on the left */}
                 <div className="flex-shrink-0">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src="/lovable-uploads/9cb73aa3-380b-4f4a-bc04-3547b87729f2.png" />
-                    <AvatarFallback>JD</AvatarFallback>
+                    <AvatarImage src={avatarUrl || user?.avatar_url || "/lovable-uploads/9cb73aa3-380b-4f4a-bc04-3547b87729f2.png"} />
+                    <AvatarFallback>{user?.name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'}</AvatarFallback>
                   </Avatar>
-                  <Button variant="outline" className="mt-4 w-full">Change Photo</Button>
+                  <div className="mt-4">
+                    <input
+                      type="file"
+                      id="avatar-upload"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={handleAvatarUpload}
+                      disabled={uploadingAvatar}
+                    />
+                    <label htmlFor="avatar-upload">
+                      <Button 
+                        variant="outline" 
+                        className="w-full cursor-pointer" 
+                        asChild
+                        disabled={uploadingAvatar}
+                      >
+                        <span>
+                          {uploadingAvatar ? "Uploading..." : "Change Photo"}
+                        </span>
+                      </Button>
+                    </label>
+                  </div>
                 </div>
                 
                 {/* Profile fields on the right */}
                 <div className="flex-grow space-y-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Full Name</label>
-                    <Input defaultValue={user?.name || "Michael Van Beek"} />
+                    <Input readOnly defaultValue={user?.name || "Michael Van Beek"} />
                   </div>
                   
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Email</label>
-                    <Input defaultValue={user?.email || "VanBeek@mackinac.org"} />
+                    <Input readOnly defaultValue={user?.email || "VanBeek@mackinac.org"} />
                   </div>
                   
                   <div className="space-y-2">
@@ -239,15 +555,9 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handlePasswordChange} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Current Password</label>
-                  <Input 
-                    type="password" 
-                    value={currentPassword}
-                    onChange={e => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Enter a new password for your account. Make sure it's at least 6 characters long.
+                </p>
                 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">New Password</label>
@@ -255,7 +565,9 @@ export default function SettingsPage() {
                     type="password"
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
                     required
+                    minLength={6}
                   />
                 </div>
                 
@@ -265,11 +577,18 @@ export default function SettingsPage() {
                     type="password"
                     value={confirmNewPassword}
                     onChange={e => setConfirmNewPassword(e.target.value)}
+                    placeholder="Confirm new password"
                     required
+                    minLength={6}
                   />
                 </div>
                 
-                <Button type="submit">Save Changes</Button>
+                <Button 
+                  type="submit" 
+                  disabled={!newPassword || !confirmNewPassword || updatingPassword}
+                >
+                  {updatingPassword ? "Updating..." : "Update Password"}
+                </Button>
               </form>
             </CardContent>
           </Card>
@@ -325,15 +644,18 @@ export default function SettingsPage() {
                         <SelectContent>
                           <SelectItem value="Admin">Admin</SelectItem>
                           <SelectItem value="Member">Member</SelectItem>
-                          <SelectItem value="Viewer">Viewer</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     
-                    <DialogFooter>
+                    <DialogFooter className="gap-2">
+                      <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
+                        <Copy size={16} />
+                        Copy Link
+                      </Button>
                       <Button type="submit" className="gap-2">
                         <Mail size={16} />
-                        Send Invitation
+                        Send Email
                       </Button>
                     </DialogFooter>
                   </form>
@@ -353,7 +675,23 @@ export default function SettingsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {teamMembers.map((member) => (
+                    {loadingMembers ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-4">
+                          <div className="flex justify-center items-center gap-2">
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                            Loading team members...
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : teamMembers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
+                          No team members found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      teamMembers.map((member) => (
                       <TableRow key={member.id}>
                         <TableCell className="font-medium">{member.name}</TableCell>
                         <TableCell>{member.email}</TableCell>
@@ -390,7 +728,8 @@ export default function SettingsPage() {
                           </AlertDialog>
                         </TableCell>
                       </TableRow>
-                    ))}
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>

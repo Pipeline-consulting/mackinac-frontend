@@ -31,7 +31,10 @@ export function Sidebar() {
       <nav className="p-2 flex-1 overflow-y-auto">
         <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
         <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
-        <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+        {/* Only show AI Agents to Admin users */}
+        {user?.role === "Admin" && (
+          <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+        )}
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
 
         <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
@@ -41,7 +44,11 @@ export function Sidebar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
-              <img src="/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png" alt="User Avatar" className="h-5 w-5 rounded-full object-cover" />
+              <img 
+                src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
+                alt="User Avatar" 
+                className="h-5 w-5 rounded-full object-cover" 
+              />
               <div className="flex flex-col items-start">
                 <span className="text-sm font-medium">{user?.name || 'User'}</span>
                 <span className="text-xs text-muted-foreground">{user?.email}</span>
