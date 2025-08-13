@@ -33,6 +33,7 @@ export default function AgentDetailsPage() {
   const [openDocumentSelect, setOpenDocumentSelect] = useState(false);
   const [loadingDocuments, setLoadingDocuments] = useState(false);
   
+
   // State for agent data
   const [agent, setAgent] = useState<SystemAgent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -612,9 +613,6 @@ export default function AgentDetailsPage() {
       });
     }
   };
-
-
-
 
   return (
     <div className="p-6 h-screen flex flex-col max-h-screen">
