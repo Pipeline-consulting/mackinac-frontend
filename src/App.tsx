@@ -8,6 +8,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { MainLayout } from "./layouts/MainLayout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
 import SourcesPage from "./pages/SourcesPage";
@@ -38,8 +39,16 @@ const App = () => (
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="sources" element={<SourcesPage />} />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />
-                  <Route path="agents" element={<AgentsPage />} />
-                  <Route path="agents/:id" element={<AgentDetailsPage />} />
+                  <Route path="agents" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <AgentsPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="agents/:id" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <AgentDetailsPage />
+                    </ProtectedRoute>
+                  } />
                   <Route path="history" element={<HistoryPage />} />
                   <Route path="regulation/:id" element={<RegulationDetailsPage />} />
                   <Route path="settings" element={<SettingsPage />} />

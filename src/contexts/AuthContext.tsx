@@ -152,11 +152,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Continue without profile - this is not critical
       }
 
+      // Handle invited users - get role from user_metadata if no profile exists
+      let userRole = profile?.role || 'Member'; // Default to Member instead of 'user'
+      
+      if (!profile && supabaseUser.user_metadata?.role) {
+        userRole = supabaseUser.user_metadata.role;
+        
+        // Create profile for invited user
+        try {
+          const { error: profileError } = await supabase
+            .from('profiles')
+            .upsert({
+              id: supabaseUser.id,
+              email: supabaseUser.email,
+              name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
+              role: userRole,
+              created_at: new Date().toISOString(),
+            });
+          
+          if (profileError) {
+            console.error('Error creating profile for invited user:', profileError);
+          } else {
+            console.log('Created profile for invited user with role:', userRole);
+          }
+        } catch (profileCreateError) {
+          console.error('Failed to create profile:', profileCreateError);
+        }
+      }
+
       const user: User = {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         name: profile?.name || supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
-        role: profile?.role || 'user',
+        role: userRole,
       };
 
       console.log('Setting user:', user);
@@ -170,7 +198,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
-        role: 'user',
+        role: supabaseUser.user_metadata?.role || 'Member',
       };
       console.log('Setting fallback user:', user);
       setUser(user);

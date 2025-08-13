@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -9,13 +10,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, BellRing, Calendar, Clock, Plus } from "lucide-react";
+import { UserPlus, Mail, Trash2, BellRing, Clock, Plus, Copy } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { Textarea } from "../components/ui/textarea";
 import { Switch } from "../components/ui/switch";
 import { Label } from "../components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../components/ui/collapsible";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "../components/ui/form";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -29,12 +29,65 @@ export default function SettingsPage() {
   const [newMemberRole, setNewMemberRole] = useState("Member");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
-  // Mock data for team members
-  const [teamMembers, setTeamMembers] = useState([
-    { id: "1", name: "Jane Smith", email: "jane.smith@example.com", role: "Admin", status: "Active" },
-    { id: "2", name: "Michael Johnson", email: "michael.j@example.com", role: "Member", status: "Active" },
-    { id: "3", name: "Sarah Williams", email: "sarah.w@example.com", role: "Member", status: "Pending" }
-  ]);
+  // Team members from Supabase
+  const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  
+  // Load team members from database
+  useEffect(() => {
+    const loadTeamMembers = async () => {
+      try {
+        console.log('Loading team members from profiles table...');
+        
+        const { data: profiles, error } = await supabase
+          .from('profiles')
+          .select('id, name, email, role, created_at')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Profiles table error:', error);
+          
+          // If profiles table doesn't exist or has permission issues, show mock data
+          if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
+            console.log('Profiles table not accessible, using fallback data');
+            const mockMembers = [
+              { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "admin@example.com", role: user?.role || "Admin", status: "Active" }
+            ];
+            setTeamMembers(mockMembers);
+            toast.error('Team members feature requires database setup. Contact administrator.');
+          } else {
+            toast.error('Failed to load team members');
+          }
+          return;
+        }
+
+        console.log('Loaded profiles:', profiles);
+
+        const members = (profiles || []).map(profile => ({
+          id: profile.id,
+          name: profile.name || profile.email?.split('@')[0] || 'User',
+          email: profile.email,
+          role: profile.role || 'Member',
+          status: 'Active', // All confirmed users are active
+        }));
+
+        setTeamMembers(members);
+      } catch (error) {
+        console.error('Error fetching team members:', error);
+        
+        // Fallback to showing current user only
+        const fallbackMembers = [
+          { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "user@example.com", role: user?.role || "Member", status: "Active" }
+        ];
+        setTeamMembers(fallbackMembers);
+        toast.error('Failed to load team members - using fallback data');
+      } finally {
+        setLoadingMembers(false);
+      }
+    };
+
+    loadTeamMembers();
+  }, [user]);
   
   // States for notification system
   const [notifications, setNotifications] = useState([
@@ -81,31 +134,142 @@ export default function SettingsPage() {
     setConfirmNewPassword("");
   };
 
-  const handleInviteMember = (e: React.FormEvent) => {
+  const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // In a real app, send invite to API
-    const newMember = {
-      id: `${teamMembers.length + 1}`,
-      name: newMemberName,
-      email: newMemberEmail,
-      role: newMemberRole,
-      status: "Pending"
-    };
-    
-    setTeamMembers([...teamMembers, newMember]);
-    toast.success(`Invitation sent to ${newMemberEmail}`);
-    
-    // Reset form and close modal
-    setNewMemberName("");
-    setNewMemberEmail("");
-    setNewMemberRole("Member");
-    setIsInviteModalOpen(false);
+    try {
+      // Create user with Supabase Auth - they'll need to confirm email
+      const { data, error } = await supabase.auth.signUp({
+        email: newMemberEmail,
+        password: Math.random().toString(36).slice(-8), // Temporary password
+        options: {
+          data: {
+            name: newMemberName,
+            role: newMemberRole,
+            invited_by: user?.id,
+          }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          toast.error('User is already registered');
+        } else {
+          toast.error(`Failed to send invitation: ${error.message}`);
+        }
+        return;
+      }
+
+      // If successful, add to local state for UI
+      const newMember = {
+        id: data.user?.id || `${teamMembers.length + 1}`,
+        name: newMemberName,
+        email: newMemberEmail,
+        role: newMemberRole,
+        status: "Pending"
+      };
+      
+      setTeamMembers([...teamMembers, newMember]);
+      toast.success(`Invitation sent to ${newMemberEmail}. They will receive a confirmation email.`);
+      
+      // Reset form and close modal
+      setNewMemberName("");
+      setNewMemberEmail("");
+      setNewMemberRole("Member");
+      setIsInviteModalOpen(false);
+    } catch (error) {
+      console.error('Error sending invitation:', error);
+      toast.error('Failed to send invitation');
+    }
   };
 
-  const handleDeleteMember = (id: string) => {
-    setTeamMembers(teamMembers.filter(member => member.id !== id));
-    toast.success("Team member removed");
+  const handleCopyInviteLink = async () => {
+    try {
+      // Create user with Supabase Auth first
+      const { data, error } = await supabase.auth.signUp({
+        email: newMemberEmail,
+        password: Math.random().toString(36).slice(-8),
+        options: {
+          data: {
+            name: newMemberName,
+            role: newMemberRole,
+            invited_by: user?.id,
+            invite_method: 'link'
+          }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          toast.error('User is already registered');
+        } else {
+          toast.error(`Failed to create invitation: ${error.message}`);
+        }
+        return;
+      }
+
+      // Generate invite link with proper token
+      const inviteToken = btoa(`${data.user?.id}:${newMemberRole}:${Date.now()}`);
+      const inviteLink = `${window.location.origin}/login?invite=${inviteToken}&email=${encodeURIComponent(newMemberEmail)}`;
+      
+      await navigator.clipboard.writeText(inviteLink);
+      toast.success("Invite link copied to clipboard! User will still need to confirm their email.");
+      
+      // Add member to pending list
+      const newMember = {
+        id: data.user?.id || `${teamMembers.length + 1}`,
+        name: newMemberName,
+        email: newMemberEmail,
+        role: newMemberRole,
+        status: "Pending"
+      };
+      
+      setTeamMembers([...teamMembers, newMember]);
+      
+      // Reset form and close modal
+      setNewMemberName("");
+      setNewMemberEmail("");
+      setNewMemberRole("Member");
+      setIsInviteModalOpen(false);
+    } catch (error) {
+      console.error('Error creating invite link:', error);
+      toast.error("Failed to copy invite link");
+    }
+  };
+
+  const handleDeleteMember = async (id: string) => {
+    if (id === user?.id) {
+      toast.error("You cannot delete your own account");
+      return;
+    }
+
+    try {
+      // Try to delete from profiles table if it exists
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        console.error('Error deleting member:', error);
+        // If profiles table doesn't exist or has permission issues, just remove from local state
+        if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
+          console.log('Profiles table not accessible, removing from local state only');
+        } else {
+          toast.error('Failed to remove team member from database');
+          return;
+        }
+      }
+
+      // Remove from local state regardless
+      setTeamMembers(teamMembers.filter(member => member.id !== id));
+      toast.success("Team member removed");
+    } catch (error) {
+      console.error('Error deleting member:', error);
+      // Fallback: just remove from local state
+      setTeamMembers(teamMembers.filter(member => member.id !== id));
+      toast.success("Team member removed (local only)");
+    }
   };
   
   const handleAddNotification = (e: React.FormEvent) => {
@@ -325,15 +489,18 @@ export default function SettingsPage() {
                         <SelectContent>
                           <SelectItem value="Admin">Admin</SelectItem>
                           <SelectItem value="Member">Member</SelectItem>
-                          <SelectItem value="Viewer">Viewer</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     
-                    <DialogFooter>
+                    <DialogFooter className="gap-2">
+                      <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
+                        <Copy size={16} />
+                        Copy Link
+                      </Button>
                       <Button type="submit" className="gap-2">
                         <Mail size={16} />
-                        Send Invitation
+                        Send Email
                       </Button>
                     </DialogFooter>
                   </form>
@@ -353,7 +520,23 @@ export default function SettingsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {teamMembers.map((member) => (
+                    {loadingMembers ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-4">
+                          <div className="flex justify-center items-center gap-2">
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                            Loading team members...
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : teamMembers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
+                          No team members found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      teamMembers.map((member) => (
                       <TableRow key={member.id}>
                         <TableCell className="font-medium">{member.name}</TableCell>
                         <TableCell>{member.email}</TableCell>
@@ -390,7 +573,8 @@ export default function SettingsPage() {
                           </AlertDialog>
                         </TableCell>
                       </TableRow>
-                    ))}
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>
