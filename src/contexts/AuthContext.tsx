@@ -9,6 +9,7 @@ interface User {
   name: string;
   email: string;
   role: string;
+  avatar_url?: string;
 }
 
 interface AuthContextType {
@@ -16,6 +17,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => void;
+  updateUser: (updates: Partial<User>) => void;
   isAuthenticated: boolean;
   loading: boolean;
 }
@@ -185,6 +187,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email: supabaseUser.email || '',
         name: profile?.name || supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
         role: userRole,
+        avatar_url: profile?.avatar_url || supabaseUser.user_metadata?.avatar_url,
       };
 
       console.log('Setting user:', user);
@@ -241,6 +244,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const updateUser = (updates: Partial<User>) => {
+    if (user) {
+      setUser({ ...user, ...updates });
+    }
+  };
+
   const logout = async () => {
     try {
       console.log('Initiating logout...');
@@ -271,7 +280,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, isAuthenticated, loading }}>
+    <AuthContext.Provider value={{ user, login, signup, logout, updateUser, isAuthenticated, loading }}>
       {children}
     </AuthContext.Provider>
   );

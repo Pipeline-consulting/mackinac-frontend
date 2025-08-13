@@ -44,7 +44,11 @@ export function Sidebar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
-              <img src="/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png" alt="User Avatar" className="h-5 w-5 rounded-full object-cover" />
+              <img 
+                src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
+                alt="User Avatar" 
+                className="h-5 w-5 rounded-full object-cover" 
+              />
               <div className="flex flex-col items-start">
                 <span className="text-sm font-medium">{user?.name || 'User'}</span>
                 <span className="text-xs text-muted-foreground">{user?.email}</span>

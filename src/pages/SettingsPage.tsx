@@ -18,10 +18,12 @@ import { Label } from "../components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../components/ui/collapsible";
 
 export default function SettingsPage() {
-  const { user } = useAuth();
-  const [currentPassword, setCurrentPassword] = useState("");
+  const { user, updateUser } = useAuth();
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
   
   // New state for the member invite form
   const [newMemberName, setNewMemberName] = useState("");
@@ -119,19 +121,148 @@ export default function SettingsPage() {
   const [newNotificationTemplate, setNewNotificationTemplate] = useState("");
   const [newNotificationRecipients, setNewNotificationRecipients] = useState("all-team-members");
   
-  const handlePasswordChange = (e: React.FormEvent) => {
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error("Please upload an image file");
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be less than 5MB");
+      return;
+    }
+
+    try {
+      setUploadingAvatar(true);
+
+      // Create unique file name with user folder structure for RLS policies
+      const fileExt = file.name.split('.').pop();
+      const fileName = `avatar-${Date.now()}.${fileExt}`;
+      const filePath = `${user?.id}/${fileName}`;
+
+      // Upload to Supabase Storage
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true
+        });
+
+      if (uploadError) {
+        console.error('Upload error:', uploadError);
+        toast.error("Failed to upload avatar");
+        return;
+      }
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      // Update user profile with avatar URL
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          id: user?.id,
+          avatar_url: publicUrl,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'id'
+        });
+
+      if (profileError) {
+        console.error('Profile update error:', profileError);
+        // If profiles table doesn't exist, just update local state
+        if (profileError.code === 'PGRST116' || profileError.message.includes('relation')) {
+          console.log('Profiles table not accessible, updating local state only');
+        } else {
+          toast.error("Failed to update profile");
+          return;
+        }
+      }
+
+      // Update local state and AuthContext
+      setAvatarUrl(publicUrl);
+      updateUser({ avatar_url: publicUrl });
+      toast.success("Avatar uploaded successfully");
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      toast.error("Failed to upload avatar");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    console.log('Password change form submitted'); // Debug log
+    
+    if (!newPassword || !confirmNewPassword) {
+      toast.error("Please fill in both password fields");
+      return;
+    }
     
     if (newPassword !== confirmNewPassword) {
       toast.error("New passwords don't match");
       return;
     }
+
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters long");
+      return;
+    }
     
-    // In a real app, send to API
-    toast.success("Password changed successfully");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmNewPassword("");
+    setUpdatingPassword(true);
+    
+    try {
+      console.log('Attempting to update password...'); // Debug log
+      
+      // Set up listener for auth state change to detect successful password update
+      let updateCompleted = false;
+      const unsubscribe = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'USER_UPDATED') {
+          console.log('Password update detected via auth state change'); // Debug log
+          updateCompleted = true;
+        }
+      });
+      
+      // Make the update request (don't await it since it might not resolve)
+      console.log('Making updateUser request...'); // Debug log
+      supabase.auth.updateUser({
+        password: newPassword
+      }).catch((error) => {
+        console.error('UpdateUser promise rejected:', error);
+      });
+      
+      // Wait for either the auth state change or timeout
+      const startTime = Date.now();
+      while (!updateCompleted && (Date.now() - startTime) < 8000) {
+        await new Promise(resolve => setTimeout(resolve, 100)); // Wait 100ms
+      }
+      
+      // Clean up listener
+      unsubscribe.data?.subscription?.unsubscribe();
+      
+      if (updateCompleted) {
+        console.log('Password updated successfully'); // Debug log
+        toast.success("Password changed successfully");
+        setNewPassword("");
+        setConfirmNewPassword("");
+      } else {
+        toast.error("Password update timed out. It may have succeeded - try logging out and back in.");
+      }
+    } catch (error) {
+      console.error('Error changing password:', error);
+      toast.error(`Failed to change password: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setUpdatingPassword(false);
+    }
   };
 
   const handleInviteMember = async (e: React.FormEvent) => {
@@ -369,10 +500,31 @@ export default function SettingsPage() {
                 {/* Avatar on the left */}
                 <div className="flex-shrink-0">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src="/lovable-uploads/9cb73aa3-380b-4f4a-bc04-3547b87729f2.png" />
-                    <AvatarFallback>JD</AvatarFallback>
+                    <AvatarImage src={avatarUrl || user?.avatar_url || "/lovable-uploads/9cb73aa3-380b-4f4a-bc04-3547b87729f2.png"} />
+                    <AvatarFallback>{user?.name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'}</AvatarFallback>
                   </Avatar>
-                  <Button variant="outline" className="mt-4 w-full">Change Photo</Button>
+                  <div className="mt-4">
+                    <input
+                      type="file"
+                      id="avatar-upload"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={handleAvatarUpload}
+                      disabled={uploadingAvatar}
+                    />
+                    <label htmlFor="avatar-upload">
+                      <Button 
+                        variant="outline" 
+                        className="w-full cursor-pointer" 
+                        asChild
+                        disabled={uploadingAvatar}
+                      >
+                        <span>
+                          {uploadingAvatar ? "Uploading..." : "Change Photo"}
+                        </span>
+                      </Button>
+                    </label>
+                  </div>
                 </div>
                 
                 {/* Profile fields on the right */}
@@ -403,15 +555,9 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handlePasswordChange} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Current Password</label>
-                  <Input 
-                    type="password" 
-                    value={currentPassword}
-                    onChange={e => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Enter a new password for your account. Make sure it's at least 6 characters long.
+                </p>
                 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">New Password</label>
@@ -419,7 +565,9 @@ export default function SettingsPage() {
                     type="password"
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
                     required
+                    minLength={6}
                   />
                 </div>
                 
@@ -429,11 +577,18 @@ export default function SettingsPage() {
                     type="password"
                     value={confirmNewPassword}
                     onChange={e => setConfirmNewPassword(e.target.value)}
+                    placeholder="Confirm new password"
                     required
+                    minLength={6}
                   />
                 </div>
                 
-                <Button type="submit">Save Changes</Button>
+                <Button 
+                  type="submit" 
+                  disabled={!newPassword || !confirmNewPassword || updatingPassword}
+                >
+                  {updatingPassword ? "Updating..." : "Update Password"}
+                </Button>
               </form>
             </CardContent>
           </Card>
