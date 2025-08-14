@@ -673,6 +673,7 @@ export default function RegulationDetailsPage() {
               <h2 className="font-medium">Chat</h2>
               <div className="flex items-center gap-2">
                 <Button 
+                  variant="ghost"
                   size="sm" 
                   onClick={resetConversation}
                   className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
@@ -683,6 +684,7 @@ export default function RegulationDetailsPage() {
                 <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
                   <SheetTrigger asChild>
                     <Button 
+                      variant="ghost"
                       size="sm"
                       className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
                     >
