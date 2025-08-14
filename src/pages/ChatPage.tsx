@@ -49,6 +49,10 @@ export default function ChatPage() {
     messages: Message[];
   }>>([]);
 
+  // Typing animation state
+  const [isTyping, setIsTyping] = useState(false);
+  const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
+
   // Load conversation history from localStorage
   useEffect(() => {
     const savedHistory = localStorage.getItem('chatPageHistory');
@@ -303,12 +307,39 @@ export default function ChatPage() {
         <Button size="sm" onClick={() => {
           // Generate new conversation ID and reset chat
           setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+          
+          // Create message with typing animation
+          const messageId = "ai-greeting";
+          const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
+          
+          // Start with empty message
           setMessages([{
-            id: "1", 
-            content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
+            id: messageId,
+            content: "",
             sender: "ai",
             timestamp: new Date()
           }]);
+          
+          setIsTyping(true);
+          setTypingMessageId(messageId);
+          
+          // Type out the message character by character
+          let currentIndex = 0;
+          const typeInterval = setInterval(() => {
+            if (currentIndex < fullMessage.length) {
+              setMessages([{
+                id: messageId,
+                content: fullMessage.substring(0, currentIndex + 1),
+                sender: "ai",
+                timestamp: new Date()
+              }]);
+              currentIndex++;
+            } else {
+              clearInterval(typeInterval);
+              setIsTyping(false);
+              setTypingMessageId(null);
+            }
+          }, 30); // 30ms between each character
         }}>
           <Plus className="h-4 w-4 mr-2" />
           New Chat
