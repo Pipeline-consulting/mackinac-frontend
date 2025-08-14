@@ -944,7 +944,7 @@ export default function AgentDetailsPage() {
         
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
           {/* Document selection dropdown */}
-          <div className="border-b p-4 flex-shrink-0">
+          <div className="p-4 flex-shrink-0">
             <Popover open={openDocumentSelect} onOpenChange={setOpenDocumentSelect}>
               <PopoverTrigger asChild>
                 <Button 
