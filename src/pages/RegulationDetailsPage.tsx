@@ -660,11 +660,11 @@ export default function RegulationDetailsPage() {
               </span>
             )}
             <Button 
-              variant="ghost" 
+              variant={saved ? "default" : "outline"}
               onClick={handleSave} 
               className={saved 
-                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 hover:text-mine-shaft-700" 
-                : "text-mine-shaft-600 border border-mine-shaft-300 hover:bg-mine-shaft-100"
+                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 hover:text-mine-shaft-700 border-shakespeare-500" 
+                : "text-mine-shaft-600 border-mine-shaft-300 bg-background hover:bg-mine-shaft-100 hover:text-mine-shaft-700"
               }
             >
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
