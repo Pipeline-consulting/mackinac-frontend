@@ -851,9 +851,9 @@ export default function RegulationDetailsPage() {
                           </div>
                         </div>
                       ) : summary ? (
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="bg-blue-50 rounded-lg">
                           <div className="flex justify-between items-start mb-3">
-                            <h4 className="font-medium text-blue-900">AI Summary</h4>
+                            <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -864,7 +864,7 @@ export default function RegulationDetailsPage() {
                               <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
                             </Button>
                           </div>
-                          <div className="text-sm text-blue-900 space-y-3">
+                          <div className="text-sm text-mine-shaft-800 space-y-3">
                             {summary.summary ? (
                               <p>{summary.summary}</p>
                             ) : summary.content ? (
