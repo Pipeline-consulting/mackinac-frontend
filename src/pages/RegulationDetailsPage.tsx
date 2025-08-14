@@ -671,7 +671,6 @@ export default function RegulationDetailsPage() {
                               <h4 className="font-medium text-sm line-clamp-2">{conversation.title}</h4>
                               <span className="text-xs text-muted-foreground">{conversation.date}</span>
                             </div>
-                            <p className="text-xs text-muted-foreground mb-2">{conversation.regulationTitle}</p>
                             <div className="text-xs text-muted-foreground">
                               {conversation.messages.length} messages
                             </div>
