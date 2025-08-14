@@ -676,7 +676,7 @@ export default function AgentDetailsPage() {
       <div className="flex justify-between items-center mb-6 flex-shrink-0">
         <div className="flex-1">
           <h1 className="text-2xl font-bold mb-2">AI Agent <span className="text-primary">{agentName}</span></h1>
-          <p className="text-sm text-muted-foreground">{description || "No description"}</p>
+          
         </div>
         
         {/* Save button */}
