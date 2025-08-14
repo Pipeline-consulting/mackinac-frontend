@@ -97,18 +97,19 @@ export function SaveToFolderDialog({
                 autoFocus
               />
               <div className="flex gap-2">
-                <Button size="sm" onClick={handleCreateFolder}>
-                  Create
-                </Button>
                 <Button 
                   size="sm" 
                   variant="outline" 
+                  className="flex-1"
                   onClick={() => {
                     setIsCreatingFolder(false);
                     setNewFolderName("");
                   }}
                 >
                   Cancel
+                </Button>
+                <Button size="sm" className="flex-1" onClick={handleCreateFolder}>
+                  Create
                 </Button>
               </div>
             </div>
