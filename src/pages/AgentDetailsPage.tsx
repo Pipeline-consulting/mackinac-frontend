@@ -4,6 +4,7 @@ import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
+import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
 import { useAuth } from "../contexts/AuthContext";
 import { SystemAgent, CommentaryAgent, CommentaryAgentsResponse } from "../types";
@@ -312,9 +313,65 @@ export default function AgentDetailsPage() {
 
   if (loading) {
     return (
-      <div className="p-6 flex justify-center items-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        <span className="ml-3 text-muted-foreground">Loading agent...</span>
+      <div className="p-6 space-y-6">
+        {/* Header Skeleton */}
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-96" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+
+        {/* Two-column Grid Skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left Column - Instructions/Commentary Skeleton */}
+          <div className="space-y-4">
+            {/* Tab Navigation Skeleton */}
+            <div className="flex space-x-2">
+              <Skeleton className="h-10 w-24" />
+              <Skeleton className="h-10 w-24" />
+            </div>
+            
+            {/* Content Area Skeleton */}
+            <div className="space-y-4">
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          </div>
+
+          {/* Right Column - Chat Skeleton */}
+          <div className="space-y-4">
+            {/* Document Selector Skeleton */}
+            <Skeleton className="h-10 w-full" />
+            
+            {/* Chat Messages Area Skeleton */}
+            <div className="space-y-4 min-h-[400px]">
+              {/* Agent Message */}
+              <div className="flex gap-3">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <Skeleton className="h-16 w-3/4" />
+              </div>
+              
+              {/* User Message */}
+              <div className="flex gap-3 justify-end">
+                <Skeleton className="h-12 w-2/3" />
+                <Skeleton className="h-10 w-10 rounded-full" />
+              </div>
+              
+              {/* Another Agent Message */}
+              <div className="flex gap-3">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <Skeleton className="h-20 w-4/5" />
+              </div>
+            </div>
+            
+            {/* Message Input Skeleton */}
+            <div className="flex gap-2">
+              <Skeleton className="h-10 flex-1" />
+              <Skeleton className="h-10 w-10" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
