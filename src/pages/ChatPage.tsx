@@ -69,7 +69,7 @@ export default function ChatPage() {
   }, [messages]);
 
   const handleSendMessage = async () => {
-    if (!input.trim() || !selectedSourceId || !user) return;
+    if (!input.trim() || !selectedSourceId || !user || isLoading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -81,6 +81,16 @@ export default function ChatPage() {
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setIsLoading(true);
+
+    // Add thinking indicator after a brief moment
+    setTimeout(() => {
+      setMessages(prev => [...prev, {
+        id: `thinking-${Date.now()}`,
+        content: "Thinking...",
+        sender: "ai",
+        timestamp: new Date(),
+      }]);
+    }, 100);
 
     try {
       const response = await api.sendChatMessage({
@@ -97,7 +107,10 @@ export default function ChatPage() {
         timestamp: new Date()
       };
 
-      setMessages(prev => [...prev, aiMessage]);
+      setMessages(prev => {
+        const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
+        return [...withoutThinking, aiMessage];
+      });
     } catch (error) {
       console.error('Failed to send message:', error);
       
@@ -108,7 +121,10 @@ export default function ChatPage() {
         timestamp: new Date()
       };
 
-      setMessages(prev => [...prev, errorMessage]);
+      setMessages(prev => {
+        const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
+        return [...withoutThinking, errorMessage];
+      });
     } finally {
       setIsLoading(false);
     }
@@ -165,8 +181,18 @@ export default function ChatPage() {
             }`}>
               {message.sender === "ai" ? (
                 <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                  <ReactMarkdown 
-                    remarkPlugins={[remarkGfm]}
+                  {message.content.toLowerCase().includes("thinking") ? (
+                    <div className="flex items-center space-x-2">
+                      <span className="text-sm">Thinking</span>
+                      <div className="flex space-x-1">
+                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
+                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
+                      </div>
+                    </div>
+                  ) : (
+                    <ReactMarkdown 
+                      remarkPlugins={[remarkGfm]}
                     components={{
                       // Customize code blocks
                       code: ({ node, className, children, ...props }: any) => {
@@ -233,9 +259,10 @@ export default function ChatPage() {
                         </h3>
                       ),
                     }}
-                  >
-                    {message.content}
-                  </ReactMarkdown>
+                    >
+                      {message.content}
+                    </ReactMarkdown>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm">{message.content}</p>
