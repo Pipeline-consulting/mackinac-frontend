@@ -85,7 +85,7 @@
 }
 
 .status-badge-active {
-  @apply bg-calypso-100 text-calypso-800 border-calypso-200;
+  @apply bg-green-100 text-green-800 border-green-200;
 }
 
 .status-badge-pending {
