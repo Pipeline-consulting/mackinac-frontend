@@ -548,7 +548,7 @@ export default function RegulationDetailsPage() {
                   <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
                   <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
                   <div className="text-sm text-muted-foreground mt-1">
-                    {currentRegulation.department} - {currentRegulation.division}
+                    {currentRegulation.division}
                   </div>
                 </>
               ) : (
