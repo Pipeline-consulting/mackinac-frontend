@@ -1038,7 +1038,7 @@ export default function AgentDetailsPage() {
             <div className="flex gap-2">
               <Textarea 
                 placeholder="Type your message..." 
-                className="min-h-[50px] max-h-[120px] resize-none"
+                className="h-10 resize-none"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
@@ -1050,7 +1050,7 @@ export default function AgentDetailsPage() {
               />
               <Button 
                 onClick={sendMessage} 
-                className="shrink-0 self-end"
+                className="shrink-0 h-10"
                 disabled={isLoadingMessage || !message.trim() || !selectedDocument}
               >
                 {isLoadingMessage ? (
