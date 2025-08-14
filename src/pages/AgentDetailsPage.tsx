@@ -1038,7 +1038,7 @@ export default function AgentDetailsPage() {
             <div className="flex gap-2">
               <Textarea 
                 placeholder="Type your message..." 
-                className="h-10 resize-none"
+                className="h-5 resize-none"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
