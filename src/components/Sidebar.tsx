@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Search, BarChart2, MessageSquare, Database, History, User, LogOut } from "lucide-react";
+import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut } from "lucide-react";
 import { CommandBar } from "./CommandBar";
 import {
   DropdownMenu,
@@ -33,11 +33,9 @@ export function Sidebar() {
         <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
-          <NavItem to="/agents" icon={<MessageSquare className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+          <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
         )}
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
-
-        <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
       </nav>
 
       <div className="p-3 border-t border-mine-shaft-800 py-[15px]">
