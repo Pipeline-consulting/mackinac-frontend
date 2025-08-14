@@ -73,11 +73,11 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="w-full flex items-start gap-3 p-2 rounded-md hover:bg-mine-shaft-700 transition-colors">
+        <button className="w-full flex items-center gap-3 p-2 rounded-md hover:bg-mine-shaft-700 transition-colors">
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
-            className="h-5 w-5 rounded-full object-cover flex-shrink-0" 
+            className="h-6 w-6 rounded-full object-cover flex-shrink-0" 
           />
           <div className="flex flex-col items-start min-w-0">
             <span className="text-sm font-medium text-sidebar-foreground truncate w-full">{user?.name || 'User'}</span>
