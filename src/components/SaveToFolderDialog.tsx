@@ -56,7 +56,7 @@ export function SaveToFolderDialog({
                 className={`h-auto p-4 flex flex-col items-center gap-2 ${
                   currentFolderId === folder.id 
                     ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" 
-                    : "hover:bg-shakespeare-100 hover:text-shakespeare-600"
+                    : "hover:bg-shakespeare-100 hover:text-shakespeare-600 hover:border-shakespeare-300"
                 }`}
                 onClick={() => handleSelectFolder(folder.id)}
               >
@@ -73,7 +73,7 @@ export function SaveToFolderDialog({
           {!isCreatingFolder ? (
             <Button
               variant="outline"
-              className="w-full h-auto p-4 flex flex-col items-center gap-2 border-dashed hover:bg-shakespeare-100 hover:text-shakespeare-600"
+              className="w-full h-auto p-4 flex flex-col items-center gap-2 border-dashed hover:bg-shakespeare-100 hover:text-shakespeare-600 hover:border-shakespeare-300"
               onClick={() => setIsCreatingFolder(true)}
             >
               <Plus className="h-5 w-5" />
