@@ -623,8 +623,9 @@ export default function RegulationDetailsPage() {
         <div className="flex justify-between items-center mt-2">
           <div className="flex items-center gap-4">
             <Button 
-              variant="link" 
-              className="p-0 h-auto text-sm" 
+              variant="ghost" 
+              size="sm"
+              className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600" 
               onClick={() => window.history.back()}
             >
               <ArrowLeft className="h-4 w-4 mr-1" />
