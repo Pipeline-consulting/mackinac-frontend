@@ -22,6 +22,12 @@ import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
 import ReactMarkdown from "react-markdown";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -869,15 +875,24 @@ export default function RegulationDetailsPage() {
                         <div className="rounded-lg">
                           <div className="flex justify-between items-start mb-3">
                             <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={regenerateSummary}
-                              disabled={loadingSummary}
-                              className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
-                            >
-                              <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
-                            </Button>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={regenerateSummary}
+                                    disabled={loadingSummary}
+                                    className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800"
+                                  >
+                                    <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Regenerate Summary</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </div>
                           <div className="text-sm text-mine-shaft-800 space-y-3">
                             {summary.summary ? (
