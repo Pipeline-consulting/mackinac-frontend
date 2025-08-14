@@ -22,6 +22,7 @@ import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -641,9 +642,9 @@ export default function RegulationDetailsPage() {
             
             <div>
               {loadingRegulation ? (
-                <div className="flex items-center space-x-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                  <span className="text-sm text-muted-foreground">Loading regulation...</span>
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-4 w-80" />
                 </div>
               ) : currentRegulation ? (
                 <>
@@ -685,13 +686,18 @@ export default function RegulationDetailsPage() {
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="h-12 px-4 flex items-center border-b">
              <div className="flex justify-between items-center w-full">
-              <h2 className="font-medium">Chat</h2>
+              {loadingRegulation ? (
+                <Skeleton className="h-5 w-12" />
+              ) : (
+                <h2 className="font-medium">Chat</h2>
+              )}
               <div className="flex items-center gap-2">
                 <Button 
                   variant="ghost"
                   size="sm" 
                   onClick={resetConversation}
                   className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600"
+                  disabled={loadingRegulation}
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Reset
@@ -702,6 +708,7 @@ export default function RegulationDetailsPage() {
                       variant="ghost"
                       size="sm"
                       className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600"
+                      disabled={loadingRegulation}
                     >
                       <History className="h-4 w-4 mr-2" />
                       History
@@ -763,29 +770,48 @@ export default function RegulationDetailsPage() {
           </div>
           
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[85%] rounded-lg p-3 break-words ${
-                  msg.sender === 'agent' 
-                    ? 'bg-secondary text-secondary-foreground' 
-                    : 'bg-primary text-primary-foreground'
-                }`}>
-                  {msg.content === "typing..." ? (
-                    <div className="flex items-center space-x-1">
-                      <span className="text-sm italic">Typing</span>
-                      <div className="flex space-x-1">
-                        <div className="w-1 h-1 bg-current rounded-full animate-pulse"></div>
-                        <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
-                        <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="whitespace-pre-wrap">{msg.content}</div>
-                  )}
+            {loadingRegulation ? (
+              <div className="space-y-4">
+                <div className="flex justify-start">
+                  <div className="max-w-[85%] space-y-2">
+                    <Skeleton className="h-4 w-64" />
+                    <Skeleton className="h-4 w-48" />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Skeleton className="h-8 w-32" />
+                </div>
+                <div className="flex justify-start">
+                  <Skeleton className="h-16 w-80" />
                 </div>
               </div>
-            ))}
-            <div ref={messagesEndRef} />
+            ) : (
+              <>
+                {messages.map((msg) => (
+                  <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[85%] rounded-lg p-3 break-words ${
+                      msg.sender === 'agent' 
+                        ? 'bg-secondary text-secondary-foreground' 
+                        : 'bg-primary text-primary-foreground'
+                    }`}>
+                      {msg.content === "typing..." ? (
+                        <div className="flex items-center space-x-1">
+                          <span className="text-sm italic">Typing</span>
+                          <div className="flex space-x-1">
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse"></div>
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </>
+            )}
           </div>
           
           <div className="p-4">
@@ -845,7 +871,33 @@ export default function RegulationDetailsPage() {
             
             <div className="flex-1 overflow-auto">
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
-                {currentRegulation && (
+                {loadingRegulation ? (
+                  <div className="space-y-4">
+                    {/* Regulation Info Skeleton */}
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-4">
+                        <Skeleton className="h-4 w-20" />
+                        <Skeleton className="h-4 w-24" />
+                      </div>
+                      <Skeleton className="h-5 w-16" />
+                    </div>
+                    
+                    {/* AI Summary Skeleton */}
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <Skeleton className="h-5 w-24" />
+                        <Skeleton className="h-6 w-6 rounded" />
+                      </div>
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-4 w-5/6" />
+                        <Skeleton className="h-4 w-4/5" />
+                      </div>
+                    </div>
+                  </div>
+                ) : currentRegulation ? (
                   <>
                     {/* Regulation Info Section */}
                     <div className="flex justify-between items-center text-xs">
@@ -865,11 +917,17 @@ export default function RegulationDetailsPage() {
                     
                     {/* AI Summary Section */}
                     <div className="w-full space-y-4">
-                      {loadingSummary ? (
-                        <div className="flex items-center justify-center py-8">
-                          <div className="flex items-center space-x-2">
-                            <RefreshCw className="h-5 w-5 animate-spin text-primary" />
-                            <span className="text-sm text-muted-foreground">Generating AI summary...</span>
+                       {loadingSummary ? (
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                            <Skeleton className="h-5 w-24" />
+                            <Skeleton className="h-6 w-6 rounded" />
+                          </div>
+                          <div className="space-y-2">
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-4 w-5/6" />
                           </div>
                         </div>
                       ) : summary ? (
@@ -960,8 +1018,8 @@ export default function RegulationDetailsPage() {
                         View Full Rulemaking Request (RFR)
                       </Button> */}
                     </div>
-                  </>
-                )}
+                   </>
+                ) : null}
               </TabsContent>
               
               <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
@@ -1018,12 +1076,36 @@ export default function RegulationDetailsPage() {
                     </div>
                   </div>
                 ) : loadingCommentary ? (
-                  <div className="p-6">
-                    <div className="flex flex-col items-center justify-center py-12">
-                      <RefreshCw className="h-8 w-8 animate-spin text-primary mb-4" />
-                      <p className="text-muted-foreground">Generating expert commentary...</p>
-                      <p className="text-sm text-muted-foreground mt-2">This may take a moment as we analyze from multiple perspectives.</p>
+                  <div className="p-6 space-y-6">
+                    <div className="space-y-3">
+                      <Skeleton className="h-6 w-48" />
+                      <Skeleton className="h-4 w-72" />
                     </div>
+                    
+                    {/* Commentary blocks skeleton */}
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="border-t pt-6 space-y-3">
+                        <div className="flex justify-between items-start">
+                          <div className="space-y-2">
+                            <Skeleton className="h-5 w-32" />
+                            <div className="flex items-center space-x-3">
+                              <Skeleton className="h-4 w-24" />
+                              <Skeleton className="h-4 w-20" />
+                            </div>
+                          </div>
+                          <div className="flex space-x-2">
+                            <Skeleton className="h-8 w-8" />
+                            <Skeleton className="h-8 w-8" />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-5/6" />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="divide-y">
