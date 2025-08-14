@@ -663,7 +663,7 @@ export default function RegulationDetailsPage() {
               variant="ghost" 
               onClick={handleSave} 
               className={saved 
-                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600" 
+                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 hover:text-mine-shaft-800" 
                 : "text-mine-shaft-600 border border-mine-shaft-300 hover:bg-mine-shaft-100"
               }
             >
