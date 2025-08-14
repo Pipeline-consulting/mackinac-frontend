@@ -704,15 +704,23 @@ export default function RegulationDetailsPage() {
                     ) : (
                       <div className="space-y-4">
                         {conversationHistory.map((conversation) => (
-                          <div key={conversation.id} className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer">
-                            <div className="flex justify-between items-start mb-2">
-                              <h4 className="font-medium text-sm line-clamp-2">{conversation.title}</h4>
-                              <span className="text-xs text-muted-foreground">{conversation.date}</span>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {conversation.messages.length} messages
-                            </div>
-                          </div>
+                           <div 
+                             key={conversation.id} 
+                             className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer"
+                             onClick={() => {
+                               setMessages(conversation.messages);
+                               setConversationId(conversation.id);
+                               setHistoryOpen(false);
+                             }}
+                           >
+                             <div className="flex justify-between items-start mb-2">
+                               <h4 className="font-medium text-sm line-clamp-2">{conversation.title}</h4>
+                               <span className="text-xs text-muted-foreground">{conversation.date}</span>
+                             </div>
+                             <div className="text-xs text-muted-foreground">
+                               {conversation.messages.length} messages
+                             </div>
+                           </div>
                         ))}
                       </div>
                     )}
