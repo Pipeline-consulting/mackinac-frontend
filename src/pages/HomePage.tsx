@@ -271,9 +271,8 @@ export default function HomePage() {
                     <div className="border border-mine-shaft-100 rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
                       <div className="flex justify-between items-start">
                         <div className="w-full">
-                          {/* Title: Rule Set Number + Rule Set Title */}
-                          <div className="flex items-baseline gap-2 mb-1">
-                            <span className="text-sm font-medium text-muted-foreground">{regulation.regulationId}</span>
+                          {/* Title: Rule Set Title */}
+                          <div className="mb-1">
                             <h3 className="text-lg font-medium">{regulation.title}</h3>
                           </div>
                           
