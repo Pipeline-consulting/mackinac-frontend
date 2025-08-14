@@ -10,7 +10,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const badgeClass = (() => {
     switch (status) {
       case "Active":
-        return "bg-calypso-100 text-calypso-800 border-calypso-200 status-badge-active";
+        return "bg-green-100 text-shakespeare-800 border-shakespeare-200 status-badge-active";
       case "Pending":
         return "bg-yellow-100 text-yellow-800 border-yellow-200 status-badge-pending";
       case "Under Review":
