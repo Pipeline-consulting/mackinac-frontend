@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -34,6 +34,7 @@ export default function ChatPage() {
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Load sources on component mount
   useEffect(() => {
@@ -61,6 +62,11 @@ export default function ChatPage() {
       setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
     }
   }, [selectedSourceId]);
+
+  // Auto-scroll to bottom when new messages are added
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || !selectedSourceId || !user) return;
@@ -249,6 +255,7 @@ export default function ChatPage() {
             )}
           </div>
         ))}
+        <div ref={messagesEndRef} />
       </div>
 
       <div className="border-t p-4">
