@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   Tooltip,
   TooltipContent,
@@ -896,9 +897,17 @@ export default function RegulationDetailsPage() {
                           </div>
                           <div className="text-sm text-mine-shaft-800 space-y-3">
                             {summary.summary ? (
-                              <p>{summary.summary}</p>
+                              <div className="prose prose-sm max-w-none text-sm">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {summary.summary}
+                                </ReactMarkdown>
+                              </div>
                             ) : summary.content ? (
-                              <p>{summary.content}</p>
+                              <div className="prose prose-sm max-w-none text-sm">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {summary.content}
+                                </ReactMarkdown>
+                              </div>
                             ) : (
                               <p>Summary content not available</p>
                             )}
