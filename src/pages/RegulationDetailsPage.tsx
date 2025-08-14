@@ -938,7 +938,7 @@ export default function RegulationDetailsPage() {
                           </div>
                         </div>
                       ) : summary ? (
-                        <div className="rounded-lg">
+                        <div className="rounded-lg pb-5">
                           <div className="flex justify-between items-start mb-3">
                             <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
                             <TooltipProvider>
