@@ -199,7 +199,7 @@ export default function RegulationDetailsPage() {
     setTimeout(() => {
       setMessages([{
         id: `agent-greeting-${Date.now()}`,
-        content: "Hello! I'm your AI assistant for this regulation. I can help you understand the content, answer questions, and provide context. What would you like to know?",
+        content: "Hello, I'm your AI assistant. How can I help?",
         sender: "agent"
       }]);
     }, 100);
@@ -536,7 +536,7 @@ export default function RegulationDetailsPage() {
     if (currentRegulation && messages.length === 0) {
       setMessages([{
         id: `agent-greeting-${Date.now()}`,
-        content: `Hello! I can help you understand ${currentRegulation.regulationId} about ${currentRegulation.title}. What would you like to know about this regulation?`,
+        content: "Hello, I'm your AI assistant. How can I help?",
         sender: "agent"
       }]);
     }
