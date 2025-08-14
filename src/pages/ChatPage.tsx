@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Send, Bot, User, Loader2, History, Clock, X } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
@@ -242,13 +242,14 @@ export default function ChatPage() {
           </Select>
         </div>
 
-        <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-          <SheetTrigger asChild>
-            <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
-              <History className="h-4 w-4 mr-2" />
-              History
-            </Button>
-          </SheetTrigger>
+        <div className="flex items-center gap-2">
+          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
+                <History className="h-4 w-4 mr-2" />
+                History
+              </Button>
+            </SheetTrigger>
           <SheetContent side="right" className="w-[400px] sm:w-[500px]">
             <SheetHeader>
               <SheetTitle>Conversation History</SheetTitle>
@@ -298,6 +299,20 @@ export default function ChatPage() {
             </div>
           </SheetContent>
         </Sheet>
+        
+        <Button size="sm" onClick={() => {
+          // Generate new conversation ID and reset chat
+          setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+          setMessages([{
+            id: "1", 
+            content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
+            sender: "ai",
+            timestamp: new Date()
+          }]);
+        }}>
+          <Plus className="h-4 w-4 mr-2" />
+          New Chat
+        </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
