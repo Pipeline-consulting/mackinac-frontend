@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
@@ -64,6 +64,12 @@ export default function AgentDetailsPage() {
     description: "",
     instructions: ""
   });
+  
+  // State for save button handling
+  const [isSaving, setIsSaving] = useState(false);
+  const [recentlySaved, setRecentlySaved] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [hasChanges, setHasChanges] = useState(false);
   
 
   // Generate conversation ID on component mount
@@ -310,6 +316,29 @@ export default function AgentDetailsPage() {
     }
   }, [agent?.source_id, fetchCommentaryAgents]);
 
+  // Check for changes to enable/disable save button
+  useEffect(() => {
+    const currentValues = {
+      name: agentName,
+      description: description,
+      instructions: instructions
+    };
+    
+    const hasChanged = JSON.stringify(currentValues) !== JSON.stringify(originalValues);
+    setHasChanges(hasChanged);
+  }, [agentName, description, instructions, originalValues]);
+
+  // Auto-clear recently saved state
+  useEffect(() => {
+    if (recentlySaved) {
+      const timer = setTimeout(() => {
+        setRecentlySaved(false);
+      }, 2000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [recentlySaved]);
+
 
   if (loading) {
     return (
@@ -465,7 +494,10 @@ export default function AgentDetailsPage() {
   };
 
   const handleSaveChanges = async () => {
-    if (!agent) return;
+    if (!agent || !hasChanges) return;
+    
+    setIsSaving(true);
+    setRecentlySaved(false);
     
     try {
       const response = await fetch(`https://mackinac-research-api-production.up.railway.app/agents/${agent.id}`, {
@@ -492,7 +524,9 @@ export default function AgentDetailsPage() {
         instructions: instructions
       });
 
-      // Update successful
+      // Set last saved timestamp
+      setLastSavedAt(new Date());
+      setRecentlySaved(true);
 
       toast({
         title: "Success",
@@ -508,15 +542,12 @@ export default function AgentDetailsPage() {
         description: "Failed to save agent changes.",
         variant: "destructive",
       });
+    } finally {
+      setIsSaving(false);
     }
   };
   
 
-  const hasChanges = () => {
-    return agentName !== originalValues.name || 
-           description !== originalValues.description || 
-           instructions !== originalValues.instructions;
-  };
 
   // Create commentary agent function
   const createCommentaryAgent = async () => {
@@ -679,16 +710,57 @@ export default function AgentDetailsPage() {
           
         </div>
         
-        {/* Save button */}
-        <Button 
-          className="bg-primary hover:bg-primary/90 text-white"
-          size="sm" 
-          onClick={handleSaveChanges}
-          disabled={!hasChanges()}
-        >
-          <Save className="h-4 w-4 mr-1" />
-          Save
-        </Button>
+        <div className="flex items-center gap-4">
+          {/* Last saved indicator */}
+          {lastSavedAt && (
+            <span className="text-sm text-muted-foreground">
+              Last saved: {lastSavedAt.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric',
+                ...(lastSavedAt.toDateString() !== new Date().toDateString() && { year: 'numeric' })
+              })} at {lastSavedAt.toLocaleTimeString('en-US', { 
+                hour: 'numeric', 
+                minute: '2-digit',
+                hour12: true 
+              })}
+            </span>
+          )}
+          
+          {/* Save button with enhanced states */}
+          <Button 
+            variant={hasChanges ? "default" : "secondary"}
+            size="sm" 
+            onClick={handleSaveChanges}
+            disabled={!hasChanges || isSaving}
+            className={cn(
+              "transition-all duration-200",
+              !hasChanges && "opacity-60",
+              recentlySaved && "bg-green-600 hover:bg-green-700"
+            )}
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                Saving...
+              </>
+            ) : recentlySaved ? (
+              <>
+                <Check className="h-4 w-4 mr-1" />
+                Saved!
+              </>
+            ) : hasChanges ? (
+              <>
+                <Save className="h-4 w-4 mr-1" />
+                Save Changes
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-1" />
+                No changes
+              </>
+            )}
+          </Button>
+        </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
