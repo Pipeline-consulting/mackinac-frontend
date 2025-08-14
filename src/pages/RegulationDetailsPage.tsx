@@ -644,17 +644,11 @@ export default function RegulationDetailsPage() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
-            {currentRegulation && (
-              <>
-                <Button variant="ghost" onClick={handleLike} className={liked ? "text-calypso-600" : ""}>
-                  <ThumbsUp className={`h-4 w-4 ${liked ? "fill-calypso-600" : ""}`} />
-                </Button>
-                <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
-                  <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
-                </Button>
-              </>
-            )}
+           <div className="flex items-center gap-2">
+             {currentRegulation && (
+               <>
+               </>
+             )}
             {saved && currentFolder && (
               <span className="text-xs text-muted-foreground">
                 Saved in {currentFolder.name}
