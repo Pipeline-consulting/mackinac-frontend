@@ -671,8 +671,8 @@ export default function RegulationDetailsPage() {
               variant={saved ? "default" : "outline"}
               onClick={handleSave} 
               className={saved 
-                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 hover:text-mine-shaft-700 border-shakespeare-500" 
-                : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 hover:text-mine-shaft-700 border-0"
+                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" 
+                : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 border-0"
               }
             >
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
