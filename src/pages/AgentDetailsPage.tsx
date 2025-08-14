@@ -788,7 +788,7 @@ export default function AgentDetailsPage() {
                 label: "Commentary",
                 content: (
                   <div className="flex-1 flex flex-col min-h-0 -m-6 -mt-2">
-                    <div className="flex justify-between items-center px-6 py-3 border-b">
+                    <div className="flex justify-between items-center px-6 py-3">
                       <h3 className="text-sm font-medium">Commentary Prompts</h3>
                       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
                         <DialogTrigger asChild>
