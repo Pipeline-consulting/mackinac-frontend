@@ -671,16 +671,16 @@ export default function RegulationDetailsPage() {
       <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="h-12 px-4 flex items-center border-b">
-            <div className="flex justify-between items-center">
+             <div className="flex justify-between items-center w-full">
               <h2 className="font-medium">Chat</h2>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={resetConversation}>
+                <Button variant="ghost" size="sm" onClick={resetConversation}>
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Reset
                 </Button>
                 <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
                   <SheetTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="ghost" size="sm">
                       <History className="h-4 w-4 mr-2" />
                       History
                     </Button>
