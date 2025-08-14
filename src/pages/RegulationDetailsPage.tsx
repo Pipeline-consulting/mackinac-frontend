@@ -984,7 +984,7 @@ export default function RegulationDetailsPage() {
               <TabsContent value="commentary" className="h-full m-0 overflow-auto">
                 {!commentaryGenerated && !loadingCommentary ? (
                   <div className="p-6">
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+                    <div className="bg-yellow-50 rounded-lg p-6 text-center">
                       <div className="mb-4">
                         <h3 className="font-medium text-yellow-900 mb-2">AI Expert Commentary</h3>
                         <p className="text-sm text-yellow-700">Generate expert analysis and perspectives on this regulation from multiple viewpoints.</p>
