@@ -883,7 +883,7 @@ export default function RegulationDetailsPage() {
                                     size="sm"
                                     onClick={regenerateSummary}
                                     disabled={loadingSummary}
-                                    className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800"
+                                    className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100"
                                   >
                                     <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
                                   </Button>
