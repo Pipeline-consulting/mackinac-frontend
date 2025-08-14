@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Link } from "react-router-dom";
-import { Search, Plus, Shield } from "lucide-react";
+import { Search, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
 import { useAuth } from "../contexts/AuthContext";
@@ -48,7 +48,6 @@ export default function AgentsPage() {
     }
   };
 
-
   const createAgent = async () => {
     if (!newAgentName.trim() || !newAgentInstructions.trim() || !newAgentSourceId.trim()) {
       toast.error('Please fill in all required fields');
@@ -86,6 +85,22 @@ export default function AgentsPage() {
       console.error('Error creating agent:', error);
       toast.error('Failed to create agent');
     }
+  };
+
+  const getAgentInitials = (agentName: string) => {
+    if (agentName.toLowerCase().includes('mackinac')) {
+      return 'M';
+    }
+    if (agentName.toLowerCase().includes('mcl') || agentName.toLowerCase().includes('michigan compiled laws')) {
+      return 'MCL';
+    }
+    // Default fallback - get first letter of each word
+    return agentName
+      .split(' ')
+      .map(word => word.charAt(0))
+      .join('')
+      .substring(0, 3)
+      .toUpperCase();
   };
 
   const filteredSystemAgents = systemAgents.filter(agent => 
@@ -175,7 +190,9 @@ export default function AgentsPage() {
         <div className="space-y-4">
           {filteredSystemAgents.length === 0 ? (
             <div className="text-center py-12">
-              <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg font-semibold mx-auto mb-4">
+                ?
+              </div>
               <h3 className="text-lg font-medium mb-2">No agents found</h3>
               <p className="text-muted-foreground">Try adjusting your search criteria</p>
             </div>
@@ -184,8 +201,8 @@ export default function AgentsPage() {
               <Link to={`/agents/${agent.id}`} key={agent.id}>
                 <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
                   <div className="flex items-start">
-                    <div className="p-2 rounded bg-blue-500/10 text-blue-500 mr-4">
-                      <Shield className="h-5 w-5" />
+                    <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0">
+                      {getAgentInitials(agent.name)}
                     </div>
                     
                     <div className="flex-1">
