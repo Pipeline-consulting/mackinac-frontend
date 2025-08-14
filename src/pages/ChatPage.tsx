@@ -234,7 +234,7 @@ export default function ChatPage() {
 
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="hover:bg-zinc-100 dark:hover:bg-zinc-800">
               <History className="h-4 w-4 mr-2" />
               History
             </Button>
