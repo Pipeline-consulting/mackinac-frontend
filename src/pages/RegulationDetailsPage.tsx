@@ -639,7 +639,7 @@ export default function RegulationDetailsPage() {
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="p-4 border-b">
             <div className="flex justify-between items-center">
-              <h2 className="font-medium">Chat with Rule Assistant</h2>
+              <h2 className="font-medium">Chat</h2>
               <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
                 <SheetTrigger asChild>
                   <Button variant="outline" size="sm">
