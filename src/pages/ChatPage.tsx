@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,16 +11,16 @@ import { api } from "../lib/api";
 import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
 interface Message {
   id: string;
   content: string;
   sender: "user" | "ai";
   timestamp: Date;
 }
-
 export default function ChatPage() {
-  const { user } = useAuth();
+  const {
+    user
+  } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -50,7 +49,7 @@ export default function ChatPage() {
   const startTypingGreeting = () => {
     const messageId = "ai-greeting";
     const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
-    
+
     // Start with empty message
     setMessages([{
       id: messageId,
@@ -58,10 +57,9 @@ export default function ChatPage() {
       sender: "ai",
       timestamp: new Date()
     }]);
-    
     setIsTyping(true);
     setTypingMessageId(messageId);
-    
+
     // Type out the message character by character
     let currentIndex = 0;
     const typeInterval = setInterval(() => {
@@ -120,7 +118,6 @@ export default function ChatPage() {
         setIsLoadingSources(false);
       }
     };
-
     loadSources();
   }, []);
 
@@ -144,7 +141,6 @@ export default function ChatPage() {
 
     const selectedSource = sources.find(s => s.id === selectedSourceId);
     if (!selectedSource) return;
-
     const conversation = {
       id: conversationId,
       title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
@@ -153,7 +149,6 @@ export default function ChatPage() {
       sourceId: selectedSourceId,
       messages: messages
     };
-
     const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
     setConversationHistory(updatedHistory);
     localStorage.setItem('chatPageHistory', JSON.stringify(updatedHistory));
@@ -176,19 +171,18 @@ export default function ChatPage() {
 
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth"
+    });
   }, [messages]);
-
   const handleSendMessage = async () => {
     if (!input.trim() || !selectedSourceId || !user || isLoading) return;
-
     const userMessage: Message = {
       id: Date.now().toString(),
       content: input,
       sender: "user",
       timestamp: new Date()
     };
-
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setIsLoading(true);
@@ -199,43 +193,38 @@ export default function ChatPage() {
         id: `thinking-${Date.now()}`,
         content: "Thinking...",
         sender: "ai",
-        timestamp: new Date(),
+        timestamp: new Date()
       }]);
     }, 100);
-
     try {
       const response = await api.sendChatMessage({
         user_id: user.id,
         query: input,
         conversation_id: conversationId,
-        source_id: selectedSourceId,
+        source_id: selectedSourceId
       });
-
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
         content: response.response,
         sender: "ai",
         timestamp: new Date()
       };
-
       setMessages(prev => {
         const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
         const finalMessages = [...withoutThinking, aiMessage];
-        
+
         // Save to history after successful response
         setTimeout(() => saveConversationToHistory(), 100);
         return finalMessages;
       });
     } catch (error) {
       console.error('Failed to send message:', error);
-      
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         content: "Sorry, I encountered an error while processing your message. Please try again.",
         sender: "ai",
         timestamp: new Date()
       };
-
       setMessages(prev => {
         const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
         return [...withoutThinking, errorMessage];
@@ -244,16 +233,13 @@ export default function ChatPage() {
       setIsLoading(false);
     }
   };
-
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
     }
   };
-
-  return (
-    <div className="h-screen flex flex-col bg-background">
+  return <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between">
         <div className="w-[300px]">
           <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
@@ -261,15 +247,9 @@ export default function ChatPage() {
               <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
             </SelectTrigger>
             <SelectContent>
-              {sources.map((source) => (
-                <SelectItem 
-                  key={source.id} 
-                  value={source.id}
-                  className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800"
-                >
+              {sources.map(source => <SelectItem key={source.id} value={source.id} className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800">
                   {source.name}
-                </SelectItem>
-              ))}
+                </SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -291,17 +271,13 @@ export default function ChatPage() {
             </SheetHeader>
             
             <div className="mt-6 space-y-4">
-              {conversationHistory.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
+              {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">No conversation history yet</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div>
-              ) : (
-                conversationHistory.map((conversation) => (
-                  <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                </div> : conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
@@ -314,20 +290,14 @@ export default function ChatPage() {
                           {conversation.date} • {conversation.messages.length} messages
                         </p>
                       </div>
-                      <button
-                        className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteConversation(conversation.id);
-                        }}
-                        aria-label="Delete conversation"
-                      >
+                      <button className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors" onClick={e => {
+                    e.stopPropagation();
+                    deleteConversation(conversation.id);
+                  }} aria-label="Delete conversation">
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                  </div>
-                ))
-              )}
+                  </div>)}
             </div>
           </SheetContent>
         </Sheet>
@@ -344,152 +314,119 @@ export default function ChatPage() {
       </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex gap-3 ${
-              message.sender === "user" ? "justify-end" : "justify-start"
-            }`}
-          >
-            {message.sender === "ai" && (
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
+        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
+            {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
-              </div>
-            )}
-            {message.sender === "user" ? (
-              <div className={`max-w-md p-3 rounded-lg bg-primary text-primary-foreground`}>
+              </div>}
+            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-primary text-primary-foreground`}>
                 <p className="text-sm">{message.content}</p>
                 <p className="text-xs mt-1 text-primary-foreground/70">
                   {message.timestamp.toLocaleTimeString()}
                 </p>
-              </div>
-            ) : (
-              <Card className="max-w-md p-3 bg-muted">
+              </div> : <Card className="max-w-md p-3 bg-muted">
                 <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                  {message.content.toLowerCase().includes("thinking") ? (
-                    <div className="flex items-center space-x-2">
+                  {message.content.toLowerCase().includes("thinking") ? <div className="flex items-center space-x-2">
                       <span className="text-sm">Thinking</span>
                       <div className="flex space-x-1">
                         <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
-                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
-                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
+                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
+                  animationDelay: '0.3s'
+                }}></div>
+                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
+                  animationDelay: '0.6s'
+                }}></div>
                       </div>
-                    </div>
-                  ) : (
-                    <ReactMarkdown 
-                      remarkPlugins={[remarkGfm]}
-                    components={{
-                      // Customize code blocks
-                      code: ({ node, className, children, ...props }: any) => {
-                        const match = /language-(\w+)/.exec(className || '');
-                        const isInline = !match;
-                        return !isInline ? (
-                          <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                    </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+              // Customize code blocks
+              code: ({
+                node,
+                className,
+                children,
+                ...props
+              }: any) => {
+                const match = /language-(\w+)/.exec(className || '');
+                const isInline = !match;
+                return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
                             <code className={className} {...props}>
                               {children}
                             </code>
-                          </pre>
-                        ) : (
-                          <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                          </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
                             {children}
-                          </code>
-                        );
-                      },
-                      // Customize links
-                      a: ({ children, href, ...props }) => (
-                        <a 
-                          href={href} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-blue-600 dark:text-blue-400 underline"
-                          {...props}
-                        >
+                          </code>;
+              },
+              // Customize links
+              a: ({
+                children,
+                href,
+                ...props
+              }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
                           {children}
-                        </a>
-                      ),
-                      // Customize blockquotes
-                      blockquote: ({ children, ...props }) => (
-                        <blockquote 
-                          className="border-l-4 border-primary pl-4 italic text-muted-foreground"
-                          {...props}
-                        >
+                        </a>,
+              // Customize blockquotes
+              blockquote: ({
+                children,
+                ...props
+              }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
                           {children}
-                        </blockquote>
-                      ),
-                      // Customize lists
-                      ul: ({ children, ...props }) => (
-                        <ul className="list-disc list-inside space-y-1" {...props}>
+                        </blockquote>,
+              // Customize lists
+              ul: ({
+                children,
+                ...props
+              }) => <ul className="list-disc list-inside space-y-1" {...props}>
                           {children}
-                        </ul>
-                      ),
-                      ol: ({ children, ...props }) => (
-                        <ol className="list-decimal list-inside space-y-1" {...props}>
+                        </ul>,
+              ol: ({
+                children,
+                ...props
+              }) => <ol className="list-decimal list-inside space-y-1" {...props}>
                           {children}
-                        </ol>
-                      ),
-                      // Customize headings
-                      h1: ({ children, ...props }) => (
-                        <h1 className="text-lg font-bold mb-2" {...props}>
+                        </ol>,
+              // Customize headings
+              h1: ({
+                children,
+                ...props
+              }) => <h1 className="text-lg font-bold mb-2" {...props}>
                           {children}
-                        </h1>
-                      ),
-                      h2: ({ children, ...props }) => (
-                        <h2 className="text-base font-semibold mb-2" {...props}>
+                        </h1>,
+              h2: ({
+                children,
+                ...props
+              }) => <h2 className="text-base font-semibold mb-2" {...props}>
                           {children}
-                        </h2>
-                      ),
-                      h3: ({ children, ...props }) => (
-                        <h3 className="text-sm font-semibold mb-1" {...props}>
+                        </h2>,
+              h3: ({
+                children,
+                ...props
+              }) => <h3 className="text-sm font-semibold mb-1" {...props}>
                           {children}
                         </h3>
-                      ),
-                    }}
-                    >
+            }}>
                       {message.content}
-                    </ReactMarkdown>
-                  )}
+                    </ReactMarkdown>}
                 </div>
                 <p className="text-xs mt-1 text-muted-foreground">
                   {message.timestamp.toLocaleTimeString()}
                 </p>
-              </Card>
-            )}
-            {message.sender === "user" && (
-              <Avatar className="w-8 h-8">
+              </Card>}
+            {message.sender === "user" && <Avatar className="w-8 h-8">
                 <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
                 <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                   {user?.name?.charAt(0)?.toUpperCase() || "U"}
                 </AvatarFallback>
-              </Avatar>
-            )}
-          </div>
-        ))}
+              </Avatar>}
+          </div>)}
         <div ref={messagesEndRef} />
       </div>
 
       <div className="border-t p-4">
         <div className="flex gap-2">
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."}
-            onKeyPress={handleKeyPress}
-            className="flex-1"
-            disabled={!selectedSourceId || isLoading}
-          />
-          <Button 
-            onClick={handleSendMessage} 
-            disabled={!input.trim() || !selectedSourceId || isLoading}
-          >
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
+          <Input value={input} onChange={e => setInput(e.target.value)} placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} onKeyPress={handleKeyPress} className="flex-1" disabled={!selectedSourceId || isLoading} />
+          <Button onClick={handleSendMessage} disabled={!input.trim() || !selectedSourceId || isLoading}>
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
       </div>
-    </div>
-  );
+    </div>;
 }
