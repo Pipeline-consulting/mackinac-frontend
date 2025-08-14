@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Send, Bot, User, Loader2, History, Clock, X } from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import type { APISource } from "../types";
@@ -308,12 +309,15 @@ export default function ChatPage() {
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>
             )}
-            <Card className={`max-w-md p-3 ${
-              message.sender === "user" 
-                ? "bg-primary text-primary-foreground" 
-                : "bg-muted"
-            }`}>
-              {message.sender === "ai" ? (
+            {message.sender === "user" ? (
+              <div className={`max-w-md p-3 rounded-lg bg-primary text-primary-foreground`}>
+                <p className="text-sm">{message.content}</p>
+                <p className="text-xs mt-1 text-primary-foreground/70">
+                  {message.timestamp.toLocaleTimeString()}
+                </p>
+              </div>
+            ) : (
+              <Card className="max-w-md p-3 bg-muted">
                 <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                   {message.content.toLowerCase().includes("thinking") ? (
                     <div className="flex items-center space-x-2">
@@ -398,21 +402,18 @@ export default function ChatPage() {
                     </ReactMarkdown>
                   )}
                 </div>
-              ) : (
-                <p className="text-sm">{message.content}</p>
-              )}
-              <p className={`text-xs mt-1 ${
-                message.sender === "user" 
-                  ? "text-primary-foreground/70" 
-                  : "text-muted-foreground"
-              }`}>
-                {message.timestamp.toLocaleTimeString()}
-              </p>
-            </Card>
+                <p className="text-xs mt-1 text-muted-foreground">
+                  {message.timestamp.toLocaleTimeString()}
+                </p>
+              </Card>
+            )}
             {message.sender === "user" && (
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-                <User className="h-4 w-4 text-muted-foreground" />
-              </div>
+              <Avatar className="w-8 h-8">
+                <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                </AvatarFallback>
+              </Avatar>
             )}
           </div>
         ))}
