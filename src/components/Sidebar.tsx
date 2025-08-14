@@ -3,13 +3,12 @@ import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
 import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut } from "lucide-react";
 import { CommandBar } from "./CommandBar";
+import { useState } from "react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "./ui/popover";
 export function Sidebar() {
   const location = useLocation();
   const {
@@ -39,40 +38,7 @@ export function Sidebar() {
       </nav>
 
       <div className="p-3 border-t border-mine-shaft-800 py-[15px]">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-mine-shaft-100">
-              <img 
-                src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
-                alt="User Avatar" 
-                className="h-5 w-5 rounded-full object-cover" 
-              />
-              <div className="flex flex-col items-start">
-                <span className="text-sm font-medium">{user?.name || 'User'}</span>
-                <span className="text-xs text-muted-foreground">{user?.email}</span>
-              </div>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 bg-mine-shaft-800 border-mine-shaft-700">
-            <DropdownMenuItem asChild>
-              <Link to="/settings" className="flex items-center gap-2">
-                <User className="h-4 w-4" />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={async () => {
-              try {
-                await logout();
-              } catch (error) {
-                console.error('Logout failed:', error);
-              }
-            }} className="flex items-center gap-2 text-red-600 focus:text-red-600">
-              <LogOut className="h-4 w-4" />
-              Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <UserProfileSection user={user} logout={logout} />
       </div>
     </div>;
 }
@@ -94,4 +60,60 @@ function NavItem({
         <span>{label}</span>
       </Button>
     </Link>;
+}
+
+interface UserProfileSectionProps {
+  user: any;
+  logout: () => void;
+}
+
+function UserProfileSection({ user, logout }: UserProfileSectionProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <button className="w-full flex items-start gap-3 p-2 rounded-md hover:bg-mine-shaft-700 transition-colors">
+          <img 
+            src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
+            alt="User Avatar" 
+            className="h-5 w-5 rounded-full object-cover flex-shrink-0" 
+          />
+          <div className="flex flex-col items-start min-w-0">
+            <span className="text-sm font-medium text-sidebar-foreground truncate w-full">{user?.name || 'User'}</span>
+            <span className="text-xs text-muted-foreground truncate w-full">{user?.email}</span>
+          </div>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent 
+        align="end" 
+        side="top"
+        className="w-56 bg-mine-shaft-800 border-mine-shaft-700 p-1"
+      >
+        <Link 
+          to="/settings" 
+          className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+          onClick={() => setIsOpen(false)}
+        >
+          <User className="h-4 w-4" />
+          Settings
+        </Link>
+        <div className="h-px bg-mine-shaft-700 my-1" />
+        <button 
+          onClick={() => {
+            try {
+              logout();
+              setIsOpen(false);
+            } catch (error) {
+              console.error('Logout failed:', error);
+            }
+          }}
+          className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-red-400 hover:text-red-300"
+        >
+          <LogOut className="h-4 w-4" />
+          Sign out
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
 }
