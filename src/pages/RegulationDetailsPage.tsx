@@ -21,6 +21,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
 import ReactMarkdown from "react-markdown";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { History, Clock } from "lucide-react";
 
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -65,6 +74,32 @@ export default function RegulationDetailsPage() {
   }>>([]);
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
+
+  // History drawer state
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [conversationHistory, setConversationHistory] = useState<Array<{
+    id: string;
+    title: string;
+    date: string;
+    regulationTitle: string;
+    messages: Array<{
+      id: string;
+      content: string;
+      sender: "user" | "agent";
+    }>;
+  }>>([]);
+
+  // Load conversation history from localStorage
+  useEffect(() => {
+    const savedHistory = localStorage.getItem('regulationChatHistory');
+    if (savedHistory) {
+      try {
+        setConversationHistory(JSON.parse(savedHistory));
+      } catch (error) {
+        console.error('Error loading conversation history:', error);
+      }
+    }
+  }, []);
 
   // Generate conversation ID on component mount
   useEffect(() => {
@@ -126,6 +161,23 @@ export default function RegulationDetailsPage() {
     }
   ];
 
+  // Function to save conversation to history
+  const saveConversationToHistory = (finalMessages: Array<{id: string; content: string; sender: "user" | "agent"}>) => {
+    if (!currentRegulation || finalMessages.length <= 1) return; // Don't save greeting-only conversations
+    
+    const conversation = {
+      id: conversationId,
+      title: finalMessages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
+      date: new Date().toLocaleDateString(),
+      regulationTitle: currentRegulation.title,
+      messages: finalMessages
+    };
+    
+    const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
+    setConversationHistory(updatedHistory);
+    localStorage.setItem('regulationChatHistory', JSON.stringify(updatedHistory));
+  };
+
   const sendMessage = async () => {
     if (!message.trim() || !currentRegulation || !user?.id || isLoadingMessage) return;
     
@@ -175,14 +227,19 @@ export default function RegulationDetailsPage() {
       // Remove typing indicator and add agent response
       setMessages(prev => {
         const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
-        return [
+        const finalMessages = [
           ...withoutTyping,
           {
             id: `agent-${Date.now()}`,
             content: data.response || "I'm sorry, I couldn't process your request. Please try again.",
-            sender: "agent"
+            sender: "agent" as const
           }
         ];
+        
+        // Save to history after successful response
+        setTimeout(() => saveConversationToHistory(finalMessages), 100);
+        
+        return finalMessages;
       });
     } catch (error) {
       console.error('Error sending message:', error);
@@ -581,7 +638,51 @@ export default function RegulationDetailsPage() {
       <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
           <div className="p-4 border-b">
-            <h2 className="font-medium">Chat with Rule Assistant</h2>
+            <div className="flex justify-between items-center">
+              <h2 className="font-medium">Chat with Rule Assistant</h2>
+              <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <History className="h-4 w-4 mr-2" />
+                    History
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+                  <SheetHeader>
+                    <SheetTitle>Conversation History</SheetTitle>
+                    <SheetDescription>
+                      Your past conversations about regulations
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="mt-6">
+                    {conversationHistory.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12 text-center">
+                        <Clock className="h-12 w-12 text-muted-foreground mb-4" />
+                        <h3 className="text-lg font-medium mb-2">No history yet</h3>
+                        <p className="text-sm text-muted-foreground">
+                          There's been no history yet. Start a conversation to see it appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {conversationHistory.map((conversation) => (
+                          <div key={conversation.id} className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer">
+                            <div className="flex justify-between items-start mb-2">
+                              <h4 className="font-medium text-sm line-clamp-2">{conversation.title}</h4>
+                              <span className="text-xs text-muted-foreground">{conversation.date}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mb-2">{conversation.regulationTitle}</p>
+                            <div className="text-xs text-muted-foreground">
+                              {conversation.messages.length} messages
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
           
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
