@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 
 export default function HomePage() {
@@ -225,9 +226,37 @@ export default function HomePage() {
       
       <div className="mb-6">
         {loading ? (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-shakespeare-500"></div>
-            <span className="ml-3 text-muted-foreground">Loading regulations...</span>
+          <div className="space-y-4">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="border border-mine-shaft-100 rounded-lg p-4 bg-card my-[14px]">
+                <div className="w-full">
+                  {/* Rule ID + Title skeleton */}
+                  <div className="flex items-baseline gap-2 mb-1">
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-5 w-64" />
+                  </div>
+                  
+                  {/* Department - Division skeleton */}
+                  <Skeleton className="h-4 w-48 mb-2" />
+                  
+                  {/* Description skeleton */}
+                  <div className="space-y-1 mb-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-3/4" />
+                  </div>
+                  
+                  {/* Footer with dates and status skeleton */}
+                  <div className="flex justify-between items-center mt-3">
+                    <div className="flex items-center gap-4">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <>
