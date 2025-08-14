@@ -79,7 +79,7 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
             alt="User Avatar" 
             className="h-6 w-6 rounded-full object-cover flex-shrink-0" 
           />
-          <div className="flex flex-col items-start min-w-0">
+          <div className="flex flex-col text-left min-w-0">
             <span className="text-sm font-medium text-sidebar-foreground truncate w-full">{user?.name || 'User'}</span>
             <span className="text-xs text-muted-foreground truncate w-full">{user?.email}</span>
           </div>
