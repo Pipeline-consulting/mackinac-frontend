@@ -675,7 +675,7 @@ export default function RegulationDetailsPage() {
                 <Button 
                   size="sm" 
                   onClick={resetConversation}
-                  className="bg-shakespeare-600 text-white hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                  className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Reset
@@ -684,7 +684,7 @@ export default function RegulationDetailsPage() {
                   <SheetTrigger asChild>
                     <Button 
                       size="sm"
-                      className="bg-shakespeare-600 text-white hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                      className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
                     >
                       <History className="h-4 w-4 mr-2" />
                       History
