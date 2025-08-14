@@ -89,7 +89,7 @@ export default function AgentsPage() {
 
   const getAgentInitials = (agentName: string) => {
     if (agentName.toLowerCase().includes('mackinac')) {
-      return 'M';
+      return 'MAC';
     }
     if (agentName.toLowerCase().includes('mcl') || agentName.toLowerCase().includes('michigan compiled laws')) {
       return 'MCL';
