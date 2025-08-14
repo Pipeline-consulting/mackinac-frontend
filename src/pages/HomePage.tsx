@@ -191,14 +191,8 @@ export default function HomePage() {
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold">Feed</h1>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[200px]">
-            <TabsList className="bg-mine-shaft-100">
-              <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
-              <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
-            </TabsList>
-          </Tabs>
         </div>
-        <div className="flex space-x-3">
+        <div className="flex space-x-3 items-center">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input 
@@ -221,6 +215,13 @@ export default function HomePage() {
               ))}
             </SelectContent>
           </Select>
+
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[200px]">
+            <TabsList className="bg-mine-shaft-100">
+              <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
+              <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
       </div>
       
