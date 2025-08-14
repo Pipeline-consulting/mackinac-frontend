@@ -547,9 +547,6 @@ export default function RegulationDetailsPage() {
                 <>
                   <h1 className="text-2xl font-semibold capitalize">{currentRegulation.division.toLowerCase()}</h1>
                   <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
-                  <div className="text-sm text-muted-foreground mt-1">
-                    {currentRegulation.regulationId}
-                  </div>
                 </>
               ) : (
                 <div className="text-red-600">Regulation not found</div>
