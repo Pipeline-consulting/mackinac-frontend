@@ -37,7 +37,7 @@ export function Sidebar() {
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
       </nav>
 
-      <div className="p-3 border-t border-mine-shaft-800 py-[15px]">
+      <div className="p-3 py-[15px]">
         <UserProfileSection user={user} logout={logout} />
       </div>
     </div>;
