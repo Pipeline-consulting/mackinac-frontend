@@ -10,12 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, BellRing, Clock, Plus, Copy } from "lucide-react";
+import { UserPlus, Mail, Trash2, Copy } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { Textarea } from "../components/ui/textarea";
-import { Switch } from "../components/ui/switch";
-import { Label } from "../components/ui/label";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../components/ui/collapsible";
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -90,36 +87,6 @@ export default function SettingsPage() {
 
     loadTeamMembers();
   }, [user]);
-  
-  // States for notification system
-  const [notifications, setNotifications] = useState([
-    { 
-      id: "1", 
-      name: "Daily Rule Updates", 
-      triggerType: "time", 
-      triggerValue: "daily", 
-      emailTemplate: "Daily summary of all rule changes in the last 24 hours.",
-      active: true,
-      recipients: "all-team-members"
-    },
-    { 
-      id: "2", 
-      name: "Critical Regulation Changes", 
-      triggerType: "event", 
-      triggerValue: "rule-update", 
-      emailTemplate: "Immediate notification when a critical regulation is updated.",
-      active: true,
-      recipients: "admins-only"
-    }
-  ]);
-  
-  // States for the new notification form
-  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
-  const [newNotificationName, setNewNotificationName] = useState("");
-  const [newNotificationTriggerType, setNewNotificationTriggerType] = useState("time");
-  const [newNotificationTriggerValue, setNewNotificationTriggerValue] = useState("daily");
-  const [newNotificationTemplate, setNewNotificationTemplate] = useState("");
-  const [newNotificationRecipients, setNewNotificationRecipients] = useState("all-team-members");
   
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -403,81 +370,6 @@ export default function SettingsPage() {
     }
   };
   
-  const handleAddNotification = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const newNotification = {
-      id: `${notifications.length + 1}`,
-      name: newNotificationName,
-      triggerType: newNotificationTriggerType,
-      triggerValue: newNotificationTriggerValue,
-      emailTemplate: newNotificationTemplate,
-      active: true,
-      recipients: newNotificationRecipients
-    };
-    
-    setNotifications([...notifications, newNotification]);
-    toast.success(`Notification "${newNotificationName}" created`);
-    
-    // Reset form and close modal
-    setNewNotificationName("");
-    setNewNotificationTriggerType("time");
-    setNewNotificationTriggerValue("daily");
-    setNewNotificationTemplate("");
-    setNewNotificationRecipients("all-team-members");
-    setIsNotificationModalOpen(false);
-  };
-  
-  const handleToggleNotificationStatus = (id: string, newStatus: boolean) => {
-    setNotifications(
-      notifications.map(notification => 
-        notification.id === id 
-          ? { ...notification, active: newStatus } 
-          : notification
-      )
-    );
-    
-    const notification = notifications.find(n => n.id === id);
-    if (notification) {
-      toast.success(`Notification "${notification.name}" ${newStatus ? 'enabled' : 'disabled'}`);
-    }
-  };
-  
-  const handleDeleteNotification = (id: string) => {
-    const notification = notifications.find(n => n.id === id);
-    setNotifications(notifications.filter(n => n.id !== id));
-    
-    if (notification) {
-      toast.success(`Notification "${notification.name}" deleted`);
-    }
-  };
-  
-  const getTriggerTypeDisplay = (type: string, value: string) => {
-    if (type === "time") {
-      switch (value) {
-        case "daily": return "Daily at 9:00 AM";
-        case "weekly": return "Weekly on Monday at 9:00 AM";
-        case "monthly": return "Monthly on the 1st at 9:00 AM";
-        default: return value;
-      }
-    } else if (type === "event") {
-      switch (value) {
-        case "rule-update": return "When any rule is updated";
-        case "critical-update": return "When critical rules are updated";
-        default: return value;
-      }
-    }
-    return `${type}: ${value}`;
-  };
-  
-  const getRecipientDisplay = (recipients: string) => {
-    switch (recipients) {
-      case "all-team-members": return "All team members";
-      case "admins-only": return "Administrators only";
-      default: return recipients;
-    }
-  };
-
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-6">Settings</h1>
@@ -486,7 +378,6 @@ export default function SettingsPage() {
         <TabsList>
           <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>
         
         <TabsContent value="account" className="mt-6 space-y-6">
@@ -737,224 +628,6 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
         
-        <TabsContent value="notifications" className="mt-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Notification Preferences</CardTitle>
-              <Dialog open={isNotificationModalOpen} onOpenChange={setIsNotificationModalOpen}>
-                <DialogTrigger asChild>
-                  <Button className="flex items-center gap-2">
-                    <Plus size={16} />
-                    Create Notification
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[525px]">
-                  <DialogHeader>
-                    <DialogTitle>Create Notification</DialogTitle>
-                    <DialogDescription>
-                      Set up automated notifications that will be sent based on triggers you define.
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <form onSubmit={handleAddNotification} className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Notification Name</label>
-                      <Input 
-                        value={newNotificationName}
-                        onChange={e => setNewNotificationName(e.target.value)}
-                        placeholder="E.g., Daily Updates, Critical Changes"
-                        required
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Trigger Type</label>
-                      <Select value={newNotificationTriggerType} onValueChange={setNewNotificationTriggerType}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select trigger type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="time">Time-based</SelectItem>
-                          <SelectItem value="event">Event-based</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">
-                        {newNotificationTriggerType === "time" ? "Schedule" : "Event Type"}
-                      </label>
-                      <Select 
-                        value={newNotificationTriggerValue} 
-                        onValueChange={setNewNotificationTriggerValue}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select value" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {newNotificationTriggerType === "time" ? (
-                            <>
-                              <SelectItem value="daily">Daily at 9:00 AM</SelectItem>
-                              <SelectItem value="weekly">Weekly on Monday at 9:00 AM</SelectItem>
-                              <SelectItem value="monthly">Monthly on the 1st at 9:00 AM</SelectItem>
-                            </>
-                          ) : (
-                            <>
-                              <SelectItem value="rule-update">When any rule is updated</SelectItem>
-                              <SelectItem value="critical-update">When critical rules are updated</SelectItem>
-                            </>
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Recipients</label>
-                      <Select 
-                        value={newNotificationRecipients}
-                        onValueChange={setNewNotificationRecipients}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Who should receive this notification?" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all-team-members">All team members</SelectItem>
-                          <SelectItem value="admins-only">Administrators only</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Email Template</label>
-                      <Textarea 
-                        value={newNotificationTemplate}
-                        onChange={e => setNewNotificationTemplate(e.target.value)}
-                        placeholder="Enter the email message that will be sent."
-                        rows={4}
-                        required
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        You can use {"{variable}"} syntax for dynamic content like {"{rule_name}"} or {"{update_date}"}.
-                      </p>
-                    </div>
-                    
-                    <DialogFooter>
-                      <Button type="submit" className="gap-2">
-                        <BellRing size={16} />
-                        Create Notification
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              {notifications.length === 0 ? (
-                <div className="text-center p-10 border rounded-lg">
-                  <p className="text-muted-foreground">No notifications configured yet.</p>
-                  <Button 
-                    onClick={() => setIsNotificationModalOpen(true)} 
-                    variant="outline" 
-                    className="mt-4"
-                  >
-                    <Plus size={16} className="mr-2" /> Create your first notification
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {notifications.map((notification) => (
-                    <Card key={notification.id} className="border">
-                      <CardContent className="pt-6">
-                        <div className="flex flex-col md:flex-row justify-between gap-4">
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              {notification.triggerType === "time" ? (
-                                <Clock size={18} className="text-calypso-500" />
-                              ) : (
-                                <BellRing size={18} className="text-amber-500" />
-                              )}
-                              <h3 className="font-medium text-lg">{notification.name}</h3>
-                              <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                                notification.active ? 
-                                "bg-calypso-100 text-calypso-800" : 
-                                "bg-mine-shaft-100 text-mine-shaft-800"
-                              }`}>
-                                {notification.active ? "Active" : "Disabled"}
-                              </span>
-                            </div>
-                            
-                            <Collapsible className="w-full">
-                              <div className="flex flex-col sm:flex-row sm:gap-8 text-sm text-muted-foreground mb-2">
-                                <div>
-                                  <span className="font-medium">Trigger:</span>{" "}
-                                  {getTriggerTypeDisplay(notification.triggerType, notification.triggerValue)}
-                                </div>
-                                <div>
-                                  <span className="font-medium">Recipients:</span>{" "}
-                                  {getRecipientDisplay(notification.recipients)}
-                                </div>
-                              </div>
-                              
-                              <CollapsibleTrigger asChild>
-                                <Button variant="ghost" size="sm" className="p-0 h-auto text-xs">
-                                  View template
-                                </Button>
-                              </CollapsibleTrigger>
-                              <CollapsibleContent className="mt-2">
-                                <div className="rounded-md bg-muted/50 p-3 text-sm">
-                                  {notification.emailTemplate}
-                                </div>
-                              </CollapsibleContent>
-                            </Collapsible>
-                          </div>
-                          
-                          <div className="flex items-center gap-2">
-                            <div className="flex items-center space-x-2">
-                              <Switch 
-                                id={`notification-${notification.id}`}
-                                checked={notification.active}
-                                onCheckedChange={(checked) => handleToggleNotificationStatus(notification.id, checked)}
-                              />
-                              <Label htmlFor={`notification-${notification.id}`}>
-                                {notification.active ? "Enabled" : "Disabled"}
-                              </Label>
-                            </div>
-                            
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="text-red-500">
-                                  <Trash2 size={16} />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete Notification</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to delete the "{notification.name}" notification? 
-                                    This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction 
-                                    onClick={() => handleDeleteNotification(notification.id)}
-                                    className="bg-red-600 hover:bg-red-700"
-                                  >
-                                    Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
     </div>
   );
