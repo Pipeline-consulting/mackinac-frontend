@@ -53,7 +53,7 @@ export function Sidebar() {
               </div>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-56 bg-mine-shaft-800 border-mine-shaft-700">
             <DropdownMenuItem asChild>
               <Link to="/settings" className="flex items-center gap-2">
                 <User className="h-4 w-4" />
