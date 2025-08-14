@@ -41,7 +41,7 @@ export function Sidebar() {
       <div className="p-3 border-t border-mine-shaft-800 py-[15px]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-shakespeare-50 hover:text-shakespeare-700">
+            <Button variant="ghost" className="w-full justify-start gap-3 hover:bg-mine-shaft-100">
               <img 
                 src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
                 alt="User Avatar" 
