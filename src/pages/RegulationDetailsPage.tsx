@@ -850,37 +850,6 @@ export default function RegulationDetailsPage() {
                 ) : null
               },
               {
-                value: "timeline",
-                label: "Timeline",
-                content: (
-                  <>
-                    <h2 className="text-xl font-medium mb-4">Timeline</h2>
-                    <div className="space-y-6">
-                      {timeline.map((item, index) => (
-                        <div key={index} className="relative pl-8 pb-1">
-                          {/* Timeline connector line */}
-                          {index < timeline.length - 1 && (
-                            <div className="absolute left-[0.875rem] top-[1.75rem] bottom-0 w-[1px] bg-border" />
-                          )}
-                          
-                          {/* Timeline marker dot */}
-                          <div className="absolute left-0 top-1.5">
-                            <CircleDot className="h-5 w-5 text-primary" />
-                          </div>
-                          
-                          {/* Timeline content */}
-                          <div>
-                            <div className="font-medium text-base">{item.stage}</div>
-                            <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
-                            <p className="text-sm">{item.description}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )
-              },
-              {
                 value: "commentary",
                 label: "AI Commentary",
                 content: !commentaryGenerated && !loadingCommentary ? (
