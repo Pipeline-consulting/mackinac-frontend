@@ -22,6 +22,15 @@ export default function SettingsPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
   
+  // Hidden users that should not appear in the members list
+  const hiddenUserEmails = [
+    "ali@codeforpakistan.org",
+    "dejavu87@gmail.com", 
+    "dbirmler@gmail.com",
+    "hassan@boostpanda.ai",
+    "ali@boostpanda.ai"
+  ];
+  
   // New state for the member invite form
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberEmail, setNewMemberEmail] = useState("");
@@ -582,7 +591,9 @@ export default function SettingsPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      teamMembers.map((member) => (
+                      teamMembers
+                        .filter(member => !hiddenUserEmails.includes(member.email))
+                        .map((member) => (
                       <TableRow key={member.id}>
                         <TableCell className="font-medium">{member.name}</TableCell>
                         <TableCell>{member.email}</TableCell>
