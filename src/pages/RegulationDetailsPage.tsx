@@ -547,6 +547,9 @@ export default function RegulationDetailsPage() {
                 <>
                   <div className="text-sm text-muted-foreground">{currentRegulation.regulationId}</div>
                   <h1 className="text-2xl font-bold">{currentRegulation.title}</h1>
+                  <div className="text-sm text-muted-foreground mt-1">
+                    {currentRegulation.department} - {currentRegulation.division}
+                  </div>
                 </>
               ) : (
                 <div className="text-red-600">Regulation not found</div>
@@ -555,6 +558,16 @@ export default function RegulationDetailsPage() {
           </div>
           
           <div className="flex items-center gap-2">
+            {currentRegulation && (
+              <>
+                <Button variant="ghost" onClick={handleLike} className={liked ? "text-calypso-600" : ""}>
+                  <ThumbsUp className={`h-4 w-4 ${liked ? "fill-calypso-600" : ""}`} />
+                </Button>
+                <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
+                  <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
+                </Button>
+              </>
+            )}
             {saved && currentFolder && (
               <span className="text-xs text-muted-foreground">
                 Saved in {currentFolder.name}
@@ -659,28 +672,6 @@ export default function RegulationDetailsPage() {
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
                 {currentRegulation && (
                   <>
-                    {/* Modified section: Title and buttons on the same line */}
-                    <div className="flex justify-between items-center mb-4">
-                      <div className="flex flex-col">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-sm font-medium text-muted-foreground">{currentRegulation.regulationId}</span>
-                          <h3 className="text-lg font-medium">{currentRegulation.title}</h3>
-                        </div>
-                        
-                        <div className="text-sm text-muted-foreground">
-                          {currentRegulation.department} - {currentRegulation.division}
-                        </div>
-                      </div>
-                      
-                      <div className="flex space-x-2 ml-4">
-                        <Button variant="ghost" onClick={handleLike} className={liked ? "text-calypso-600" : ""}>
-                          <ThumbsUp className={`h-4 w-4 ${liked ? "fill-calypso-600" : ""}`} />
-                        </Button>
-                        <Button variant="ghost" onClick={handleDislike} className={disliked ? "text-red-600" : ""}>
-                          <ThumbsDown className={`h-4 w-4 ${disliked ? "fill-red-600" : ""}`} />
-                        </Button>
-                      </div>
-                    </div>
                     
                     {/* AI Summary Section */}
                     <div className="w-full space-y-4">
