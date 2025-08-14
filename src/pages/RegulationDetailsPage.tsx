@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -622,8 +622,8 @@ export default function RegulationDetailsPage() {
               {loadingRegulation ? <Skeleton className="h-5 w-12" /> : <h2 className="font-medium">Chat</h2>}
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={resetConversation} className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600" disabled={loadingRegulation}>
-                  <RotateCcw className="h-4 w-4 mr-2" />
-                  Reset
+                  <MessageSquarePlus className="h-4 w-4 mr-2" />
+                  New Chat
                 </Button>
                 <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
                   <SheetTrigger asChild>
