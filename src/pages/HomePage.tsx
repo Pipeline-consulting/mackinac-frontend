@@ -282,8 +282,6 @@ export default function HomePage() {
                             {regulation.department} - {regulation.division}
                           </div>
                           
-                          {/* Quick Summary */}
-                          <p className="text-sm mb-3">{regulation.description}</p>
                           
                           {/* Filing Date and Effective Date */}
                           <div className="flex justify-between items-center mt-3 text-xs">
