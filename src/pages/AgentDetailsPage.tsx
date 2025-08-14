@@ -14,6 +14,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "..
 import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { cn } from "../lib/utils";
+import { RegulationTabs } from "../components/RegulationTabs";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -54,8 +55,6 @@ export default function AgentDetailsPage() {
   const [newAgentInstructions, setNewAgentInstructions] = useState("");
   const [creatingAgent, setCreatingAgent] = useState(false);
   
-  // Tab state
-  const [activeTab, setActiveTab] = useState<'system' | 'commentary'>('system');
   
   // State for editing fields
   const [agentName, setAgentName] = useState("");
@@ -765,198 +764,179 @@ export default function AgentDetailsPage() {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
-          <div className="w-full h-full flex flex-col min-h-0">
-            {/* Custom Tab Headers */}
-            <div className="border-b flex-shrink-0">
-              <div className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
-                <button
-                  onClick={() => setActiveTab('system')}
-                  className={`px-2 relative h-12 border-none bg-transparent cursor-pointer transition-colors ${
-                    activeTab === 'system' 
-                      ? 'border-b-2 border-primary text-primary' 
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  style={{ borderBottomWidth: activeTab === 'system' ? '2px' : '0px' }}
-                >
-                  Instructions
-                </button>
-                <button
-                  onClick={() => setActiveTab('commentary')}
-                  className={`px-2 relative h-12 border-none bg-transparent cursor-pointer transition-colors ${
-                    activeTab === 'commentary' 
-                      ? 'border-b-2 border-primary text-primary' 
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  style={{ borderBottomWidth: activeTab === 'commentary' ? '2px' : '0px' }}
-                >
-                  Commentary
-                </button>
-              </div>
-            </div>
-            
-            {/* Instructions Tab Content */}
-            {activeTab === 'system' && (
-              <div className="flex-1 flex flex-col min-h-0">
-                <Textarea 
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  className="flex-1 min-h-0 p-4 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
-                  placeholder="Enter instructions for the AI agent..."
-                />
-              </div>
-            )}
-            
-            {/* Commentary Tab Content */}
-            {activeTab === 'commentary' && (
-              <div className="flex-1 flex flex-col min-h-0">
-                <div className="flex justify-between items-center px-4 py-3 border-b">
-                  <h3 className="text-sm font-medium">Commentary Prompts</h3>
-                  <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button size="sm" variant="outline">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Prompt
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-md">
-                      <DialogHeader>
-                        <DialogTitle>Create Commentary Agent</DialogTitle>
-                        <DialogDescription>
-                          Create a new commentary agent for analyzing regulations.
-                        </DialogDescription>
-                      </DialogHeader>
-                      
-                      <div className="space-y-4">
-                        <div>
-                          <label className="text-sm font-medium text-gray-700 mb-1 block">Name</label>
-                          <Input 
-                            value={newAgentName}
-                            onChange={(e) => setNewAgentName(e.target.value)}
-                            placeholder="e.g., Legal Expert, Policy Analyst..."
-                            className="w-full"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium text-gray-700 mb-1 block">Description (Optional)</label>
-                          <Input 
-                            value={newAgentDescription}
-                            onChange={(e) => setNewAgentDescription(e.target.value)}
-                            placeholder="Brief description of this agent's role..."
-                            className="w-full"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-sm font-medium text-gray-700 mb-1 block">Instructions</label>
-                          <Textarea 
-                            value={newAgentInstructions}
-                            onChange={(e) => setNewAgentInstructions(e.target.value)}
-                            placeholder="Enter the detailed instructions for this commentary agent..."
-                            className="min-h-[120px] w-full resize-none"
-                          />
-                        </div>
-                      </div>
-                      
-                      <DialogFooter>
-                        <Button 
-                          variant="outline" 
-                          onClick={() => setCreateDialogOpen(false)}
-                          disabled={creatingAgent}
-                        >
-                          Cancel
-                        </Button>
-                        <Button 
-                          onClick={createCommentaryAgent}
-                          disabled={creatingAgent || !newAgentName.trim() || !newAgentInstructions.trim()}
-                        >
-                          {creatingAgent ? "Creating..." : "Create Agent"}
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-                
-                <div className="flex-1 overflow-y-auto p-4">
-                  {loadingCommentary ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                      Loading commentary agents...
-                    </div>
-                  ) : (
-                    <Accordion type="single" collapsible className="w-full">
-                      {commentaryAgents.map((agent) => (
-                        <AccordionItem key={agent.id} value={agent.id} className="border border-gray-200 rounded-lg mb-3">
-                          <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                            <div className="flex items-center justify-between w-full">
-                              <span className="font-medium text-left">{agent.name}</span>
-                              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    deleteCommentaryAgent(agent.id);
-                                  }}
-                                  className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                                <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
-                              </div>
+          <RegulationTabs
+            tabs={[
+              {
+                value: "instructions",
+                label: "Instructions", 
+                content: (
+                  <div className="flex-1 flex flex-col min-h-0 -m-6 -mt-2">
+                    <Textarea 
+                      value={instructions}
+                      onChange={(e) => setInstructions(e.target.value)}
+                      className="flex-1 min-h-0 p-6 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
+                      placeholder="Enter instructions for the AI agent..."
+                    />
+                  </div>
+                )
+              },
+              {
+                value: "commentary",
+                label: "Commentary",
+                content: (
+                  <div className="flex-1 flex flex-col min-h-0 -m-6 -mt-2">
+                    <div className="flex justify-between items-center px-6 py-3 border-b">
+                      <h3 className="text-sm font-medium">Commentary Prompts</h3>
+                      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" variant="outline">
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Prompt
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-md">
+                          <DialogHeader>
+                            <DialogTitle>Create Commentary Agent</DialogTitle>
+                            <DialogDescription>
+                              Create a new commentary agent for analyzing regulations.
+                            </DialogDescription>
+                          </DialogHeader>
+                          
+                          <div className="space-y-4">
+                            <div>
+                              <label className="text-sm font-medium text-gray-700 mb-1 block">Name</label>
+                              <Input 
+                                value={newAgentName}
+                                onChange={(e) => setNewAgentName(e.target.value)}
+                                placeholder="e.g., Legal Expert, Policy Analyst..."
+                                className="w-full"
+                              />
                             </div>
-                          </AccordionTrigger>
-                          <AccordionContent className="px-4 pb-4">
-                            <div className="space-y-3">
-                              <div>
-                                <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
-                                <Input 
-                                  value={agent.name}
-                                  onChange={(e) => {
-                                    const updatedName = e.target.value;
-                                    setCommentaryAgents(prev => 
-                                      prev.map(a => a.id === agent.id ? { ...a, name: updatedName } : a)
-                                    );
-                                  }}
-                                  onBlur={() => {
-                                    // Auto-save on blur
-                                    updateCommentaryAgent(agent.id);
-                                  }}
-                                  placeholder="Enter title..."
-                                  className="w-full"
-                                />
-                              </div>
-                              <div>
-                                <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
-                                <Textarea 
-                                  value={agent.instructions}
-                                  onChange={(e) => {
-                                    const updatedInstructions = e.target.value;
-                                    setCommentaryAgents(prev => 
-                                      prev.map(a => a.id === agent.id ? { ...a, instructions: updatedInstructions } : a)
-                                    );
-                                  }}
-                                  onBlur={() => {
-                                    // Auto-save on blur
-                                    updateCommentaryAgent(agent.id);
-                                  }}
-                                  placeholder="Enter commentary prompt..."
-                                  className="min-h-[120px] w-full resize-none"
-                                />
-                              </div>
+                            <div>
+                              <label className="text-sm font-medium text-gray-700 mb-1 block">Description (Optional)</label>
+                              <Input 
+                                value={newAgentDescription}
+                                onChange={(e) => setNewAgentDescription(e.target.value)}
+                                placeholder="Brief description of this agent's role..."
+                                className="w-full"
+                              />
                             </div>
-                          </AccordionContent>
-                        </AccordionItem>
-                      ))}
-                    </Accordion>
-                  )}
-                  
-                  {commentaryAgents.length === 0 && !loadingCommentary && (
-                    <div className="text-center py-8 text-muted-foreground">
-                      No commentary prompts found. Click "Add Prompt" to create one.
+                            <div>
+                              <label className="text-sm font-medium text-gray-700 mb-1 block">Instructions</label>
+                              <Textarea 
+                                value={newAgentInstructions}
+                                onChange={(e) => setNewAgentInstructions(e.target.value)}
+                                placeholder="Enter the detailed instructions for this commentary agent..."
+                                className="min-h-[120px] w-full resize-none"
+                              />
+                            </div>
+                          </div>
+                          
+                          <DialogFooter>
+                            <Button 
+                              variant="outline" 
+                              onClick={() => setCreateDialogOpen(false)}
+                              disabled={creatingAgent}
+                            >
+                              Cancel
+                            </Button>
+                            <Button 
+                              onClick={createCommentaryAgent}
+                              disabled={creatingAgent || !newAgentName.trim() || !newAgentInstructions.trim()}
+                            >
+                              {creatingAgent ? "Creating..." : "Create Agent"}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+                    
+                    <div className="flex-1 overflow-y-auto p-6">
+                      {loadingCommentary ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          Loading commentary agents...
+                        </div>
+                      ) : (
+                        <Accordion type="single" collapsible className="w-full">
+                          {commentaryAgents.map((agent) => (
+                            <AccordionItem key={agent.id} value={agent.id} className="border border-gray-200 rounded-lg mb-3">
+                              <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                  <span className="font-medium text-left">{agent.name}</span>
+                                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        deleteCommentaryAgent(agent.id);
+                                      }}
+                                      className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                  </div>
+                                </div>
+                              </AccordionTrigger>
+                              <AccordionContent className="px-4 pb-4">
+                                <div className="space-y-3">
+                                  <div>
+                                    <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
+                                    <Input 
+                                      value={agent.name}
+                                      onChange={(e) => {
+                                        const updatedName = e.target.value;
+                                        setCommentaryAgents(prev => 
+                                          prev.map(a => a.id === agent.id ? { ...a, name: updatedName } : a)
+                                        );
+                                      }}
+                                      onBlur={() => {
+                                        // Auto-save on blur
+                                        updateCommentaryAgent(agent.id);
+                                      }}
+                                      placeholder="Enter title..."
+                                      className="w-full"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
+                                    <Textarea 
+                                      value={agent.instructions}
+                                      onChange={(e) => {
+                                        const updatedInstructions = e.target.value;
+                                        setCommentaryAgents(prev => 
+                                          prev.map(a => a.id === agent.id ? { ...a, instructions: updatedInstructions } : a)
+                                        );
+                                      }}
+                                      onBlur={() => {
+                                        // Auto-save on blur
+                                        updateCommentaryAgent(agent.id);
+                                      }}
+                                      placeholder="Enter commentary prompt..."
+                                      className="min-h-[120px] w-full resize-none"
+                                    />
+                                  </div>
+                                </div>
+                              </AccordionContent>
+                            </AccordionItem>
+                          ))}
+                        </Accordion>
+                      )}
+                      
+                      {commentaryAgents.length === 0 && !loadingCommentary && (
+                        <div className="text-center py-8 text-muted-foreground">
+                          No commentary prompts found. Click "Add Prompt" to create one.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              }
+            ]}
+            defaultValue="instructions"
+            className="h-full"
+          />
         </div>
         
         <div className="border rounded-lg bg-card flex flex-col min-h-0">
