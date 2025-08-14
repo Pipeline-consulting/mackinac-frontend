@@ -725,9 +725,6 @@ export default function AgentDetailsPage() {
             {/* Instructions Tab Content */}
             {activeTab === 'system' && (
               <div className="flex-1 flex flex-col min-h-0">
-                <div className="p-4 border-b flex items-center justify-between">
-                  <h3 className="text-sm font-medium">Agent Instructions</h3>
-                </div>
                 <Textarea 
                   value={instructions}
                   onChange={(e) => setInstructions(e.target.value)}
