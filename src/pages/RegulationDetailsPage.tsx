@@ -2,7 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -706,7 +706,7 @@ export default function RegulationDetailsPage() {
                         {conversationHistory.map((conversation) => (
                            <div 
                              key={conversation.id} 
-                             className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer"
+                             className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer relative group"
                              onClick={() => {
                                setMessages(conversation.messages);
                                setConversationId(conversation.id);
@@ -714,11 +714,20 @@ export default function RegulationDetailsPage() {
                              }}
                            >
                              <div className="flex justify-between items-start mb-2">
-                               <h4 className="font-medium text-sm line-clamp-2">{conversation.title}</h4>
-                               <span className="text-xs text-muted-foreground">{conversation.date}</span>
+                               <h4 className="font-medium text-sm line-clamp-2 pr-8">{conversation.title}</h4>
+                               <button
+                                 className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-destructive/10 rounded"
+                                 onClick={(e) => {
+                                   e.stopPropagation();
+                                   setConversationHistory(prev => prev.filter(c => c.id !== conversation.id));
+                                 }}
+                               >
+                                 <X className="h-3 w-3 text-destructive" />
+                               </button>
                              </div>
-                             <div className="text-xs text-muted-foreground">
-                               {conversation.messages.length} messages
+                             <div className="flex justify-between items-center text-xs text-muted-foreground">
+                               <span>{conversation.messages.length} messages</span>
+                               <span>{conversation.date}</span>
                              </div>
                            </div>
                         ))}
