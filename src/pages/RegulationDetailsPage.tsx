@@ -2,6 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { RegulationTabs } from "../components/RegulationTabs";
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
@@ -724,27 +725,14 @@ export default function RegulationDetailsPage() {
         
         {/* Right panel - Rule content (previously on the left) */}
         <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
-          <Tabs defaultValue="summary" className="h-full flex flex-col">
-            <div className="border-b">
-              <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
-                <TabsTrigger value="summary" className="px-2 py-5 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none text-mine-shaft-700 hover:text-mine-shaft-900 hover:bg-mine-shaft-50 transition-all duration-200">
-                  Rule Summary
-                </TabsTrigger>
-                {/* <TabsTrigger 
-                  value="timeline" 
-                  className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
-                 >
-                  Timeline
-                 </TabsTrigger> */}
-                <TabsTrigger value="commentary" className="px-2 py-3 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none text-mine-shaft-700 hover:text-mine-shaft-900 hover:bg-mine-shaft-50 transition-all duration-200">
-                  AI Commentary
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            
-            <div className="flex-1 overflow-auto">
-              <TabsContent value="summary" className="p-6 space-y-4 h-full m-0 pb-8">
-                {loadingRegulation ? <div className="space-y-4">
+          <RegulationTabs
+            defaultValue="summary"
+            tabs={[
+              {
+                value: "summary",
+                label: "Rule Summary",
+                content: loadingRegulation ? (
+                  <div className="space-y-4">
                     {/* Regulation Info Skeleton */}
                     <div className="flex justify-between items-center">
                       <div className="flex items-center gap-4">
@@ -768,7 +756,9 @@ export default function RegulationDetailsPage() {
                         <Skeleton className="h-4 w-4/5" />
                       </div>
                     </div>
-                  </div> : currentRegulation ? <>
+                  </div>
+                ) : currentRegulation ? (
+                  <>
                     {/* Regulation Info Section */}
                     <div className="flex justify-between items-center text-xs">
                       <div className="flex items-center gap-4">
@@ -787,129 +777,144 @@ export default function RegulationDetailsPage() {
                     
                     {/* AI Summary Section */}
                     <div className="w-full space-y-4">
-                       {loadingSummary ? <div className="space-y-3">
-                          <div className="flex justify-between items-center">
-                            <Skeleton className="h-5 w-24" />
-                            <Skeleton className="h-6 w-6 rounded" />
-                          </div>
-                          <div className="space-y-2">
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-4 w-full" />
-                            <Skeleton className="h-4 w-3/4" />
-                            <Skeleton className="h-4 w-5/6" />
-                          </div>
-                        </div> : summary ? <div className="rounded-lg pb-5">
-                          <div className="flex justify-between items-start mb-3">
-                            <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={loadingSummary} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
-                                    <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
-                                  </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>Regenerate Summary</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          </div>
-                          <div className="text-sm text-mine-shaft-800 space-y-3">
-                            {summary.summary ? <div className="prose prose-sm max-w-none text-sm">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {summary.summary}
-                                </ReactMarkdown>
-                              </div> : summary.content ? <div className="prose prose-sm max-w-none text-sm">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {summary.content}
-                                </ReactMarkdown>
-                              </div> : <p>Summary content not available</p>}
-                          </div>
-                        </div> : <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
-                              <p className="text-sm text-yellow-700">Generate an AI summary for this regulation</p>
-                            </div>
-                            <Button variant="outline" size="sm" onClick={fetchSummary} disabled={loadingSummary} className="text-yellow-700 border-yellow-300 hover:bg-yellow-100">
-                              {loadingSummary ? <>
-                                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                                  Generating...
-                                </> : 'Generate Summary'}
-                            </Button>
-                          </div>
-                        </div>}
-                      
-                      {/* Original content as fallback */}
-                      
-                      
-                      {/* <Button variant="outline" className="mt-2">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="h-4 w-4 mr-2"
-                        >
-                          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                          <polyline points="14 2 14 8 20 8" />
-                        </svg>
-                        View Full Rulemaking Request (RFR)
-                       </Button> */}
+                       {loadingSummary ? (
+                         <div className="space-y-3">
+                           <div className="flex justify-between items-center">
+                             <Skeleton className="h-5 w-24" />
+                             <Skeleton className="h-6 w-6 rounded" />
+                           </div>
+                           <div className="space-y-2">
+                             <Skeleton className="h-4 w-full" />
+                             <Skeleton className="h-4 w-full" />
+                             <Skeleton className="h-4 w-3/4" />
+                             <Skeleton className="h-4 w-5/6" />
+                           </div>
+                         </div>
+                       ) : summary ? (
+                         <div className="rounded-lg pb-5">
+                           <div className="flex justify-between items-start mb-3">
+                             <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
+                             <TooltipProvider>
+                               <Tooltip>
+                                 <TooltipTrigger asChild>
+                                   <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={loadingSummary} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
+                                     <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
+                                   </Button>
+                                 </TooltipTrigger>
+                                 <TooltipContent>
+                                   <p>Regenerate Summary</p>
+                                 </TooltipContent>
+                               </Tooltip>
+                             </TooltipProvider>
+                           </div>
+                           <div className="text-sm text-mine-shaft-800 space-y-3">
+                             {summary.summary ? (
+                               <div className="prose prose-sm max-w-none text-sm">
+                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                   {summary.summary}
+                                 </ReactMarkdown>
+                               </div>
+                             ) : summary.content ? (
+                               <div className="prose prose-sm max-w-none text-sm">
+                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                   {summary.content}
+                                 </ReactMarkdown>
+                               </div>
+                             ) : (
+                               <p>Summary content not available</p>
+                             )}
+                           </div>
+                         </div>
+                       ) : (
+                         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                           <div className="flex justify-between items-center">
+                             <div>
+                               <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                               <p className="text-sm text-yellow-700">Generate an AI summary for this regulation</p>
+                             </div>
+                             <Button variant="outline" size="sm" onClick={fetchSummary} disabled={loadingSummary} className="text-yellow-700 border-yellow-300 hover:bg-yellow-100">
+                               {loadingSummary ? (
+                                 <>
+                                   <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                                   Generating...
+                                 </>
+                               ) : (
+                                 'Generate Summary'
+                               )}
+                             </Button>
+                           </div>
+                         </div>
+                       )}
                     </div>
-                   </> : null}
-              </TabsContent>
-              
-              <TabsContent value="timeline" className="p-6 h-full m-0 overflow-auto">
-                <h2 className="text-xl font-medium mb-4">Timeline</h2>
-                <div className="space-y-6">
-                  {timeline.map((item, index) => <div key={index} className="relative pl-8 pb-1">
-                      {/* Timeline connector line */}
-                      {index < timeline.length - 1 && <div className="absolute left-[0.875rem] top-[1.75rem] bottom-0 w-[1px] bg-border" />}
-                      
-                      {/* Timeline marker dot */}
-                      <div className="absolute left-0 top-1.5">
-                        <CircleDot className="h-5 w-5 text-primary" />
-                      </div>
-                      
-                      {/* Timeline content */}
-                      <div>
-                        <div className="font-medium text-base">{item.stage}</div>
-                        <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
-                        <p className="text-sm">{item.description}</p>
-                      </div>
-                    </div>)}
-                </div>
-              </TabsContent>
-              
-              <TabsContent value="commentary" className="h-full m-0 overflow-auto">
-                {!commentaryGenerated && !loadingCommentary ? <div className="p-6">
+                  </>
+                ) : null
+              },
+              {
+                value: "timeline",
+                label: "Timeline",
+                content: (
+                  <>
+                    <h2 className="text-xl font-medium mb-4">Timeline</h2>
+                    <div className="space-y-6">
+                      {timeline.map((item, index) => (
+                        <div key={index} className="relative pl-8 pb-1">
+                          {/* Timeline connector line */}
+                          {index < timeline.length - 1 && (
+                            <div className="absolute left-[0.875rem] top-[1.75rem] bottom-0 w-[1px] bg-border" />
+                          )}
+                          
+                          {/* Timeline marker dot */}
+                          <div className="absolute left-0 top-1.5">
+                            <CircleDot className="h-5 w-5 text-primary" />
+                          </div>
+                          
+                          {/* Timeline content */}
+                          <div>
+                            <div className="font-medium text-base">{item.stage}</div>
+                            <div className="text-sm text-muted-foreground mb-1">{item.date}</div>
+                            <p className="text-sm">{item.description}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )
+              },
+              {
+                value: "commentary",
+                label: "AI Commentary",
+                content: !commentaryGenerated && !loadingCommentary ? (
+                  <div className="p-6">
                     <div className="rounded-lg p-6 text-center bg-amber-50">
                       <div className="mb-4">
                         <h3 className="font-medium text-yellow-900 mb-2">AI Expert Commentary</h3>
                         <p className="text-sm text-yellow-700">Generate expert analysis and perspectives on this regulation from multiple viewpoints.</p>
                       </div>
                       <Button onClick={generateAICommentary} disabled={loadingCommentary} className="bg-yellow-600 hover:bg-yellow-700 text-white">
-                        {loadingCommentary ? <>
+                        {loadingCommentary ? (
+                          <>
                             <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
                             Generating Commentary...
-                          </> : <>
+                          </>
+                        ) : (
+                          <>
                             <RefreshCw className="h-4 w-4 mr-2" />
                             Generate Expert Commentary
-                          </>}
+                          </>
+                        )}
                       </Button>
                     </div>
-                  </div> : loadingCommentary ? <div className="p-6 space-y-6">
+                  </div>
+                ) : loadingCommentary ? (
+                  <div className="p-6 space-y-6">
                     <div className="space-y-3">
                       <Skeleton className="h-6 w-48" />
                       <Skeleton className="h-4 w-72" />
                     </div>
                     
                     {/* Commentary blocks skeleton */}
-                    {[1, 2, 3].map(i => <div key={i} className="border-t pt-6 space-y-3">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="border-t pt-6 space-y-3">
                         <div className="flex justify-between items-start">
                           <div className="space-y-2">
                             <Skeleton className="h-5 w-32" />
@@ -929,9 +934,13 @@ export default function RegulationDetailsPage() {
                           <Skeleton className="h-4 w-3/4" />
                           <Skeleton className="h-4 w-5/6" />
                         </div>
-                      </div>)}
-                  </div> : <div className="">
-                    {aiCommentary.length > 0 ? <>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="">
+                    {aiCommentary.length > 0 ? (
+                      <>
                         <div className="p-4 bg-blue-50">
                           <div className="flex justify-between items-center">
                             <div>
@@ -943,7 +952,8 @@ export default function RegulationDetailsPage() {
                             </Button>
                           </div>
                         </div>
-                        {aiCommentary.map(commentary => <div key={commentary.id} className="p-6">
+                        {aiCommentary.map(commentary => (
+                          <div key={commentary.id} className="p-6">
                             <div className="flex justify-between items-start mb-3">
                               <div>
                                 <h3 className="font-medium">{commentary.expert}</h3>
@@ -966,17 +976,22 @@ export default function RegulationDetailsPage() {
                             <div className="prose prose-sm max-w-none text-sm">
                               <ReactMarkdown>{commentary.content}</ReactMarkdown>
                             </div>
-                          </div>)}
-                      </> : <div className="p-6 text-center">
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <div className="p-6 text-center">
                         <p className="text-muted-foreground">No commentary generated yet.</p>
                         <Button onClick={generateAICommentary} className="mt-4" disabled={loadingCommentary}>
                           Generate Commentary
                         </Button>
-                      </div>}
-                  </div>}
-              </TabsContent>
-            </div>
-          </Tabs>
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+            ]}
+          />
         </div>
       </div>
       
