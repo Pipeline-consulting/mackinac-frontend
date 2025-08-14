@@ -670,7 +670,7 @@ export default function RegulationDetailsPage() {
       
       <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
         <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
-          <div className="p-4 border-b">
+          <div className="h-12 px-4 flex items-center border-b">
             <div className="flex justify-between items-center">
               <h2 className="font-medium">Chat</h2>
               <div className="flex items-center gap-2">
