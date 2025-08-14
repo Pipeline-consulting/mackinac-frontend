@@ -1108,7 +1108,7 @@ export default function RegulationDetailsPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="divide-y">
+                  <div className="">
                     {aiCommentary.length > 0 ? (
                       <>
                         <div className="p-4 bg-blue-50">
