@@ -21,7 +21,7 @@ export function Sidebar() {
   };
   return <div className="w-56 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
       <div className="p-4 border-b border-mine-shaft-800">
-        <img src="/lovable-uploads/966fde04-772c-41e2-b419-dfdaa54503c3.png" alt="Mackinac Center Logo" className="h-8 w-full object-contain" />
+        <img src="/lovable-uploads/966fde04-772c-41e2-b419-dfdaa54503c3.png" alt="Mackinac Center Logo" className="h-11 w-full object-contain" />
       </div>
       
       <div className="p-3">
