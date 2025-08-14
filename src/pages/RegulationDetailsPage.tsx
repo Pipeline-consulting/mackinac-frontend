@@ -1111,7 +1111,7 @@ export default function RegulationDetailsPage() {
                   <div className="divide-y">
                     {aiCommentary.length > 0 ? (
                       <>
-                        <div className="p-4 bg-blue-50 border-b border-blue-200">
+                        <div className="p-4 bg-blue-50">
                           <div className="flex justify-between items-center">
                             <div>
                               <h3 className="font-medium text-blue-900">AI-Generated Expert Commentary</h3>
