@@ -773,14 +773,12 @@ export default function AgentDetailsPage() {
                 value: "instructions",
                 label: "Instructions", 
                 content: (
-                  <div className="flex-1 flex flex-col min-h-0 -m-6 -mt-2">
-                    <Textarea 
-                      value={instructions}
-                      onChange={(e) => setInstructions(e.target.value)}
-                      className="flex-1 min-h-0 p-6 resize-none rounded-md border border-input bg-mine-shaft-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      placeholder="Enter instructions for the AI agent..."
-                    />
-                  </div>
+                <Textarea 
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  className="flex-1 min-h-0 resize-none"
+                  placeholder="Enter instructions for the AI agent..."
+                />
                 )
               },
               {
