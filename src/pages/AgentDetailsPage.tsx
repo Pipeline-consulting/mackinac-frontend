@@ -878,7 +878,7 @@ export default function AgentDetailsPage() {
                                     >
                                       <Trash2 className="h-3 w-3" />
                                     </Button>
-                                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                    
                                   </div>
                                 </div>
                               </AccordionTrigger>
