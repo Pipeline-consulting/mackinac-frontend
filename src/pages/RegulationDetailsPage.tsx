@@ -530,7 +530,7 @@ export default function RegulationDetailsPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
       <div className="mb-6">
-        <div className="flex justify-between items-start mt-2">
+        <div className="flex justify-between items-center mt-2">
           <div className="flex items-start gap-4">
             <Link to="/" className="inline-flex items-center text-sm text-primary hover:underline">
               <ArrowLeft className="h-4 w-4 mr-1" />
