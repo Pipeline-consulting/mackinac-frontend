@@ -659,8 +659,15 @@ export default function RegulationDetailsPage() {
                 Saved in {currentFolder.name}
               </span>
             )}
-            <Button variant="ghost" onClick={handleSave} className={`bg-calypso-100 text-calypso-800 hover:bg-calypso-200 ${saved ? "bg-calypso-200" : ""}`}>
-              <Bookmark className={`h-4 w-4 mr-2 text-calypso-800 ${saved ? "fill-calypso-800" : ""}`} />
+            <Button 
+              variant="ghost" 
+              onClick={handleSave} 
+              className={saved 
+                ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600" 
+                : "text-mine-shaft-600 border border-mine-shaft-300 hover:bg-mine-shaft-100"
+              }
+            >
+              <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
           </div>
