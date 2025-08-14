@@ -54,7 +54,16 @@ export default function ChatPage() {
     const savedHistory = localStorage.getItem('chatPageHistory');
     if (savedHistory) {
       try {
-        setConversationHistory(JSON.parse(savedHistory));
+        const parsedHistory = JSON.parse(savedHistory);
+        // Convert timestamp strings back to Date objects
+        const historyWithDates = parsedHistory.map((conversation: any) => ({
+          ...conversation,
+          messages: conversation.messages.map((msg: any) => ({
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          }))
+        }));
+        setConversationHistory(historyWithDates);
       } catch (error) {
         console.error('Error loading conversation history:', error);
       }
