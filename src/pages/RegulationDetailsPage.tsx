@@ -676,7 +676,7 @@ export default function RegulationDetailsPage() {
                   variant="ghost"
                   size="sm" 
                   onClick={resetConversation}
-                  className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                  className="text-shakespeare-500 hover:bg-shakespeare-600 hover:text-shakespeare-900"
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Reset
@@ -686,7 +686,7 @@ export default function RegulationDetailsPage() {
                     <Button 
                       variant="ghost"
                       size="sm"
-                      className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                      className="text-shakespeare-500 hover:bg-shakespeare-600 hover:text-shakespeare-900"
                     >
                       <History className="h-4 w-4 mr-2" />
                       History
