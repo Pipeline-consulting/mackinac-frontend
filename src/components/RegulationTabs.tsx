@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
@@ -35,7 +36,7 @@ export function RegulationTabs({ tabs, defaultValue, className = "" }: Regulatio
           <TabsContent 
             key={tab.value}
             value={tab.value} 
-            className="px-6 pt-0 pb-8 space-y-4 h-full m-0"
+            className="px-6 py-10 space-y-4 h-full m-0"
           >
             {tab.content}
           </TabsContent>
