@@ -2,7 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -176,6 +176,39 @@ export default function RegulationDetailsPage() {
     const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
     setConversationHistory(updatedHistory);
     localStorage.setItem('regulationChatHistory', JSON.stringify(updatedHistory));
+  };
+
+  // Function to reset conversation
+  const resetConversation = () => {
+    // Save current conversation to history if it has meaningful content
+    saveConversationToHistory(messages);
+    
+    // Clear messages
+    setMessages([]);
+    
+    // Generate new conversation ID
+    const timestamp = Date.now();
+    const randomStr = Math.random().toString(36).substring(2, 9);
+    const newConversationId = `feed_conv_${timestamp}_${randomStr}`;
+    setConversationId(newConversationId);
+    
+    // Reset loading state
+    setIsLoadingMessage(false);
+    
+    // Add initial greeting message after a short delay
+    setTimeout(() => {
+      setMessages([{
+        id: `agent-greeting-${Date.now()}`,
+        content: "Hello! I'm your AI assistant for this regulation. I can help you understand the content, answer questions, and provide context. What would you like to know?",
+        sender: "agent"
+      }]);
+    }, 100);
+    
+    toast({
+      title: "Conversation reset",
+      description: "Started a new conversation. Previous conversation saved to history.",
+      duration: 3000,
+    });
   };
 
   const sendMessage = async () => {
@@ -640,14 +673,19 @@ export default function RegulationDetailsPage() {
           <div className="p-4 border-b">
             <div className="flex justify-between items-center">
               <h2 className="font-medium">Chat</h2>
-              <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <History className="h-4 w-4 mr-2" />
-                    History
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={resetConversation}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Reset
+                </Button>
+                <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+                  <SheetTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <History className="h-4 w-4 mr-2" />
+                      History
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="right" className="w-[400px] sm:w-[540px]">
                   <SheetHeader>
                     <SheetTitle>Conversation History</SheetTitle>
                     <SheetDescription>
@@ -679,8 +717,9 @@ export default function RegulationDetailsPage() {
                       </div>
                     )}
                   </div>
-                </SheetContent>
-              </Sheet>
+                  </SheetContent>
+                </Sheet>
+              </div>
             </div>
           </div>
           
