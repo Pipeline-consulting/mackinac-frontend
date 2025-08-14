@@ -865,7 +865,7 @@ export default function AgentDetailsPage() {
                             <AccordionItem key={agent.id} value={agent.id} className="border border-gray-200 rounded-lg mb-3">
                               <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-mine-shaft-100">
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="font-medium text-left">{agent.name}</span>
+                                  <span className="text-sm text-left">{agent.name}</span>
                                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                     <Button
                                       variant="ghost"
