@@ -807,7 +807,7 @@ export default function AgentDetailsPage() {
                           
                           <div className="space-y-4">
                             <div>
-                              <label className="text-sm font-medium text-gray-700 mb-1 block">Name</label>
+                              <label className="text-sm text-mine-shaft-500 mb-1 block">Name</label>
                               <Input 
                                 value={newAgentName}
                                 onChange={(e) => setNewAgentName(e.target.value)}
@@ -816,7 +816,7 @@ export default function AgentDetailsPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-sm font-medium text-gray-700 mb-1 block">Description (Optional)</label>
+                              <label className="text-sm text-mine-shaft-500 mb-1 block">Description (Optional)</label>
                               <Input 
                                 value={newAgentDescription}
                                 onChange={(e) => setNewAgentDescription(e.target.value)}
@@ -825,7 +825,7 @@ export default function AgentDetailsPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-sm font-medium text-gray-700 mb-1 block">Instructions</label>
+                              <label className="text-sm text-mine-shaft-500 mb-1 block">Instructions</label>
                               <Textarea 
                                 value={newAgentInstructions}
                                 onChange={(e) => setNewAgentInstructions(e.target.value)}
@@ -885,7 +885,7 @@ export default function AgentDetailsPage() {
                               <AccordionContent className="px-4 pb-4">
                                 <div className="space-y-3">
                                   <div>
-                                    <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
+                                    <label className="text-sm text-mine-shaft-500 mb-1 block">Title</label>
                                     <Input 
                                       value={agent.name}
                                       onChange={(e) => {
@@ -903,7 +903,7 @@ export default function AgentDetailsPage() {
                                     />
                                   </div>
                                   <div>
-                                    <label className="text-sm font-medium text-gray-700 mb-1 block">Prompt</label>
+                                    <label className="text-sm text-mine-shaft-500 mb-1 block">Prompt</label>
                                     <Textarea 
                                       value={agent.instructions}
                                       onChange={(e) => {
