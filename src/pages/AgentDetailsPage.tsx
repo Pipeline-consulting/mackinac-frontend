@@ -83,15 +83,9 @@ export default function AgentDetailsPage() {
     setConversationId(generateConversationId());
   }, []);
 
-  // Auto scroll to bottom when new messages arrive (only if user is near bottom)
+  // Auto scroll to bottom when new messages arrive
   useEffect(() => {
-    const scrollContainer = messagesEndRef.current?.parentElement;
-    if (scrollContainer) {
-      const isNearBottom = scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 100;
-      if (isNearBottom) {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }
-    }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   // Clear chat when document selection changes
@@ -418,19 +412,28 @@ export default function AgentDetailsPage() {
       sender: "user" as const
     };
     
-    // Add user message and typing indicator
-    setMessages(prev => [
-      ...prev, 
-      userMessage,
-      {
-        id: `typing-${Date.now()}`,
-        content: "typing...",
-        sender: "agent" as const
-      }
-    ]);
-    
-    // Clear input and set loading
+    // Clear input and add user message immediately
+    const currentMessage = message;
     setMessage("");
+    setMessages(prev => [...prev, userMessage]);
+    
+    // Force immediate scroll after user message
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 0);
+    
+    // Add typing indicator after a brief delay
+    setTimeout(() => {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `typing-${Date.now()}`,
+          content: "typing...",
+          sender: "agent" as const
+        }
+      ]);
+    }, 100);
+    
     setIsLoadingMessage(true);
     
     try {
