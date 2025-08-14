@@ -877,7 +877,7 @@ export default function RegulationDetailsPage() {
             </div>
             
             <div className="flex-1 overflow-auto">
-              <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
+              <TabsContent value="summary" className="p-6 space-y-4 h-full m-0 pb-8">
                 {loadingRegulation ? (
                   <div className="space-y-4">
                     {/* Regulation Info Skeleton */}
