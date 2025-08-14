@@ -840,6 +840,21 @@ export default function RegulationDetailsPage() {
               <TabsContent value="summary" className="p-6 space-y-4 h-full m-0">
                 {currentRegulation && (
                   <>
+                    {/* Regulation Info Section */}
+                    <div className="flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-4">
+                        <div>
+                          <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <StatusBadge status={currentRegulation.status} />
+                      </div>
+                    </div>
                     
                     {/* AI Summary Section */}
                     <div className="w-full space-y-4">
@@ -903,20 +918,6 @@ export default function RegulationDetailsPage() {
                       
                       {/* Original content as fallback */}
                       
-                      <div className="flex justify-between items-center mt-3 text-xs">
-                        <div className="flex items-center gap-4">
-                          <div>
-                            <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <StatusBadge status={currentRegulation.status} />
-                        </div>
-                      </div>
                       
                       {/* <Button variant="outline" className="mt-2">
                         <svg
