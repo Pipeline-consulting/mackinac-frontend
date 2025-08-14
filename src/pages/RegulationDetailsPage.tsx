@@ -121,14 +121,11 @@ export default function RegulationDetailsPage() {
     setConversationId(generateConversationId());
   }, []);
 
-  // Auto scroll to bottom when new messages arrive (only if user is near bottom)
+  // Auto scroll to bottom when new messages arrive - always scroll for better UX
   useEffect(() => {
     const scrollContainer = messagesEndRef.current?.parentElement;
     if (scrollContainer) {
-      const isNearBottom = scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 100;
-      if (isNearBottom) {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages]);
   
@@ -228,19 +225,29 @@ export default function RegulationDetailsPage() {
       sender: "user" as const
     };
     
-    // Add user message and typing indicator
-    setMessages(prev => [
-      ...prev, 
-      userMessage,
-      {
-        id: `typing-${Date.now()}`,
-        content: "typing...",
-        sender: "agent" as const
-      }
-    ]);
-    
-    // Clear input and set loading
+    // Clear input immediately for better UX
     setMessage("");
+    
+    // Add user message immediately
+    setMessages(prev => [...prev, userMessage]);
+    
+    // Force scroll to show user message immediately
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 50);
+    
+    // Add typing indicator after a brief moment
+    setTimeout(() => {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `typing-${Date.now()}`,
+          content: "Typing...",
+          sender: "agent" as const
+        }
+      ]);
+    }, 100);
+    
     setIsLoadingMessage(true);
     
     try {
@@ -267,7 +274,7 @@ export default function RegulationDetailsPage() {
       
       // Remove typing indicator and add agent response
       setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
+        const withoutTyping = prev.filter(msg => !msg.content.toLowerCase().includes("typing"));
         const finalMessages = [
           ...withoutTyping,
           {
@@ -292,7 +299,7 @@ export default function RegulationDetailsPage() {
       
       // Remove typing indicator and add error message
       setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
+        const withoutTyping = prev.filter(msg => !msg.content.toLowerCase().includes("typing"));
         return [
           ...withoutTyping,
           {
@@ -794,13 +801,13 @@ export default function RegulationDetailsPage() {
                         ? 'bg-secondary text-secondary-foreground' 
                         : 'bg-primary text-primary-foreground'
                     }`}>
-                      {msg.content === "typing..." ? (
-                        <div className="flex items-center space-x-1">
-                          <span className="text-sm italic">Typing</span>
+                      {msg.content.toLowerCase().includes("typing") ? (
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm">Typing</span>
                           <div className="flex space-x-1">
-                            <div className="w-1 h-1 bg-current rounded-full animate-pulse"></div>
-                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
-                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
+                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
+                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{animationDelay: '0.3s'}}></div>
+                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{animationDelay: '0.6s'}}></div>
                           </div>
                         </div>
                       ) : (
