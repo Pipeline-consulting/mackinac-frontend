@@ -22,14 +22,7 @@ interface Message {
 
 export default function ChatPage() {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
-      sender: "ai",
-      timestamp: new Date()
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string>("");
@@ -52,6 +45,46 @@ export default function ChatPage() {
   // Typing animation state
   const [isTyping, setIsTyping] = useState(false);
   const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
+
+  // Function to start typing animation for greeting message
+  const startTypingGreeting = () => {
+    const messageId = "ai-greeting";
+    const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
+    
+    // Start with empty message
+    setMessages([{
+      id: messageId,
+      content: "",
+      sender: "ai",
+      timestamp: new Date()
+    }]);
+    
+    setIsTyping(true);
+    setTypingMessageId(messageId);
+    
+    // Type out the message character by character
+    let currentIndex = 0;
+    const typeInterval = setInterval(() => {
+      if (currentIndex < fullMessage.length) {
+        setMessages([{
+          id: messageId,
+          content: fullMessage.substring(0, currentIndex + 1),
+          sender: "ai",
+          timestamp: new Date()
+        }]);
+        currentIndex++;
+      } else {
+        clearInterval(typeInterval);
+        setIsTyping(false);
+        setTypingMessageId(null);
+      }
+    }, 30); // 30ms between each character
+  };
+
+  // Start typing animation when component mounts
+  useEffect(() => {
+    startTypingGreeting();
+  }, []);
 
   // Load conversation history from localStorage
   useEffect(() => {
@@ -100,13 +133,8 @@ export default function ChatPage() {
       setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
       // Save previous conversation to history if it has meaningful content
       saveConversationToHistory();
-      // Reset messages to initial greeting
-      setMessages([{
-        id: "1",
-        content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
-        sender: "ai",
-        timestamp: new Date()
-      }]);
+      // Reset messages with typing animation
+      startTypingGreeting();
     }
   }, [selectedSourceId]);
 
@@ -307,39 +335,8 @@ export default function ChatPage() {
         <Button size="sm" onClick={() => {
           // Generate new conversation ID and reset chat
           setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-          
-          // Create message with typing animation
-          const messageId = "ai-greeting";
-          const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
-          
-          // Start with empty message
-          setMessages([{
-            id: messageId,
-            content: "",
-            sender: "ai",
-            timestamp: new Date()
-          }]);
-          
-          setIsTyping(true);
-          setTypingMessageId(messageId);
-          
-          // Type out the message character by character
-          let currentIndex = 0;
-          const typeInterval = setInterval(() => {
-            if (currentIndex < fullMessage.length) {
-              setMessages([{
-                id: messageId,
-                content: fullMessage.substring(0, currentIndex + 1),
-                sender: "ai",
-                timestamp: new Date()
-              }]);
-              currentIndex++;
-            } else {
-              clearInterval(typeInterval);
-              setIsTyping(false);
-              setTypingMessageId(null);
-            }
-          }, 30); // 30ms between each character
+          // Start typing animation
+          startTypingGreeting();
         }}>
           <Plus className="h-4 w-4 mr-2" />
           New Chat
