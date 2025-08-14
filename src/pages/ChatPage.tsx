@@ -259,13 +259,9 @@ export default function ChatPage() {
                 </div>
               ) : (
                 conversationHistory.map((conversation) => (
-                  <div
-                    key={conversation.id}
-                    className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer transition-colors group"
-                    onClick={() => loadConversation(conversation)}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 min-w-0">
+                  <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
                           {conversation.title}
                         </h3>
@@ -276,17 +272,16 @@ export default function ChatPage() {
                           {conversation.date} • {conversation.messages.length} messages
                         </p>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="opacity-0 group-hover:opacity-100 transition-opacity"
+                      <button
+                        className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors"
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteConversation(conversation.id);
                         }}
+                        aria-label="Delete conversation"
                       >
                         <X className="h-4 w-4" />
-                      </Button>
+                      </button>
                     </div>
                   </div>
                 ))
