@@ -633,6 +633,11 @@ export default function RegulationDetailsPage() {
                     </Button>
                   </SheetTrigger>
                   <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+                  <div className="w-full bg-red-500/10 border-b border-red-500/20 -m-6 mb-6 px-6 py-3">
+                    <div className="text-xs text-red-600 font-medium text-center">
+                      ⚠️ Not functional, still in development
+                    </div>
+                  </div>
                   <SheetHeader>
                     <SheetTitle>Conversation History</SheetTitle>
                     <SheetDescription>
