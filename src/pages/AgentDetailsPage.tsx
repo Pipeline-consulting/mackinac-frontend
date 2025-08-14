@@ -792,7 +792,7 @@ export default function AgentDetailsPage() {
                       <h3 className="text-sm font-medium">Commentary Prompts</h3>
                       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
                         <DialogTrigger asChild>
-                          <Button size="sm" variant="outline">
+                          <Button size="sm" variant="ghost" className="hover:bg-shakespeare-100 hover:text-shakespeare-900 text-shakespeare-900">
                             <Plus className="h-4 w-4 mr-2" />
                             Add Prompt
                           </Button>
