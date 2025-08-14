@@ -675,7 +675,7 @@ export default function AgentDetailsPage() {
     <div className="p-6 h-screen flex flex-col max-h-screen">
       <div className="flex justify-between items-center mb-6 flex-shrink-0">
         <div className="flex-1">
-          <h1 className="text-2xl font-bold mb-2">AI Agent <span className="text-primary">{agentName}</span></h1>
+          <h1 className="text-2xl text-mine-shaft-800 mb-2">AI Agent: {agentName}</h1>
           
         </div>
         
