@@ -951,7 +951,7 @@ export default function AgentDetailsPage() {
                   variant="outline" 
                   role="combobox" 
                   aria-expanded={openDocumentSelect}
-                  className="w-full justify-between bg-white hover:bg-mine-shaft-100"
+                  className="w-full justify-between bg-white hover:bg-mine-shaft-100 hover:text-foreground"
                 >
                   <span className="truncate">
                     {selectedDocument ? selectedDocument.title : "Select a document..."}
