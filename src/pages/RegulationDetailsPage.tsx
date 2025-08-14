@@ -622,10 +622,14 @@ export default function RegulationDetailsPage() {
       <div className="mb-6">
         <div className="flex justify-between items-center mt-2">
           <div className="flex items-center gap-4">
-            <Link to="/" className="inline-flex items-center text-sm text-primary hover:underline">
+            <Button 
+              variant="link" 
+              className="p-0 h-auto text-sm" 
+              onClick={() => window.history.back()}
+            >
               <ArrowLeft className="h-4 w-4 mr-1" />
               <span>Back</span>
-            </Link>
+            </Button>
             
             <div>
               {loadingRegulation ? (
