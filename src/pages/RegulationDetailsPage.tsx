@@ -672,13 +672,20 @@ export default function RegulationDetailsPage() {
              <div className="flex justify-between items-center w-full">
               <h2 className="font-medium">Chat</h2>
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={resetConversation}>
+                <Button 
+                  size="sm" 
+                  onClick={resetConversation}
+                  className="bg-shakespeare-600 text-white hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Reset
                 </Button>
                 <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
                   <SheetTrigger asChild>
-                    <Button variant="ghost" size="sm">
+                    <Button 
+                      size="sm"
+                      className="bg-shakespeare-600 text-white hover:bg-shakespeare-100 hover:text-shakespeare-900"
+                    >
                       <History className="h-4 w-4 mr-2" />
                       History
                     </Button>
