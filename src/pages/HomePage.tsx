@@ -216,7 +216,7 @@ export default function HomePage() {
             </SelectContent>
           </Select>
 
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-[200px]">
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="bg-mine-shaft-100">
               <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
               <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
