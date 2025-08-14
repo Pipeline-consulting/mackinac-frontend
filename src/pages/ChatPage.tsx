@@ -81,11 +81,6 @@ export default function ChatPage() {
     }, 30); // 30ms between each character
   };
 
-  // Start typing animation when component mounts
-  useEffect(() => {
-    startTypingGreeting();
-  }, []);
-
   // Load conversation history from localStorage
   useEffect(() => {
     const savedHistory = localStorage.getItem('chatPageHistory');
@@ -107,15 +102,17 @@ export default function ChatPage() {
     }
   }, []);
 
-  // Load sources on component mount
+  // Load sources on component mount and start typing animation
   useEffect(() => {
     const loadSources = async () => {
       try {
         const sourcesData = await api.getSources();
         setSources(sourcesData);
-        // Set first source as default
+        // Set first source as default and start typing animation
         if (sourcesData.length > 0) {
           setSelectedSourceId(sourcesData[0].id);
+          // Start typing animation only on initial load
+          startTypingGreeting();
         }
       } catch (error) {
         console.error('Failed to load sources:', error);
@@ -127,14 +124,17 @@ export default function ChatPage() {
     loadSources();
   }, []);
 
-  // Generate new conversation ID when source changes
+  // Generate new conversation ID when source changes (but not on initial load)
   useEffect(() => {
-    if (selectedSourceId) {
-      setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-      // Save previous conversation to history if it has meaningful content
-      saveConversationToHistory();
-      // Reset messages with typing animation
-      startTypingGreeting();
+    if (selectedSourceId && !isLoadingSources) {
+      // Only reset conversation if this is not the initial load
+      if (messages.length > 0) {
+        setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+        // Save previous conversation to history if it has meaningful content
+        saveConversationToHistory();
+        // Reset messages with typing animation
+        startTypingGreeting();
+      }
     }
   }, [selectedSourceId]);
 
