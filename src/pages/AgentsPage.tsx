@@ -183,8 +183,26 @@ export default function AgentsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <div className="space-y-4">
+          {/* Agent Card Skeletons */}
+          {[...Array(6)].map((_, index) => (
+            <div key={index} className="border rounded-lg p-5 bg-card animate-pulse">
+              <div className="flex items-start">
+                {/* Avatar skeleton */}
+                <div className="w-10 h-10 rounded-full bg-muted mr-4 flex-shrink-0"></div>
+                
+                <div className="flex-1 space-y-2">
+                  {/* Title skeleton */}
+                  <div className="h-5 bg-muted rounded w-1/3"></div>
+                  {/* Description skeleton */}
+                  <div className="h-4 bg-muted rounded w-2/3"></div>
+                  <div className="h-4 bg-muted rounded w-1/2"></div>
+                  {/* Date skeleton */}
+                  <div className="h-3 bg-muted rounded w-1/4 mt-3"></div>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="space-y-4">
