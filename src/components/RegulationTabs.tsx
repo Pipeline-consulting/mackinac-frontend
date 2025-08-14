@@ -36,7 +36,7 @@ export function RegulationTabs({ tabs, defaultValue, className = "" }: Regulatio
           <TabsContent 
             key={tab.value}
             value={tab.value} 
-            className="p-3 space-y-4 h-full m-0"
+            className="px-6 py-10 space-y-4 h-full m-0"
           >
             {tab.content}
           </TabsContent>
