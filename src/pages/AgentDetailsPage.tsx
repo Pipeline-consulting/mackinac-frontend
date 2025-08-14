@@ -977,19 +977,15 @@ export default function AgentDetailsPage() {
                           className="py-3"
                         >
                           <div className="flex items-start space-x-2 w-full">
-                            <div className="flex flex-col space-y-1 flex-1">
-                              {doc.regulationId && (
-                                <span className="text-xs text-muted-foreground">{doc.regulationId}</span>
-                              )}
-                              <span className="font-medium text-sm">{doc.title}</span>
-                              <span className="text-xs text-muted-foreground">{doc.sourceName}</span>
-                            </div>
                             <Check
                               className={cn(
                                 "h-4 w-4 shrink-0",
                                 selectedDocument?.id === doc.id ? "opacity-100" : "opacity-0"
                               )}
                             />
+                            <div className="flex flex-col space-y-1 flex-1">
+                              <span className="font-medium text-sm">{doc.title}</span>
+                            </div>
                           </div>
                         </CommandItem>
                       ))}
