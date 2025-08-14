@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Send, Bot, User, Loader2 } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Send, Bot, User, Loader2, History, Clock, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import type { APISource } from "../types";
@@ -36,6 +37,29 @@ export default function ChatPage() {
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // History drawer state
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [conversationHistory, setConversationHistory] = useState<Array<{
+    id: string;
+    title: string;
+    date: string;
+    sourceTitle: string;
+    sourceId: string;
+    messages: Message[];
+  }>>([]);
+
+  // Load conversation history from localStorage
+  useEffect(() => {
+    const savedHistory = localStorage.getItem('chatPageHistory');
+    if (savedHistory) {
+      try {
+        setConversationHistory(JSON.parse(savedHistory));
+      } catch (error) {
+        console.error('Error loading conversation history:', error);
+      }
+    }
+  }, []);
+
   // Load sources on component mount
   useEffect(() => {
     const loadSources = async () => {
@@ -60,8 +84,53 @@ export default function ChatPage() {
   useEffect(() => {
     if (selectedSourceId) {
       setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+      // Save previous conversation to history if it has meaningful content
+      saveConversationToHistory();
+      // Reset messages to initial greeting
+      setMessages([{
+        id: "1",
+        content: "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.",
+        sender: "ai",
+        timestamp: new Date()
+      }]);
     }
   }, [selectedSourceId]);
+
+  // Function to save conversation to history
+  const saveConversationToHistory = () => {
+    if (messages.length <= 1 || !selectedSourceId) return; // Don't save greeting-only conversations
+
+    const selectedSource = sources.find(s => s.id === selectedSourceId);
+    if (!selectedSource) return;
+
+    const conversation = {
+      id: conversationId,
+      title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
+      date: new Date().toLocaleDateString(),
+      sourceTitle: selectedSource.name,
+      sourceId: selectedSourceId,
+      messages: messages
+    };
+
+    const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
+    setConversationHistory(updatedHistory);
+    localStorage.setItem('chatPageHistory', JSON.stringify(updatedHistory));
+  };
+
+  // Function to load conversation from history
+  const loadConversation = (conversation: typeof conversationHistory[0]) => {
+    setMessages(conversation.messages);
+    setSelectedSourceId(conversation.sourceId);
+    setConversationId(conversation.id);
+    setHistoryOpen(false);
+  };
+
+  // Function to delete conversation from history
+  const deleteConversation = (conversationId: string) => {
+    const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
+    setConversationHistory(updatedHistory);
+    localStorage.setItem('chatPageHistory', JSON.stringify(updatedHistory));
+  };
 
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
@@ -109,7 +178,11 @@ export default function ChatPage() {
 
       setMessages(prev => {
         const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
-        return [...withoutThinking, aiMessage];
+        const finalMessages = [...withoutThinking, aiMessage];
+        
+        // Save to history after successful response
+        setTimeout(() => saveConversationToHistory(), 100);
+        return finalMessages;
       });
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -140,8 +213,7 @@ export default function ChatPage() {
   return (
     <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Chat with AI</h1>
-        <div className="w-[340px]">
+        <div className="w-[300px]">
           <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
@@ -159,6 +231,68 @@ export default function ChatPage() {
             </SelectContent>
           </Select>
         </div>
+
+        <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="sm">
+              <History className="h-4 w-4 mr-2" />
+              History
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-[400px] sm:w-[500px]">
+            <SheetHeader>
+              <SheetTitle>Conversation History</SheetTitle>
+              <SheetDescription>
+                View and manage your previous conversations
+              </SheetDescription>
+            </SheetHeader>
+            
+            <div className="mt-6 space-y-4">
+              {conversationHistory.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Clock className="h-12 w-12 text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground">No conversation history yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Start chatting to see your conversations here
+                  </p>
+                </div>
+              ) : (
+                conversationHistory.map((conversation) => (
+                  <div
+                    key={conversation.id}
+                    className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer transition-colors group"
+                    onClick={() => loadConversation(conversation)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-medium text-sm truncate mb-1">
+                          {conversation.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground mb-2">
+                          Source: {conversation.sourceTitle}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {conversation.date} • {conversation.messages.length} messages
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteConversation(conversation.id);
+                        }}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
