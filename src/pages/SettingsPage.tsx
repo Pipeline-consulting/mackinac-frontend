@@ -21,6 +21,8 @@ export default function SettingsPage() {
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [fullName, setFullName] = useState(user?.name || "");
+  const [updatingProfile, setUpdatingProfile] = useState(false);
   
   // Hidden users that should not appear in the members list
   const hiddenUserEmails = [
@@ -171,6 +173,40 @@ export default function SettingsPage() {
       toast.error("Failed to upload avatar");
     } finally {
       setUploadingAvatar(false);
+    }
+  };
+
+  const handleProfileUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!fullName.trim()) {
+      toast.error("Name cannot be empty");
+      return;
+    }
+    
+    setUpdatingProfile(true);
+    
+    try {
+      // Update profile in database
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name: fullName.trim() })
+        .eq('id', user?.id);
+
+      if (error) {
+        console.error('Profile update error:', error);
+        toast.error(`Failed to update profile: ${error.message}`);
+        return;
+      }
+
+      // Update local context
+      updateUser({ name: fullName.trim() });
+      toast.success("Profile updated successfully");
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      toast.error("Failed to update profile");
+    } finally {
+      setUpdatingProfile(false);
     }
   };
 
@@ -429,20 +465,34 @@ export default function SettingsPage() {
                 
                 {/* Profile fields on the right */}
                 <div className="flex-grow space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Full Name</label>
-                    <Input readOnly defaultValue={user?.name || "Michael Van Beek"} />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Email</label>
-                    <Input readOnly defaultValue={user?.email || "VanBeek@mackinac.org"} />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Role</label>
-                    <Input defaultValue={user?.role || "Administrator"} readOnly className="bg-muted/30" />
-                  </div>
+                  <form onSubmit={handleProfileUpdate} className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Full Name</label>
+                      <Input 
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Enter your full name"
+                        required
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Email</label>
+                      <Input readOnly defaultValue={user?.email || ""} className="bg-muted/30" />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Role</label>
+                      <Input defaultValue={user?.role || ""} readOnly className="bg-muted/30" />
+                    </div>
+                    
+                    <Button 
+                      type="submit" 
+                      disabled={!fullName.trim() || fullName.trim() === user?.name || updatingProfile}
+                    >
+                      {updatingProfile ? "Updating..." : "Update Profile"}
+                    </Button>
+                  </form>
                 </div>
               </div>
             </CardContent>

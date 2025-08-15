@@ -15,6 +15,7 @@ import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { cn } from "../lib/utils";
 import { RegulationTabs } from "../components/RegulationTabs";
+import { api } from "../lib/api";
 
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -115,17 +116,9 @@ export default function AgentDetailsPage() {
 
     setLoadingCommentary(true);
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${agent.source_id}/commentary-agents`, {
-        headers: { 'accept': 'application/json' }
-      });
-      
-      if (response.ok) {
-        const data: CommentaryAgentsResponse = await response.json();
-        console.log('Fetched commentary agents:', data.agents);
-        setCommentaryAgents(data.agents || []);
-      } else {
-        console.error('Failed to fetch commentary agents:', response.status, await response.text());
-      }
+      const agents = await api.getSourceCommentaryAgents(agent.source_id);
+      console.log('Fetched commentary agents:', agents);
+      setCommentaryAgents(agents || []);
     } catch (error) {
       console.error('Error fetching commentary agents:', error);
       toast({
@@ -161,31 +154,20 @@ export default function AgentDetailsPage() {
     setLoadingDocuments(true);
     try {
       // Fetch documents only from the agent's associated source
-      const documentsResponse = await fetch(
-        `https://mackinac-research-api-production.up.railway.app/sources/${agentSourceId}/documents?page=1&page_size=100`,
-        { headers: { 'accept': 'application/json' } }
-      );
-      
-      if (!documentsResponse.ok) {
-        throw new Error('Failed to fetch documents');
-      }
-      
-      const documentsData = await documentsResponse.json();
+      const documentsData = await api.getSourceDocuments(agentSourceId, 1, 100);
       const sourceDocuments: any[] = [];
       
       if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
         // Also fetch source name for display
-        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
-          headers: { 'accept': 'application/json' }
-        });
-        
         let sourceName = 'Unknown Source';
-        if (sourcesResponse.ok) {
-          const sourcesData = await sourcesResponse.json();
-          const source = sourcesData.sources.find((s: any) => s.id === agentSourceId);
+        try {
+          const sources = await api.getSources();
+          const source = sources.find((s: any) => s.id === agentSourceId);
           if (source) {
             sourceName = source.name;
           }
+        } catch (error) {
+          console.error('Error fetching sources:', error);
         }
         
         documentsData.documents.forEach((doc: any) => {
@@ -242,47 +224,39 @@ export default function AgentDetailsPage() {
       if (!id) return;
       
       try {
-        const response = await fetch('https://mackinac-research-api-production.up.railway.app/agents/system_admin', {
-          headers: {
-            'accept': 'application/json'
-          }
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const foundAgent = data.agents.find((a: SystemAgent) => a.id === id);
+        const agents = await api.getSystemAdminAgents();
+        const foundAgent = agents.find((a: SystemAgent) => a.id === id);
           
-          if (foundAgent) {
-            setAgent(foundAgent);
-            setInstructions(foundAgent.instructions || "");
-            setAgentName(foundAgent.name || "");
-            setDescription(foundAgent.description || "");
-            
-            // Store original values for cancel functionality
-            setOriginalValues({
-              name: foundAgent.name || "",
-              description: foundAgent.description || "",
-              instructions: foundAgent.instructions || ""
-            });
-            
-            // Add initial greeting message
-            setMessages([{
-              id: `agent-greeting-${Date.now()}`,
-              content: `Hello! I'm ${foundAgent.name}. ${foundAgent.description} How can I assist you today?`,
-              sender: "agent"
-            }]);
+        if (foundAgent) {
+          setAgent(foundAgent);
+          setInstructions(foundAgent.instructions || "");
+          setAgentName(foundAgent.name || "");
+          setDescription(foundAgent.description || "");
+          
+          // Store original values for cancel functionality
+          setOriginalValues({
+            name: foundAgent.name || "",
+            description: foundAgent.description || "",
+            instructions: foundAgent.instructions || ""
+          });
+          
+          // Add initial greeting message
+          setMessages([{
+            id: `agent-greeting-${Date.now()}`,
+            content: `Hello! I'm ${foundAgent.name}. ${foundAgent.description} How can I assist you today?`,
+            sender: "agent"
+          }]);
 
-            // Fetch documents for this agent's source
-            if (foundAgent.source_id) {
-              fetchDocuments(foundAgent.source_id);
-            }
-          } else {
-            toast({
-              title: "Error",
-              description: "Agent not found.",
-              variant: "destructive",
-            });
+          // Fetch documents for this agent's source
+          if (foundAgent.source_id) {
+            fetchDocuments(foundAgent.source_id);
           }
+        } else {
+          toast({
+            title: "Error",
+            description: "Agent not found.",
+            variant: "destructive",
+          });
         }
       } catch (error) {
         console.error('Error fetching agent:', error);
@@ -437,26 +411,13 @@ export default function AgentDetailsPage() {
     setIsLoadingMessage(true);
     
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/feed-chat', {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          user_id: user.id,
-          query: userMessage.content,
-          source_id: selectedDocument.sourceId,
-          doc_id: selectedDocument.id,
-          conversation_id: conversationId
-        })
+      const data = await api.feedChat({
+        user_id: user.id,
+        query: userMessage.content,
+        source_id: selectedDocument.sourceId,
+        doc_id: selectedDocument.id,
+        conversation_id: conversationId
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to send message');
-      }
-
-      const data = await response.json();
       
       // Remove typing indicator and add agent response
       setMessages(prev => {
@@ -502,7 +463,7 @@ export default function AgentDetailsPage() {
     setRecentlySaved(false);
     
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/agents/${agent.id}`, {
+      const response = await fetch(`https://mackinac-backend-production.up.railway.app/agents/${agent.id}`, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
@@ -592,38 +553,22 @@ export default function AgentDetailsPage() {
     console.log('Creating commentary agent with payload:', payload);
     
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      console.log('Create agent response status:', response.status);
+      await api.createCommentaryAgent(payload);
+      console.log('Commentary agent created successfully');
       
-      if (response.ok) {
-        console.log('Commentary agent created successfully');
-        
-        // Reset form
-        setNewAgentName("");
-        setNewAgentDescription("");
-        setNewAgentInstructions("");
-        setCreateDialogOpen(false);
-        
-        // Refresh the list
-        await fetchCommentaryAgents();
-        
-        toast({
-          title: "Success",
-          description: "Commentary agent created successfully.",
-        });
-      } else {
-        const errorText = await response.text();
-        console.error('Create agent failed:', { status: response.status, error: errorText });
-        throw new Error(`Failed to create commentary agent: ${response.status}`);
-      }
+      // Reset form
+      setNewAgentName("");
+      setNewAgentDescription("");
+      setNewAgentInstructions("");
+      setCreateDialogOpen(false);
+      
+      // Refresh the list
+      await fetchCommentaryAgents();
+      
+      toast({
+        title: "Success",
+        description: "Commentary agent created successfully.",
+      });
     } catch (error) {
       console.error('Error creating commentary agent:', error);
       toast({
@@ -644,30 +589,13 @@ export default function AgentDetailsPage() {
     }
 
     console.log('Updating commentary agent:', { agentId, commentaryAgent });
-    const url = `https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`;
-    console.log('PUT request URL:', url);
 
     try {
-      const response = await fetch(url, {
-        method: 'PUT',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: commentaryAgent.name,
-          description: commentaryAgent.instructions.substring(0, 100) + "...",
-          instructions: commentaryAgent.instructions
-        })
+      await api.updateCommentaryAgent(agentId, {
+        name: commentaryAgent.name,
+        description: commentaryAgent.instructions.substring(0, 100) + "...",
+        instructions: commentaryAgent.instructions
       });
-
-      console.log('PUT response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('PUT request failed:', { status: response.status, error: errorText });
-        throw new Error(`Failed to update commentary agent: ${response.status} ${errorText}`);
-      }
       console.log('Commentary agent updated successfully');
       // Don't show toast for auto-save, just silently update
     } catch (error) {
@@ -680,20 +608,12 @@ export default function AgentDetailsPage() {
     if (!window.confirm("Are you sure you want to delete this commentary agent?")) return;
 
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/commentary-agents/${agentId}`, {
-        method: 'DELETE',
-        headers: { 'accept': 'application/json' }
+      await api.deleteCommentaryAgent(agentId);
+      toast({
+        title: "Success",
+        description: "Commentary agent deleted successfully."
       });
-
-      if (response.ok) {
-        toast({
-          title: "Success",
-          description: "Commentary agent deleted successfully."
-        });
-        fetchCommentaryAgents();
-      } else {
-        throw new Error('Failed to delete commentary agent');
-      }
+      fetchCommentaryAgents();
     } catch (error) {
       console.error('Error deleting commentary agent:', error);
       toast({
