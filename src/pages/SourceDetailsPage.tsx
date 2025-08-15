@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Search, FileText, Calendar, Clock, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Source } from "../types";
+import { api } from "../lib/api";
 
 const agents = [
   {
@@ -57,17 +58,7 @@ export default function SourceDetailsPage() {
 
   const fetchSourceDetails = async () => {
     try {
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${id}`, {
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getSource(id as string);
       
       // Transform API data to match our Source interface
       const transformedSource: Source = {
@@ -92,17 +83,7 @@ export default function SourceDetailsPage() {
   const fetchDocuments = async (page = 1) => {
     try {
       setDocumentsLoading(true);
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${id}/documents?page=${page}&page_size=20`, {
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await api.getSourceDocuments(id as string, page, 20);
       
       // Handle pagination if the API returns it
       if (data.documents) {
