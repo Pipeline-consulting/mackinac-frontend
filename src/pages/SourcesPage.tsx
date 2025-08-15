@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Progress } from "../components/ui/progress";
 import { toast } from "sonner";
 import { Source } from "../types";
+import { api } from "../lib/api";
 
 export default function SourcesPage() {
   const [search, setSearch] = useState("");
@@ -31,20 +32,10 @@ export default function SourcesPage() {
   const fetchSources = async () => {
     try {
       setLoading(true);
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const apiSources = await api.getSources();
       
       // Transform API data to match our Source interface
-      const transformedSources: Source[] = data.sources.map((source: any) => ({
+      const transformedSources: Source[] = apiSources.map((source: any) => ({
         id: source.id,
         title: source.name,
         description: source.description,

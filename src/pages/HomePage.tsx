@@ -9,6 +9,7 @@ import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
+import { api } from "../lib/api";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -27,22 +28,12 @@ export default function HomePage() {
   useEffect(() => {
     const fetchSources = async () => {
       try {
-        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
-          headers: {
-            'accept': 'application/json'
-          }
-        });
-
-        if (!sourcesResponse.ok) {
-          throw new Error(`HTTP error! status: ${sourcesResponse.status}`);
-        }
-
-        const sourcesData = await sourcesResponse.json();
-        setSources(sourcesData.sources);
+        const sources = await api.getSources();
+        setSources(sources);
         
         // Set default source (first one)
-        if (sourcesData.sources.length > 0) {
-          setSelectedSource(sourcesData.sources[0].id);
+        if (sources.length > 0) {
+          setSelectedSource(sources[0].id);
         }
       } catch (error) {
         console.error('Error fetching sources:', error);
@@ -61,20 +52,7 @@ export default function HomePage() {
       try {
         setLoading(true);
         
-        const documentsResponse = await fetch(
-          `https://mackinac-research-api-production.up.railway.app/sources/${selectedSource}/documents?page=${currentPage}&page_size=${itemsPerPage}`,
-          {
-            headers: {
-              'accept': 'application/json'
-            }
-          }
-        );
-
-        if (!documentsResponse.ok) {
-          throw new Error(`HTTP error! status: ${documentsResponse.status}`);
-        }
-
-        const documentsData = await documentsResponse.json();
+        const documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
         const sourceInfo = sources.find(s => s.id === selectedSource);
         
         // Update total count from API response

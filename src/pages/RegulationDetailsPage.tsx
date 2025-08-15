@@ -235,24 +235,13 @@ export default function RegulationDetailsPage() {
     }, 100);
     setIsLoadingMessage(true);
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/feed-chat', {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          user_id: user.id,
-          query: userMessage.content,
-          source_id: currentRegulation.sourceId,
-          doc_id: id,
-          conversation_id: conversationId
-        })
+      const data = await api.feedChat({
+        user_id: user.id,
+        query: userMessage.content,
+        source_id: currentRegulation.sourceId,
+        doc_id: id,
+        conversation_id: conversationId
       });
-      if (!response.ok) {
-        throw new Error('Failed to send message');
-      }
-      const data = await response.json();
 
       // Remove typing indicator and add agent response
       setMessages(prev => {
@@ -436,47 +425,32 @@ export default function RegulationDetailsPage() {
       setLoadingRegulation(true);
       try {
         // First, get all sources
-        const sourcesResponse = await fetch('https://mackinac-research-api-production.up.railway.app/sources', {
-          headers: {
-            'accept': 'application/json'
-          }
-        });
-        if (!sourcesResponse.ok) {
-          throw new Error(`HTTP error! status: ${sourcesResponse.status}`);
-        }
-        const sourcesData = await sourcesResponse.json();
+        const sources = await api.getSources();
 
         // Search for the document in all sources
-        for (const source of sourcesData.sources) {
+        for (const source of sources) {
           try {
-            const documentsResponse = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${source.id}/documents?page=1&page_size=100`, {
-              headers: {
-                'accept': 'application/json'
-              }
-            });
-            if (documentsResponse.ok) {
-              const documentsData = await documentsResponse.json();
-              if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
-                const document = documentsData.documents.find((doc: any) => doc.id === id);
-                if (document) {
-                  // Transform the document to match our regulation format
-                  const content = document.content || {};
-                  const regulation = {
-                    id: content._id || document.id,
-                    title: content.title || content.section_number || 'Untitled Regulation',
-                    regulationId: content.section_number || content._id || document.id,
-                    department: source.name,
-                    division: content.act_info?.act_description || 'Regulatory Affairs',
-                    filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
-                    effective: content.is_active ? 'Active' : 'N/A',
-                    status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
-                    sourceId: source.id,
-                    sourceName: source.name,
-                    description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content'
-                  };
-                  setCurrentRegulation(regulation);
-                  break;
-                }
+            const documentsData = await api.getSourceDocuments(source.id, 1, 100);
+            if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+              const document = documentsData.documents.find((doc: any) => doc.id === id);
+              if (document) {
+                // Transform the document to match our regulation format
+                const content = document.content || {};
+                const regulation = {
+                  id: content._id || document.id,
+                  title: content.title || content.section_number || 'Untitled Regulation',
+                  regulationId: content.section_number || content._id || document.id,
+                  department: source.name,
+                  division: content.act_info?.act_description || 'Regulatory Affairs',
+                  filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+                  effective: content.is_active ? 'Active' : 'N/A',
+                  status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+                  sourceId: source.id,
+                  sourceName: source.name,
+                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content'
+                };
+                setCurrentRegulation(regulation);
+                break;
               }
             }
           } catch (docError) {
@@ -530,16 +504,7 @@ export default function RegulationDetailsPage() {
     setLoadingCommentary(true);
     try {
       // Use the new commentary endpoint
-      const response = await fetch(`https://mackinac-research-api-production.up.railway.app/sources/${currentRegulation.sourceId}/documents/${id}/commentary?force_regenerate=false`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      const data = await response.json();
+      const data = await api.getDocumentCommentary(currentRegulation.sourceId, id, false);
 
       // Transform the response to match our existing structure
       const commentaries = [];

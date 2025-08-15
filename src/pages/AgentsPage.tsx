@@ -9,6 +9,7 @@ import { Textarea } from "../components/ui/textarea";
 import { useAuth } from "../contexts/AuthContext";
 import { SystemAgent } from "../types";
 import { toast } from "sonner";
+import { api } from "../lib/api";
 
 export default function AgentsPage() {
   const [search, setSearch] = useState("");
@@ -28,18 +29,8 @@ export default function AgentsPage() {
 
   const fetchSystemAgents = async () => {
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/agents/system_admin', {
-        headers: {
-          'accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch system agents');
-      }
-
-      const data = await response.json();
-      setSystemAgents(data.agents || []);
+      const agents = await api.getSystemAdminAgents();
+      setSystemAgents(agents || []);
     } catch (error) {
       console.error('Error fetching system agents:', error);
       toast.error('Failed to load system agents');
@@ -55,24 +46,13 @@ export default function AgentsPage() {
     }
 
     try {
-      const response = await fetch('https://mackinac-research-api-production.up.railway.app/agents', {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          user_id: 'system_admin',
-          source_id: newAgentSourceId,
-          name: newAgentName,
-          instructions: newAgentInstructions,
-          description: newAgentDescription
-        })
+      await api.createAgent({
+        user_id: 'system_admin',
+        source_id: newAgentSourceId,
+        name: newAgentName,
+        instructions: newAgentInstructions,
+        description: newAgentDescription
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to create agent');
-      }
 
       toast.success('Agent created successfully');
       setIsCreateDialogOpen(false);
