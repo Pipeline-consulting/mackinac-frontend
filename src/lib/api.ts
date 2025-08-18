@@ -10,6 +10,8 @@ import type {
 } from '../types';
 
 const API_BASE_URL = 'https://mackinac-backend-production.up.railway.app';
+// const API_BASE_URL = 'https://mackinac-research-api-production.up.railway.app';
+
 
 export const api = {
   // Get available sources
@@ -340,6 +342,27 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error feeding chat:', error);
+      throw error;
+    }
+  },
+
+  // Search source documents
+  async searchSourceDocuments(sourceId: string, query: string, page: number = 1, pageSize: number = 20, limit: number = 100): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/search?query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&limit=${limit}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error searching source documents:', error);
       throw error;
     }
   },

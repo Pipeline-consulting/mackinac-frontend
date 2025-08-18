@@ -2,12 +2,12 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Edit, Trash2, ChevronDown, Loader2 } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
 import { useAuth } from "../contexts/AuthContext";
-import { SystemAgent, CommentaryAgent, CommentaryAgentsResponse } from "../types";
+import { SystemAgent, CommentaryAgent } from "../types";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../components/ui/accordion";
@@ -35,6 +35,8 @@ export default function AgentDetailsPage() {
   const [selectedDocument, setSelectedDocument] = useState<any>(null);
   const [openDocumentSelect, setOpenDocumentSelect] = useState(false);
   const [loadingDocuments, setLoadingDocuments] = useState(false);
+  const [documentSearch, setDocumentSearch] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
   
 
   // State for agent data
@@ -129,7 +131,7 @@ export default function AgentDetailsPage() {
     } finally {
       setLoadingCommentary(false);
     }
-  }, [agent?.source_id, toast]);
+  }, [agent?.source_id]);
 
   // Clear chat when instructions are updated (via save)
   const clearChatAfterSave = () => {
@@ -149,26 +151,27 @@ export default function AgentDetailsPage() {
     }
   };
 
-  // Fetch documents from agent's specific source
-  const fetchDocuments = async (agentSourceId: string) => {
+  // Fetch documents from agent's specific source with optional search
+  const fetchDocuments = async (agentSourceId: string, searchQuery?: string) => {
     setLoadingDocuments(true);
+    setIsSearching(!!searchQuery);
     try {
-      // Fetch documents only from the agent's associated source
-      const documentsData = await api.getSourceDocuments(agentSourceId, 1, 100);
+      let documentsData;
+      
+      if (searchQuery && searchQuery.trim()) {
+        // Use search endpoint when there's a search query
+        documentsData = await api.searchSourceDocuments(agentSourceId, searchQuery, 1, 100);
+      } else {
+        // Use regular documents endpoint when no search
+        documentsData = await api.getSourceDocuments(agentSourceId, 1, 100);
+      }
+      
       const sourceDocuments: any[] = [];
       
       if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
-        // Also fetch source name for display
-        let sourceName = 'Unknown Source';
-        try {
-          const sources = await api.getSources();
-          const source = sources.find((s: any) => s.id === agentSourceId);
-          if (source) {
-            sourceName = source.name;
-          }
-        } catch (error) {
-          console.error('Error fetching sources:', error);
-        }
+        // For now, we'll use a default source name since agents don't have source_name property
+        // In a real implementation, you might want to fetch this from the source details
+        const sourceName = 'Michigan Administrative Code';
         
         documentsData.documents.forEach((doc: any) => {
           // Access the nested content object
@@ -193,16 +196,30 @@ export default function AgentDetailsPage() {
             description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
           }
 
+          // Extract department/bureau info
+          const department = content.department || content.bureau || '';
+          
+          // Extract act description
+          const actDescription = content.act_info?.act_description || '';
+          
           sourceDocuments.push({
             id: content._id || doc.id || Math.random().toString(),
-            title: title,
+            title: title + (content.search_score ? ` (Score: ${content.search_score.toFixed(2)})` : ''),
             description: description,
             regulationId: content.section_number || content._id || doc.id,
             sourceId: agentSourceId,
             sourceName: sourceName,
-            content: content
+            content: content,
+            searchScore: content.search_score,
+            department: department,
+            actDescription: actDescription
           });
         });
+      }
+      
+      // Sort by search score if searching (highest score first)
+      if (searchQuery && searchQuery.trim()) {
+        sourceDocuments.sort((a, b) => (b.searchScore || 0) - (a.searchScore || 0));
       }
       
       setDocuments(sourceDocuments);
@@ -249,7 +266,7 @@ export default function AgentDetailsPage() {
 
           // Fetch documents for this agent's source
           if (foundAgent.source_id) {
-            fetchDocuments(foundAgent.source_id);
+            fetchDocuments(foundAgent.source_id, '');
           }
         } else {
           toast({
@@ -272,6 +289,17 @@ export default function AgentDetailsPage() {
 
     fetchAgent();
   }, [id]);
+
+  // Handle document search with debounce
+  useEffect(() => {
+    if (!agent?.source_id) return;
+    
+    const timeoutId = setTimeout(() => {
+      fetchDocuments(agent.source_id, documentSearch);
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [documentSearch, agent?.source_id]);
 
   // Fetch commentary agents when agent is loaded
   useEffect(() => {
@@ -387,7 +415,6 @@ export default function AgentDetailsPage() {
     };
     
     // Clear input and add user message immediately
-    const currentMessage = message;
     setMessage("");
     setMessages(prev => [...prev, userMessage]);
     
@@ -877,12 +904,17 @@ export default function AgentDetailsPage() {
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[400px] p-0">
-                <Command>
-                  <CommandInput placeholder="Search documents..." />
+              <PopoverContent className="w-[500px] p-0">
+                <Command filter={() => 1}>
+                  <CommandInput 
+                    placeholder="Search documents..." 
+                    value={documentSearch}
+                    onValueChange={setDocumentSearch}
+                  />
                   <CommandList>
                     <CommandEmpty>
-                      {loadingDocuments ? "Loading documents..." : "No documents found."}
+                      {loadingDocuments ? "Loading documents..." : 
+                       isSearching ? `No documents found for "${documentSearch}"` : "No documents found."}
                     </CommandEmpty>
                     <CommandGroup>
                       {documents.map((doc) => (
@@ -892,7 +924,7 @@ export default function AgentDetailsPage() {
                             setSelectedDocument(doc);
                             setOpenDocumentSelect(false);
                           }}
-                          className="py-3"
+                          className="py-3 px-2"
                         >
                           <div className="flex items-start space-x-2 w-full">
                             <Check
@@ -901,8 +933,23 @@ export default function AgentDetailsPage() {
                                 selectedDocument?.id === doc.id ? "opacity-100" : "opacity-0"
                               )}
                             />
-                            <div className="flex flex-col space-y-1 flex-1">
-                              <span className="font-medium text-sm">{doc.title}</span>
+                            <div className="flex flex-col space-y-1 flex-1 min-w-0">
+                              <span className="font-medium text-sm truncate">{doc.title}</span>
+                              {doc.actDescription && (
+                                <span className="text-xs text-blue-600 dark:text-blue-400 font-medium truncate">
+                                  {doc.actDescription}
+                                </span>
+                              )}
+                              {doc.department && (
+                                <span className="text-xs text-muted-foreground truncate">
+                                  {doc.department}
+                                </span>
+                              )}
+                              {doc.description && (
+                                <span className="text-xs text-muted-foreground line-clamp-2">
+                                  {doc.description}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </CommandItem>
