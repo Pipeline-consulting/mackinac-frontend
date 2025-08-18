@@ -13,6 +13,7 @@ import { api } from "../lib/api";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState("all");
   const { savedRegulations } = useSavedRegulations();
@@ -21,6 +22,7 @@ export default function HomePage() {
   const [sources, setSources] = useState<any[]>([]);
   const [selectedSource, setSelectedSource] = useState<string>("");
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [isSearching, setIsSearching] = useState(false);
   
   const itemsPerPage = 10;
 
@@ -44,7 +46,17 @@ export default function HomePage() {
     fetchSources();
   }, []);
 
-  // Fetch regulations when selected source changes
+  // Handle search with debounce
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setSearchQuery(search);
+      setCurrentPage(1); // Reset to page 1 when search changes
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [search]);
+
+  // Fetch regulations when selected source or search query changes
   useEffect(() => {
     if (!selectedSource) return;
 
@@ -52,8 +64,18 @@ export default function HomePage() {
       try {
         setLoading(true);
         
-        const documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
+        let documentsData;
         const sourceInfo = sources.find(s => s.id === selectedSource);
+        
+        if (searchQuery) {
+          // Use search endpoint when there's a search query
+          setIsSearching(true);
+          documentsData = await api.searchSourceDocuments(selectedSource, searchQuery, currentPage, itemsPerPage);
+        } else {
+          // Use regular documents endpoint when no search
+          setIsSearching(false);
+          documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
+        }
         
         // Update total count from API response
         setTotalCount(documentsData.total_count || 0);
@@ -86,6 +108,8 @@ export default function HomePage() {
             let department = sourceInfo?.name || 'Unknown Source';
             if (content.bureau && content.bureau !== 'undefined') {
               department = content.bureau;
+            } else if (content.department && content.department !== 'undefined') {
+              department = content.department;
             } else if (content.classification && content.classification !== 'undefined') {
               department = content.classification.charAt(0).toUpperCase() + content.classification.slice(1);
             }
@@ -109,9 +133,12 @@ export default function HomePage() {
               }
             }
 
+            // Add search score if available (for search results)
+            const searchScore = content.search_score ? ` (Score: ${content.search_score.toFixed(2)})` : '';
+
             return {
               id: content._id || doc.id || Math.random().toString(),
-              title: title,
+              title: title + (isSearching ? searchScore : ''),
               description: description,
               regulationId: content.section_number || content._id || doc.id,
               department: department,
@@ -121,7 +148,8 @@ export default function HomePage() {
               status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
               url: content.source_url || sourceInfo?.url,
               sourceId: selectedSource,
-              sourceName: sourceInfo?.name || 'Unknown Source'
+              sourceName: sourceInfo?.name || 'Unknown Source',
+              searchScore: content.search_score
             };
           });
 
@@ -140,19 +168,14 @@ export default function HomePage() {
     };
 
     fetchRegulations();
-  }, [selectedSource, currentPage, sources]);
+  }, [selectedSource, currentPage, sources, searchQuery, isSearching]);
 
-  // Filter regulations based on search and active tab
+  // Filter regulations based on active tab only (search is handled server-side)
   const filteredRegulations = regulations.filter(reg => {
-    const matchesSearch = reg.title.toLowerCase().includes(search.toLowerCase()) || 
-                         reg.description.toLowerCase().includes(search.toLowerCase()) || 
-                         reg.regulationId.toLowerCase().includes(search.toLowerCase()) || 
-                         reg.department.toLowerCase().includes(search.toLowerCase());
-    
     if (activeTab === "all") {
-      return matchesSearch;
+      return true;
     } else {
-      return matchesSearch && savedRegulations.includes(reg.id);
+      return savedRegulations.includes(reg.id);
     }
   });
   
@@ -162,13 +185,14 @@ export default function HomePage() {
   const handleSourceChange = (sourceId: string) => {
     setSelectedSource(sourceId);
     setCurrentPage(1); // Reset to first page when source changes
+    setSearch(""); // Clear search when changing sources
   };
   
   return (
     <div className="p-6 bg-mine-shaft-50 min-h-screen">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Feed</h1>
+          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Feed'}</h1>
         </div>
         <div className="flex space-x-3 items-center">
           <div className="relative w-64">
@@ -242,7 +266,9 @@ export default function HomePage() {
             <div className="space-y-4">
               {filteredRegulations.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-muted-foreground">No regulations found matching your criteria.</p>
+                  <p className="text-muted-foreground">
+                    {isSearching ? `No regulations found for "${searchQuery}"` : 'No regulations found matching your criteria.'}
+                  </p>
                 </div>
               ) : (
                 filteredRegulations.map(regulation => (
