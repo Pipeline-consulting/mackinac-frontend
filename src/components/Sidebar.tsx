@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut } from "lucide-react";
+import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut, Scale } from "lucide-react";
 import { CommandBar } from "./CommandBar";
 import { useState } from "react";
 import {
@@ -29,6 +29,7 @@ export function Sidebar() {
 
       <nav className="p-2 flex-1 overflow-y-auto">
         <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
+        <NavItem to="/mcl" icon={<Scale className="h-5 w-5" />} label="MCL" isActive={isActive("/mcl")} />
         <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
