@@ -149,23 +149,19 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
             <CardContent>
               <div className="space-y-3">
                 {chapter.acts.map((act) => (
-                  <Card key={act.id} className="border-l-4 border-l-primary/20">
-                    <CardHeader className="pb-3">
+                  <div key={act.id} className="border-l-4 border-l-primary/20 pl-4">
+                    <div 
+                      className="cursor-pointer hover:bg-muted/30 transition-colors rounded p-2"
+                      onClick={() => handleActToggle(act.id)}
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
-                          <CardTitle className="text-base">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleActToggle(act.id)}
-                              className="p-0 h-auto font-medium text-base"
-                            >
-                              Act {act.number} of {act.year}: {act.title}
-                            </Button>
-                          </CardTitle>
-                          <CardDescription className="text-sm mt-1">
+                          <div className="text-base font-medium">
+                            Act {act.number} of {act.year}: {act.title}
+                          </div>
+                          <div className="text-sm text-muted-foreground mt-1">
                             {act.description}
-                          </CardDescription>
+                          </div>
                         </div>
                         <div className="flex gap-2">
                           <Badge variant="secondary" className="text-xs">
@@ -176,10 +172,10 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
                           </Badge>
                         </div>
                       </div>
-                    </CardHeader>
+                    </div>
 
                     {expandedActs.includes(act.id) && (
-                      <CardContent className="pt-0">
+                      <div className="pt-0">
                         <div className="space-y-2 pl-4 border-l-2 border-l-muted">
                           {act.statutes.map((statute) => (
                             <Link
@@ -213,9 +209,9 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
                             </Link>
                           ))}
                         </div>
-                      </CardContent>
+                      </div>
                     )}
-                  </Card>
+                  </div>
                 ))}
               </div>
             </CardContent>
