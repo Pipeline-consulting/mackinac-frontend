@@ -66,7 +66,7 @@ export default function LoginPage() {
         </div>
         
         {/* Content section with padding */}
-        <div className="px-10 py-6 flex flex-col h-full bg-mine-shaft-800">
+        <div className="px-10 py-6 flex flex-col h-full bg-gray-800">
           <div className="mb-6 flex items-center">
             <img 
               src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
