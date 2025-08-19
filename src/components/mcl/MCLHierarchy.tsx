@@ -119,18 +119,16 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
     <div className="space-y-4">
       {filteredData.map((chapter) => (
         <Card key={chapter.id}>
-          <CardHeader>
+          <CardHeader 
+            className="p-3 cursor-pointer hover:bg-muted/50 transition-colors"
+            onClick={() => handleChapterToggle(chapter.id)}
+          >
             <div className="flex items-center justify-between">
               <div className="flex-1">
                 <CardTitle className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleChapterToggle(chapter.id)}
-                    className="p-0 h-auto font-semibold text-lg"
-                  >
+                  <span className="font-semibold text-lg">
                     Chapter {chapter.number}: {chapter.title}
-                  </Button>
+                  </span>
                 </CardTitle>
                 <CardDescription className="mt-1">
                   {chapter.description}
