@@ -21,7 +21,7 @@ class MCLDataService {
   private cache = new Map<string, CacheEntry>();
   private mclSourceId: string | null = null;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private readonly INITIAL_LOAD_SIZE = 200; // Increased to get more chapters
+  private readonly INITIAL_LOAD_SIZE = 100; // API limit is 100
   private readonly PAGE_SIZE = 100; // Documents per page load
   private readonly SEARCH_DEBOUNCE = 500;
   private searchTimeout: NodeJS.Timeout | null = null;
@@ -184,9 +184,23 @@ class MCLDataService {
 
     try {
       const sourceId = await this.findMCLSource();
+      
+      if (!sourceId) {
+        throw new Error('MCL source not found. Please check if the Michigan Compiled Laws source is available.');
+      }
+
       const response = await api.getSourceDocuments(sourceId, 1, this.INITIAL_LOAD_SIZE);
       
+      if (!response || !response.documents) {
+        throw new Error('Invalid response from API. Please try again.');
+      }
+
       const documents = response.documents || [];
+      
+      if (documents.length === 0) {
+        throw new Error('No documents found in the MCL source.');
+      }
+
       const hierarchyData = this.groupIntoHierarchy(documents);
       
       const hasMore = response.has_more || false;
@@ -203,7 +217,21 @@ class MCLDataService {
       return { chapters: hierarchyData, hasMore, totalPages };
     } catch (error) {
       console.error('Error loading initial MCL data:', error);
-      throw error;
+      
+      // Provide more specific error messages
+      if (error.message?.includes('422') || error.message?.includes('Unprocessable')) {
+        throw new Error('Request size too large. Please try again with a smaller page size.');
+      }
+      
+      if (error.message?.includes('404') || error.message?.includes('Not Found')) {
+        throw new Error('MCL data source not found. Please check the source configuration.');
+      }
+      
+      if (error.message?.includes('network') || error.message?.includes('fetch')) {
+        throw new Error('Network error. Please check your connection and try again.');
+      }
+      
+      throw new Error(`Failed to load MCL data: ${error.message || 'Unknown error'}`);
     }
   }
 
@@ -222,8 +250,17 @@ class MCLDataService {
 
     try {
       const sourceId = await this.findMCLSource();
+      
+      if (!sourceId) {
+        throw new Error('MCL source not found');
+      }
+
       const response = await api.getSourceDocuments(sourceId, page, this.PAGE_SIZE);
       
+      if (!response || !response.documents) {
+        throw new Error('Invalid response from API');
+      }
+
       const documents = response.documents || [];
       const hierarchyData = this.groupIntoHierarchy(documents);
       
@@ -241,7 +278,12 @@ class MCLDataService {
       return { chapters: hierarchyData, hasMore, totalPages };
     } catch (error) {
       console.error('Error loading MCL page data:', error);
-      throw error;
+      
+      if (error.message?.includes('422') || error.message?.includes('Unprocessable')) {
+        throw new Error('Request size too large. Please try again.');
+      }
+      
+      throw new Error(`Failed to load page ${page}: ${error.message || 'Unknown error'}`);
     }
   }
 
@@ -285,7 +327,7 @@ class MCLDataService {
       this.searchTimeout = setTimeout(async () => {
         try {
           const sourceId = await this.findMCLSource();
-          const response = await api.searchSourceDocuments(sourceId, query, 1, 200); // More results for search
+          const response = await api.searchSourceDocuments(sourceId, query, 1, 100); // API limit is 100
           
           const documents = response.documents || [];
           const hierarchyData = this.groupIntoHierarchy(documents);
