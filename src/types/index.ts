@@ -180,3 +180,34 @@ export interface AgentSettings {
   created_at: string;
   updated_at: string;
 }
+
+// MCL (Michigan Compiled Laws) types
+export interface MCLStatute {
+  id: string;
+  number: string;
+  title: string;
+  preview: string;
+  content: string;
+  effectiveDate: string;
+  lastModified: string;
+}
+
+export interface MCLAct {
+  id: string;
+  number: string;
+  year: number;
+  title: string;
+  description: string;
+  statutes: MCLStatute[];
+  statuteRange: string;
+  sectionCount: number;
+}
+
+export interface MCLChapter {
+  id: string;
+  number: string;
+  title: string;
+  description: string;
+  acts: MCLAct[];
+  totalStatutes: number;
+}
