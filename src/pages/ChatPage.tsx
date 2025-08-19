@@ -4,18 +4,27 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+interface FileAttachment {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+}
+
 interface Message {
   id: string;
   content: string;
   sender: "user" | "ai";
   timestamp: Date;
+  attachments?: FileAttachment[];
 }
 export default function ChatPage() {
   const {
@@ -44,6 +53,11 @@ export default function ChatPage() {
   // Typing animation state
   const [isTyping, setIsTyping] = useState(false);
   const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
+  
+  // File upload state
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Function to start typing animation for greeting message
   const startTypingGreeting = () => {
@@ -175,16 +189,88 @@ export default function ChatPage() {
       behavior: "smooth"
     });
   }, [messages]);
+  // File handling functions
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    setSelectedFiles(prev => [...prev, ...files]);
+  };
+
+  const removeFile = (index: number) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const getFileIcon = (fileType: string) => {
+    if (fileType.startsWith('image/')) return ImageIcon;
+    if (fileType.includes('pdf')) return FileText;
+    return File;
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const uploadFilesToSupabase = async (files: File[]): Promise<FileAttachment[]> => {
+    const { supabase } = await import('../lib/supabase');
+    const attachments: FileAttachment[] = [];
+
+    for (const file of files) {
+      const fileName = `${user!.id}/${conversationId}/${Date.now()}_${file.name}`;
+      const { data, error } = await supabase.storage
+        .from('chat-attachments')
+        .upload(fileName, file);
+
+      if (error) {
+        console.error('Upload error:', error);
+        continue;
+      }
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat-attachments')
+        .getPublicUrl(fileName);
+
+      attachments.push({
+        id: Date.now().toString() + Math.random(),
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        url: publicUrl
+      });
+    }
+
+    return attachments;
+  };
+
   const handleSendMessage = async () => {
-    if (!input.trim() || !selectedSourceId || !user || isLoading) return;
+    if ((!input.trim() && selectedFiles.length === 0) || !selectedSourceId || !user || isLoading) return;
+    setUploadingFiles(true);
+    let attachments: FileAttachment[] = [];
+    
+    // Upload files if any are selected
+    if (selectedFiles.length > 0) {
+      try {
+        attachments = await uploadFilesToSupabase(selectedFiles);
+      } catch (error) {
+        console.error('File upload failed:', error);
+        setUploadingFiles(false);
+        return;
+      }
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
-      content: input,
+      content: input || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
       sender: "user",
-      timestamp: new Date()
+      timestamp: new Date(),
+      attachments: attachments.length > 0 ? attachments : undefined
     };
     setMessages(prev => [...prev, userMessage]);
     setInput("");
+    setSelectedFiles([]);
+    setUploadingFiles(false);
     setIsLoading(true);
 
     // Add thinking indicator after a brief moment
@@ -325,7 +411,31 @@ export default function ChatPage() {
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
             {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-primary text-primary-foreground`}>
-                <p className="text-sm">{message.content}</p>
+                {message.content && <p className="text-sm">{message.content}</p>}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
+                    {message.attachments.map((attachment) => {
+                      const FileIcon = getFileIcon(attachment.type);
+                      return (
+                        <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
+                          <FileIcon className="h-4 w-4 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{attachment.name}</p>
+                            <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
+                          </div>
+                          <a
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1 hover:bg-primary-foreground/10 rounded"
+                          >
+                            <Download className="h-3 w-3" />
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <p className="text-xs mt-1 text-primary-foreground/70">
                   {message.timestamp.toLocaleTimeString()}
                 </p>
@@ -426,12 +536,78 @@ export default function ChatPage() {
       </div>
 
       <div className="border-t p-4">
+        {/* File Preview Area */}
+        {selectedFiles.length > 0 && (
+          <div className="mb-3 p-3 bg-muted rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-muted-foreground">
+                {selectedFiles.length} file(s) selected
+              </span>
+            </div>
+            <div className="space-y-2">
+              {selectedFiles.map((file, index) => {
+                const FileIcon = getFileIcon(file.type);
+                return (
+                  <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
+                    <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{file.name}</p>
+                      <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFile(index)}
+                      className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex gap-2">
-          <Input value={input} onChange={e => setInput(e.target.value)} placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} onKeyPress={handleKeyPress} className="flex-1" disabled={!selectedSourceId} />
-          <Button onClick={handleSendMessage} disabled={!input.trim() || !selectedSourceId || isLoading}>
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          <div className="flex items-center gap-2 flex-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading || uploadingFiles}
+              className="px-2"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyPress}
+              placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."}
+              className="flex-1"
+              disabled={!selectedSourceId || isLoading || uploadingFiles}
+            />
+          </div>
+          <Button 
+            onClick={handleSendMessage} 
+            disabled={isLoading || uploadingFiles || (!input.trim() && selectedFiles.length === 0) || !selectedSourceId}
+            size="sm"
+            className="px-3"
+          >
+            {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
+
+        {/* Hidden File Input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          onChange={handleFileSelect}
+          className="hidden"
+          accept="image/*,.pdf,.doc,.docx,.txt"
+        />
       </div>
     </div>;
 }
