@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MCLStatute, MCLChapter } from "@/types";
 import { MCLHierarchy } from "@/components/mcl/MCLHierarchy";
-import { StatuteModal } from "@/components/mcl/StatuteModal";
 import { SearchBar } from "@/components/mcl/SearchBar";
 import { BookOpen, Search, TreePine, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { mclDataService } from "@/services/mclDataService";
@@ -13,8 +12,6 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 
 export default function MCLPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatute, setSelectedStatute] = useState<MCLStatute | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"hierarchy" | "flat">("hierarchy");
   const [mclData, setMclData] = useState<MCLChapter[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,10 +114,6 @@ export default function MCLPage() {
     performSearch();
   }, [searchQuery, toast]);
 
-  const handleStatuteClick = (statute: MCLStatute) => {
-    setSelectedStatute(statute);
-    setIsModalOpen(true);
-  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -220,7 +213,6 @@ export default function MCLPage() {
             <MCLHierarchy
               chapters={mclData}
               searchQuery={searchQuery}
-              onStatuteClick={handleStatuteClick}
               loading={searchLoading}
             />
             
@@ -274,12 +266,6 @@ export default function MCLPage() {
           </>
         )}
 
-        {/* Statute Modal */}
-        <StatuteModal
-          statute={selectedStatute}
-          open={isModalOpen}
-          onOpenChange={setIsModalOpen}
-        />
       </div>
     </div>
   );

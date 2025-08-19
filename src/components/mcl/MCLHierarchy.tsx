@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -9,11 +10,10 @@ import { Calendar, FileText, Scale } from "lucide-react";
 interface MCLHierarchyProps {
   chapters: MCLChapter[];
   searchQuery: string;
-  onStatuteClick: (statute: MCLStatute) => void;
   loading?: boolean;
 }
 
-export function MCLHierarchy({ chapters, searchQuery, onStatuteClick, loading = false }: MCLHierarchyProps) {
+export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHierarchyProps) {
   const [expandedChapters, setExpandedChapters] = useState<string[]>([]);
   const [expandedActs, setExpandedActs] = useState<string[]>([]);
 
@@ -184,10 +184,10 @@ export function MCLHierarchy({ chapters, searchQuery, onStatuteClick, loading = 
                       <CardContent className="pt-0">
                         <div className="space-y-2 pl-4 border-l-2 border-l-muted">
                           {act.statutes.map((statute) => (
-                            <div
+                            <Link
                               key={statute.id}
-                              className="p-3 rounded-md border hover:bg-muted/50 transition-colors cursor-pointer"
-                              onClick={() => onStatuteClick(statute)}
+                              to={`/regulation/${statute.id}`}
+                              className="block p-3 rounded-md border hover:bg-muted/50 transition-colors"
                             >
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1 min-w-0">
@@ -212,7 +212,7 @@ export function MCLHierarchy({ chapters, searchQuery, onStatuteClick, loading = 
                                   {new Date(statute.lastModified).toLocaleDateString()}
                                 </div>
                               </div>
-                            </div>
+                            </Link>
                           ))}
                         </div>
                       </CardContent>
