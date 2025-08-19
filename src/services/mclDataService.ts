@@ -21,7 +21,8 @@ class MCLDataService {
   private cache = new Map<string, CacheEntry>();
   private mclSourceId: string | null = null;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private readonly INITIAL_LOAD_SIZE = 50;
+  private readonly INITIAL_LOAD_SIZE = 200; // Increased to get more chapters
+  private readonly PAGE_SIZE = 100; // Documents per page load
   private readonly SEARCH_DEBOUNCE = 500;
   private searchTimeout: NodeJS.Timeout | null = null;
 
@@ -169,11 +170,16 @@ class MCLDataService {
   }
 
   // Load initial data (first batch)
-  async loadInitialData(): Promise<MCLChapter[]> {
+  async loadInitialData(): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
     const cacheKey = 'initial';
     
     if (this.isCacheValid(cacheKey)) {
-      return this.cache.get(cacheKey)!.data;
+      const cached = this.cache.get(cacheKey)!;
+      return { 
+        chapters: cached.data, 
+        hasMore: (cached as any).hasMore || false,
+        totalPages: (cached as any).totalPages || 1
+      };
     }
 
     try {
@@ -182,16 +188,59 @@ class MCLDataService {
       
       const documents = response.documents || [];
       const hierarchyData = this.groupIntoHierarchy(documents);
+      
+      const hasMore = response.has_more || false;
+      const totalPages = Math.ceil((response.total_count || documents.length) / this.PAGE_SIZE);
 
       // Cache the result
       this.cache.set(cacheKey, {
         data: hierarchyData,
-        timestamp: Date.now()
-      });
+        timestamp: Date.now(),
+        hasMore,
+        totalPages
+      } as any);
 
-      return hierarchyData;
+      return { chapters: hierarchyData, hasMore, totalPages };
     } catch (error) {
       console.error('Error loading initial MCL data:', error);
+      throw error;
+    }
+  }
+
+  // Load specific page of data
+  async loadPage(page: number): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
+    const cacheKey = `page-${page}`;
+    
+    if (this.isCacheValid(cacheKey)) {
+      const cached = this.cache.get(cacheKey)!;
+      return { 
+        chapters: cached.data, 
+        hasMore: (cached as any).hasMore || false,
+        totalPages: (cached as any).totalPages || 1
+      };
+    }
+
+    try {
+      const sourceId = await this.findMCLSource();
+      const response = await api.getSourceDocuments(sourceId, page, this.PAGE_SIZE);
+      
+      const documents = response.documents || [];
+      const hierarchyData = this.groupIntoHierarchy(documents);
+      
+      const hasMore = response.has_more || false;
+      const totalPages = Math.ceil((response.total_count || documents.length) / this.PAGE_SIZE);
+
+      // Cache the result
+      this.cache.set(cacheKey, {
+        data: hierarchyData,
+        timestamp: Date.now(),
+        hasMore,
+        totalPages
+      } as any);
+
+      return { chapters: hierarchyData, hasMore, totalPages };
+    } catch (error) {
+      console.error('Error loading MCL page data:', error);
       throw error;
     }
   }
@@ -211,7 +260,7 @@ class MCLDataService {
   }
 
   // Search MCL documents
-  async searchDocuments(query: string): Promise<MCLChapter[]> {
+  async searchDocuments(query: string): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
     if (!query.trim()) {
       return this.loadInitialData();
     }
@@ -219,7 +268,12 @@ class MCLDataService {
     const cacheKey = `search:${query}`;
     
     if (this.isCacheValid(cacheKey)) {
-      return this.cache.get(cacheKey)!.data;
+      const cached = this.cache.get(cacheKey)!;
+      return { 
+        chapters: cached.data, 
+        hasMore: (cached as any).hasMore || false,
+        totalPages: (cached as any).totalPages || 1
+      };
     }
 
     // Debounce search requests
@@ -231,19 +285,24 @@ class MCLDataService {
       this.searchTimeout = setTimeout(async () => {
         try {
           const sourceId = await this.findMCLSource();
-          const response = await api.searchSourceDocuments(sourceId, query, 1, 100);
+          const response = await api.searchSourceDocuments(sourceId, query, 1, 200); // More results for search
           
           const documents = response.documents || [];
           const hierarchyData = this.groupIntoHierarchy(documents);
+          
+          const hasMore = response.has_more || false;
+          const totalPages = Math.ceil((response.total_count || documents.length) / this.PAGE_SIZE);
 
           // Cache the result
           this.cache.set(cacheKey, {
             data: hierarchyData,
             timestamp: Date.now(),
-            searchQuery: query
-          });
+            searchQuery: query,
+            hasMore,
+            totalPages
+          } as any);
 
-          resolve(hierarchyData);
+          resolve({ chapters: hierarchyData, hasMore, totalPages });
         } catch (error) {
           console.error('Error searching MCL documents:', error);
           reject(error);
@@ -255,11 +314,11 @@ class MCLDataService {
   // Get statistics
   async getStatistics(): Promise<{ totalChapters: number; totalActs: number; totalStatutes: number }> {
     try {
-      const data = await this.loadInitialData();
+      const { chapters } = await this.loadInitialData();
       return {
-        totalChapters: data.length,
-        totalActs: data.reduce((sum, chapter) => sum + chapter.acts.length, 0),
-        totalStatutes: data.reduce((sum, chapter) => sum + chapter.totalStatutes, 0)
+        totalChapters: chapters.length,
+        totalActs: chapters.reduce((sum, chapter) => sum + chapter.acts.length, 0),
+        totalStatutes: chapters.reduce((sum, chapter) => sum + chapter.totalStatutes, 0)
       };
     } catch (error) {
       console.error('Error getting MCL statistics:', error);

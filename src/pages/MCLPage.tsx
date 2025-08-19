@@ -6,9 +6,10 @@ import { MCLStatute, MCLChapter } from "@/types";
 import { MCLHierarchy } from "@/components/mcl/MCLHierarchy";
 import { StatuteModal } from "@/components/mcl/StatuteModal";
 import { SearchBar } from "@/components/mcl/SearchBar";
-import { BookOpen, Search, TreePine, Loader2 } from "lucide-react";
+import { BookOpen, Search, TreePine, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { mclDataService } from "@/services/mclDataService";
 import { useToast } from "@/hooks/use-toast";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 
 export default function MCLPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -19,6 +20,9 @@ export default function MCLPage() {
   const [loading, setLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
   const [statistics, setStatistics] = useState({ totalChapters: 0, totalActs: 0, totalStatutes: 0 });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalPages, setTotalPages] = useState(1);
   const { toast } = useToast();
 
   // Load initial data
@@ -26,11 +30,13 @@ export default function MCLPage() {
     const loadInitialData = async () => {
       try {
         setLoading(true);
-        const [data, stats] = await Promise.all([
+        const [result, stats] = await Promise.all([
           mclDataService.loadInitialData(),
           mclDataService.getStatistics()
         ]);
-        setMclData(data);
+        setMclData(result.chapters);
+        setHasMore(result.hasMore);
+        setTotalPages(result.totalPages);
         setStatistics(stats);
       } catch (error) {
         console.error('Error loading MCL data:', error);
@@ -47,14 +53,41 @@ export default function MCLPage() {
     loadInitialData();
   }, [toast]);
 
+  // Load specific page
+  const loadPage = async (page: number) => {
+    if (searchQuery.trim()) return; // Don't paginate during search
+    
+    try {
+      setLoading(true);
+      setCurrentPage(page);
+      const result = await mclDataService.loadPage(page);
+      setMclData(result.chapters);
+      setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
+    } catch (error) {
+      console.error('Error loading page:', error);
+      toast({
+        title: "Error Loading Page",
+        description: "Failed to load page. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Handle search with debouncing
   useEffect(() => {
     const performSearch = async () => {
       if (!searchQuery.trim()) {
+        // Reset to first page when clearing search
+        setCurrentPage(1);
         try {
           setSearchLoading(true);
-          const data = await mclDataService.loadInitialData();
-          setMclData(data);
+          const result = await mclDataService.loadInitialData();
+          setMclData(result.chapters);
+          setHasMore(result.hasMore);
+          setTotalPages(result.totalPages);
         } catch (error) {
           console.error('Error loading initial data:', error);
         } finally {
@@ -65,8 +98,10 @@ export default function MCLPage() {
 
       try {
         setSearchLoading(true);
-        const results = await mclDataService.searchDocuments(searchQuery);
-        setMclData(results);
+        const result = await mclDataService.searchDocuments(searchQuery);
+        setMclData(result.chapters);
+        setHasMore(false); // Disable pagination during search
+        setTotalPages(1);
       } catch (error) {
         console.error('Error searching MCL data:', error);
         toast({
@@ -181,12 +216,62 @@ export default function MCLPage() {
             </CardContent>
           </Card>
         ) : (
-          <MCLHierarchy
-            chapters={mclData}
-            searchQuery={searchQuery}
-            onStatuteClick={handleStatuteClick}
-            loading={searchLoading}
-          />
+          <>
+            <MCLHierarchy
+              chapters={mclData}
+              searchQuery={searchQuery}
+              onStatuteClick={handleStatuteClick}
+              loading={searchLoading}
+            />
+            
+            {/* Pagination - only show when not searching */}
+            {!searchQuery.trim() && totalPages > 1 && (
+              <Card className="mt-6">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm text-muted-foreground">
+                      Page {currentPage} of {totalPages}
+                    </div>
+                    <Pagination>
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious 
+                            onClick={() => currentPage > 1 && loadPage(currentPage - 1)}
+                            className={currentPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                          />
+                        </PaginationItem>
+                        
+                        {/* Page numbers */}
+                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                          const pageNum = Math.max(1, Math.min(totalPages - 4, currentPage - 2)) + i;
+                          if (pageNum > totalPages) return null;
+                          
+                          return (
+                            <PaginationItem key={pageNum}>
+                              <PaginationLink
+                                onClick={() => loadPage(pageNum)}
+                                isActive={pageNum === currentPage}
+                                className="cursor-pointer"
+                              >
+                                {pageNum}
+                              </PaginationLink>
+                            </PaginationItem>
+                          );
+                        })}
+                        
+                        <PaginationItem>
+                          <PaginationNext 
+                            onClick={() => currentPage < totalPages && loadPage(currentPage + 1)}
+                            className={currentPage >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </>
         )}
 
         {/* Statute Modal */}
