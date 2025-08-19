@@ -1,5 +1,6 @@
+
 import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -14,8 +15,32 @@ interface MCLHierarchyProps {
 }
 
 export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHierarchyProps) {
-  const [expandedChapters, setExpandedChapters] = useState<string[]>([]);
-  const [expandedActs, setExpandedActs] = useState<string[]>([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  
+  // Get expanded state from URL parameters
+  const getExpandedFromUrl = (paramName: string): string[] => {
+    const param = searchParams.get(paramName);
+    return param ? param.split(',').filter(Boolean) : [];
+  };
+
+  // Update URL parameters when expansion state changes
+  const updateExpandedInUrl = (paramName: string, values: string[]) => {
+    const newSearchParams = new URLSearchParams(searchParams);
+    if (values.length > 0) {
+      newSearchParams.set(paramName, values.join(','));
+    } else {
+      newSearchParams.delete(paramName);
+    }
+    setSearchParams(newSearchParams);
+  };
+
+  // Initialize expanded state from URL or use empty arrays
+  const [expandedChapters, setExpandedChapters] = useState<string[]>(() => 
+    searchQuery ? [] : getExpandedFromUrl('expanded_chapters')
+  );
+  const [expandedActs, setExpandedActs] = useState<string[]>(() => 
+    searchQuery ? [] : getExpandedFromUrl('expanded_acts')
+  );
 
   // Filter data based on search query
   const filteredData = useMemo(() => {
@@ -56,7 +81,7 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
     }).filter(Boolean) as MCLChapter[];
   }, [chapters, searchQuery]);
 
-  // Auto-expand results when searching
+  // Auto-expand results when searching, but don't persist to URL
   React.useEffect(() => {
     if (searchQuery.trim()) {
       const chaptersToExpand = filteredData.map(chapter => chapter.id);
@@ -65,23 +90,49 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
       );
       setExpandedChapters(chaptersToExpand);
       setExpandedActs(actsToExpand);
+    } else {
+      // When search is cleared, return to URL-persisted state
+      setExpandedChapters(getExpandedFromUrl('expanded_chapters'));
+      setExpandedActs(getExpandedFromUrl('expanded_acts'));
     }
-  }, [searchQuery, filteredData]);
+  }, [searchQuery, filteredData, searchParams]);
 
   const handleChapterToggle = (chapterId: string) => {
-    setExpandedChapters(prev => 
-      prev.includes(chapterId) 
-        ? prev.filter(id => id !== chapterId)
-        : [...prev, chapterId]
-    );
+    if (searchQuery.trim()) {
+      // During search, just update local state
+      setExpandedChapters(prev => 
+        prev.includes(chapterId) 
+          ? prev.filter(id => id !== chapterId)
+          : [...prev, chapterId]
+      );
+    } else {
+      // When not searching, update both local state and URL
+      const newExpanded = expandedChapters.includes(chapterId) 
+        ? expandedChapters.filter(id => id !== chapterId)
+        : [...expandedChapters, chapterId];
+      
+      setExpandedChapters(newExpanded);
+      updateExpandedInUrl('expanded_chapters', newExpanded);
+    }
   };
 
   const handleActToggle = (actId: string) => {
-    setExpandedActs(prev => 
-      prev.includes(actId) 
-        ? prev.filter(id => id !== actId)
-        : [...prev, actId]
-    );
+    if (searchQuery.trim()) {
+      // During search, just update local state
+      setExpandedActs(prev => 
+        prev.includes(actId) 
+          ? prev.filter(id => id !== actId)
+          : [...prev, actId]
+      );
+    } else {
+      // When not searching, update both local state and URL
+      const newExpanded = expandedActs.includes(actId) 
+        ? expandedActs.filter(id => id !== actId)
+        : [...expandedActs, actId];
+      
+      setExpandedActs(newExpanded);
+      updateExpandedInUrl('expanded_acts', newExpanded);
+    }
   };
 
   if (loading) {
@@ -181,7 +232,7 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
                             <Link
                               key={statute.id}
                               to={`/regulation/${statute.id}`}
-                              className="block p-3 rounded-md border hover:bg-muted/50 transition-colors"
+                              className="block p-3 hover:bg-muted/50 transition-colors"
                             >
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1 min-w-0">
