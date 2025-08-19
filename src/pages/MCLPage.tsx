@@ -7,8 +7,7 @@ import { mclData } from "@/data/mclData";
 import { MCLHierarchy } from "@/components/mcl/MCLHierarchy";
 import { StatuteModal } from "@/components/mcl/StatuteModal";
 import { SearchBar } from "@/components/mcl/SearchBar";
-import { MCLBreadcrumb } from "@/components/mcl/Breadcrumb";
-import { Scale, BookOpen, Search, TreePine } from "lucide-react";
+import { BookOpen, Search, TreePine } from "lucide-react";
 
 export default function MCLPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -28,19 +27,8 @@ export default function MCLPage() {
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-6 py-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-4">
-            <Scale className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-3xl font-bold">Michigan Compiled Laws</h1>
-              <p className="text-muted-foreground">
-                Browse and search the complete collection of Michigan statutes
-              </p>
-            </div>
-          </div>
-
-          {/* Breadcrumb */}
-          <MCLBreadcrumb />
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold">Michigan Compiled Laws</h1>
         </div>
 
         {/* Search and View Controls */}
