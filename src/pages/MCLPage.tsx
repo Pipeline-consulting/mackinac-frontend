@@ -123,26 +123,6 @@ export default function MCLPage() {
           <h1 className="text-2xl font-bold">Michigan Compiled Laws</h1>
         </div>
 
-        {/* Statistics */}
-        {!loading && (
-          <Card className="mb-6">
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="flex gap-6 text-sm text-muted-foreground">
-                  <span>{statistics.totalChapters} Chapters</span>
-                  <span>{statistics.totalActs} Acts</span>
-                  <span>{statistics.totalStatutes} Statutes</span>
-                </div>
-                {(searchLoading || loading) && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {searchLoading ? 'Searching...' : 'Loading...'}
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
 
         {/* Search and View Controls */}
         <Card className="mb-6">
