@@ -229,8 +229,8 @@ export default function MCLPage() {
               <Card className="mt-6">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <div className="text-sm text-muted-foreground">
-                      Page {currentPage} of {totalPages}
+                     <div className="text-sm text-muted-foreground">
+                      Page {currentPage} of {totalPages} (10 chapters per page)
                     </div>
                     <Pagination>
                       <PaginationContent>

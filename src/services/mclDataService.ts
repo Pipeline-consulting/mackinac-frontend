@@ -21,10 +21,12 @@ class MCLDataService {
   private cache = new Map<string, CacheEntry>();
   private mclSourceId: string | null = null;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private readonly INITIAL_LOAD_SIZE = 100; // API limit is 100
+  private readonly INITIAL_LOAD_SIZE = 500; // Load more documents to get all chapters
   private readonly PAGE_SIZE = 100; // Documents per page load
+  private readonly CHAPTERS_PER_PAGE = 10; // Fixed number of chapters per page
   private readonly SEARCH_DEBOUNCE = 500;
   private searchTimeout: NodeJS.Timeout | null = null;
+  private allChapters: MCLChapter[] = []; // Cache for all chapter metadata
 
   // Find MCL source by name
   private async findMCLSource(): Promise<string> {
@@ -169,18 +171,9 @@ class MCLDataService {
     return Date.now() - entry.timestamp < this.CACHE_DURATION;
   }
 
-  // Load initial data (first batch)
-  async loadInitialData(): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
-    const cacheKey = 'initial';
-    
-    if (this.isCacheValid(cacheKey)) {
-      const cached = this.cache.get(cacheKey)!;
-      return { 
-        chapters: cached.data, 
-        hasMore: (cached as any).hasMore || false,
-        totalPages: (cached as any).totalPages || 1
-      };
-    }
+  // Load all chapters metadata (lightweight initial load)
+  private async loadAllChaptersMetadata(): Promise<void> {
+    if (this.allChapters.length > 0) return; // Already loaded
 
     try {
       const sourceId = await this.findMCLSource();
@@ -189,6 +182,7 @@ class MCLDataService {
         throw new Error('MCL source not found. Please check if the Michigan Compiled Laws source is available.');
       }
 
+      // Load enough documents to get all unique chapters
       const response = await api.getSourceDocuments(sourceId, 1, this.INITIAL_LOAD_SIZE);
       
       if (!response || !response.documents) {
@@ -201,43 +195,22 @@ class MCLDataService {
         throw new Error('No documents found in the MCL source.');
       }
 
-      const hierarchyData = this.groupIntoHierarchy(documents);
-      
-      const hasMore = response.has_more || false;
-      const totalPages = Math.ceil((response.total_count || documents.length) / this.PAGE_SIZE);
-
-      // Cache the result
-      this.cache.set(cacheKey, {
-        data: hierarchyData,
-        timestamp: Date.now(),
-        hasMore,
-        totalPages
-      } as any);
-
-      return { chapters: hierarchyData, hasMore, totalPages };
+      this.allChapters = this.groupIntoHierarchy(documents);
     } catch (error) {
-      console.error('Error loading initial MCL data:', error);
-      
-      // Provide more specific error messages
-      if (error.message?.includes('422') || error.message?.includes('Unprocessable')) {
-        throw new Error('Request size too large. Please try again with a smaller page size.');
-      }
-      
-      if (error.message?.includes('404') || error.message?.includes('Not Found')) {
-        throw new Error('MCL data source not found. Please check the source configuration.');
-      }
-      
-      if (error.message?.includes('network') || error.message?.includes('fetch')) {
-        throw new Error('Network error. Please check your connection and try again.');
-      }
-      
-      throw new Error(`Failed to load MCL data: ${error.message || 'Unknown error'}`);
+      console.error('Error loading chapter metadata:', error);
+      throw error;
     }
   }
 
-  // Load specific page of data
-  async loadPage(page: number): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
-    const cacheKey = `page-${page}`;
+  // Load initial data (first page of chapters)
+  async loadInitialData(): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
+    await this.loadAllChaptersMetadata();
+    return this.loadChapterPage(1);
+  }
+
+  // Load specific page of chapters (chapter-based pagination)
+  async loadChapterPage(page: number): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
+    const cacheKey = `chapter-page-${page}`;
     
     if (this.isCacheValid(cacheKey)) {
       const cached = this.cache.get(cacheKey)!;
@@ -248,43 +221,33 @@ class MCLDataService {
       };
     }
 
-    try {
-      const sourceId = await this.findMCLSource();
-      
-      if (!sourceId) {
-        throw new Error('MCL source not found');
-      }
+    await this.loadAllChaptersMetadata();
 
-      const response = await api.getSourceDocuments(sourceId, page, this.PAGE_SIZE);
-      
-      if (!response || !response.documents) {
-        throw new Error('Invalid response from API');
-      }
+    const startIndex = (page - 1) * this.CHAPTERS_PER_PAGE;
+    const endIndex = startIndex + this.CHAPTERS_PER_PAGE;
+    const pageChapters = this.allChapters.slice(startIndex, endIndex);
+    
+    const totalPages = Math.ceil(this.allChapters.length / this.CHAPTERS_PER_PAGE);
+    const hasMore = page < totalPages;
 
-      const documents = response.documents || [];
-      const hierarchyData = this.groupIntoHierarchy(documents);
-      
-      const hasMore = response.has_more || false;
-      const totalPages = Math.ceil((response.total_count || documents.length) / this.PAGE_SIZE);
+    // Cache the result
+    this.cache.set(cacheKey, {
+      data: pageChapters,
+      timestamp: Date.now(),
+      hasMore,
+      totalPages
+    } as any);
 
-      // Cache the result
-      this.cache.set(cacheKey, {
-        data: hierarchyData,
-        timestamp: Date.now(),
-        hasMore,
-        totalPages
-      } as any);
+    return { 
+      chapters: pageChapters, 
+      hasMore, 
+      totalPages 
+    };
+  }
 
-      return { chapters: hierarchyData, hasMore, totalPages };
-    } catch (error) {
-      console.error('Error loading MCL page data:', error);
-      
-      if (error.message?.includes('422') || error.message?.includes('Unprocessable')) {
-        throw new Error('Request size too large. Please try again.');
-      }
-      
-      throw new Error(`Failed to load page ${page}: ${error.message || 'Unknown error'}`);
-    }
+  // Legacy method for backward compatibility (now uses chapter-based pagination)
+  async loadPage(page: number): Promise<{ chapters: MCLChapter[]; hasMore: boolean; totalPages: number }> {
+    return this.loadChapterPage(page);
   }
 
   // Load more data for specific chapter/act
@@ -356,11 +319,11 @@ class MCLDataService {
   // Get statistics
   async getStatistics(): Promise<{ totalChapters: number; totalActs: number; totalStatutes: number }> {
     try {
-      const { chapters } = await this.loadInitialData();
+      await this.loadAllChaptersMetadata();
       return {
-        totalChapters: chapters.length,
-        totalActs: chapters.reduce((sum, chapter) => sum + chapter.acts.length, 0),
-        totalStatutes: chapters.reduce((sum, chapter) => sum + chapter.totalStatutes, 0)
+        totalChapters: this.allChapters.length,
+        totalActs: this.allChapters.reduce((sum, chapter) => sum + chapter.acts.length, 0),
+        totalStatutes: this.allChapters.reduce((sum, chapter) => sum + chapter.totalStatutes, 0)
       };
     } catch (error) {
       console.error('Error getting MCL statistics:', error);
@@ -371,6 +334,7 @@ class MCLDataService {
   // Clear cache
   clearCache(): void {
     this.cache.clear();
+    this.allChapters = []; // Also clear chapter metadata cache
   }
 }
 
