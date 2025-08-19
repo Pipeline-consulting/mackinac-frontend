@@ -21,7 +21,7 @@ class MCLDataService {
   private cache = new Map<string, CacheEntry>();
   private mclSourceId: string | null = null;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private readonly INITIAL_LOAD_SIZE = 500; // Load more documents to get all chapters
+  private readonly INITIAL_LOAD_SIZE = 100; // API maximum page size limit
   private readonly PAGE_SIZE = 100; // Documents per page load
   private readonly CHAPTERS_PER_PAGE = 10; // Fixed number of chapters per page
   private readonly SEARCH_DEBOUNCE = 500;
@@ -182,22 +182,54 @@ class MCLDataService {
         throw new Error('MCL source not found. Please check if the Michigan Compiled Laws source is available.');
       }
 
-      // Load enough documents to get all unique chapters
-      const response = await api.getSourceDocuments(sourceId, 1, this.INITIAL_LOAD_SIZE);
-      
-      if (!response || !response.documents) {
-        throw new Error('Invalid response from API. Please try again.');
-      }
+      // Load documents in multiple pages due to API limit
+      let allDocuments: APIDocument[] = [];
+      let page = 1;
+      let hasMore = true;
 
-      const documents = response.documents || [];
+      while (hasMore && page <= 10) { // Limit to 10 pages to avoid infinite loops
+        try {
+          const response = await api.getSourceDocuments(sourceId, page, this.INITIAL_LOAD_SIZE);
+          
+          if (!response || !response.documents) {
+            break;
+          }
+
+          const documents = response.documents || [];
+          allDocuments = allDocuments.concat(documents);
+          
+          // Check if we have more pages
+          hasMore = response.has_more || documents.length === this.INITIAL_LOAD_SIZE;
+          page++;
+          
+          // If we get less than the page size, we've reached the end
+          if (documents.length < this.INITIAL_LOAD_SIZE) {
+            hasMore = false;
+          }
+        } catch (error: any) {
+          // Handle page size limit errors by retrying with smaller size
+          if (error.response?.status === 422 && error.response?.data?.detail?.[0]?.type === 'less_than_equal') {
+            console.warn('Page size too large, retrying with API limit');
+            const response = await api.getSourceDocuments(sourceId, page, 100);
+            const documents = response.documents || [];
+            allDocuments = allDocuments.concat(documents);
+            hasMore = response.has_more || documents.length === 100;
+            page++;
+          } else {
+            throw error;
+          }
+        }
+      }
       
-      if (documents.length === 0) {
+      if (allDocuments.length === 0) {
         throw new Error('No documents found in the MCL source.');
       }
 
-      this.allChapters = this.groupIntoHierarchy(documents);
+      this.allChapters = this.groupIntoHierarchy(allDocuments);
     } catch (error) {
       console.error('Error loading chapter metadata:', error);
+      // Clear cache on failure to ensure clean retry
+      this.clearCache();
       throw error;
     }
   }
