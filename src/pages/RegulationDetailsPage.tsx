@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus, ExternalLink } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -447,7 +447,8 @@ export default function RegulationDetailsPage() {
                   status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
                   sourceId: source.id,
                   sourceName: source.name,
-                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content'
+                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
+                  sourceUrl: content.source_url
                 };
                 setCurrentRegulation(regulation);
                 break;
@@ -561,7 +562,23 @@ export default function RegulationDetailsPage() {
                   <Skeleton className="h-4 w-80" />
                 </div> : currentRegulation ? <>
                   <h1 className="text-2xl font-semibold capitalize">{currentRegulation.division.toLowerCase()}</h1>
-                  <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
+                    {currentRegulation.sourceUrl && (
+                      <>
+                        <span className="text-muted-foreground">•</span>
+                        <a 
+                          href={currentRegulation.sourceUrl} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
+                        >
+                          View Source Document
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </>
+                    )}
+                  </div>
                 </> : <div className="text-red-600">Regulation not found</div>}
             </div>
           </div>
