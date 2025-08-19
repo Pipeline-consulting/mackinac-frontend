@@ -113,11 +113,6 @@ export default function MCLPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-6 py-8">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold">Michigan Compiled Laws</h1>
-        </div>
-
         {/* Statistics */}
         {!loading && (
           <Card className="mb-6">
