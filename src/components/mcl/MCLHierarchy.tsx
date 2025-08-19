@@ -149,17 +149,17 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
             <CardContent>
               <div className="space-y-3">
                 {chapter.acts.map((act) => (
-                  <div key={act.id} className="border-b pl-4">
+                  <div key={act.id} className="border-b text-sm">
                     <div 
                       className="cursor-pointer hover:bg-muted/30 transition-colors rounded p-2"
                       onClick={() => handleActToggle(act.id)}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
-                          <div className="text-base font-medium">
+                          <div className="text-sm font-medium">
                             Act {act.number} of {act.year}: {act.title}
                           </div>
-                          <div className="text-sm text-muted-foreground mt-1">
+                          <div className="text-xs text-muted-foreground mt-1">
                             {act.description}
                           </div>
                         </div>
