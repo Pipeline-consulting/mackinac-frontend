@@ -1,27 +1,91 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MCLStatute } from "@/types";
-import { mclData } from "@/data/mclData";
+import { MCLStatute, MCLChapter } from "@/types";
 import { MCLHierarchy } from "@/components/mcl/MCLHierarchy";
 import { StatuteModal } from "@/components/mcl/StatuteModal";
 import { SearchBar } from "@/components/mcl/SearchBar";
-import { BookOpen, Search, TreePine } from "lucide-react";
+import { BookOpen, Search, TreePine, Loader2 } from "lucide-react";
+import { mclDataService } from "@/services/mclDataService";
+import { useToast } from "@/hooks/use-toast";
 
 export default function MCLPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatute, setSelectedStatute] = useState<MCLStatute | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"hierarchy" | "flat">("hierarchy");
+  const [mclData, setMclData] = useState<MCLChapter[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [statistics, setStatistics] = useState({ totalChapters: 0, totalActs: 0, totalStatutes: 0 });
+  const { toast } = useToast();
+
+  // Load initial data
+  useEffect(() => {
+    const loadInitialData = async () => {
+      try {
+        setLoading(true);
+        const [data, stats] = await Promise.all([
+          mclDataService.loadInitialData(),
+          mclDataService.getStatistics()
+        ]);
+        setMclData(data);
+        setStatistics(stats);
+      } catch (error) {
+        console.error('Error loading MCL data:', error);
+        toast({
+          title: "Error Loading Data",
+          description: "Failed to load Michigan Compiled Laws. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadInitialData();
+  }, [toast]);
+
+  // Handle search with debouncing
+  useEffect(() => {
+    const performSearch = async () => {
+      if (!searchQuery.trim()) {
+        try {
+          setSearchLoading(true);
+          const data = await mclDataService.loadInitialData();
+          setMclData(data);
+        } catch (error) {
+          console.error('Error loading initial data:', error);
+        } finally {
+          setSearchLoading(false);
+        }
+        return;
+      }
+
+      try {
+        setSearchLoading(true);
+        const results = await mclDataService.searchDocuments(searchQuery);
+        setMclData(results);
+      } catch (error) {
+        console.error('Error searching MCL data:', error);
+        toast({
+          title: "Search Error",
+          description: "Failed to search documents. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setSearchLoading(false);
+      }
+    };
+
+    performSearch();
+  }, [searchQuery, toast]);
 
   const handleStatuteClick = (statute: MCLStatute) => {
     setSelectedStatute(statute);
     setIsModalOpen(true);
   };
-
-  const totalStatutes = mclData.reduce((sum, chapter) => sum + chapter.totalStatutes, 0);
-  const totalActs = mclData.reduce((sum, chapter) => sum + chapter.acts.length, 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -30,6 +94,27 @@ export default function MCLPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold">Michigan Compiled Laws</h1>
         </div>
+
+        {/* Statistics */}
+        {!loading && (
+          <Card className="mb-6">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex gap-6 text-sm text-muted-foreground">
+                  <span>{statistics.totalChapters} Chapters</span>
+                  <span>{statistics.totalActs} Acts</span>
+                  <span>{statistics.totalStatutes} Statutes</span>
+                </div>
+                {(searchLoading || loading) && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {searchLoading ? 'Searching...' : 'Loading...'}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Search and View Controls */}
         <Card className="mb-6">
@@ -48,6 +133,7 @@ export default function MCLPage() {
                   size="sm"
                   onClick={() => setViewMode("hierarchy")}
                   className="flex items-center gap-2"
+                  disabled={loading}
                 >
                   <TreePine className="h-4 w-4" />
                   Hierarchy
@@ -57,6 +143,7 @@ export default function MCLPage() {
                   size="sm"
                   onClick={() => setViewMode("flat")}
                   className="flex items-center gap-2"
+                  disabled={loading}
                 >
                   <BookOpen className="h-4 w-4" />
                   Flat List
@@ -73,6 +160,7 @@ export default function MCLPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setSearchQuery("")}
+                  disabled={searchLoading}
                 >
                   Clear
                 </Button>
@@ -82,11 +170,24 @@ export default function MCLPage() {
         </Card>
 
         {/* Main Content */}
-        <MCLHierarchy
-          chapters={mclData}
-          searchQuery={searchQuery}
-          onStatuteClick={handleStatuteClick}
-        />
+        {loading ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Loading Michigan Compiled Laws</h3>
+              <p className="text-muted-foreground text-center">
+                Please wait while we fetch the latest legal documents...
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <MCLHierarchy
+            chapters={mclData}
+            searchQuery={searchQuery}
+            onStatuteClick={handleStatuteClick}
+            loading={searchLoading}
+          />
+        )}
 
         {/* Statute Modal */}
         <StatuteModal

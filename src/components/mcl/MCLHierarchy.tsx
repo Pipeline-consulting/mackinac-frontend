@@ -10,9 +10,10 @@ interface MCLHierarchyProps {
   chapters: MCLChapter[];
   searchQuery: string;
   onStatuteClick: (statute: MCLStatute) => void;
+  loading?: boolean;
 }
 
-export function MCLHierarchy({ chapters, searchQuery, onStatuteClick }: MCLHierarchyProps) {
+export function MCLHierarchy({ chapters, searchQuery, onStatuteClick, loading = false }: MCLHierarchyProps) {
   const [expandedChapters, setExpandedChapters] = useState<string[]>([]);
   const [expandedActs, setExpandedActs] = useState<string[]>([]);
 
@@ -83,6 +84,20 @@ export function MCLHierarchy({ chapters, searchQuery, onStatuteClick }: MCLHiera
     );
   };
 
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center justify-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4" />
+          <h3 className="text-lg font-semibold mb-2">Loading...</h3>
+          <p className="text-muted-foreground text-center">
+            Searching Michigan Compiled Laws...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (filteredData.length === 0) {
     return (
       <Card>
@@ -90,7 +105,10 @@ export function MCLHierarchy({ chapters, searchQuery, onStatuteClick }: MCLHiera
           <Scale className="h-12 w-12 text-muted-foreground mb-4" />
           <h3 className="text-lg font-semibold mb-2">No results found</h3>
           <p className="text-muted-foreground text-center">
-            Try adjusting your search terms or browse by chapter
+            {searchQuery ? 
+              'Try adjusting your search terms or browse by chapter' :
+              'No MCL data available. Please try refreshing the page.'
+            }
           </p>
         </CardContent>
       </Card>
