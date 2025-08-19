@@ -15,6 +15,9 @@ import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { cn } from "../lib/utils";
 import { RegulationTabs } from "../components/RegulationTabs";
+import { VersionControl } from "../components/VersionControl";
+import { AgentVersion } from "../types/version";
+import { versionControl } from "../utils/versionControl";
 import { api } from "../lib/api";
 
 export default function AgentDetailsPage() {
@@ -507,6 +510,9 @@ export default function AgentDetailsPage() {
         throw new Error('Failed to update agent');
       }
 
+      // Save version before updating original values
+      versionControl.saveVersion(agent.id, agentName, description, instructions);
+
       // Update original values after successful save
       setOriginalValues({
         name: agentName,
@@ -520,7 +526,7 @@ export default function AgentDetailsPage() {
 
       toast({
         title: "Success",
-        description: "Agent updated successfully."
+        description: "Agent saved & versioned successfully."
       });
 
       // Clear chat to test updated instructions with fresh context
@@ -535,6 +541,24 @@ export default function AgentDetailsPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleVersionRevert = (version: AgentVersion) => {
+    // Update all fields with version data
+    setAgentName(version.name);
+    setDescription(version.description);
+    setInstructions(version.instructions);
+
+    // Update original values to reflect the reverted state
+    setOriginalValues({
+      name: version.name,
+      description: version.description,
+      instructions: version.instructions
+    });
+
+    // Clear any recent save state
+    setRecentlySaved(false);
+    setLastSavedAt(null);
   };
   
 
@@ -881,6 +905,20 @@ export default function AgentDetailsPage() {
                       )}
                     </div>
                   </div>
+                )
+              },
+              {
+                value: "versions",
+                label: "Version Control",
+                content: (
+                  <VersionControl
+                    agentId={agent.id}
+                    currentName={agentName}
+                    currentDescription={description}
+                    currentInstructions={instructions}
+                    onRevert={handleVersionRevert}
+                    hasUnsavedChanges={hasChanges}
+                  />
                 )
               }
             ]}
