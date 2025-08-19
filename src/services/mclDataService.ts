@@ -65,8 +65,8 @@ class MCLDataService {
     const statute: MCLStatute = {
       id: doc.id,
       number: sectionNumber,
-      title: doc.title || 'Untitled',
-      preview: doc.ai_summary || doc.title || 'No preview available',
+      title: content.title || content.section_number || 'Untitled',
+      preview: doc.ai_summary || content.title || doc.title || 'No preview available',
       content: content.text || 'Content not available',
       effectiveDate: content.effective_date || doc.created_at,
       lastModified: doc.updated_at
