@@ -43,48 +43,6 @@ export default function MCLPage() {
           <MCLBreadcrumb />
         </div>
 
-        {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <Card>
-            <CardContent className="flex items-center gap-3 p-4">
-              <BookOpen className="h-8 w-8 text-primary" />
-              <div>
-                <p className="text-sm text-muted-foreground">Chapters</p>
-                <p className="text-2xl font-bold">{mclData.length}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-4">
-              <Scale className="h-8 w-8 text-accent" />
-              <div>
-                <p className="text-sm text-muted-foreground">Acts</p>
-                <p className="text-2xl font-bold">{totalActs}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-4">
-              <TreePine className="h-8 w-8 text-secondary" />
-              <div>
-                <p className="text-sm text-muted-foreground">Statutes</p>
-                <p className="text-2xl font-bold">{totalStatutes}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-4">
-              <Search className="h-8 w-8 text-muted-foreground" />
-              <div>
-                <p className="text-sm text-muted-foreground">Search Results</p>
-                <p className="text-2xl font-bold">
-                  {searchQuery ? "Filtered" : "All"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
         {/* Search and View Controls */}
         <Card className="mb-6">
           <CardContent className="p-6">
