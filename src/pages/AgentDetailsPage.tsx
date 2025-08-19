@@ -742,7 +742,7 @@ export default function AgentDetailsPage() {
                             Add Prompt
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="max-w-md">
+                        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                           <DialogHeader>
                             <DialogTitle>Create Commentary Agent</DialogTitle>
                             <DialogDescription>
@@ -751,23 +751,25 @@ export default function AgentDetailsPage() {
                           </DialogHeader>
                           
                           <div className="space-y-4">
-                            <div>
-                              <label className="text-sm text-mine-shaft-500 mb-1 block">Name</label>
-                              <Input 
-                                value={newAgentName}
-                                onChange={(e) => setNewAgentName(e.target.value)}
-                                placeholder="e.g., Legal Expert, Policy Analyst..."
-                                className="w-full"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm text-mine-shaft-500 mb-1 block">Description (Optional)</label>
-                              <Input 
-                                value={newAgentDescription}
-                                onChange={(e) => setNewAgentDescription(e.target.value)}
-                                placeholder="Brief description of this agent's role..."
-                                className="w-full"
-                              />
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="text-sm text-mine-shaft-500 mb-1 block">Name</label>
+                                <Input 
+                                  value={newAgentName}
+                                  onChange={(e) => setNewAgentName(e.target.value)}
+                                  placeholder="e.g., Legal Expert, Policy Analyst..."
+                                  className="w-full"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-sm text-mine-shaft-500 mb-1 block">Description (Optional)</label>
+                                <Input 
+                                  value={newAgentDescription}
+                                  onChange={(e) => setNewAgentDescription(e.target.value)}
+                                  placeholder="Brief description of this agent's role..."
+                                  className="w-full"
+                                />
+                              </div>
                             </div>
                             <div>
                               <label className="text-sm text-mine-shaft-500 mb-1 block">Instructions</label>
@@ -775,7 +777,7 @@ export default function AgentDetailsPage() {
                                 value={newAgentInstructions}
                                 onChange={(e) => setNewAgentInstructions(e.target.value)}
                                 placeholder="Enter the detailed instructions for this commentary agent..."
-                                className="min-h-[120px] w-full resize-none"
+                                className="min-h-[300px] w-full resize-y"
                               />
                             </div>
                           </div>
