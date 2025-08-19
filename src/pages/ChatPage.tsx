@@ -427,7 +427,7 @@ export default function ChatPage() {
 
       <div className="border-t p-4">
         <div className="flex gap-2">
-          <Input value={input} onChange={e => setInput(e.target.value)} placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} onKeyPress={handleKeyPress} className="flex-1" disabled={!selectedSourceId || isLoading} />
+          <Input value={input} onChange={e => setInput(e.target.value)} placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} onKeyPress={handleKeyPress} className="flex-1" disabled={!selectedSourceId} />
           <Button onClick={handleSendMessage} disabled={!input.trim() || !selectedSourceId || isLoading}>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
