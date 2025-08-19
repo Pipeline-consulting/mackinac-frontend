@@ -126,7 +126,7 @@ export default function MCLPage() {
         {/* Statistics */}
         {!loading && (
           <Card className="mb-6">
-            <CardContent className="p-4">
+            <CardContent>
               <div className="flex items-center justify-between">
                 <div className="flex gap-6 text-sm text-muted-foreground">
                   <span>{statistics.totalChapters} Chapters</span>
