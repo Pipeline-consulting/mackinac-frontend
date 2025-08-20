@@ -15,7 +15,7 @@
     --popover: 0 0% 100%; /* White */
     --popover-foreground: 210 6% 20%; /* Mine Shaft 900 */
 
-    --primary: 196 100% 42%; /* Calypso-600 */
+    --primary: 196 67% 37%; /* Shakespeare-600 */
     --primary-foreground: 0 0% 100%; /* White */
 
     --secondary: 0 0% 91%; /* Mine Shaft 100 */
@@ -24,7 +24,7 @@
     --muted: 0 0% 91%; /* Mine Shaft 100 */
     --muted-foreground: 0 0% 43%; /* Mine Shaft 500 */
 
-    --accent: 184 100% 50%; /* Calypso-500 */
+    --accent: 190 100% 42%; /* Shakespeare-500 */
     --accent-foreground: 0 0% 100%; /* White */
 
     --destructive: 0 84% 60%; /* Red */
@@ -32,7 +32,7 @@
 
     --border: 0 0% 82%; /* Mine Shaft 200 */
     --input: 0 0% 82%; /* Mine Shaft 200 */
-    --ring: 196 100% 42%; /* Calypso-600 */
+    --ring: 196 67% 37%; /* Shakespeare-600 */
 
     --radius: 0.5rem;
 
@@ -50,8 +50,8 @@
     --popover: 210 6% 20%; /* Mine Shaft 900 */
     --popover-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
-    --primary: 184 100% 50%; /* Calypso-500 for dark mode */
-    --primary-foreground: 202 100% 16%; /* Calypso-950 */
+    --primary: 190 100% 42%; /* Shakespeare-500 for dark mode */
+    --primary-foreground: 198 78% 15%; /* Shakespeare-950 */
 
     --secondary: 210 6% 27%; /* Mine Shaft 800 */
     --secondary-foreground: 0 0% 91%; /* Mine Shaft 100 */
@@ -59,7 +59,7 @@
     --muted: 210 6% 31%; /* Mine Shaft 700 */
     --muted-foreground: 0 0% 69%; /* Mine Shaft 300 */
 
-    --accent: 196 100% 42%; /* Calypso-600 */
+    --accent: 196 67% 37%; /* Shakespeare-600 */
     --accent-foreground: 0 0% 91%; /* Mine Shaft 100 */
 
     --destructive: 0 84% 60%; /* Red */
@@ -67,7 +67,7 @@
 
     --border: 210 6% 31%; /* Mine Shaft 700 */
     --input: 210 6% 31%; /* Mine Shaft 700 */
-    --ring: 184 100% 50%; /* Calypso-500 */
+    --ring: 190 100% 42%; /* Shakespeare-500 */
 
     --sidebar-background: 210 6% 20%; /* Mine Shaft 900 */
     --sidebar-foreground: 0 0% 91%; /* Mine Shaft 100 */
@@ -93,7 +93,7 @@
 }
 
 .status-badge-review {
-  @apply bg-calypso-100 text-calypso-800 border-calypso-200;
+  @apply bg-shakespeare-100 text-shakespeare-800 border-shakespeare-200;
 }
 
 .status-badge-inactive {

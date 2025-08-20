@@ -649,9 +649,9 @@ export default function SettingsPage() {
                         <TableCell>{member.email}</TableCell>
                         <TableCell>{member.role}</TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
-                            member.status === "Active" ? "bg-calypso-100 text-calypso-800" : "bg-yellow-100 text-yellow-800"
-                          }`}>
+                           <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                             member.status === "Active" ? "bg-shakespeare-100 text-shakespeare-800" : "bg-yellow-100 text-yellow-800"
+                           }`}>
                             {member.status}
                           </span>
                         </TableCell>

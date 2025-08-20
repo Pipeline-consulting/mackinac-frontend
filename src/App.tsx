@@ -11,6 +11,7 @@ import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
+import MCLPage from "./pages/MCLPage";
 import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
@@ -36,6 +37,7 @@ const App = () => (
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<HomePage />} />
+                  <Route path="mcl" element={<MCLPage />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="sources" element={<SourcesPage />} />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />
