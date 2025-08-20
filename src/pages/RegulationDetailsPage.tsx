@@ -1,9 +1,9 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus, Loader2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -26,6 +26,7 @@ export default function RegulationDetailsPage() {
   } = useParams<{
     id: string;
   }>();
+  const [searchParams] = useSearchParams();
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const {
@@ -48,6 +49,7 @@ export default function RegulationDetailsPage() {
   }>>([]);
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoadingMessage, setIsLoadingMessage] = useState(false);
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // State for real regulation data
@@ -91,28 +93,97 @@ export default function RegulationDetailsPage() {
     }>;
   }>>([]);
 
-  // Load conversation history from localStorage
+  // Load conversation history from API
   useEffect(() => {
-    const savedHistory = localStorage.getItem('regulationChatHistory');
-    if (savedHistory) {
+    const loadConversationHistory = async () => {
+      if (!user?.id || !id || !currentRegulation?.sourceId) {
+        console.log('Cannot load conversation history:', { 
+          userId: !!user?.id, 
+          docId: !!id, 
+          sourceId: currentRegulation?.sourceId 
+        });
+        return;
+      }
+      
       try {
-        setConversationHistory(JSON.parse(savedHistory));
+        console.log('Loading conversations for source:', currentRegulation.sourceId);
+        // Get conversations filtered by the current regulation's source
+        const response = await api.getUserConversations(user.id, currentRegulation.sourceId, id);
+        console.log('Conversation response:', response);
+        
+        if (response.conversations && Array.isArray(response.conversations)) {
+          // Filter for feed conversations only - the API should have already filtered by source
+          const feedConversations = response.conversations
+            .filter((conv: any) => {
+              const isFeedConv = conv.conversation_id.startsWith('feed_conv_');
+              console.log('Conversation:', conv.conversation_id, 'is feed conv:', isFeedConv);
+              return isFeedConv;
+            })
+            .map((conv: any) => ({
+              id: conv.conversation_id,
+              title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
+              date: new Date(conv.last_updated).toLocaleDateString(),
+              regulationTitle: currentRegulation.title || "Regulation Document",
+              messages: [] // We don't load full messages for history list
+            }));
+          
+          console.log('Filtered feed conversations:', feedConversations);
+          setConversationHistory(feedConversations);
+        }
       } catch (error) {
         console.error('Error loading conversation history:', error);
       }
-    }
-  }, []);
+    };
 
-  // Generate conversation ID on component mount
+    loadConversationHistory();
+  }, [user?.id, id, currentRegulation?.sourceId, currentRegulation?.title]);
+
+  // Generate conversation ID on component mount or load from URL
   useEffect(() => {
-    // Generate a unique conversation ID using timestamp and random string
-    const generateConversationId = () => {
+    const conversationParam = searchParams.get('conversation');
+    if (conversationParam && currentRegulation?.sourceId && id) {
+      // Load conversation from API
+      loadConversationFromAPI(conversationParam);
+    } else if (!conversationParam) {
+      // Generate a unique conversation ID using timestamp and random string
+      const generateConversationId = () => {
+        const timestamp = Date.now();
+        const randomStr = Math.random().toString(36).substring(2, 9);
+        return `feed_conv_${timestamp}_${randomStr}`;
+      };
+      setConversationId(generateConversationId());
+    }
+  }, [searchParams, currentRegulation?.sourceId, id]);
+
+  // Function to load conversation from API
+  const loadConversationFromAPI = async (conversationId: string) => {
+    if (!user?.id) return;
+    
+    setIsLoadingConversation(true);
+    try {
+      const conversation = await api.getConversation(user.id, conversationId);
+      
+      if (conversation && conversation.messages) {
+        // Convert API messages to local Message format
+        const convertedMessages = conversation.messages.map((msg: any, index: number) => ({
+          id: `${conversationId}-${index}`,
+          content: msg.content,
+          sender: msg.role === 'user' ? 'user' : 'agent',
+        }));
+        
+        setMessages(convertedMessages);
+        setConversationId(conversationId);
+      }
+    } catch (error) {
+      console.error('Error loading conversation:', error);
+      // Fall back to creating a new conversation
       const timestamp = Date.now();
       const randomStr = Math.random().toString(36).substring(2, 9);
-      return `feed_conv_${timestamp}_${randomStr}`;
-    };
-    setConversationId(generateConversationId());
-  }, []);
+      setConversationId(`feed_conv_${timestamp}_${randomStr}`);
+    } finally {
+      setIsLoadingConversation(false);
+    }
+  };
 
   // Auto scroll to bottom when new messages arrive - always scroll for better UX
   useEffect(() => {
@@ -170,7 +241,8 @@ export default function RegulationDetailsPage() {
     };
     const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
     setConversationHistory(updatedHistory);
-    localStorage.setItem('regulationChatHistory', JSON.stringify(updatedHistory));
+    // Note: Conversation is automatically saved via the API when messages are sent
+    // This local history is just for the UI state during the session
   };
 
   // Function to reset conversation
@@ -598,29 +670,31 @@ export default function RegulationDetailsPage() {
                     </Button>
                   </SheetTrigger>
                   <SheetContent side="right" className="w-[400px] sm:w-[540px]">
-                  <div className="w-full bg-red-500/10 border-b border-red-500/20 -m-6 mb-6 px-6 py-3">
-                    <div className="text-xs text-red-600 font-medium text-center">
-                      ⚠️ Not functional, still in development
-                    </div>
-                  </div>
                   <SheetHeader>
                     <SheetTitle>Conversation History</SheetTitle>
                     <SheetDescription>
-                      Your past conversations about regulations
+                      Your past conversations about this regulation
                     </SheetDescription>
                   </SheetHeader>
+                  
                   <div className="mt-6">
+                    {isLoadingConversation && (
+                      <div className="flex items-center justify-center py-4">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
+                      </div>
+                    )}
+                    
                     {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                         <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                         <h3 className="text-lg font-medium mb-2">No history yet</h3>
                         <p className="text-sm text-muted-foreground">
-                          There's been no history yet. Start a conversation to see it appear here.
+                          Start a conversation to see it appear here.
                         </p>
                       </div> : <div className="space-y-4">
-                        {conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer relative group" onClick={() => {
-                        setMessages(conversation.messages);
-                        setConversationId(conversation.id);
+                        {conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer relative group" onClick={async () => {
                         setHistoryOpen(false);
+                        await loadConversationFromAPI(conversation.id);
                       }}>
                              <div className="flex justify-between items-start mb-2">
                                <h4 className="font-medium text-sm line-clamp-2 pr-8">{conversation.title}</h4>
