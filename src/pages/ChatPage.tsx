@@ -694,7 +694,7 @@ export default function ChatPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleThumbsUp(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-primary/50 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
+                      className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
                       title="Like this response"
                     >
                       <ThumbsUp className="h-4 w-4" />
@@ -705,7 +705,7 @@ export default function ChatPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleThumbsDown(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-primary/50 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
+                      className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
                       title="Dislike this response"
                     >
                       <ThumbsDown className="h-4 w-4" />
@@ -716,7 +716,7 @@ export default function ChatPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleCopyMessage(message.content)}
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/50"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
                       title="Copy message"
                     >
                       <Copy className="h-4 w-4" />
