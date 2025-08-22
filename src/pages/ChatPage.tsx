@@ -430,6 +430,10 @@ export default function ChatPage() {
   };
 
   const handleThumbsDown = (messageId: string) => {
+    // Set the feedback state and open the dialog
+    setFeedbackDialog({ open: true, messageId });
+    
+    // Update the message feedback state
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
         ? { 
@@ -808,5 +812,39 @@ export default function ChatPage() {
           accept="image/*,.pdf,.doc,.docx,.txt"
         />
       </div>
+
+      {/* Feedback Dialog */}
+      <Dialog open={feedbackDialog.open} onOpenChange={(open) => setFeedbackDialog({ open, messageId: feedbackDialog.messageId })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Provide Feedback</DialogTitle>
+            <DialogDescription>
+              Help us improve by telling us what should have happened instead.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Textarea
+              placeholder="Please describe what you expected or what could be improved..."
+              value={feedbackText}
+              onChange={(e) => setFeedbackText(e.target.value)}
+              className="min-h-[120px]"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setFeedbackDialog({ open: false, messageId: null })}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleFeedbackSubmit}
+                disabled={!feedbackText.trim()}
+              >
+                Submit Feedback
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>;
 }
