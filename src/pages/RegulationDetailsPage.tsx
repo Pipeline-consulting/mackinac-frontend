@@ -3,8 +3,8 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus, MessageSquare, Loader2, ExternalLink } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -17,8 +17,6 @@ import { api } from "../lib/api";
 import { ContentParser } from "@/components/ContentParser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { History, Clock } from "lucide-react";
 export default function RegulationDetailsPage() {
   const {
     id
@@ -40,16 +38,6 @@ export default function RegulationDetailsPage() {
   const {
     user
   } = useAuth();
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<Array<{
-    id: string;
-    content: string;
-    sender: "user" | "agent";
-  }>>([]);
-  const [conversationId, setConversationId] = useState<string>("");
-  const [isLoadingMessage, setIsLoadingMessage] = useState(false);
-  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // State for real regulation data
   const [currentRegulation, setCurrentRegulation] = useState<any>(null);
@@ -78,121 +66,10 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // History drawer state
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [conversationHistory, setConversationHistory] = useState<Array<{
-    id: string;
-    title: string;
-    date: string;
-    regulationTitle: string;
-    messages: Array<{
-      id: string;
-      content: string;
-      sender: "user" | "agent";
-    }>;
-  }>>([]);
 
-  // Load conversation history from API
-  useEffect(() => {
-    const loadConversationHistory = async () => {
-      if (!user?.id || !id || !currentRegulation?.sourceId) {
-        console.log('Cannot load conversation history:', { 
-          userId: !!user?.id, 
-          docId: !!id, 
-          sourceId: currentRegulation?.sourceId 
-        });
-        return;
-      }
-      
-      try {
-        console.log('Loading conversations for source:', currentRegulation.sourceId);
-        // Get conversations filtered by the current regulation's source
-        const response = await api.getUserConversations(user.id, currentRegulation.sourceId, id);
-        console.log('Conversation response:', response);
-        
-        if (response.conversations && Array.isArray(response.conversations)) {
-          // Filter for feed conversations only - the API should have already filtered by source
-          const feedConversations = response.conversations
-            .filter((conv: any) => {
-              const isFeedConv = conv.conversation_id.startsWith('feed_conv_');
-              console.log('Conversation:', conv.conversation_id, 'is feed conv:', isFeedConv);
-              return isFeedConv;
-            })
-            .map((conv: any) => ({
-              id: conv.conversation_id,
-              title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
-              date: new Date(conv.last_updated).toLocaleDateString(),
-              regulationTitle: currentRegulation.title || "Regulation Document",
-              messages: [] // We don't load full messages for history list
-            }));
-          
-          console.log('Filtered feed conversations:', feedConversations);
-          setConversationHistory(feedConversations);
-        }
-      } catch (error) {
-        console.error('Error loading conversation history:', error);
-      }
-    };
 
-    loadConversationHistory();
-  }, [user?.id, id, currentRegulation?.sourceId, currentRegulation?.title]);
 
-  // Generate conversation ID on component mount or load from URL
-  useEffect(() => {
-    const conversationParam = searchParams.get('conversation');
-    if (conversationParam && currentRegulation?.sourceId && id) {
-      // Load conversation from API
-      loadConversationFromAPI(conversationParam);
-    } else if (!conversationParam) {
-      // Generate a unique conversation ID using timestamp and random string
-      const generateConversationId = () => {
-        const timestamp = Date.now();
-        const randomStr = Math.random().toString(36).substring(2, 9);
-        return `feed_conv_${timestamp}_${randomStr}`;
-      };
-      setConversationId(generateConversationId());
-    }
-  }, [searchParams, currentRegulation?.sourceId, id]);
 
-  // Function to load conversation from API
-  const loadConversationFromAPI = async (conversationId: string) => {
-    if (!user?.id) return;
-    
-    setIsLoadingConversation(true);
-    try {
-      const conversation = await api.getConversation(user.id, conversationId);
-      
-      if (conversation && conversation.messages) {
-        // Convert API messages to local Message format
-        const convertedMessages = conversation.messages.map((msg: any, index: number) => ({
-          id: `${conversationId}-${index}`,
-          content: msg.content,
-          sender: msg.role === 'user' ? 'user' : 'agent',
-        }));
-        
-        setMessages(convertedMessages);
-        setConversationId(conversationId);
-      }
-    } catch (error) {
-      console.error('Error loading conversation:', error);
-      // Fall back to creating a new conversation
-      const timestamp = Date.now();
-      const randomStr = Math.random().toString(36).substring(2, 9);
-      setConversationId(`feed_conv_${timestamp}_${randomStr}`);
-    } finally {
-      setIsLoadingConversation(false);
-    }
-  };
-
-  // Auto scroll to bottom when new messages arrive - always scroll for better UX
-  useEffect(() => {
-    const scrollContainer = messagesEndRef.current?.parentElement;
-    if (scrollContainer) {
-      messagesEndRef.current?.scrollIntoView({
-        behavior: "smooth"
-      });
-    }
-  }, [messages]);
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
 
@@ -223,131 +100,6 @@ export default function RegulationDetailsPage() {
     description: "The rule became effective and enforceable."
   }];
 
-  // Function to save conversation to history
-  const saveConversationToHistory = (finalMessages: Array<{
-    id: string;
-    content: string;
-    sender: "user" | "agent";
-  }>) => {
-    if (!currentRegulation || finalMessages.length <= 1) return; // Don't save greeting-only conversations
-
-    const conversation = {
-      id: conversationId,
-      title: finalMessages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
-      date: new Date().toLocaleDateString(),
-      regulationTitle: currentRegulation.title,
-      messages: finalMessages
-    };
-    const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
-    setConversationHistory(updatedHistory);
-    // Note: Conversation is automatically saved via the API when messages are sent
-    // This local history is just for the UI state during the session
-  };
-
-  // Function to reset conversation
-  const resetConversation = () => {
-    // Save current conversation to history if it has meaningful content
-    saveConversationToHistory(messages);
-
-    // Clear messages
-    setMessages([]);
-
-    // Generate new conversation ID
-    const timestamp = Date.now();
-    const randomStr = Math.random().toString(36).substring(2, 9);
-    const newConversationId = `feed_conv_${timestamp}_${randomStr}`;
-    setConversationId(newConversationId);
-
-    // Reset loading state
-    setIsLoadingMessage(false);
-
-    // Add initial greeting message after a short delay
-    setTimeout(() => {
-      setMessages([{
-        id: `agent-greeting-${Date.now()}`,
-        content: "Hello, I'm your AI assistant. How can I help?",
-        sender: "agent"
-      }]);
-    }, 100);
-    toast({
-      title: "Conversation reset",
-      description: "Started a new conversation. Previous conversation saved to history.",
-      duration: 3000
-    });
-  };
-  const sendMessage = async () => {
-    if (!message.trim() || !currentRegulation || !user?.id || isLoadingMessage) return;
-    const userMessage = {
-      id: `user-${Date.now()}`,
-      content: message,
-      sender: "user" as const
-    };
-
-    // Clear input immediately for better UX
-    setMessage("");
-
-    // Add user message immediately
-    setMessages(prev => [...prev, userMessage]);
-
-    // Force scroll to show user message immediately
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({
-        behavior: "smooth"
-      });
-    }, 50);
-
-    // Add typing indicator after a brief moment
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        id: `typing-${Date.now()}`,
-        content: "Typing...",
-        sender: "agent" as const
-      }]);
-    }, 100);
-    setIsLoadingMessage(true);
-    try {
-      const data = await api.feedChat({
-        user_id: user.id,
-        query: userMessage.content,
-        source_id: currentRegulation.sourceId,
-        doc_id: id,
-        conversation_id: conversationId
-      });
-
-      // Remove typing indicator and add agent response
-      setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.toLowerCase().includes("typing"));
-        const finalMessages = [...withoutTyping, {
-          id: `agent-${Date.now()}`,
-          content: data.response || "I'm sorry, I couldn't process your request. Please try again.",
-          sender: "agent" as const
-        }];
-
-        // Save to history after successful response
-        setTimeout(() => saveConversationToHistory(finalMessages), 100);
-        return finalMessages;
-      });
-    } catch (error) {
-      console.error('Error sending message:', error);
-      toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
-        variant: "destructive"
-      });
-
-      // Remove typing indicator and add error message
-      setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.toLowerCase().includes("typing"));
-        return [...withoutTyping, {
-          id: `agent-error-${Date.now()}`,
-          content: "I'm sorry, I encountered an error. Please try again.",
-          sender: "agent"
-        }];
-      });
-    } finally {
-      setIsLoadingMessage(false);
-    }
-  };
   const handleLike = () => {
     setLiked(!liked);
     if (disliked) setDisliked(false);
@@ -552,16 +304,6 @@ export default function RegulationDetailsPage() {
     fetchRegulationData();
   }, [id]);
 
-  // Add initial greeting when regulation data is loaded
-  useEffect(() => {
-    if (currentRegulation && messages.length === 0) {
-      setMessages([{
-        id: `agent-greeting-${Date.now()}`,
-        content: "Hello, I'm your AI assistant. How can I help?",
-        sender: "agent"
-      }]);
-    }
-  }, [currentRegulation]);
 
   // Fetch summary when regulation data is available
   useEffect(() => {
@@ -664,131 +406,13 @@ export default function RegulationDetailsPage() {
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
-            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-              <MessageSquare className="h-4 w-4 mr-2" />
-              Chat
-            </Button>
           </div>
         </div>
       </div>
       
-      <div className="flex flex-col md:flex-row gap-6 flex-1 overflow-hidden">
-        <div className="w-full md:w-1/2 border rounded-lg bg-card flex flex-col">
-          <div className="h-12 px-4 flex items-center border-b">
-             <div className="flex justify-between items-center w-full">
-              {loadingRegulation ? <Skeleton className="h-5 w-12" /> : <h2 className="font-medium">Chat</h2>}
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={resetConversation} className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600" disabled={loadingRegulation}>
-                  <MessageSquarePlus className="h-4 w-4 mr-2" />
-                  New Chat
-                </Button>
-                <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-                  <SheetTrigger asChild>
-                    <Button variant="ghost" size="sm" className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600" disabled={loadingRegulation}>
-                      <History className="h-4 w-4 mr-2" />
-                      History
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[400px] sm:w-[540px]">
-                  <SheetHeader>
-                    <SheetTitle>Conversation History</SheetTitle>
-                    <SheetDescription>
-                      Your past conversations about this regulation
-                    </SheetDescription>
-                  </SheetHeader>
-                  
-                  <div className="mt-6">
-                    {isLoadingConversation && (
-                      <div className="flex items-center justify-center py-4">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
-                      </div>
-                    )}
-                    
-                    {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
-                        <Clock className="h-12 w-12 text-muted-foreground mb-4" />
-                        <h3 className="text-lg font-medium mb-2">No history yet</h3>
-                        <p className="text-sm text-muted-foreground">
-                          Start a conversation to see it appear here.
-                        </p>
-                      </div> : <div className="space-y-4">
-                        {conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer relative group" onClick={async () => {
-                        setHistoryOpen(false);
-                        await loadConversationFromAPI(conversation.id);
-                      }}>
-                             <div className="flex justify-between items-start mb-2">
-                               <h4 className="font-medium text-sm line-clamp-2 pr-8">{conversation.title}</h4>
-                               <button className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-destructive/10 rounded" onClick={e => {
-                            e.stopPropagation();
-                            setConversationHistory(prev => prev.filter(c => c.id !== conversation.id));
-                          }}>
-                                 <X className="h-3 w-3 text-destructive" />
-                               </button>
-                             </div>
-                             <div className="flex justify-between items-center text-xs text-muted-foreground">
-                               <span>{conversation.messages.length} messages</span>
-                               <span>{conversation.date}</span>
-                             </div>
-                           </div>)}
-                      </div>}
-                  </div>
-                  </SheetContent>
-                </Sheet>
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {loadingRegulation ? <div className="space-y-4">
-                <div className="flex justify-start">
-                  <div className="max-w-[85%] space-y-2">
-                    <Skeleton className="h-4 w-64" />
-                    <Skeleton className="h-4 w-48" />
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Skeleton className="h-8 w-32" />
-                </div>
-                <div className="flex justify-start">
-                  <Skeleton className="h-16 w-80" />
-                </div>
-              </div> : <>
-                {messages.map(msg => <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] rounded-lg p-3 break-words ${msg.sender === 'agent' ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'}`}>
-                      {msg.content.toLowerCase().includes("typing") ? <div className="flex items-center space-x-2">
-                          <span className="text-sm">Typing</span>
-                          <div className="flex space-x-1">
-                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
-                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                      animationDelay: '0.3s'
-                    }}></div>
-                            <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                      animationDelay: '0.6s'
-                    }}></div>
-                          </div>
-                        </div> : <div className="whitespace-pre-wrap">{msg.content}</div>}
-                    </div>
-                  </div>)}
-                <div ref={messagesEndRef} />
-              </>}
-          </div>
-          
-          <div className="p-4">
-            <div className="flex gap-2">
-              <input type="text" placeholder="Type your question..." className="flex-1 border rounded-md px-3 py-2 text-sm focus:border-shakespeare-500 focus:ring-1 focus:ring-shakespeare-500 focus:outline-none" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => {
-              if (e.key === 'Enter') {
-                sendMessage();
-              }
-            }} />
-              <Button size="sm" onClick={sendMessage} disabled={isLoadingMessage || !message.trim()}>
-                {isLoadingMessage ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" /> : <Send className="h-4 w-4" />}
-              </Button>
-            </div>
-          </div>
-        </div>
-        
-        {/* Right panel - Rule content (previously on the left) */}
-        <div className="w-full md:w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
+      <div className="flex flex-col gap-6 flex-1 overflow-hidden">        
+        {/* Rule content - now full width */}
+        <div className="w-full border rounded-lg bg-card overflow-hidden flex flex-col">
           <RegulationTabs
             defaultValue="summary"
             tabs={[
