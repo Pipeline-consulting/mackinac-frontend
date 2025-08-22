@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus, Loader2, ExternalLink } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, Send, CircleDot, RefreshCw, RotateCcw, X, MessageSquarePlus, MessageSquare, Loader2, ExternalLink } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -663,6 +663,10 @@ export default function RegulationDetailsPage() {
             <Button variant={saved ? "default" : "outline"} onClick={handleSave} className={saved ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 border-0"}>
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
+            </Button>
+            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <MessageSquare className="h-4 w-4 mr-2" />
+              Chat
             </Button>
           </div>
         </div>
