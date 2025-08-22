@@ -232,7 +232,7 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
                             <Link
                               key={statute.id}
                               to={`/regulation/${statute.id}`}
-                              className="block p-3 ml-[30px] border-l border-muted hover:bg-muted/50 transition-colors"
+                              className="block px-3 pt-3 ml-[30px] border-l border-muted hover:bg-muted/50 transition-colors"
                             >
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1 min-w-0">
