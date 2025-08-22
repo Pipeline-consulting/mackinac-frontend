@@ -573,7 +573,7 @@ export default function ChatPage() {
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
-            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-primary text-primary-foreground`}>
+            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-600 text-primary-foreground`}>
                 {message.content && <p className="text-sm">{message.content}</p>}
                 {message.attachments && message.attachments.length > 0 && (
                   <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
