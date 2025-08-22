@@ -14,8 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Textarea } from "@/components/ui/textarea";
 import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
 import { api } from "../lib/api";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { ContentParser } from "@/components/ContentParser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -868,23 +867,15 @@ export default function RegulationDetailsPage() {
                                </Tooltip>
                              </TooltipProvider>
                            </div>
-                           <div className="text-sm text-mine-shaft-800 space-y-3">
-                             {summary.summary ? (
-                               <div className="prose prose-sm max-w-none text-sm">
-                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                   {summary.summary}
-                                 </ReactMarkdown>
-                               </div>
-                             ) : summary.content ? (
-                               <div className="prose prose-sm max-w-none text-sm">
-                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                   {summary.content}
-                                 </ReactMarkdown>
-                               </div>
-                             ) : (
-                               <p>Summary content not available</p>
-                             )}
-                           </div>
+                            <div className="text-sm text-mine-shaft-800 space-y-3">
+                              {summary.summary ? (
+                                <ContentParser content={summary.summary} />
+                              ) : summary.content ? (
+                                <ContentParser content={summary.content} />
+                              ) : (
+                                <p>Summary content not available</p>
+                              )}
+                            </div>
                          </div>
                        ) : (
                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
@@ -1003,9 +994,7 @@ export default function RegulationDetailsPage() {
                                 </Button>
                               </div>
                             </div>
-                            <div className="prose prose-sm max-w-none text-sm">
-                              <ReactMarkdown>{commentary.content}</ReactMarkdown>
-                            </div>
+                            <ContentParser content={commentary.content} />
                           </div>
                         ))}
                       </>
