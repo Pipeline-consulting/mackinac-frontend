@@ -11,6 +11,8 @@ import { api } from "../lib/api";
 import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useSearchParams } from "react-router-dom";
+
 interface FileAttachment {
   id: string;
   name: string;
@@ -18,6 +20,7 @@ interface FileAttachment {
   type: string;
   url: string;
 }
+
 
 interface Message {
   id: string;
@@ -30,6 +33,7 @@ export default function ChatPage() {
   const {
     user
   } = useAuth();
+  const [searchParams] = useSearchParams();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -37,6 +41,7 @@ export default function ChatPage() {
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -93,26 +98,37 @@ export default function ChatPage() {
     }, 30); // 30ms between each character
   };
 
-  // Load conversation history from localStorage
+  // Load conversation history from API
   useEffect(() => {
-    const savedHistory = localStorage.getItem('chatPageHistory');
-    if (savedHistory) {
+    const loadConversationHistory = async () => {
+      if (!user?.id || !selectedSourceId) return;
+      
       try {
-        const parsedHistory = JSON.parse(savedHistory);
-        // Convert timestamp strings back to Date objects
-        const historyWithDates = parsedHistory.map((conversation: any) => ({
-          ...conversation,
-          messages: conversation.messages.map((msg: any) => ({
-            ...msg,
-            timestamp: new Date(msg.timestamp)
-          }))
-        }));
-        setConversationHistory(historyWithDates);
+        // Get conversations filtered by the selected source
+        const response = await api.getUserConversations(user.id, selectedSourceId);
+        
+        if (response.conversations && Array.isArray(response.conversations)) {
+          // Filter for general chat conversations only (not feed conversations)
+          const generalChatConversations = response.conversations
+            .filter((conv: any) => conv.conversation_id.startsWith('conv_'))
+            .map((conv: any) => ({
+              id: conv.conversation_id,
+              title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
+              date: new Date(conv.last_updated).toLocaleDateString(),
+              sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
+              sourceId: selectedSourceId,  
+              messages: [] // We don't load full messages for history list
+            }));
+          
+          setConversationHistory(generalChatConversations);
+        }
       } catch (error) {
         console.error('Error loading conversation history:', error);
       }
-    }
-  }, []);
+    };
+
+    loadConversationHistory();
+  }, [user?.id, selectedSourceId, sources]);
 
   // Load sources on component mount and start typing animation
   useEffect(() => {
@@ -149,6 +165,56 @@ export default function ChatPage() {
     }
   }, [selectedSourceId]);
 
+  // Load conversation from URL parameter
+  useEffect(() => {
+    const conversationParam = searchParams.get('conversation');
+    if (conversationParam && user?.id && !isLoadingConversation) {
+      loadConversationFromAPI(conversationParam);
+    }
+  }, [searchParams, user?.id]);
+
+  // Function to load conversation from API
+  const loadConversationFromAPI = async (conversationId: string) => {
+    if (!user?.id) return;
+    
+    setIsLoadingConversation(true);
+    try {
+      const conversation = await api.getConversation(user.id, conversationId);
+      
+      if (conversation && conversation.messages) {
+        // Convert API messages to local Message format
+        const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
+          id: `${conversationId}-${index}`,
+          content: msg.content,
+          sender: msg.role === 'user' ? 'user' : 'ai',
+          timestamp: new Date(msg.timestamp)
+        }));
+        
+        setMessages(convertedMessages);
+        setConversationId(conversationId);
+        
+        // For feed conversations, try to extract source info
+        if (conversationId.startsWith('feed_conv_') && conversation.messages.length > 0) {
+          // Look for source info in assistant messages
+          const assistantMessage = conversation.messages.find((msg: any) => 
+            msg.role === 'assistant' && msg.sources && msg.sources.length > 0
+          );
+          
+          if (assistantMessage && assistantMessage.sources[0].source_id) {
+            setSelectedSourceId(assistantMessage.sources[0].source_id);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error loading conversation:', error);
+      // Fall back to creating a new conversation
+      setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+      startTypingGreeting();
+    } finally {
+      setIsLoadingConversation(false);
+    }
+  };
+
   // Function to save conversation to history
   const saveConversationToHistory = () => {
     if (messages.length <= 1 || !selectedSourceId) return; // Don't save greeting-only conversations
@@ -165,22 +231,32 @@ export default function ChatPage() {
     };
     const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
     setConversationHistory(updatedHistory);
-    localStorage.setItem('chatPageHistory', JSON.stringify(updatedHistory));
+    // Note: Conversation is automatically saved via the API when messages are sent
+    // This local history is just for the UI state during the session
   };
 
   // Function to load conversation from history
-  const loadConversation = (conversation: typeof conversationHistory[0]) => {
-    setMessages(conversation.messages);
-    setSelectedSourceId(conversation.sourceId);
-    setConversationId(conversation.id);
+  const loadConversation = async (conversation: typeof conversationHistory[0]) => {
+    if (!user?.id) return;
+    
     setHistoryOpen(false);
+    setIsLoadingConversation(true);
+    
+    try {
+      await loadConversationFromAPI(conversation.id);
+    } catch (error) {
+      console.error('Error loading conversation:', error);
+    } finally {
+      setIsLoadingConversation(false);
+    }
   };
 
   // Function to delete conversation from history
   const deleteConversation = (conversationId: string) => {
     const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
     setConversationHistory(updatedHistory);
-    localStorage.setItem('chatPageHistory', JSON.stringify(updatedHistory));
+    // Note: We're just removing from local state for now
+    // In a full implementation, you might want to call an API to delete the conversation
   };
 
   // Auto-scroll to bottom when new messages are added
@@ -349,19 +425,21 @@ export default function ChatPage() {
               </Button>
             </SheetTrigger>
           <SheetContent side="right" className="w-[400px] sm:w-[500px]">
-            <div className="w-full bg-red-500/10 border-b border-red-500/20 -m-6 mb-6 px-6 py-3">
-              <div className="text-xs text-red-600 font-medium text-center">
-                ⚠️ Not functional, still in development
-              </div>
-            </div>
             <SheetHeader>
               <SheetTitle>Conversation History</SheetTitle>
               <SheetDescription>
-                View and manage your previous conversations
+                View and resume your previous conversations
               </SheetDescription>
             </SheetHeader>
             
             <div className="mt-6 space-y-4">
+              {isLoadingConversation && (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                  <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
+                </div>
+              )}
+              
               {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">No conversation history yet</p>
@@ -375,10 +453,10 @@ export default function ChatPage() {
                           {conversation.title}
                         </h3>
                         <p className="text-xs text-muted-foreground mb-2">
-                          Source: {conversation.sourceTitle}
+                          Type: {conversation.id.startsWith('feed_conv_') ? 'Feed Chat' : 'General Chat'}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {conversation.date} • {conversation.messages.length} messages
+                          {conversation.date}
                         </p>
                       </div>
                       <button className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors" onClick={e => {

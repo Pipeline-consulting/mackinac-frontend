@@ -9,8 +9,7 @@ import type {
   CommentaryAgentsResponse
 } from '../types';
 
-const API_BASE_URL = 'https://mackinac-backend-production.up.railway.app';
-// const API_BASE_URL = 'https://mackinac-research-api-production.up.railway.app';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 
 
 export const api = {
@@ -363,6 +362,56 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error searching source documents:', error);
+      throw error;
+    }
+  },
+
+  // Get user conversations
+  async getUserConversations(userId: string, sourceId?: string, docId?: string): Promise<any> {
+    try {
+      const url = new URL(`${API_BASE_URL}/conversations/${userId}`);
+      if (sourceId) {
+        url.searchParams.append('source_id', sourceId);
+      }
+      if (docId) {
+        url.searchParams.append('doc_id', docId);
+      }
+      
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching user conversations:', error);
+      throw error;
+    }
+  },
+
+  // Get specific conversation details
+  async getConversation(userId: string, conversationId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching conversation:', error);
       throw error;
     }
   },
