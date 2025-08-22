@@ -18,7 +18,7 @@ export function SearchBar({ searchQuery, onSearchChange, placeholder = "Search s
         placeholder={placeholder}
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}
-        className="pl-10 pr-10"
+        className="pl-10 pr-10 bg-white"
       />
       {searchQuery && (
         <Button
