@@ -815,34 +815,37 @@ export default function ChatPage() {
 
       {/* Feedback Dialog */}
       <Dialog open={feedbackDialog.open} onOpenChange={(open) => setFeedbackDialog({ open, messageId: feedbackDialog.messageId })}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[525px]">
           <DialogHeader>
             <DialogTitle>Provide Feedback</DialogTitle>
             <DialogDescription>
               Help us improve by telling us what should have happened instead.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="grid gap-4 py-4">
             <Textarea
               placeholder="Please describe what you expected or what could be improved..."
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
-              className="min-h-[120px]"
+              className="min-h-[120px] resize-none"
             />
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setFeedbackDialog({ open: false, messageId: null })}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleFeedbackSubmit}
-                disabled={!feedbackText.trim()}
-              >
-                Submit Feedback
-              </Button>
-            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFeedbackDialog({ open: false, messageId: null });
+                setFeedbackText("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleFeedbackSubmit}
+              disabled={!feedbackText.trim()}
+            >
+              Submit Feedback
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
