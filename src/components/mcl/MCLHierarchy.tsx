@@ -227,7 +227,7 @@ export function MCLHierarchy({ chapters, searchQuery, loading = false }: MCLHier
 
                     {expandedActs.includes(act.id) && (
                       <div className="pt-0">
-                        <div className="space-y-2 border-l-2 border-l-muted">
+                        <div className="space-y-2">
                           {act.statutes.map((statute) => (
                             <Link
                               key={statute.id}
