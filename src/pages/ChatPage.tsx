@@ -599,9 +599,6 @@ export default function ChatPage() {
                     })}
                   </div>
                 )}
-                <p className="text-xs mt-1 text-primary-foreground/70">
-                  {message.timestamp.toLocaleTimeString()}
-                </p>
               </div> : <div className="flex flex-col max-w-2xl">
                 <Card className="p-3 bg-muted">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
@@ -685,9 +682,6 @@ export default function ChatPage() {
                         {message.content}
                       </ReactMarkdown>}
                   </div>
-                  <p className="text-xs mt-1 text-muted-foreground">
-                    {message.timestamp.toLocaleTimeString()}
-                  </p>
                 </Card>
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
