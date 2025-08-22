@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit2 } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
@@ -936,7 +936,7 @@ export default function AgentDetailsPage() {
                                     }}
                                     className="h-8"
                                   >
-                                    <Edit2 className="h-3 w-3 mr-1" />
+                                    <Edit className="h-3 w-3 mr-1" />
                                     Edit
                                   </Button>
                                   <Button
