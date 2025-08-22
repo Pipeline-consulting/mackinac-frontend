@@ -119,63 +119,33 @@ export default function MCLPage() {
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-6 py-8">
         {/* Header */}
-        <div className="mb-6">
+        <div className="mb-6 flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
           <h1 className="text-2xl font-bold">Michigan Compiled Laws</h1>
+          <div className="flex-1 max-w-md md:max-w-sm">
+            <SearchBar
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              placeholder="Search chapters, acts, or statutes..."
+            />
+          </div>
         </div>
 
-
-        {/* Search and View Controls */}
-        <Card className="mb-6">
-          <CardContent className="p-6">
-            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-              <div className="flex-1 max-w-md">
-                <SearchBar
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  placeholder="Search chapters, acts, or statutes..."
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant={viewMode === "hierarchy" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setViewMode("hierarchy")}
-                  className="flex items-center gap-2"
-                  disabled={loading}
-                >
-                  <TreePine className="h-4 w-4" />
-                  Hierarchy
-                </Button>
-                <Button
-                  variant={viewMode === "flat" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setViewMode("flat")}
-                  className="flex items-center gap-2"
-                  disabled={loading}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  Flat List
-                </Button>
-              </div>
-            </div>
-            
-            {searchQuery && (
-              <div className="mt-4 flex items-center gap-2">
-                <Badge variant="secondary">
-                  Searching for: "{searchQuery}"
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSearchQuery("")}
-                  disabled={searchLoading}
-                >
-                  Clear
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Search Results Badge */}
+        {searchQuery && (
+          <div className="mb-6 flex items-center gap-2">
+            <Badge variant="secondary">
+              Searching for: "{searchQuery}"
+            </Badge>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchQuery("")}
+              disabled={searchLoading}
+            >
+              Clear
+            </Button>
+          </div>
+        )}
 
         {/* Main Content */}
         {loading ? (
