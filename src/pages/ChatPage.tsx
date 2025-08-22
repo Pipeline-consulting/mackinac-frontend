@@ -4,7 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, MessageSquare, Copy } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
@@ -28,6 +31,10 @@ interface Message {
   sender: "user" | "ai";
   timestamp: Date;
   attachments?: FileAttachment[];
+  feedback?: {
+    liked?: boolean;
+    feedbackText?: string;
+  };
 }
 export default function ChatPage() {
   const {
@@ -63,6 +70,11 @@ export default function ChatPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Feedback state
+  const [feedbackDialog, setFeedbackDialog] = useState<{ open: boolean; messageId: string | null }>({ open: false, messageId: null });
+  const [feedbackText, setFeedbackText] = useState("");
+  const { toast } = useToast();
 
   // Function to start typing animation for greeting message
   const startTypingGreeting = () => {
@@ -401,6 +413,61 @@ export default function ChatPage() {
       handleSendMessage();
     }
   };
+
+  // Feedback functions
+  const handleThumbsUp = (messageId: string) => {
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              liked: msg.feedback?.liked ? undefined : true 
+            } 
+          }
+        : msg
+    ));
+  };
+
+  const handleFeedbackSubmit = () => {
+    if (!feedbackDialog.messageId) return;
+    
+    setMessages(prev => prev.map(msg => 
+      msg.id === feedbackDialog.messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              feedbackText: feedbackText 
+            } 
+          }
+        : msg
+    ));
+    
+    toast({
+      title: "Feedback submitted",
+      description: "Thank you for your feedback!",
+    });
+    
+    setFeedbackDialog({ open: false, messageId: null });
+    setFeedbackText("");
+  };
+
+  const handleCopyMessage = async (content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      toast({
+        title: "Copied to clipboard",
+        description: "Message content has been copied.",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy failed",
+        description: "Unable to copy to clipboard.",
+        variant: "destructive",
+      });
+    }
+  };
   return <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between bg-white">
         <div className="w-[300px]">
@@ -517,92 +584,171 @@ export default function ChatPage() {
                 <p className="text-xs mt-1 text-primary-foreground/70">
                   {message.timestamp.toLocaleTimeString()}
                 </p>
-              </div> : <Card className="max-w-md p-3 bg-muted">
-                <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                  {message.content.toLowerCase().includes("thinking") ? <div className="flex items-center space-x-2">
-                      <span className="text-sm">Thinking</span>
-                      <div className="flex space-x-1">
-                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
-                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                  animationDelay: '0.3s'
-                }}></div>
-                        <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                  animationDelay: '0.6s'
-                }}></div>
-                      </div>
-                    </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-              // Customize code blocks
-              code: ({
-                node,
-                className,
-                children,
-                ...props
-              }: any) => {
-                const match = /language-(\w+)/.exec(className || '');
-                const isInline = !match;
-                return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                            <code className={className} {...props}>
+              </div> : <div className="flex gap-2 items-start max-w-2xl">
+                <Card className="flex-1 p-3 bg-muted">
+                  <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
+                    {message.content.toLowerCase().includes("thinking") ? <div className="flex items-center space-x-2">
+                        <span className="text-sm">Thinking</span>
+                        <div className="flex space-x-1">
+                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
+                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
+                    animationDelay: '0.3s'
+                  }}></div>
+                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
+                    animationDelay: '0.6s'
+                  }}></div>
+                        </div>
+                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                // Customize code blocks
+                code: ({
+                  node,
+                  className,
+                  children,
+                  ...props
+                }: any) => {
+                  const match = /language-(\w+)/.exec(className || '');
+                  const isInline = !match;
+                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                              <code className={className} {...props}>
+                                {children}
+                              </code>
+                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
                               {children}
-                            </code>
-                          </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                            </code>;
+                },
+                // Customize links
+                a: ({
+                  children,
+                  href,
+                  ...props
+                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
                             {children}
-                          </code>;
-              },
-              // Customize links
-              a: ({
-                children,
-                href,
-                ...props
-              }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                          {children}
-                        </a>,
-              // Customize blockquotes
-              blockquote: ({
-                children,
-                ...props
-              }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                          {children}
-                        </blockquote>,
-              // Customize lists
-              ul: ({
-                children,
-                ...props
-              }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                          {children}
-                        </ul>,
-              ol: ({
-                children,
-                ...props
-              }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                          {children}
-                        </ol>,
-              // Customize headings
-              h1: ({
-                children,
-                ...props
-              }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                          {children}
-                        </h1>,
-              h2: ({
-                children,
-                ...props
-              }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                          {children}
-                        </h2>,
-              h3: ({
-                children,
-                ...props
-              }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                          {children}
-                        </h3>
-            }}>
-                      {message.content}
-                    </ReactMarkdown>}
-                </div>
-                <p className="text-xs mt-1 text-muted-foreground">
-                  {message.timestamp.toLocaleTimeString()}
-                </p>
-              </Card>}
+                          </a>,
+                // Customize blockquotes
+                blockquote: ({
+                  children,
+                  ...props
+                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                            {children}
+                          </blockquote>,
+                // Customize lists
+                ul: ({
+                  children,
+                  ...props
+                }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                            {children}
+                          </ul>,
+                ol: ({
+                  children,
+                  ...props
+                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                            {children}
+                          </ol>,
+                // Customize headings
+                h1: ({
+                  children,
+                  ...props
+                }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                            {children}
+                          </h1>,
+                h2: ({
+                  children,
+                  ...props
+                }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                            {children}
+                          </h2>,
+                h3: ({
+                  children,
+                  ...props
+                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                            {children}
+                          </h3>
+              }}>
+                        {message.content}
+                      </ReactMarkdown>}
+                  </div>
+                  <p className="text-xs mt-1 text-muted-foreground">
+                    {message.timestamp.toLocaleTimeString()}
+                  </p>
+                </Card>
+                
+                {/* AI Message Actions */}
+                {!message.content.toLowerCase().includes("thinking") && (
+                  <div className="flex flex-col gap-1 ml-2">
+                    {/* Thumbs up (only show when liked or neutral) */}
+                    {(!message.feedback?.liked || message.feedback?.liked === true) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleThumbsUp(message.id)}
+                        className={`h-8 w-8 p-0 ${message.feedback?.liked ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
+                        title="Like this response"
+                      >
+                        <ThumbsUp className="h-4 w-4" />
+                      </Button>
+                    )}
+                    
+                    {/* Leave feedback */}
+                    <Dialog open={feedbackDialog.open && feedbackDialog.messageId === message.id} onOpenChange={(open) => {
+                      if (open) {
+                        setFeedbackDialog({ open: true, messageId: message.id });
+                      } else {
+                        setFeedbackDialog({ open: false, messageId: null });
+                        setFeedbackText("");
+                      }
+                    }}>
+                      <DialogTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary"
+                          title="Leave feedback"
+                        >
+                          <MessageSquare className="h-4 w-4" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Leave Feedback</DialogTitle>
+                          <DialogDescription>
+                            Help us improve by sharing your thoughts on this response.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <Textarea
+                            placeholder="Share your feedback here..."
+                            value={feedbackText}
+                            onChange={(e) => setFeedbackText(e.target.value)}
+                            rows={4}
+                          />
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => {
+                              setFeedbackDialog({ open: false, messageId: null });
+                              setFeedbackText("");
+                            }}>
+                              Cancel
+                            </Button>
+                            <Button onClick={handleFeedbackSubmit} disabled={!feedbackText.trim()}>
+                              Submit Feedback
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                    
+                    {/* Copy message */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleCopyMessage(message.content)}
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary"
+                      title="Copy message"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>}
             {message.sender === "user" && <Avatar className="w-8 h-8">
                 <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
                 <AvatarFallback className="bg-primary text-primary-foreground text-xs">
