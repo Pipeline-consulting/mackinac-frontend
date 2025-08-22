@@ -561,7 +561,7 @@ export default function ChatPage() {
           setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
           // Start typing animation
           startTypingGreeting();
-        }}>
+        }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
           <Plus className="h-4 w-4 mr-2" />
           New Chat
         </Button>
