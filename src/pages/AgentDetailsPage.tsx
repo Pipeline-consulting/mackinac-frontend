@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2 } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
@@ -60,6 +60,14 @@ export default function AgentDetailsPage() {
   const [newAgentDescription, setNewAgentDescription] = useState("");
   const [newAgentInstructions, setNewAgentInstructions] = useState("");
   const [creatingAgent, setCreatingAgent] = useState(false);
+  
+  // Edit commentary agent dialog state
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<CommentaryAgent | null>(null);
+  const [editAgentName, setEditAgentName] = useState("");
+  const [editAgentDescription, setEditAgentDescription] = useState("");
+  const [editAgentInstructions, setEditAgentInstructions] = useState("");
+  const [updatingAgent, setUpdatingAgent] = useState(false);
   
   
   // State for editing fields
@@ -822,7 +830,86 @@ export default function AgentDetailsPage() {
                             </Button>
                           </DialogFooter>
                         </DialogContent>
-                      </Dialog>
+                       </Dialog>
+                       
+                       {/* Edit Commentary Agent Dialog */}
+                       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+                         <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+                           <DialogHeader>
+                             <DialogTitle>Edit Commentary Agent</DialogTitle>
+                             <DialogDescription>
+                               Update the commentary agent configuration.
+                             </DialogDescription>
+                           </DialogHeader>
+                           
+                           <div className="space-y-4">
+                             <div className="grid grid-cols-2 gap-4">
+                               <div>
+                                 <label className="text-sm text-mine-shaft-500 mb-1 block">Name</label>
+                                 <Input 
+                                   value={editAgentName}
+                                   onChange={(e) => setEditAgentName(e.target.value)}
+                                   placeholder="Enter agent name..."
+                                   className="w-full"
+                                 />
+                               </div>
+                               <div>
+                                 <label className="text-sm text-mine-shaft-500 mb-1 block">Description</label>
+                                 <Input 
+                                   value={editAgentDescription}
+                                   onChange={(e) => setEditAgentDescription(e.target.value)}
+                                   placeholder="Enter description..."
+                                   className="w-full"
+                                 />
+                               </div>
+                             </div>
+                             <div>
+                               <label className="text-sm text-mine-shaft-500 mb-1 block">Instructions</label>
+                               <Textarea 
+                                 value={editAgentInstructions}
+                                 onChange={(e) => setEditAgentInstructions(e.target.value)}
+                                 placeholder="Enter detailed instructions for the commentary agent..."
+                                 className="min-h-[300px] w-full resize-y"
+                               />
+                             </div>
+                           </div>
+                           
+                           <DialogFooter>
+                             <Button 
+                               variant="outline" 
+                               onClick={() => setEditDialogOpen(false)}
+                               disabled={updatingAgent}
+                             >
+                               Cancel
+                             </Button>
+                             <Button 
+                               onClick={async () => {
+                                 if (!editingAgent) return;
+                                 
+                                 setUpdatingAgent(true);
+                                 
+                                 // Update the agent in state
+                                 setCommentaryAgents(prev => 
+                                   prev.map(a => a.id === editingAgent.id 
+                                     ? { ...a, name: editAgentName, description: editAgentDescription, instructions: editAgentInstructions }
+                                     : a
+                                   )
+                                 );
+                                 
+                                 // Save to backend
+                                 await updateCommentaryAgent(editingAgent.id);
+                                 
+                                 setUpdatingAgent(false);
+                                 setEditDialogOpen(false);
+                                 setEditingAgent(null);
+                               }}
+                               disabled={updatingAgent || !editAgentName.trim() || !editAgentInstructions.trim()}
+                             >
+                               {updatingAgent ? "Updating..." : "Update Agent"}
+                             </Button>
+                           </DialogFooter>
+                         </DialogContent>
+                       </Dialog>
                     </div>
                     
                     <div className="flex-1 overflow-y-auto p-6">
@@ -831,71 +918,45 @@ export default function AgentDetailsPage() {
                           Loading commentary agents...
                         </div>
                       ) : (
-                        <Accordion type="single" collapsible className="w-full">
+                        <div className="space-y-3">
                           {commentaryAgents.map((agent) => (
-                            <AccordionItem key={agent.id} value={agent.id} className="border border-gray-200 rounded-lg mb-3">
-                              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-mine-shaft-100">
-                                <div className="flex items-center justify-between w-full">
-                                  <span className="text-sm text-left">{agent.name}</span>
-                                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        deleteCommentaryAgent(agent.id);
-                                      }}
-                                      className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                    
-                                  </div>
+                            <div key={agent.id} className="border border-gray-200 rounded-lg p-4">
+                              <div className="flex items-center justify-between mb-3">
+                                <h4 className="font-medium text-sm">{agent.name}</h4>
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setEditingAgent(agent);
+                                      setEditAgentName(agent.name);
+                                      setEditAgentDescription(agent.description || "");
+                                      setEditAgentInstructions(agent.instructions);
+                                      setEditDialogOpen(true);
+                                    }}
+                                    className="h-8"
+                                  >
+                                    <Edit2 className="h-3 w-3 mr-1" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => deleteCommentaryAgent(agent.id)}
+                                    className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
                                 </div>
-                              </AccordionTrigger>
-                              <AccordionContent className="px-4 pb-4">
-                                <div className="space-y-3">
-                                  <div>
-                                    <label className="text-sm text-mine-shaft-500 mb-1 block">Title</label>
-                                    <Input 
-                                      value={agent.name}
-                                      onChange={(e) => {
-                                        const updatedName = e.target.value;
-                                        setCommentaryAgents(prev => 
-                                          prev.map(a => a.id === agent.id ? { ...a, name: updatedName } : a)
-                                        );
-                                      }}
-                                      onBlur={() => {
-                                        // Auto-save on blur
-                                        updateCommentaryAgent(agent.id);
-                                      }}
-                                      placeholder="Enter title..."
-                                      className="w-full"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-sm text-mine-shaft-500 mb-1 block">Prompt</label>
-                                    <Textarea 
-                                      value={agent.instructions}
-                                      onChange={(e) => {
-                                        const updatedInstructions = e.target.value;
-                                        setCommentaryAgents(prev => 
-                                          prev.map(a => a.id === agent.id ? { ...a, instructions: updatedInstructions } : a)
-                                        );
-                                      }}
-                                      onBlur={() => {
-                                        // Auto-save on blur
-                                        updateCommentaryAgent(agent.id);
-                                      }}
-                                      placeholder="Enter commentary prompt..."
-                                      className="min-h-[120px] w-full resize-none"
-                                    />
-                                  </div>
-                                </div>
-                              </AccordionContent>
-                            </AccordionItem>
+                              </div>
+                              <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded text-left">
+                                {agent.instructions.length > 100 
+                                  ? `${agent.instructions.substring(0, 100)}...` 
+                                  : agent.instructions}
+                              </div>
+                            </div>
                           ))}
-                        </Accordion>
+                        </div>
                       )}
                       
                       {commentaryAgents.length === 0 && !loadingCommentary && (
