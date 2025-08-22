@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, MessageSquare, Copy } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
@@ -422,7 +422,21 @@ export default function ChatPage() {
             ...msg, 
             feedback: { 
               ...msg.feedback, 
-              liked: msg.feedback?.liked ? undefined : true 
+              liked: msg.feedback?.liked === true ? undefined : true 
+            } 
+          }
+        : msg
+    ));
+  };
+
+  const handleThumbsDown = (messageId: string) => {
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              liked: msg.feedback?.liked === false ? undefined : false 
             } 
           }
         : msg
@@ -584,8 +598,8 @@ export default function ChatPage() {
                 <p className="text-xs mt-1 text-primary-foreground/70">
                   {message.timestamp.toLocaleTimeString()}
                 </p>
-              </div> : <div className="flex gap-2 items-start max-w-2xl">
-                <Card className="flex-1 p-3 bg-muted">
+              </div> : <div className="flex flex-col max-w-2xl">
+                <Card className="p-3 bg-muted">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                     {message.content.toLowerCase().includes("thinking") ? <div className="flex items-center space-x-2">
                         <span className="text-sm">Thinking</span>
@@ -672,69 +686,30 @@ export default function ChatPage() {
                   </p>
                 </Card>
                 
-                {/* AI Message Actions */}
+                {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.content.toLowerCase().includes("thinking") && (
-                  <div className="flex flex-col gap-1 ml-2">
-                    {/* Thumbs up (only show when liked or neutral) */}
-                    {(!message.feedback?.liked || message.feedback?.liked === true) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleThumbsUp(message.id)}
-                        className={`h-8 w-8 p-0 ${message.feedback?.liked ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
-                        title="Like this response"
-                      >
-                        <ThumbsUp className="h-4 w-4" />
-                      </Button>
-                    )}
+                  <div className="flex gap-2 mt-2">
+                    {/* Thumbs up */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleThumbsUp(message.id)}
+                      className={`h-8 w-8 p-0 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
+                      title="Like this response"
+                    >
+                      <ThumbsUp className="h-4 w-4" />
+                    </Button>
                     
-                    {/* Leave feedback */}
-                    <Dialog open={feedbackDialog.open && feedbackDialog.messageId === message.id} onOpenChange={(open) => {
-                      if (open) {
-                        setFeedbackDialog({ open: true, messageId: message.id });
-                      } else {
-                        setFeedbackDialog({ open: false, messageId: null });
-                        setFeedbackText("");
-                      }
-                    }}>
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary"
-                          title="Leave feedback"
-                        >
-                          <MessageSquare className="h-4 w-4" />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Leave Feedback</DialogTitle>
-                          <DialogDescription>
-                            Help us improve by sharing your thoughts on this response.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                          <Textarea
-                            placeholder="Share your feedback here..."
-                            value={feedbackText}
-                            onChange={(e) => setFeedbackText(e.target.value)}
-                            rows={4}
-                          />
-                          <div className="flex justify-end gap-2">
-                            <Button variant="outline" onClick={() => {
-                              setFeedbackDialog({ open: false, messageId: null });
-                              setFeedbackText("");
-                            }}>
-                              Cancel
-                            </Button>
-                            <Button onClick={handleFeedbackSubmit} disabled={!feedbackText.trim()}>
-                              Submit Feedback
-                            </Button>
-                          </div>
-                        </div>
-                      </DialogContent>
-                    </Dialog>
+                    {/* Thumbs down */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleThumbsDown(message.id)}
+                      className={`h-8 w-8 p-0 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
+                      title="Dislike this response"
+                    >
+                      <ThumbsDown className="h-4 w-4" />
+                    </Button>
                     
                     {/* Copy message */}
                     <Button
