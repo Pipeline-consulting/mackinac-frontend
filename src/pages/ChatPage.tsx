@@ -688,7 +688,7 @@ export default function ChatPage() {
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.content.toLowerCase().includes("thinking") && (
-                  <div className="flex flex-col gap-2 mt-2">
+                  <div className="flex gap-2 mt-2">
                     {/* Thumbs up */}
                     <Button
                       variant="ghost"
