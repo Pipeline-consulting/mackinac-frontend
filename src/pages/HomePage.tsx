@@ -293,9 +293,6 @@ export default function HomePage() {
                               <div>
                                 <span className="text-muted-foreground">Filed:</span> {regulation.filed}
                               </div>
-                              <div>
-                                <span className="text-muted-foreground">Effective:</span> {regulation.effective}
-                              </div>
                             </div>
                             
                             <div>
