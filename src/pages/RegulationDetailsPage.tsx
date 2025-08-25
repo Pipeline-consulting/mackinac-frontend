@@ -406,6 +406,9 @@ export default function RegulationDetailsPage() {
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
+            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+              Chat
+            </Button>
           </div>
         </div>
       </div>
