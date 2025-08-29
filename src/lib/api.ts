@@ -11,6 +11,163 @@ import type {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 
+interface WebSocketMessage {
+  user_id: string;
+  query: string;
+  conversation_id?: string;
+  source_id?: string;
+}
+
+interface StreamingResponse {
+  type: 'metadata' | 'content' | 'sources' | 'done' | 'error';
+  content?: string;
+  metadata?: any;
+  sources?: any[];
+  error?: string;
+  stats?: any;
+}
+
+class WebSocketManager {
+  private ws: WebSocket | null = null;
+  private messageQueue: WebSocketMessage[] = [];
+  private isConnecting = false;
+  private reconnectTimeout: NodeJS.Timeout | null = null;
+  private messageHandler: ((data: StreamingResponse) => void) | null = null;
+  private errorHandler: ((error: Error) => void) | null = null;
+  private connectionHandler: ((connected: boolean) => void) | null = null;
+  private keepAliveInterval: NodeJS.Timeout | null = null;
+
+  connect(
+    onMessage: (data: StreamingResponse) => void,
+    onError: (error: Error) => void,
+    onConnection?: (connected: boolean) => void
+  ) {
+    this.messageHandler = onMessage;
+    this.errorHandler = onError;
+    this.connectionHandler = onConnection;
+    
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      return;
+    }
+
+    if (this.isConnecting) {
+      return;
+    }
+
+    this.isConnecting = true;
+    // Use the research API URL for WebSocket
+    const wsUrl = 'wss://mackinac-research-api-production.up.railway.app';
+    
+    try {
+      this.ws = new WebSocket(`${wsUrl}/ws/chat`);
+
+      this.ws.onopen = () => {
+        console.log('WebSocket connected');
+        this.isConnecting = false;
+        this.connectionHandler?.(true);
+        
+        // Start keep-alive ping every 30 seconds
+        if (this.keepAliveInterval) {
+          clearInterval(this.keepAliveInterval);
+        }
+        this.keepAliveInterval = setInterval(() => {
+          if (this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, 30000);
+        
+        // Send any queued messages
+        while (this.messageQueue.length > 0) {
+          const msg = this.messageQueue.shift();
+          if (msg) {
+            this.sendMessage(msg);
+          }
+        }
+      };
+
+      this.ws.onmessage = (event) => {
+        console.log('WebSocket raw message received:', event.data);
+        try {
+          const data = JSON.parse(event.data);
+          console.log('WebSocket parsed message:', data);
+          this.messageHandler?.(data);
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error, 'Raw data:', event.data);
+        }
+      };
+
+      this.ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+        this.isConnecting = false;
+        this.errorHandler?.(new Error('WebSocket connection error'));
+      };
+
+      this.ws.onclose = (event) => {
+        console.log('WebSocket disconnected', {
+          code: event.code,
+          reason: event.reason,
+          wasClean: event.wasClean
+        });
+        this.isConnecting = false;
+        this.connectionHandler?.(false);
+        
+        // Only reconnect if it wasn't a clean close
+        if (!event.wasClean) {
+          // Attempt to reconnect after 3 seconds
+          if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+          }
+          this.reconnectTimeout = setTimeout(() => {
+            if (this.messageHandler && this.errorHandler) {
+              this.connect(this.messageHandler, this.errorHandler, this.connectionHandler);
+            }
+          }, 3000);
+        }
+      };
+    } catch (error) {
+      this.isConnecting = false;
+      console.error('Error creating WebSocket:', error);
+      this.errorHandler?.(error as Error);
+    }
+  }
+
+  sendMessage(message: WebSocketMessage) {
+    console.log('Sending WebSocket message:', message);
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(message));
+      console.log('Message sent successfully');
+    } else {
+      console.log('WebSocket not connected, queuing message');
+      // Queue the message to be sent when connected
+      this.messageQueue.push(message);
+      // Try to connect if not already
+      if (this.messageHandler && this.errorHandler) {
+        this.connect(this.messageHandler, this.errorHandler, this.connectionHandler);
+      }
+    }
+  }
+
+  disconnect() {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    if (this.keepAliveInterval) {
+      clearInterval(this.keepAliveInterval);
+      this.keepAliveInterval = null;
+    }
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+  }
+
+  isConnected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+}
+
+export const webSocketManager = new WebSocketManager();
 
 export const api = {
   // Get available sources

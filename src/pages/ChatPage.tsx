@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -35,6 +35,9 @@ interface Message {
     liked?: boolean;
     feedbackText?: string;
   };
+  isStreaming?: boolean;
+  sources?: any[];
+  metadata?: any;
 }
 export default function ChatPage() {
   const {
@@ -49,6 +52,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [currentStreamingMessageId, setCurrentStreamingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -97,7 +101,7 @@ export default function ChatPage() {
       if (currentIndex < fullMessage.length) {
         setMessages([{
           id: messageId,
-          content: fullMessage.substring(0, currentIndex + 1),
+          content: fullMessage.slice(0, currentIndex + 1),
           sender: "ai",
           timestamp: new Date()
         }]);
@@ -141,6 +145,7 @@ export default function ChatPage() {
 
     loadConversationHistory();
   }, [user?.id, selectedSourceId, sources]);
+
 
   // Load sources on component mount and start typing animation
   useEffect(() => {
@@ -271,11 +276,31 @@ export default function ChatPage() {
     // In a full implementation, you might want to call an API to delete the conversation
   };
 
-  // Auto-scroll to bottom when new messages are added
+  // Auto-scroll to bottom when new messages are added - with improved behavior
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth"
-    });
+    const scrollToBottom = () => {
+      if (messagesEndRef.current) {
+        const chatContainer = messagesEndRef.current.parentElement;
+        if (chatContainer) {
+          const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
+          
+          // Only auto-scroll if user is near the bottom or if it's a new message
+          if (isNearBottom || messages.length === 0 || (messages.length > 0 && messages[messages.length - 1].isStreaming)) {
+            messagesEndRef.current.scrollIntoView({
+              behavior: "smooth",
+              block: "end"
+            });
+          }
+        }
+      }
+    };
+
+    // Use requestAnimationFrame for smoother scrolling during streaming
+    const timeoutId = setTimeout(() => {
+      requestAnimationFrame(scrollToBottom);
+    }, 50);
+
+    return () => clearTimeout(timeoutId);
   }, [messages]);
   // File handling functions
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -334,6 +359,7 @@ export default function ChatPage() {
 
   const handleSendMessage = async () => {
     if ((!input.trim() && selectedFiles.length === 0) || !selectedSourceId || !user || isLoading) return;
+    
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
     
@@ -355,56 +381,135 @@ export default function ChatPage() {
       timestamp: new Date(),
       attachments: attachments.length > 0 ? attachments : undefined
     };
+    
+    const messageText = input;
+    
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
     setIsLoading(true);
 
-    // Add thinking indicator after a brief moment
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        id: `thinking-${Date.now()}`,
-        content: "Thinking...",
-        sender: "ai",
-        timestamp: new Date()
-      }]);
-    }, 100);
-    try {
-      const response = await api.sendChatMessage({
-        user_id: user.id,
-        query: input,
-        conversation_id: conversationId,
-        source_id: selectedSourceId
-      });
-      const aiMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        content: response.response,
-        sender: "ai",
-        timestamp: new Date()
-      };
-      setMessages(prev => {
-        const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
-        const finalMessages = [...withoutThinking, aiMessage];
+    // Create streaming AI message
+    const aiMessageId = `ai-${Date.now()}`;
+    const aiMessage: Message = {
+      id: aiMessageId,
+      content: "",
+      sender: "ai",
+      timestamp: new Date(),
+      isStreaming: true
+    };
+    
+    setMessages(prev => [...prev, aiMessage]);
+    setCurrentStreamingMessageId(aiMessageId);
 
-        // Save to history after successful response
-        setTimeout(() => saveConversationToHistory(), 100);
-        return finalMessages;
+    // Use Server-Sent Events for streaming
+    try {
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+      const response = await fetch(`${API_BASE_URL}/chat-stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: user.id,
+          query: messageText,
+          conversation_id: conversationId || undefined,
+          source_id: selectedSourceId || undefined
+        }),
       });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      if (!reader) {
+        throw new Error('No reader available');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        
+        for (const line of lines) {
+          if (line.trim() === '') continue;
+          
+          if (line.startsWith('event: ')) {
+            const eventType = line.slice(7).trim();
+            continue; // We'll handle based on data
+          }
+          
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              console.log('SSE data:', data);
+              
+              if (data.type === 'metadata' && data.conversation_id) {
+                setConversationId(data.conversation_id);
+              } else if (data.type === 'content' || data.content) {
+                // Update the streaming message with new content
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, content: msg.content + data.content }
+                    : msg
+                ));
+              } else if (data.sources) {
+                // Add sources to the message
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, sources: data.sources }
+                    : msg
+                ));
+              } else if (data.type === 'done' || data.total_chunks) {
+                // Mark streaming as complete
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, isStreaming: false }
+                    : msg
+                ));
+                setIsLoading(false);
+                setTimeout(() => saveConversationToHistory(), 100);
+              } else if (data.type === 'error' || data.error) {
+                // Handle error
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { 
+                        ...msg, 
+                        content: data.error || 'An error occurred while processing your message.', 
+                        isStreaming: false 
+                      }
+                    : msg
+                ));
+                setIsLoading(false);
+              }
+            } catch (e) {
+              console.error('Error parsing SSE data:', e);
+            }
+          }
+        }
+      }
     } catch (error) {
-      console.error('Failed to send message:', error);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        content: "Sorry, I encountered an error while processing your message. Please try again.",
-        sender: "ai",
-        timestamp: new Date()
-      };
-      setMessages(prev => {
-        const withoutThinking = prev.filter(msg => !msg.content.toLowerCase().includes("thinking"));
-        return [...withoutThinking, errorMessage];
-      });
-    } finally {
+      console.error('Streaming error:', error);
+      setMessages(prev => prev.map(msg => 
+        msg.id === aiMessageId
+          ? { 
+              ...msg, 
+              content: 'Sorry, I encountered an error while processing your message. Please try again.', 
+              isStreaming: false 
+            }
+          : msg
+      ));
       setIsLoading(false);
+    } finally {
+      setCurrentStreamingMessageId(null);
     }
   };
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -568,8 +673,8 @@ export default function ChatPage() {
       </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
-        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
+        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
@@ -602,16 +707,81 @@ export default function ChatPage() {
               </div> : <div className="flex flex-col max-w-2xl">
                 <Card className="p-3 bg-muted">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                    {message.content.toLowerCase().includes("thinking") ? <div className="flex items-center space-x-2">
-                        <span className="text-sm">Thinking</span>
-                        <div className="flex space-x-1">
-                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse"></div>
-                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                    animationDelay: '0.3s'
-                  }}></div>
-                          <div className="w-1.5 h-1.5 bg-current rounded-full animate-pulse" style={{
-                    animationDelay: '0.6s'
-                  }}></div>
+                    {message.isStreaming ? <div className="flex items-start gap-2">
+                        <div className="flex-1 min-h-[20px]">
+                          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                            // Customize code blocks
+                            code: ({
+                              node,
+                              className,
+                              children,
+                              ...props
+                            }: any) => {
+                              const match = /language-(\w+)/.exec(className || '');
+                              const isInline = !match;
+                              return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                                          <code className={className} {...props}>
+                                            {children}
+                                          </code>
+                                        </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                                          {children}
+                                        </code>;
+                            },
+                            // Customize links
+                            a: ({
+                              children,
+                              href,
+                              ...props
+                            }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                                        {children}
+                                      </a>,
+                            // Customize blockquotes
+                            blockquote: ({
+                              children,
+                              ...props
+                            }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                                        {children}
+                                      </blockquote>,
+                            // Customize lists
+                            ul: ({
+                              children,
+                              ...props
+                            }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                                        {children}
+                                      </ul>,
+                            ol: ({
+                              children,
+                              ...props
+                            }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                                        {children}
+                                      </ol>,
+                            // Customize headings
+                            h1: ({
+                              children,
+                              ...props
+                            }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                                        {children}
+                                      </h1>,
+                            h2: ({
+                              children,
+                              ...props
+                            }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                                        {children}
+                                      </h2>,
+                            h3: ({
+                              children,
+                              ...props
+                            }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                                        {children}
+                                      </h3>
+                          }}>
+                            {message.content}
+                          </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
+                        </div>
+                        <div className="flex space-x-1 pt-1 flex-shrink-0">
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                         </div>
                       </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
                 // Customize code blocks
@@ -684,8 +854,43 @@ export default function ChatPage() {
                   </div>
                 </Card>
                 
+                {/* Sources - collapsible compact display */}
+                {message.sources && message.sources.length > 0 && (
+                  <details className="mt-2 group">
+                    <summary className="cursor-pointer list-none">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
+                        <div className="w-4 h-4 flex items-center justify-center">
+                          <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
+                        </div>
+                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
+                        </span>
+                      </div>
+                    </summary>
+                    <div className="mt-2 space-y-1">
+                      {message.sources.map((source: any, index: number) => (
+                        <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
+                          <div className="font-medium text-gray-900 dark:text-gray-100">
+                            {index + 1}. {source.title || 'Untitled'}
+                          </div>
+                          {source.score && (
+                            <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
+                              Relevance: {(source.score * 100).toFixed(1)}%
+                            </div>
+                          )}
+                          {source.content && (
+                            <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
+                              {source.content.slice(0, 150)}...
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                
                 {/* AI Message Actions - positioned underneath the chat bubble */}
-                {!message.content.toLowerCase().includes("thinking") && (
+                {!message.isStreaming && (
                   <div className="flex gap-2 mt-2">
                     {/* Thumbs up */}
                     <Button
