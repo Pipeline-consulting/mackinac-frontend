@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, CheckCircle, XCircle, Edit, Trash2 } from "lucide-react";
+import { Plus, Play, Edit, Trash2 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -41,6 +41,7 @@ export default function ChatAgentDetailsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newQuestion, setNewQuestion] = useState('');
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string>('');
 
   const systemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
@@ -123,23 +124,51 @@ Guidelines:
   const addNewQuestion = () => {
     if (!newQuestion.trim() || !newExpectedAnswer.trim()) return;
     
-    const newQA: QATest = {
-      id: Date.now().toString(),
-      question: newQuestion,
-      actualAnswer: '',
-      expectedAnswer: newExpectedAnswer,
-      status: 'pending'
-    };
+    if (editingId) {
+      // Update existing question
+      setQaTests(prev => prev.map(qa => 
+        qa.id === editingId 
+          ? { ...qa, question: newQuestion, expectedAnswer: newExpectedAnswer, actualAnswer: '', status: 'pending' as const }
+          : qa
+      ));
+      toast({
+        title: "Success",
+        description: "Question updated successfully",
+      });
+    } else {
+      // Add new question
+      const newQA: QATest = {
+        id: Date.now().toString(),
+        question: newQuestion,
+        actualAnswer: '',
+        expectedAnswer: newExpectedAnswer,
+        status: 'pending'
+      };
+      setQaTests(prev => [...prev, newQA]);
+      toast({
+        title: "Success",
+        description: "New question added successfully",
+      });
+    }
     
-    setQaTests(prev => [...prev, newQA]);
     setNewQuestion('');
     setNewExpectedAnswer('');
+    setEditingId(null);
     setIsDialogOpen(false);
-    
-    toast({
-      title: "Success",
-      description: "New question added successfully",
-    });
+  };
+
+  const editQuestion = (qa: QATest) => {
+    setNewQuestion(qa.question);
+    setNewExpectedAnswer(qa.expectedAnswer);
+    setEditingId(qa.id);
+    setIsDialogOpen(true);
+  };
+
+  const handleDialogClose = () => {
+    setIsDialogOpen(false);
+    setNewQuestion('');
+    setNewExpectedAnswer('');
+    setEditingId(null);
   };
 
   const deleteQuestion = (id: string) => {
@@ -200,52 +229,52 @@ Guidelines:
                 )}
               </Button>
               
-              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Question
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New Test Question</DialogTitle>
-                    <DialogDescription>
-                      Create a new question with its expected answer to test the AI agent.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="question">Question</Label>
-                      <Textarea
-                        id="question"
-                        value={newQuestion}
-                        onChange={(e) => setNewQuestion(e.target.value)}
-                        placeholder="Enter your test question..."
-                        className="mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="expected">Expected Answer</Label>
-                      <Textarea
-                        id="expected"
-                        value={newExpectedAnswer}
-                        onChange={(e) => setNewExpectedAnswer(e.target.value)}
-                        placeholder="Enter the expected answer..."
-                        className="mt-1"
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+                <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
+                  <DialogTrigger asChild>
+                    <Button size="sm">
+                      <Plus className="h-4 w-4 mr-2" />
                       Add Question
                     </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingId ? 'Edit Test Question' : 'Add New Test Question'}</DialogTitle>
+                      <DialogDescription>
+                        {editingId ? 'Update the question and its expected answer.' : 'Create a new question with its expected answer to test the AI agent.'}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="question">Question</Label>
+                        <Textarea
+                          id="question"
+                          value={newQuestion}
+                          onChange={(e) => setNewQuestion(e.target.value)}
+                          placeholder="Enter your test question..."
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="expected">Expected Answer</Label>
+                        <Textarea
+                          id="expected"
+                          value={newExpectedAnswer}
+                          onChange={(e) => setNewExpectedAnswer(e.target.value)}
+                          placeholder="Enter the expected answer..."
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={handleDialogClose}>
+                        Cancel
+                      </Button>
+                      <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+                        {editingId ? 'Update Question' : 'Add Question'}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
             </div>
           </div>
 
@@ -257,16 +286,12 @@ Guidelines:
                   <div className="flex justify-between items-start">
                     <CardTitle className="text-sm font-medium">{qa.question}</CardTitle>
                     <div className="flex items-center gap-2">
-                      {qa.status === 'matching' && <CheckCircle className="h-4 w-4 text-green-500" />}
-                      {qa.status === 'different' && <XCircle className="h-4 w-4 text-red-500" />}
-                      {qa.status === 'pending' && <div className="h-4 w-4 rounded-full bg-muted" />}
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => updateSingleAnswer(qa)}
-                        disabled={updatingId === qa.id || isUpdating}
+                        onClick={() => editQuestion(qa)}
                       >
-                        <Play className="h-3 w-3" />
+                        <Edit className="h-3 w-3" />
                       </Button>
                       <Button
                         size="sm"
