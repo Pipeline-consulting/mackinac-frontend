@@ -16,6 +16,7 @@ import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
 import AgentDetailsPage from "./pages/AgentDetailsPage";
+import ChatAgentDetailsPage from "./pages/ChatAgentDetailsPage";
 import HistoryPage from "./pages/HistoryPage";
 import RegulationDetailsPage from "./pages/RegulationDetailsPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -44,6 +45,11 @@ const App = () => (
                   <Route path="agents" element={
                     <ProtectedRoute requiredRole="Admin">
                       <AgentsPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="agents/chat-agent" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <ChatAgentDetailsPage />
                     </ProtectedRoute>
                   } />
                   <Route path="agents/:id" element={

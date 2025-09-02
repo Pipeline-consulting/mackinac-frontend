@@ -83,7 +83,18 @@ export default function AgentsPage() {
       .toUpperCase();
   };
 
-  const filteredSystemAgents = systemAgents.filter(agent => 
+  // Static chat agent definition
+  const chatAgent = {
+    id: "chat-agent",
+    name: "Chat Agent",
+    description: "General-purpose conversational AI assistant for open-ended discussions and questions",
+    date_created: "2024-01-01T00:00:00Z" // Static date for consistency
+  };
+
+  // Combine system agents with chat agent
+  const allAgents = [chatAgent, ...systemAgents];
+  
+  const filteredAgents = allAgents.filter(agent => 
     agent.name.toLowerCase().includes(search.toLowerCase()) ||
     agent.description.toLowerCase().includes(search.toLowerCase())
   );
@@ -186,7 +197,7 @@ export default function AgentsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredSystemAgents.length === 0 ? (
+          {filteredAgents.length === 0 ? (
             <div className="text-center py-12">
               <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg font-semibold mx-auto mb-4">
                 ?
@@ -195,29 +206,38 @@ export default function AgentsPage() {
               <p className="text-muted-foreground">Try adjusting your search criteria</p>
             </div>
           ) : (
-            filteredSystemAgents.map(agent => (
-              <Link to={`/agents/${agent.id}`} key={agent.id}>
-                <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0">
-                      {getAgentInitials(agent.name)}
-                    </div>
-                    
-                    <div className="flex-1">
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <h3 className="text-lg font-medium">{agent.name}</h3>
-                          <p className="text-sm text-muted-foreground mt-1">{agent.description}</p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Created: {new Date(agent.date_created).toLocaleDateString()}
-                          </p>
+            filteredAgents.map(agent => {
+              // Special handling for chat agent route
+              const linkPath = agent.id === "chat-agent" ? "/agents/chat-agent" : `/agents/${agent.id}`;
+              
+              return (
+                <Link to={linkPath} key={agent.id}>
+                  <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
+                    <div className="flex items-start">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 ${
+                        agent.id === "chat-agent" 
+                          ? "bg-primary text-primary-foreground" 
+                          : "bg-rose-100 text-rose-600"
+                      }`}>
+                        {agent.id === "chat-agent" ? "CHT" : getAgentInitials(agent.name)}
+                      </div>
+                      
+                      <div className="flex-1">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="text-lg font-medium">{agent.name}</h3>
+                            <p className="text-sm text-muted-foreground mt-1">{agent.description}</p>
+                            <p className="text-xs text-muted-foreground mt-2">
+                              Created: {new Date(agent.date_created).toLocaleDateString()}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              </Link>
-            ))
+                </Link>
+              );
+            })
           )}
         </div>
       )}
