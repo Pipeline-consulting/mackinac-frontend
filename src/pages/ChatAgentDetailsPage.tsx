@@ -15,6 +15,7 @@ interface QATest {
   question: string;
   actualAnswer: string;
   expectedAnswer: string;
+  feedbackResponse?: string;
   lastUpdated?: Date;
   status?: 'matching' | 'different' | 'pending';
 }
@@ -44,6 +45,7 @@ export default function ChatAgentDetailsPage() {
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string>('');
+  const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
 
   const systemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
 
