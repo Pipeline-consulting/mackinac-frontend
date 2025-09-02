@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Label } from "../components/ui/label";
+import { Alert, AlertDescription } from "../components/ui/alert";
 
 interface QATest {
   id: string;
@@ -181,6 +182,12 @@ Guidelines:
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
+      <Alert className="mb-6">
+        <AlertDescription>
+          🚧 This feature is still in development and may have limited functionality.
+        </AlertDescription>
+      </Alert>
+      
       <div className="mb-6">
         <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
         <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
