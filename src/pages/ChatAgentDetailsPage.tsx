@@ -181,52 +181,72 @@ Guidelines:
               <p className="text-sm text-muted-foreground">Test questions and expected responses</p>
             </div>
             
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Question
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add New Test Question</DialogTitle>
-                  <DialogDescription>
-                    Create a new question with its expected answer to test the AI agent.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="question">Question</Label>
-                    <Textarea
-                      id="question"
-                      value={newQuestion}
-                      onChange={(e) => setNewQuestion(e.target.value)}
-                      placeholder="Enter your test question..."
-                      className="mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="expected">Expected Answer</Label>
-                    <Textarea
-                      id="expected"
-                      value={newExpectedAnswer}
-                      onChange={(e) => setNewExpectedAnswer(e.target.value)}
-                      placeholder="Enter the expected answer..."
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+            <div className="flex gap-2">
+              <Button 
+                onClick={updateAllAnswers} 
+                disabled={isUpdating || qaTests.length === 0}
+                variant="outline"
+              >
+                {isUpdating ? (
+                  <>
+                    <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4 mr-2" />
+                    Update All
+                  </>
+                )}
+              </Button>
+              
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="h-4 w-4 mr-2" />
                     Add Question
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Test Question</DialogTitle>
+                    <DialogDescription>
+                      Create a new question with its expected answer to test the AI agent.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="question">Question</Label>
+                      <Textarea
+                        id="question"
+                        value={newQuestion}
+                        onChange={(e) => setNewQuestion(e.target.value)}
+                        placeholder="Enter your test question..."
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="expected">Expected Answer</Label>
+                      <Textarea
+                        id="expected"
+                        value={newExpectedAnswer}
+                        onChange={(e) => setNewExpectedAnswer(e.target.value)}
+                        placeholder="Enter the expected answer..."
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+                      Add Question
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
 
           {/* Q&A List */}
@@ -288,27 +308,6 @@ Guidelines:
                 </CardContent>
               </Card>
             ))}
-          </div>
-
-          {/* Update All Button */}
-          <div className="p-4 border-t">
-            <Button 
-              onClick={updateAllAnswers} 
-              disabled={isUpdating || qaTests.length === 0}
-              className="w-full"
-            >
-              {isUpdating ? (
-                <>
-                  <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
-                  Updating All Answers...
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4 mr-2" />
-                  Update All Answers
-                </>
-              )}
-            </Button>
           </div>
         </div>
       </div>
