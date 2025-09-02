@@ -285,20 +285,6 @@ export default function HomePage() {
                           <div className="text-sm text-muted-foreground mb-2">
                             {regulation.department} - {regulation.division}
                           </div>
-                          
-                          
-                          {/* Filing Date and Effective Date */}
-                          <div className="flex justify-between items-center mt-3 text-xs">
-                            <div className="flex items-center gap-4">
-                              <div>
-                                <span className="text-muted-foreground">Filed:</span> {regulation.filed}
-                              </div>
-                            </div>
-                            
-                            <div>
-                              <StatusBadge status={regulation.status} />
-                            </div>
-                          </div>
                         </div>
                       </div>
                     </div>
