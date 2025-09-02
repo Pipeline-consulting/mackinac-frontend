@@ -1,23 +1,47 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot } from "lucide-react";
-import { Avatar, AvatarFallback } from "../components/ui/avatar";
+import { Plus, Play, CheckCircle, XCircle, Edit, Trash2 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Label } from "../components/ui/label";
+
+interface QATest {
+  id: string;
+  question: string;
+  actualAnswer: string;
+  expectedAnswer: string;
+  lastUpdated?: Date;
+  status?: 'matching' | 'different' | 'pending';
+}
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<Array<{
-    id: string;
-    content: string;
-    sender: "user" | "agent";
-  }>>([]);
-  const [conversationId, setConversationId] = useState<string>("");
-  const [isLoadingMessage, setIsLoadingMessage] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [qaTests, setQaTests] = useState<QATest[]>([
+    {
+      id: '1',
+      question: 'What is your primary purpose?',
+      actualAnswer: '',
+      expectedAnswer: 'I am a helpful AI assistant designed to provide general assistance and conversation.',
+      status: 'pending'
+    },
+    {
+      id: '2', 
+      question: 'How should you respond when you don\'t know something?',
+      actualAnswer: '',
+      expectedAnswer: 'I should admit when I don\'t know something and be honest about my limitations.',
+      status: 'pending'
+    }
+  ]);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [newQuestion, setNewQuestion] = useState('');
+  const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
+  const [conversationId, setConversationId] = useState<string>('');
 
   const systemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
 
@@ -44,104 +68,86 @@ Guidelines:
     };
     
     setConversationId(generateConversationId());
-    
-    // Add initial greeting message
-    setMessages([{
-      id: `agent-greeting-${Date.now()}`,
-      content: "Hello! I'm your general-purpose chat assistant. I'm here to help you with questions, discussions, or any other assistance you might need. How can I help you today?",
-      sender: "agent"
-    }]);
   }, []);
 
-  // Auto scroll to bottom when new messages arrive
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const sendMessage = async () => {
-    if (!message.trim() || !user?.id || isLoadingMessage) return;
+  const updateSingleAnswer = async (qaTest: QATest) => {
+    if (!user?.id) return;
     
-    const userMessage = {
-      id: `user-${Date.now()}`,
-      content: message,
-      sender: "user" as const
-    };
-    
-    // Clear input and add user message immediately
-    setMessage("");
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Force immediate scroll after user message
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 0);
-    
-    // Add typing indicator after a brief delay
-    setTimeout(() => {
-      setMessages(prev => [
-        ...prev,
-        {
-          id: `typing-${Date.now()}`,
-          content: "typing...",
-          sender: "agent" as const
-        }
-      ]);
-    }, 100);
-    
-    setIsLoadingMessage(true);
+    setUpdatingId(qaTest.id);
     
     try {
-      // For the chat agent, we'll use a general chat endpoint or simulate response
-      // Since this is a general chat agent, we'll use the existing chat API with a general source
       const data = await api.sendChatMessage({
         user_id: user.id,
-        query: userMessage.content,
-        conversation_id: conversationId,
-        source_id: "general-chat" // Use a general source ID for the chat agent
+        query: qaTest.question,
+        conversation_id: `${conversationId}_${qaTest.id}`,
+        source_id: "general-chat"
       });
       
-      // Remove typing indicator and add agent response
-      setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
-        return [
-          ...withoutTyping,
-          {
-            id: `agent-${Date.now()}`,
-            content: data.response || "I'm sorry, I couldn't process your request. Please try again.",
-            sender: "agent"
-          }
-        ];
-      });
+      const actualAnswer = data.response || "No response received";
+      const status = actualAnswer.toLowerCase().includes(qaTest.expectedAnswer.toLowerCase()) ? 'matching' : 'different';
+      
+      setQaTests(prev => prev.map(qa => 
+        qa.id === qaTest.id 
+          ? { ...qa, actualAnswer, status, lastUpdated: new Date() }
+          : qa
+      ));
+      
     } catch (error) {
-      console.error('Error sending message:', error);
+      console.error('Error updating answer:', error);
       toast({
         title: "Error",
-        description: "Failed to send message. Please try again.",
+        description: `Failed to update answer for: ${qaTest.question}`,
         variant: "destructive",
       });
-      
-      // Remove typing indicator and add error message
-      setMessages(prev => {
-        const withoutTyping = prev.filter(msg => !msg.content.includes("typing..."));
-        return [
-          ...withoutTyping,
-          {
-            id: `agent-error-${Date.now()}`,
-            content: "I'm sorry, there was an error processing your message. Please try again.",
-            sender: "agent"
-          }
-        ];
-      });
     } finally {
-      setIsLoadingMessage(false);
+      setUpdatingId(null);
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
+  const updateAllAnswers = async () => {
+    if (!user?.id) return;
+    
+    setIsUpdating(true);
+    
+    for (const qaTest of qaTests) {
+      await updateSingleAnswer(qaTest);
     }
+    
+    setIsUpdating(false);
+    toast({
+      title: "Success",
+      description: "All answers have been updated",
+    });
+  };
+
+  const addNewQuestion = () => {
+    if (!newQuestion.trim() || !newExpectedAnswer.trim()) return;
+    
+    const newQA: QATest = {
+      id: Date.now().toString(),
+      question: newQuestion,
+      actualAnswer: '',
+      expectedAnswer: newExpectedAnswer,
+      status: 'pending'
+    };
+    
+    setQaTests(prev => [...prev, newQA]);
+    setNewQuestion('');
+    setNewExpectedAnswer('');
+    setIsDialogOpen(false);
+    
+    toast({
+      title: "Success",
+      description: "New question added successfully",
+    });
+  };
+
+  const deleteQuestion = (id: string) => {
+    setQaTests(prev => prev.filter(qa => qa.id !== id));
+    toast({
+      title: "Success", 
+      description: "Question deleted successfully",
+    });
   };
 
   return (
@@ -166,79 +172,143 @@ Guidelines:
           </div>
         </div>
 
-        {/* Right Panel - Chat Interface */}
+        {/* Right Panel - Q&A Testing Interface */}
         <div className="flex flex-col bg-card rounded-lg border h-full">
-          {/* Chat Header */}
-          <div className="p-4 border-b">
-            <div className="flex items-center gap-3">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-primary text-primary-foreground">
-                  CHT
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <h3 className="font-medium">Chat Agent</h3>
-                <p className="text-sm text-muted-foreground">Online</p>
-              </div>
+          {/* Header */}
+          <div className="p-4 border-b flex justify-between items-center">
+            <div>
+              <h3 className="font-medium">Q&A Testing</h3>
+              <p className="text-sm text-muted-foreground">Test questions and expected responses</p>
             </div>
+            
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Question
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add New Test Question</DialogTitle>
+                  <DialogDescription>
+                    Create a new question with its expected answer to test the AI agent.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="question">Question</Label>
+                    <Textarea
+                      id="question"
+                      value={newQuestion}
+                      onChange={(e) => setNewQuestion(e.target.value)}
+                      placeholder="Enter your test question..."
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="expected">Expected Answer</Label>
+                    <Textarea
+                      id="expected"
+                      value={newExpectedAnswer}
+                      onChange={(e) => setNewExpectedAnswer(e.target.value)}
+                      placeholder="Enter the expected answer..."
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+                    Add Question
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
 
-          {/* Messages Area */}
+          {/* Q&A List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-3 ${msg.sender === "user" ? "flex-row-reverse" : ""}`}
-              >
-                <Avatar className="h-8 w-8 flex-shrink-0">
-                  <AvatarFallback className={msg.sender === "agent" ? "bg-primary text-primary-foreground" : "bg-secondary"}>
-                    {msg.sender === "agent" ? <Bot className="h-4 w-4" /> : user?.email?.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div
-                  className={`rounded-lg px-4 py-2 max-w-[80%] ${
-                    msg.sender === "user"
-                      ? "bg-primary text-primary-foreground ml-auto"
-                      : "bg-muted"
-                  }`}
-                >
-                  {msg.content === "typing..." ? (
-                    <div className="flex items-center gap-1">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-current rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                        <div className="w-2 h-2 bg-current rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                        <div className="w-2 h-2 bg-current rounded-full animate-bounce"></div>
+            {qaTests.map((qa) => (
+              <Card key={qa.id} className="relative">
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
+                    <CardTitle className="text-sm font-medium">{qa.question}</CardTitle>
+                    <div className="flex items-center gap-2">
+                      {qa.status === 'matching' && <CheckCircle className="h-4 w-4 text-green-500" />}
+                      {qa.status === 'different' && <XCircle className="h-4 w-4 text-red-500" />}
+                      {qa.status === 'pending' && <div className="h-4 w-4 rounded-full bg-muted" />}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => updateSingleAnswer(qa)}
+                        disabled={updatingId === qa.id || isUpdating}
+                      >
+                        <Play className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deleteQuestion(qa.id)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Actual Answer</Label>
+                      <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
+                        {updatingId === qa.id ? (
+                          <div className="flex items-center gap-2">
+                            <div className="animate-spin h-3 w-3 border border-current border-t-transparent rounded-full" />
+                            Updating...
+                          </div>
+                        ) : (
+                          qa.actualAnswer || "Not tested yet"
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Expected Answer</Label>
+                      <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
+                        {qa.expectedAnswer}
+                      </div>
+                    </div>
+                  </div>
+                  {qa.lastUpdated && (
+                    <p className="text-xs text-muted-foreground">
+                      Last updated: {qa.lastUpdated.toLocaleString()}
+                    </p>
                   )}
-                </div>
-              </div>
+                </CardContent>
+              </Card>
             ))}
-            <div ref={messagesEndRef} />
           </div>
 
-          {/* Message Input */}
+          {/* Update All Button */}
           <div className="p-4 border-t">
-            <div className="flex gap-2">
-              <Textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={handleKeyPress}
-                placeholder="Type your message..."
-                className="flex-1 min-h-[40px] max-h-[120px] resize-none"
-                disabled={isLoadingMessage}
-              />
-              <Button
-                onClick={sendMessage}
-                disabled={!message.trim() || isLoadingMessage}
-                size="icon"
-                className="h-10 w-10 flex-shrink-0"
-              >
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button 
+              onClick={updateAllAnswers} 
+              disabled={isUpdating || qaTests.length === 0}
+              className="w-full"
+            >
+              {isUpdating ? (
+                <>
+                  <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
+                  Updating All Answers...
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 mr-2" />
+                  Update All Answers
+                </>
+              )}
+            </Button>
           </div>
         </div>
       </div>
