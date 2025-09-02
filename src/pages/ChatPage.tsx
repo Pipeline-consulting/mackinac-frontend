@@ -783,7 +783,7 @@ export default function ChatPage() {
               onKeyDown={handleKeyPress}
               placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."}
               className="flex-1"
-              disabled={!selectedSourceId || isLoading || uploadingFiles}
+              disabled={!selectedSourceId || uploadingFiles}
             />
           </div>
           <Button 
