@@ -71,9 +71,6 @@ export default function AgentsPage() {
     if (agentName.toLowerCase().includes('mackinac')) {
       return 'MAC';
     }
-    if (agentName.toLowerCase().includes('mcl') || agentName.toLowerCase().includes('michigan compiled laws')) {
-      return 'MCL';
-    }
     // Default fallback - get first letter of each word
     return agentName
       .split(' ')
