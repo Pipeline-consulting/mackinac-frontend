@@ -25,6 +25,12 @@ interface FileAttachment {
 }
 
 
+interface LegalSection {
+  type: 'text' | 'legal-section' | 'citation' | 'summary';
+  title: string;
+  content: string;
+}
+
 interface Message {
   id: string;
   content: string;
@@ -38,6 +44,8 @@ interface Message {
   isStreaming?: boolean;
   sources?: any[];
   metadata?: any;
+  references?: string | null;
+  parsedSections?: LegalSection[];
 }
 export default function ChatPage() {
   const {
@@ -79,6 +87,88 @@ export default function ChatPage() {
   const [feedbackDialog, setFeedbackDialog] = useState<{ open: boolean; messageId: string | null }>({ open: false, messageId: null });
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
+
+  // Utility function to parse references from response
+  const parseReferences = useCallback((response: string) => {
+    const referenceMatch = response.match(/\n\nReferences: (.+)$/);
+    if (referenceMatch) {
+      const mainContent = response.replace(/\n\nReferences: .+$/, '');
+      const references = referenceMatch[1];
+      return { content: mainContent, references };
+    }
+    return { content: response, references: null };
+  }, []);
+
+  // Enhanced content parser for legal responses
+  const parseLegalContent = useCallback((content: string) => {
+    // Split content into sections based on legal patterns
+    const sections = [];
+    const lines = content.split('\n');
+    let currentSection = { type: 'text', content: '', title: '' };
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      
+      // Check if line starts with a legal section (e.g., "Section 500.8184 -")
+      const sectionMatch = line.match(/^(Section \d+\.\d+)\s*-\s*(.+):?/);
+      if (sectionMatch) {
+        // Save previous section if it has content
+        if (currentSection.content.trim()) {
+          sections.push(currentSection);
+        }
+        
+        // Start new section
+        currentSection = {
+          type: 'legal-section',
+          title: `${sectionMatch[1]} - ${sectionMatch[2]}`,
+          content: ''
+        };
+        continue;
+      }
+      
+      // Check for Citation lines
+      const citationMatch = line.match(/^Citation:\s*(.+)/);
+      if (citationMatch) {
+        if (currentSection.content.trim()) {
+          sections.push(currentSection);
+        }
+        sections.push({
+          type: 'citation',
+          content: citationMatch[1],
+          title: 'Citation'
+        });
+        currentSection = { type: 'text', content: '', title: '' };
+        continue;
+      }
+      
+      // Check for Summary lines
+      const summaryMatch = line.match(/^Summary:\s*(.+)/);
+      if (summaryMatch) {
+        if (currentSection.content.trim()) {
+          sections.push(currentSection);
+        }
+        sections.push({
+          type: 'summary',
+          content: summaryMatch[1],
+          title: 'Summary'
+        });
+        currentSection = { type: 'text', content: '', title: '' };
+        continue;
+      }
+      
+      // Add line to current section
+      if (line) {
+        currentSection.content += (currentSection.content ? '\n' : '') + line;
+      }
+    }
+    
+    // Add final section
+    if (currentSection.content.trim()) {
+      sections.push(currentSection);
+    }
+    
+    return sections;
+  }, []);
 
   // Function to start typing animation for greeting message
   const startTypingGreeting = () => {
@@ -469,12 +559,21 @@ export default function ChatPage() {
                     : msg
                 ));
               } else if (data.type === 'done' || data.total_chunks) {
-                // Mark streaming as complete
-                setMessages(prev => prev.map(msg => 
-                  msg.id === aiMessageId
-                    ? { ...msg, isStreaming: false }
-                    : msg
-                ));
+                // Mark streaming as complete and parse references and sections
+                setMessages(prev => prev.map(msg => {
+                  if (msg.id === aiMessageId) {
+                    const { content, references } = parseReferences(msg.content);
+                    const parsedSections = parseLegalContent(content);
+                    return { 
+                      ...msg, 
+                      content,
+                      references,
+                      parsedSections,
+                      isStreaming: false 
+                    };
+                  }
+                  return msg;
+                }));
                 setIsLoading(false);
                 setTimeout(() => saveConversationToHistory(), 100);
               } else if (data.type === 'error' || data.error) {
@@ -783,76 +882,90 @@ export default function ChatPage() {
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                         </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                // Customize code blocks
-                code: ({
-                  node,
-                  className,
-                  children,
-                  ...props
-                }: any) => {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const isInline = !match;
-                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                              <code className={className} {...props}>
-                                {children}
-                              </code>
-                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                              {children}
-                            </code>;
-                },
-                // Customize links
-                a: ({
-                  children,
-                  href,
-                  ...props
-                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                            {children}
-                          </a>,
-                // Customize blockquotes
-                blockquote: ({
-                  children,
-                  ...props
-                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                            {children}
-                          </blockquote>,
-                // Customize lists
-                ul: ({
-                  children,
-                  ...props
-                }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                            {children}
-                          </ul>,
-                ol: ({
-                  children,
-                  ...props
-                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                            {children}
-                          </ol>,
-                // Customize headings
-                h1: ({
-                  children,
-                  ...props
-                }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                            {children}
-                          </h1>,
-                h2: ({
-                  children,
-                  ...props
-                }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                            {children}
-                          </h2>,
-                h3: ({
-                  children,
-                  ...props
-                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                            {children}
-                          </h3>
-              }}>
-                        {message.content}
-                      </ReactMarkdown>}
+                      </div> : (
+                        // Enhanced legal response display
+                        message.parsedSections ? (
+                          <div className="space-y-4">
+                            {message.parsedSections.map((section, index) => {
+                              if (section.type === 'legal-section') {
+                                return (
+                                  <div key={index} className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 bg-slate-50 dark:bg-slate-800/50">
+                                    <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-3 flex items-center gap-2">
+                                      <div className="w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
+                                        <span className="text-xs font-bold text-blue-700 dark:text-blue-300">§</span>
+                                      </div>
+                                      {section.title}
+                                    </h3>
+                                    <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed pl-8">
+                                      <ReactMarkdown>{section.content}</ReactMarkdown>
+                                    </div>
+                                  </div>
+                                );
+                              } else if (section.type === 'citation') {
+                                return (
+                                  <div key={index} className="border-l-4 border-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 p-3 rounded-r-lg">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wide">Citation</span>
+                                    </div>
+                                    <div className="text-sm font-mono text-emerald-800 dark:text-emerald-200">
+                                      {section.content}
+                                    </div>
+                                  </div>
+                                );
+                              } else if (section.type === 'summary') {
+                                return (
+                                  <div key={index} className="border-l-4 border-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-r-lg">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide">Summary</span>
+                                    </div>
+                                    <div className="text-sm text-indigo-800 dark:text-indigo-200 italic leading-relaxed">
+                                      "{section.content}"
+                                    </div>
+                                  </div>
+                                );
+                              } else {
+                                return (
+                                  <div key={index} className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{section.content}</ReactMarkdown>
+                                  </div>
+                                );
+                              }
+                            })}
+                          </div>
+                        ) : (
+                          // Fallback to regular markdown if no sections parsed
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+                        )
+                      )}
                   </div>
                 </Card>
+                
+                {/* Legal References - highlighted display */}
+                {message.references && (
+                  <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-shrink-0 mt-0.5">
+                        <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
+                          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
+                        </div>
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                          Legal References
+                        </h4>
+                        <div className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                          {message.references.split(/,\s*/).map((ref: string, index: number) => (
+                            <div key={index} className="inline-block mr-2 mb-1">
+                              <span className="bg-amber-100 dark:bg-amber-800/50 px-2 py-1 rounded-md font-mono text-[11px]">
+                                {ref.trim()}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                )}
                 
                 {/* Sources - collapsible compact display */}
                 {message.sources && message.sources.length > 0 && (
