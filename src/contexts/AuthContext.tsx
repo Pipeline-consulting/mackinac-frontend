@@ -53,9 +53,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           console.log('User found, handling session...');
           await handleUserSession(session.user);
           
-          // If user has a valid session and is on login page, redirect to home
+          // If user has a valid session and is on login page, redirect to chat
           if (location.pathname === "/login") {
-            navigate("/");
+            navigate("/chat");
           }
         } else {
           console.log('No session found, setting unauthenticated state');
@@ -109,9 +109,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (session?.user) {
         await handleUserSession(session.user);
         
-        // Only navigate to home if we're currently on login page
+        // Only navigate to chat if we're currently on login page
         if (location.pathname === "/login") {
-          navigate("/");
+          navigate("/chat");
         }
       } else {
         setUser(null);

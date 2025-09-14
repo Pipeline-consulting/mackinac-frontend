@@ -153,9 +153,10 @@ export default function ChatPage() {
       try {
         const sourcesData = await api.getSources();
         setSources(sourcesData);
-        // Set first source as default and start typing animation
+        // Set "Combined MCL and MAC" as default source if available, otherwise use first source
         if (sourcesData.length > 0) {
-          setSelectedSourceId(sourcesData[0].id);
+          const combinedSource = sourcesData.find(source => source.name === "Combined MCL and MAC");
+          setSelectedSourceId(combinedSource ? combinedSource.id : sourcesData[0].id);
           // Start typing animation only on initial load
           startTypingGreeting();
         }
