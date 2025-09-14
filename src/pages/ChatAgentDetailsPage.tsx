@@ -395,6 +395,7 @@ Guidelines:
                 onClick={updateAllAnswers} 
                 disabled={isUpdating || qaTests.length === 0}
                 variant="outline"
+                size="sm"
               >
                 {isUpdating ? (
                   <>
