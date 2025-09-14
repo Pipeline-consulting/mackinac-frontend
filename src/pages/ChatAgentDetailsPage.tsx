@@ -123,6 +123,11 @@ Guidelines:
     });
   };
 
+  const handleCancelChanges = () => {
+    setEditableSystemPrompt(getCurrentSystemPrompt());
+    setHasUnsavedChanges(false);
+  };
+
   const handleVersionRevert = (version: AgentVersion) => {
     setEditableSystemPrompt(version.instructions);
     setCurrentVersion(version.version);
@@ -279,23 +284,24 @@ Guidelines:
                           Version {currentVersion}
                         </span>
                         <Button
+                          onClick={handleCancelChanges}
+                          disabled={!hasUnsavedChanges}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
                           onClick={handleSaveSystemPrompt}
                           disabled={!hasUnsavedChanges}
                           size="sm"
+                          variant={hasUnsavedChanges ? "default" : "outline"}
                         >
                           <Save className="h-4 w-4 mr-2" />
                           Save
                         </Button>
                       </div>
                     </div>
-                    
-                    {hasUnsavedChanges && (
-                      <Alert>
-                        <AlertDescription>
-                          You have unsaved changes to the system prompt.
-                        </AlertDescription>
-                      </Alert>
-                    )}
                     
                     <Textarea
                       value={editableSystemPrompt}
