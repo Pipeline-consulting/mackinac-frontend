@@ -35,7 +35,8 @@ export const versionControl = {
         timestamp: new Date(),
         name,
         description,
-        instructions
+        instructions,
+        isPublished: false
       };
 
       const updatedVersions = [newVersion, ...versions].slice(0, MAX_VERSIONS);
@@ -44,6 +45,27 @@ export const versionControl = {
     } catch (error) {
       console.error('Error saving version:', error);
     }
+  },
+
+  // Publish a version
+  publishVersion: (agentId: string, versionId: string): void => {
+    try {
+      const versions = versionControl.getVersions(agentId);
+      const updatedVersions = versions.map(v => ({
+        ...v,
+        isPublished: v.id === versionId
+      }));
+      
+      localStorage.setItem(`agent_versions_${agentId}`, JSON.stringify(updatedVersions));
+    } catch (error) {
+      console.error('Error publishing version:', error);
+    }
+  },
+
+  // Get the currently published version
+  getPublishedVersion: (agentId: string): AgentVersion | null => {
+    const versions = versionControl.getVersions(agentId);
+    return versions.find(v => v.isPublished) || null;
   },
 
   // Get a specific version

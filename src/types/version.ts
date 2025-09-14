@@ -6,4 +6,5 @@ export interface AgentVersion {
   description: string;
   instructions: string;
   isCurrent?: boolean;
+  isPublished?: boolean;
 }

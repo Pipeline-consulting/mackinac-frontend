@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save, Upload } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -14,6 +14,7 @@ import { VersionControl } from "../components/VersionControl";
 import { versionControl } from "../utils/versionControl";
 import { QATest } from "../types/index";
 import { AgentVersion } from "../types/version";
+import { Badge } from "../components/ui/badge";
 
 
 export default function ChatAgentDetailsPage() {
@@ -51,6 +52,7 @@ export default function ChatAgentDetailsPage() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [currentVersion, setCurrentVersion] = useState<number>(1);
   const [versions, setVersions] = useState<AgentVersion[]>([]);
+  const [publishedVersion, setPublishedVersion] = useState<AgentVersion | null>(null);
 
   const defaultSystemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
 
@@ -82,7 +84,9 @@ Guidelines:
 
   const loadCurrentVersion = () => {
     const loadedVersions = versionControl.getVersions(agentId);
+    const published = versionControl.getPublishedVersion(agentId);
     setVersions(loadedVersions);
+    setPublishedVersion(published);
     
     if (loadedVersions.length > 0) {
       const latestVersion = loadedVersions[0];
@@ -137,6 +141,28 @@ Guidelines:
       title: "Success",
       description: `Reverted to Version ${version.version}`,
     });
+  };
+
+  const handlePublishPrompt = () => {
+    if (hasUnsavedChanges) {
+      toast({
+        title: "Unsaved Changes",
+        description: "Please save your changes before publishing.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const currentVersionObj = versions.find(v => v.version === currentVersion);
+    
+    if (currentVersionObj) {
+      versionControl.publishVersion(agentId, currentVersionObj.id);
+      setPublishedVersion(currentVersionObj);
+      toast({
+        title: "Version Published",
+        description: `Version ${currentVersion} is now live`,
+      });
+    }
   };
 
   const updateSingleAnswer = async (qaTest: QATest) => {
@@ -262,9 +288,20 @@ Guidelines:
         </AlertDescription>
       </Alert>
       
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
-        <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
+      <div className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
+          <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
+        </div>
+        <Button 
+          onClick={handlePublishPrompt}
+          disabled={hasUnsavedChanges}
+          size="sm"
+          className="shrink-0"
+        >
+          <Upload className="h-4 w-4 mr-2" />
+          Publish
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
@@ -277,12 +314,19 @@ Guidelines:
                 label: "Instructions",
                 content: (
                   <div className="space-y-4 h-full flex flex-col">
-                    <div className="flex justify-between items-center">
-                      <h3 className="text-lg font-semibold">System Prompt</h3>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                          Version {currentVersion}
-                        </span>
+                     <div className="flex justify-between items-center">
+                       <h3 className="text-lg font-semibold">System Prompt</h3>
+                       <div className="flex items-center gap-2">
+                         <div className="flex items-center gap-2">
+                           <span className="text-sm text-muted-foreground">
+                             Version {currentVersion}
+                           </span>
+                           {publishedVersion?.version === currentVersion && (
+                             <Badge variant="secondary" className="text-xs">
+                               Published
+                             </Badge>
+                           )}
+                         </div>
                         <Button
                           onClick={handleSaveSystemPrompt}
                           disabled={!hasUnsavedChanges}
