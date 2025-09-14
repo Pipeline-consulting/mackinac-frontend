@@ -386,7 +386,7 @@ Guidelines:
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
               <p className="text-sm text-muted-foreground">
-                Test questions and expected responses • Using Version {currentVersion}
+                Version {currentVersion}
               </p>
             </div>
             
