@@ -284,14 +284,6 @@ Guidelines:
                           Version {currentVersion}
                         </span>
                         <Button
-                          onClick={handleCancelChanges}
-                          disabled={!hasUnsavedChanges}
-                          size="sm"
-                          variant="outline"
-                        >
-                          Cancel
-                        </Button>
-                        <Button
                           onClick={handleSaveSystemPrompt}
                           disabled={!hasUnsavedChanges}
                           size="sm"
@@ -300,6 +292,16 @@ Guidelines:
                           <Save className="h-4 w-4 mr-2" />
                           Save
                         </Button>
+                        {hasUnsavedChanges && (
+                          <Button
+                            onClick={handleCancelChanges}
+                            size="sm"
+                            variant="outline"
+                            className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
+                          >
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     </div>
                     
