@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2 } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -9,19 +9,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Label } from "../components/ui/label";
 import { Alert, AlertDescription } from "../components/ui/alert";
+import { RegulationTabs } from "../components/RegulationTabs";
+import { VersionControl } from "../components/VersionControl";
+import { versionControl } from "../utils/versionControl";
+import { QATest } from "../types/index";
+import { AgentVersion } from "../types/version";
 
-interface QATest {
-  id: string;
-  question: string;
-  actualAnswer: string;
-  expectedAnswer: string;
-  feedbackResponse?: string;
-  lastUpdated?: Date;
-  status?: 'matching' | 'different' | 'pending';
-}
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
+  const agentId = "chat-agent"; // Fixed ID for the chat agent
+  
+  // Q&A Testing State
   const [qaTests, setQaTests] = useState<QATest[]>([
     {
       id: '1',
@@ -47,7 +46,13 @@ export default function ChatAgentDetailsPage() {
   const [conversationId, setConversationId] = useState<string>('');
   const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
 
-  const systemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
+  // System Prompt & Version Control State
+  const [editableSystemPrompt, setEditableSystemPrompt] = useState('');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [currentVersion, setCurrentVersion] = useState<number>(1);
+  const [versions, setVersions] = useState<AgentVersion[]>([]);
+
+  const defaultSystemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
 
 Key capabilities:
 - Answer questions on a wide variety of topics
@@ -63,7 +68,7 @@ Guidelines:
 - Be respectful and professional at all times
 - Focus on being genuinely helpful to the user`;
 
-  // Generate conversation ID on component mount
+  // Initialize component
   useEffect(() => {
     const generateConversationId = () => {
       const timestamp = Date.now();
@@ -72,7 +77,62 @@ Guidelines:
     };
     
     setConversationId(generateConversationId());
+    loadCurrentVersion();
   }, []);
+
+  const loadCurrentVersion = () => {
+    const loadedVersions = versionControl.getVersions(agentId);
+    setVersions(loadedVersions);
+    
+    if (loadedVersions.length > 0) {
+      const latestVersion = loadedVersions[0];
+      setEditableSystemPrompt(latestVersion.instructions);
+      setCurrentVersion(latestVersion.version);
+    } else {
+      setEditableSystemPrompt(defaultSystemPrompt);
+      setCurrentVersion(1);
+    }
+    setHasUnsavedChanges(false);
+  };
+
+  const handleSystemPromptChange = (value: string) => {
+    setEditableSystemPrompt(value);
+    setHasUnsavedChanges(value !== getCurrentSystemPrompt());
+  };
+
+  const getCurrentSystemPrompt = () => {
+    const latestVersion = versions[0];
+    return latestVersion ? latestVersion.instructions : defaultSystemPrompt;
+  };
+
+  const handleSaveSystemPrompt = () => {
+    if (!hasUnsavedChanges) return;
+
+    const name = `Chat Agent v${currentVersion + 1}`;
+    const description = `Updated system prompt at ${new Date().toLocaleString()}`;
+    
+    versionControl.saveVersion(agentId, name, description, editableSystemPrompt);
+    
+    setCurrentVersion(currentVersion + 1);
+    setHasUnsavedChanges(false);
+    loadCurrentVersion();
+    
+    toast({
+      title: "Success",
+      description: `System prompt saved as Version ${currentVersion + 1}`,
+    });
+  };
+
+  const handleVersionRevert = (version: AgentVersion) => {
+    setEditableSystemPrompt(version.instructions);
+    setCurrentVersion(version.version);
+    setHasUnsavedChanges(false);
+    
+    toast({
+      title: "Success",
+      description: `Reverted to Version ${version.version}`,
+    });
+  };
 
   const updateSingleAnswer = async (qaTest: QATest) => {
     if (!user?.id) return;
@@ -92,7 +152,14 @@ Guidelines:
       
       setQaTests(prev => prev.map(qa => 
         qa.id === qaTest.id 
-          ? { ...qa, actualAnswer, status, lastUpdated: new Date() }
+          ? { 
+              ...qa, 
+              actualAnswer, 
+              status, 
+              lastUpdated: new Date(),
+              versionUsed: currentVersion,
+              systemPromptVersion: `Version ${currentVersion}`
+            }
           : qa
       ));
       
@@ -196,18 +263,68 @@ Guidelines:
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
-        {/* Left Panel - System Prompt */}
-        <div className="space-y-4">
-          <div className="bg-card rounded-lg border p-6 h-full">
-            <h2 className="text-lg font-semibold mb-4">System Prompt</h2>
-            <div className="space-y-4">
-              <div className="bg-muted/50 rounded-lg p-4">
-                <pre className="text-sm whitespace-pre-wrap font-mono text-muted-foreground">
-                  {systemPrompt}
-                </pre>
-              </div>
-            </div>
-          </div>
+        {/* Left Panel - Tabbed Interface */}
+        <div className="bg-card rounded-lg border h-full">
+          <RegulationTabs
+            tabs={[
+              {
+                value: "instructions",
+                label: "Instructions",
+                content: (
+                  <div className="space-y-4 h-full flex flex-col">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-lg font-semibold">System Prompt</h3>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-muted-foreground">
+                          Version {currentVersion}
+                        </span>
+                        <Button
+                          onClick={handleSaveSystemPrompt}
+                          disabled={!hasUnsavedChanges}
+                          size="sm"
+                        >
+                          <Save className="h-4 w-4 mr-2" />
+                          Save
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    {hasUnsavedChanges && (
+                      <Alert>
+                        <AlertDescription>
+                          You have unsaved changes to the system prompt.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    
+                    <Textarea
+                      value={editableSystemPrompt}
+                      onChange={(e) => handleSystemPromptChange(e.target.value)}
+                      className="flex-1 min-h-[400px] font-mono text-sm"
+                      placeholder="Enter your system prompt..."
+                    />
+                  </div>
+                )
+              },
+              {
+                value: "versions",
+                label: "Versions",
+                content: (
+                  <div className="h-full">
+                    <VersionControl
+                      agentId={agentId}
+                      currentName={`Chat Agent v${currentVersion}`}
+                      currentDescription={`Current system prompt version`}
+                      currentInstructions={editableSystemPrompt}
+                      onRevert={handleVersionRevert}
+                      hasUnsavedChanges={hasUnsavedChanges}
+                    />
+                  </div>
+                )
+              }
+            ]}
+            defaultValue="instructions"
+          />
         </div>
 
         {/* Right Panel - Q&A Testing Interface */}
@@ -216,7 +333,9 @@ Guidelines:
           <div className="p-4 border-b flex justify-between items-center">
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
-              <p className="text-sm text-muted-foreground">Test questions and expected responses</p>
+              <p className="text-sm text-muted-foreground">
+                Test questions and expected responses • Using Version {currentVersion}
+              </p>
             </div>
             
             <div className="flex gap-2">
@@ -334,11 +453,16 @@ Guidelines:
                       </div>
                     </div>
                   </div>
-                  {qa.lastUpdated && (
-                    <p className="text-xs text-muted-foreground">
-                      Last updated: {qa.lastUpdated.toLocaleString()}
-                    </p>
-                  )}
+                  <div className="flex justify-between items-center text-xs text-muted-foreground">
+                    {qa.lastUpdated && (
+                      <span>Last updated: {qa.lastUpdated.toLocaleString()}</span>
+                    )}
+                    {qa.versionUsed && (
+                      <span className="px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full">
+                        v{qa.versionUsed}
+                      </span>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}
