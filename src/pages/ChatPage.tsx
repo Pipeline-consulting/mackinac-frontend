@@ -12,8 +12,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import type { APISource } from "../types";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { ContentParser } from "@/components/ContentParser";
 import { useSearchParams } from "react-router-dom";
 
 interface FileAttachment {
@@ -712,185 +711,30 @@ export default function ChatPage() {
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                     {message.isStreaming ? <div className="flex items-start gap-2">
                         <div className="flex-1 min-h-[20px]">
-                          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                            // Customize code blocks
-                            code: ({
-                              node,
-                              className,
-                              children,
-                              ...props
-                            }: any) => {
-                              const match = /language-(\w+)/.exec(className || '');
-                              const isInline = !match;
-                              return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                                          <code className={className} {...props}>
-                                            {children}
-                                          </code>
-                                        </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                                          {children}
-                                        </code>;
-                            },
-                            // Customize links
-                            a: ({
-                              children,
-                              href,
-                              ...props
-                            }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                                        {children}
-                                      </a>,
-                            // Customize blockquotes
-                            blockquote: ({
-                              children,
-                              ...props
-                            }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                                        {children}
-                                      </blockquote>,
-                            // Customize lists
-                            ul: ({
-                              children,
-                              ...props
-                            }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ul>,
-                            ol: ({
-                              children,
-                              ...props
-                            }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ol>,
-                            // Customize headings
-                            h1: ({
-                              children,
-                              ...props
-                            }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                                        {children}
-                                      </h1>,
-                            h2: ({
-                              children,
-                              ...props
-                            }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                                        {children}
-                                      </h2>,
-                            h3: ({
-                              children,
-                              ...props
-                            }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                                        {children}
-                                      </h3>
-                          }}>
-                            {message.content}
-                          </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
+                          {message.content ? (
+                            <ContentParser 
+                              content={message.content} 
+                              sources={message.sources}
+                              metadata={message.metadata}
+                            />
+                          ) : (
+                            <div className="text-muted-foreground text-xs">Thinking...</div>
+                          )}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                         </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                // Customize code blocks
-                code: ({
-                  node,
-                  className,
-                  children,
-                  ...props
-                }: any) => {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const isInline = !match;
-                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                              <code className={className} {...props}>
-                                {children}
-                              </code>
-                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                              {children}
-                            </code>;
-                },
-                // Customize links
-                a: ({
-                  children,
-                  href,
-                  ...props
-                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                            {children}
-                          </a>,
-                // Customize blockquotes
-                blockquote: ({
-                  children,
-                  ...props
-                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                            {children}
-                          </blockquote>,
-                // Customize lists
-                ul: ({
-                  children,
-                  ...props
-                }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                            {children}
-                          </ul>,
-                ol: ({
-                  children,
-                  ...props
-                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                            {children}
-                          </ol>,
-                // Customize headings
-                h1: ({
-                  children,
-                  ...props
-                }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                            {children}
-                          </h1>,
-                h2: ({
-                  children,
-                  ...props
-                }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                            {children}
-                          </h2>,
-                h3: ({
-                  children,
-                  ...props
-                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                            {children}
-                          </h3>
-              }}>
-                        {message.content}
-                      </ReactMarkdown>}
+                      </div> : (
+                        <ContentParser 
+                          content={message.content} 
+                          sources={message.sources}
+                          metadata={message.metadata}
+                        />
+                      )}
                   </div>
                 </Card>
-                
-                {/* Sources - collapsible compact display */}
-                {message.sources && message.sources.length > 0 && (
-                  <details className="mt-2 group">
-                    <summary className="cursor-pointer list-none">
-                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
-                        <div className="w-4 h-4 flex items-center justify-center">
-                          <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
-                        </div>
-                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
-                        </span>
-                      </div>
-                    </summary>
-                    <div className="mt-2 space-y-1">
-                      {message.sources.map((source: any, index: number) => (
-                        <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
-                          <div className="font-medium text-gray-900 dark:text-gray-100">
-                            {index + 1}. {source.title || 'Untitled'}
-                          </div>
-                          {source.score && (
-                            <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
-                              Relevance: {(source.score * 100).toFixed(1)}%
-                            </div>
-                          )}
-                          {source.content && (
-                            <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                              {source.content.slice(0, 150)}...
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && (
