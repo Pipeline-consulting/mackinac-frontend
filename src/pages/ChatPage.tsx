@@ -80,38 +80,20 @@ export default function ChatPage() {
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
 
-  // Function to start typing animation for greeting message
-  const startTypingGreeting = () => {
+  // Function to set greeting message (no animation)
+  const startTypingGreeting = (customMessage?: string) => {
     const messageId = "ai-greeting";
-    const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
+    const fullMessage = customMessage || "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
 
-    // Start with empty message
+    // Set the message directly without typing animation
     setMessages([{
       id: messageId,
-      content: "",
+      content: fullMessage,
       sender: "ai",
       timestamp: new Date()
     }]);
-    setIsTyping(true);
-    setTypingMessageId(messageId);
-
-    // Type out the message character by character
-    let currentIndex = 0;
-    const typeInterval = setInterval(() => {
-      if (currentIndex < fullMessage.length) {
-        setMessages([{
-          id: messageId,
-          content: fullMessage.slice(0, currentIndex + 1),
-          sender: "ai",
-          timestamp: new Date()
-        }]);
-        currentIndex++;
-      } else {
-        clearInterval(typeInterval);
-        setIsTyping(false);
-        setTypingMessageId(null);
-      }
-    }, 30); // 30ms between each character
+    setIsTyping(false);
+    setTypingMessageId(null);
   };
 
   // Load conversation history from API
@@ -200,11 +182,12 @@ export default function ChatPage() {
       loadConversationFromAPI(conversationParam);
     }
     
-    // Handle pre-filled message parameter
-    if (messageParam && !input) {
-      setInput(decodeURIComponent(messageParam));
+    // Handle pre-filled message parameter - use it as AI greeting instead of user input
+    if (messageParam && sources.length > 0 && !conversationParam) {
+      const decodedMessage = decodeURIComponent(messageParam);
+      startTypingGreeting(decodedMessage);
     }
-  }, [searchParams, user?.id]);
+  }, [searchParams, user?.id, sources]);
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
