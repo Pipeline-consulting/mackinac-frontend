@@ -100,13 +100,14 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
       }
     }
 
-    // Pattern 3: Administrative Rules Pattern
-    const adminRulesPattern = /(?:Key Administrative Rules|Administrative Rules)[^]*?\n\n((?:[^:\n]+:\s*R\s+\d+\.\d+(?:\s+to\s+R\s+\d+\.\d+)?\s*:[^]*?(?=\n\n[^:\n]+:|$))+)/i;
+    // Pattern 3: Administrative Rules Pattern (handles multi-line format)
+    const adminRulesPattern = /(?:Key Administrative Rules[^]*?)\n\n((?:[^:\n]+:\s*\n+\s*R\s+\d+\.\d+[^]*?(?=\n\n[^:\n]+:|$))+)/i;
     const adminMatch = remainingContent.match(adminRulesPattern);
     
     if (adminMatch) {
       const rulesText = adminMatch[1];
-      const rulePattern = /([^:\n]+):\s*(R\s+\d+\.\d+(?:\s+to\s+R\s+\d+\.\d+)?)\s*:\s*([^]*?)(?=\n\n[^:\n]+:|$)/g;
+      // Match: Rule Category: \n\n R XXX.XXXX to R XXX.XXXX \n : Description
+      const rulePattern = /([^:\n]+):\s*\n+\s*(R\s+\d+\.\d+(?:\s+to\s+R\s+\d+\.\d+)?)\s*\n\s*:\s*([^]*?)(?=\n\n[^:\n]+:|$)/g;
       
       const headers = ['Rule Category', 'Rule Numbers', 'Description'];
       const rows: string[][] = [];
@@ -117,7 +118,7 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
         rows.push([
           category.trim(),
           ruleNumbers.trim(),
-          description.trim().replace(/\n/g, ' ')
+          description.trim().replace(/\n+/g, ' ').replace(/\s+/g, ' ')
         ]);
       }
       
