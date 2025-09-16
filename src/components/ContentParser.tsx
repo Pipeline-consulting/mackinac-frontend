@@ -100,7 +100,34 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
       }
     }
 
-    // Pattern 3: Key provisions with rule numbers (R XXX.XXXX format)
+    // Pattern 3: Administrative Rules Pattern
+    const adminRulesPattern = /(?:Key Administrative Rules|Administrative Rules)[^]*?\n\n((?:[^:\n]+:\s*R\s+\d+\.\d+(?:\s+to\s+R\s+\d+\.\d+)?\s*:[^]*?(?=\n\n[^:\n]+:|$))+)/i;
+    const adminMatch = remainingContent.match(adminRulesPattern);
+    
+    if (adminMatch) {
+      const rulesText = adminMatch[1];
+      const rulePattern = /([^:\n]+):\s*(R\s+\d+\.\d+(?:\s+to\s+R\s+\d+\.\d+)?)\s*:\s*([^]*?)(?=\n\n[^:\n]+:|$)/g;
+      
+      const headers = ['Rule Category', 'Rule Numbers', 'Description'];
+      const rows: string[][] = [];
+      
+      let ruleMatch;
+      while ((ruleMatch = rulePattern.exec(rulesText)) !== null) {
+        const [, category, ruleNumbers, description] = ruleMatch;
+        rows.push([
+          category.trim(),
+          ruleNumbers.trim(),
+          description.trim().replace(/\n/g, ' ')
+        ]);
+      }
+      
+      if (rows.length > 0) {
+        tables.push({ headers, rows });
+        remainingContent = remainingContent.replace(adminMatch[0], '');
+      }
+    }
+
+    // Pattern 4: Key provisions with rule numbers (R XXX.XXXX format)
     const keyProvisionsPattern = /Key provisions include:\s*((?:\n\n[^:\n]+:\s*\n\nR \d+\.\d+[^]*?(?=\n\n[^:\n]+:|$))+)/i;
     const match = remainingContent.match(keyProvisionsPattern);
     
@@ -127,7 +154,7 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
       }
     }
 
-    // Pattern 4: Statutory Citations Pattern
+    // Pattern 5: Statutory Citations Pattern
     const statutePattern = /(?:Statutes|Statutory References|Legal Citations):\s*\n\n((?:(?:\d+\.|\*|\-)\s*[^]*?(?=\n\n(?:\d+\.|\*|\-)|$))+)/i;
     const statuteMatch = remainingContent.match(statutePattern);
     
@@ -173,7 +200,7 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
       }
     }
 
-    // Pattern 5: Simple key-value pairs with colons
+    // Pattern 6: Simple key-value pairs with colons
     const keyValuePattern = /(?:^|\n\n)((?:[^:\n]+:[^]*?(?=\n\n[^:\n]+:|$))+)/gm;
     let kvMatch;
     while ((kvMatch = keyValuePattern.exec(remainingContent)) !== null) {
