@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut, History } from "lucide-react";
+import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut } from "lucide-react";
 import { CommandBar } from "./CommandBar";
 import { useState } from "react";
 import {
@@ -34,10 +34,6 @@ export function Sidebar() {
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
           <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
-        )}
-        {/* Only show History to Admin users */}
-        {user?.role === "Admin" && (
-          <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
         )}
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
       </nav>
