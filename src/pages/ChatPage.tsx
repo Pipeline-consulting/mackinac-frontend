@@ -191,11 +191,18 @@ export default function ChatPage() {
     }
   }, [selectedSourceId]);
 
-  // Load conversation from URL parameter
+  // Load conversation from URL parameter and handle pre-filled message
   useEffect(() => {
     const conversationParam = searchParams.get('conversation');
+    const messageParam = searchParams.get('message');
+    
     if (conversationParam && user?.id && !isLoadingConversation) {
       loadConversationFromAPI(conversationParam);
+    }
+    
+    // Handle pre-filled message parameter
+    if (messageParam && !input) {
+      setInput(decodeURIComponent(messageParam));
     }
   }, [searchParams, user?.id]);
 
