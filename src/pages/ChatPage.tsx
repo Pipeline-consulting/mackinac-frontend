@@ -147,8 +147,12 @@ export default function ChatPage() {
         if (sortedSources.length > 0) {
           const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
           setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
-          // Start typing animation only on initial load
-          startTypingGreeting();
+          
+          // Only start default greeting if there's no message parameter in URL
+          const messageParam = searchParams.get('message');
+          if (!messageParam) {
+            startTypingGreeting();
+          }
         }
       } catch (error) {
         console.error('Failed to load sources:', error);
@@ -157,7 +161,7 @@ export default function ChatPage() {
       }
     };
     loadSources();
-  }, []);
+  }, [searchParams]);
 
   // Generate new conversation ID when source changes (but not on initial load)
   useEffect(() => {
