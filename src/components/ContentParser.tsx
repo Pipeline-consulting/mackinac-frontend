@@ -18,7 +18,89 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
     const tables: ParsedTableData[] = [];
     let remainingContent = text;
 
-    // Pattern 1: Key provisions with rule numbers (R XXX.XXXX format)
+    // Pattern 1: Crime/Legal Information - Life Imprisonment and similar
+    const crimePattern = /(?:Key Crimes Punishable by Life Imprisonment|Life Imprisonment Crimes|Crimes Punishable by Life|Key Crimes):\s*\n\n((?:(?:\d+\.|\*|\-)\s*[^]*?(?=\n\n(?:\d+\.|\*|\-)|$))+)/i;
+    const crimeMatch = remainingContent.match(crimePattern);
+    
+    if (crimeMatch) {
+      const crimesText = crimeMatch[1];
+      const crimeItems = crimesText.split(/\n\n(?=(?:\d+\.|\*|\-))/);
+      
+      if (crimeItems.length >= 2) {
+        const headers = ['Crime', 'Description'];
+        const rows: string[][] = [];
+        
+        crimeItems.forEach(item => {
+          const cleanItem = item.replace(/^(?:\d+\.|\*|\-)\s*/, '').trim();
+          if (cleanItem) {
+            // Split on first dash or colon if present for crime name vs description
+            const dashIndex = cleanItem.indexOf(' - ');
+            const colonIndex = cleanItem.indexOf(': ');
+            const splitIndex = dashIndex > 0 ? dashIndex : (colonIndex > 0 ? colonIndex : -1);
+            
+            if (splitIndex > 0) {
+              const crime = cleanItem.substring(0, splitIndex).trim();
+              const description = cleanItem.substring(splitIndex + (dashIndex > 0 ? 3 : 2)).trim();
+              rows.push([crime, description]);
+            } else {
+              rows.push([cleanItem, '']);
+            }
+          }
+        });
+        
+        if (rows.length > 0) {
+          tables.push({ headers, rows });
+          remainingContent = remainingContent.replace(crimeMatch[0], '');
+        }
+      }
+    }
+
+    // Pattern 2: Penalty Structure Pattern
+    const penaltyPattern = /(?:Penalties|Punishments|Sentences):\s*\n\n((?:(?:\d+\.|\*|\-)\s*[^]*?(?=\n\n(?:\d+\.|\*|\-)|$))+)/i;
+    const penaltyMatch = remainingContent.match(penaltyPattern);
+    
+    if (penaltyMatch) {
+      const penaltiesText = penaltyMatch[1];
+      const penaltyItems = penaltiesText.split(/\n\n(?=(?:\d+\.|\*|\-))/);
+      
+      if (penaltyItems.length >= 2) {
+        const headers = ['Offense', 'Penalty'];
+        const rows: string[][] = [];
+        
+        penaltyItems.forEach(item => {
+          const cleanItem = item.replace(/^(?:\d+\.|\*|\-)\s*/, '').trim();
+          if (cleanItem) {
+            const dashIndex = cleanItem.indexOf(' - ');
+            const colonIndex = cleanItem.indexOf(': ');
+            const splitIndex = dashIndex > 0 ? dashIndex : (colonIndex > 0 ? colonIndex : -1);
+            
+            if (splitIndex > 0) {
+              const offense = cleanItem.substring(0, splitIndex).trim();
+              const penalty = cleanItem.substring(splitIndex + (dashIndex > 0 ? 3 : 2)).trim();
+              rows.push([offense, penalty]);
+            } else {
+              // Look for penalty amounts in the text
+              const penaltyRegex = /(\$[\d,]+|\d+\s*(?:years?|months?|days?)|life imprisonment|death penalty)/i;
+              const penaltyMatch = cleanItem.match(penaltyRegex);
+              if (penaltyMatch) {
+                const beforePenalty = cleanItem.substring(0, penaltyMatch.index).trim();
+                const penalty = penaltyMatch[0];
+                rows.push([beforePenalty || cleanItem, penalty]);
+              } else {
+                rows.push([cleanItem, '']);
+              }
+            }
+          }
+        });
+        
+        if (rows.length > 0) {
+          tables.push({ headers, rows });
+          remainingContent = remainingContent.replace(penaltyMatch[0], '');
+        }
+      }
+    }
+
+    // Pattern 3: Key provisions with rule numbers (R XXX.XXXX format)
     const keyProvisionsPattern = /Key provisions include:\s*((?:\n\n[^:\n]+:\s*\n\nR \d+\.\d+[^]*?(?=\n\n[^:\n]+:|$))+)/i;
     const match = remainingContent.match(keyProvisionsPattern);
     
@@ -45,7 +127,53 @@ export function ContentParser({ content, className = "prose prose-sm max-w-none 
       }
     }
 
-    // Pattern 2: Simple key-value pairs with colons
+    // Pattern 4: Statutory Citations Pattern
+    const statutePattern = /(?:Statutes|Statutory References|Legal Citations):\s*\n\n((?:(?:\d+\.|\*|\-)\s*[^]*?(?=\n\n(?:\d+\.|\*|\-)|$))+)/i;
+    const statuteMatch = remainingContent.match(statutePattern);
+    
+    if (statuteMatch) {
+      const statutesText = statuteMatch[1];
+      const statuteItems = statutesText.split(/\n\n(?=(?:\d+\.|\*|\-))/);
+      
+      if (statuteItems.length >= 2) {
+        const headers = ['Statute', 'Description'];
+        const rows: string[][] = [];
+        
+        statuteItems.forEach(item => {
+          const cleanItem = item.replace(/^(?:\d+\.|\*|\-)\s*/, '').trim();
+          if (cleanItem) {
+            // Look for statute patterns like MCL 123.456 or Section X.Y
+            const statuteRegex = /(MCL\s+\d+\.\d+|Section\s+\d+\.\d+|§\s*\d+\.\d+)/i;
+            const statuteMatch = cleanItem.match(statuteRegex);
+            
+            if (statuteMatch) {
+              const statute = statuteMatch[0];
+              const description = cleanItem.replace(statuteRegex, '').replace(/^[\s\-:]+/, '').trim();
+              rows.push([statute, description]);
+            } else {
+              const dashIndex = cleanItem.indexOf(' - ');
+              const colonIndex = cleanItem.indexOf(': ');
+              const splitIndex = dashIndex > 0 ? dashIndex : (colonIndex > 0 ? colonIndex : -1);
+              
+              if (splitIndex > 0) {
+                const statute = cleanItem.substring(0, splitIndex).trim();
+                const description = cleanItem.substring(splitIndex + (dashIndex > 0 ? 3 : 2)).trim();
+                rows.push([statute, description]);
+              } else {
+                rows.push([cleanItem, '']);
+              }
+            }
+          }
+        });
+        
+        if (rows.length > 0) {
+          tables.push({ headers, rows });
+          remainingContent = remainingContent.replace(statuteMatch[0], '');
+        }
+      }
+    }
+
+    // Pattern 5: Simple key-value pairs with colons
     const keyValuePattern = /(?:^|\n\n)((?:[^:\n]+:[^]*?(?=\n\n[^:\n]+:|$))+)/gm;
     let kvMatch;
     while ((kvMatch = keyValuePattern.exec(remainingContent)) !== null) {
