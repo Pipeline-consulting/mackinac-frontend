@@ -411,7 +411,7 @@ export default function RegulationDetailsPage() {
               className="bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => {
                 if (currentRegulation) {
-                  const message = `Ask me questions about Section ${currentRegulation.regulationId}, '${currentRegulation.title}'.`;
+                  const message = `Ask me questions about "${currentRegulation.title}" (Section ${currentRegulation.regulationId}).`;
                   navigate(`/chat?message=${encodeURIComponent(message)}`);
                 }
               }}
