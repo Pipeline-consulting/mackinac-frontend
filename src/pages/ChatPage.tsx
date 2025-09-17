@@ -39,24 +39,11 @@ interface Message {
   sources?: any[];
   metadata?: any;
 }
-
-interface ConversationPair {
-  question: Message;
-  answer: Message;
-}
 export default function ChatPage() {
   const {
     user
   } = useAuth();
   const [searchParams] = useSearchParams();
-  // New state structure for top-question pattern
-  const [currentConversation, setCurrentConversation] = useState<{
-    question: Message | null;
-    answer: Message | null;
-  }>({ question: null, answer: null });
-  const [conversationHistory, setConversationHistory] = useState<ConversationPair[]>([]);
-  
-  // Legacy state for compatibility (will be phased out)
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -67,11 +54,10 @@ export default function ChatPage() {
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [currentStreamingMessageId, setCurrentStreamingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const historyEndRef = useRef<HTMLDivElement>(null);
 
-  // History drawer state (legacy - for conversation history sidebar)
+  // History drawer state
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [savedConversationHistory, setSavedConversationHistory] = useState<Array<{
+  const [conversationHistory, setConversationHistory] = useState<Array<{
     id: string;
     title: string;
     date: string;
@@ -99,16 +85,13 @@ export default function ChatPage() {
     const messageId = "ai-greeting";
     const fullMessage = customMessage || "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
 
-    // Set the answer in current conversation
-    setCurrentConversation({
-      question: null,
-      answer: {
-        id: messageId,
-        content: fullMessage,
-        sender: "ai",
-        timestamp: new Date()
-      }
-    });
+    // Set the message directly without typing animation
+    setMessages([{
+      id: messageId,
+      content: fullMessage,
+      sender: "ai",
+      timestamp: new Date()
+    }]);
     setIsTyping(false);
     setTypingMessageId(null);
   };
@@ -135,7 +118,7 @@ export default function ChatPage() {
               messages: [] // We don't load full messages for history list
             }));
           
-          setSavedConversationHistory(generalChatConversations);
+          setConversationHistory(generalChatConversations);
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
@@ -184,11 +167,11 @@ export default function ChatPage() {
   useEffect(() => {
     if (selectedSourceId && !isLoadingSources) {
       // Only reset conversation if this is not the initial load
-      if (currentConversation.question || currentConversation.answer) {
+      if (messages.length > 0) {
         setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
         // Save previous conversation to history if it has meaningful content
-        saveCurrentConversationToHistory();
-        // Reset with typing animation
+        saveConversationToHistory();
+        // Reset messages with typing animation
         startTypingGreeting();
       }
     }
@@ -219,7 +202,7 @@ export default function ChatPage() {
       const conversation = await api.getConversation(user.id, conversationId);
       
       if (conversation && conversation.messages) {
-        // Convert API messages to local Message format and organize into conversation pairs
+        // Convert API messages to local Message format
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
           id: `${conversationId}-${index}`,
           content: msg.content,
@@ -227,28 +210,7 @@ export default function ChatPage() {
           timestamp: new Date(msg.timestamp)
         }));
         
-        // Organize messages into current conversation and history
-        if (convertedMessages.length > 0) {
-          const pairs: ConversationPair[] = [];
-          let currentQuestion: Message | null = null;
-          
-          for (const msg of convertedMessages) {
-            if (msg.sender === 'user') {
-              currentQuestion = msg;
-            } else if (msg.sender === 'ai' && currentQuestion) {
-              pairs.push({ question: currentQuestion, answer: msg });
-              currentQuestion = null;
-            }
-          }
-          
-          // Set the most recent pair as current, rest as history
-          if (pairs.length > 0) {
-            const mostRecent = pairs.pop()!;
-            setCurrentConversation(mostRecent);
-            setConversationHistory(pairs.reverse());
-          }
-        }
-        
+        setMessages(convertedMessages);
         setConversationId(conversationId);
         
         // For feed conversations, try to extract source info
@@ -273,39 +235,28 @@ export default function ChatPage() {
     }
   };
 
-  // Function to save current conversation to history
-  const saveCurrentConversationToHistory = () => {
-    if (!currentConversation.question || !currentConversation.answer || !selectedSourceId) return;
-
-    const newPair: ConversationPair = {
-      question: currentConversation.question,
-      answer: currentConversation.answer
-    };
-    
-    setConversationHistory(prev => [newPair, ...prev]);
-    setCurrentConversation({ question: null, answer: null });
-  };
-
-  // Legacy function for saved conversation history
+  // Function to save conversation to history
   const saveConversationToHistory = () => {
-    if (!currentConversation.question || !selectedSourceId) return;
+    if (messages.length <= 1 || !selectedSourceId) return; // Don't save greeting-only conversations
 
     const selectedSource = sources.find(s => s.id === selectedSourceId);
     if (!selectedSource) return;
     const conversation = {
       id: conversationId,
-      title: currentConversation.question.content.slice(0, 50) + "..." || "New Conversation",
+      title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
       date: new Date().toLocaleDateString(),
       sourceTitle: selectedSource.name,
       sourceId: selectedSourceId,
-      messages: [currentConversation.question, currentConversation.answer].filter(Boolean) as Message[]
+      messages: messages
     };
-    const updatedHistory = [conversation, ...savedConversationHistory.filter(c => c.id !== conversationId)];
-    setSavedConversationHistory(updatedHistory);
+    const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
+    setConversationHistory(updatedHistory);
+    // Note: Conversation is automatically saved via the API when messages are sent
+    // This local history is just for the UI state during the session
   };
 
   // Function to load conversation from history
-  const loadConversation = async (conversation: typeof savedConversationHistory[0]) => {
+  const loadConversation = async (conversation: typeof conversationHistory[0]) => {
     if (!user?.id) return;
     
     setHistoryOpen(false);
@@ -322,29 +273,38 @@ export default function ChatPage() {
 
   // Function to delete conversation from history
   const deleteConversation = (conversationId: string) => {
-    const updatedHistory = savedConversationHistory.filter(c => c.id !== conversationId);
-    setSavedConversationHistory(updatedHistory);
+    const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
+    setConversationHistory(updatedHistory);
+    // Note: We're just removing from local state for now
+    // In a full implementation, you might want to call an API to delete the conversation
   };
 
-  // Auto-scroll behavior for current conversation (keep at top)
+  // Auto-scroll to bottom when new messages are added - with improved behavior
   useEffect(() => {
-    // Always keep current conversation visible at top - no special scrolling needed
-    // History section will be independently scrollable
-  }, [currentConversation]);
-
-  // Auto-scroll for history section when it updates
-  useEffect(() => {
-    if (historyEndRef.current) {
-      const historyContainer = historyEndRef.current.parentElement;
-      if (historyContainer) {
-        // Keep scroll position when new items are added to history
-        const shouldMaintainScroll = conversationHistory.length > 0;
-        if (!shouldMaintainScroll) {
-          historyEndRef.current.scrollIntoView({ behavior: "smooth" });
+    const scrollToBottom = () => {
+      if (messagesEndRef.current) {
+        const chatContainer = messagesEndRef.current.parentElement;
+        if (chatContainer) {
+          const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
+          
+          // Only auto-scroll if user is near the bottom or if it's a new message
+          if (isNearBottom || messages.length === 0 || (messages.length > 0 && messages[messages.length - 1].isStreaming)) {
+            messagesEndRef.current.scrollIntoView({
+              behavior: "smooth",
+              block: "end"
+            });
+          }
         }
       }
-    }
-  }, [conversationHistory]);
+    };
+
+    // Use requestAnimationFrame for smoother scrolling during streaming
+    const timeoutId = setTimeout(() => {
+      requestAnimationFrame(scrollToBottom);
+    }, 50);
+
+    return () => clearTimeout(timeoutId);
+  }, [messages]);
   // File handling functions
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -403,11 +363,6 @@ export default function ChatPage() {
   const handleSendMessage = async () => {
     if ((!input.trim() && selectedFiles.length === 0) || !selectedSourceId || !user || isLoading) return;
     
-    // If there's a current conversation, move it to history first
-    if (currentConversation.question && currentConversation.answer) {
-      saveCurrentConversationToHistory();
-    }
-    
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
     
@@ -432,12 +387,7 @@ export default function ChatPage() {
     
     const messageText = input;
     
-    // Set the new question at the top
-    setCurrentConversation({
-      question: userMessage,
-      answer: null
-    });
-    
+    setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
@@ -453,11 +403,7 @@ export default function ChatPage() {
       isStreaming: true
     };
     
-    // Set the AI response as the answer
-    setCurrentConversation(prev => ({
-      question: prev.question,
-      answer: aiMessage
-    }));
+    setMessages(prev => [...prev, aiMessage]);
     setCurrentStreamingMessageId(aiMessageId);
 
     // Use Server-Sent Events for streaming
@@ -512,32 +458,26 @@ export default function ChatPage() {
               if (data.type === 'metadata' && data.conversation_id) {
                 setConversationId(data.conversation_id);
               } else if (data.type === 'content' || data.content) {
-                // Update the current conversation answer with new content
-                setCurrentConversation(prev => ({
-                  question: prev.question,
-                  answer: prev.answer ? {
-                    ...prev.answer,
-                    content: prev.answer.content + data.content
-                  } : null
-                }));
+                // Update the streaming message with new content
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, content: msg.content + data.content }
+                    : msg
+                ));
               } else if (data.sources) {
-                // Add sources to the current answer
-                setCurrentConversation(prev => ({
-                  question: prev.question,
-                  answer: prev.answer ? {
-                    ...prev.answer,
-                    sources: data.sources
-                  } : null
-                }));
+                // Add sources to the message
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, sources: data.sources }
+                    : msg
+                ));
               } else if (data.type === 'done' || data.total_chunks) {
                 // Mark streaming as complete
-                setCurrentConversation(prev => ({
-                  question: prev.question,
-                  answer: prev.answer ? {
-                    ...prev.answer,
-                    isStreaming: false
-                  } : null
-                }));
+                setMessages(prev => prev.map(msg => 
+                  msg.id === aiMessageId
+                    ? { ...msg, isStreaming: false }
+                    : msg
+                ));
                 setIsLoading(false);
                 setTimeout(() => saveConversationToHistory(), 100);
               } else if (data.type === 'error' || data.error) {
@@ -582,36 +522,18 @@ export default function ChatPage() {
     }
   };
 
-  // Feedback functions - Updated for new structure
+  // Feedback functions
   const handleThumbsUp = (messageId: string) => {
-    // Update feedback in current conversation
-    if (currentConversation.answer?.id === messageId) {
-      setCurrentConversation(prev => ({
-        question: prev.question,
-        answer: prev.answer ? {
-          ...prev.answer,
-          feedback: {
-            ...prev.answer.feedback,
-            liked: prev.answer.feedback?.liked === true ? undefined : true
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              liked: msg.feedback?.liked === true ? undefined : true 
+            } 
           }
-        } : null
-      }));
-    }
-    
-    // Update feedback in conversation history
-    setConversationHistory(prev => prev.map(pair => 
-      pair.answer.id === messageId
-        ? {
-            ...pair,
-            answer: {
-              ...pair.answer,
-              feedback: {
-                ...pair.answer.feedback,
-                liked: pair.answer.feedback?.liked === true ? undefined : true
-              }
-            }
-          }
-        : pair
+        : msg
     ));
   };
 
@@ -619,68 +541,33 @@ export default function ChatPage() {
     // Set the feedback state and open the dialog
     setFeedbackDialog({ open: true, messageId });
     
-    // Update feedback in current conversation
-    if (currentConversation.answer?.id === messageId) {
-      setCurrentConversation(prev => ({
-        question: prev.question,
-        answer: prev.answer ? {
-          ...prev.answer,
-          feedback: {
-            ...prev.answer.feedback,
-            liked: prev.answer.feedback?.liked === false ? undefined : false
+    // Update the message feedback state
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              liked: msg.feedback?.liked === false ? undefined : false 
+            } 
           }
-        } : null
-      }));
-    }
-    
-    // Update feedback in conversation history
-    setConversationHistory(prev => prev.map(pair => 
-      pair.answer.id === messageId
-        ? {
-            ...pair,
-            answer: {
-              ...pair.answer,
-              feedback: {
-                ...pair.answer.feedback,
-                liked: pair.answer.feedback?.liked === false ? undefined : false
-              }
-            }
-          }
-        : pair
+        : msg
     ));
   };
 
   const handleFeedbackSubmit = () => {
     if (!feedbackDialog.messageId) return;
     
-    // Update feedback in current conversation
-    if (currentConversation.answer?.id === feedbackDialog.messageId) {
-      setCurrentConversation(prev => ({
-        question: prev.question,
-        answer: prev.answer ? {
-          ...prev.answer,
-          feedback: {
-            ...prev.answer.feedback,
-            feedbackText: feedbackText
+    setMessages(prev => prev.map(msg => 
+      msg.id === feedbackDialog.messageId 
+        ? { 
+            ...msg, 
+            feedback: { 
+              ...msg.feedback, 
+              feedbackText: feedbackText 
+            } 
           }
-        } : null
-      }));
-    }
-    
-    // Update feedback in conversation history
-    setConversationHistory(prev => prev.map(pair => 
-      pair.answer.id === feedbackDialog.messageId
-        ? {
-            ...pair,
-            answer: {
-              ...pair.answer,
-              feedback: {
-                ...pair.answer.feedback,
-                feedbackText: feedbackText
-              }
-            }
-          }
-        : pair
+        : msg
     ));
     
     toast({
@@ -746,13 +633,13 @@ export default function ChatPage() {
                 </div>
               )}
               
-              {savedConversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+              {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">No conversation history yet</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : savedConversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                </div> : conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
@@ -778,10 +665,6 @@ export default function ChatPage() {
         </Sheet>
         
         <Button size="sm" onClick={() => {
-          // Save current conversation to history before starting new
-          if (currentConversation.question && currentConversation.answer) {
-            saveCurrentConversationToHistory();
-          }
           // Generate new conversation ID and reset chat
           setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
           // Start typing animation
@@ -793,179 +676,268 @@ export default function ChatPage() {
       </div>
       </div>
       
-      {/* Main Chat Area - New Layout */}
-      <div className="flex-1 flex flex-col bg-white">
-        {/* Current Conversation - Pinned at Top */}
-        {(currentConversation.question || currentConversation.answer) && (
-          <div className="border-b bg-white p-4">
-            <div className="max-w-4xl mx-auto space-y-4">
-              {/* Current Question */}
-              {currentConversation.question && (
-                <div className="flex gap-3 justify-end">
-                  <div className="max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground">
-                    <p className="text-sm">{currentConversation.question.content}</p>
-                    {currentConversation.question.attachments && currentConversation.question.attachments.length > 0 && (
-                      <div className="space-y-2 mt-2">
-                        {currentConversation.question.attachments.map((attachment) => {
-                          const FileIcon = getFileIcon(attachment.type);
-                          return (
-                            <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
-                              <FileIcon className="h-4 w-4 flex-shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-medium truncate">{attachment.name}</p>
-                                <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
-                              </div>
-                              <a
-                                href={attachment.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1 hover:bg-primary-foreground/10 rounded"
-                              >
-                                <Download className="h-3 w-3" />
-                              </a>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <Avatar className="w-8 h-8">
-                    <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
-                    <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                      {user?.name?.charAt(0)?.toUpperCase() || "U"}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
-              )}
-
-              {/* Current Answer */}
-              {currentConversation.answer && (
-                <div className="flex gap-3 justify-start">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                    <Bot className="h-4 w-4 text-primary-foreground" />
-                  </div>
-                  <div className="flex flex-col max-w-2xl">
-                    <div className="p-3 bg-muted rounded-lg">
-                      <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                        {currentConversation.answer.isStreaming ? (
-                          <div className="flex items-start gap-2">
-                            <div className="flex-1 min-h-[20px]">
-                              {currentConversation.answer.content ? (
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {currentConversation.answer.content}
-                                </ReactMarkdown>
-                              ) : (
-                                <div className="text-muted-foreground text-xs">Thinking...</div>
-                              )}
-                            </div>
-                            <div className="flex space-x-1 pt-1 flex-shrink-0">
-                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
-                            </div>
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
+        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
+            {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                <Bot className="h-4 w-4 text-primary-foreground" />
+              </div>}
+            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
+                {message.content && <p className="text-sm">{message.content}</p>}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
+                    {message.attachments.map((attachment) => {
+                      const FileIcon = getFileIcon(attachment.type);
+                      return (
+                        <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
+                          <FileIcon className="h-4 w-4 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{attachment.name}</p>
+                            <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
                           </div>
-                        ) : (
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {currentConversation.answer.content}
-                          </ReactMarkdown>
-                        )}
-                      </div>
-                    </div>
-                    
-                    {/* Answer Actions */}
-                    {!currentConversation.answer.isStreaming && (
-                      <div className="flex items-center gap-1 mt-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleThumbsUp(currentConversation.answer!.id)}
-                          className={`h-6 px-2 ${currentConversation.answer.feedback?.liked === true ? 'text-green-600 bg-green-50' : 'text-muted-foreground hover:text-green-600'}`}
-                        >
-                          <ThumbsUp className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleThumbsDown(currentConversation.answer!.id)}
-                          className={`h-6 px-2 ${currentConversation.answer.feedback?.liked === false ? 'text-red-600 bg-red-50' : 'text-muted-foreground hover:text-red-600'}`}
-                        >
-                          <ThumbsDown className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleCopyMessage(currentConversation.answer!.content)}
-                          className="h-6 px-2 text-muted-foreground hover:text-foreground"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Conversation History - Scrollable */}
-        <div className="flex-1 overflow-y-auto">
-          {conversationHistory.length > 0 && (
-            <>
-              <div className="px-4 py-2 border-b bg-muted/50">
-                <p className="text-xs text-muted-foreground text-center">Previous Conversations</p>
-              </div>
-              <div className="p-4 space-y-6">
-                {conversationHistory.map((pair, index) => (
-                  <div key={`${pair.question.id}-${pair.answer.id}`} className="max-w-4xl mx-auto space-y-4 opacity-75">
-                    {/* Question */}
-                    <div className="flex gap-3 justify-end">
-                      <div className="max-w-md p-3 rounded-lg bg-shakespeare-400 text-primary-foreground">
-                        <p className="text-sm">{pair.question.content}</p>
-                      </div>
-                      <Avatar className="w-8 h-8">
-                        <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
-                        <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                          {user?.name?.charAt(0)?.toUpperCase() || "U"}
-                        </AvatarFallback>
-                      </Avatar>
-                    </div>
-
-                    {/* Answer */}
-                    <div className="flex gap-3 justify-start">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/80 flex items-center justify-center">
-                        <Bot className="h-4 w-4 text-primary-foreground" />
-                      </div>
-                      <div className="flex flex-col max-w-2xl">
-                        <div className="p-3 bg-muted/70 rounded-lg">
-                          <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                              {pair.answer.content}
-                            </ReactMarkdown>
-                          </div>
+                          <a
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1 hover:bg-primary-foreground/10 rounded"
+                          >
+                            <Download className="h-3 w-3" />
+                          </a>
                         </div>
-                      </div>
-                    </div>
+                      );
+                    })}
                   </div>
-                ))}
-                <div ref={historyEndRef} />
-              </div>
-            </>
-          )}
-          
-          {/* Show welcome message when no conversation exists */}
-          {!currentConversation.question && !currentConversation.answer && conversationHistory.length === 0 && (
-            <div className="flex-1 flex items-center justify-center p-8">
-              <div className="text-center">
-                <Bot className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-foreground mb-2">Welcome to AI Chat</h3>
-                <p className="text-muted-foreground">
-                  Select a source and ask me anything about Michigan regulations.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+                )}
+              </div> : <div className="flex flex-col max-w-2xl">
+                <div className="p-3 bg-muted rounded-lg">
+                  <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
+                    {message.isStreaming ? <div className="flex items-start gap-2">
+                        <div className="flex-1 min-h-[20px]">
+                          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                            // Customize code blocks
+                            code: ({
+                              node,
+                              className,
+                              children,
+                              ...props
+                            }: any) => {
+                              const match = /language-(\w+)/.exec(className || '');
+                              const isInline = !match;
+                              return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                                          <code className={className} {...props}>
+                                            {children}
+                                          </code>
+                                        </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                                          {children}
+                                        </code>;
+                            },
+                            // Customize links
+                            a: ({
+                              children,
+                              href,
+                              ...props
+                            }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                                        {children}
+                                      </a>,
+                            // Customize blockquotes
+                            blockquote: ({
+                              children,
+                              ...props
+                            }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                                        {children}
+                                      </blockquote>,
+                            // Customize lists
+                            ul: ({
+                              children,
+                              ...props
+                            }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                                        {children}
+                                      </ul>,
+                            ol: ({
+                              children,
+                              ...props
+                            }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                                        {children}
+                                      </ol>,
+                            // Customize headings
+                            h1: ({
+                              children,
+                              ...props
+                            }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                                        {children}
+                                      </h1>,
+                            h2: ({
+                              children,
+                              ...props
+                            }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                                        {children}
+                                      </h2>,
+                            h3: ({
+                              children,
+                              ...props
+                            }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                                        {children}
+                                      </h3>
+                          }}>
+                            {message.content}
+                          </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
+                        </div>
+                        <div className="flex space-x-1 pt-1 flex-shrink-0">
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                        </div>
+                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                // Customize code blocks
+                code: ({
+                  node,
+                  className,
+                  children,
+                  ...props
+                }: any) => {
+                  const match = /language-(\w+)/.exec(className || '');
+                  const isInline = !match;
+                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                              <code className={className} {...props}>
+                                {children}
+                              </code>
+                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                              {children}
+                            </code>;
+                },
+                // Customize links
+                a: ({
+                  children,
+                  href,
+                  ...props
+                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                            {children}
+                          </a>,
+                // Customize blockquotes
+                blockquote: ({
+                  children,
+                  ...props
+                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                            {children}
+                          </blockquote>,
+                // Customize lists
+                ul: ({
+                  children,
+                  ...props
+                }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                            {children}
+                          </ul>,
+                ol: ({
+                  children,
+                  ...props
+                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                            {children}
+                          </ol>,
+                // Customize headings
+                h1: ({
+                  children,
+                  ...props
+                }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                            {children}
+                          </h1>,
+                h2: ({
+                  children,
+                  ...props
+                }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                            {children}
+                          </h2>,
+                h3: ({
+                  children,
+                  ...props
+                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                            {children}
+                          </h3>
+              }}>
+                        {message.content}
+                       </ReactMarkdown>}
+                  </div>
+                </div>
+                
+                {/* Sources - collapsible compact display */}
+                {message.sources && message.sources.length > 0 && (
+                  <details className="mt-2 group">
+                    <summary className="cursor-pointer list-none">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
+                        <div className="w-4 h-4 flex items-center justify-center">
+                          <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
+                        </div>
+                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
+                        </span>
+                      </div>
+                    </summary>
+                    <div className="mt-2 space-y-1">
+                      {message.sources.map((source: any, index: number) => (
+                        <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
+                          <div className="font-medium text-gray-900 dark:text-gray-100">
+                            {index + 1}. {source.title || 'Untitled'}
+                          </div>
+                          {source.score && (
+                            <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
+                              Relevance: {(source.score * 100).toFixed(1)}%
+                            </div>
+                          )}
+                          {source.content && (
+                            <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
+                              {source.content.slice(0, 150)}...
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                
+                {/* AI Message Actions - positioned underneath the chat bubble */}
+                {!message.isStreaming && (
+                  <div className="flex gap-2 mt-2">
+                    {/* Thumbs up */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleThumbsUp(message.id)}
+                      className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
+                      title="Like this response"
+                    >
+                      <ThumbsUp className="h-4 w-4" />
+                    </Button>
+                    
+                    {/* Thumbs down */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleThumbsDown(message.id)}
+                      className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
+                      title="Dislike this response"
+                    >
+                      <ThumbsDown className="h-4 w-4" />
+                    </Button>
+                    
+                    {/* Copy message */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleCopyMessage(message.content)}
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      title="Copy message"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>}
+            {message.sender === "user" && <Avatar className="w-8 h-8">
+                <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                </AvatarFallback>
+              </Avatar>}
+          </div>)}
+        <div ref={messagesEndRef} />
       </div>
 
       <div className="border-t p-4">
