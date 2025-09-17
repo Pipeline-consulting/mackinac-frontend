@@ -793,268 +793,179 @@ export default function ChatPage() {
       </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
-        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
-            {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                <Bot className="h-4 w-4 text-primary-foreground" />
-              </div>}
-            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
-                {message.content && <p className="text-sm">{message.content}</p>}
-                {message.attachments && message.attachments.length > 0 && (
-                  <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
-                    {message.attachments.map((attachment) => {
-                      const FileIcon = getFileIcon(attachment.type);
-                      return (
-                        <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
-                          <FileIcon className="h-4 w-4 flex-shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate">{attachment.name}</p>
-                            <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
-                          </div>
-                          <a
-                            href={attachment.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1 hover:bg-primary-foreground/10 rounded"
-                          >
-                            <Download className="h-3 w-3" />
-                          </a>
-                        </div>
-                      );
-                    })}
+      {/* Main Chat Area - New Layout */}
+      <div className="flex-1 flex flex-col bg-white">
+        {/* Current Conversation - Pinned at Top */}
+        {(currentConversation.question || currentConversation.answer) && (
+          <div className="border-b bg-white p-4">
+            <div className="max-w-4xl mx-auto space-y-4">
+              {/* Current Question */}
+              {currentConversation.question && (
+                <div className="flex gap-3 justify-end">
+                  <div className="max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground">
+                    <p className="text-sm">{currentConversation.question.content}</p>
+                    {currentConversation.question.attachments && currentConversation.question.attachments.length > 0 && (
+                      <div className="space-y-2 mt-2">
+                        {currentConversation.question.attachments.map((attachment) => {
+                          const FileIcon = getFileIcon(attachment.type);
+                          return (
+                            <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
+                              <FileIcon className="h-4 w-4 flex-shrink-0" />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium truncate">{attachment.name}</p>
+                                <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
+                              </div>
+                              <a
+                                href={attachment.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1 hover:bg-primary-foreground/10 rounded"
+                              >
+                                <Download className="h-3 w-3" />
+                              </a>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div> : <div className="flex flex-col max-w-2xl">
-                <div className="p-3 bg-muted rounded-lg">
-                  <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                    {message.isStreaming ? <div className="flex items-start gap-2">
-                        <div className="flex-1 min-h-[20px]">
-                          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                            // Customize code blocks
-                            code: ({
-                              node,
-                              className,
-                              children,
-                              ...props
-                            }: any) => {
-                              const match = /language-(\w+)/.exec(className || '');
-                              const isInline = !match;
-                              return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                                          <code className={className} {...props}>
-                                            {children}
-                                          </code>
-                                        </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                                          {children}
-                                        </code>;
-                            },
-                            // Customize links
-                            a: ({
-                              children,
-                              href,
-                              ...props
-                            }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                                        {children}
-                                      </a>,
-                            // Customize blockquotes
-                            blockquote: ({
-                              children,
-                              ...props
-                            }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                                        {children}
-                                      </blockquote>,
-                            // Customize lists
-                            ul: ({
-                              children,
-                              ...props
-                            }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ul>,
-                            ol: ({
-                              children,
-                              ...props
-                            }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ol>,
-                            // Customize headings
-                            h1: ({
-                              children,
-                              ...props
-                            }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                                        {children}
-                                      </h1>,
-                            h2: ({
-                              children,
-                              ...props
-                            }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                                        {children}
-                                      </h2>,
-                            h3: ({
-                              children,
-                              ...props
-                            }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                                        {children}
-                                      </h3>
-                          }}>
-                            {message.content}
-                          </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
-                        </div>
-                        <div className="flex space-x-1 pt-1 flex-shrink-0">
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
-                        </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                // Customize code blocks
-                code: ({
-                  node,
-                  className,
-                  children,
-                  ...props
-                }: any) => {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const isInline = !match;
-                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                              <code className={className} {...props}>
-                                {children}
-                              </code>
-                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                              {children}
-                            </code>;
-                },
-                // Customize links
-                a: ({
-                  children,
-                  href,
-                  ...props
-                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                            {children}
-                          </a>,
-                // Customize blockquotes
-                blockquote: ({
-                  children,
-                  ...props
-                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                            {children}
-                          </blockquote>,
-                // Customize lists
-                ul: ({
-                  children,
-                  ...props
-                }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                            {children}
-                          </ul>,
-                ol: ({
-                  children,
-                  ...props
-                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                            {children}
-                          </ol>,
-                // Customize headings
-                h1: ({
-                  children,
-                  ...props
-                }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                            {children}
-                          </h1>,
-                h2: ({
-                  children,
-                  ...props
-                }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                            {children}
-                          </h2>,
-                h3: ({
-                  children,
-                  ...props
-                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                            {children}
-                          </h3>
-              }}>
-                        {message.content}
-                       </ReactMarkdown>}
+                  <Avatar className="w-8 h-8">
+                    <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
+                    <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                      {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+              )}
+
+              {/* Current Answer */}
+              {currentConversation.answer && (
+                <div className="flex gap-3 justify-start">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                    <Bot className="h-4 w-4 text-primary-foreground" />
+                  </div>
+                  <div className="flex flex-col max-w-2xl">
+                    <div className="p-3 bg-muted rounded-lg">
+                      <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
+                        {currentConversation.answer.isStreaming ? (
+                          <div className="flex items-start gap-2">
+                            <div className="flex-1 min-h-[20px]">
+                              {currentConversation.answer.content ? (
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {currentConversation.answer.content}
+                                </ReactMarkdown>
+                              ) : (
+                                <div className="text-muted-foreground text-xs">Thinking...</div>
+                              )}
+                            </div>
+                            <div className="flex space-x-1 pt-1 flex-shrink-0">
+                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                            </div>
+                          </div>
+                        ) : (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {currentConversation.answer.content}
+                          </ReactMarkdown>
+                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Answer Actions */}
+                    {!currentConversation.answer.isStreaming && (
+                      <div className="flex items-center gap-1 mt-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleThumbsUp(currentConversation.answer!.id)}
+                          className={`h-6 px-2 ${currentConversation.answer.feedback?.liked === true ? 'text-green-600 bg-green-50' : 'text-muted-foreground hover:text-green-600'}`}
+                        >
+                          <ThumbsUp className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleThumbsDown(currentConversation.answer!.id)}
+                          className={`h-6 px-2 ${currentConversation.answer.feedback?.liked === false ? 'text-red-600 bg-red-50' : 'text-muted-foreground hover:text-red-600'}`}
+                        >
+                          <ThumbsDown className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleCopyMessage(currentConversation.answer!.content)}
+                          className="h-6 px-2 text-muted-foreground hover:text-foreground"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
-                
-                {/* Sources - collapsible compact display */}
-                {message.sources && message.sources.length > 0 && (
-                  <details className="mt-2 group">
-                    <summary className="cursor-pointer list-none">
-                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
-                        <div className="w-4 h-4 flex items-center justify-center">
-                          <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
-                        </div>
-                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
-                        </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Conversation History - Scrollable */}
+        <div className="flex-1 overflow-y-auto">
+          {conversationHistory.length > 0 && (
+            <>
+              <div className="px-4 py-2 border-b bg-muted/50">
+                <p className="text-xs text-muted-foreground text-center">Previous Conversations</p>
+              </div>
+              <div className="p-4 space-y-6">
+                {conversationHistory.map((pair, index) => (
+                  <div key={`${pair.question.id}-${pair.answer.id}`} className="max-w-4xl mx-auto space-y-4 opacity-75">
+                    {/* Question */}
+                    <div className="flex gap-3 justify-end">
+                      <div className="max-w-md p-3 rounded-lg bg-shakespeare-400 text-primary-foreground">
+                        <p className="text-sm">{pair.question.content}</p>
                       </div>
-                    </summary>
-                    <div className="mt-2 space-y-1">
-                      {message.sources.map((source: any, index: number) => (
-                        <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
-                          <div className="font-medium text-gray-900 dark:text-gray-100">
-                            {index + 1}. {source.title || 'Untitled'}
-                          </div>
-                          {source.score && (
-                            <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
-                              Relevance: {(source.score * 100).toFixed(1)}%
-                            </div>
-                          )}
-                          {source.content && (
-                            <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                              {source.content.slice(0, 150)}...
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
+                        <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                          {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                        </AvatarFallback>
+                      </Avatar>
                     </div>
-                  </details>
-                )}
-                
-                {/* AI Message Actions - positioned underneath the chat bubble */}
-                {!message.isStreaming && (
-                  <div className="flex gap-2 mt-2">
-                    {/* Thumbs up */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleThumbsUp(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
-                      title="Like this response"
-                    >
-                      <ThumbsUp className="h-4 w-4" />
-                    </Button>
-                    
-                    {/* Thumbs down */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleThumbsDown(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
-                      title="Dislike this response"
-                    >
-                      <ThumbsDown className="h-4 w-4" />
-                    </Button>
-                    
-                    {/* Copy message */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleCopyMessage(message.content)}
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      title="Copy message"
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
+
+                    {/* Answer */}
+                    <div className="flex gap-3 justify-start">
+                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/80 flex items-center justify-center">
+                        <Bot className="h-4 w-4 text-primary-foreground" />
+                      </div>
+                      <div className="flex flex-col max-w-2xl">
+                        <div className="p-3 bg-muted/70 rounded-lg">
+                          <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {pair.answer.content}
+                            </ReactMarkdown>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>}
-            {message.sender === "user" && <Avatar className="w-8 h-8">
-                <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
-                </AvatarFallback>
-              </Avatar>}
-          </div>)}
-        <div ref={messagesEndRef} />
+                ))}
+                <div ref={historyEndRef} />
+              </div>
+            </>
+          )}
+          
+          {/* Show welcome message when no conversation exists */}
+          {!currentConversation.question && !currentConversation.answer && conversationHistory.length === 0 && (
+            <div className="flex-1 flex items-center justify-center p-8">
+              <div className="text-center">
+                <Bot className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-foreground mb-2">Welcome to AI Chat</h3>
+                <p className="text-muted-foreground">
+                  Select a source and ask me anything about Michigan regulations.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="border-t p-4">
