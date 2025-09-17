@@ -39,11 +39,24 @@ interface Message {
   sources?: any[];
   metadata?: any;
 }
+
+interface ConversationPair {
+  question: Message;
+  answer: Message;
+}
 export default function ChatPage() {
   const {
     user
   } = useAuth();
   const [searchParams] = useSearchParams();
+  // New state structure for top-question pattern
+  const [currentConversation, setCurrentConversation] = useState<{
+    question: Message | null;
+    answer: Message | null;
+  }>({ question: null, answer: null });
+  const [conversationHistory, setConversationHistory] = useState<ConversationPair[]>([]);
+  
+  // Legacy state for compatibility (will be phased out)
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -54,10 +67,11 @@ export default function ChatPage() {
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [currentStreamingMessageId, setCurrentStreamingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const historyEndRef = useRef<HTMLDivElement>(null);
 
-  // History drawer state
+  // History drawer state (legacy - for conversation history sidebar)
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [conversationHistory, setConversationHistory] = useState<Array<{
+  const [savedConversationHistory, setSavedConversationHistory] = useState<Array<{
     id: string;
     title: string;
     date: string;
@@ -85,13 +99,16 @@ export default function ChatPage() {
     const messageId = "ai-greeting";
     const fullMessage = customMessage || "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
 
-    // Set the message directly without typing animation
-    setMessages([{
-      id: messageId,
-      content: fullMessage,
-      sender: "ai",
-      timestamp: new Date()
-    }]);
+    // Set the answer in current conversation
+    setCurrentConversation({
+      question: null,
+      answer: {
+        id: messageId,
+        content: fullMessage,
+        sender: "ai",
+        timestamp: new Date()
+      }
+    });
     setIsTyping(false);
     setTypingMessageId(null);
   };
@@ -118,7 +135,7 @@ export default function ChatPage() {
               messages: [] // We don't load full messages for history list
             }));
           
-          setConversationHistory(generalChatConversations);
+          setSavedConversationHistory(generalChatConversations);
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
@@ -167,11 +184,11 @@ export default function ChatPage() {
   useEffect(() => {
     if (selectedSourceId && !isLoadingSources) {
       // Only reset conversation if this is not the initial load
-      if (messages.length > 0) {
+      if (currentConversation.question || currentConversation.answer) {
         setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
         // Save previous conversation to history if it has meaningful content
-        saveConversationToHistory();
-        // Reset messages with typing animation
+        saveCurrentConversationToHistory();
+        // Reset with typing animation
         startTypingGreeting();
       }
     }
@@ -202,7 +219,7 @@ export default function ChatPage() {
       const conversation = await api.getConversation(user.id, conversationId);
       
       if (conversation && conversation.messages) {
-        // Convert API messages to local Message format
+        // Convert API messages to local Message format and organize into conversation pairs
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
           id: `${conversationId}-${index}`,
           content: msg.content,
@@ -210,7 +227,28 @@ export default function ChatPage() {
           timestamp: new Date(msg.timestamp)
         }));
         
-        setMessages(convertedMessages);
+        // Organize messages into current conversation and history
+        if (convertedMessages.length > 0) {
+          const pairs: ConversationPair[] = [];
+          let currentQuestion: Message | null = null;
+          
+          for (const msg of convertedMessages) {
+            if (msg.sender === 'user') {
+              currentQuestion = msg;
+            } else if (msg.sender === 'ai' && currentQuestion) {
+              pairs.push({ question: currentQuestion, answer: msg });
+              currentQuestion = null;
+            }
+          }
+          
+          // Set the most recent pair as current, rest as history
+          if (pairs.length > 0) {
+            const mostRecent = pairs.pop()!;
+            setCurrentConversation(mostRecent);
+            setConversationHistory(pairs.reverse());
+          }
+        }
+        
         setConversationId(conversationId);
         
         // For feed conversations, try to extract source info
@@ -235,28 +273,39 @@ export default function ChatPage() {
     }
   };
 
-  // Function to save conversation to history
+  // Function to save current conversation to history
+  const saveCurrentConversationToHistory = () => {
+    if (!currentConversation.question || !currentConversation.answer || !selectedSourceId) return;
+
+    const newPair: ConversationPair = {
+      question: currentConversation.question,
+      answer: currentConversation.answer
+    };
+    
+    setConversationHistory(prev => [newPair, ...prev]);
+    setCurrentConversation({ question: null, answer: null });
+  };
+
+  // Legacy function for saved conversation history
   const saveConversationToHistory = () => {
-    if (messages.length <= 1 || !selectedSourceId) return; // Don't save greeting-only conversations
+    if (!currentConversation.question || !selectedSourceId) return;
 
     const selectedSource = sources.find(s => s.id === selectedSourceId);
     if (!selectedSource) return;
     const conversation = {
       id: conversationId,
-      title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
+      title: currentConversation.question.content.slice(0, 50) + "..." || "New Conversation",
       date: new Date().toLocaleDateString(),
       sourceTitle: selectedSource.name,
       sourceId: selectedSourceId,
-      messages: messages
+      messages: [currentConversation.question, currentConversation.answer].filter(Boolean) as Message[]
     };
-    const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
-    setConversationHistory(updatedHistory);
-    // Note: Conversation is automatically saved via the API when messages are sent
-    // This local history is just for the UI state during the session
+    const updatedHistory = [conversation, ...savedConversationHistory.filter(c => c.id !== conversationId)];
+    setSavedConversationHistory(updatedHistory);
   };
 
   // Function to load conversation from history
-  const loadConversation = async (conversation: typeof conversationHistory[0]) => {
+  const loadConversation = async (conversation: typeof savedConversationHistory[0]) => {
     if (!user?.id) return;
     
     setHistoryOpen(false);
@@ -273,38 +322,29 @@ export default function ChatPage() {
 
   // Function to delete conversation from history
   const deleteConversation = (conversationId: string) => {
-    const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
-    setConversationHistory(updatedHistory);
-    // Note: We're just removing from local state for now
-    // In a full implementation, you might want to call an API to delete the conversation
+    const updatedHistory = savedConversationHistory.filter(c => c.id !== conversationId);
+    setSavedConversationHistory(updatedHistory);
   };
 
-  // Auto-scroll to bottom when new messages are added - with improved behavior
+  // Auto-scroll behavior for current conversation (keep at top)
   useEffect(() => {
-    const scrollToBottom = () => {
-      if (messagesEndRef.current) {
-        const chatContainer = messagesEndRef.current.parentElement;
-        if (chatContainer) {
-          const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-          
-          // Only auto-scroll if user is near the bottom or if it's a new message
-          if (isNearBottom || messages.length === 0 || (messages.length > 0 && messages[messages.length - 1].isStreaming)) {
-            messagesEndRef.current.scrollIntoView({
-              behavior: "smooth",
-              block: "end"
-            });
-          }
+    // Always keep current conversation visible at top - no special scrolling needed
+    // History section will be independently scrollable
+  }, [currentConversation]);
+
+  // Auto-scroll for history section when it updates
+  useEffect(() => {
+    if (historyEndRef.current) {
+      const historyContainer = historyEndRef.current.parentElement;
+      if (historyContainer) {
+        // Keep scroll position when new items are added to history
+        const shouldMaintainScroll = conversationHistory.length > 0;
+        if (!shouldMaintainScroll) {
+          historyEndRef.current.scrollIntoView({ behavior: "smooth" });
         }
       }
-    };
-
-    // Use requestAnimationFrame for smoother scrolling during streaming
-    const timeoutId = setTimeout(() => {
-      requestAnimationFrame(scrollToBottom);
-    }, 50);
-
-    return () => clearTimeout(timeoutId);
-  }, [messages]);
+    }
+  }, [conversationHistory]);
   // File handling functions
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -363,6 +403,11 @@ export default function ChatPage() {
   const handleSendMessage = async () => {
     if ((!input.trim() && selectedFiles.length === 0) || !selectedSourceId || !user || isLoading) return;
     
+    // If there's a current conversation, move it to history first
+    if (currentConversation.question && currentConversation.answer) {
+      saveCurrentConversationToHistory();
+    }
+    
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
     
@@ -387,7 +432,12 @@ export default function ChatPage() {
     
     const messageText = input;
     
-    setMessages(prev => [...prev, userMessage]);
+    // Set the new question at the top
+    setCurrentConversation({
+      question: userMessage,
+      answer: null
+    });
+    
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
@@ -403,7 +453,11 @@ export default function ChatPage() {
       isStreaming: true
     };
     
-    setMessages(prev => [...prev, aiMessage]);
+    // Set the AI response as the answer
+    setCurrentConversation(prev => ({
+      question: prev.question,
+      answer: aiMessage
+    }));
     setCurrentStreamingMessageId(aiMessageId);
 
     // Use Server-Sent Events for streaming
@@ -458,26 +512,32 @@ export default function ChatPage() {
               if (data.type === 'metadata' && data.conversation_id) {
                 setConversationId(data.conversation_id);
               } else if (data.type === 'content' || data.content) {
-                // Update the streaming message with new content
-                setMessages(prev => prev.map(msg => 
-                  msg.id === aiMessageId
-                    ? { ...msg, content: msg.content + data.content }
-                    : msg
-                ));
+                // Update the current conversation answer with new content
+                setCurrentConversation(prev => ({
+                  question: prev.question,
+                  answer: prev.answer ? {
+                    ...prev.answer,
+                    content: prev.answer.content + data.content
+                  } : null
+                }));
               } else if (data.sources) {
-                // Add sources to the message
-                setMessages(prev => prev.map(msg => 
-                  msg.id === aiMessageId
-                    ? { ...msg, sources: data.sources }
-                    : msg
-                ));
+                // Add sources to the current answer
+                setCurrentConversation(prev => ({
+                  question: prev.question,
+                  answer: prev.answer ? {
+                    ...prev.answer,
+                    sources: data.sources
+                  } : null
+                }));
               } else if (data.type === 'done' || data.total_chunks) {
                 // Mark streaming as complete
-                setMessages(prev => prev.map(msg => 
-                  msg.id === aiMessageId
-                    ? { ...msg, isStreaming: false }
-                    : msg
-                ));
+                setCurrentConversation(prev => ({
+                  question: prev.question,
+                  answer: prev.answer ? {
+                    ...prev.answer,
+                    isStreaming: false
+                  } : null
+                }));
                 setIsLoading(false);
                 setTimeout(() => saveConversationToHistory(), 100);
               } else if (data.type === 'error' || data.error) {
@@ -522,18 +582,36 @@ export default function ChatPage() {
     }
   };
 
-  // Feedback functions
+  // Feedback functions - Updated for new structure
   const handleThumbsUp = (messageId: string) => {
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              liked: msg.feedback?.liked === true ? undefined : true 
-            } 
+    // Update feedback in current conversation
+    if (currentConversation.answer?.id === messageId) {
+      setCurrentConversation(prev => ({
+        question: prev.question,
+        answer: prev.answer ? {
+          ...prev.answer,
+          feedback: {
+            ...prev.answer.feedback,
+            liked: prev.answer.feedback?.liked === true ? undefined : true
           }
-        : msg
+        } : null
+      }));
+    }
+    
+    // Update feedback in conversation history
+    setConversationHistory(prev => prev.map(pair => 
+      pair.answer.id === messageId
+        ? {
+            ...pair,
+            answer: {
+              ...pair.answer,
+              feedback: {
+                ...pair.answer.feedback,
+                liked: pair.answer.feedback?.liked === true ? undefined : true
+              }
+            }
+          }
+        : pair
     ));
   };
 
@@ -541,33 +619,68 @@ export default function ChatPage() {
     // Set the feedback state and open the dialog
     setFeedbackDialog({ open: true, messageId });
     
-    // Update the message feedback state
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              liked: msg.feedback?.liked === false ? undefined : false 
-            } 
+    // Update feedback in current conversation
+    if (currentConversation.answer?.id === messageId) {
+      setCurrentConversation(prev => ({
+        question: prev.question,
+        answer: prev.answer ? {
+          ...prev.answer,
+          feedback: {
+            ...prev.answer.feedback,
+            liked: prev.answer.feedback?.liked === false ? undefined : false
           }
-        : msg
+        } : null
+      }));
+    }
+    
+    // Update feedback in conversation history
+    setConversationHistory(prev => prev.map(pair => 
+      pair.answer.id === messageId
+        ? {
+            ...pair,
+            answer: {
+              ...pair.answer,
+              feedback: {
+                ...pair.answer.feedback,
+                liked: pair.answer.feedback?.liked === false ? undefined : false
+              }
+            }
+          }
+        : pair
     ));
   };
 
   const handleFeedbackSubmit = () => {
     if (!feedbackDialog.messageId) return;
     
-    setMessages(prev => prev.map(msg => 
-      msg.id === feedbackDialog.messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              feedbackText: feedbackText 
-            } 
+    // Update feedback in current conversation
+    if (currentConversation.answer?.id === feedbackDialog.messageId) {
+      setCurrentConversation(prev => ({
+        question: prev.question,
+        answer: prev.answer ? {
+          ...prev.answer,
+          feedback: {
+            ...prev.answer.feedback,
+            feedbackText: feedbackText
           }
-        : msg
+        } : null
+      }));
+    }
+    
+    // Update feedback in conversation history
+    setConversationHistory(prev => prev.map(pair => 
+      pair.answer.id === feedbackDialog.messageId
+        ? {
+            ...pair,
+            answer: {
+              ...pair.answer,
+              feedback: {
+                ...pair.answer.feedback,
+                feedbackText: feedbackText
+              }
+            }
+          }
+        : pair
     ));
     
     toast({
@@ -633,13 +746,13 @@ export default function ChatPage() {
                 </div>
               )}
               
-              {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+              {savedConversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">No conversation history yet</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                </div> : savedConversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
@@ -665,6 +778,10 @@ export default function ChatPage() {
         </Sheet>
         
         <Button size="sm" onClick={() => {
+          // Save current conversation to history before starting new
+          if (currentConversation.question && currentConversation.answer) {
+            saveCurrentConversationToHistory();
+          }
           // Generate new conversation ID and reset chat
           setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
           // Start typing animation
