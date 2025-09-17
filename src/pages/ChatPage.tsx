@@ -708,7 +708,7 @@ export default function ChatPage() {
                   </div>
                 )}
               </div> : <div className="flex flex-col max-w-2xl">
-                <Card className="p-3 bg-muted">
+                <div className="p-3 bg-muted rounded-lg">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                     {message.isStreaming ? <div className="flex items-start gap-2">
                         <div className="flex-1 min-h-[20px]">
@@ -853,9 +853,9 @@ export default function ChatPage() {
                           </h3>
               }}>
                         {message.content}
-                      </ReactMarkdown>}
+                       </ReactMarkdown>}
                   </div>
-                </Card>
+                </div>
                 
                 {/* Sources - collapsible compact display */}
                 {message.sources && message.sources.length > 0 && (
