@@ -6,7 +6,10 @@ import type {
   SystemAgent,
   SystemAgentsResponse,
   CommentaryAgent,
-  CommentaryAgentsResponse
+  CommentaryAgentsResponse,
+  PromptTemplate,
+  PromptTemplatesResponse,
+  CreatePromptTemplateRequest
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
@@ -569,6 +572,129 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error fetching conversation:', error);
+      throw error;
+    }
+  },
+
+  // Prompt Templates API
+  async getPromptTemplates(page: number = 1, pageSize: number = 20): Promise<PromptTemplatesResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates?page=${page}&page_size=${pageSize}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching prompt templates:', error);
+      throw error;
+    }
+  },
+
+  async getPromptTemplate(templateId: string): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching prompt template:', error);
+      throw error;
+    }
+  },
+
+  async createPromptTemplate(templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(templateData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error creating prompt template:', error);
+      throw error;
+    }
+  },
+
+  async updatePromptTemplate(templateId: string, templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
+        method: 'PUT',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(templateData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error updating prompt template:', error);
+      throw error;
+    }
+  },
+
+  async deletePromptTemplate(templateId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
+        method: 'DELETE',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('Error deleting prompt template:', error);
+      throw error;
+    }
+  },
+
+  async activatePromptTemplate(templateId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}/activate`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error activating prompt template:', error);
       throw error;
     }
   },

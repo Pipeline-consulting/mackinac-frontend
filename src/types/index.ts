@@ -194,3 +194,27 @@ export interface QATest {
   systemPromptVersion?: string;
 }
 
+// Prompt Template types
+export interface PromptTemplate {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  is_active: boolean;
+  date_created: string;
+  date_updated: string;
+  created_by: string;
+}
+
+export interface PromptTemplatesResponse {
+  templates: PromptTemplate[];
+  total_count: number;
+}
+
+export interface CreatePromptTemplateRequest {
+  name: string;
+  description: string;
+  instructions: string;
+  created_by: string;
+}
+
