@@ -170,6 +170,11 @@ export default function HomePage() {
     fetchRegulations();
   }, [selectedSource, currentPage, sources, searchQuery, isSearching]);
 
+  // Filter sources for display (hide "Combined MCL and MAC")
+  const displaySources = sources.filter(source => 
+    !source.name.toLowerCase().includes("combined mcl and mac")
+  );
+
   // Filter regulations based on active tab only (search is handled server-side)
   const filteredRegulations = regulations.filter(reg => {
     if (activeTab === "all") {
@@ -210,7 +215,7 @@ export default function HomePage() {
               <SelectValue placeholder="Select a source" />
             </SelectTrigger>
             <SelectContent>
-              {sources.map((source) => (
+              {displaySources.map((source) => (
                 <SelectItem key={source.id} value={source.id}>
                   {source.name}
                 </SelectItem>

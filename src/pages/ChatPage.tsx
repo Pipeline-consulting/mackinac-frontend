@@ -88,120 +88,20 @@ export default function ChatPage() {
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
 
-  // Utility function to parse references from response
-  const parseReferences = useCallback((response: string) => {
-    const referenceMatch = response.match(/\n\nReferences: (.+)$/);
-    if (referenceMatch) {
-      const mainContent = response.replace(/\n\nReferences: .+$/, '');
-      const references = referenceMatch[1];
-      return { content: mainContent, references };
-    }
-    return { content: response, references: null };
-  }, []);
-
-  // Enhanced content parser for legal responses
-  const parseLegalContent = useCallback((content: string) => {
-    // Split content into sections based on legal patterns
-    const sections = [];
-    const lines = content.split('\n');
-    let currentSection = { type: 'text', content: '', title: '' };
-    
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      
-      // Check if line starts with a legal section (e.g., "Section 500.8184 -")
-      const sectionMatch = line.match(/^(Section \d+\.\d+)\s*-\s*(.+):?/);
-      if (sectionMatch) {
-        // Save previous section if it has content
-        if (currentSection.content.trim()) {
-          sections.push(currentSection);
-        }
-        
-        // Start new section
-        currentSection = {
-          type: 'legal-section',
-          title: `${sectionMatch[1]} - ${sectionMatch[2]}`,
-          content: ''
-        };
-        continue;
-      }
-      
-      // Check for Citation lines
-      const citationMatch = line.match(/^Citation:\s*(.+)/);
-      if (citationMatch) {
-        if (currentSection.content.trim()) {
-          sections.push(currentSection);
-        }
-        sections.push({
-          type: 'citation',
-          content: citationMatch[1],
-          title: 'Citation'
-        });
-        currentSection = { type: 'text', content: '', title: '' };
-        continue;
-      }
-      
-      // Check for Summary lines
-      const summaryMatch = line.match(/^Summary:\s*(.+)/);
-      if (summaryMatch) {
-        if (currentSection.content.trim()) {
-          sections.push(currentSection);
-        }
-        sections.push({
-          type: 'summary',
-          content: summaryMatch[1],
-          title: 'Summary'
-        });
-        currentSection = { type: 'text', content: '', title: '' };
-        continue;
-      }
-      
-      // Add line to current section
-      if (line) {
-        currentSection.content += (currentSection.content ? '\n' : '') + line;
-      }
-    }
-    
-    // Add final section
-    if (currentSection.content.trim()) {
-      sections.push(currentSection);
-    }
-    
-    return sections;
-  }, []);
-
-  // Function to start typing animation for greeting message
-  const startTypingGreeting = () => {
+  // Function to set greeting message (no animation)
+  const startTypingGreeting = (customMessage?: string) => {
     const messageId = "ai-greeting";
-    const fullMessage = "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
+    const fullMessage = customMessage || "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
 
-    // Start with empty message
+    // Set the message directly without typing animation
     setMessages([{
       id: messageId,
-      content: "",
+      content: fullMessage,
       sender: "ai",
       timestamp: new Date()
     }]);
-    setIsTyping(true);
-    setTypingMessageId(messageId);
-
-    // Type out the message character by character
-    let currentIndex = 0;
-    const typeInterval = setInterval(() => {
-      if (currentIndex < fullMessage.length) {
-        setMessages([{
-          id: messageId,
-          content: fullMessage.slice(0, currentIndex + 1),
-          sender: "ai",
-          timestamp: new Date()
-        }]);
-        currentIndex++;
-      } else {
-        clearInterval(typeInterval);
-        setIsTyping(false);
-        setTypingMessageId(null);
-      }
-    }, 30); // 30ms between each character
+    setIsTyping(false);
+    setTypingMessageId(null);
   };
 
   // Load conversation history from API
@@ -242,12 +142,25 @@ export default function ChatPage() {
     const loadSources = async () => {
       try {
         const sourcesData = await api.getSources();
-        setSources(sourcesData);
-        // Set first source as default and start typing animation
-        if (sourcesData.length > 0) {
-          setSelectedSourceId(sourcesData[0].id);
-          // Start typing animation only on initial load
-          startTypingGreeting();
+        
+        // Sort sources to put "Combined MCL And MAC" at the top
+        const sortedSources = sourcesData.sort((a, b) => {
+          if (a.name === "Combined MCL And MAC") return -1;
+          if (b.name === "Combined MCL And MAC") return 1;
+          return 0;
+        });
+        
+        setSources(sortedSources);
+        // Set "Combined MCL And MAC" as default source if available, otherwise use first source
+        if (sortedSources.length > 0) {
+          const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
+          setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
+          
+          // Only start default greeting if there's no message parameter in URL
+          const messageParam = searchParams.get('message');
+          if (!messageParam) {
+            startTypingGreeting();
+          }
         }
       } catch (error) {
         console.error('Failed to load sources:', error);
@@ -256,7 +169,7 @@ export default function ChatPage() {
       }
     };
     loadSources();
-  }, []);
+  }, [searchParams]);
 
   // Generate new conversation ID when source changes (but not on initial load)
   useEffect(() => {
@@ -272,13 +185,21 @@ export default function ChatPage() {
     }
   }, [selectedSourceId]);
 
-  // Load conversation from URL parameter
+  // Load conversation from URL parameter and handle pre-filled message
   useEffect(() => {
     const conversationParam = searchParams.get('conversation');
+    const messageParam = searchParams.get('message');
+    
     if (conversationParam && user?.id && !isLoadingConversation) {
       loadConversationFromAPI(conversationParam);
     }
-  }, [searchParams, user?.id]);
+    
+    // Handle pre-filled message parameter - use it as AI greeting instead of user input
+    if (messageParam && sources.length > 0 && !conversationParam) {
+      const decodedMessage = decodeURIComponent(messageParam);
+      startTypingGreeting(decodedMessage);
+    }
+  }, [searchParams, user?.id, sources]);
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
@@ -804,7 +725,7 @@ export default function ChatPage() {
                   </div>
                 )}
               </div> : <div className="flex flex-col max-w-2xl">
-                <Card className="p-3 bg-muted">
+                <div className="p-3 bg-muted rounded-lg">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                     {message.isStreaming ? <div className="flex items-start gap-2">
                         <div className="flex-1 min-h-[20px]">
@@ -882,63 +803,76 @@ export default function ChatPage() {
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                         </div>
-                      </div> : (
-                        // Enhanced legal response display
-                        message.parsedSections ? (
-                          <div className="space-y-4">
-                            {message.parsedSections.map((section, index) => {
-                              if (section.type === 'legal-section') {
-                                return (
-                                  <div key={index} className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 bg-slate-50 dark:bg-slate-800/50">
-                                    <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-3 flex items-center gap-2">
-                                      <div className="w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
-                                        <span className="text-xs font-bold text-blue-700 dark:text-blue-300">§</span>
-                                      </div>
-                                      {section.title}
-                                    </h3>
-                                    <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed pl-8">
-                                      <ReactMarkdown>{section.content}</ReactMarkdown>
-                                    </div>
-                                  </div>
-                                );
-                              } else if (section.type === 'citation') {
-                                return (
-                                  <div key={index} className="border-l-4 border-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 p-3 rounded-r-lg">
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wide">Citation</span>
-                                    </div>
-                                    <div className="text-sm font-mono text-emerald-800 dark:text-emerald-200">
-                                      {section.content}
-                                    </div>
-                                  </div>
-                                );
-                              } else if (section.type === 'summary') {
-                                return (
-                                  <div key={index} className="border-l-4 border-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-r-lg">
-                                    <div className="flex items-center gap-2 mb-2">
-                                      <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide">Summary</span>
-                                    </div>
-                                    <div className="text-sm text-indigo-800 dark:text-indigo-200 italic leading-relaxed">
-                                      "{section.content}"
-                                    </div>
-                                  </div>
-                                );
-                              } else {
-                                return (
-                                  <div key={index} className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{section.content}</ReactMarkdown>
-                                  </div>
-                                );
-                              }
-                            })}
-                          </div>
-                        ) : (
-                          // Fallback to regular markdown if no sections parsed
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
-                        )
-                      )}
+                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                // Customize code blocks
+                code: ({
+                  node,
+                  className,
+                  children,
+                  ...props
+                }: any) => {
+                  const match = /language-(\w+)/.exec(className || '');
+                  const isInline = !match;
+                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                              <code className={className} {...props}>
+                                {children}
+                              </code>
+                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                              {children}
+                            </code>;
+                },
+                // Customize links
+                a: ({
+                  children,
+                  href,
+                  ...props
+                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                            {children}
+                          </a>,
+                // Customize blockquotes
+                blockquote: ({
+                  children,
+                  ...props
+                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                            {children}
+                          </blockquote>,
+                // Customize lists
+                ul: ({
+                  children,
+                  ...props
+                }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                            {children}
+                          </ul>,
+                ol: ({
+                  children,
+                  ...props
+                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                            {children}
+                          </ol>,
+                // Customize headings
+                h1: ({
+                  children,
+                  ...props
+                }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                            {children}
+                          </h1>,
+                h2: ({
+                  children,
+                  ...props
+                }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                            {children}
+                          </h2>,
+                h3: ({
+                  children,
+                  ...props
+                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                            {children}
+                          </h3>
+              }}>
+                        {message.content}
+                       </ReactMarkdown>}
                   </div>
-                </Card>
+                </div>
                 
                 {/* Legal References - highlighted display */}
                 {message.references && (

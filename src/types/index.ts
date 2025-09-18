@@ -181,3 +181,16 @@ export interface AgentSettings {
   updated_at: string;
 }
 
+// Enhanced QATest interface for version control
+export interface QATest {
+  id: string;
+  question: string;
+  actualAnswer: string;
+  expectedAnswer: string;
+  feedbackResponse?: string;
+  lastUpdated?: Date;
+  status?: 'matching' | 'different' | 'pending';
+  versionUsed?: number;
+  systemPromptVersion?: string;
+}
+

@@ -1,8 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Search, BarChart2, MessageSquare, Database, Bot, User, LogOut, History } from "lucide-react";
-import { CommandBar } from "./CommandBar";
+import { BarChart2, MessageSquare, Bot, User, LogOut } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -23,21 +22,14 @@ export function Sidebar() {
         <img src="/lovable-uploads/966fde04-772c-41e2-b419-dfdaa54503c3.png" alt="Mackinac Center Logo" className="h-11 w-full object-contain" />
       </div>
       
-      <div className="p-3">
-        <CommandBar />
-      </div>
 
       <nav className="p-2 flex-1 overflow-y-auto">
-        <NavItem to="/" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/")} />
+        <NavItem to="/" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/") || isActive("/chat")} />
         
-        <NavItem to="/chat" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/chat")} />
+        <NavItem to="/feed" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
           <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
-        )}
-        {/* Only show History to Admin users */}
-        {user?.role === "Admin" && (
-          <NavItem to="/history" icon={<History className="h-5 w-5" />} label="History" isActive={isActive("/history")} />
         )}
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
       </nav>

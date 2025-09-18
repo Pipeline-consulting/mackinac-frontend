@@ -1,4 +1,4 @@
-import { useParams, Link, useSearchParams } from "react-router-dom";
+import { useParams, Link, useSearchParams, useNavigate } from "react-router-dom";
 import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -38,6 +38,7 @@ export default function RegulationDetailsPage() {
   const {
     user
   } = useAuth();
+  const navigate = useNavigate();
 
   // State for real regulation data
   const [currentRegulation, setCurrentRegulation] = useState<any>(null);
@@ -406,7 +407,15 @@ export default function RegulationDetailsPage() {
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
-            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button 
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={() => {
+                if (currentRegulation) {
+                  const message = `Ask me questions about "${currentRegulation.title}" (Section ${currentRegulation.regulationId}).`;
+                  navigate(`/chat?message=${encodeURIComponent(message)}`);
+                }
+              }}
+            >
               Chat
             </Button>
           </div>
