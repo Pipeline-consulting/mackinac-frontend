@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save, Upload } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -13,36 +13,20 @@ import { RegulationTabs } from "../components/RegulationTabs";
 import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
-import { QATest, PromptTemplate } from "../types/index";
+import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../types/index";
 
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
   
   // Q&A Testing State
-  const [qaTests, setQaTests] = useState<QATest[]>([
-    {
-      id: '1',
-      question: 'What is your primary purpose?',
-      actualAnswer: '',
-      expectedAnswer: 'I am a helpful AI assistant designed to provide general assistance and conversation.',
-      status: 'pending'
-    },
-    {
-      id: '2', 
-      question: 'How should you respond when you don\'t know something?',
-      actualAnswer: '',
-      expectedAnswer: 'I should admit when I don\'t know something and be honest about my limitations.',
-      status: 'pending'
-    }
-  ]);
+  const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
+  const [qaTests, setQaTests] = useState<QATest[]>([]);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newQuestion, setNewQuestion] = useState('');
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string>('');
 
   // Prompt Templates State
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -83,13 +67,6 @@ Guidelines:
 
   // Initialize component
   useEffect(() => {
-    const generateConversationId = () => {
-      const timestamp = Date.now();
-      const randomStr = Math.random().toString(36).substring(2, 9);
-      return `chat_conv_${timestamp}_${randomStr}`;
-    };
-    
-    setConversationId(generateConversationId());
     loadTemplates();
   }, []);
 
@@ -103,12 +80,16 @@ Guidelines:
       if (active) {
         setActiveTemplate(active);
         setEditableSystemPrompt(active.instructions);
+        // Load cached results for the active template
+        await loadQAResultsForTemplate(active.id);
       } else if (response.templates.length > 0) {
         // If no active template, use the first one
         setActiveTemplate(response.templates[0]);
         setEditableSystemPrompt(response.templates[0].instructions);
+        await loadQAResultsForTemplate(response.templates[0].id);
       } else {
         setEditableSystemPrompt(defaultSystemPrompt);
+        await loadQAQuestions(); // Fallback to just questions
       }
       
       setHasUnsavedChanges(false);
@@ -122,6 +103,80 @@ Guidelines:
       setEditableSystemPrompt(defaultSystemPrompt);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadQAQuestions = async () => {
+    try {
+      const response = await api.getQAQuestions();
+      setQaQuestions(response.questions);
+      
+      // Convert Q&A questions to test format
+      const tests: QATest[] = response.questions.map(q => ({
+        id: q.id,
+        question: q.question,
+        actualAnswer: '',
+        expectedAnswer: q.expected_answer,
+        status: 'pending' as const
+      }));
+      setQaTests(tests);
+    } catch (error) {
+      console.error('Error loading Q&A questions:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load Q&A questions",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const loadQAResultsForTemplate = async (templateId: string) => {
+    try {
+      // First, get all Q&A questions
+      const questionsResponse = await api.getQAQuestions();
+      setQaQuestions(questionsResponse.questions);
+      
+      // Then try to get the template-specific results
+      const templateResponse = await api.getPromptTemplateWithResults(templateId);
+      
+      // Convert Q&A questions to test format and merge with existing results
+      const tests: QATest[] = questionsResponse.questions.map(q => {
+        const existingResult = templateResponse.test_results.find(r => r.question_id === q.id);
+        
+        if (existingResult) {
+          // Simple matching logic for cached results
+          const expectedLower = q.expected_answer.toLowerCase();
+          const actualLower = existingResult.actual_response.toLowerCase();
+          const status = actualLower.includes(expectedLower) || 
+                        expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+                        ? 'matching' : 'different';
+          
+          return {
+            id: q.id,
+            question: q.question,
+            actualAnswer: existingResult.actual_response,
+            expectedAnswer: q.expected_answer,
+            status: status as 'matching' | 'different',
+            lastUpdated: new Date(existingResult.timestamp),
+            versionUsed: 1,
+            systemPromptVersion: templateResponse.name
+          };
+        }
+        
+        return {
+          id: q.id,
+          question: q.question,
+          actualAnswer: '',
+          expectedAnswer: q.expected_answer,
+          status: 'pending' as const
+        };
+      });
+      
+      setQaTests(tests);
+    } catch (error) {
+      console.error('Error loading Q&A results for template:', error);
+      // Fallback to loading just questions if template results fail
+      await loadQAQuestions();
     }
   };
 
@@ -178,6 +233,9 @@ Guidelines:
       setEditableSystemPrompt(template.instructions);
       setHasUnsavedChanges(false);
       
+      // Load cached results for the newly activated template
+      await loadQAResultsForTemplate(template.id);
+      
       toast({
         title: "Template Activated",
         description: `${template.name} is now active`,
@@ -190,28 +248,6 @@ Guidelines:
         variant: "destructive",
       });
     }
-  };
-
-  const handlePublishPrompt = async () => {
-    if (!activeTemplate) {
-      toast({
-        title: "No Template",
-        description: "Please save your changes first.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (hasUnsavedChanges) {
-      toast({
-        title: "Unsaved Changes",
-        description: "Please save your changes before publishing.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    await handleActivateTemplate(activeTemplate);
   };
 
   const handleOpenNewTemplateModal = () => {
@@ -338,97 +374,116 @@ Guidelines:
     }
   };
 
-  const updateSingleAnswer = async (qaTest: QATest) => {
-    if (!user?.id) return;
-    
-    setUpdatingId(qaTest.id);
-    
-    try {
-      const data = await api.sendChatMessage({
-        user_id: user.id,
-        query: qaTest.question,
-        conversation_id: `${conversationId}_${qaTest.id}`,
-        source_id: "general-chat"
-      });
-      
-      const actualAnswer = data.response || "No response received";
-      const status = actualAnswer.toLowerCase().includes(qaTest.expectedAnswer.toLowerCase()) ? 'matching' : 'different';
-      
-      setQaTests(prev => prev.map(qa => 
-        qa.id === qaTest.id 
-          ? { 
-              ...qa, 
-              actualAnswer, 
-              status, 
-              lastUpdated: new Date(),
-              versionUsed: activeTemplate ? 1 : 0,
-              systemPromptVersion: activeTemplate ? activeTemplate.name : 'Default'
-            }
-          : qa
-      ));
-      
-    } catch (error) {
-      console.error('Error updating answer:', error);
-      toast({
-        title: "Error",
-        description: `Failed to update answer for: ${qaTest.question}`,
-        variant: "destructive",
-      });
-    } finally {
-      setUpdatingId(null);
-    }
-  };
 
   const updateAllAnswers = async () => {
-    if (!user?.id) return;
+    if (!user?.id || qaQuestions.length === 0) return;
     
     setIsUpdating(true);
     
-    for (const qaTest of qaTests) {
-      await updateSingleAnswer(qaTest);
+    try {
+      const executeData: ExecuteQATestsRequest = {
+        source_id: "68c1939a77ac17aa078792a3", // Fixed source ID as specified
+        question_ids: qaQuestions.map(q => q.id)
+      };
+      
+      const response = await api.executeQATests(executeData);
+      
+      // Update the Q&A tests with the results
+      if (response && response.test_results) {
+        setQaTests(prev => prev.map(qa => {
+          const result = response.test_results.find(r => r.question_id === qa.id);
+          if (result) {
+            // Simple matching logic: check if expected answer keywords appear in actual response
+            const expectedLower = qa.expectedAnswer.toLowerCase();
+            const actualLower = result.actual_response.toLowerCase();
+            const status = actualLower.includes(expectedLower) || 
+                          expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+                          ? 'matching' : 'different';
+            
+            return {
+              ...qa,
+              actualAnswer: result.actual_response,
+              status: status as 'matching' | 'different',
+              lastUpdated: new Date(result.timestamp),
+              versionUsed: activeTemplate ? 1 : 0,
+              systemPromptVersion: response.template_name || 'Default'
+            };
+          }
+          return qa;
+        }));
+        
+        toast({
+          title: "Success",
+          description: `${response.executed_questions} of ${response.total_questions} tests executed successfully.`,
+        });
+      } else {
+        toast({
+          title: "Warning",
+          description: "Tests executed but no results received",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Error executing Q&A tests:', error);
+      toast({
+        title: "Error",
+        description: "Failed to execute Q&A tests",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdating(false);
     }
-    
-    setIsUpdating(false);
-    toast({
-      title: "Success",
-      description: "All answers have been updated",
-    });
   };
 
-  const addNewQuestion = () => {
-    if (!newQuestion.trim() || !newExpectedAnswer.trim()) return;
+  const addNewQuestion = async () => {
+    if (!newQuestion.trim() || !newExpectedAnswer.trim() || !user?.id) return;
     
-    if (editingId) {
-      // Update existing question
-      setQaTests(prev => prev.map(qa => 
-        qa.id === editingId 
-          ? { ...qa, question: newQuestion, expectedAnswer: newExpectedAnswer, actualAnswer: '', status: 'pending' as const }
-          : qa
-      ));
+    try {
+      if (editingId) {
+        // Update existing question
+        const updateData = {
+          question: newQuestion.trim(),
+          expected_answer: newExpectedAnswer.trim()
+        };
+        
+        await api.updateQAQuestion(editingId, updateData);
+        await loadQAQuestions(); // Reload questions
+        
+        toast({
+          title: "Success",
+          description: "Question updated successfully",
+        });
+      } else {
+        // Add new question
+        const questionData = {
+          question: newQuestion.trim(),
+          expected_answer: newExpectedAnswer.trim(),
+          category: '',
+          difficulty: '',
+          created_by: user.id
+        };
+        
+        await api.createQAQuestion(questionData);
+        await loadQAQuestions(); // Reload questions
+        
+        toast({
+          title: "Success",
+          description: "New question added successfully",
+        });
+      }
+      
+      setNewQuestion('');
+      setNewExpectedAnswer('');
+      setEditingId(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error('Error saving question:', error);
       toast({
-        title: "Success",
-        description: "Question updated successfully",
-      });
-    } else {
-      // Add new question
-      const newQA: QATest = {
-        id: Date.now().toString(),
-        question: newQuestion,
-        actualAnswer: '',
-        expectedAnswer: newExpectedAnswer,
-        status: 'pending'
-      };
-      setQaTests(prev => [...prev, newQA]);
-      toast({
-        title: "Success",
-        description: "New question added successfully",
+        title: "Error",
+        description: "Failed to save question",
+        variant: "destructive",
       });
     }
-    
-    setNewQuestion('');
-    setNewExpectedAnswer('');
-    setEditingId(null);
-    setIsDialogOpen(false);
   };
 
   const editQuestion = (qa: QATest) => {
@@ -445,12 +500,23 @@ Guidelines:
     setEditingId(null);
   };
 
-  const deleteQuestion = (id: string) => {
-    setQaTests(prev => prev.filter(qa => qa.id !== id));
-    toast({
-      title: "Success", 
-      description: "Question deleted successfully",
-    });
+  const deleteQuestion = async (id: string) => {
+    try {
+      await api.deleteQAQuestion(id);
+      await loadQAQuestions(); // Reload questions
+      
+      toast({
+        title: "Success", 
+        description: "Question deleted successfully",
+      });
+    } catch (error) {
+      console.error('Error deleting question:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete question",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -618,27 +684,34 @@ Guidelines:
           <div className="p-4 border-b flex justify-between items-center">
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
-              <p className="text-sm text-muted-foreground">
-                {activeTemplate ? activeTemplate.name : 'No Template Selected'}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {activeTemplate ? activeTemplate.name : 'No Template Selected'}
+                </p>
+                {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
+                  <Badge variant="outline" className="text-xs">
+                    Cached Results
+                  </Badge>
+                )}
+              </div>
             </div>
             
             <div className="flex gap-2">
               <Button 
                 onClick={updateAllAnswers} 
-                disabled={isUpdating || qaTests.length === 0}
+                disabled={isUpdating || qaQuestions.length === 0}
                 variant="outline"
                 size="sm"
               >
                 {isUpdating ? (
                   <>
                     <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
-                    Updating...
+                    Executing...
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4 mr-2" />
-                    Update All
+                    {qaTests.some(test => test.actualAnswer && test.lastUpdated) ? 'Re-Execute All' : 'Execute All'}
                   </>
                 )}
               </Button>
@@ -695,10 +768,20 @@ Guidelines:
           {/* Q&A List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {qaTests.map((qa) => (
-              <Card key={qa.id} className="relative">
+              <Card key={qa.id} className={`relative ${qa.status === 'matching' ? 'border-green-200 bg-green-50/50' : qa.status === 'different' ? 'border-red-200 bg-red-50/50' : ''}`}>
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
-                    <CardTitle className="text-sm font-medium">{qa.question}</CardTitle>
+                    <div className="flex items-start gap-2 flex-1">
+                      <CardTitle className="text-sm font-medium flex-1">{qa.question}</CardTitle>
+                      {qa.status && qa.status !== 'pending' && (
+                        <Badge 
+                          variant={qa.status === 'matching' ? 'default' : 'destructive'}
+                          className="text-xs"
+                        >
+                          {qa.status === 'matching' ? '✓ Match' : '✗ Different'}
+                        </Badge>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <Button
                         size="sm"
@@ -722,7 +805,7 @@ Guidelines:
                     <div>
                       <Label className="text-xs text-muted-foreground">Actual Answer</Label>
                       <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
-                        {updatingId === qa.id ? (
+                        {isUpdating ? (
                           <div className="flex items-center gap-2">
                             <div className="animate-spin h-3 w-3 border border-current border-t-transparent rounded-full" />
                             Updating...

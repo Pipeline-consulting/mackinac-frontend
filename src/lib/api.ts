@@ -9,7 +9,14 @@ import type {
   CommentaryAgentsResponse,
   PromptTemplate,
   PromptTemplatesResponse,
-  CreatePromptTemplateRequest
+  CreatePromptTemplateRequest,
+  UpdatePromptTemplateRequest,
+  QAQuestion,
+  QAQuestionsResponse,
+  CreateQAQuestionRequest,
+  ExecuteQATestsRequest,
+  ExecuteQATestsResponse,
+  TemplateWithResultsResponse
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
@@ -639,7 +646,7 @@ export const api = {
     }
   },
 
-  async updatePromptTemplate(templateId: string, templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
+  async updatePromptTemplate(templateId: string, templateData: UpdatePromptTemplateRequest): Promise<PromptTemplate> {
     try {
       const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
         method: 'PUT',
@@ -695,6 +702,136 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error activating prompt template:', error);
+      throw error;
+    }
+  },
+
+  // Q&A Questions API
+  async getQAQuestions(page: number = 1, pageSize: number = 20): Promise<QAQuestionsResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/qa-questions?page=${page}&page_size=${pageSize}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching Q&A questions:', error);
+      throw error;
+    }
+  },
+
+  async createQAQuestion(questionData: CreateQAQuestionRequest): Promise<QAQuestion> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/qa-questions`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(questionData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error creating Q&A question:', error);
+      throw error;
+    }
+  },
+
+  async updateQAQuestion(questionId: string, questionData: Partial<CreateQAQuestionRequest>): Promise<QAQuestion> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
+        method: 'PUT',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(questionData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error updating Q&A question:', error);
+      throw error;
+    }
+  },
+
+  async deleteQAQuestion(questionId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
+        method: 'DELETE',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('Error deleting Q&A question:', error);
+      throw error;
+    }
+  },
+
+  async getPromptTemplateWithResults(templateId: string): Promise<TemplateWithResultsResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}/with-results`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching prompt template with results:', error);
+      throw error;
+    }
+  },
+
+  async executeQATests(executeData: ExecuteQATestsRequest): Promise<ExecuteQATestsResponse> {
+    try {
+      console.log('Executing Q&A tests with data:', executeData);
+      const response = await fetch(`${API_BASE_URL}/qa-tests/execute`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(executeData),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('API Error Response:', errorText);
+        throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
+      }
+
+      const result = await response.json();
+      console.log('Q&A tests execution result:', result);
+      return result;
+    } catch (error) {
+      console.error('Error executing Q&A tests:', error);
       throw error;
     }
   },

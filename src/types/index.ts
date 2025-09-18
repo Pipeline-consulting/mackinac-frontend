@@ -189,7 +189,7 @@ export interface QATest {
   expectedAnswer: string;
   feedbackResponse?: string;
   lastUpdated?: Date;
-  status?: 'matching' | 'different' | 'pending';
+  status?: 'matching' | 'different' | 'pending' | 'error';
   versionUsed?: number;
   systemPromptVersion?: string;
 }
@@ -216,5 +216,71 @@ export interface CreatePromptTemplateRequest {
   description: string;
   instructions: string;
   created_by: string;
+}
+
+export interface UpdatePromptTemplateRequest {
+  name: string;
+  description: string;
+  instructions: string;
+}
+
+// Q&A Questions types
+export interface QAQuestion {
+  id: string;
+  question: string;
+  expected_answer: string;
+  category: string;
+  difficulty: string;
+  date_created: string;
+  date_updated: string;
+  created_by: string;
+}
+
+export interface QAQuestionsResponse {
+  questions: QAQuestion[];
+  total_count: number;
+}
+
+export interface CreateQAQuestionRequest {
+  question: string;
+  expected_answer: string;
+  category?: string;
+  difficulty?: string;
+  created_by: string;
+}
+
+export interface ExecuteQATestsRequest {
+  source_id: string;
+  question_ids: string[];
+}
+
+export interface QATestResult {
+  question_id: string;
+  actual_response: string;
+  timestamp: string;
+  source_id: string;
+}
+
+export interface ExecuteQATestsResponse {
+  template_id: string;
+  template_name: string;
+  source_id: string;
+  total_questions: number;
+  executed_questions: number;
+  test_results: QATestResult[];
+  execution_timestamp: string;
+}
+
+export interface TemplateWithResultsResponse {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  is_active: boolean;
+  date_created: string;
+  date_updated: string;
+  created_by: string;
+  test_results: QATestResult[];
+  questions: QAQuestion[];
 }
 
