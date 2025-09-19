@@ -94,21 +94,39 @@ Guidelines:
   const loadTemplates = async () => {
     try {
       setIsLoading(true);
+      console.log('🔄 Loading templates from API...');
       const response = await api.getPromptTemplates();
+      
+      console.log('📋 Templates loaded:', {
+        totalCount: response.templates.length,
+        templates: response.templates.map(t => ({
+          id: t.id,
+          name: t.name,
+          isActive: t.is_active,
+          instructionsPreview: t.instructions.substring(0, 50) + '...'
+        }))
+      });
+      
       setTemplates(response.templates);
       
       const active = response.templates.find(t => t.is_active);
       if (active) {
+        console.log('✅ Setting active template:', { id: active.id, name: active.name });
         setActiveTemplate(active);
         setEditableSystemPrompt(active.instructions);
         // Load cached results for the active template
         await loadQAResultsForTemplate(active.id);
       } else if (response.templates.length > 0) {
         // If no active template, use the first one
+        console.log('📌 No active template found, using first template:', { 
+          id: response.templates[0].id, 
+          name: response.templates[0].name 
+        });
         setActiveTemplate(response.templates[0]);
         setEditableSystemPrompt(response.templates[0].instructions);
         await loadQAResultsForTemplate(response.templates[0].id);
       } else {
+        console.log('⚠️ No templates found, using default system prompt');
         setEditableSystemPrompt(defaultSystemPrompt);
         await loadQAQuestions(); // Fallback to just questions
       }
@@ -211,7 +229,18 @@ Guidelines:
   };
 
   const handleSaveSystemPrompt = async () => {
-    if (!hasUnsavedChanges || !activeTemplate) return;
+    if (!hasUnsavedChanges || !activeTemplate) {
+      console.log('🚫 Save aborted:', { hasUnsavedChanges, activeTemplate: !!activeTemplate });
+      return;
+    }
+
+    console.log('💾 Starting save process for template:', {
+      templateId: activeTemplate.id,
+      templateName: activeTemplate.name,
+      oldInstructions: activeTemplate.instructions.substring(0, 100) + '...',
+      newInstructions: editableSystemPrompt.substring(0, 100) + '...',
+      instructionsChanged: activeTemplate.instructions !== editableSystemPrompt
+    });
 
     try {
       const templateData = {
@@ -220,8 +249,28 @@ Guidelines:
         instructions: editableSystemPrompt
       };
 
+      console.log('📤 Calling updatePromptTemplate API with:', {
+        templateId: activeTemplate.id,
+        templateData: { ...templateData, instructions: templateData.instructions.substring(0, 100) + '...' }
+      });
+
       const updatedTemplate = await api.updatePromptTemplate(activeTemplate.id, templateData);
+      
+      console.log('📥 API response received:', {
+        updatedTemplateId: updatedTemplate.id,
+        updatedTemplateName: updatedTemplate.name,
+        isNewId: updatedTemplate.id !== activeTemplate.id,
+        responseInstructions: updatedTemplate.instructions.substring(0, 100) + '...'
+      });
+
+      console.log('🔄 Reloading templates...');
       await loadTemplates(); // Reload templates to get latest state
+      
+      console.log('✅ Setting active template to:', {
+        templateId: updatedTemplate.id,
+        templateName: updatedTemplate.name
+      });
+      
       setActiveTemplate(updatedTemplate);
       setHasUnsavedChanges(false);
       
@@ -230,7 +279,7 @@ Guidelines:
         description: `Template "${activeTemplate.name}" updated successfully`,
       });
     } catch (error) {
-      console.error('Error updating template:', error);
+      console.error('❌ Error updating template:', error);
       toast({
         title: "Error",
         description: "Failed to update template",
