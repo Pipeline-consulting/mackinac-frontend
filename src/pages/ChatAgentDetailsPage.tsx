@@ -763,7 +763,7 @@ Guidelines:
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div className="flex items-start gap-2 flex-1">
-                      <CardTitle className="text-sm font-medium flex-1">{qa.question}</CardTitle>
+                      <CardTitle className="text-base font-bold flex-1">Q. {qa.question}</CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
