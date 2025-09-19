@@ -764,14 +764,6 @@ Guidelines:
                   <div className="flex justify-between items-start">
                     <div className="flex items-start gap-2 flex-1">
                       <CardTitle className="text-sm font-medium flex-1">{qa.question}</CardTitle>
-                      {qa.status && qa.status !== 'pending' && (
-                        <Badge 
-                          variant={qa.status === 'matching' ? 'default' : 'destructive'}
-                          className="text-xs"
-                        >
-                          {qa.status === 'matching' ? '✓ Match' : '✗ Different'}
-                        </Badge>
-                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
