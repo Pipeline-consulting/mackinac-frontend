@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { BarChart2, MessageSquare, Bot, User, LogOut } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -26,7 +26,7 @@ export function Sidebar() {
       <nav className="p-2 flex-1 overflow-y-auto">
         <NavItem to="/" icon={<MessageSquare className="h-5 w-5" />} label="Chat" isActive={isActive("/") || isActive("/chat")} />
         
-        <NavItem to="/feed" icon={<BarChart2 className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+        <NavItem to="/feed" icon={<Library className="h-5 w-5" />} label="Library" isActive={isActive("/feed")} />
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
           <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
