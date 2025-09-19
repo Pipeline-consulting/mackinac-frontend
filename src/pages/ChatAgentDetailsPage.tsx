@@ -658,7 +658,7 @@ Guidelines:
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {template.is_active && (
-                                    <Badge variant="secondary" className="text-xs">Active</Badge>
+                                    <Badge variant="secondary" className="text-xs bg-shakespeare-200 text-white border-shakespeare-200">Active</Badge>
                                   )}
                                   <Button
                                     size="sm"
