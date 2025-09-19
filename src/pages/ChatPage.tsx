@@ -823,9 +823,9 @@ export default function ChatPage() {
                           </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                         </div>
                       </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
                 // Customize code blocks
