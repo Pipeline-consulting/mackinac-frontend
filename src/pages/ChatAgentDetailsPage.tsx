@@ -521,11 +521,6 @@ Guidelines:
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <Alert className="mb-6">
-        <AlertDescription>
-          🚧 This feature is still in development and may have limited functionality.
-        </AlertDescription>
-      </Alert>
       
       {/* <div className="mb-6 flex items-start justify-between">
         <div>
