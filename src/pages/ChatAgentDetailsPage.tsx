@@ -660,33 +660,32 @@ Guidelines:
                                   {template.is_active && (
                                     <Badge variant="secondary" className="text-xs">Active</Badge>
                                   )}
-                                  <div className="flex gap-1">
-                                    {!template.is_active && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => handleActivateTemplate(template)}
-                                        className="h-6 px-2 text-xs"
-                                      >
-                                        Activate
-                                      </Button>
-                                    )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() => handleOpenEditTemplateModal(template)}
-                                      className="h-6 w-6 p-0"
-                                      title="Edit this template"
-                                    >
-                                      <Edit className="h-3 w-3" />
-                                    </Button>
-                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleOpenEditTemplateModal(template)}
+                                    className="h-6 w-6 p-0"
+                                    title="Edit this template"
+                                  >
+                                    <Edit className="h-3 w-3" />
+                                  </Button>
                                 </div>
                               </div>
                             </CardHeader>
                             <CardContent className="pt-0">
-                              <div className="text-xs text-muted-foreground">
-                                Created: {new Date(template.date_created).toLocaleDateString()}
+                              <div className="flex justify-between items-end">
+                                <div className="text-xs text-muted-foreground">
+                                  Created: {new Date(template.date_created).toLocaleDateString()}
+                                </div>
+                                {!template.is_active && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleActivateTemplate(template)}
+                                    className="h-7"
+                                  >
+                                    Activate
+                                  </Button>
+                                )}
                               </div>
                             </CardContent>
                           </Card>
