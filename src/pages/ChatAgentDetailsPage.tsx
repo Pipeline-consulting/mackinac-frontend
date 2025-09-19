@@ -652,10 +652,10 @@ Guidelines:
                           <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 shadow-none border-none' : ''}`}>
                             <CardHeader className="pb-2">
                               <div className="flex justify-between items-start">
-                                <div>
-                                  <CardTitle className="text-sm font-medium">{template.name}</CardTitle>
-                                  <p className="text-xs text-muted-foreground mt-1">{template.description}</p>
-                                </div>
+                                 <div>
+                                   <CardTitle className={`text-sm font-medium ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : ''}`}>{template.name}</CardTitle>
+                                   <p className={`text-xs mt-1 ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>{template.description}</p>
+                                 </div>
                                 <div className="flex items-center gap-2">
                                   {template.is_active && (
                                     <Badge variant="secondary" className="text-xs bg-shakespeare-200 text-white border-shakespeare-200">Active</Badge>
@@ -674,9 +674,9 @@ Guidelines:
                             </CardHeader>
                             <CardContent className="pt-0">
                               <div className="flex justify-between items-end">
-                                <div className="text-xs text-muted-foreground">
-                                  Created: {new Date(template.date_created).toLocaleDateString()}
-                                </div>
+                                 <div className={`text-xs ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>
+                                   Created: {new Date(template.date_created).toLocaleDateString()}
+                                 </div>
                                 {!template.is_active && (
                                   <Button
                                     size="sm"
