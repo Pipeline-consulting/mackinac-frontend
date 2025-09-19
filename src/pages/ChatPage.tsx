@@ -16,6 +16,39 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
 
+// Utility functions for parsing content
+const parseReferences = (content: string) => {
+  // Simple reference parser - extracts references/citations from content
+  const referencePattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+  const foundReferences: Array<{title: string, url: string}> = [];
+  let match: RegExpExecArray | null;
+  
+  while ((match = referencePattern.exec(content)) !== null) {
+    foundReferences.push({
+      title: match[1],
+      url: match[2]
+    });
+  }
+  
+  // Return content without reference links and references as string
+  const cleanContent = content.replace(referencePattern, '$1');
+  const references = foundReferences.length > 0 
+    ? foundReferences.map(ref => `${ref.title}: ${ref.url}`).join('\n')
+    : null;
+  
+  return { content: cleanContent, references };
+};
+
+const parseLegalContent = (content: string): LegalSection[] => {
+  // Simple legal content parser - splits content into sections
+  const sections = content.split('\n\n').filter(section => section.trim().length > 0);
+  return sections.map((section, index) => ({
+    type: section.includes('MCL') || section.includes('Michigan Compiled Laws') ? 'legal-section' as const : 'text' as const,
+    title: `Section ${index + 1}`,
+    content: section.trim()
+  }));
+};
+
 interface FileAttachment {
   id: string;
   name: string;
@@ -60,7 +93,6 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
-  const [currentStreamingMessageId, setCurrentStreamingMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -75,8 +107,6 @@ export default function ChatPage() {
   }>>([]);
 
   // Typing animation state
-  const [isTyping, setIsTyping] = useState(false);
-  const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
   
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -100,8 +130,6 @@ export default function ChatPage() {
       sender: "ai",
       timestamp: new Date()
     }]);
-    setIsTyping(false);
-    setTypingMessageId(null);
   };
 
   // Load conversation history from API
@@ -412,7 +440,6 @@ export default function ChatPage() {
     };
     
     setMessages(prev => [...prev, aiMessage]);
-    setCurrentStreamingMessageId(aiMessageId);
 
     // Use Server-Sent Events for streaming
     try {
@@ -454,7 +481,6 @@ export default function ChatPage() {
           if (line.trim() === '') continue;
           
           if (line.startsWith('event: ')) {
-            const eventType = line.slice(7).trim();
             continue; // We'll handle based on data
           }
           
@@ -528,8 +554,6 @@ export default function ChatPage() {
           : msg
       ));
       setIsLoading(false);
-    } finally {
-      setCurrentStreamingMessageId(null);
     }
   };
   const handleKeyPress = (e: React.KeyboardEvent) => {
