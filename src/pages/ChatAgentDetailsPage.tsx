@@ -657,9 +657,6 @@ Guidelines:
                                    <p className={`text-xs mt-1 ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>{template.description}</p>
                                  </div>
                                 <div className="flex items-center gap-2">
-                                  {template.is_active && (
-                                    <Badge variant="secondary" className="text-xs bg-shakespeare-200 text-white border-shakespeare-200">Active</Badge>
-                                  )}
                                   <Button
                                     size="sm"
                                     variant="ghost"
