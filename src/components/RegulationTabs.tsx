@@ -23,7 +23,7 @@ export function RegulationTabs({ tabs, defaultValue, className = "" }: Regulatio
             <TabsTrigger 
               key={tab.value}
               value={tab.value} 
-              className="px-2 py-5 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none text-mine-shaft-500 hover:text-mine-shaft-800 hover:bg-mine-shaft-50 transition-all duration-200"
+              className="px-2 py-6 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none text-mine-shaft-500 hover:text-mine-shaft-800 hover:bg-mine-shaft-50 transition-all duration-200"
             >
               {tab.label}
             </TabsTrigger>
