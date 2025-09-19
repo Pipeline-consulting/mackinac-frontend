@@ -649,7 +649,11 @@ Guidelines:
                             return 0;
                           })
                           .map((template) => (
-                          <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 shadow-none border-none' : ''}`}>
+                          <Card 
+                            key={template.id} 
+                            className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 shadow-none border-none' : ''}`}
+                            onClick={() => handleOpenEditTemplateModal(template)}
+                          >
                             <CardHeader className="pb-2">
                               <div className="flex justify-between items-start">
                                  <div>
@@ -660,7 +664,10 @@ Guidelines:
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => handleOpenEditTemplateModal(template)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenEditTemplateModal(template);
+                                    }}
                                     className="h-6 w-6 p-0"
                                     title="Edit this template"
                                   >
@@ -677,7 +684,10 @@ Guidelines:
                                 {!template.is_active && (
                                   <Button
                                     size="sm"
-                                    onClick={() => handleActivateTemplate(template)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleActivateTemplate(template);
+                                    }}
                                     className="h-7"
                                   >
                                     Activate
