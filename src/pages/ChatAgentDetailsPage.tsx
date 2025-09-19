@@ -581,27 +581,27 @@ Guidelines:
                             </Badge>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
-                         <Button
-                           onClick={handleSaveSystemPrompt}
-                           disabled={!hasUnsavedChanges}
-                           size="sm"
-                           variant={hasUnsavedChanges ? "default" : "outline"}
-                         >
-                           <Save className="h-4 w-4 mr-2" />
-                           Save
-                         </Button>
-                         {hasUnsavedChanges && (
-                           <Button
-                             onClick={handleCancelChanges}
-                             size="sm"
-                             variant="outline"
-                             className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
-                           >
-                             Cancel
-                           </Button>
-                         )}
-                        </div>
+                         <div className="flex items-center gap-2">
+                           {hasUnsavedChanges && (
+                             <Button
+                               onClick={handleCancelChanges}
+                               size="sm"
+                               variant="outline"
+                               className="bg-red-500 text-white border-red-500 hover:bg-red-600 hover:text-red-100 hover:border-red-600"
+                             >
+                               Cancel
+                             </Button>
+                           )}
+                          <Button
+                            onClick={handleSaveSystemPrompt}
+                            disabled={!hasUnsavedChanges}
+                            size="sm"
+                            variant={hasUnsavedChanges ? "default" : "outline"}
+                          >
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
+                          </Button>
+                         </div>
                      </div>
                     
                     <Textarea
