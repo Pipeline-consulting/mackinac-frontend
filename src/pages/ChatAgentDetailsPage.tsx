@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save, Search } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save, Search, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -28,6 +28,24 @@ export default function ChatAgentDetailsPage() {
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Text highlighting function
+  const highlightText = (text: string, query: string) => {
+    if (!query.trim()) return text;
+    
+    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const parts = text.split(regex);
+    
+    return parts.map((part, index) => 
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 px-1 rounded">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
 
   // Prompt Templates State
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -766,8 +784,16 @@ Guidelines:
                 placeholder="Search questions..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
+                className="pl-10 pr-10"
               />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
             
             {qaTests
@@ -780,7 +806,9 @@ Guidelines:
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div className="flex items-start gap-2 flex-1">
-                      <CardTitle className="text-base font-bold flex-1">Q. {qa.question}</CardTitle>
+                      <CardTitle className="text-base font-bold flex-1">
+                        Q. {highlightText(qa.question, searchQuery)}
+                      </CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
@@ -818,7 +846,7 @@ Guidelines:
                     <div>
                       <Label className="text-xs text-muted-foreground">Expected Answer</Label>
                       <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
-                        {qa.expectedAnswer}
+                        {highlightText(qa.expectedAnswer, searchQuery)}
                       </div>
                     </div>
                   </div>
