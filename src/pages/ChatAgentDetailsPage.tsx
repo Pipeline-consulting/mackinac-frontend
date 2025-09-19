@@ -640,8 +640,15 @@ Guidelines:
                         <div className="animate-spin h-8 w-8 border border-current border-t-transparent rounded-full" />
                       </div>
                     ) : (
-                      <div className="space-y-3 max-h-96 overflow-y-auto">
-                        {templates.map((template) => (
+                      <div className="space-y-3">
+                        {templates
+                          .sort((a, b) => {
+                            // Active template first
+                            if (a.is_active && !b.is_active) return -1;
+                            if (!a.is_active && b.is_active) return 1;
+                            return 0;
+                          })
+                          .map((template) => (
                           <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'ring-2 ring-primary' : ''}`}>
                             <CardHeader className="pb-2">
                               <div className="flex justify-between items-start">
