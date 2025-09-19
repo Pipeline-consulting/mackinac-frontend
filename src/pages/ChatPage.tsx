@@ -593,7 +593,7 @@ export default function ChatPage() {
     }
   };
   return <div className="h-screen flex flex-col bg-background">
-      <div className="border-b p-4 flex items-center justify-between bg-white">
+      <div className="p-4 flex items-center justify-between bg-white shadow-lg">
         <div className="w-[300px]">
           <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
             <SelectTrigger className="w-full">
