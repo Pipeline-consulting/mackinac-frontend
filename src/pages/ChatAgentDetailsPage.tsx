@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save, Search, X } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save, Search, X, ArrowLeft } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -18,6 +19,7 @@ import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../ty
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   
   // Q&A Testing State
   const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
@@ -541,21 +543,22 @@ Guidelines:
   return (
     <div className="p-6 max-w-7xl mx-auto">
       
-      {/* <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
-          <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
-        </div>
-        <Button 
-          onClick={handlePublishPrompt}
-          disabled={hasUnsavedChanges || !activeTemplate}
+      {/* Header with Back Button and Title */}
+      <div className="mb-6 flex items-center gap-4">
+        <Button
+          variant="ghost"
           size="sm"
-          className="shrink-0"
+          onClick={() => navigate('/agents')}
+          className="flex items-center gap-2"
         >
-          <Upload className="h-4 w-4 mr-2" />
-          Activate Current
+          <ArrowLeft className="h-4 w-4" />
+          Back
         </Button>
-      </div> */}
+        <div>
+          <h1 className="text-2xl font-bold">Chat Agent Details</h1>
+          <p className="text-muted-foreground">Manage prompt templates and test Q&A interactions</p>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
         {/* Left Panel - Tabbed Interface */}
