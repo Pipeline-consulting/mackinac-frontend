@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save, Search } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -27,6 +27,7 @@ export default function ChatAgentDetailsPage() {
   const [newQuestion, setNewQuestion] = useState('');
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Prompt Templates State
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -758,7 +759,23 @@ Guidelines:
 
           {/* Q&A List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 max-h-[calc(100vh-300px)] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
-            {qaTests.map((qa) => (
+            {/* Search Bar */}
+            <div className="relative mb-4">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search questions..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            
+            {qaTests
+              .filter((qa) => 
+                qa.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                qa.expectedAnswer.toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map((qa) => (
               <Card key={qa.id} className="relative bg-white border border-border">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
