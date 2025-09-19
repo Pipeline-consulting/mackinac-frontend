@@ -105,6 +105,9 @@ export default function ChatPage() {
     sourceId: string;
     messages: Message[];
   }>>([]);
+  
+  // Lazy loading state for conversation history
+  const [displayedConversations, setDisplayedConversations] = useState(20);
 
   // Typing animation state
   
@@ -658,7 +661,7 @@ export default function ChatPage() {
                 History
               </Button>
             </SheetTrigger>
-          <SheetContent side="right" className="w-[400px] sm:w-[500px]">
+          <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
             <SheetHeader>
               <SheetTitle>Conversation History</SheetTitle>
               <SheetDescription>
@@ -666,7 +669,7 @@ export default function ChatPage() {
               </SheetDescription>
             </SheetHeader>
             
-            <div className="mt-6 space-y-4">
+            <div className="mt-6 space-y-4 flex-1 overflow-y-auto">
               {isLoadingConversation && (
                 <div className="flex items-center justify-center py-4">
                   <Loader2 className="h-6 w-6 animate-spin" />
@@ -680,7 +683,7 @@ export default function ChatPage() {
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                </div> : conversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
@@ -701,6 +704,19 @@ export default function ChatPage() {
                       </button>
                     </div>
                   </div>)}
+                  
+              {conversationHistory.length > displayedConversations && (
+                <div className="flex justify-center py-4">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, conversationHistory.length))}
+                    className="text-xs"
+                  >
+                    Load More ({conversationHistory.length - displayedConversations} remaining)
+                  </Button>
+                </div>
+              )}
             </div>
           </SheetContent>
         </Sheet>
