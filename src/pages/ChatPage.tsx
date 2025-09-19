@@ -1024,7 +1024,7 @@ export default function ChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="border-t p-4">
+      <div className="p-4">
         {/* File Preview Area */}
         {selectedFiles.length > 0 && (
           <div className="mb-3 p-3 bg-muted rounded-lg">
