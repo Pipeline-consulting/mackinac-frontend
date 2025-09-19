@@ -549,39 +549,38 @@ Guidelines:
                 content: (
                   <div className="space-y-4 h-full flex flex-col">
                      <div className="flex justify-between items-center">
-                       
-                       <div className="flex items-center gap-2">
-                         <div className="flex items-center gap-2">
-                           <span className="text-sm text-muted-foreground">
-                             {activeTemplate ? activeTemplate.name : 'No Template'}
-                           </span>
-                           {activeTemplate?.is_active && (
-                             <Badge variant="secondary" className="text-xs">
-                               Active
-                             </Badge>
-                           )}
-                         </div>
-                        <Button
-                          onClick={handleSaveSystemPrompt}
-                          disabled={!hasUnsavedChanges}
-                          size="sm"
-                          variant={hasUnsavedChanges ? "default" : "outline"}
-                        >
-                          <Save className="h-4 w-4 mr-2" />
-                          Save
-                        </Button>
-                        {hasUnsavedChanges && (
-                          <Button
-                            onClick={handleCancelChanges}
-                            size="sm"
-                            variant="outline"
-                            className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
-                          >
-                            Cancel
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            {activeTemplate ? activeTemplate.name : 'No Template'}
+                          </span>
+                          {activeTemplate?.is_active && (
+                            <Badge variant="secondary" className="text-xs">
+                              Active
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                         <Button
+                           onClick={handleSaveSystemPrompt}
+                           disabled={!hasUnsavedChanges}
+                           size="sm"
+                           variant={hasUnsavedChanges ? "default" : "outline"}
+                         >
+                           <Save className="h-4 w-4 mr-2" />
+                           Save
+                         </Button>
+                         {hasUnsavedChanges && (
+                           <Button
+                             onClick={handleCancelChanges}
+                             size="sm"
+                             variant="outline"
+                             className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
+                           >
+                             Cancel
+                           </Button>
+                         )}
+                        </div>
+                     </div>
                     
                     <Textarea
                       value={editableSystemPrompt}
