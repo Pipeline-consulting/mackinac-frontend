@@ -102,7 +102,7 @@ export default function AgentsPage() {
         <div className="flex space-x-3">
           <div className="relative w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search AI agents..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
+            <Input placeholder="Search AI agents..." className="pl-9 bg-white" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
           {isSystemAdmin && (
