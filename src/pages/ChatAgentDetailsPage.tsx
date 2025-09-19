@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save, Upload } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
@@ -10,49 +10,44 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "../components/ui/label";
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { VersionControl } from "../components/VersionControl";
-import { versionControl } from "../utils/versionControl";
-import { QATest } from "../types/index";
-import { AgentVersion } from "../types/version";
 import { Badge } from "../components/ui/badge";
+import { Input } from "../components/ui/input";
+import { Checkbox } from "../components/ui/checkbox";
+import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../types/index";
 
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
-  const agentId = "chat-agent"; // Fixed ID for the chat agent
   
   // Q&A Testing State
-  const [qaTests, setQaTests] = useState<QATest[]>([
-    {
-      id: '1',
-      question: 'What is your primary purpose?',
-      actualAnswer: '',
-      expectedAnswer: 'I am a helpful AI assistant designed to provide general assistance and conversation.',
-      status: 'pending'
-    },
-    {
-      id: '2', 
-      question: 'How should you respond when you don\'t know something?',
-      actualAnswer: '',
-      expectedAnswer: 'I should admit when I don\'t know something and be honest about my limitations.',
-      status: 'pending'
-    }
-  ]);
+  const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
+  const [qaTests, setQaTests] = useState<QATest[]>([]);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newQuestion, setNewQuestion] = useState('');
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string>('');
-  const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
 
-  // System Prompt & Version Control State
+  // Prompt Templates State
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [activeTemplate, setActiveTemplate] = useState<PromptTemplate | null>(null);
   const [editableSystemPrompt, setEditableSystemPrompt] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [currentVersion, setCurrentVersion] = useState<number>(1);
-  const [versions, setVersions] = useState<AgentVersion[]>([]);
-  const [publishedVersion, setPublishedVersion] = useState<AgentVersion | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // New Template Modal State
+  const [isNewTemplateModalOpen, setIsNewTemplateModalOpen] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [newTemplateDescription, setNewTemplateDescription] = useState('');
+  const [newTemplateInstructions, setNewTemplateInstructions] = useState('');
+  const [activateImmediately, setActivateImmediately] = useState(true);
+
+  // Edit Template Modal State
+  const [isEditTemplateModalOpen, setIsEditTemplateModalOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | null>(null);
+  const [editTemplateName, setEditTemplateName] = useState('');
+  const [editTemplateDescription, setEditTemplateDescription] = useState('');
+  const [editTemplateInstructions, setEditTemplateInstructions] = useState('');
 
   const defaultSystemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation. You are knowledgeable, friendly, and aim to be as helpful as possible to users.
 
@@ -72,31 +67,117 @@ Guidelines:
 
   // Initialize component
   useEffect(() => {
-    const generateConversationId = () => {
-      const timestamp = Date.now();
-      const randomStr = Math.random().toString(36).substring(2, 9);
-      return `chat_conv_${timestamp}_${randomStr}`;
-    };
-    
-    setConversationId(generateConversationId());
-    loadCurrentVersion();
+    loadTemplates();
   }, []);
 
-  const loadCurrentVersion = () => {
-    const loadedVersions = versionControl.getVersions(agentId);
-    const published = versionControl.getPublishedVersion(agentId);
-    setVersions(loadedVersions);
-    setPublishedVersion(published);
-    
-    if (loadedVersions.length > 0) {
-      const latestVersion = loadedVersions[0];
-      setEditableSystemPrompt(latestVersion.instructions);
-      setCurrentVersion(latestVersion.version);
-    } else {
+  const loadTemplates = async () => {
+    try {
+      setIsLoading(true);
+      const response = await api.getPromptTemplates();
+      setTemplates(response.templates);
+      
+      const active = response.templates.find(t => t.is_active);
+      if (active) {
+        setActiveTemplate(active);
+        setEditableSystemPrompt(active.instructions);
+        // Load cached results for the active template
+        await loadQAResultsForTemplate(active.id);
+      } else if (response.templates.length > 0) {
+        // If no active template, use the first one
+        setActiveTemplate(response.templates[0]);
+        setEditableSystemPrompt(response.templates[0].instructions);
+        await loadQAResultsForTemplate(response.templates[0].id);
+      } else {
+        setEditableSystemPrompt(defaultSystemPrompt);
+        await loadQAQuestions(); // Fallback to just questions
+      }
+      
+      setHasUnsavedChanges(false);
+    } catch (error) {
+      console.error('Error loading templates:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load prompt templates",
+        variant: "destructive",
+      });
       setEditableSystemPrompt(defaultSystemPrompt);
-      setCurrentVersion(1);
+    } finally {
+      setIsLoading(false);
     }
-    setHasUnsavedChanges(false);
+  };
+
+  const loadQAQuestions = async () => {
+    try {
+      const response = await api.getQAQuestions();
+      setQaQuestions(response.questions);
+      
+      // Convert Q&A questions to test format
+      const tests: QATest[] = response.questions.map(q => ({
+        id: q.id,
+        question: q.question,
+        actualAnswer: '',
+        expectedAnswer: q.expected_answer,
+        status: 'pending' as const
+      }));
+      setQaTests(tests);
+    } catch (error) {
+      console.error('Error loading Q&A questions:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load Q&A questions",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const loadQAResultsForTemplate = async (templateId: string) => {
+    try {
+      // First, get all Q&A questions
+      const questionsResponse = await api.getQAQuestions();
+      setQaQuestions(questionsResponse.questions);
+      
+      // Then try to get the template-specific results
+      const templateResponse = await api.getPromptTemplateWithResults(templateId);
+      
+      // Convert Q&A questions to test format and merge with existing results
+      const tests: QATest[] = questionsResponse.questions.map(q => {
+        const existingResult = templateResponse.test_results.find(r => r.question_id === q.id);
+        
+        if (existingResult) {
+          // Simple matching logic for cached results
+          const expectedLower = q.expected_answer.toLowerCase();
+          const actualLower = existingResult.actual_response.toLowerCase();
+          const status = actualLower.includes(expectedLower) || 
+                        expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+                        ? 'matching' : 'different';
+          
+          return {
+            id: q.id,
+            question: q.question,
+            actualAnswer: existingResult.actual_response,
+            expectedAnswer: q.expected_answer,
+            status: status as 'matching' | 'different',
+            lastUpdated: new Date(existingResult.timestamp),
+            versionUsed: 1,
+            systemPromptVersion: templateResponse.name
+          };
+        }
+        
+        return {
+          id: q.id,
+          question: q.question,
+          actualAnswer: '',
+          expectedAnswer: q.expected_answer,
+          status: 'pending' as const
+        };
+      });
+      
+      setQaTests(tests);
+    } catch (error) {
+      console.error('Error loading Q&A results for template:', error);
+      // Fallback to loading just questions if template results fail
+      await loadQAQuestions();
+    }
   };
 
   const handleSystemPromptChange = (value: string) => {
@@ -105,26 +186,36 @@ Guidelines:
   };
 
   const getCurrentSystemPrompt = () => {
-    const latestVersion = versions[0];
-    return latestVersion ? latestVersion.instructions : defaultSystemPrompt;
+    return activeTemplate ? activeTemplate.instructions : defaultSystemPrompt;
   };
 
-  const handleSaveSystemPrompt = () => {
-    if (!hasUnsavedChanges) return;
+  const handleSaveSystemPrompt = async () => {
+    if (!hasUnsavedChanges || !activeTemplate) return;
 
-    const name = `Chat Agent v${currentVersion + 1}`;
-    const description = `Updated system prompt at ${new Date().toLocaleString()}`;
-    
-    versionControl.saveVersion(agentId, name, description, editableSystemPrompt);
-    
-    setCurrentVersion(currentVersion + 1);
-    setHasUnsavedChanges(false);
-    loadCurrentVersion();
-    
-    toast({
-      title: "Success",
-      description: `System prompt saved as Version ${currentVersion + 1}`,
-    });
+    try {
+      const templateData = {
+        name: activeTemplate.name,
+        description: activeTemplate.description,
+        instructions: editableSystemPrompt
+      };
+
+      const updatedTemplate = await api.updatePromptTemplate(activeTemplate.id, templateData);
+      await loadTemplates(); // Reload templates to get latest state
+      setActiveTemplate(updatedTemplate);
+      setHasUnsavedChanges(false);
+      
+      toast({
+        title: "Success",
+        description: `Template "${activeTemplate.name}" updated successfully`,
+      });
+    } catch (error) {
+      console.error('Error updating template:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update template",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCancelChanges = () => {
@@ -132,130 +223,267 @@ Guidelines:
     setHasUnsavedChanges(false);
   };
 
-  const handleVersionRevert = (version: AgentVersion) => {
-    setEditableSystemPrompt(version.instructions);
-    setCurrentVersion(version.version);
-    setHasUnsavedChanges(false);
-    
-    toast({
-      title: "Success",
-      description: `Reverted to Version ${version.version}`,
-    });
+  const handleActivateTemplate = async (template: PromptTemplate) => {
+    try {
+      await api.activatePromptTemplate(template.id);
+      await loadTemplates(); // Reload to get updated is_active flags
+      
+      // Update local state to reflect the newly active template
+      setActiveTemplate(template);
+      setEditableSystemPrompt(template.instructions);
+      setHasUnsavedChanges(false);
+      
+      // Load cached results for the newly activated template
+      await loadQAResultsForTemplate(template.id);
+      
+      toast({
+        title: "Template Activated",
+        description: `${template.name} is now active`,
+      });
+    } catch (error) {
+      console.error('Error activating template:', error);
+      toast({
+        title: "Error",
+        description: "Failed to activate template",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handlePublishPrompt = () => {
-    if (hasUnsavedChanges) {
+  const handleOpenNewTemplateModal = () => {
+    setNewTemplateName('');
+    setNewTemplateDescription('');
+    // Start with default prompt for new templates
+    setNewTemplateInstructions(defaultSystemPrompt);
+    setActivateImmediately(true);
+    setIsNewTemplateModalOpen(true);
+  };
+
+  const handleCloseNewTemplateModal = () => {
+    setIsNewTemplateModalOpen(false);
+    setNewTemplateName('');
+    setNewTemplateDescription('');
+    setNewTemplateInstructions('');
+    setActivateImmediately(true);
+  };
+
+  const handleCreateNewTemplate = async () => {
+    if (!newTemplateName.trim() || !newTemplateInstructions.trim() || !user?.id) {
       toast({
-        title: "Unsaved Changes",
-        description: "Please save your changes before publishing.",
-        variant: "destructive"
+        title: "Validation Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
       });
       return;
     }
 
-    const currentVersionObj = versions.find(v => v.version === currentVersion);
-    
-    if (currentVersionObj) {
-      versionControl.publishVersion(agentId, currentVersionObj.id);
-      setPublishedVersion(currentVersionObj);
-      toast({
-        title: "Version Published",
-        description: `Version ${currentVersion} is now live`,
-      });
-    }
-  };
-
-  const updateSingleAnswer = async (qaTest: QATest) => {
-    if (!user?.id) return;
-    
-    setUpdatingId(qaTest.id);
-    
     try {
-      const data = await api.sendChatMessage({
-        user_id: user.id,
-        query: qaTest.question,
-        conversation_id: `${conversationId}_${qaTest.id}`,
-        source_id: "general-chat"
+      const templateData = {
+        name: newTemplateName.trim(),
+        description: newTemplateDescription.trim() || `Template created on ${new Date().toLocaleString()}`,
+        instructions: newTemplateInstructions.trim(),
+        created_by: user.id
+      };
+
+      const newTemplate = await api.createPromptTemplate(templateData);
+      
+      if (activateImmediately) {
+        await api.activatePromptTemplate(newTemplate.id);
+      }
+      
+      await loadTemplates(); // Reload templates to get latest state
+      
+      if (activateImmediately) {
+        setActiveTemplate(newTemplate);
+        setEditableSystemPrompt(newTemplate.instructions);
+        setHasUnsavedChanges(false);
+      }
+      
+      handleCloseNewTemplateModal();
+      
+      toast({
+        title: "Success",
+        description: `Template "${newTemplateName}" ${activateImmediately ? 'created and activated' : 'created'} successfully`,
       });
-      
-      const actualAnswer = data.response || "No response received";
-      const status = actualAnswer.toLowerCase().includes(qaTest.expectedAnswer.toLowerCase()) ? 'matching' : 'different';
-      
-      setQaTests(prev => prev.map(qa => 
-        qa.id === qaTest.id 
-          ? { 
-              ...qa, 
-              actualAnswer, 
-              status, 
-              lastUpdated: new Date(),
-              versionUsed: currentVersion,
-              systemPromptVersion: `Version ${currentVersion}`
-            }
-          : qa
-      ));
-      
     } catch (error) {
-      console.error('Error updating answer:', error);
+      console.error('Error creating template:', error);
       toast({
         title: "Error",
-        description: `Failed to update answer for: ${qaTest.question}`,
+        description: "Failed to create template",
         variant: "destructive",
       });
-    } finally {
-      setUpdatingId(null);
     }
   };
 
+  const handleOpenEditTemplateModal = (template: PromptTemplate) => {
+    setEditingTemplate(template);
+    setEditTemplateName(template.name);
+    setEditTemplateDescription(template.description);
+    setEditTemplateInstructions(template.instructions);
+    setIsEditTemplateModalOpen(true);
+  };
+
+  const handleCloseEditTemplateModal = () => {
+    setIsEditTemplateModalOpen(false);
+    setEditingTemplate(null);
+    setEditTemplateName('');
+    setEditTemplateDescription('');
+    setEditTemplateInstructions('');
+  };
+
+  const handleUpdateTemplate = async () => {
+    if (!editTemplateName.trim() || !editTemplateInstructions.trim() || !editingTemplate) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const templateData = {
+        name: editTemplateName.trim(),
+        description: editTemplateDescription.trim(),
+        instructions: editTemplateInstructions.trim()
+      };
+
+      const updatedTemplate = await api.updatePromptTemplate(editingTemplate.id, templateData);
+      await loadTemplates(); // Reload templates to get latest state
+      
+      // If this was the active template, update local state
+      if (activeTemplate?.id === editingTemplate.id) {
+        setActiveTemplate(updatedTemplate);
+        setEditableSystemPrompt(updatedTemplate.instructions);
+        setHasUnsavedChanges(false);
+      }
+      
+      handleCloseEditTemplateModal();
+      
+      toast({
+        title: "Success",
+        description: `Template "${editTemplateName}" updated successfully`,
+      });
+    } catch (error) {
+      console.error('Error updating template:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update template",
+        variant: "destructive",
+      });
+    }
+  };
+
+
   const updateAllAnswers = async () => {
-    if (!user?.id) return;
+    if (!user?.id || qaQuestions.length === 0) return;
     
     setIsUpdating(true);
     
-    for (const qaTest of qaTests) {
-      await updateSingleAnswer(qaTest);
+    try {
+      const executeData: ExecuteQATestsRequest = {
+        source_id: "68c1939a77ac17aa078792a3", // Fixed source ID as specified
+        question_ids: qaQuestions.map(q => q.id)
+      };
+      
+      const response = await api.executeQATests(executeData);
+      
+      // Update the Q&A tests with the results
+      if (response && response.test_results) {
+        setQaTests(prev => prev.map(qa => {
+          const result = response.test_results.find(r => r.question_id === qa.id);
+          if (result) {
+            // Simple matching logic: check if expected answer keywords appear in actual response
+            const expectedLower = qa.expectedAnswer.toLowerCase();
+            const actualLower = result.actual_response.toLowerCase();
+            const status = actualLower.includes(expectedLower) || 
+                          expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+                          ? 'matching' : 'different';
+            
+            return {
+              ...qa,
+              actualAnswer: result.actual_response,
+              status: status as 'matching' | 'different',
+              lastUpdated: new Date(result.timestamp),
+              versionUsed: activeTemplate ? 1 : 0,
+              systemPromptVersion: response.template_name || 'Default'
+            };
+          }
+          return qa;
+        }));
+        
+        toast({
+          title: "Success",
+          description: `${response.executed_questions} of ${response.total_questions} tests executed successfully.`,
+        });
+      } else {
+        toast({
+          title: "Warning",
+          description: "Tests executed but no results received",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Error executing Q&A tests:', error);
+      toast({
+        title: "Error",
+        description: "Failed to execute Q&A tests",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdating(false);
     }
-    
-    setIsUpdating(false);
-    toast({
-      title: "Success",
-      description: "All answers have been updated",
-    });
   };
 
-  const addNewQuestion = () => {
-    if (!newQuestion.trim() || !newExpectedAnswer.trim()) return;
+  const addNewQuestion = async () => {
+    if (!newQuestion.trim() || !newExpectedAnswer.trim() || !user?.id) return;
     
-    if (editingId) {
-      // Update existing question
-      setQaTests(prev => prev.map(qa => 
-        qa.id === editingId 
-          ? { ...qa, question: newQuestion, expectedAnswer: newExpectedAnswer, actualAnswer: '', status: 'pending' as const }
-          : qa
-      ));
+    try {
+      if (editingId) {
+        // Update existing question
+        const updateData = {
+          question: newQuestion.trim(),
+          expected_answer: newExpectedAnswer.trim()
+        };
+        
+        await api.updateQAQuestion(editingId, updateData);
+        await loadQAQuestions(); // Reload questions
+        
+        toast({
+          title: "Success",
+          description: "Question updated successfully",
+        });
+      } else {
+        // Add new question
+        const questionData = {
+          question: newQuestion.trim(),
+          expected_answer: newExpectedAnswer.trim(),
+          category: '',
+          difficulty: '',
+          created_by: user.id
+        };
+        
+        await api.createQAQuestion(questionData);
+        await loadQAQuestions(); // Reload questions
+        
+        toast({
+          title: "Success",
+          description: "New question added successfully",
+        });
+      }
+      
+      setNewQuestion('');
+      setNewExpectedAnswer('');
+      setEditingId(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error('Error saving question:', error);
       toast({
-        title: "Success",
-        description: "Question updated successfully",
-      });
-    } else {
-      // Add new question
-      const newQA: QATest = {
-        id: Date.now().toString(),
-        question: newQuestion,
-        actualAnswer: '',
-        expectedAnswer: newExpectedAnswer,
-        status: 'pending'
-      };
-      setQaTests(prev => [...prev, newQA]);
-      toast({
-        title: "Success",
-        description: "New question added successfully",
+        title: "Error",
+        description: "Failed to save question",
+        variant: "destructive",
       });
     }
-    
-    setNewQuestion('');
-    setNewExpectedAnswer('');
-    setEditingId(null);
-    setIsDialogOpen(false);
   };
 
   const editQuestion = (qa: QATest) => {
@@ -272,12 +500,23 @@ Guidelines:
     setEditingId(null);
   };
 
-  const deleteQuestion = (id: string) => {
-    setQaTests(prev => prev.filter(qa => qa.id !== id));
-    toast({
-      title: "Success", 
-      description: "Question deleted successfully",
-    });
+  const deleteQuestion = async (id: string) => {
+    try {
+      await api.deleteQAQuestion(id);
+      await loadQAQuestions(); // Reload questions
+      
+      toast({
+        title: "Success", 
+        description: "Question deleted successfully",
+      });
+    } catch (error) {
+      console.error('Error deleting question:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete question",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -288,21 +527,21 @@ Guidelines:
         </AlertDescription>
       </Alert>
       
-      <div className="mb-6 flex items-start justify-between">
+      {/* <div className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
           <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
         </div>
         <Button 
           onClick={handlePublishPrompt}
-          disabled={hasUnsavedChanges}
+          disabled={hasUnsavedChanges || !activeTemplate}
           size="sm"
           className="shrink-0"
         >
           <Upload className="h-4 w-4 mr-2" />
-          Publish
+          Activate Current
         </Button>
-      </div>
+      </div> */}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
         {/* Left Panel - Tabbed Interface */}
@@ -319,11 +558,11 @@ Guidelines:
                        <div className="flex items-center gap-2">
                          <div className="flex items-center gap-2">
                            <span className="text-sm text-muted-foreground">
-                             Version {currentVersion}
+                             {activeTemplate ? activeTemplate.name : 'No Template'}
                            </span>
-                           {publishedVersion?.version === currentVersion && (
+                           {activeTemplate?.is_active && (
                              <Badge variant="secondary" className="text-xs">
-                               Published
+                               Active
                              </Badge>
                            )}
                          </div>
@@ -359,18 +598,78 @@ Guidelines:
                 )
               },
               {
-                value: "versions",
-                label: "Versions",
+                value: "templates",
+                label: "Templates",
                 content: (
-                  <div className="h-full">
-                    <VersionControl
-                      agentId={agentId}
-                      currentName={`Chat Agent v${currentVersion}`}
-                      currentDescription={`Current system prompt version`}
-                      currentInstructions={editableSystemPrompt}
-                      onRevert={handleVersionRevert}
-                      hasUnsavedChanges={hasUnsavedChanges}
-                    />
+                  <div className="h-full p-4 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-lg font-semibold">Prompt Templates</h3>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          {templates.length} template{templates.length !== 1 ? 's' : ''}
+                        </Badge>
+                        <Button
+                          onClick={handleOpenNewTemplateModal}
+                          size="sm"
+                          className="h-7"
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          New Template
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    {isLoading ? (
+                      <div className="flex items-center justify-center h-32">
+                        <div className="animate-spin h-8 w-8 border border-current border-t-transparent rounded-full" />
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-96 overflow-y-auto">
+                        {templates.map((template) => (
+                          <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'ring-2 ring-primary' : ''}`}>
+                            <CardHeader className="pb-2">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <CardTitle className="text-sm font-medium">{template.name}</CardTitle>
+                                  <p className="text-xs text-muted-foreground mt-1">{template.description}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {template.is_active && (
+                                    <Badge variant="secondary" className="text-xs">Active</Badge>
+                                  )}
+                                  <div className="flex gap-1">
+                                    {!template.is_active && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => handleActivateTemplate(template)}
+                                        className="h-6 px-2 text-xs"
+                                      >
+                                        Activate
+                                      </Button>
+                                    )}
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => handleOpenEditTemplateModal(template)}
+                                      className="h-6 w-6 p-0"
+                                      title="Edit this template"
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            </CardHeader>
+                            <CardContent className="pt-0">
+                              <div className="text-xs text-muted-foreground">
+                                Created: {new Date(template.date_created).toLocaleDateString()}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )
               }
@@ -385,27 +684,34 @@ Guidelines:
           <div className="p-4 border-b flex justify-between items-center">
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
-              <p className="text-sm text-muted-foreground">
-                Version {currentVersion}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {activeTemplate ? activeTemplate.name : 'No Template Selected'}
+                </p>
+                {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
+                  <Badge variant="outline" className="text-xs">
+                    Cached Results
+                  </Badge>
+                )}
+              </div>
             </div>
             
             <div className="flex gap-2">
               <Button 
                 onClick={updateAllAnswers} 
-                disabled={isUpdating || qaTests.length === 0}
+                disabled={isUpdating || qaQuestions.length === 0}
                 variant="outline"
                 size="sm"
               >
                 {isUpdating ? (
                   <>
                     <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
-                    Updating...
+                    Executing...
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4 mr-2" />
-                    Update All
+                    {qaTests.some(test => test.actualAnswer && test.lastUpdated) ? 'Re-Execute All' : 'Execute All'}
                   </>
                 )}
               </Button>
@@ -462,10 +768,20 @@ Guidelines:
           {/* Q&A List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {qaTests.map((qa) => (
-              <Card key={qa.id} className="relative">
+              <Card key={qa.id} className={`relative ${qa.status === 'matching' ? 'border-green-200 bg-green-50/50' : qa.status === 'different' ? 'border-red-200 bg-red-50/50' : ''}`}>
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
-                    <CardTitle className="text-sm font-medium">{qa.question}</CardTitle>
+                    <div className="flex items-start gap-2 flex-1">
+                      <CardTitle className="text-sm font-medium flex-1">{qa.question}</CardTitle>
+                      {qa.status && qa.status !== 'pending' && (
+                        <Badge 
+                          variant={qa.status === 'matching' ? 'default' : 'destructive'}
+                          className="text-xs"
+                        >
+                          {qa.status === 'matching' ? '✓ Match' : '✗ Different'}
+                        </Badge>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <Button
                         size="sm"
@@ -489,7 +805,7 @@ Guidelines:
                     <div>
                       <Label className="text-xs text-muted-foreground">Actual Answer</Label>
                       <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
-                        {updatingId === qa.id ? (
+                        {isUpdating ? (
                           <div className="flex items-center gap-2">
                             <div className="animate-spin h-3 w-3 border border-current border-t-transparent rounded-full" />
                             Updating...
@@ -510,9 +826,9 @@ Guidelines:
                     {qa.lastUpdated && (
                       <span>Last updated: {qa.lastUpdated.toLocaleString()}</span>
                     )}
-                    {qa.versionUsed && (
-                      <span className="px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full">
-                        v{qa.versionUsed}
+                    {qa.systemPromptVersion && (
+                      <span className="px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full text-xs">
+                        {qa.systemPromptVersion}
                       </span>
                     )}
                   </div>
@@ -522,6 +838,147 @@ Guidelines:
           </div>
         </div>
       </div>
+
+      {/* New Template Modal */}
+      <Dialog open={isNewTemplateModalOpen} onOpenChange={setIsNewTemplateModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New Template</DialogTitle>
+            <DialogDescription>
+              Create a new prompt template for the chat agent. You can optionally activate it immediately.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="template-name" className="text-sm font-medium">
+                Template Name *
+              </Label>
+              <Input
+                id="template-name"
+                value={newTemplateName}
+                onChange={(e) => setNewTemplateName(e.target.value)}
+                placeholder="e.g., Customer Service Agent v2"
+                className="mt-1"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="template-description" className="text-sm font-medium">
+                Description
+              </Label>
+              <Input
+                id="template-description"
+                value={newTemplateDescription}
+                onChange={(e) => setNewTemplateDescription(e.target.value)}
+                placeholder="Brief description of this template's purpose"
+                className="mt-1"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="template-instructions" className="text-sm font-medium">
+                Instructions *
+              </Label>
+              <Textarea
+                id="template-instructions"
+                value={newTemplateInstructions}
+                onChange={(e) => setNewTemplateInstructions(e.target.value)}
+                className="mt-1 min-h-[300px] font-mono text-sm"
+                placeholder="Enter the system prompt instructions..."
+              />
+            </div>
+            
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="activate-immediately"
+                checked={activateImmediately}
+                onCheckedChange={(checked) => setActivateImmediately(checked as boolean)}
+              />
+              <Label htmlFor="activate-immediately" className="text-sm">
+                Activate this template immediately after creation
+              </Label>
+            </div>
+          </div>
+          
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={handleCloseNewTemplateModal}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleCreateNewTemplate}
+              disabled={!newTemplateName.trim() || !newTemplateInstructions.trim()}
+            >
+              {activateImmediately ? 'Create & Activate' : 'Create Template'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Template Modal */}
+      <Dialog open={isEditTemplateModalOpen} onOpenChange={setIsEditTemplateModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Template</DialogTitle>
+            <DialogDescription>
+              Edit the selected prompt template. Changes will be saved immediately.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="edit-template-name" className="text-sm font-medium">
+                Template Name *
+              </Label>
+              <Input
+                id="edit-template-name"
+                value={editTemplateName}
+                onChange={(e) => setEditTemplateName(e.target.value)}
+                placeholder="e.g., Customer Service Agent v2"
+                className="mt-1"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="edit-template-description" className="text-sm font-medium">
+                Description
+              </Label>
+              <Input
+                id="edit-template-description"
+                value={editTemplateDescription}
+                onChange={(e) => setEditTemplateDescription(e.target.value)}
+                placeholder="Brief description of this template's purpose"
+                className="mt-1"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="edit-template-instructions" className="text-sm font-medium">
+                Instructions *
+              </Label>
+              <Textarea
+                id="edit-template-instructions"
+                value={editTemplateInstructions}
+                onChange={(e) => setEditTemplateInstructions(e.target.value)}
+                className="mt-1 min-h-[300px] font-mono text-sm"
+                placeholder="Enter the system prompt instructions..."
+              />
+            </div>
+          </div>
+          
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={handleCloseEditTemplateModal}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleUpdateTemplate}
+              disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}
+            >
+              Update Template
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -25,6 +25,12 @@ interface FileAttachment {
 }
 
 
+interface LegalSection {
+  type: 'text' | 'legal-section' | 'citation' | 'summary';
+  title: string;
+  content: string;
+}
+
 interface Message {
   id: string;
   content: string;
@@ -38,6 +44,8 @@ interface Message {
   isStreaming?: boolean;
   sources?: any[];
   metadata?: any;
+  references?: string | null;
+  parsedSections?: LegalSection[];
 }
 export default function ChatPage() {
   const {
@@ -472,12 +480,21 @@ export default function ChatPage() {
                     : msg
                 ));
               } else if (data.type === 'done' || data.total_chunks) {
-                // Mark streaming as complete
-                setMessages(prev => prev.map(msg => 
-                  msg.id === aiMessageId
-                    ? { ...msg, isStreaming: false }
-                    : msg
-                ));
+                // Mark streaming as complete and parse references and sections
+                setMessages(prev => prev.map(msg => {
+                  if (msg.id === aiMessageId) {
+                    const { content, references } = parseReferences(msg.content);
+                    const parsedSections = parseLegalContent(content);
+                    return { 
+                      ...msg, 
+                      content,
+                      references,
+                      parsedSections,
+                      isStreaming: false 
+                    };
+                  }
+                  return msg;
+                }));
                 setIsLoading(false);
                 setTimeout(() => saveConversationToHistory(), 100);
               } else if (data.type === 'error' || data.error) {
@@ -856,6 +873,33 @@ export default function ChatPage() {
                        </ReactMarkdown>}
                   </div>
                 </div>
+                
+                {/* Legal References - highlighted display */}
+                {message.references && (
+                  <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-shrink-0 mt-0.5">
+                        <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
+                          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
+                        </div>
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                          Legal References
+                        </h4>
+                        <div className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                          {message.references.split(/,\s*/).map((ref: string, index: number) => (
+                            <div key={index} className="inline-block mr-2 mb-1">
+                              <span className="bg-amber-100 dark:bg-amber-800/50 px-2 py-1 rounded-md font-mono text-[11px]">
+                                {ref.trim()}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                )}
                 
                 {/* Sources - collapsible compact display */}
                 {message.sources && message.sources.length > 0 && (
