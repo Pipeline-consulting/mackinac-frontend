@@ -760,7 +760,7 @@ Guidelines:
           {/* Q&A List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {qaTests.map((qa) => (
-              <Card key={qa.id} className={`relative ${qa.status === 'matching' ? 'border-green-200 bg-green-50/50' : qa.status === 'different' ? 'border-red-200 bg-red-50/50' : ''}`}>
+              <Card key={qa.id} className="relative bg-white border border-border">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div className="flex items-start gap-2 flex-1">
