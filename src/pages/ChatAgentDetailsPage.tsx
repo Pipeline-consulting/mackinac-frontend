@@ -649,7 +649,7 @@ Guidelines:
                             return 0;
                           })
                           .map((template) => (
-                          <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100' : ''}`}>
+                          <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 shadow-none' : ''}`}>
                             <CardHeader className="pb-2">
                               <div className="flex justify-between items-start">
                                 <div>
