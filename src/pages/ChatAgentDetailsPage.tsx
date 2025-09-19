@@ -680,9 +680,6 @@ Guidelines:
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
               <div className="flex items-center gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {activeTemplate ? activeTemplate.name : 'No Template Selected'}
-                </p>
                 {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
                   <Badge variant="outline" className="text-xs">
                     Cached Results
