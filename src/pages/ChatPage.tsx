@@ -934,7 +934,7 @@ export default function ChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="p-4 bg-white">
+      <div className="p-4 bg-white shadow-lg rounded-lg">
         {/* File Preview Area */}
         {selectedFiles.length > 0 && <div className="mb-3 p-3 bg-muted rounded-lg">
             <div className="flex items-center justify-between mb-2">
@@ -959,14 +959,33 @@ export default function ChatPage() {
             </div>
           </div>}
 
-        <div className="flex gap-2 items-stretch">
-          <div className="flex items-center gap-2 flex-1">
-            <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isLoading || uploadingFiles} className="px-2">
-              <Paperclip className="h-4 w-4" />
-            </Button>
-            <Input value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyPress} placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} className="flex-1" disabled={!selectedSourceId || uploadingFiles} />
-          </div>
-          <Button onClick={handleSendMessage} disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || !selectedSourceId} size="sm" className="px-3 h-full p-3">
+        {/* Integrated Input Field */}
+        <div className="relative flex items-center bg-white border border-input rounded-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => fileInputRef.current?.click()} 
+            disabled={isLoading || uploadingFiles} 
+            className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
+          >
+            <Paperclip className="h-4 w-4" />
+          </Button>
+          
+          <Input 
+            value={input} 
+            onChange={e => setInput(e.target.value)} 
+            onKeyDown={handleKeyPress} 
+            placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} 
+            className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
+            disabled={!selectedSourceId || uploadingFiles} 
+          />
+          
+          <Button 
+            onClick={handleSendMessage} 
+            disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || !selectedSourceId} 
+            size="sm" 
+            className="absolute right-2 z-10 h-8 w-8 p-0"
+          >
             {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
