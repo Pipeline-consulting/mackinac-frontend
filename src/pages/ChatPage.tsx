@@ -666,7 +666,7 @@ export default function ChatPage() {
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-100' : 'hover:bg-muted/50 hover:border-muted'}`}>
+                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
