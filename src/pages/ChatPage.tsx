@@ -7,7 +7,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
@@ -102,6 +104,7 @@ export default function ChatPage() {
     sourceTitle: string;
     sourceId: string;
     messages: Message[];
+    pinned?: boolean;
   }>>([]);
 
   // Lazy loading state for conversation history
@@ -299,6 +302,30 @@ export default function ChatPage() {
     }
   };
 
+  // Utility function to format conversation time
+  const formatConversationTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const daysDiff = differenceInDays(new Date(), date);
+    
+    if (daysDiff === 0) {
+      const distance = formatDistanceToNow(date, { addSuffix: true });
+      // For very recent conversations, show exact distance
+      if (distance.includes('less than a minute') || distance.includes('minute')) {
+        return distance;
+      }
+      if (distance.includes('hour')) {
+        return distance;
+      }
+      return 'Today';
+    } else if (daysDiff === 1) {
+      return 'Yesterday';
+    } else if (daysDiff <= 7) {
+      return `${daysDiff} days ago`;
+    } else {
+      return format(date, 'MMM d, yyyy');
+    }
+  };
+
   // Function to delete conversation from history
   const deleteConversation = (conversationId: string) => {
     const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
@@ -306,6 +333,21 @@ export default function ChatPage() {
     // Note: We're just removing from local state for now
     // In a full implementation, you might want to call an API to delete the conversation
   };
+
+  // Function to pin/unpin conversation
+  const toggleConversationPin = (conversationId: string) => {
+    const updatedHistory = conversationHistory.map(c => 
+      c.id === conversationId ? { ...c, pinned: !c.pinned } : c
+    );
+    setConversationHistory(updatedHistory);
+  };
+
+  // Sort conversations: pinned first, then by date
+  const sortedConversationHistory = [...conversationHistory].sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return new Date(b.date).getTime() - new Date(a.date).getTime();
+  });
 
   // Auto-scroll to bottom when new messages are added - with improved behavior
   useEffect(() => {
@@ -618,34 +660,63 @@ export default function ChatPage() {
                   <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
                 </div>}
               
-              {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+               {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">No conversation history yet</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : conversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="hover:bg-muted/50 transition-colors">
+                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="p-3 hover:bg-muted/50 transition-colors rounded-lg border border-transparent hover:border-muted">
                     <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
-                        <h3 className="font-medium text-sm truncate mb-1">
-                          {conversation.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          {conversation.date}
-                        </p>
+                      <div className="flex items-start gap-2 flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
+                        {conversation.pinned && <Pin className="h-3 w-3 text-primary mt-0.5 flex-shrink-0" />}
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-medium text-sm truncate mb-1">
+                            {conversation.title}
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            {formatConversationTime(conversation.date)}
+                          </p>
+                        </div>
                       </div>
-                      <button className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors" onClick={e => {
-                    e.stopPropagation();
-                    deleteConversation(conversation.id);
-                  }} aria-label="Delete conversation">
-                        <X className="h-4 w-4" />
-                      </button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onClick={(e) => {
+                            e.stopPropagation();
+                            toggleConversationPin(conversation.id);
+                          }}>
+                            {conversation.pinned ? (
+                              <>
+                                <PinOff className="h-4 w-4 mr-2" />
+                                Unpin from top
+                              </>
+                            ) : (
+                              <>
+                                <Pin className="h-4 w-4 mr-2" />
+                                Pin to top
+                              </>
+                            )}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
+                            e.stopPropagation();
+                            deleteConversation(conversation.id);
+                          }}>
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete conversation
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </div>)}
                   
-              {conversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
-                  <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, conversationHistory.length))} className="text-xs">
-                    Load More ({conversationHistory.length - displayedConversations} remaining)
+              {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
+                  <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
+                    Load More ({sortedConversationHistory.length - displayedConversations} remaining)
                   </Button>
                  </div>}
               </div>
