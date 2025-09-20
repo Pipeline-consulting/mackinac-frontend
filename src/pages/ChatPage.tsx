@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
@@ -610,7 +611,8 @@ export default function ChatPage() {
               </SheetDescription>
             </SheetHeader>
             
-            <div className="mt-6 space-y-4 flex-1 overflow-y-auto">
+            <ScrollArea className="mt-6 flex-1">
+              <div className="space-y-4 pr-4">
               {isLoadingConversation && <div className="flex items-center justify-center py-4">
                   <Loader2 className="h-6 w-6 animate-spin" />
                   <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
@@ -645,8 +647,9 @@ export default function ChatPage() {
                   <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, conversationHistory.length))} className="text-xs">
                     Load More ({conversationHistory.length - displayedConversations} remaining)
                   </Button>
-                </div>}
-            </div>
+                 </div>}
+              </div>
+            </ScrollArea>
           </SheetContent>
         </Sheet>
         
