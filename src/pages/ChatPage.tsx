@@ -666,18 +666,15 @@ export default function ChatPage() {
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="p-3 hover:bg-muted/50 transition-colors rounded-lg border border-transparent hover:border-muted">
+                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-100 border-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
                     <div className="flex items-center justify-between">
-                      <div className="flex items-start gap-2 flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
-                        {conversation.pinned && <Pin className="h-3 w-3 text-primary mt-0.5 flex-shrink-0" />}
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-sm truncate mb-1">
-                            {conversation.title}
-                          </h3>
-                          <p className="text-xs text-muted-foreground">
-                            {formatConversationTime(conversation.date)}
-                          </p>
-                        </div>
+                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
+                        <h3 className="font-medium text-sm truncate mb-1">
+                          {conversation.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          {formatConversationTime(conversation.date)}
+                        </p>
                       </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
