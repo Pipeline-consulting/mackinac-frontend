@@ -594,27 +594,14 @@ export default function ChatPage() {
   };
   return <div className="h-screen flex flex-col bg-background">
       <div className="p-4 flex items-center justify-between bg-white shadow-header">
-        <div className="w-[300px]">
-          <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
-            </SelectTrigger>
-            <SelectContent>
-              {sources.map(source => <SelectItem key={source.id} value={source.id} className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800">
-                  {source.name}
-                </SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
-                <History className="h-4 w-4 mr-2" />
-                History
-              </Button>
-            </SheetTrigger>
+        {/* Left side - History button */}
+        <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
+              <History className="h-4 w-4 mr-2" />
+              History
+            </Button>
+          </SheetTrigger>
           <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
             <SheetHeader>
               <SheetTitle>Conversation History</SheetTitle>
@@ -675,7 +662,6 @@ export default function ChatPage() {
           <Plus className="h-4 w-4 mr-2" />
           New Chat
         </Button>
-      </div>
       </div>
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
