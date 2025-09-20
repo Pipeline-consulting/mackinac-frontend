@@ -637,7 +637,18 @@ export default function ChatPage() {
   };
   return <div className="h-screen flex flex-col bg-background">
       <div className="p-4 flex items-center justify-between bg-white shadow-header">
-        {/* Left side - History button */}
+        {/* Left side - New Chat button */}
+        <Button size="sm" onClick={() => {
+          // Generate new conversation ID and reset chat
+          setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+          // Start typing animation
+          startTypingGreeting();
+        }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
+          <Plus className="h-4 w-4 mr-2" />
+          New Chat
+        </Button>
+        
+        {/* Right side - History button */}
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
@@ -720,16 +731,6 @@ export default function ChatPage() {
             </ScrollArea>
           </SheetContent>
         </Sheet>
-        
-        <Button size="sm" onClick={() => {
-          // Generate new conversation ID and reset chat
-          setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-          // Start typing animation
-          startTypingGreeting();
-        }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
-          <Plus className="h-4 w-4 mr-2" />
-          New Chat
-        </Button>
       </div>
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
@@ -1079,5 +1080,5 @@ export default function ChatPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>;
+    </div>
 }
