@@ -622,15 +622,12 @@ export default function ChatPage() {
                   <p className="text-sm text-muted-foreground mt-1">
                     Start chatting to see your conversations here
                   </p>
-                </div> : conversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
+                </div> : conversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className="hover:bg-muted/50 transition-colors">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                         <h3 className="font-medium text-sm truncate mb-1">
                           {conversation.title}
                         </h3>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Type: {conversation.id.startsWith('feed_conv_') ? 'Feed Chat' : 'General Chat'}
-                        </p>
                         <p className="text-xs text-muted-foreground">
                           {conversation.date}
                         </p>
