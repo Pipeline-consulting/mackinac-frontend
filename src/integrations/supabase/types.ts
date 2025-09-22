@@ -292,6 +292,42 @@ export type Database = {
           },
         ]
       }
+      message_feedback: {
+        Row: {
+          agent_response: string
+          conversation_id: string
+          created_at: string
+          feedback_text: string | null
+          feedback_type: string
+          id: string
+          updated_at: string
+          user_id: string
+          user_message: string
+        }
+        Insert: {
+          agent_response: string
+          conversation_id: string
+          created_at?: string
+          feedback_text?: string | null
+          feedback_type: string
+          id?: string
+          updated_at?: string
+          user_id: string
+          user_message: string
+        }
+        Update: {
+          agent_response?: string
+          conversation_id?: string
+          created_at?: string
+          feedback_text?: string | null
+          feedback_type?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+          user_message?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

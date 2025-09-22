@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "./ui/button";
-import { Library, MessageSquare, Bot, User, LogOut } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -29,7 +29,10 @@ export function Sidebar() {
         <NavItem to="/feed" icon={<Library className="h-5 w-5" />} label="Library" isActive={isActive("/feed")} />
         {/* Only show AI Agents to Admin users */}
         {user?.role === "Admin" && (
-          <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+          <>
+            <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
+            <NavItem to="/feedback" icon={<MessageCircle className="h-5 w-5" />} label="Feedback" isActive={isActive("/feedback")} />
+          </>
         )}
         {/* <NavItem to="/sources" icon={<Database className="h-5 w-5" />} label="Sources" isActive={isActive("/sources")} /> */}
       </nav>
