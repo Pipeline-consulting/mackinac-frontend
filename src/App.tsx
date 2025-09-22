@@ -11,6 +11,7 @@ import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
+import ProjectsPage from "./pages/ProjectsPage";
 
 import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
@@ -56,6 +57,11 @@ const App = () => (
                   <Route path="agents/:id" element={
                     <ProtectedRoute requiredRole="Admin">
                       <AgentDetailsPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="projects" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <ProjectsPage />
                     </ProtectedRoute>
                   } />
                   <Route path="history" element={<HistoryPage />} />
