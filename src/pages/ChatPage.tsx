@@ -18,6 +18,7 @@ import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -577,48 +578,69 @@ export default function ChatPage() {
 
   // Feedback functions
   const handleThumbsUp = (messageId: string) => {
-    setMessages(prev => prev.map(msg => msg.id === messageId ? {
-      ...msg,
-      feedback: {
-        ...msg.feedback,
-        liked: msg.feedback?.liked === true ? undefined : true
-      }
-    } : msg));
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { ...msg, feedback: { ...msg.feedback, liked: true } }
+        : msg
+    ));
+    setFeedbackDialog({ open: true, messageId });
   };
   const handleThumbsDown = (messageId: string) => {
-    // Set the feedback state and open the dialog
-    setFeedbackDialog({
-      open: true,
-      messageId
-    });
-
-    // Update the message feedback state
-    setMessages(prev => prev.map(msg => msg.id === messageId ? {
-      ...msg,
-      feedback: {
-        ...msg.feedback,
-        liked: msg.feedback?.liked === false ? undefined : false
-      }
-    } : msg));
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { ...msg, feedback: { ...msg.feedback, liked: false } }
+        : msg
+    ));
+    setFeedbackDialog({ open: true, messageId });
   };
-  const handleFeedbackSubmit = () => {
-    if (!feedbackDialog.messageId) return;
-    setMessages(prev => prev.map(msg => msg.id === feedbackDialog.messageId ? {
-      ...msg,
-      feedback: {
-        ...msg.feedback,
-        feedbackText: feedbackText
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackDialog.messageId || !user?.id) return;
+    
+    const message = messages.find(m => m.id === feedbackDialog.messageId);
+    if (!message) return;
+
+    // Find the corresponding user message
+    const messageIndex = messages.findIndex(m => m.id === feedbackDialog.messageId);
+    const userMessage = messages[messageIndex - 1]; // User message should be before AI message
+
+    if (!userMessage || userMessage.sender !== "user") return;
+
+    try {
+      const { error } = await supabase.from("message_feedback").insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        user_message: userMessage.content,
+        agent_response: message.content,
+        feedback_type: message.feedback?.liked === true ? "positive" : "negative",
+        feedback_text: feedbackText.trim() || null,
+      });
+
+      if (error) throw error;
+
+      // Update local state with feedback text
+      if (feedbackText.trim()) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === feedbackDialog.messageId 
+            ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
+            : msg
+        ));
       }
-    } : msg));
-    toast({
-      title: "Feedback submitted",
-      description: "Thank you for your feedback!"
-    });
-    setFeedbackDialog({
-      open: false,
-      messageId: null
-    });
-    setFeedbackText("");
+
+      toast({
+        title: "Feedback submitted",
+        description: "Thank you for your feedback!",
+      });
+      
+      setFeedbackDialog({ open: false, messageId: null });
+      setFeedbackText("");
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to submit feedback. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
   const handleCopyMessage = async (content: string) => {
     try {
