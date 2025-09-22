@@ -86,7 +86,7 @@ export default function FeedbackPage() {
   const negativeCount = feedback.filter(f => f.feedback_type === "negative").length;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold">User Feedback</h1>
         <p className="text-muted-foreground">
