@@ -373,21 +373,34 @@ export default function ChatPage() {
 
     try {
       const userId = (await supabase.auth.getUser()).data.user?.id;
+      if (!userId) throw new Error('User not authenticated');
       
-      // Try to update using external_conversation_id in chat_history first
+      // Try to upsert in chat_history first (create record if it doesn't exist)
       const { error: chatError } = await supabase
         .from('chat_history')
-        .update({ pinned: newPinnedState })
-        .eq('external_conversation_id', conversationId)
-        .eq('user_id', userId);
+        .upsert({
+          user_id: userId,
+          external_conversation_id: conversationId,
+          pinned: newPinnedState,
+          title: conversation.title || 'Untitled Conversation',
+          message_count: conversation.messages?.length || 0
+        }, {
+          onConflict: 'user_id,external_conversation_id'
+        });
       
       if (chatError) {
-        // If not found in chat_history, try agent_conversations
+        // If chat_history upsert fails, try agent_conversations
         const { error: agentError } = await supabase
           .from('agent_conversations')
-          .update({ pinned: newPinnedState })
-          .eq('external_conversation_id', conversationId)
-          .eq('user_id', userId);
+          .upsert({
+            user_id: userId,
+            external_conversation_id: conversationId,
+            pinned: newPinnedState,
+            title: conversation.title || 'Untitled Conversation',
+            message_count: conversation.messages?.length || 0
+          }, {
+            onConflict: 'user_id,external_conversation_id'
+          });
         
         if (agentError) throw agentError;
       }
