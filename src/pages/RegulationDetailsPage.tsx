@@ -424,20 +424,6 @@ ${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`
                   <h1 className="text-2xl font-semibold capitalize">{currentRegulation.division.toLowerCase()}</h1>
                   <div className="flex items-center gap-2">
                     <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
-                    {currentRegulation.sourceUrl && (
-                      <>
-                        <span className="text-muted-foreground">•</span>
-                        <a 
-                          href={currentRegulation.sourceUrl} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
-                        >
-                          View Source Document
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </>
-                    )}
                   </div>
                 </>
               ) : (
