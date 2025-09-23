@@ -21,6 +21,7 @@ export type Database = {
           id: string
           last_message_at: string
           message_count: number | null
+          pinned: boolean | null
           regulation_id: string | null
           title: string
           updated_at: string
@@ -32,6 +33,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           message_count?: number | null
+          pinned?: boolean | null
           regulation_id?: string | null
           title: string
           updated_at?: string
@@ -43,6 +45,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           message_count?: number | null
+          pinned?: boolean | null
           regulation_id?: string | null
           title?: string
           updated_at?: string
@@ -218,6 +221,7 @@ export type Database = {
           created_at: string
           id: string
           message_count: number | null
+          pinned: boolean | null
           regulation_id: string | null
           title: string | null
           user_id: string
@@ -227,6 +231,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_count?: number | null
+          pinned?: boolean | null
           regulation_id?: string | null
           title?: string | null
           user_id: string
@@ -236,6 +241,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_count?: number | null
+          pinned?: boolean | null
           regulation_id?: string | null
           title?: string | null
           user_id?: string

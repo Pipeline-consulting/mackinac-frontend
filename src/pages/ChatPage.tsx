@@ -160,9 +160,31 @@ export default function ChatPage() {
             date: new Date(conv.last_updated).toLocaleDateString(),
             sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
             sourceId: selectedSourceId,
-            messages: [] // We don't load full messages for history list
+            messages: [], // We don't load full messages for history list
+            pinned: false // Default to false, will be updated below
           }));
-          setConversationHistory(generalChatConversations);
+
+          // Get pinned status from Supabase for each conversation
+          const conversationIds = generalChatConversations.map(c => c.id);
+          if (conversationIds.length > 0) {
+            const { data: chatHistoryData } = await supabase
+              .from('chat_history')
+              .select('id, pinned')
+              .in('id', conversationIds);
+
+            // Update conversations with pinned status
+            const updatedConversations = generalChatConversations.map(conv => {
+              const dbRecord = chatHistoryData?.find(ch => ch.id === conv.id);
+              return {
+                ...conv,
+                pinned: dbRecord?.pinned || false
+              };
+            });
+            
+            setConversationHistory(updatedConversations);
+          } else {
+            setConversationHistory(generalChatConversations);
+          }
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
@@ -336,11 +358,44 @@ export default function ChatPage() {
   };
 
   // Function to pin/unpin conversation
-  const toggleConversationPin = (conversationId: string) => {
+  const toggleConversationPin = async (conversationId: string) => {
+    const conversation = conversationHistory.find(c => c.id === conversationId);
+    if (!conversation) return;
+
+    const newPinnedState = !conversation.pinned;
+    
+    // Update local state immediately for responsive UI
     const updatedHistory = conversationHistory.map(c => 
-      c.id === conversationId ? { ...c, pinned: !c.pinned } : c
+      c.id === conversationId ? { ...c, pinned: newPinnedState } : c
     );
     setConversationHistory(updatedHistory);
+
+    try {
+      // Try to update chat_history first (this is the main table for this chat page)
+      const { error: chatError } = await supabase
+        .from('chat_history')
+        .update({ pinned: newPinnedState })
+        .eq('id', conversationId);
+      
+      if (chatError) {
+        // If not found in chat_history, try agent_conversations
+        const { error: agentError } = await supabase
+          .from('agent_conversations')
+          .update({ pinned: newPinnedState })
+          .eq('id', conversationId);
+        
+        if (agentError) throw agentError;
+      }
+    } catch (error) {
+      console.error('Error updating pin status:', error);
+      // Revert local state on error
+      setConversationHistory(conversationHistory);
+      toast({
+        title: "Error",
+        description: "Failed to update pin status. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Sort conversations: pinned first, then by date
