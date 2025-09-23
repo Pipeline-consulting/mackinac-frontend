@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, MessageCircle } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -17,7 +17,7 @@ import { api } from "../lib/api";
 import { ContentParser } from "@/components/ContentParser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChatPanel } from "../components/ChatPanel";
+
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 
 export default function RegulationDetailsPage() {
@@ -70,8 +70,10 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // Chat panel state
-  const [chatPanelCollapsed, setChatPanelCollapsed] = useState(false);
+  // Original content state
+  const [originalContent, setOriginalContent] = useState<string>("");
+  const [loadingOriginalContent, setLoadingOriginalContent] = useState(false);
+  const [documentPanelCollapsed, setDocumentPanelCollapsed] = useState(false);
 
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -274,9 +276,11 @@ export default function RegulationDetailsPage() {
                   sourceId: source.id,
                   sourceName: source.name,
                   description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-                  sourceUrl: content.source_url
+                  sourceUrl: content.source_url,
+                  fullContent: content.content || ''
                 };
                 setCurrentRegulation(regulation);
+                setOriginalContent(content.content || '');
                 break;
               }
             }
@@ -291,6 +295,24 @@ export default function RegulationDetailsPage() {
           const mockReg = mockRegulations.find(reg => reg.id === id);
           if (mockReg) {
             setCurrentRegulation(mockReg);
+            // Use mock content for the original documentation
+            const mockContent = `# ${mockRegulationDetail.title}
+
+**Reference:** ${mockRegulationDetail.reference}
+
+## Description
+${mockRegulationDetail.description}
+
+## Key Features
+${mockRegulationDetail.keyFeatures.map(feature => `• ${feature}`).join('\n')}
+
+## Sources
+${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`).join('\n')}
+
+---
+
+*This is mock content for the demonstration of the original regulation document. In a real implementation, this would contain the full text of the regulation as published by the regulatory authority.*`;
+            setOriginalContent(mockContent);
           }
         }
       } catch (error) {
@@ -299,6 +321,23 @@ export default function RegulationDetailsPage() {
         const mockReg = mockRegulations.find(reg => reg.id === id);
         if (mockReg) {
           setCurrentRegulation(mockReg);
+          const mockContent = `# ${mockRegulationDetail.title}
+
+**Reference:** ${mockRegulationDetail.reference}
+
+## Description
+${mockRegulationDetail.description}
+
+## Key Features
+${mockRegulationDetail.keyFeatures.map(feature => `• ${feature}`).join('\n')}
+
+## Sources
+${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`).join('\n')}
+
+---
+
+*This is mock content for the demonstration of the original regulation document. In a real implementation, this would contain the full text of the regulation as published by the regulatory authority.*`;
+          setOriginalContent(mockContent);
         }
       } finally {
         setLoadingRegulation(false);
@@ -425,11 +464,11 @@ export default function RegulationDetailsPage() {
             <Button 
               variant="outline"
               size="sm"
-              onClick={() => setChatPanelCollapsed(!chatPanelCollapsed)}
+              onClick={() => setDocumentPanelCollapsed(!documentPanelCollapsed)}
               className="flex items-center gap-2"
             >
-              <MessageCircle className="h-4 w-4" />
-              {chatPanelCollapsed ? "Show Chat" : "Hide Chat"}
+              <FileText className="h-4 w-4" />
+              {documentPanelCollapsed ? "Show Document" : "Hide Document"}
             </Button>
           </div>
         </div>
@@ -438,7 +477,7 @@ export default function RegulationDetailsPage() {
       <div className="flex-1 overflow-hidden">
         <ResizablePanelGroup direction="horizontal" className="h-full">
           {/* Main content panel */}
-          <ResizablePanel defaultSize={chatPanelCollapsed ? 100 : 70} minSize={50}>
+          <ResizablePanel defaultSize={documentPanelCollapsed ? 100 : 50} minSize={30}>
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
                 <RegulationTabs
@@ -672,21 +711,53 @@ export default function RegulationDetailsPage() {
             </div>
           </ResizablePanel>
 
-          {/* Chat panel */}
-          {!chatPanelCollapsed && (
+          {/* Original Documentation panel */}
+          {!documentPanelCollapsed && (
             <>
               <ResizableHandle withHandle />
-              <ResizablePanel defaultSize={30} minSize={25} maxSize={50}>
-                <ChatPanel 
-                  regulation={currentRegulation ? {
-                    id: currentRegulation.id,
-                    title: currentRegulation.title,
-                    regulationId: currentRegulation.regulationId,
-                    sourceId: currentRegulation.sourceId
-                  } : undefined}
-                  isCollapsed={false}
-                  onToggle={() => setChatPanelCollapsed(true)}
-                />
+              <ResizablePanel defaultSize={50} minSize={30} maxSize={70}>
+                <div className="h-full flex flex-col">
+                  <div className="p-4 border-b bg-muted/50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        <h3 className="text-sm font-medium">Original Documentation</h3>
+                      </div>
+                      {currentRegulation?.sourceUrl && (
+                        <a 
+                          href={currentRegulation.sourceUrl} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
+                        >
+                          View Source
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {currentRegulation?.title || 'Regulation Document'}
+                    </p>
+                  </div>
+                  <div className="flex-1 overflow-auto p-4">
+                    {loadingOriginalContent ? (
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-1/2" />
+                      </div>
+                    ) : originalContent ? (
+                      <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                        <ContentParser content={originalContent} className="prose prose-sm max-w-none text-sm" />
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground italic">
+                        Original documentation not available for this regulation.
+                      </div>
+                    )}
+                  </div>
+                </div>
               </ResizablePanel>
             </>
           )}
