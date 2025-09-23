@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, MessageCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -17,6 +17,7 @@ import { api } from "../lib/api";
 import { ContentParser } from "@/components/ContentParser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ChatPanel } from "../components/ChatPanel";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 
 export default function RegulationDetailsPage() {
@@ -69,6 +70,8 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
+  // Chat panel state
+  const [chatPanelCollapsed, setChatPanelCollapsed] = useState(false);
 
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -419,6 +422,15 @@ export default function RegulationDetailsPage() {
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={() => setChatPanelCollapsed(!chatPanelCollapsed)}
+              className="flex items-center gap-2"
+            >
+              <MessageCircle className="h-4 w-4" />
+              {chatPanelCollapsed ? "Show Chat" : "Hide Chat"}
+            </Button>
           </div>
         </div>
       </div>
@@ -426,7 +438,7 @@ export default function RegulationDetailsPage() {
       <div className="flex-1 overflow-hidden">
         <ResizablePanelGroup direction="horizontal" className="h-full">
           {/* Main content panel */}
-          <ResizablePanel defaultSize={50} minSize={30} maxSize={70}>
+          <ResizablePanel defaultSize={chatPanelCollapsed ? 100 : 70} minSize={50}>
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
                 <RegulationTabs
@@ -660,12 +672,24 @@ export default function RegulationDetailsPage() {
             </div>
           </ResizablePanel>
 
-          {/* Right panel - blank white space */}
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={50} minSize={30} maxSize={70}>
-            <div className="h-full">
-            </div>
-          </ResizablePanel>
+          {/* Chat panel */}
+          {!chatPanelCollapsed && (
+            <>
+              <ResizableHandle withHandle />
+              <ResizablePanel defaultSize={30} minSize={25} maxSize={50}>
+                <ChatPanel 
+                  regulation={currentRegulation ? {
+                    id: currentRegulation.id,
+                    title: currentRegulation.title,
+                    regulationId: currentRegulation.regulationId,
+                    sourceId: currentRegulation.sourceId
+                  } : undefined}
+                  isCollapsed={false}
+                  onToggle={() => setChatPanelCollapsed(true)}
+                />
+              </ResizablePanel>
+            </>
+          )}
         </ResizablePanelGroup>
       </div>
 
