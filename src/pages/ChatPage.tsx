@@ -376,7 +376,7 @@ export default function ChatPage() {
       if (!userId) throw new Error('User not authenticated');
       
       // Try to upsert in chat_history first (create record if it doesn't exist)
-      const { error: chatError } = await supabase
+      const { error: chatError, data: chatData } = await supabase
         .from('chat_history')
         .upsert({
           user_id: userId,
@@ -389,8 +389,9 @@ export default function ChatPage() {
         });
       
       if (chatError) {
+        console.error('Chat history upsert error:', chatError);
         // If chat_history upsert fails, try agent_conversations
-        const { error: agentError } = await supabase
+        const { error: agentError, data: agentData } = await supabase
           .from('agent_conversations')
           .upsert({
             user_id: userId,
@@ -402,7 +403,10 @@ export default function ChatPage() {
             onConflict: 'user_id,external_conversation_id'
           });
         
-        if (agentError) throw agentError;
+        if (agentError) {
+          console.error('Agent conversations upsert error:', agentError);
+          throw agentError;
+        }
       }
     } catch (error) {
       console.error('Error updating pin status:', error);
