@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText, MessageCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { RegulationChatDialog } from "../components/RegulationChatDialog";
 
 export default function RegulationDetailsPage() {
   const {
@@ -70,10 +71,8 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // Original content state
-  const [originalContent, setOriginalContent] = useState<string>("");
-  const [loadingOriginalContent, setLoadingOriginalContent] = useState(false);
-  const [documentPanelCollapsed, setDocumentPanelCollapsed] = useState(false);
+  // Chat dialog state
+  const [chatDialogOpen, setChatDialogOpen] = useState(false);
 
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -280,7 +279,6 @@ export default function RegulationDetailsPage() {
                   fullContent: content.content || ''
                 };
                 setCurrentRegulation(regulation);
-                setOriginalContent(content.content || '');
                 break;
               }
             }
@@ -295,24 +293,6 @@ export default function RegulationDetailsPage() {
           const mockReg = mockRegulations.find(reg => reg.id === id);
           if (mockReg) {
             setCurrentRegulation(mockReg);
-            // Use mock content for the original documentation
-            const mockContent = `# ${mockRegulationDetail.title}
-
-**Reference:** ${mockRegulationDetail.reference}
-
-## Description
-${mockRegulationDetail.description}
-
-## Key Features
-${mockRegulationDetail.keyFeatures.map(feature => `• ${feature}`).join('\n')}
-
-## Sources
-${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`).join('\n')}
-
----
-
-*This is mock content for the demonstration of the original regulation document. In a real implementation, this would contain the full text of the regulation as published by the regulatory authority.*`;
-            setOriginalContent(mockContent);
           }
         }
       } catch (error) {
@@ -321,23 +301,6 @@ ${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`
         const mockReg = mockRegulations.find(reg => reg.id === id);
         if (mockReg) {
           setCurrentRegulation(mockReg);
-          const mockContent = `# ${mockRegulationDetail.title}
-
-**Reference:** ${mockRegulationDetail.reference}
-
-## Description
-${mockRegulationDetail.description}
-
-## Key Features
-${mockRegulationDetail.keyFeatures.map(feature => `• ${feature}`).join('\n')}
-
-## Sources
-${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`).join('\n')}
-
----
-
-*This is mock content for the demonstration of the original regulation document. In a real implementation, this would contain the full text of the regulation as published by the regulatory authority.*`;
-          setOriginalContent(mockContent);
         }
       } finally {
         setLoadingRegulation(false);
@@ -450,304 +413,200 @@ ${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`
             <Button 
               variant="outline"
               size="sm"
-              onClick={() => setDocumentPanelCollapsed(!documentPanelCollapsed)}
+              onClick={() => setChatDialogOpen(true)}
               className="flex items-center gap-2"
             >
-              <FileText className="h-4 w-4" />
-              {documentPanelCollapsed ? "Show Document" : "Hide Document"}
+              <MessageCircle className="h-4 w-4" />
+              Send to Chat
             </Button>
           </div>
         </div>
       </div>
       
       <div className="flex-1 overflow-hidden">
-        <ResizablePanelGroup direction="horizontal" className="h-full">
-          {/* Main content panel */}
-          <ResizablePanel defaultSize={documentPanelCollapsed ? 100 : 50} minSize={30}>
-            <div className="h-full p-6 overflow-auto">
-              <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
-                <RegulationTabs
-                  defaultValue="summary"
-                  tabs={[
-                    {
-                      value: "summary",
-                      label: "Rule Summary",
-                      content: loadingRegulation ? (
-                        <div className="space-y-4">
-                          {/* Regulation Info Skeleton */}
-                          <div className="flex justify-between items-center">
-                            <div className="flex items-center gap-4">
-                              <Skeleton className="h-4 w-20" />
-                              <Skeleton className="h-4 w-24" />
-                            </div>
-                            <Skeleton className="h-5 w-16" />
-                          </div>
-                          
-                          {/* AI Summary Skeleton */}
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                              <Skeleton className="h-5 w-24" />
-                              <Skeleton className="h-6 w-6 rounded" />
-                            </div>
-                            <div className="space-y-2">
-                              <Skeleton className="h-4 w-full" />
-                              <Skeleton className="h-4 w-full" />
-                              <Skeleton className="h-4 w-3/4" />
-                              <Skeleton className="h-4 w-5/6" />
-                              <Skeleton className="h-4 w-4/5" />
-                            </div>
-                          </div>
+        <div className="h-full p-6 overflow-auto">
+          <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
+            <RegulationTabs
+              defaultValue="summary"
+              tabs={[
+                {
+                  value: "summary",
+                  label: "Rule Summary",
+                  content: loadingRegulation ? (
+                    <div className="space-y-4">
+                      {/* Regulation Info Skeleton */}
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-4">
+                          <Skeleton className="h-4 w-20" />
+                          <Skeleton className="h-4 w-24" />
                         </div>
-                      ) : currentRegulation ? (
-                        <>
-                          {/* Regulation Info Section */}
-                          <div className="flex justify-between items-center text-xs">
-                            <div className="flex items-center gap-4">
-                              <div>
-                                <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
-                              </div>
-                            </div>
-                            
-                            <div>
-                              <StatusBadge status={currentRegulation.status} />
-                            </div>
-                          </div>
-                          
-                          {/* AI Summary Section */}
-                          <div className="w-full space-y-4">
-                            <div className="flex justify-between items-center">
-                              <h3 className="text-lg font-semibold">AI Summary</h3>
-                              <div className="flex gap-2">
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={regenerateSummary}
-                                        disabled={loadingSummary}
-                                        className="h-8 w-8 p-0"
-                                      >
-                                        {loadingSummary ? (
-                                          <Loader2 className="h-4 w-4 animate-spin" />
-                                        ) : (
-                                          <RefreshCw className="h-4 w-4" />
-                                        )}
-                                      </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>Regenerate Summary</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              </div>
-                            </div>
-                            
-                            {loadingSummary ? (
-                              <div className="space-y-2">
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-3/4" />
-                              </div>
-                            ) : summary?.summary ? (
-                              <div className="prose prose-sm max-w-none">
-                                <ContentParser content={summary.summary} />
-                              </div>
-                            ) : (
-                              <div className="text-center py-8">
-                                <p className="text-muted-foreground mb-4">
-                                  No AI summary available for this regulation.
-                                </p>
+                        <Skeleton className="h-5 w-16" />
+                      </div>
+                      
+                      {/* AI Summary Skeleton */}
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                          <Skeleton className="h-5 w-24" />
+                          <Skeleton className="h-6 w-6 rounded" />
+                        </div>
+                        <div className="space-y-2">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-5/6" />
+                          <Skeleton className="h-4 w-4/5" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : currentRegulation ? (
+                    <>
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-4">
+                          <div className="text-sm text-muted-foreground">Filed: {currentRegulation.filed}</div>
+                          <div className="text-sm text-muted-foreground">Effective: {currentRegulation.effective}</div>
+                        </div>
+                        <StatusBadge status={currentRegulation.status} />
+                      </div>
+                      
+                      <div className="mt-6">
+                        <div className="flex justify-between items-center mb-4">
+                          <h3 className="text-lg font-medium">AI Summary</h3>
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
                                 <Button
-                                  onClick={fetchSummary}
-                                  disabled={loadingSummary || !currentRegulation?.sourceId}
-                                  variant="outline"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={regenerateSummary}
+                                  disabled={loadingSummary}
+                                  className="h-6 w-6 p-0"
                                 >
                                   {loadingSummary ? (
-                                    <>
-                                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                                      Generating...
-                                    </>
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    "Generate AI Summary"
+                                    <RotateCcw className="h-3 w-3" />
                                   )}
                                 </Button>
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      ) : null
-                    },
-                    {
-                      value: "commentary",
-                      label: "AI Commentary",
-                      content: loadingRegulation ? (
-                        <div className="space-y-4">
-                          <Skeleton className="h-6 w-48" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>Regenerate summary</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        </div>
+                        
+                        {loadingSummary ? (
                           <div className="space-y-2">
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-4 w-5/6" />
+                            <Skeleton className="h-4 w-4/5" />
                           </div>
+                        ) : summary ? (
+                          <div className="prose prose-sm max-w-none">
+                            <ContentParser content={summary.summary || "No summary available."} />
+                          </div>
+                        ) : (
+                          <div className="text-sm text-muted-foreground italic">
+                            AI summary will be generated automatically...
+                          </div>
+                        )}
+                        
+                        <div className="flex items-center gap-2 mt-4">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleLike}
+                            className={`${liked ? "text-green-600 bg-green-100 hover:bg-green-200" : "text-gray-600 hover:text-green-600 hover:bg-green-100"}`}
+                          >
+                            <ThumbsUp className={`h-4 w-4 mr-1 ${liked ? "fill-current" : ""}`} />
+                            {liked ? "Liked" : "Like"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleDislike}
+                            className={`${disliked ? "text-red-600 bg-red-100 hover:bg-red-200" : "text-gray-600 hover:text-red-600 hover:bg-red-100"}`}
+                          >
+                            <ThumbsDown className={`h-4 w-4 mr-1 ${disliked ? "fill-current" : ""}`} />
+                            {disliked ? "Disliked" : "Dislike"}
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-red-600">Regulation not found</div>
+                  )
+                },
+                {
+                  value: "commentary",
+                  label: "AI Commentary",
+                  content: (
+                    <div className="space-y-6">
+                      <div className="flex justify-between items-center">
+                        <h3 className="text-lg font-medium">Expert Commentary</h3>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={generateAICommentary}
+                          disabled={loadingCommentary || !currentRegulation}
+                          className="flex items-center gap-2"
+                        >
+                          {loadingCommentary ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4" />
+                          )}
+                          {commentaryGenerated ? "Regenerate" : "Generate"} Commentary
+                        </Button>
+                      </div>
+                      
+                      {loadingCommentary ? (
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Skeleton className="h-4 w-32" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                          </div>
+                          <div className="space-y-2">
+                            <Skeleton className="h-4 w-40" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-5/6" />
+                          </div>
+                        </div>
+                      ) : aiCommentary.length > 0 ? (
+                        <div className="space-y-6">
+                          {aiCommentary.map((commentary) => (
+                            <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <h4 className="font-medium text-sm">{commentary.expert}</h4>
+                                <span className="text-xs text-muted-foreground">•</span>
+                                <span className="text-xs text-muted-foreground">{commentary.type}</span>
+                                <span className="text-xs text-muted-foreground">•</span>
+                                <span className="text-xs text-muted-foreground">{commentary.date}</span>
+                              </div>
+                              <div className="prose prose-sm max-w-none">
+                                <ContentParser content={commentary.content} />
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       ) : (
-                        <div className="space-y-6">
-                          <div className="flex justify-between items-center">
-                            <h3 className="text-lg font-semibold">Expert Commentary</h3>
-                            <div className="flex gap-2">
-                              {commentaryGenerated && (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={generateAICommentary}
-                                        disabled={loadingCommentary}
-                                        className="h-8 w-8 p-0"
-                                      >
-                                        {loadingCommentary ? (
-                                          <Loader2 className="h-4 w-4 animate-spin" />
-                                        ) : (
-                                          <RefreshCw className="h-4 w-4" />
-                                        )}
-                                      </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>Refresh Commentary</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              )}
-                            </div>
-                          </div>
-                          
-                          {loadingCommentary ? (
-                            <div className="space-y-4">
-                              <Skeleton className="h-20 w-full" />
-                              <Skeleton className="h-20 w-full" />
-                            </div>
-                          ) : aiCommentary.length > 0 ? (
-                            <div className="space-y-4">
-                              {aiCommentary.map((comment) => (
-                                <div key={comment.id} className="border rounded-lg p-4 bg-muted/50">
-                                  <div className="flex justify-between items-start mb-3">
-                                    <div>
-                                      <h4 className="font-medium text-sm">{comment.expert}</h4>
-                                      <p className="text-xs text-muted-foreground">{comment.type}</p>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs text-muted-foreground">{comment.date}</span>
-                                      <div className="flex gap-1">
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={handleLike}
-                                          className={`h-6 w-6 p-0 ${liked ? "text-green-600" : ""}`}
-                                        >
-                                          <ThumbsUp className="h-3 w-3" />
-                                        </Button>
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={handleDislike}
-                                          className={`h-6 w-6 p-0 ${disliked ? "text-red-600" : ""}`}
-                                        >
-                                          <ThumbsDown className="h-3 w-3" />
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="prose prose-sm max-w-none">
-                                    <ContentParser content={comment.content} />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-center py-8">
-                              <p className="text-muted-foreground mb-4">
-                                No expert commentary available. Generate AI commentary to get expert perspectives on this regulation.
-                              </p>
-                              <Button
-                                onClick={generateAICommentary}
-                                disabled={loadingCommentary || !currentRegulation || !user?.id}
-                                variant="outline"
-                              >
-                                {loadingCommentary ? (
-                                  <>
-                                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                                    Generating...
-                                  </>
-                                ) : (
-                                  "Generate AI Commentary"
-                                )}
-                              </Button>
-                            </div>
-                          )}
+                        <div className="text-center py-8 text-muted-foreground">
+                          <p>No commentary generated yet.</p>
+                          <p className="text-xs mt-1">Click "Generate Commentary" to get expert analysis.</p>
                         </div>
-                      )
-                    }
-                  ]}
-                />
-              </div>
-            </div>
-          </ResizablePanel>
-
-          {/* Original Documentation panel */}
-          {!documentPanelCollapsed && (
-            <>
-              <ResizableHandle withHandle />
-              <ResizablePanel defaultSize={50} minSize={30} maxSize={70}>
-                <div className="h-full flex flex-col">
-                  <div className="p-4 border-b bg-muted/50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4" />
-                        <h3 className="text-sm font-medium">Original Documentation</h3>
-                      </div>
-                      {currentRegulation?.sourceUrl && (
-                        <a 
-                          href={currentRegulation.sourceUrl} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
-                        >
-                          View Source
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {currentRegulation?.title || 'Regulation Document'}
-                    </p>
-                  </div>
-                  <div className="flex-1 overflow-auto p-4">
-                    {loadingOriginalContent ? (
-                      <div className="space-y-2">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-3/4" />
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-1/2" />
-                      </div>
-                    ) : originalContent ? (
-                      <div className="text-sm leading-relaxed whitespace-pre-wrap">
-                        <ContentParser content={originalContent} className="prose prose-sm max-w-none text-sm" />
-                      </div>
-                    ) : (
-                      <div className="text-sm text-muted-foreground italic">
-                        Original documentation not available for this regulation.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </ResizablePanel>
-            </>
-          )}
-        </ResizablePanelGroup>
+                  )
+                }
+              ]}
+            />
+          </div>
+        </div>
+
       </div>
 
       {/* Feedback Dialog */}
@@ -786,6 +645,19 @@ ${mockRegulationDetail.sources.map(source => `• ${source.type}: ${source.url}`
         regulationId={id || ""} 
         currentFolderId={currentFolder?.id} 
         onSave={handleSaveToFolder} 
+      />
+
+      {/* Chat Dialog */}
+      <RegulationChatDialog
+        open={chatDialogOpen}
+        onOpenChange={setChatDialogOpen}
+        regulation={currentRegulation ? {
+          id: currentRegulation.id,
+          title: currentRegulation.title,
+          regulationId: currentRegulation.regulationId,
+          description: currentRegulation.description,
+          fullContent: currentRegulation.fullContent || ''
+        } : null}
       />
     </div>
   );
