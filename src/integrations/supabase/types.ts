@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           agent_id: string | null
           created_at: string
+          external_conversation_id: string | null
           id: string
           last_message_at: string
           message_count: number | null
@@ -30,6 +31,7 @@ export type Database = {
         Insert: {
           agent_id?: string | null
           created_at?: string
+          external_conversation_id?: string | null
           id?: string
           last_message_at?: string
           message_count?: number | null
@@ -42,6 +44,7 @@ export type Database = {
         Update: {
           agent_id?: string | null
           created_at?: string
+          external_conversation_id?: string | null
           id?: string
           last_message_at?: string
           message_count?: number | null
@@ -219,6 +222,7 @@ export type Database = {
         Row: {
           agent_id: string | null
           created_at: string
+          external_conversation_id: string | null
           id: string
           message_count: number | null
           pinned: boolean | null
@@ -229,6 +233,7 @@ export type Database = {
         Insert: {
           agent_id?: string | null
           created_at?: string
+          external_conversation_id?: string | null
           id?: string
           message_count?: number | null
           pinned?: boolean | null
@@ -239,6 +244,7 @@ export type Database = {
         Update: {
           agent_id?: string | null
           created_at?: string
+          external_conversation_id?: string | null
           id?: string
           message_count?: number | null
           pinned?: boolean | null

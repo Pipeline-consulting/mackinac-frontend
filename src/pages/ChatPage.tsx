@@ -164,17 +164,18 @@ export default function ChatPage() {
             pinned: false // Default to false, will be updated below
           }));
 
-          // Get pinned status from Supabase for each conversation
+          // Get pinned status from Supabase for each conversation using external_conversation_id
           const conversationIds = generalChatConversations.map(c => c.id);
           if (conversationIds.length > 0) {
             const { data: chatHistoryData } = await supabase
               .from('chat_history')
-              .select('id, pinned')
-              .in('id', conversationIds);
+              .select('external_conversation_id, pinned')
+              .in('external_conversation_id', conversationIds)
+              .eq('user_id', user.id);
 
             // Update conversations with pinned status
             const updatedConversations = generalChatConversations.map(conv => {
-              const dbRecord = chatHistoryData?.find(ch => ch.id === conv.id);
+              const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
               return {
                 ...conv,
                 pinned: dbRecord?.pinned || false
@@ -371,18 +372,22 @@ export default function ChatPage() {
     setConversationHistory(updatedHistory);
 
     try {
-      // Try to update chat_history first (this is the main table for this chat page)
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+      
+      // Try to update using external_conversation_id in chat_history first
       const { error: chatError } = await supabase
         .from('chat_history')
         .update({ pinned: newPinnedState })
-        .eq('id', conversationId);
+        .eq('external_conversation_id', conversationId)
+        .eq('user_id', userId);
       
       if (chatError) {
         // If not found in chat_history, try agent_conversations
         const { error: agentError } = await supabase
           .from('agent_conversations')
           .update({ pinned: newPinnedState })
-          .eq('id', conversationId);
+          .eq('external_conversation_id', conversationId)
+          .eq('user_id', userId);
         
         if (agentError) throw agentError;
       }
