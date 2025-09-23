@@ -663,7 +663,7 @@ export default function RegulationDetailsPage() {
           {/* Right panel - blank white space */}
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={50} minSize={30} maxSize={70}>
-            <div className="h-full bg-card">
+            <div className="h-full">
             </div>
           </ResizablePanel>
         </ResizablePanelGroup>
