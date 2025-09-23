@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText, MessageCircle } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
-import { RegulationChatDialog } from "../components/RegulationChatDialog";
+
 
 export default function RegulationDetailsPage() {
   const {
@@ -71,8 +71,6 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // Chat dialog state
-  const [chatDialogOpen, setChatDialogOpen] = useState(false);
 
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
@@ -410,15 +408,6 @@ export default function RegulationDetailsPage() {
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={() => setChatDialogOpen(true)}
-              className="flex items-center gap-2"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Send to Chat
-            </Button>
           </div>
         </div>
       </div>
@@ -686,18 +675,6 @@ export default function RegulationDetailsPage() {
         onSave={handleSaveToFolder} 
       />
 
-      {/* Chat Dialog */}
-      <RegulationChatDialog
-        open={chatDialogOpen}
-        onOpenChange={setChatDialogOpen}
-        regulation={currentRegulation ? {
-          id: currentRegulation.id,
-          title: currentRegulation.title,
-          regulationId: currentRegulation.regulationId,
-          description: currentRegulation.description,
-          fullContent: currentRegulation.fullContent || ''
-        } : null}
-      />
     </div>
   );
 }
