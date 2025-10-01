@@ -835,4 +835,92 @@ export const api = {
       throw error;
     }
   },
+
+  // Simple chat stream with file upload support
+  async simpleChatStream(
+    user_id: string,
+    query: string,
+    conversation_id?: string,
+    source_id?: string,
+    files?: File[],
+    onToken?: (data: any) => void,
+    onStatus?: (message: string) => void,
+    onFinal?: (data: any) => void,
+    onCompletion?: (data: any) => void,
+    onError?: (error: string) => void
+  ): Promise<void> {
+    try {
+      const formData = new FormData();
+      formData.append('user_id', user_id);
+      formData.append('query', query);
+      if (conversation_id) formData.append('conversation_id', conversation_id);
+      if (source_id) formData.append('source_id', source_id);
+      
+      // Add files if any
+      if (files && files.length > 0) {
+        for (const file of files) {
+          formData.append('files', file);
+        }
+      }
+
+      const response = await fetch(`${API_BASE_URL}/simple_chat_stream`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      if (!reader) {
+        throw new Error('No reader available');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        
+        for (const line of lines) {
+          if (line.trim() === '') continue;
+          
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              
+              switch (data.type) {
+                case 'token':
+                  onToken?.(data);
+                  break;
+                case 'status':
+                  onStatus?.(data.message);
+                  break;
+                case 'final':
+                  onFinal?.(data);
+                  break;
+                case 'completion':
+                  onCompletion?.(data);
+                  break;
+                case 'error':
+                  onError?.(data.error);
+                  break;
+              }
+            } catch (e) {
+              console.error('Error parsing streaming data:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Streaming error:', error);
+      onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
+    }
+  },
 }; 
