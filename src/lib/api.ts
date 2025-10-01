@@ -309,6 +309,27 @@ export const api = {
     }
   },
 
+  // Get document content
+  async getDocument(docId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/${docId}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching document:', error);
+      throw error;
+    }
+  },
+
   // Get system admin agents
   async getSystemAdminAgents(): Promise<SystemAgent[]> {
     try {
@@ -842,6 +863,7 @@ export const api = {
     query: string,
     conversation_id?: string,
     source_id?: string,
+    doc_id?: string,
     files?: File[],
     onToken?: (data: any) => void,
     onStatus?: (message: string) => void,
@@ -855,6 +877,7 @@ export const api = {
       formData.append('query', query);
       if (conversation_id) formData.append('conversation_id', conversation_id);
       if (source_id) formData.append('source_id', source_id);
+      if (doc_id) formData.append('doc_id', doc_id);
       
       // Add files if any
       if (files && files.length > 0) {

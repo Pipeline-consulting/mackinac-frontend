@@ -67,6 +67,10 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
+  // Document content state
+  const [documentContent, setDocumentContent] = useState<any>(null);
+  const [loadingDocument, setLoadingDocument] = useState(false);
+
 
 
 
@@ -313,6 +317,13 @@ export default function RegulationDetailsPage() {
     }
   }, [id, currentRegulation]);
 
+  // Fetch document content when component mounts
+  useEffect(() => {
+    if (id) {
+      fetchDocumentContent();
+    }
+  }, [id]);
+
   // Function to generate AI commentary using the commentary API
   const generateAICommentary = async () => {
     if (!currentRegulation || !user?.id || loadingCommentary) return;
@@ -359,6 +370,26 @@ export default function RegulationDetailsPage() {
       });
     } finally {
       setLoadingCommentary(false);
+    }
+  };
+
+  // Function to fetch document content
+  const fetchDocumentContent = async () => {
+    if (!id) return;
+    setLoadingDocument(true);
+    try {
+      const documentData = await api.getDocument(id);
+      setDocumentContent(documentData);
+    } catch (error) {
+      console.error('Error fetching document content:', error);
+      toast({
+        title: "Failed to fetch document",
+        description: "Could not load the original document content.",
+        variant: "destructive",
+        duration: 3000
+      });
+    } finally {
+      setLoadingDocument(false);
     }
   };
   return <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
@@ -412,7 +443,7 @@ export default function RegulationDetailsPage() {
               onClick={() => {
                 if (currentRegulation) {
                   const message = `Ask me questions about "${currentRegulation.title}" (Section ${currentRegulation.regulationId}).`;
-                  navigate(`/chat?message=${encodeURIComponent(message)}`);
+                  navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}`);
                 }
               }}
             >
@@ -422,9 +453,9 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      <div className="flex flex-col gap-6 flex-1 overflow-hidden">        
-        {/* Rule content - now full width */}
-        <div className="w-full border rounded-lg bg-card overflow-hidden flex flex-col">
+      <div className="flex gap-6 flex-1 overflow-hidden">        
+        {/* Left column - Rule content */}
+        <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col">
           <RegulationTabs
             defaultValue="summary"
             tabs={[
@@ -651,6 +682,82 @@ export default function RegulationDetailsPage() {
               }
             ]}
           />
+        </div>
+
+        {/* Right column - Original Documentation */}
+        <div className="w-1/2 border rounded-lg bg-card overflow-hidden flex flex-col">
+          <div className="p-4 border-b">
+            <div className="flex items-center gap-2">
+              <div className="h-4 w-4 bg-muted-foreground rounded-sm flex items-center justify-center">
+                <div className="h-2 w-2 bg-white rounded-sm"></div>
+              </div>
+              <h3 className="font-medium">Original Documentation</h3>
+            </div>
+          </div>
+          
+          <div className="flex-1 p-4 overflow-auto">
+            {loadingDocument ? (
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-4 w-4/5" />
+              </div>
+            ) : documentContent ? (
+              <div className="space-y-4">
+                {documentContent.content && (
+                  <div className="prose prose-sm max-w-none">
+                    <ContentParser content={documentContent.content} />
+                  </div>
+                )}
+                {documentContent.title && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Document Title</h4>
+                    <p className="text-sm">{documentContent.title}</p>
+                  </div>
+                )}
+                {documentContent.source_url && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Source URL</h4>
+                    <a 
+                      href={documentContent.source_url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
+                    >
+                      View Original Document
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <div className="text-muted-foreground mb-4">
+                  <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                    <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                  </div>
+                  <p className="text-sm">No original documentation available for this regulation.</p>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={fetchDocumentContent} 
+                  disabled={loadingDocument}
+                >
+                  {loadingDocument ? (
+                    <>
+                      <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Load Document'
+                  )}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       

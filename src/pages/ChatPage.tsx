@@ -97,6 +97,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [docId, setDocId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -221,6 +222,7 @@ export default function ChatPage() {
   useEffect(() => {
     const conversationParam = searchParams.get('conversation');
     const messageParam = searchParams.get('message');
+    const docIdParam = searchParams.get('doc_id');
     
     if (conversationParam && user?.id && !isLoadingConversation) {
       loadConversationFromAPI(conversationParam);
@@ -230,6 +232,16 @@ export default function ChatPage() {
     if (messageParam && sources.length > 0 && !conversationParam) {
       const decodedMessage = decodeURIComponent(messageParam);
       startTypingGreeting(decodedMessage);
+    }
+    
+    // Handle doc_id parameter - could be used for context or filtering
+    if (docIdParam) {
+      console.log('Document ID from URL:', docIdParam);
+      setDocId(docIdParam);
+      // You can add specific logic here to handle the document ID
+      // For example, filtering sources or setting specific context
+    } else {
+      setDocId(null);
     }
   }, [searchParams, user?.id, sources]);
 
@@ -466,6 +478,7 @@ export default function ChatPage() {
         messageText,
         conversationId || undefined,
         selectedSourceId || undefined,
+        docId || undefined,
         selectedFiles.length > 0 ? selectedFiles : undefined,
         // onToken
         (data) => {
@@ -630,6 +643,16 @@ export default function ChatPage() {
             </SelectContent>
           </Select>
         </div>
+        
+        {/* Document context indicator */}
+        {docId && (
+          <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+            <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-sm text-blue-800 dark:text-blue-200">
+              Document: {docId}
+            </span>
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
