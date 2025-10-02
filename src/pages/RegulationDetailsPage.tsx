@@ -17,6 +17,9 @@ import { api } from "../lib/api";
 import { ContentParser } from "@/components/ContentParser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatDocumentBySource } from "@/utils/documentFormatter";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 export default function RegulationDetailsPage() {
   const {
     id
@@ -70,6 +73,7 @@ export default function RegulationDetailsPage() {
   // Document content state
   const [documentContent, setDocumentContent] = useState<any>(null);
   const [loadingDocument, setLoadingDocument] = useState(false);
+  const [formattedDocument, setFormattedDocument] = useState<any>(null);
 
 
 
@@ -380,6 +384,31 @@ export default function RegulationDetailsPage() {
     try {
       const documentData = await api.getDocument(id);
       setDocumentContent(documentData);
+      
+      // Format the document based on source type
+      try {
+        if (documentData && documentData.raw_data) {
+          const formatted = formatDocumentBySource(documentData.raw_data);
+          setFormattedDocument(formatted);
+        } else if (documentData) {
+          // If no raw_data, format the document data directly
+          const formatted = formatDocumentBySource(documentData);
+          setFormattedDocument(formatted);
+        }
+      } catch (error) {
+        console.error('Error formatting document:', error);
+        // Set a fallback formatted document
+        setFormattedDocument({
+          id: documentData?.id || 'unknown',
+          source: documentData?.source || 'Unknown Source',
+          content: documentData?.content || 'No content available',
+          raw_data: documentData || {},
+          metadata: {
+            title: documentData?.title || 'Untitled Document',
+            source_url: documentData?.source_url
+          }
+        });
+      }
     } catch (error) {
       console.error('Error fetching document content:', error);
       toast({
@@ -704,33 +733,82 @@ export default function RegulationDetailsPage() {
                 <Skeleton className="h-4 w-5/6" />
                 <Skeleton className="h-4 w-4/5" />
               </div>
-            ) : documentContent ? (
-              <div className="space-y-4">
-                {documentContent.content && (
-                  <div className="prose prose-sm max-w-none">
-                    <ContentParser content={documentContent.content} />
-                  </div>
-                )}
-                {documentContent.title && (
-                  <div className="border-t pt-4">
-                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Document Title</h4>
-                    <p className="text-sm">{documentContent.title}</p>
-                  </div>
-                )}
-                {documentContent.source_url && (
-                  <div className="border-t pt-4">
-                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Source URL</h4>
-                    <a 
-                      href={documentContent.source_url} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
-                    >
-                      View Original Document
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                )}
+            ) : formattedDocument ? (
+              <div className="space-y-6">
+                {/* Document Metadata */}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Badge variant="outline">{formattedDocument.source}</Badge>
+                      {formattedDocument.metadata.effective_status && (
+                        <Badge variant={formattedDocument.metadata.effective_status === 'Active' ? 'default' : 'secondary'}>
+                          {formattedDocument.metadata.effective_status}
+                        </Badge>
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      {formattedDocument.metadata.title && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Title:</span>
+                          <p className="mt-1">{formattedDocument.metadata.title}</p>
+                        </div>
+                      )}
+                      {formattedDocument.metadata.section_number && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Section:</span>
+                          <p className="mt-1">{formattedDocument.metadata.section_number}</p>
+                        </div>
+                      )}
+                      {formattedDocument.metadata.department && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Department:</span>
+                          <p className="mt-1">{formattedDocument.metadata.department}</p>
+                        </div>
+                      )}
+                      {formattedDocument.metadata.bureau && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Bureau:</span>
+                          <p className="mt-1">{formattedDocument.metadata.bureau}</p>
+                        </div>
+                      )}
+                      {formattedDocument.metadata.last_updated && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Last Updated:</span>
+                          <p className="mt-1">{formattedDocument.metadata.last_updated}</p>
+                        </div>
+                      )}
+                      {formattedDocument.metadata.source_url && (
+                        <div className="col-span-2">
+                          <span className="font-medium text-muted-foreground">Source URL:</span>
+                          <a 
+                            href={formattedDocument.metadata.source_url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="mt-1 text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
+                          >
+                            View Original Document
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Document Content */}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">Document Content</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="prose prose-sm max-w-none">
+                      <ContentParser content={formattedDocument.content} />
+                    </div>
+                  </CardContent>
+                </Card>
+
               </div>
             ) : (
               <div className="text-center py-8">
