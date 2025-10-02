@@ -246,6 +246,27 @@ export const api = {
     }
   },
 
+  // Get document summary by doc_id (new endpoint)
+  async getDocumentSummaryByDocId(docId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/summary/${docId}`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching document summary by doc_id:', error);
+      throw error;
+    }
+  },
+
   // Get source details
   async getSource(sourceId: string): Promise<any> {
     try {

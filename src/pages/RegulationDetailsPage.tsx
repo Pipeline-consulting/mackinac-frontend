@@ -185,24 +185,20 @@ export default function RegulationDetailsPage() {
 
   // Function to fetch summary
   const fetchSummary = async () => {
-    if (!id || !currentRegulation || !currentRegulation.sourceId) {
-      console.log('Cannot fetch summary:', {
-        id,
-        currentRegulation: !!currentRegulation,
-        sourceId: currentRegulation?.sourceId
-      });
+    if (!id) {
+      console.log('Cannot fetch summary: no document ID');
       return;
     }
-    const sourceId = currentRegulation.sourceId;
-    const documentId = id;
-    console.log('Fetching summary for:', {
-      sourceId,
-      documentId
-    });
+    
+    console.log('Fetching summary for document ID:', id);
     setLoadingSummary(true);
     try {
-      const summaryData = await api.getDocumentSummary(sourceId, documentId);
+      const summaryData = await api.getDocumentSummaryByDocId(id);
       console.log('Summary data received:', summaryData);
+      console.log('Summary data type:', typeof summaryData);
+      console.log('Summary data keys:', Object.keys(summaryData || {}));
+      console.log('Summary.summary value:', summaryData?.summary);
+      console.log('Setting summary state to:', summaryData);
       setSummary(summaryData);
     } catch (error) {
       console.error('Error fetching summary:', error);
@@ -219,18 +215,14 @@ export default function RegulationDetailsPage() {
 
   // Function to regenerate summary
   const regenerateSummary = async () => {
-    if (!id || !currentRegulation || !currentRegulation.sourceId) {
+    if (!id) {
       return;
     }
-    const sourceId = currentRegulation.sourceId;
-    const documentId = id;
-    console.log('Regenerating summary for:', {
-      sourceId,
-      documentId
-    });
+    
+    console.log('Regenerating summary for document ID:', id);
     setLoadingSummary(true);
     try {
-      const summaryData = await api.getDocumentSummary(sourceId, documentId, true);
+      const summaryData = await api.getDocumentSummaryByDocId(id);
       setSummary(summaryData);
       toast({
         title: "Summary regenerated",
@@ -314,12 +306,22 @@ export default function RegulationDetailsPage() {
   }, [id]);
 
 
-  // Fetch summary when regulation data is available
+  // Fetch summary when document ID is available
   useEffect(() => {
-    if (id && currentRegulation && currentRegulation.sourceId) {
+    if (id) {
       fetchSummary();
     }
-  }, [id, currentRegulation]);
+  }, [id]);
+
+  // Debug: Log summary state changes
+  useEffect(() => {
+    console.log('Summary state changed:', summary);
+    console.log('Summary type:', typeof summary);
+    if (summary && typeof summary === 'object') {
+      console.log('Summary object keys:', Object.keys(summary));
+      console.log('Summary.summary:', summary.summary);
+    }
+  }, [summary]);
 
   // Fetch document content when component mounts
   useEffect(() => {
@@ -568,12 +570,22 @@ export default function RegulationDetailsPage() {
                              </TooltipProvider>
                            </div>
                             <div className="text-sm text-mine-shaft-800 space-y-3">
-                              {summary.summary ? (
+                              {summary && typeof summary === 'object' && summary.summary ? (
                                 <ContentParser content={summary.summary} />
-                              ) : summary.content ? (
+                              ) : summary && typeof summary === 'object' && summary.content ? (
                                 <ContentParser content={summary.content} />
+                              ) : typeof summary === 'string' ? (
+                                <ContentParser content={summary} />
                               ) : (
-                                <p>Summary content not available</p>
+                                <div>
+                                  <p>Summary content not available</p>
+                                  <details className="mt-2">
+                                    <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
+                                    <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
+                                      {JSON.stringify(summary, null, 2)}
+                                    </pre>
+                                  </details>
+                                </div>
                               )}
                             </div>
                          </div>
