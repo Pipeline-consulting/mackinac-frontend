@@ -4,7 +4,7 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
 import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -20,6 +20,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useDocument } from "@/hooks/useDocument";
+import { useSummary, useRegenerateSummary } from "@/hooks/useSummary";
 export default function RegulationDetailsPage() {
   const {
     id
@@ -43,9 +45,10 @@ export default function RegulationDetailsPage() {
   } = useAuth();
   const navigate = useNavigate();
 
-  // State for real regulation data
-  const [currentRegulation, setCurrentRegulation] = useState<any>(null);
-  const [loadingRegulation, setLoadingRegulation] = useState(true);
+  // Use TanStack Query hooks for data fetching
+  const { data: documentData, isLoading: loadingDocument } = useDocument(id);
+  const { data: summaryData, isLoading: loadingSummary } = useSummary(id);
+  const regenerateSummaryMutation = useRegenerateSummary();
 
   // New state for feedback dialog
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -54,10 +57,6 @@ export default function RegulationDetailsPage() {
 
   // New state for save dialog
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-
-  // Summary state
-  const [summary, setSummary] = useState<any>(null);
-  const [loadingSummary, setLoadingSummary] = useState(false);
 
   // AI Commentary state
   const [aiCommentary, setAiCommentary] = useState<Array<{
@@ -70,12 +69,55 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // Document content state
-  const [documentContent, setDocumentContent] = useState<any>(null);
-  const [loadingDocument, setLoadingDocument] = useState(false);
-  const [formattedDocument, setFormattedDocument] = useState<any>(null);
+  // Transform document data to regulation format
+  const currentRegulation = useMemo(() => {
+    if (!documentData) return null;
 
+    const content = documentData.raw_data || documentData;
+    console.log('[RegulationDetailsPage] useMemo: Transforming document to regulation:', JSON.stringify(content, null, 2));
 
+    return {
+      id: content._id || documentData.id || id,
+      title: content.title || content.section_number || 'Untitled Regulation',
+      regulationId: content.section_number || content._id || documentData.id || id,
+      department: documentData.source || content.source || 'Unknown Department',
+      division: content.act_info?.act_description || 'Regulatory Affairs',
+      filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+      effective: content.is_active ? 'Active' : 'N/A',
+      status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+      sourceId: documentData.source_id || content.source_id,
+      sourceName: documentData.source || content.source,
+      description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
+      sourceUrl: content.source_url || documentData.source_url
+    };
+  }, [documentData, id]);
+
+  // Format document for display
+  const formattedDocument = useMemo(() => {
+    if (!documentData) return null;
+
+    console.log('[RegulationDetailsPage] useMemo: Formatting document for display');
+
+    try {
+      if (documentData.raw_data) {
+        return formatDocumentBySource(documentData.raw_data);
+      } else {
+        return formatDocumentBySource(documentData);
+      }
+    } catch (error) {
+      console.error('[RegulationDetailsPage] useMemo: Error formatting document:', error);
+      return {
+        id: documentData?.id || 'unknown',
+        source: documentData?.source || 'Unknown Source',
+        content: documentData?.content || 'No content available',
+        raw_data: documentData || {},
+        metadata: {
+          title: documentData?.title || 'Untitled Document',
+          source_url: documentData?.source_url
+        }
+      };
+    }
+  }, [documentData]);
 
 
 
@@ -126,8 +168,10 @@ export default function RegulationDetailsPage() {
     setFeedbackOpen(true);
   };
   const handleSave = () => {
+    console.log('[RegulationDetailsPage] handleSave: Called with id:', id, 'saved:', saved);
     if (!id) return;
     if (saved) {
+      console.log('[RegulationDetailsPage] handleSave: Removing regulation from saved');
       // If already saved, remove it
       toggleSavedRegulation(id);
       toast({
@@ -136,13 +180,17 @@ export default function RegulationDetailsPage() {
         duration: 3000
       });
     } else {
+      console.log('[RegulationDetailsPage] handleSave: Opening save dialog');
       // If not saved, open save dialog
       setSaveDialogOpen(true);
     }
   };
   const handleSaveToFolder = (folderId: string) => {
+    console.log('[RegulationDetailsPage] handleSaveToFolder: Called with folderId:', folderId, 'id:', id);
+    console.log('[RegulationDetailsPage] handleSaveToFolder: currentFolder:', JSON.stringify(currentFolder, null, 2));
     if (!id) return;
     if (currentFolder && currentFolder.id !== folderId) {
+      console.log('[RegulationDetailsPage] handleSaveToFolder: Moving regulation to different folder');
       // Move to different folder
       moveRegulation(id, currentFolder.id, folderId);
       toast({
@@ -151,6 +199,7 @@ export default function RegulationDetailsPage() {
         duration: 3000
       });
     } else if (!currentFolder) {
+      console.log('[RegulationDetailsPage] handleSaveToFolder: Adding regulation to folder');
       // Add to folder
       addRegulationToFolder(id, folderId);
       toast({
@@ -183,165 +232,57 @@ export default function RegulationDetailsPage() {
     }
   };
 
-  // Function to fetch summary
-  const fetchSummary = async () => {
-    if (!id) {
-      console.log('Cannot fetch summary: no document ID');
-      return;
-    }
-    
-    console.log('Fetching summary for document ID:', id);
-    setLoadingSummary(true);
-    try {
-      const summaryData = await api.getDocumentSummaryByDocId(id);
-      console.log('Summary data received:', summaryData);
-      console.log('Summary data type:', typeof summaryData);
-      console.log('Summary data keys:', Object.keys(summaryData || {}));
-      console.log('Summary.summary value:', summaryData?.summary);
-      console.log('Setting summary state to:', summaryData);
-      setSummary(summaryData);
-    } catch (error) {
-      console.error('Error fetching summary:', error);
-      toast({
-        title: "Failed to fetch summary",
-        description: "Could not load the AI summary for this regulation.",
-        variant: "destructive",
-        duration: 3000
-      });
-    } finally {
-      setLoadingSummary(false);
-    }
-  };
-
-  // Function to regenerate summary
+  // Function to regenerate summary using TanStack Query mutation
   const regenerateSummary = async () => {
     if (!id) {
+      console.log('[RegulationDetailsPage] regenerateSummary: Cannot regenerate - no document ID');
       return;
     }
-    
-    console.log('Regenerating summary for document ID:', id);
-    setLoadingSummary(true);
+
     try {
-      const summaryData = await api.getDocumentSummaryByDocId(id);
-      setSummary(summaryData);
+      await regenerateSummaryMutation.mutateAsync(id);
       toast({
         title: "Summary regenerated",
         description: "The AI summary has been regenerated successfully.",
         duration: 3000
       });
     } catch (error) {
-      console.error('Error regenerating summary:', error);
+      console.error('[RegulationDetailsPage] regenerateSummary: Error:', error);
       toast({
         title: "Failed to regenerate summary",
         description: "Could not regenerate the AI summary.",
         variant: "destructive",
         duration: 3000
       });
-    } finally {
-      setLoadingSummary(false);
     }
   };
 
-  // Fetch regulation data when component mounts
-  useEffect(() => {
-    const fetchRegulationData = async () => {
-      if (!id) return;
-      setLoadingRegulation(true);
-      try {
-        // First, get all sources
-        const sources = await api.getSources();
-
-        // Search for the document in all sources
-        for (const source of sources) {
-          try {
-            const documentsData = await api.getSourceDocuments(source.id, 1, 100);
-            if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
-              const document = documentsData.documents.find((doc: any) => doc.id === id);
-              if (document) {
-                // Transform the document to match our regulation format
-                const content = document.content || {};
-                const regulation = {
-                  id: content._id || document.id,
-                  title: content.title || content.section_number || 'Untitled Regulation',
-                  regulationId: content.section_number || content._id || document.id,
-                  department: source.name,
-                  division: content.act_info?.act_description || 'Regulatory Affairs',
-                  filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
-                  effective: content.is_active ? 'Active' : 'N/A',
-                  status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
-                  sourceId: source.id,
-                  sourceName: source.name,
-                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-                  sourceUrl: content.source_url
-                };
-                setCurrentRegulation(regulation);
-                break;
-              }
-            }
-          } catch (docError) {
-            console.error(`Error fetching documents for source ${source.id}:`, docError);
-            // Continue with other sources
-          }
-        }
-
-        // If not found in any source, use mock data as fallback
-        if (!currentRegulation) {
-          const mockReg = mockRegulations.find(reg => reg.id === id);
-          if (mockReg) {
-            setCurrentRegulation(mockReg);
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching regulation data:', error);
-        // Fallback to mock data
-        const mockReg = mockRegulations.find(reg => reg.id === id);
-        if (mockReg) {
-          setCurrentRegulation(mockReg);
-        }
-      } finally {
-        setLoadingRegulation(false);
-      }
-    };
-    fetchRegulationData();
-  }, [id]);
-
-
-  // Fetch summary when document ID is available
-  useEffect(() => {
-    if (id) {
-      fetchSummary();
-    }
-  }, [id]);
-
-  // Debug: Log summary state changes
-  useEffect(() => {
-    console.log('Summary state changed:', summary);
-    console.log('Summary type:', typeof summary);
-    if (summary && typeof summary === 'object') {
-      console.log('Summary object keys:', Object.keys(summary));
-      console.log('Summary.summary:', summary.summary);
-    }
-  }, [summary]);
-
-  // Fetch document content when component mounts
-  useEffect(() => {
-    if (id) {
-      fetchDocumentContent();
-    }
-  }, [id]);
-
   // Function to generate AI commentary using the commentary API
   const generateAICommentary = async () => {
-    if (!currentRegulation || !user?.id || loadingCommentary) return;
+    console.log('[RegulationDetailsPage] generateAICommentary: Called');
+    console.log('[RegulationDetailsPage] generateAICommentary: currentRegulation:', JSON.stringify(currentRegulation, null, 2));
+    console.log('[RegulationDetailsPage] generateAICommentary: user?.id:', user?.id);
+    console.log('[RegulationDetailsPage] generateAICommentary: loadingCommentary:', loadingCommentary);
+
+    if (!currentRegulation || !user?.id || loadingCommentary) {
+      console.log('[RegulationDetailsPage] generateAICommentary: Conditions not met, returning early');
+      return;
+    }
+
+    console.log('[RegulationDetailsPage] generateAICommentary: Starting commentary generation');
     setLoadingCommentary(true);
     try {
+      console.log('[RegulationDetailsPage] generateAICommentary: Calling API with sourceId:', currentRegulation.sourceId, 'id:', id);
       // Use the new commentary endpoint
       const data = await api.getDocumentCommentary(currentRegulation.sourceId, id, false);
+      console.log('[RegulationDetailsPage] generateAICommentary: API response:', JSON.stringify(data, null, 2));
 
       // Transform the response to match our existing structure
       const commentaries = [];
       if (data.commentaries && Array.isArray(data.commentaries)) {
+        console.log('[RegulationDetailsPage] generateAICommentary: Processing', data.commentaries.length, 'commentaries');
         data.commentaries.forEach((item: any, index: number) => {
+          console.log('[RegulationDetailsPage] generateAICommentary: Commentary', index, ':', JSON.stringify(item, null, 2));
           commentaries.push({
             id: `commentary-${Date.now()}-${index}`,
             expert: item.agent_name || `Expert ${index + 1}`,
@@ -351,6 +292,7 @@ export default function RegulationDetailsPage() {
           });
         });
       }
+      console.log('[RegulationDetailsPage] generateAICommentary: Transformed commentaries:', JSON.stringify(commentaries, null, 2));
       setAiCommentary(commentaries);
       setCommentaryGenerated(true);
       if (commentaries.length > 0) {
@@ -367,7 +309,7 @@ export default function RegulationDetailsPage() {
         });
       }
     } catch (error) {
-      console.error('Error generating AI commentary:', error);
+      console.error('[RegulationDetailsPage] generateAICommentary: Error generating AI commentary:', error);
       toast({
         title: "Failed to generate commentary",
         description: "Could not generate AI expert commentary. Please try again.",
@@ -375,54 +317,11 @@ export default function RegulationDetailsPage() {
         duration: 3000
       });
     } finally {
+      console.log('[RegulationDetailsPage] generateAICommentary: Setting loadingCommentary to false');
       setLoadingCommentary(false);
     }
   };
 
-  // Function to fetch document content
-  const fetchDocumentContent = async () => {
-    if (!id) return;
-    setLoadingDocument(true);
-    try {
-      const documentData = await api.getDocument(id);
-      setDocumentContent(documentData);
-      
-      // Format the document based on source type
-      try {
-        if (documentData && documentData.raw_data) {
-          const formatted = formatDocumentBySource(documentData.raw_data);
-          setFormattedDocument(formatted);
-        } else if (documentData) {
-          // If no raw_data, format the document data directly
-          const formatted = formatDocumentBySource(documentData);
-          setFormattedDocument(formatted);
-        }
-      } catch (error) {
-        console.error('Error formatting document:', error);
-        // Set a fallback formatted document
-        setFormattedDocument({
-          id: documentData?.id || 'unknown',
-          source: documentData?.source || 'Unknown Source',
-          content: documentData?.content || 'No content available',
-          raw_data: documentData || {},
-          metadata: {
-            title: documentData?.title || 'Untitled Document',
-            source_url: documentData?.source_url
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching document content:', error);
-      toast({
-        title: "Failed to fetch document",
-        description: "Could not load the original document content.",
-        variant: "destructive",
-        duration: 3000
-      });
-    } finally {
-      setLoadingDocument(false);
-    }
-  };
   return <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
       <div className="mb-6">
         <div className="flex justify-between items-center mt-2">
@@ -433,7 +332,7 @@ export default function RegulationDetailsPage() {
             </Button>
             
             <div>
-              {loadingRegulation ? <div className="space-y-2">
+              {loadingDocument ? <div className="space-y-2">
                   <Skeleton className="h-6 w-48" />
                   <Skeleton className="h-4 w-80" />
                 </div> : currentRegulation ? <>
@@ -493,7 +392,7 @@ export default function RegulationDetailsPage() {
               {
                 value: "summary",
                 label: "Rule Summary",
-                content: loadingRegulation ? (
+                content: loadingDocument ? (
                   <div className="space-y-4">
                     {/* Regulation Info Skeleton */}
                     <div className="flex justify-between items-center">
@@ -552,15 +451,15 @@ export default function RegulationDetailsPage() {
                              <Skeleton className="h-4 w-5/6" />
                            </div>
                          </div>
-                       ) : summary ? (
+                       ) : summaryData ? (
                          <div className="rounded-lg pb-5">
                            <div className="flex justify-between items-start mb-3">
                              <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
                              <TooltipProvider>
                                <Tooltip>
                                  <TooltipTrigger asChild>
-                                   <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={loadingSummary} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
-                                     <RefreshCw className={`h-3 w-3 ${loadingSummary ? 'animate-spin' : ''}`} />
+                                   <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={regenerateSummaryMutation.isPending} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
+                                     <RefreshCw className={`h-3 w-3 ${regenerateSummaryMutation.isPending ? 'animate-spin' : ''}`} />
                                    </Button>
                                  </TooltipTrigger>
                                  <TooltipContent>
@@ -570,19 +469,19 @@ export default function RegulationDetailsPage() {
                              </TooltipProvider>
                            </div>
                             <div className="text-sm text-mine-shaft-800 space-y-3">
-                              {summary && typeof summary === 'object' && summary.summary ? (
-                                <ContentParser content={summary.summary} />
-                              ) : summary && typeof summary === 'object' && summary.content ? (
-                                <ContentParser content={summary.content} />
-                              ) : typeof summary === 'string' ? (
-                                <ContentParser content={summary} />
+                              {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
+                                <ContentParser content={summaryData.summary} />
+                              ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
+                                <ContentParser content={summaryData.content} />
+                              ) : typeof summaryData === 'string' ? (
+                                <ContentParser content={summaryData} />
                               ) : (
                                 <div>
                                   <p>Summary content not available</p>
                                   <details className="mt-2">
                                     <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
                                     <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
-                                      {JSON.stringify(summary, null, 2)}
+                                      {JSON.stringify(summaryData, null, 2)}
                                     </pre>
                                   </details>
                                 </div>
@@ -591,21 +490,9 @@ export default function RegulationDetailsPage() {
                          </div>
                        ) : (
                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                           <div className="flex justify-between items-center">
-                             <div>
-                               <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
-                               <p className="text-sm text-yellow-700">Generate an AI summary for this regulation</p>
-                             </div>
-                             <Button variant="outline" size="sm" onClick={fetchSummary} disabled={loadingSummary} className="text-yellow-700 border-yellow-300 hover:bg-yellow-100">
-                               {loadingSummary ? (
-                                 <>
-                                   <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                                   Generating...
-                                 </>
-                               ) : (
-                                 'Generate Summary'
-                               )}
-                             </Button>
+                           <div className="text-center">
+                             <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                             <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
                            </div>
                          </div>
                        )}
@@ -830,21 +717,6 @@ export default function RegulationDetailsPage() {
                   </div>
                   <p className="text-sm">No original documentation available for this regulation.</p>
                 </div>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={fetchDocumentContent} 
-                  disabled={loadingDocument}
-                >
-                  {loadingDocument ? (
-                    <>
-                      <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    'Load Document'
-                  )}
-                </Button>
               </div>
             )}
           </div>

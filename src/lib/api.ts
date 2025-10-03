@@ -182,6 +182,7 @@ export const webSocketManager = new WebSocketManager();
 export const api = {
   // Get available sources
   async getSources(): Promise<APISource[]> {
+    console.log('[API] getSources: Fetching sources from:', `${API_BASE_URL}/sources`);
     try {
       const response = await fetch(`${API_BASE_URL}/sources`, {
         method: 'GET',
@@ -190,14 +191,18 @@ export const api = {
         },
       });
 
+      console.log('[API] getSources: Response status:', response.status, response.statusText);
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const data: SourcesResponse = await response.json();
+      console.log('[API] getSources: Response data:', JSON.stringify(data, null, 2));
+      console.log('[API] getSources: Returning sources:', JSON.stringify(data.sources, null, 2));
       return data.sources;
     } catch (error) {
-      console.error('Error fetching sources:', error);
+      console.error('[API] getSources: Error fetching sources:', error);
       throw error;
     }
   },
@@ -248,6 +253,8 @@ export const api = {
 
   // Get document summary by doc_id (new endpoint)
   async getDocumentSummaryByDocId(docId: string): Promise<any> {
+    console.log('[API] getDocumentSummaryByDocId: Fetching summary for doc_id:', docId);
+    console.log('[API] getDocumentSummaryByDocId: URL:', `${API_BASE_URL}/summary/${docId}`);
     try {
       const response = await fetch(`${API_BASE_URL}/summary/${docId}`, {
         method: 'POST',
@@ -256,13 +263,19 @@ export const api = {
         },
       });
 
+      console.log('[API] getDocumentSummaryByDocId: Response status:', response.status, response.statusText);
+
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getDocumentSummaryByDocId: Error response:', errorText);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return await response.json();
+      const data = await response.json();
+      console.log('[API] getDocumentSummaryByDocId: Response data:', JSON.stringify(data, null, 2));
+      return data;
     } catch (error) {
-      console.error('Error fetching document summary by doc_id:', error);
+      console.error('[API] getDocumentSummaryByDocId: Error fetching document summary by doc_id:', error);
       throw error;
     }
   },
@@ -290,6 +303,8 @@ export const api = {
 
   // Get source documents
   async getSourceDocuments(sourceId: string, page: number = 1, pageSize: number = 20): Promise<any> {
+    console.log('[API] getSourceDocuments: Fetching documents for source:', sourceId, 'page:', page, 'pageSize:', pageSize);
+    console.log('[API] getSourceDocuments: URL:', `${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`);
     try {
       const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`, {
         method: 'GET',
@@ -298,19 +313,28 @@ export const api = {
         },
       });
 
+      console.log('[API] getSourceDocuments: Response status:', response.status, response.statusText);
+
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getSourceDocuments: Error response:', errorText);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return await response.json();
+      const data = await response.json();
+      console.log('[API] getSourceDocuments: Response data:', JSON.stringify(data, null, 2));
+      console.log('[API] getSourceDocuments: Number of documents:', data.documents?.length || 0);
+      return data;
     } catch (error) {
-      console.error('Error fetching source documents:', error);
+      console.error('[API] getSourceDocuments: Error fetching source documents:', error);
       throw error;
     }
   },
 
   // Get document commentary
   async getDocumentCommentary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
+    console.log('[API] getDocumentCommentary: Fetching commentary for source:', sourceId, 'document:', documentId, 'forceRegenerate:', forceRegenerate);
+    console.log('[API] getDocumentCommentary: URL:', `${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`);
     try {
       const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`, {
         method: 'POST',
@@ -319,19 +343,28 @@ export const api = {
         },
       });
 
+      console.log('[API] getDocumentCommentary: Response status:', response.status, response.statusText);
+
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getDocumentCommentary: Error response:', errorText);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return await response.json();
+      const data = await response.json();
+      console.log('[API] getDocumentCommentary: Response data:', JSON.stringify(data, null, 2));
+      console.log('[API] getDocumentCommentary: Number of commentaries:', data.commentaries?.length || 0);
+      return data;
     } catch (error) {
-      console.error('Error fetching document commentary:', error);
+      console.error('[API] getDocumentCommentary: Error fetching document commentary:', error);
       throw error;
     }
   },
 
   // Get document content
   async getDocument(docId: string): Promise<any> {
+    console.log('[API] getDocument: Fetching document for doc_id:', docId);
+    console.log('[API] getDocument: URL:', `${API_BASE_URL}/documents/${docId}`);
     try {
       const response = await fetch(`${API_BASE_URL}/documents/${docId}`, {
         method: 'GET',
@@ -340,13 +373,19 @@ export const api = {
         },
       });
 
+      console.log('[API] getDocument: Response status:', response.status, response.statusText);
+
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getDocument: Error response:', errorText);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return await response.json();
+      const data = await response.json();
+      console.log('[API] getDocument: Response data:', JSON.stringify(data, null, 2));
+      return data;
     } catch (error) {
-      console.error('Error fetching document:', error);
+      console.error('[API] getDocument: Error fetching document:', error);
       throw error;
     }
   },
