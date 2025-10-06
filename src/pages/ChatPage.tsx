@@ -602,14 +602,20 @@ export default function ChatPage() {
         return;
       }
     }
+    const messageText = input;
     const userMessage: Message = {
       id: Date.now().toString(),
-      content: input || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
+      content: messageText || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
       sender: "user",
       timestamp: new Date(),
       attachments: attachments.length > 0 ? attachments : undefined
     };
-    const messageText = input;
+    
+    console.log('=== CREATING USER MESSAGE ===');
+    console.log('Input value:', input);
+    console.log('Message text:', messageText);
+    console.log('User message content:', userMessage.content);
+    
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
@@ -675,15 +681,21 @@ export default function ChatPage() {
           },
           // onCompletion
           async (data) => {
+            console.log('=== COMPLETION HANDLER ===');
             console.log('Completion data:', data);
-            console.log('User message:', userMessage);
+            console.log('User message content:', userMessage.content);
             
             // Save messages to Supabase immediately with the actual content
             if (user?.id && currentConversationId && userMessage.content && data.answer) {
+              console.log('✅ Save conditions met, proceeding...');
+              
               try {
-                console.log('Saving messages - User:', userMessage.content, 'AI:', data.answer);
+                // STEP 1: Ensure chat_history exists FIRST
+                const conversationTitle = userMessage.content.trim() ? 
+                  (userMessage.content.slice(0, 50) + (userMessage.content.length > 50 ? "..." : "")) : 
+                  "New Conversation";
                 
-                // Check if chat_history record exists
+                console.log('Step 1: Checking for existing chat_history...');
                 const { data: existingHistory, error: selectError } = await supabase
                   .from('chat_history')
                   .select('*')
@@ -692,95 +704,100 @@ export default function ChatPage() {
                   .maybeSingle();
 
                 if (selectError) {
-                  console.error('Error checking chat history:', selectError);
+                  console.error('❌ Error selecting chat history:', selectError);
+                  throw selectError;
                 }
 
-                let chatHistoryId;
-                const conversationTitle = userMessage.content ? 
-                  (userMessage.content.slice(0, 50) + (userMessage.content.length > 50 ? "..." : "")) : 
-                  "New Conversation";
+                let chatHistoryId: string;
                 
                 if (!existingHistory) {
-                  // Create new chat_history record
+                  console.log('Step 2: Creating new chat_history record...');
                   const { data: newHistory, error: createError } = await supabase
                     .from('chat_history')
                     .insert({
                       user_id: user.id,
                       external_conversation_id: currentConversationId,
                       title: conversationTitle,
-                      message_count: 2
+                      message_count: 0
                     })
                     .select()
                     .single();
 
                   if (createError) {
-                    console.error('Error creating chat history:', createError);
-                    toast({
-                      title: "Error",
-                      description: `Failed to save conversation: ${createError.message}`,
-                      variant: "destructive",
-                    });
-                    return;
+                    console.error('❌ Error creating chat history:', createError);
+                    throw createError;
                   }
+                  
                   chatHistoryId = newHistory.id;
-                  console.log('Created new chat history:', chatHistoryId);
+                  console.log('✅ Created chat_history:', chatHistoryId);
                 } else {
-                  // Update existing record
                   chatHistoryId = existingHistory.id;
-                  const newCount = (existingHistory.message_count || 0) + 2;
-                  const updatedTitle = existingHistory.title && existingHistory.title !== "undefined..." ? 
-                    existingHistory.title : conversationTitle;
-                    
-                  const { error: updateError } = await supabase
-                    .from('chat_history')
-                    .update({
-                      message_count: newCount,
-                      title: updatedTitle
-                    })
-                    .eq('id', chatHistoryId);
-
-                  if (updateError) {
-                    console.error('Error updating chat history:', updateError);
+                  console.log('✅ Found existing chat_history:', chatHistoryId);
+                  
+                  // Update title if it's "undefined..."
+                  if (existingHistory.title === "undefined..." || !existingHistory.title) {
+                    await supabase
+                      .from('chat_history')
+                      .update({ title: conversationTitle })
+                      .eq('id', chatHistoryId);
+                    console.log('✅ Fixed undefined title');
                   }
-                  console.log('Updated chat history:', chatHistoryId, 'new count:', newCount);
                 }
 
-                // Save both messages
-                const messagesToSave = [
-                  {
-                    chat_history_id: chatHistoryId,
-                    content: userMessage.content,
-                    sender: 'user',
-                    timestamp: userMessage.timestamp.toISOString()
-                  },
-                  {
-                    chat_history_id: chatHistoryId,
-                    content: data.answer,
-                    sender: 'ai',
-                    timestamp: new Date().toISOString()
-                  }
-                ];
-
-                console.log('Inserting messages:', messagesToSave);
-                const { data: insertedMessages, error: messagesError } = await supabase
+                // STEP 2: Now save messages with the guaranteed chat_history_id
+                console.log('Step 3: Inserting messages into chat_messages...');
+                console.log('Saving user message:', userMessage.content);
+                console.log('Saving AI message:', data.answer);
+                
+                const { data: insertedMessages, error: insertError } = await supabase
                   .from('chat_messages')
-                  .insert(messagesToSave)
+                  .insert([
+                    {
+                      chat_history_id: chatHistoryId,
+                      content: userMessage.content,
+                      sender: 'user',
+                      timestamp: userMessage.timestamp.toISOString()
+                    },
+                    {
+                      chat_history_id: chatHistoryId,
+                      content: data.answer,
+                      sender: 'ai',
+                      timestamp: new Date().toISOString()
+                    }
+                  ])
                   .select();
-
-                if (messagesError) {
-                  console.error('Error saving messages:', messagesError);
+                
+                if (insertError) {
+                  console.error('❌ Error inserting messages:', insertError);
                   toast({
                     title: "Error",
-                    description: `Failed to save messages: ${messagesError.message}`,
+                    description: `Failed to save messages: ${insertError.message}`,
                     variant: "destructive",
                   });
-                } else {
-                  console.log('Messages saved successfully:', insertedMessages);
-                  toast({
-                    title: "Saved",
-                    description: "Conversation saved to history",
-                  });
+                  return;
                 }
+                
+                console.log('✅ Messages inserted successfully:', insertedMessages);
+
+                // STEP 3: Update message count
+                console.log('Step 4: Updating message count...');
+                const { error: updateError } = await supabase
+                  .from('chat_history')
+                  .update({
+                    message_count: (existingHistory?.message_count || 0) + 2
+                  })
+                  .eq('id', chatHistoryId);
+                
+                if (updateError) {
+                  console.error('❌ Error updating message count:', updateError);
+                } else {
+                  console.log('✅ Updated message count');
+                }
+
+                toast({
+                  title: "Saved",
+                  description: "Conversation saved to history",
+                });
               } catch (error) {
                 console.error('Error saving conversation to Supabase:', error);
                 toast({
@@ -899,60 +916,67 @@ export default function ChatPage() {
                     });
                     
                     // Save to Supabase after capturing content
-                    if (user?.id && currentConversationId && finalAiContent) {
+                    if (user?.id && currentConversationId && finalAiContent && userMessage.content) {
+                      console.log('=== FALLBACK: SAVE CONDITIONS MET ===');
+                      
                       (async () => {
                         try {
-                          console.log('Fallback: Saving messages - User:', userMessage.content, 'AI:', finalAiContent);
+                          // STEP 1: Ensure chat_history exists FIRST
+                          const conversationTitle = userMessage.content.trim() ? 
+                            (userMessage.content.slice(0, 50) + (userMessage.content.length > 50 ? "..." : "")) : 
+                            "New Conversation";
                           
-                          // Get or create chat_history record
-                          const { data: chatHistoryData, error: historyError } = await supabase
+                          console.log('Fallback Step 1: Checking for existing chat_history...');
+                          const { data: existingHistory, error: selectError } = await supabase
                             .from('chat_history')
                             .select('*')
                             .eq('user_id', user.id)
                             .eq('external_conversation_id', currentConversationId)
                             .maybeSingle();
 
-                          let chatHistoryId;
-                          const conversationTitle = userMessage.content ? 
-                            (userMessage.content.slice(0, 50) + (userMessage.content.length > 50 ? "..." : "")) : 
-                            "New Conversation";
+                          if (selectError) {
+                            console.error('Fallback: Error selecting chat history:', selectError);
+                            throw selectError;
+                          }
+
+                          let chatHistoryId: string;
                           
-                          if (!chatHistoryData) {
+                          if (!existingHistory) {
+                            console.log('Fallback Step 2: Creating new chat_history record...');
                             const { data: newHistory, error: createError } = await supabase
                               .from('chat_history')
                               .insert({
                                 user_id: user.id,
                                 external_conversation_id: currentConversationId,
                                 title: conversationTitle,
-                                message_count: 2
+                                message_count: 0
                               })
                               .select()
                               .single();
 
                             if (createError) {
-                              console.error('Error creating chat history:', createError);
-                              toast({
-                                title: "Error",
-                                description: `Failed to create history: ${createError.message}`,
-                                variant: "destructive",
-                              });
-                              return;
+                              console.error('Fallback: Error creating chat history:', createError);
+                              throw createError;
                             }
+                            
                             chatHistoryId = newHistory.id;
-                            console.log('Fallback: Created chat history:', chatHistoryId);
+                            console.log('✅ Fallback: Created chat_history:', chatHistoryId);
                           } else {
-                            chatHistoryId = chatHistoryData.id;
-                            await supabase
-                              .from('chat_history')
-                              .update({
-                                message_count: (chatHistoryData.message_count || 0) + 2,
-                                title: chatHistoryData.title && chatHistoryData.title !== "undefined..." ? chatHistoryData.title : conversationTitle
-                              })
-                              .eq('id', chatHistoryId);
-                            console.log('Fallback: Updated chat history:', chatHistoryId);
+                            chatHistoryId = existingHistory.id;
+                            console.log('✅ Fallback: Found existing chat_history:', chatHistoryId);
+                            
+                            // Update title if it's "undefined..."
+                            if (existingHistory.title === "undefined..." || !existingHistory.title) {
+                              await supabase
+                                .from('chat_history')
+                                .update({ title: conversationTitle })
+                                .eq('id', chatHistoryId);
+                              console.log('✅ Fallback: Fixed undefined title');
+                            }
                           }
 
-                          // Save both messages
+                          // STEP 2: Now save messages
+                          console.log('Fallback Step 3: Inserting messages...');
                           const { data: insertedMessages, error: insertError } = await supabase
                             .from('chat_messages')
                             .insert([
@@ -972,21 +996,34 @@ export default function ChatPage() {
                             .select();
                           
                           if (insertError) {
-                            console.error('Fallback: Error inserting messages:', insertError);
+                            console.error('❌ Fallback: Error inserting messages:', insertError);
                             toast({
                               title: "Error",
                               description: `Failed to save messages: ${insertError.message}`,
                               variant: "destructive",
                             });
-                          } else {
-                            console.log('Fallback: Messages saved successfully:', insertedMessages);
-                            toast({
-                              title: "Saved",
-                              description: "Conversation saved to history",
-                            });
+                            return;
                           }
+                          
+                          console.log('✅ Fallback: Messages inserted:', insertedMessages);
+
+                          // STEP 3: Update message count
+                          console.log('Fallback Step 4: Updating message count...');
+                          await supabase
+                            .from('chat_history')
+                            .update({
+                              message_count: (existingHistory?.message_count || 0) + 2
+                            })
+                            .eq('id', chatHistoryId);
+                          
+                          console.log('✅ Fallback: Updated message count');
+
+                          toast({
+                            title: "Saved",
+                            description: "Conversation saved to history",
+                          });
                         } catch (error) {
-                          console.error('Error saving to Supabase:', error);
+                          console.error('❌ Fallback: Error saving to Supabase:', error);
                           toast({
                             title: "Error",
                             description: "Failed to save conversation",
@@ -994,6 +1031,12 @@ export default function ChatPage() {
                           });
                         }
                       })();
+                    } else {
+                      console.log('=== FALLBACK: SAVE CONDITIONS NOT MET ===');
+                      console.log('User ID:', user?.id);
+                      console.log('Conversation ID:', currentConversationId);
+                      console.log('User message content:', userMessage.content);
+                      console.log('AI content:', finalAiContent);
                     }
                     
                     return updatedMessages;
