@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Plus, Play, Edit, Trash2, Save } from "lucide-react";
+import { Plus, Play, Edit, Trash2, Save, Search, X, ArrowLeft } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { toast } from "../hooks/use-toast";
 import { api } from "../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -18,6 +19,7 @@ import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../ty
 
 export default function ChatAgentDetailsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   
   // Q&A Testing State
   const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
@@ -27,6 +29,25 @@ export default function ChatAgentDetailsPage() {
   const [newQuestion, setNewQuestion] = useState('');
   const [newExpectedAnswer, setNewExpectedAnswer] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Text highlighting function
+  const highlightText = (text: string, query: string) => {
+    if (!query.trim()) return text;
+    
+    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const parts = text.split(regex);
+    
+    return parts.map((part, index) => 
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 px-1 rounded">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
 
   // Prompt Templates State
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -521,29 +542,25 @@ Guidelines:
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <Alert className="mb-6">
-        <AlertDescription>
-          🚧 This feature is still in development and may have limited functionality.
-        </AlertDescription>
-      </Alert>
       
-      {/* <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold mb-2">Chat Agent</h1>
-          <p className="text-muted-foreground">General-purpose conversational AI assistant</p>
-        </div>
-        <Button 
-          onClick={handlePublishPrompt}
-          disabled={hasUnsavedChanges || !activeTemplate}
+      {/* Header with Back Button and Title */}
+      <div className="mb-6 flex items-center gap-4">
+        <Button
+          variant="ghost"
           size="sm"
-          className="shrink-0"
+          onClick={() => navigate('/agents')}
+          className="flex items-center gap-2"
         >
-          <Upload className="h-4 w-4 mr-2" />
-          Activate Current
+          <ArrowLeft className="h-4 w-4" />
+          Back
         </Button>
-      </div> */}
+        <div>
+          <h1 className="text-2xl font-bold">Chat Agent Details</h1>
+          <p className="text-muted-foreground">Manage prompt templates and test Q&A interactions</p>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-168px)]">
         {/* Left Panel - Tabbed Interface */}
         <div className="bg-card rounded-lg border h-full">
           <RegulationTabs
@@ -554,39 +571,38 @@ Guidelines:
                 content: (
                   <div className="space-y-4 h-full flex flex-col">
                      <div className="flex justify-between items-center">
-                       <h3 className="text-lg font-semibold">System Prompt</h3>
-                       <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            {activeTemplate ? activeTemplate.name : 'No Template'}
+                          </span>
+                          {activeTemplate?.is_active && (
+                            <Badge variant="secondary" className="text-xs">
+                              Active
+                            </Badge>
+                          )}
+                        </div>
                          <div className="flex items-center gap-2">
-                           <span className="text-sm text-muted-foreground">
-                             {activeTemplate ? activeTemplate.name : 'No Template'}
-                           </span>
-                           {activeTemplate?.is_active && (
-                             <Badge variant="secondary" className="text-xs">
-                               Active
-                             </Badge>
+                           {hasUnsavedChanges && (
+                             <Button
+                               onClick={handleCancelChanges}
+                               size="sm"
+                               variant="outline"
+                               className="bg-red-500 text-white border-red-500 hover:bg-red-600 hover:text-red-100 hover:border-red-600"
+                             >
+                               Cancel
+                             </Button>
                            )}
-                         </div>
-                        <Button
-                          onClick={handleSaveSystemPrompt}
-                          disabled={!hasUnsavedChanges}
-                          size="sm"
-                          variant={hasUnsavedChanges ? "default" : "outline"}
-                        >
-                          <Save className="h-4 w-4 mr-2" />
-                          Save
-                        </Button>
-                        {hasUnsavedChanges && (
                           <Button
-                            onClick={handleCancelChanges}
+                            onClick={handleSaveSystemPrompt}
+                            disabled={!hasUnsavedChanges}
                             size="sm"
-                            variant="outline"
-                            className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
+                            variant={hasUnsavedChanges ? "default" : "outline"}
                           >
-                            Cancel
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
                           </Button>
-                        )}
-                      </div>
-                    </div>
+                         </div>
+                     </div>
                     
                     <Textarea
                       value={editableSystemPrompt}
@@ -624,46 +640,59 @@ Guidelines:
                         <div className="animate-spin h-8 w-8 border border-current border-t-transparent rounded-full" />
                       </div>
                     ) : (
-                      <div className="space-y-3 max-h-96 overflow-y-auto">
-                        {templates.map((template) => (
-                          <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'ring-2 ring-primary' : ''}`}>
+                      <div className="space-y-3">
+                        {templates
+                          .sort((a, b) => {
+                            // Active template first
+                            if (a.is_active && !b.is_active) return -1;
+                            if (!a.is_active && b.is_active) return 1;
+                            return 0;
+                          })
+                          .map((template) => (
+                          <Card 
+                            key={template.id} 
+                            className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 shadow-none border-none' : ''}`}
+                            onClick={() => handleOpenEditTemplateModal(template)}
+                          >
                             <CardHeader className="pb-2">
                               <div className="flex justify-between items-start">
-                                <div>
-                                  <CardTitle className="text-sm font-medium">{template.name}</CardTitle>
-                                  <p className="text-xs text-muted-foreground mt-1">{template.description}</p>
-                                </div>
+                                 <div>
+                                   <CardTitle className={`text-sm font-medium ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : ''}`}>{template.name}</CardTitle>
+                                   <p className={`text-xs mt-1 ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>{template.description}</p>
+                                 </div>
                                 <div className="flex items-center gap-2">
-                                  {template.is_active && (
-                                    <Badge variant="secondary" className="text-xs">Active</Badge>
-                                  )}
-                                  <div className="flex gap-1">
-                                    {!template.is_active && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => handleActivateTemplate(template)}
-                                        className="h-6 px-2 text-xs"
-                                      >
-                                        Activate
-                                      </Button>
-                                    )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() => handleOpenEditTemplateModal(template)}
-                                      className="h-6 w-6 p-0"
-                                      title="Edit this template"
-                                    >
-                                      <Edit className="h-3 w-3" />
-                                    </Button>
-                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenEditTemplateModal(template);
+                                    }}
+                                    className="h-6 w-6 p-0"
+                                    title="Edit this template"
+                                  >
+                                    <Edit className="h-3 w-3" />
+                                  </Button>
                                 </div>
                               </div>
                             </CardHeader>
                             <CardContent className="pt-0">
-                              <div className="text-xs text-muted-foreground">
-                                Created: {new Date(template.date_created).toLocaleDateString()}
+                              <div className="flex justify-between items-end">
+                                 <div className={`text-xs ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>
+                                   Created: {new Date(template.date_created).toLocaleDateString()}
+                                 </div>
+                                {!template.is_active && (
+                                  <Button
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleActivateTemplate(template);
+                                    }}
+                                    className="h-7"
+                                  >
+                                    Activate
+                                  </Button>
+                                )}
                               </div>
                             </CardContent>
                           </Card>
@@ -685,9 +714,6 @@ Guidelines:
             <div>
               <h3 className="font-medium">Q&A Testing</h3>
               <div className="flex items-center gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {activeTemplate ? activeTemplate.name : 'No Template Selected'}
-                </p>
                 {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
                   <Badge variant="outline" className="text-xs">
                     Cached Results
@@ -766,21 +792,39 @@ Guidelines:
           </div>
 
           {/* Q&A List */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {qaTests.map((qa) => (
-              <Card key={qa.id} className={`relative ${qa.status === 'matching' ? 'border-green-200 bg-green-50/50' : qa.status === 'different' ? 'border-red-200 bg-red-50/50' : ''}`}>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 max-h-[calc(100vh-300px)] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
+            {/* Search Bar */}
+            <div className="relative mb-4">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search questions..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 pr-10"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            
+            {qaTests
+              .filter((qa) => 
+                qa.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                qa.expectedAnswer.toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map((qa) => (
+              <Card key={qa.id} className="relative bg-white border border-border">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div className="flex items-start gap-2 flex-1">
-                      <CardTitle className="text-sm font-medium flex-1">{qa.question}</CardTitle>
-                      {qa.status && qa.status !== 'pending' && (
-                        <Badge 
-                          variant={qa.status === 'matching' ? 'default' : 'destructive'}
-                          className="text-xs"
-                        >
-                          {qa.status === 'matching' ? '✓ Match' : '✗ Different'}
-                        </Badge>
-                      )}
+                      <CardTitle className="text-base font-bold flex-1">
+                        Q. {highlightText(qa.question, searchQuery)}
+                      </CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
@@ -818,7 +862,7 @@ Guidelines:
                     <div>
                       <Label className="text-xs text-muted-foreground">Expected Answer</Label>
                       <div className="mt-1 p-2 bg-muted/30 rounded text-xs">
-                        {qa.expectedAnswer}
+                        {highlightText(qa.expectedAnswer, searchQuery)}
                       </div>
                     </div>
                   </div>

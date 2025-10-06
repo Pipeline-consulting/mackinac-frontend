@@ -1,0 +1,592 @@
+import { useState, useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "../contexts/AuthContext";
+import { api } from "../lib/api";
+import type { APISource } from "../types";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { supabase } from "@/integrations/supabase/client";
+
+interface FileAttachment {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+}
+
+interface Message {
+  id: string;
+  content: string;
+  sender: "user" | "ai";
+  timestamp: Date;
+  attachments?: FileAttachment[];
+  feedback?: {
+    liked?: boolean;
+    feedbackText?: string;
+  };
+  isStreaming?: boolean;
+  sources?: any[];
+  metadata?: any;
+  references?: string | null;
+}
+
+interface ChatPanelProps {
+  regulation?: {
+    id: string;
+    title: string;
+    regulationId: string;
+    sourceId?: string;
+  };
+  isCollapsed?: boolean;
+  onToggle?: () => void;
+}
+
+export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPanelProps) {
+  const { user } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [sources, setSources] = useState<APISource[]>([]);
+  const [selectedSourceId, setSelectedSourceId] = useState<string>("");
+  const [conversationId, setConversationId] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // File upload state
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Feedback state
+  const [feedbackDialog, setFeedbackDialog] = useState<{
+    open: boolean;
+    messageId: string | null;
+  }>({
+    open: false,
+    messageId: null
+  });
+  const [feedbackText, setFeedbackText] = useState("");
+  const { toast } = useToast();
+
+  // Auto-scroll to bottom
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  // Load sources and initialize chat
+  useEffect(() => {
+    const loadSources = async () => {
+      try {
+        const sourcesData = await api.getSources();
+        const sortedSources = sourcesData.sort((a, b) => {
+          if (a.name === "Combined MCL And MAC") return -1;
+          if (b.name === "Combined MCL And MAC") return 1;
+          return 0;
+        });
+        setSources(sortedSources);
+        
+        // Set default source - prefer regulation's source if available
+        if (regulation?.sourceId && sortedSources.find(s => s.id === regulation.sourceId)) {
+          setSelectedSourceId(regulation.sourceId);
+        } else if (sortedSources.length > 0) {
+          const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
+          setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
+        }
+
+        // Generate conversation ID
+        setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+
+        // Initialize with regulation context if provided
+        if (regulation) {
+          const contextMessage = `Ask me questions about "${regulation.title}" (Section ${regulation.regulationId}).`;
+          setMessages([{
+            id: "ai-greeting",
+            content: contextMessage,
+            sender: "ai",
+            timestamp: new Date()
+          }]);
+        } else {
+          setMessages([{
+            id: "ai-greeting",
+            content: "Hello! I'm your AI assistant. Ask me anything about regulations.",
+            sender: "ai",
+            timestamp: new Date()
+          }]);
+        }
+      } catch (error) {
+        console.error('Failed to load sources:', error);
+      } finally {
+        setIsLoadingSources(false);
+      }
+    };
+    loadSources();
+  }, [regulation]);
+
+  // Handle sending messages
+  const handleSendMessage = async () => {
+    if (!input.trim() || !selectedSourceId || !user?.id || isLoading) return;
+
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      content: input.trim(),
+      sender: "user",
+      timestamp: new Date(),
+      attachments: selectedFiles.length > 0 ? await uploadFilesToSupabase() : undefined
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInput("");
+    setSelectedFiles([]);
+    setIsLoading(true);
+
+    const aiMessageId = `ai-${Date.now()}`;
+    const aiMessage: Message = {
+      id: aiMessageId,
+      content: "",
+      sender: "ai",
+      timestamp: new Date(),
+      isStreaming: true
+    };
+
+    setMessages(prev => [...prev, aiMessage]);
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: user.id,
+          query: userMessage.content,
+          conversation_id: conversationId,
+          source_id: selectedSourceId,
+          attachments: userMessage.attachments
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let aiContent = "";
+
+      if (reader) {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            const chunk = decoder.decode(value);
+            const lines = chunk.split('\n');
+
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                const data = line.slice(6).trim();
+                if (data === '[DONE]') continue;
+                
+                try {
+                  const parsed = JSON.parse(data);
+                  if (parsed.content) {
+                    aiContent += parsed.content;
+                    setMessages(prev => prev.map(msg => 
+                      msg.id === aiMessageId 
+                        ? { ...msg, content: aiContent, isStreaming: true }
+                        : msg
+                    ));
+                  }
+                } catch (e) {
+                  // Skip invalid JSON
+                }
+              }
+            }
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      }
+
+      // Mark streaming as complete
+      setMessages(prev => prev.map(msg => 
+        msg.id === aiMessageId 
+          ? { ...msg, content: aiContent, isStreaming: false }
+          : msg
+      ));
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      setMessages(prev => prev.map(msg => 
+        msg.id === aiMessageId 
+          ? { 
+              ...msg, 
+              content: "Sorry, I encountered an error. Please try again.", 
+              isStreaming: false 
+            }
+          : msg
+      ));
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle key press
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  // Upload files to Supabase
+  const uploadFilesToSupabase = async (): Promise<FileAttachment[]> => {
+    if (selectedFiles.length === 0) return [];
+
+    setUploadingFiles(true);
+    const attachments: FileAttachment[] = [];
+
+    try {
+      // Implementation would upload to Supabase storage
+      // For now, return mock attachments
+      for (const file of selectedFiles) {
+        attachments.push({
+          id: `file-${Date.now()}-${Math.random()}`,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          url: URL.createObjectURL(file) // Temporary URL for demo
+        });
+      }
+    } catch (error) {
+      console.error('Error uploading files:', error);
+      toast({
+        title: "Upload Error",
+        description: "Failed to upload files. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingFiles(false);
+    }
+
+    return attachments;
+  };
+
+  // Handle feedback
+  const handleThumbsUp = (messageId: string) => {
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { ...msg, feedback: { ...msg.feedback, liked: true } }
+        : msg
+    ));
+    setFeedbackDialog({ open: true, messageId });
+  };
+
+  const handleThumbsDown = (messageId: string) => {
+    setMessages(prev => prev.map(msg => 
+      msg.id === messageId 
+        ? { ...msg, feedback: { ...msg.feedback, liked: false } }
+        : msg
+    ));
+    setFeedbackDialog({ open: true, messageId });
+  };
+
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackDialog.messageId || !user?.id) return;
+    
+    const message = messages.find(m => m.id === feedbackDialog.messageId);
+    if (!message) return;
+
+    // Find the corresponding user message
+    const messageIndex = messages.findIndex(m => m.id === feedbackDialog.messageId);
+    const userMessage = messages[messageIndex - 1]; // User message should be before AI message
+
+    if (!userMessage || userMessage.sender !== "user") return;
+
+    try {
+      const { error } = await supabase.from("message_feedback").insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        user_message: userMessage.content,
+        agent_response: message.content,
+        feedback_type: message.feedback?.liked === true ? "positive" : "negative",
+        feedback_text: feedbackText.trim() || null,
+      });
+
+      if (error) throw error;
+
+      // Update local state with feedback text
+      if (feedbackText.trim()) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === feedbackDialog.messageId 
+            ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
+            : msg
+        ));
+      }
+
+      toast({
+        title: "Feedback submitted",
+        description: "Thank you for your feedback!",
+      });
+      
+      setFeedbackDialog({ open: false, messageId: null });
+      setFeedbackText("");
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to submit feedback. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle copy message
+  const handleCopyMessage = (content: string) => {
+    navigator.clipboard.writeText(content);
+    toast({
+      title: "Copied",
+      description: "Message copied to clipboard",
+    });
+  };
+
+  if (isCollapsed) {
+    return (
+      <div className="w-12 border-l bg-background flex flex-col items-center py-4">
+        <Button variant="ghost" size="sm" onClick={onToggle}>
+          <MessageCircle className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full border-l bg-background">
+      {/* Header */}
+      <div className="p-4 border-b flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <MessageCircle className="h-4 w-4" />
+          <span className="font-medium text-sm">AI Assistant</span>
+        </div>
+        {onToggle && (
+          <Button variant="ghost" size="sm" onClick={onToggle}>
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      {/* Source selector */}
+      <div className="p-4 border-b">
+        <Select value={selectedSourceId} onValueChange={setSelectedSourceId} disabled={isLoadingSources}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Select data source..." />
+          </SelectTrigger>
+          <SelectContent>
+            {sources.map((source) => (
+              <SelectItem key={source.id} value={source.id}>
+                {source.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Messages */}
+      <ScrollArea className="flex-1 p-4">
+        <div className="space-y-4">
+          {messages.map((message) => (
+            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
+              {message.sender === "ai" && (
+                <Avatar className="h-8 w-8 shrink-0">
+                  <AvatarFallback className="bg-primary text-primary-foreground">
+                    <Bot className="h-4 w-4" />
+                  </AvatarFallback>
+                </Avatar>
+              )}
+              
+              <div className={`flex flex-col gap-2 max-w-[80%] ${message.sender === "user" ? "items-end" : ""}`}>
+                <div className={`rounded-lg p-3 ${
+                  message.sender === "user" 
+                    ? "bg-primary text-primary-foreground" 
+                    : "bg-muted"
+                }`}>
+                  {message.sender === "ai" ? (
+                    <div className="prose prose-sm max-w-none">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {message.content}
+                      </ReactMarkdown>
+                      {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}
+                    </div>
+                  ) : (
+                    <p className="text-sm">{message.content}</p>
+                  )}
+                  
+                  {message.attachments && message.attachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {message.attachments.map((attachment) => (
+                        <div key={attachment.id} className="flex items-center gap-2 p-2 rounded bg-background/10">
+                          {attachment.type.startsWith('image/') ? (
+                            <ImageIcon className="h-4 w-4" />
+                          ) : attachment.type === 'text/plain' ? (
+                            <FileText className="h-4 w-4" />
+                          ) : (
+                            <File className="h-4 w-4" />
+                          )}
+                          <span className="text-xs">{attachment.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                
+                {message.sender === "ai" && !message.isStreaming && (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={() => handleThumbsUp(message.id)}
+                    >
+                      <ThumbsUp className={`h-3 w-3 ${message.feedback?.liked === true ? "text-green-600" : ""}`} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={() => handleThumbsDown(message.id)}
+                    >
+                      <ThumbsDown className={`h-3 w-3 ${message.feedback?.liked === false ? "text-red-600" : ""}`} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={() => handleCopyMessage(message.content)}
+                    >
+                      <Copy className="h-3 w-3" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+              
+              {message.sender === "user" && (
+                <Avatar className="h-8 w-8 shrink-0">
+                  <AvatarFallback>
+                    <User className="h-4 w-4" />
+                  </AvatarFallback>
+                </Avatar>
+              )}
+            </div>
+          ))}
+        </div>
+        <div ref={messagesEndRef} />
+      </ScrollArea>
+
+      {/* Input area */}
+      <div className="p-4 border-t">
+        {selectedFiles.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {selectedFiles.map((file, index) => (
+              <div key={index} className="flex items-center gap-1 bg-muted rounded px-2 py-1">
+                <span className="text-xs">{file.name}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-4 w-4 p-0"
+                  onClick={() => setSelectedFiles(prev => prev.filter((_, i) => i !== index))}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+        
+        <div className="flex gap-2">
+          <div className="flex-1 relative">
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder="Type your message..."
+              disabled={isLoading || !selectedSourceId}
+              className="pr-10"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+            >
+              <Paperclip className="h-3 w-3" />
+            </Button>
+          </div>
+          <Button
+            onClick={handleSendMessage}
+            disabled={!input.trim() || isLoading || !selectedSourceId}
+            size="sm"
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </Button>
+        </div>
+        
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files) {
+              setSelectedFiles(Array.from(e.target.files));
+            }
+          }}
+        />
+      </div>
+
+      {/* Feedback Dialog */}
+      <Dialog open={feedbackDialog.open} onOpenChange={(open) => setFeedbackDialog({ open, messageId: null })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Provide Feedback</DialogTitle>
+            <DialogDescription>
+              Help us improve the AI responses by providing feedback.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={feedbackText}
+            onChange={(e) => setFeedbackText(e.target.value)}
+            placeholder="Enter your feedback..."
+            rows={4}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setFeedbackDialog({ open: false, messageId: null })}>
+              Cancel
+            </Button>
+            <Button onClick={handleFeedbackSubmit}>
+              Submit
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

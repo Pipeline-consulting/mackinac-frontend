@@ -11,6 +11,7 @@ import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
+import ProjectsPage from "./pages/ProjectsPage";
 
 import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
@@ -20,6 +21,7 @@ import ChatAgentDetailsPage from "./pages/ChatAgentDetailsPage";
 import HistoryPage from "./pages/HistoryPage";
 import RegulationDetailsPage from "./pages/RegulationDetailsPage";
 import SettingsPage from "./pages/SettingsPage";
+import FeedbackPage from "./pages/FeedbackPage";
 import LoginPage from "./pages/LoginPage";
 import NotFound from "./pages/NotFound";
 
@@ -57,8 +59,18 @@ const App = () => (
                       <AgentDetailsPage />
                     </ProtectedRoute>
                   } />
+                  <Route path="projects" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <ProjectsPage />
+                    </ProtectedRoute>
+                  } />
                   <Route path="history" element={<HistoryPage />} />
                   <Route path="regulation/:id" element={<RegulationDetailsPage />} />
+                  <Route path="feedback" element={
+                    <ProtectedRoute requiredRole="Admin">
+                      <FeedbackPage />
+                    </ProtectedRoute>
+                  } />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />

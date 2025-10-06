@@ -18,12 +18,12 @@ export function RegulationTabs({ tabs, defaultValue, className = "" }: Regulatio
   return (
     <Tabs defaultValue={defaultValue || tabs[0]?.value} className={`h-full flex flex-col ${className}`}>
       <div className="border-b">
-        <TabsList className="flex w-full justify-start space-x-8 px-4 h-12 bg-transparent">
+        <TabsList className="flex w-full justify-start space-x-8 px-4 h-16 bg-transparent">
           {tabs.map((tab) => (
             <TabsTrigger 
               key={tab.value}
               value={tab.value} 
-              className="px-2 py-5 data-[state=active]:shadow-none relative h-12 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none text-mine-shaft-500 hover:text-mine-shaft-800 hover:bg-mine-shaft-50 transition-all duration-200"
+              className="px-2 py-6 data-[state=active]:shadow-none relative h-16 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none text-mine-shaft-500 hover:text-mine-shaft-800 hover:bg-mine-shaft-50 transition-all duration-200"
             >
               {tab.label}
             </TabsTrigger>

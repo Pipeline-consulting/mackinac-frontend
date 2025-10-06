@@ -7,7 +7,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
@@ -15,30 +18,32 @@ import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
   // Simple reference parser - extracts references/citations from content
   const referencePattern = /\[([^\]]+)\]\(([^)]+)\)/g;
-  const foundReferences: Array<{title: string, url: string}> = [];
+  const foundReferences: Array<{
+    title: string;
+    url: string;
+  }> = [];
   let match: RegExpExecArray | null;
-  
   while ((match = referencePattern.exec(content)) !== null) {
     foundReferences.push({
       title: match[1],
       url: match[2]
     });
   }
-  
+
   // Return content without reference links and references as string
   const cleanContent = content.replace(referencePattern, '$1');
-  const references = foundReferences.length > 0 
-    ? foundReferences.map(ref => `${ref.title}: ${ref.url}`).join('\n')
-    : null;
-  
-  return { content: cleanContent, references };
+  const references = foundReferences.length > 0 ? foundReferences.map(ref => `${ref.title}: ${ref.url}`).join('\n') : null;
+  return {
+    content: cleanContent,
+    references
+  };
 };
-
 const parseLegalContent = (content: string): LegalSection[] => {
   // Simple legal content parser - splits content into sections
   const sections = content.split('\n\n').filter(section => section.trim().length > 0);
@@ -48,7 +53,6 @@ const parseLegalContent = (content: string): LegalSection[] => {
     content: section.trim()
   }));
 };
-
 interface FileAttachment {
   id: string;
   name: string;
@@ -56,14 +60,11 @@ interface FileAttachment {
   type: string;
   url: string;
 }
-
-
 interface LegalSection {
   type: 'text' | 'legal-section' | 'citation' | 'summary';
   title: string;
   content: string;
 }
-
 interface Message {
   id: string;
   content: string;
@@ -109,19 +110,31 @@ export default function ChatPage() {
     sourceTitle: string;
     sourceId: string;
     messages: Message[];
+    pinned?: boolean;
   }>>([]);
 
+  // Lazy loading state for conversation history
+  const [displayedConversations, setDisplayedConversations] = useState(20);
+
   // Typing animation state
-  
+
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Feedback state
-  const [feedbackDialog, setFeedbackDialog] = useState<{ open: boolean; messageId: string | null }>({ open: false, messageId: null });
+  const [feedbackDialog, setFeedbackDialog] = useState<{
+    open: boolean;
+    messageId: string | null;
+  }>({
+    open: false,
+    messageId: null
+  });
   const [feedbackText, setFeedbackText] = useState("");
-  const { toast } = useToast();
+  const {
+    toast
+  } = useToast();
 
   // Function to set greeting message (no animation)
   const startTypingGreeting = (customMessage?: string) => {
@@ -141,54 +154,69 @@ export default function ChatPage() {
   useEffect(() => {
     const loadConversationHistory = async () => {
       if (!user?.id || !selectedSourceId) return;
-      
       try {
         // Get conversations filtered by the selected source
         const response = await api.getUserConversations(user.id, selectedSourceId);
-        
         if (response.conversations && Array.isArray(response.conversations)) {
           // Filter for general chat conversations only (not feed conversations)
-          const generalChatConversations = response.conversations
-            .filter((conv: any) => conv.conversation_id.startsWith('conv_'))
-            .map((conv: any) => ({
-              id: conv.conversation_id,
-              title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
-              date: new Date(conv.last_updated).toLocaleDateString(),
-              sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
-              sourceId: selectedSourceId,  
-              messages: [] // We don't load full messages for history list
-            }));
-          
-          setConversationHistory(generalChatConversations);
+          const generalChatConversations = response.conversations.filter((conv: any) => conv.conversation_id.startsWith('conv_')).map((conv: any) => ({
+            id: conv.conversation_id,
+            title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
+            date: new Date(conv.last_updated).toLocaleDateString(),
+            sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
+            sourceId: selectedSourceId,
+            messages: [], // We don't load full messages for history list
+            pinned: false // Default to false, will be updated below
+          }));
+
+          // Get pinned status from Supabase for each conversation using external_conversation_id
+          const conversationIds = generalChatConversations.map(c => c.id);
+          if (conversationIds.length > 0) {
+            const { data: chatHistoryData } = await supabase
+              .from('chat_history')
+              .select('external_conversation_id, pinned')
+              .in('external_conversation_id', conversationIds)
+              .eq('user_id', user.id);
+
+            // Update conversations with pinned status
+            const updatedConversations = generalChatConversations.map(conv => {
+              const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
+              return {
+                ...conv,
+                pinned: dbRecord?.pinned || false
+              };
+            });
+            
+            setConversationHistory(updatedConversations);
+          } else {
+            setConversationHistory(generalChatConversations);
+          }
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
       }
     };
-
     loadConversationHistory();
   }, [user?.id, selectedSourceId, sources]);
-
 
   // Load sources on component mount and start typing animation
   useEffect(() => {
     const loadSources = async () => {
       try {
         const sourcesData = await api.getSources();
-        
+
         // Sort sources to put "Combined MCL And MAC" at the top
         const sortedSources = sourcesData.sort((a, b) => {
           if (a.name === "Combined MCL And MAC") return -1;
           if (b.name === "Combined MCL And MAC") return 1;
           return 0;
         });
-        
         setSources(sortedSources);
         // Set "Combined MCL And MAC" as default source if available, otherwise use first source
         if (sortedSources.length > 0) {
           const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
           setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
-          
+
           // Only start default greeting if there's no message parameter in URL
           const messageParam = searchParams.get('message');
           if (!messageParam) {
@@ -227,7 +255,7 @@ export default function ChatPage() {
     if (conversationParam && user?.id && !isLoadingConversation) {
       loadConversationFromAPI(conversationParam);
     }
-    
+
     // Handle pre-filled message parameter - use it as AI greeting instead of user input
     if (messageParam && sources.length > 0 && !conversationParam) {
       const decodedMessage = decodeURIComponent(messageParam);
@@ -248,11 +276,9 @@ export default function ChatPage() {
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
     if (!user?.id) return;
-    
     setIsLoadingConversation(true);
     try {
       const conversation = await api.getConversation(user.id, conversationId);
-      
       if (conversation && conversation.messages) {
         // Convert API messages to local Message format
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
@@ -275,17 +301,13 @@ export default function ChatPage() {
             };
           })() : {})
         }));
-        
         setMessages(convertedMessages);
         setConversationId(conversationId);
-        
+
         // For feed conversations, try to extract source info
         if (conversationId.startsWith('feed_conv_') && conversation.messages.length > 0) {
           // Look for source info in assistant messages
-          const assistantMessage = conversation.messages.find((msg: any) => 
-            msg.role === 'assistant' && msg.sources && msg.sources.length > 0
-          );
-          
+          const assistantMessage = conversation.messages.find((msg: any) => msg.role === 'assistant' && msg.sources && msg.sources.length > 0);
           if (assistantMessage && assistantMessage.sources[0].source_id) {
             setSelectedSourceId(assistantMessage.sources[0].source_id);
           }
@@ -324,16 +346,38 @@ export default function ChatPage() {
   // Function to load conversation from history
   const loadConversation = async (conversation: typeof conversationHistory[0]) => {
     if (!user?.id) return;
-    
     setHistoryOpen(false);
     setIsLoadingConversation(true);
-    
     try {
       await loadConversationFromAPI(conversation.id);
     } catch (error) {
       console.error('Error loading conversation:', error);
     } finally {
       setIsLoadingConversation(false);
+    }
+  };
+
+  // Utility function to format conversation time
+  const formatConversationTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const daysDiff = differenceInDays(new Date(), date);
+    
+    if (daysDiff === 0) {
+      const distance = formatDistanceToNow(date, { addSuffix: true });
+      // For very recent conversations, show exact distance
+      if (distance.includes('less than a minute') || distance.includes('minute')) {
+        return distance;
+      }
+      if (distance.includes('hour')) {
+        return distance;
+      }
+      return 'Today';
+    } else if (daysDiff === 1) {
+      return 'Yesterday';
+    } else if (daysDiff <= 7) {
+      return `${daysDiff} days ago`;
+    } else {
+      return format(date, 'MMM d, yyyy');
     }
   };
 
@@ -345,6 +389,75 @@ export default function ChatPage() {
     // In a full implementation, you might want to call an API to delete the conversation
   };
 
+  // Function to pin/unpin conversation
+  const toggleConversationPin = async (conversationId: string) => {
+    const conversation = conversationHistory.find(c => c.id === conversationId);
+    if (!conversation) return;
+
+    const newPinnedState = !conversation.pinned;
+    
+    // Update local state immediately for responsive UI
+    const updatedHistory = conversationHistory.map(c => 
+      c.id === conversationId ? { ...c, pinned: newPinnedState } : c
+    );
+    setConversationHistory(updatedHistory);
+
+    try {
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+      if (!userId) throw new Error('User not authenticated');
+      
+      // Try to upsert in chat_history first (create record if it doesn't exist)
+      const { error: chatError, data: chatData } = await supabase
+        .from('chat_history')
+        .upsert({
+          user_id: userId,
+          external_conversation_id: conversationId,
+          pinned: newPinnedState,
+          title: conversation.title || 'Untitled Conversation',
+          message_count: conversation.messages?.length || 0
+        }, {
+          onConflict: 'user_id,external_conversation_id'
+        });
+      
+      if (chatError) {
+        console.error('Chat history upsert error:', chatError);
+        // If chat_history upsert fails, try agent_conversations
+        const { error: agentError, data: agentData } = await supabase
+          .from('agent_conversations')
+          .upsert({
+            user_id: userId,
+            external_conversation_id: conversationId,
+            pinned: newPinnedState,
+            title: conversation.title || 'Untitled Conversation',
+            message_count: conversation.messages?.length || 0
+          }, {
+            onConflict: 'user_id,external_conversation_id'
+          });
+        
+        if (agentError) {
+          console.error('Agent conversations upsert error:', agentError);
+          throw agentError;
+        }
+      }
+    } catch (error) {
+      console.error('Error updating pin status:', error);
+      // Revert local state on error
+      setConversationHistory(conversationHistory);
+      toast({
+        title: "Error",
+        description: "Failed to update pin status. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Sort conversations: pinned first, then by date
+  const sortedConversationHistory = [...conversationHistory].sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return new Date(b.date).getTime() - new Date(a.date).getTime();
+  });
+
   // Auto-scroll to bottom when new messages are added - with improved behavior
   useEffect(() => {
     const scrollToBottom = () => {
@@ -352,9 +465,9 @@ export default function ChatPage() {
         const chatContainer = messagesEndRef.current.parentElement;
         if (chatContainer) {
           const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-          
+
           // Only auto-scroll if user is near the bottom or if it's a new message
-          if (isNearBottom || messages.length === 0 || (messages.length > 0 && messages[messages.length - 1].isStreaming)) {
+          if (isNearBottom || messages.length === 0 || messages.length > 0 && messages[messages.length - 1].isStreaming) {
             messagesEndRef.current.scrollIntoView({
               behavior: "smooth",
               block: "end"
@@ -368,7 +481,6 @@ export default function ChatPage() {
     const timeoutId = setTimeout(() => {
       requestAnimationFrame(scrollToBottom);
     }, 50);
-
     return () => clearTimeout(timeoutId);
   }, [messages]);
   // File handling functions
@@ -376,17 +488,14 @@ export default function ChatPage() {
     const files = Array.from(e.target.files || []);
     setSelectedFiles(prev => [...prev, ...files]);
   };
-
   const removeFile = (index: number) => {
     setSelectedFiles(prev => prev.filter((_, i) => i !== index));
   };
-
   const getFileIcon = (fileType: string) => {
     if (fileType.startsWith('image/')) return ImageIcon;
     if (fileType.includes('pdf')) return FileText;
     return File;
   };
-
   const formatFileSize = (bytes: number) => {
     if (bytes === 0) return '0 Bytes';
     const k = 1024;
@@ -394,26 +503,26 @@ export default function ChatPage() {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
-
   const uploadFilesToSupabase = async (files: File[]): Promise<FileAttachment[]> => {
-    const { supabase } = await import('../lib/supabase');
+    const {
+      supabase
+    } = await import('../lib/supabase');
     const attachments: FileAttachment[] = [];
-
     for (const file of files) {
       const fileName = `${user!.id}/${conversationId}/${Date.now()}_${file.name}`;
-      const { data, error } = await supabase.storage
-        .from('chat-attachments')
-        .upload(fileName, file);
-
+      const {
+        data,
+        error
+      } = await supabase.storage.from('chat-attachments').upload(fileName, file);
       if (error) {
         console.error('Upload error:', error);
         continue;
       }
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('chat-attachments')
-        .getPublicUrl(fileName);
-
+      const {
+        data: {
+          publicUrl
+        }
+      } = supabase.storage.from('chat-attachments').getPublicUrl(fileName);
       attachments.push({
         id: Date.now().toString() + Math.random(),
         name: file.name,
@@ -422,16 +531,13 @@ export default function ChatPage() {
         url: publicUrl
       });
     }
-
     return attachments;
   };
-
   const handleSendMessage = async () => {
-    if ((!input.trim() && selectedFiles.length === 0) || !selectedSourceId || !user || isLoading) return;
-    
+    if (!input.trim() && selectedFiles.length === 0 || !selectedSourceId || !user || isLoading) return;
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
-    
+
     // Upload files if any are selected
     if (selectedFiles.length > 0) {
       try {
@@ -442,7 +548,6 @@ export default function ChatPage() {
         return;
       }
     }
-
     const userMessage: Message = {
       id: Date.now().toString(),
       content: input || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
@@ -450,9 +555,7 @@ export default function ChatPage() {
       timestamp: new Date(),
       attachments: attachments.length > 0 ? attachments : undefined
     };
-    
     const messageText = input;
-    
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
@@ -468,85 +571,177 @@ export default function ChatPage() {
       timestamp: new Date(),
       isStreaming: true
     };
-    
     setMessages(prev => [...prev, aiMessage]);
 
-    // Use the new simple chat stream API
+    // Use the new simple chat stream API with fallback to legacy implementation
     try {
-      await api.simpleChatStream(
-        user.id,
-        messageText,
-        conversationId || undefined,
-        selectedSourceId || undefined,
-        docId || undefined,
-        selectedFiles.length > 0 ? selectedFiles : undefined,
-        // onToken
-        (data) => {
-          console.log('Token received:', data);
-          setMessages(prev => prev.map(msg => {
-            if (msg.id === aiMessageId) {
-              if (data.field === 'answer') {
-                return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
-              } else if (data.field === 'references') {
-                return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+      // Try the new simple chat stream API first
+      if (api.simpleChatStream) {
+        await api.simpleChatStream(
+          user.id,
+          messageText,
+          conversationId || undefined,
+          selectedSourceId || undefined,
+          docId || undefined,
+          selectedFiles.length > 0 ? selectedFiles : undefined,
+          // onToken
+          (data) => {
+            console.log('Token received:', data);
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === aiMessageId) {
+                if (data.field === 'answer') {
+                  return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                } else if (data.field === 'references') {
+                  return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+                }
+              }
+              return msg;
+            }));
+          },
+          // onStatus
+          (message) => {
+            console.log('Status:', message);
+            // You could show status messages in the UI if needed
+          },
+          // onFinal
+          (data) => {
+            console.log('Final data received:', data);
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === aiMessageId) {
+                return { 
+                  ...msg, 
+                  answer: data.answer,
+                  references: data.references,
+                  content: data.answer, // Set content to answer for display
+                  isStreaming: false 
+                };
+              }
+              return msg;
+            }));
+          },
+          // onCompletion
+          (data) => {
+            console.log('Completion data:', data);
+            setIsLoading(false);
+            setTimeout(() => saveConversationToHistory(), 100);
+          },
+          // onError
+          (error) => {
+            console.error('Streaming error:', error);
+            setMessages(prev => prev.map(msg => 
+              msg.id === aiMessageId
+                ? { 
+                    ...msg, 
+                    content: error || 'An error occurred while processing your message.', 
+                    isStreaming: false 
+                  }
+                : msg
+            ));
+            setIsLoading(false);
+          }
+        );
+      } else {
+        // Fallback to legacy implementation
+        const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+        const response = await fetch(`${API_BASE_URL}/chat-stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            user_id: user.id,
+            query: messageText,
+            conversation_id: conversationId || undefined,
+            source_id: selectedSourceId || undefined
+          })
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        if (!reader) {
+          throw new Error('No reader available');
+        }
+        while (true) {
+          const {
+            done,
+            value
+          } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, {
+            stream: true
+          });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (line.trim() === '') continue;
+            if (line.startsWith('event: ')) {
+              continue; // We'll handle based on data
+            }
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                console.log('SSE data:', data);
+                if (data.type === 'metadata' && data.conversation_id) {
+                  setConversationId(data.conversation_id);
+                } else if (data.type === 'content' || data.content) {
+                  // Update the streaming message with new content
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    content: msg.content + data.content
+                  } : msg));
+                } else if (data.sources) {
+                  // Add sources to the message
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    sources: data.sources
+                  } : msg));
+                } else if (data.type === 'done' || data.total_chunks) {
+                  // Mark streaming as complete and parse references and sections
+                  setMessages(prev => prev.map(msg => {
+                    if (msg.id === aiMessageId) {
+                      const {
+                        content,
+                        references
+                      } = parseReferences(msg.content);
+                      const parsedSections = parseLegalContent(content);
+                      return {
+                        ...msg,
+                        content,
+                        references,
+                        parsedSections,
+                        isStreaming: false
+                      };
+                    }
+                    return msg;
+                  }));
+                  setIsLoading(false);
+                  setTimeout(() => saveConversationToHistory(), 100);
+                } else if (data.type === 'error' || data.error) {
+                  // Handle error
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    content: data.error || 'An error occurred while processing your message.',
+                    isStreaming: false
+                  } : msg));
+                  setIsLoading(false);
+                }
+              } catch (parseError) {
+                console.error('Error parsing SSE data:', parseError);
               }
             }
-            return msg;
-          }));
-        },
-        // onStatus
-        (message) => {
-          console.log('Status:', message);
-          // You could show status messages in the UI if needed
-        },
-        // onFinal
-        (data) => {
-          console.log('Final data received:', data);
-          setMessages(prev => prev.map(msg => {
-            if (msg.id === aiMessageId) {
-              return { 
-                ...msg, 
-                answer: data.answer,
-                references: data.references,
-                content: data.answer, // Set content to answer for display
-                isStreaming: false 
-              };
-            }
-            return msg;
-          }));
-        },
-        // onCompletion
-        (data) => {
-          console.log('Completion data:', data);
-          setIsLoading(false);
-          setTimeout(() => saveConversationToHistory(), 100);
-        },
-        // onError
-        (error) => {
-          console.error('Streaming error:', error);
-          setMessages(prev => prev.map(msg => 
-            msg.id === aiMessageId
-              ? { 
-                  ...msg, 
-                  content: error || 'An error occurred while processing your message.', 
-                  isStreaming: false 
-                }
-              : msg
-          ));
-          setIsLoading(false);
+          }
         }
-      );
+      }
     } catch (error) {
       console.error('Streaming error:', error);
-      setMessages(prev => prev.map(msg => 
-        msg.id === aiMessageId
-          ? { 
-              ...msg, 
-              content: 'Sorry, I encountered an error while processing your message. Please try again.', 
-              isStreaming: false 
-            }
-          : msg
-      ));
+      setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+        ...msg,
+        content: 'Sorry, I encountered an error while processing your message. Please try again.',
+        isStreaming: false
+      } : msg));
       setIsLoading(false);
     }
   };
@@ -561,71 +756,80 @@ export default function ChatPage() {
   const handleThumbsUp = (messageId: string) => {
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              liked: msg.feedback?.liked === true ? undefined : true 
-            } 
-          }
+        ? { ...msg, feedback: { ...msg.feedback, liked: true } }
         : msg
     ));
-  };
-
-  const handleThumbsDown = (messageId: string) => {
-    // Set the feedback state and open the dialog
     setFeedbackDialog({ open: true, messageId });
-    
-    // Update the message feedback state
+  };
+  const handleThumbsDown = (messageId: string) => {
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              liked: msg.feedback?.liked === false ? undefined : false 
-            } 
-          }
+        ? { ...msg, feedback: { ...msg.feedback, liked: false } }
         : msg
     ));
+    setFeedbackDialog({ open: true, messageId });
   };
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackDialog.messageId || !user?.id) return;
+    
+    const message = messages.find(m => m.id === feedbackDialog.messageId);
+    if (!message) return;
 
-  const handleFeedbackSubmit = () => {
-    if (!feedbackDialog.messageId) return;
-    
-    setMessages(prev => prev.map(msg => 
-      msg.id === feedbackDialog.messageId 
-        ? { 
-            ...msg, 
-            feedback: { 
-              ...msg.feedback, 
-              feedbackText: feedbackText 
-            } 
-          }
-        : msg
-    ));
-    
-    toast({
-      title: "Feedback submitted",
-      description: "Thank you for your feedback!",
-    });
-    
-    setFeedbackDialog({ open: false, messageId: null });
-    setFeedbackText("");
+    // Find the corresponding user message
+    const messageIndex = messages.findIndex(m => m.id === feedbackDialog.messageId);
+    const userMessage = messages[messageIndex - 1]; // User message should be before AI message
+
+    if (!userMessage || userMessage.sender !== "user") return;
+
+    try {
+      const { error } = await supabase.from("message_feedback").insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        user_message: userMessage.content,
+        agent_response: message.content,
+        feedback_type: message.feedback?.liked === true ? "positive" : "negative",
+        feedback_text: feedbackText.trim() || null,
+      });
+
+      if (error) throw error;
+
+      // Update local state with feedback text
+      if (feedbackText.trim()) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === feedbackDialog.messageId 
+            ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
+            : msg
+        ));
+      }
+
+      toast({
+        title: "Feedback submitted",
+        description: "Thank you for your feedback!",
+      });
+      
+      setFeedbackDialog({ open: false, messageId: null });
+      setFeedbackText("");
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to submit feedback. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
-
   const handleCopyMessage = async (content: string) => {
     try {
       await navigator.clipboard.writeText(content);
       toast({
         title: "Copied to clipboard",
-        description: "Message content has been copied.",
+        description: "Message content has been copied."
       });
     } catch (error) {
       toast({
         title: "Copy failed",
         description: "Unable to copy to clipboard.",
-        variant: "destructive",
+        variant: "destructive"
       });
     }
   };
@@ -655,6 +859,16 @@ export default function ChatPage() {
         )}
 
         <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => {
+            // Generate new conversation ID and reset chat
+            setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+            // Start typing animation
+            startTypingGreeting();
+          }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
+            <Plus className="h-4 w-4 mr-2" />
+            New Chat
+          </Button>
+          
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetTrigger asChild>
               <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
@@ -662,63 +876,82 @@ export default function ChatPage() {
                 History
               </Button>
             </SheetTrigger>
-          <SheetContent side="right" className="w-[400px] sm:w-[500px]">
-            <SheetHeader>
-              <SheetTitle>Conversation History</SheetTitle>
-              <SheetDescription>
-                View and resume your previous conversations
-              </SheetDescription>
-            </SheetHeader>
-            
-            <div className="mt-6 space-y-4">
-              {isLoadingConversation && (
-                <div className="flex items-center justify-center py-4">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                  <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
-                </div>
-              )}
+            <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Conversation History</SheetTitle>
+                <SheetDescription>
+                  View and resume your previous conversations
+                </SheetDescription>
+              </SheetHeader>
               
-              {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <Clock className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">No conversation history yet</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Start chatting to see your conversations here
-                  </p>
-                </div> : conversationHistory.map(conversation => <div key={conversation.id} className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
-                        <h3 className="font-medium text-sm truncate mb-1">
-                          {conversation.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Type: {conversation.id.startsWith('feed_conv_') ? 'Feed Chat' : 'General Chat'}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {conversation.date}
-                        </p>
+              <ScrollArea className="mt-6 flex-1">
+                <div className="space-y-4 pr-4">
+                {isLoadingConversation && <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
+                  </div>}
+                
+                 {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Clock className="h-12 w-12 text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">No conversation history yet</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Start chatting to see your conversations here
+                    </p>
+                  </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
+                          <h3 className="font-medium text-sm truncate mb-1">
+                            {conversation.title}
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            {formatConversationTime(conversation.date)}
+                          </p>
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
+                              <MoreVertical className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onClick={(e) => {
+                              e.stopPropagation();
+                              toggleConversationPin(conversation.id);
+                            }}>
+                              {conversation.pinned ? (
+                                <>
+                                  <PinOff className="h-4 w-4 mr-2" />
+                                  Unpin from top
+                                </>
+                              ) : (
+                                <>
+                                  <Pin className="h-4 w-4 mr-2" />
+                                  Pin to top
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
+                              e.stopPropagation();
+                              deleteConversation(conversation.id);
+                            }}>
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete conversation
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
-                      <button className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors" onClick={e => {
-                    e.stopPropagation();
-                    deleteConversation(conversation.id);
-                  }} aria-label="Delete conversation">
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>)}
-            </div>
-          </SheetContent>
-        </Sheet>
-        
-        <Button size="sm" onClick={() => {
-          // Generate new conversation ID and reset chat
-          setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-          // Start typing animation
-          startTypingGreeting();
-        }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
-          <Plus className="h-4 w-4 mr-2" />
-          New Chat
-        </Button>
-      </div>
+                    </div>)}
+                    
+                {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
+                    <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
+                      Load More ({sortedConversationHistory.length - displayedConversations} remaining)
+                    </Button>
+                   </div>}
+                </div>
+              </ScrollArea>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
@@ -728,30 +961,21 @@ export default function ChatPage() {
               </div>}
             {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
                 {message.content && <p className="text-sm">{message.content}</p>}
-                {message.attachments && message.attachments.length > 0 && (
-                  <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
-                    {message.attachments.map((attachment) => {
-                      const FileIcon = getFileIcon(attachment.type);
-                      return (
-                        <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
+                {message.attachments && message.attachments.length > 0 && <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
+                    {message.attachments.map(attachment => {
+              const FileIcon = getFileIcon(attachment.type);
+              return <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
                           <FileIcon className="h-4 w-4 flex-shrink-0" />
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-medium truncate">{attachment.name}</p>
                             <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
                           </div>
-                          <a
-                            href={attachment.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1 hover:bg-primary-foreground/10 rounded"
-                          >
+                          <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="p-1 hover:bg-primary-foreground/10 rounded">
                             <Download className="h-3 w-3" />
                           </a>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                        </div>;
+            })}
+                  </div>}
               </div> : <div className="flex flex-col max-w-2xl">
                 <div className="p-3 bg-muted rounded-lg">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
@@ -774,8 +998,8 @@ export default function ChatPage() {
                                               {children}
                                             </code>
                                           </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                                            {children}
-                                          </code>;
+                                              {children}
+                                            </code>;
                               },
                               // Customize links
                               a: ({
@@ -843,9 +1067,15 @@ export default function ChatPage() {
                           </div> : <div className="text-muted-foreground text-xs">Thinking...</div>}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
+                    animationDelay: '0ms'
+                  }}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
+                    animationDelay: '150ms'
+                  }}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
+                    animationDelay: '300ms'
+                  }}></div>
                         </div>
                       </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
                 // Customize code blocks
@@ -919,8 +1149,7 @@ export default function ChatPage() {
                 </div>
                 
                 {/* Legal References - highlighted display */}
-                {message.references && (
-                  <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                {message.references && <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                     <div className="flex items-start gap-2">
                       <div className="flex-shrink-0 mt-0.5">
                         <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
@@ -937,12 +1166,10 @@ export default function ChatPage() {
                         />
                       </div>
                     </div>
-                  </Card>
-                )}
+                  </Card>}
                 
                 {/* Sources - collapsible compact display */}
-                {message.sources && message.sources.length > 0 && (
-                  <details className="mt-2 group">
+                {message.sources && message.sources.length > 0 && <details className="mt-2 group">
                     <summary className="cursor-pointer list-none">
                       <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
                         <div className="w-4 h-4 flex items-center justify-center">
@@ -954,64 +1181,37 @@ export default function ChatPage() {
                       </div>
                     </summary>
                     <div className="mt-2 space-y-1">
-                      {message.sources.map((source: any, index: number) => (
-                        <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
+                      {message.sources.map((source: any, index: number) => <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
                           <div className="font-medium text-gray-900 dark:text-gray-100">
                             {index + 1}. {source.title || 'Untitled'}
                           </div>
-                          {source.score && (
-                            <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
+                          {source.score && <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
                               Relevance: {(source.score * 100).toFixed(1)}%
-                            </div>
-                          )}
-                          {source.content && (
-                            <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
+                            </div>}
+                          {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
                               {source.content.slice(0, 150)}...
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                            </div>}
+                        </div>)}
                     </div>
-                  </details>
-                )}
+                  </details>}
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
-                {!message.isStreaming && (
-                  <div className="flex gap-2 mt-2">
+                {!message.isStreaming && <div className="flex gap-2 mt-2">
                     {/* Thumbs up */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleThumbsUp(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`}
-                      title="Like this response"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`} title="Like this response">
                       <ThumbsUp className="h-4 w-4" />
                     </Button>
                     
                     {/* Thumbs down */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleThumbsDown(message.id)}
-                      className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`}
-                      title="Dislike this response"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => handleThumbsDown(message.id)} className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`} title="Dislike this response">
                       <ThumbsDown className="h-4 w-4" />
                     </Button>
                     
                     {/* Copy message */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleCopyMessage(message.content)}
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      title="Copy message"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => handleCopyMessage(message.content)} className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10" title="Copy message">
                       <Copy className="h-4 w-4" />
                     </Button>
-                  </div>
-                )}
+                  </div>}
               </div>}
             {message.sender === "user" && <Avatar className="w-8 h-8">
                 <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
@@ -1023,10 +1223,9 @@ export default function ChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="border-t p-4">
+      <div className="p-4 bg-white shadow-lg rounded-lg">
         {/* File Preview Area */}
-        {selectedFiles.length > 0 && (
-          <div className="mb-3 p-3 bg-muted rounded-lg">
+        {selectedFiles.length > 0 && <div className="mb-3 p-3 bg-muted rounded-lg">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-medium text-muted-foreground">
                 {selectedFiles.length} file(s) selected
@@ -1034,72 +1233,61 @@ export default function ChatPage() {
             </div>
             <div className="space-y-2">
               {selectedFiles.map((file, index) => {
-                const FileIcon = getFileIcon(file.type);
-                return (
-                  <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
+            const FileIcon = getFileIcon(file.type);
+            return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
                     <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{file.name}</p>
                       <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeFile(index)}
-                      className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => removeFile(index)} className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground">
                       <X className="h-3 w-3" />
                     </Button>
-                  </div>
-                );
-              })}
+                  </div>;
+          })}
             </div>
-          </div>
-        )}
+          </div>}
 
-        <div className="flex gap-2">
-          <div className="flex items-center gap-2 flex-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoading || uploadingFiles}
-              className="px-2"
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyPress}
-              placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."}
-              className="flex-1"
-              disabled={!selectedSourceId || uploadingFiles}
-            />
-          </div>
+        {/* Integrated Input Field */}
+        <div className="relative flex items-center bg-white border border-input rounded-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => fileInputRef.current?.click()} 
+            disabled={isLoading || uploadingFiles} 
+            className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
+          >
+            <Paperclip className="h-4 w-4" />
+          </Button>
+          
+          <Input 
+            value={input} 
+            onChange={e => setInput(e.target.value)} 
+            onKeyDown={handleKeyPress} 
+            placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} 
+            className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
+            disabled={!selectedSourceId || uploadingFiles} 
+          />
+          
           <Button 
             onClick={handleSendMessage} 
-            disabled={isLoading || uploadingFiles || (!input.trim() && selectedFiles.length === 0) || !selectedSourceId}
-            size="sm"
-            className="px-3"
+            disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || !selectedSourceId} 
+            size="sm" 
+            className="absolute right-2 z-10 h-8 w-8 p-0"
           >
             {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
 
         {/* Hidden File Input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          onChange={handleFileSelect}
-          className="hidden"
-          accept="image/*,.pdf,.doc,.docx,.txt"
-        />
+        <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
       </div>
 
       {/* Feedback Dialog */}
-      <Dialog open={feedbackDialog.open} onOpenChange={(open) => setFeedbackDialog({ open, messageId: feedbackDialog.messageId })}>
+      <Dialog open={feedbackDialog.open} onOpenChange={open => setFeedbackDialog({
+      open,
+      messageId: feedbackDialog.messageId
+    })}>
         <DialogContent className="sm:max-w-[525px]">
           <DialogHeader>
             <DialogTitle>Provide Feedback</DialogTitle>
@@ -1108,31 +1296,23 @@ export default function ChatPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <Textarea
-              placeholder="Please describe what you expected or what could be improved..."
-              value={feedbackText}
-              onChange={(e) => setFeedbackText(e.target.value)}
-              className="min-h-[120px] resize-none"
-            />
+            <Textarea placeholder="Please describe what you expected or what could be improved..." value={feedbackText} onChange={e => setFeedbackText(e.target.value)} className="min-h-[120px] resize-none" />
           </div>
           <div className="flex justify-end gap-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setFeedbackDialog({ open: false, messageId: null });
-                setFeedbackText("");
-              }}
-            >
+            <Button variant="outline" onClick={() => {
+            setFeedbackDialog({
+              open: false,
+              messageId: null
+            });
+            setFeedbackText("");
+          }}>
               Cancel
             </Button>
-            <Button
-              onClick={handleFeedbackSubmit}
-              disabled={!feedbackText.trim()}
-            >
+            <Button onClick={handleFeedbackSubmit} disabled={!feedbackText.trim()}>
               Submit Feedback
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-    </div>;
+    </div>
 }

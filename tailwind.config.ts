@@ -102,6 +102,9 @@ export default {
 				md: 'calc(var(--radius) - 2px)',
 				sm: 'calc(var(--radius) - 4px)'
 			},
+			boxShadow: {
+				'header': 'var(--shadow-header)'
+			},
 			keyframes: {
 				'accordion-down': {
 					from: {

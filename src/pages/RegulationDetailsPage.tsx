@@ -3,7 +3,7 @@ import { mockRegulationDetail, mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary, useRegenerateSummary } from "@/hooks/useSummary";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 export default function RegulationDetailsPage() {
   const {
     id
@@ -45,10 +46,15 @@ export default function RegulationDetailsPage() {
   } = useAuth();
   const navigate = useNavigate();
 
-  // Use TanStack Query hooks for data fetching
+  // Use TanStack Query hooks for data fetching with fallback to legacy implementation
   const { data: documentData, isLoading: loadingDocument } = useDocument(id);
   const { data: summaryData, isLoading: loadingSummary } = useSummary(id);
   const regenerateSummaryMutation = useRegenerateSummary();
+
+  // Legacy state for fallback data fetching
+  const [currentRegulation, setCurrentRegulation] = useState<any>(null);
+  const [loadingRegulation, setLoadingRegulation] = useState(false);
+  const [summary, setSummary] = useState<any>(null);
 
   // New state for feedback dialog
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -69,8 +75,8 @@ export default function RegulationDetailsPage() {
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
-  // Transform document data to regulation format
-  const currentRegulation = useMemo(() => {
+  // Transform document data to regulation format using TanStack Query data
+  const transformedRegulation = useMemo(() => {
     if (!documentData) return null;
 
     const content = documentData.raw_data || documentData;
@@ -88,9 +94,16 @@ export default function RegulationDetailsPage() {
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: content.source_url || documentData.source_url
+      sourceUrl: content.source_url || documentData.source_url,
+      fullContent: content.content || ''
     };
   }, [documentData, id]);
+
+  // Use TanStack Query data if available, otherwise use legacy data
+  const finalRegulation = transformedRegulation || currentRegulation;
+  const finalSummary = summaryData || summary;
+  const isLoadingRegulation = loadingDocument || loadingRegulation;
+  const isLoadingSummary = loadingSummary;
 
   // Format document for display
   const formattedDocument = useMemo(() => {
@@ -118,11 +131,88 @@ export default function RegulationDetailsPage() {
       };
     }
   }, [documentData]);
-
-
-
   const saved = id ? isSaved(id) : false;
   const currentFolder = id ? getRegulationFolder(id) : null;
+
+  // Legacy data fetching as fallback
+  useEffect(() => {
+    const fetchRegulationData = async () => {
+      if (!id || transformedRegulation) return; // Skip if TanStack Query data is available
+      setLoadingRegulation(true);
+      try {
+        // First, get all sources
+        const sources = await api.getSources();
+
+        // Search for the document in all sources
+        for (const source of sources) {
+          try {
+            const documentsData = await api.getSourceDocuments(source.id, 1, 100);
+            if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
+              const document = documentsData.documents.find((doc: any) => doc.id === id);
+              if (document) {
+                // Transform the document to match our regulation format
+                const content = document.content || {};
+                const regulation = {
+                  id: content._id || document.id,
+                  title: content.title || content.section_number || 'Untitled Regulation',
+                  regulationId: content.section_number || content._id || document.id,
+                  department: source.name,
+                  division: content.act_info?.act_description || 'Regulatory Affairs',
+                  filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+                  effective: content.is_active ? 'Active' : 'N/A',
+                  status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+                  sourceId: source.id,
+                  sourceName: source.name,
+                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
+                  sourceUrl: content.source_url,
+                  fullContent: content.content || ''
+                };
+                setCurrentRegulation(regulation);
+                break;
+              }
+            }
+          } catch (docError) {
+            console.error(`Error fetching documents for source ${source.id}:`, docError);
+            // Continue with other sources
+          }
+        }
+
+        // If not found in any source, use mock data as fallback
+        if (!currentRegulation) {
+          const mockReg = mockRegulations.find(reg => reg.id === id);
+          if (mockReg) {
+            setCurrentRegulation(mockReg);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching regulation data:', error);
+        // Fallback to mock data
+        const mockReg = mockRegulations.find(reg => reg.id === id);
+        if (mockReg) {
+          setCurrentRegulation(mockReg);
+        }
+      } finally {
+        setLoadingRegulation(false);
+      }
+    };
+    fetchRegulationData();
+  }, [id, transformedRegulation]);
+
+  // Legacy summary fetching as fallback
+  useEffect(() => {
+    const fetchSummary = async () => {
+      if (!id || summaryData) return; // Skip if TanStack Query data is available
+      if (finalRegulation && finalRegulation.sourceId) {
+        try {
+          const summaryData = await api.getDocumentSummary(finalRegulation.sourceId, id);
+          setSummary(summaryData);
+        } catch (error) {
+          console.error('Error fetching summary:', error);
+        }
+      }
+    };
+    fetchSummary();
+  }, [id, finalRegulation, summaryData]);
 
   // Create a timeline array with the provided dates
   const timeline = [{
@@ -256,7 +346,6 @@ export default function RegulationDetailsPage() {
       });
     }
   };
-
   // Function to generate AI commentary using the commentary API
   const generateAICommentary = async () => {
     console.log('[RegulationDetailsPage] generateAICommentary: Called');
@@ -322,7 +411,8 @@ export default function RegulationDetailsPage() {
     }
   };
 
-  return <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
+  return (
+    <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
       <div className="mb-6">
         <div className="flex justify-between items-center mt-2">
           <div className="flex items-center gap-4">
@@ -332,47 +422,44 @@ export default function RegulationDetailsPage() {
             </Button>
             
             <div>
-              {loadingDocument ? <div className="space-y-2">
+              {isLoadingRegulation ? (
+                <div className="space-y-2">
                   <Skeleton className="h-6 w-48" />
                   <Skeleton className="h-4 w-80" />
-                </div> : currentRegulation ? <>
-                  <h1 className="text-2xl font-semibold capitalize">{currentRegulation.division.toLowerCase()}</h1>
+                </div>
+              ) : finalRegulation ? (
+                <>
+                  <h1 className="text-2xl font-semibold capitalize">{finalRegulation.division.toLowerCase()}</h1>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
-                    {currentRegulation.sourceUrl && (
-                      <>
-                        <span className="text-muted-foreground">•</span>
-                        <a 
-                          href={currentRegulation.sourceUrl} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
-                        >
-                          View Source Document
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </>
-                    )}
+                    <h1 className="text-sm text-muted-foreground">{finalRegulation.title}</h1>
                   </div>
-                </> : <div className="text-red-600">Regulation not found</div>}
+                </>
+              ) : (
+                <div className="text-red-600">Regulation not found</div>
+              )}
             </div>
           </div>
           
-           <div className="flex items-center gap-2">
-             {currentRegulation && <>
-               </>}
-            {saved && currentFolder && <span className="text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            {currentRegulation && <></>}
+            {saved && currentFolder && (
+              <span className="text-xs text-muted-foreground">
                 Saved in {currentFolder.name}
-              </span>}
-            <Button variant={saved ? "default" : "outline"} onClick={handleSave} className={saved ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 border-0"}>
+              </span>
+            )}
+            <Button 
+              variant={saved ? "default" : "outline"} 
+              onClick={handleSave} 
+              className={saved ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 border-0"}
+            >
               <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
               {saved ? "Saved" : "Save"}
             </Button>
             <Button 
               className="bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => {
-                if (currentRegulation) {
-                  const message = `Ask me questions about "${currentRegulation.title}" (Section ${currentRegulation.regulationId}).`;
+                if (finalRegulation) {
+                  const message = `Ask me questions about "${finalRegulation.title}" (Section ${finalRegulation.regulationId}).`;
                   navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}`);
                 }
               }}
@@ -383,231 +470,456 @@ export default function RegulationDetailsPage() {
         </div>
       </div>
       
-      <div className="flex gap-6 flex-1 overflow-hidden">        
-        {/* Left column - Rule content */}
-        <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col">
-          <RegulationTabs
-            defaultValue="summary"
-            tabs={[
-              {
-                value: "summary",
-                label: "Rule Summary",
-                content: loadingDocument ? (
-                  <div className="space-y-4">
-                    {/* Regulation Info Skeleton */}
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-4">
-                        <Skeleton className="h-4 w-20" />
-                        <Skeleton className="h-4 w-24" />
-                      </div>
-                      <Skeleton className="h-5 w-16" />
-                    </div>
-                    
-                    {/* AI Summary Skeleton */}
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center">
-                        <Skeleton className="h-5 w-24" />
-                        <Skeleton className="h-6 w-6 rounded" />
-                      </div>
-                      <div className="space-y-2">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-3/4" />
-                        <Skeleton className="h-4 w-5/6" />
-                        <Skeleton className="h-4 w-4/5" />
-                      </div>
-                    </div>
-                  </div>
-                ) : currentRegulation ? (
-                  <>
-                    {/* Regulation Info Section */}
-                    <div className="flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-4">
-                        <div>
-                          <span className="text-muted-foreground">Filed:</span> {currentRegulation.filed}
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground">Effective:</span> {currentRegulation.effective}
-                        </div>
-                      </div>
-                      
-                      <div>
-                        <StatusBadge status={currentRegulation.status} />
-                      </div>
-                    </div>
-                    
-                    {/* AI Summary Section */}
-                    <div className="w-full space-y-4">
-                       {loadingSummary ? (
-                         <div className="space-y-3">
-                           <div className="flex justify-between items-center">
-                             <Skeleton className="h-5 w-24" />
-                             <Skeleton className="h-6 w-6 rounded" />
-                           </div>
-                           <div className="space-y-2">
-                             <Skeleton className="h-4 w-full" />
-                             <Skeleton className="h-4 w-full" />
-                             <Skeleton className="h-4 w-3/4" />
-                             <Skeleton className="h-4 w-5/6" />
-                           </div>
-                         </div>
-                       ) : summaryData ? (
-                         <div className="rounded-lg pb-5">
-                           <div className="flex justify-between items-start mb-3">
-                             <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
-                             <TooltipProvider>
-                               <Tooltip>
-                                 <TooltipTrigger asChild>
-                                   <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={regenerateSummaryMutation.isPending} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
-                                     <RefreshCw className={`h-3 w-3 ${regenerateSummaryMutation.isPending ? 'animate-spin' : ''}`} />
-                                   </Button>
-                                 </TooltipTrigger>
-                                 <TooltipContent>
-                                   <p>Regenerate Summary</p>
-                                 </TooltipContent>
-                               </Tooltip>
-                             </TooltipProvider>
-                           </div>
-                            <div className="text-sm text-mine-shaft-800 space-y-3">
-                              {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
-                                <ContentParser content={summaryData.summary} />
-                              ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
-                                <ContentParser content={summaryData.content} />
-                              ) : typeof summaryData === 'string' ? (
-                                <ContentParser content={summaryData} />
-                              ) : (
-                                <div>
-                                  <p>Summary content not available</p>
-                                  <details className="mt-2">
-                                    <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
-                                    <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
-                                      {JSON.stringify(summaryData, null, 2)}
-                                    </pre>
-                                  </details>
-                                </div>
-                              )}
-                            </div>
-                         </div>
-                       ) : (
-                         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                           <div className="text-center">
-                             <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
-                             <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
-                           </div>
-                         </div>
-                       )}
-                    </div>
-                  </>
-                ) : null
-              },
-              {
-                value: "commentary",
-                label: "AI Commentary",
-                content: !commentaryGenerated && !loadingCommentary ? (
-                  <div className="p-6">
-                    <div className="rounded-lg p-6 text-center bg-amber-50">
-                      <div className="mb-4">
-                        <h3 className="font-medium text-yellow-900 mb-2">AI Expert Commentary</h3>
-                        <p className="text-sm text-yellow-700">Generate expert analysis and perspectives on this regulation from multiple viewpoints.</p>
-                      </div>
-                      <Button onClick={generateAICommentary} disabled={loadingCommentary} className="bg-yellow-600 hover:bg-yellow-700 text-white">
-                        {loadingCommentary ? (
-                          <>
-                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                            Generating Commentary...
-                          </>
-                        ) : (
-                          <>
-                            <RefreshCw className="h-4 w-4 mr-2" />
-                            Generate Expert Commentary
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                ) : loadingCommentary ? (
-                  <div className="p-6 space-y-6">
-                    <div className="space-y-3">
-                      <Skeleton className="h-6 w-48" />
-                      <Skeleton className="h-4 w-72" />
-                    </div>
-                    
-                    {/* Commentary blocks skeleton */}
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="border-t pt-6 space-y-3">
-                        <div className="flex justify-between items-start">
-                          <div className="space-y-2">
-                            <Skeleton className="h-5 w-32" />
-                            <div className="flex items-center space-x-3">
-                              <Skeleton className="h-4 w-24" />
-                              <Skeleton className="h-4 w-20" />
-                            </div>
-                          </div>
-                          <div className="flex space-x-2">
-                            <Skeleton className="h-8 w-8" />
-                            <Skeleton className="h-8 w-8" />
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-3/4" />
-                          <Skeleton className="h-4 w-5/6" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="">
-                    {aiCommentary.length > 0 ? (
-                      <>
-                        <div className="p-4 bg-blue-50">
+      <div className="flex-1 overflow-hidden">
+        <ResizablePanelGroup direction="horizontal" className="h-full">
+          <ResizablePanel defaultSize={50} minSize={30}>
+            <div className="h-full p-6 overflow-auto">
+              <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
+                <RegulationTabs
+                  defaultValue="summary"
+                  tabs={[
+                    {
+                      value: "summary",
+                      label: "Rule Summary",
+                      content: isLoadingRegulation ? (
+                        <div className="space-y-4">
+                          {/* Regulation Info Skeleton */}
                           <div className="flex justify-between items-center">
-                            <div>
-                              <h3 className="font-medium text-blue-900">AI-Generated Expert Commentary</h3>
-                              <p className="text-sm text-blue-700">Multiple expert perspectives on this regulation</p>
+                            <div className="flex items-center gap-4">
+                              <Skeleton className="h-4 w-20" />
+                              <Skeleton className="h-4 w-24" />
                             </div>
-                            <Button variant="ghost" size="sm" onClick={generateAICommentary} disabled={loadingCommentary} className="text-blue-600 hover:text-blue-800">
-                              <RefreshCw className={`h-4 w-4 ${loadingCommentary ? 'animate-spin' : ''}`} />
+                            <Skeleton className="h-5 w-16" />
+                          </div>
+                          
+                          {/* AI Summary Skeleton */}
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <Skeleton className="h-5 w-24" />
+                              <Skeleton className="h-6 w-6 rounded" />
+                            </div>
+                            <div className="space-y-2">
+                              <Skeleton className="h-4 w-full" />
+                              <Skeleton className="h-4 w-full" />
+                              <Skeleton className="h-4 w-3/4" />
+                              <Skeleton className="h-4 w-5/6" />
+                              <Skeleton className="h-4 w-4/5" />
+                            </div>
+                          </div>
+                        </div>
+                      ) : finalRegulation ? (
+                        <>
+                          {/* Regulation Info Section */}
+                          <div className="flex justify-between items-center text-xs">
+                            <div className="flex items-center gap-4">
+                              <div>
+                                <span className="text-muted-foreground">Filed:</span> {finalRegulation.filed}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Effective:</span> {finalRegulation.effective}
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <StatusBadge status={finalRegulation.status} />
+                            </div>
+                          </div>
+                          
+                          {/* AI Summary Section */}
+                          <div className="w-full space-y-4">
+                             {isLoadingSummary ? (
+                               <div className="space-y-3">
+                                 <div className="flex justify-between items-center">
+                                   <Skeleton className="h-5 w-24" />
+                                   <Skeleton className="h-6 w-6 rounded" />
+                                 </div>
+                                 <div className="space-y-2">
+                                   <Skeleton className="h-4 w-full" />
+                                   <Skeleton className="h-4 w-full" />
+                                   <Skeleton className="h-4 w-3/4" />
+                                   <Skeleton className="h-4 w-5/6" />
+                                 </div>
+                               </div>
+                             ) : finalSummary ? (
+                               <div className="rounded-lg pb-5">
+                                 <div className="flex justify-between items-start mb-3">
+                                   <h4 className="font-medium text-mine-shaft-800">AI Summary</h4>
+                                   <TooltipProvider>
+                                     <Tooltip>
+                                       <TooltipTrigger asChild>
+                                         <Button variant="ghost" size="sm" onClick={regenerateSummary} disabled={regenerateSummaryMutation.isPending} className="h-6 w-6 p-0 text-shakespeare-600 hover:text-shakespeare-800 hover:bg-shakespeare-100">
+                                           <RefreshCw className={`h-3 w-3 ${regenerateSummaryMutation.isPending ? 'animate-spin' : ''}`} />
+                                         </Button>
+                                       </TooltipTrigger>
+                                       <TooltipContent>
+                                         <p>Regenerate Summary</p>
+                                       </TooltipContent>
+                                     </Tooltip>
+                                   </TooltipProvider>
+                                 </div>
+                                  <div className="text-sm text-mine-shaft-800 space-y-3">
+                                    {finalSummary && typeof finalSummary === 'object' && finalSummary.summary ? (
+                                      <ContentParser content={finalSummary.summary} />
+                                    ) : finalSummary && typeof finalSummary === 'object' && finalSummary.content ? (
+                                      <ContentParser content={finalSummary.content} />
+                                    ) : typeof finalSummary === 'string' ? (
+                                      <ContentParser content={finalSummary} />
+                                    ) : (
+                                      <div>
+                                        <p>Summary content not available</p>
+                                        <details className="mt-2">
+                                          <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
+                                          <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
+                                            {JSON.stringify(finalSummary, null, 2)}
+                                          </pre>
+                                        </details>
+                                      </div>
+                                    )}
+                                  </div>
+                               </div>
+                             ) : (
+                               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                 <div className="text-center">
+                                   <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                                   <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
+                                 </div>
+                               </div>
+                             )}
+                          </div>
+                        </>
+                      ) : null
+                    },
+                    {
+                      value: "commentary",
+                      label: "AI Commentary",
+                      content: !commentaryGenerated && !loadingCommentary ? (
+                        <div className="p-6">
+                          <div className="rounded-lg p-6 text-center bg-amber-50">
+                            <div className="mb-4">
+                              <h3 className="font-medium text-yellow-900 mb-2">AI Expert Commentary</h3>
+                              <p className="text-sm text-yellow-700">Generate expert analysis and perspectives on this regulation from multiple viewpoints.</p>
+                            </div>
+                            <Button onClick={generateAICommentary} disabled={loadingCommentary} className="bg-yellow-600 hover:bg-yellow-700 text-white">
+                              {loadingCommentary ? (
+                                <>
+                                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                                  Generating Commentary...
+                                </>
+                              ) : (
+                                <>
+                                  <RefreshCw className="h-4 w-4 mr-2" />
+                                  Generate Expert Commentary
+                                </>
+                              )}
                             </Button>
                           </div>
                         </div>
-                        {aiCommentary.map(commentary => (
-                          <div key={commentary.id} className="p-6">
-                            <div className="flex justify-between items-start mb-3">
-                              <div>
-                                <h3 className="font-medium">{commentary.expert}</h3>
-                                <div className="flex items-center space-x-3 text-sm">
-                                  <span className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded">
-                                    {commentary.type}
-                                  </span>
-                                  <span className="text-muted-foreground">{commentary.date}</span>
+                      ) : loadingCommentary ? (
+                        <div className="p-6 space-y-6">
+                          <div className="space-y-3">
+                            <Skeleton className="h-6 w-48" />
+                            <Skeleton className="h-4 w-72" />
+                          </div>
+                          
+                          {/* Commentary blocks skeleton */}
+                          {[1, 2, 3].map(i => (
+                            <div key={i} className="border-t pt-6 space-y-3">
+                              <div className="flex justify-between items-start">
+                                <div className="space-y-2">
+                                  <Skeleton className="h-5 w-32" />
+                                  <div className="flex items-center space-x-3">
+                                    <Skeleton className="h-4 w-24" />
+                                    <Skeleton className="h-4 w-20" />
+                                  </div>
+                                </div>
+                                <div className="flex space-x-2">
+                                  <Skeleton className="h-8 w-8" />
+                                  <Skeleton className="h-8 w-8" />
                                 </div>
                               </div>
-                              <div className="flex space-x-2">
-                                <Button variant="ghost" size="sm">
-                                  <ThumbsUp className="h-4 w-4" />
-                                </Button>
-                                <Button variant="ghost" size="sm">
-                                  <ThumbsDown className="h-4 w-4" />
-                                </Button>
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-4 w-5/6" />
                               </div>
                             </div>
-                            <ContentParser content={commentary.content} />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="">
+                          {aiCommentary.length > 0 ? (
+                            <>
+                              <div className="p-4 bg-blue-50">
+                                <div className="space-y-6">
+                                  {aiCommentary.map((commentary) => (
+                                    <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
+                                      <div className="flex items-center gap-2 mb-2">
+                                        <h4 className="font-medium text-sm">{commentary.expert}</h4>
+                                        <span className="text-xs text-muted-foreground">•</span>
+                                        <span className="text-xs text-muted-foreground">{commentary.type}</span>
+                                        <span className="text-xs text-muted-foreground">•</span>
+                                        <span className="text-xs text-muted-foreground">{commentary.date}</span>
+                                      </div>
+                                      <div className="prose prose-sm max-w-none">
+                                        <ContentParser content={commentary.content} />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="p-6 text-center">
+                              <p className="text-muted-foreground">No commentary generated yet.</p>
+                              <Button onClick={generateAICommentary} className="mt-4" disabled={loadingCommentary}>
+                                Generate Commentary
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    }
+                  ]}
+                />
+              </div>
+            </div>
+          </ResizablePanel>
+          
+          <ResizableHandle withHandle />
+          
+          <ResizablePanel defaultSize={50} minSize={30}>
+            <div className="h-full p-6 overflow-auto">
+              <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
+                <div className="border-b px-6 py-4 bg-card">
+                  <h3 className="text-lg font-medium flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    Original Documentation
+                  </h3>
+                </div>
+                <div className="flex-1 p-6 overflow-auto">
+                  {isLoadingRegulation ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-4/5" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-2/3" />
+                    </div>
+                  ) : formattedDocument ? (
+                    <div className="space-y-6">
+                      {/* Document Metadata */}
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <Badge variant="outline">{formattedDocument.source}</Badge>
+                            {formattedDocument.metadata.effective_status && (
+                              <Badge variant={formattedDocument.metadata.effective_status === 'Active' ? 'default' : 'secondary'}>
+                                {formattedDocument.metadata.effective_status}
+                              </Badge>
+                            )}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            {formattedDocument.metadata.title && (
+                              <div>
+                                <span className="font-medium text-muted-foreground">Title:</span>
+                                <p className="mt-1">{formattedDocument.metadata.title}</p>
+                              </div>
+                            )}
+                            {formattedDocument.metadata.section_number && (
+                              <div>
+                                <span className="font-medium text-muted-foreground">Section:</span>
+                                <p className="mt-1">{formattedDocument.metadata.section_number}</p>
+                              </div>
+                            )}
+                            {formattedDocument.metadata.department && (
+                              <div>
+                                <span className="font-medium text-muted-foreground">Department:</span>
+                                <p className="mt-1">{formattedDocument.metadata.department}</p>
+                              </div>
+                            )}
+                            {formattedDocument.metadata.bureau && (
+                              <div>
+                                <span className="font-medium text-muted-foreground">Bureau:</span>
+                                <p className="mt-1">{formattedDocument.metadata.bureau}</p>
+                              </div>
+                            )}
+                            {formattedDocument.metadata.last_updated && (
+                              <div>
+                                <span className="font-medium text-muted-foreground">Last Updated:</span>
+                                <p className="mt-1">{formattedDocument.metadata.last_updated}</p>
+                              </div>
+                            )}
+                            {formattedDocument.metadata.source_url && (
+                              <div className="col-span-2">
+                                <span className="font-medium text-muted-foreground">Source URL:</span>
+                                <a 
+                                  href={formattedDocument.metadata.source_url} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="mt-1 text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
+                                >
+                                  View Original Document
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </div>
+                            )}
                           </div>
-                        ))}
-                      </>
-                    ) : (
-                      <div className="p-6 text-center">
-                        <p className="text-muted-foreground">No commentary generated yet.</p>
-                        <Button onClick={generateAICommentary} className="mt-4" disabled={loadingCommentary}>
-                          Generate Commentary
-                        </Button>
+                        </CardContent>
+                      </Card>
+
+                      {/* Document Content */}
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-lg">Document Content</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="prose prose-sm max-w-none">
+                            <ContentParser content={formattedDocument.content} />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  ) : finalRegulation?.fullContent ? (
+                    <div className="prose prose-sm max-w-none text-sm">
+                      <ContentParser content={finalRegulation.fullContent} />
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <div className="text-muted-foreground mb-4">
+                        <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                          <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                        </div>
+                        <p className="text-sm">No original documentation available for this regulation.</p>
                       </div>
-                    )}
-                  </div>
-                )
-              }
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      </div>
+                          <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-4">
+                              <div className="text-sm text-muted-foreground">Filed: {currentRegulation.filed}</div>
+                              <div className="text-sm text-muted-foreground">Effective: {currentRegulation.effective}</div>
+                            </div>
+                            <StatusBadge status={currentRegulation.status} />
+                          </div>
+                          
+                          <div className="mt-6">
+                            <div className="flex justify-between items-center mb-4">
+                              <h3 className="text-lg font-medium">AI Summary</h3>
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={regenerateSummary}
+                                      disabled={loadingSummary}
+                                      className="h-6 w-6 p-0"
+                                    >
+                                      {loadingSummary ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <RotateCcw className="h-3 w-3" />
+                                      )}
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>Regenerate summary</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            </div>
+                            
+                            {loadingSummary ? (
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-4 w-5/6" />
+                                <Skeleton className="h-4 w-4/5" />
+                              </div>
+                            ) : summary ? (
+                              <div className="prose prose-sm max-w-none">
+                                <ContentParser content={summary.summary || "No summary available."} />
+                              </div>
+                            ) : (
+                              <div className="text-sm text-muted-foreground italic">
+                                AI summary will be generated automatically...
+                              </div>
+                            )}
+                            
+                            <div className="flex items-center gap-2 mt-4">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleLike}
+                                className={`${liked ? "text-green-600 bg-green-100 hover:bg-green-200" : "text-gray-600 hover:text-green-600 hover:bg-green-100"}`}
+                              >
+                                <ThumbsUp className={`h-4 w-4 mr-1 ${liked ? "fill-current" : ""}`} />
+                                {liked ? "Liked" : "Like"}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleDislike}
+                                className={`${disliked ? "text-red-600 bg-red-100 hover:bg-red-200" : "text-gray-600 hover:text-red-600 hover:bg-red-100"}`}
+                              >
+                                <ThumbsDown className={`h-4 w-4 mr-1 ${disliked ? "fill-current" : ""}`} />
+                                {disliked ? "Disliked" : "Dislike"}
+                              </Button>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-red-600">Regulation not found</div>
+                      )
+                    },
+                    {
+                      value: "commentary",
+                      label: "AI Commentary",
+                      content: (
+                        <div className="space-y-6">
+                          <div className="flex justify-between items-center">
+                            <h3 className="text-lg font-medium">Expert Commentary</h3>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={generateAICommentary}
+                              disabled={loadingCommentary || !currentRegulation}
+                              className="flex items-center gap-2"
+                            >
+                              {loadingCommentary ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-4 w-4" />
+                              )}
+                              {commentaryGenerated ? "Regenerate" : "Generate"} Commentary
+                            </Button>
+                          </div>
+                          
+                          {loadingCommentary ? (
+                            <div className="space-y-4">
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                              </div>
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-40" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-5/6" />
+                              </div>
+                            </div>
             ]}
           />
         </div>
@@ -721,20 +1033,29 @@ export default function RegulationDetailsPage() {
             )}
           </div>
         </div>
-      </div>
-      
+
+      {/* Feedback Dialog */}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {feedbackType === "like" ? "What did you like about this regulation?" : "What issues did you find with this regulation?"}
+              {feedbackType === "like" ? "👍 Tell us what you liked" : "👎 Tell us what could be better"}
             </DialogTitle>
             <DialogDescription>
-              Your feedback helps train our AI to better understand regulations.
+              Your feedback helps us improve the AI responses. Please share your thoughts about this commentary.
             </DialogDescription>
           </DialogHeader>
           
-          <Textarea value={feedbackText} onChange={e => setFeedbackText(e.target.value)} placeholder="Please provide specific feedback..." className="min-h-[100px]" />
+          <Textarea
+            value={feedbackText}
+            onChange={(e) => setFeedbackText(e.target.value)}
+            placeholder={
+              feedbackType === "like" 
+                ? "What did you find helpful about this commentary?" 
+                : "What could be improved about this commentary?"
+            }
+            rows={4}
+          />
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setFeedbackOpen(false)}>Cancel</Button>
@@ -743,6 +1064,14 @@ export default function RegulationDetailsPage() {
         </DialogContent>
       </Dialog>
 
-      <SaveToFolderDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen} regulationId={id || ""} currentFolderId={currentFolder?.id} onSave={handleSaveToFolder} />
-    </div>;
+      <SaveToFolderDialog 
+        open={saveDialogOpen} 
+        onOpenChange={setSaveDialogOpen} 
+        regulationId={id || ""} 
+        currentFolderId={currentFolder?.id} 
+        onSave={handleSaveToFolder} 
+      />
+
+    </div>
+  );
 }
