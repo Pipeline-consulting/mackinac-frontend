@@ -35,7 +35,7 @@ export function useProfile(userId: string | undefined) {
     },
     enabled: !!userId,
     staleTime: 5 * 60 * 1000, // 5 minutes - profiles don't change often
-    gcTime: 10 * 60 * 1000, // 10 minutes
+    cacheTime: 10 * 60 * 1000, // 10 minutes
     retry: 1,
   });
 }
