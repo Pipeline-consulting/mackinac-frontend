@@ -1,539 +1,499 @@
-import { useParams, Link, useSearchParams, useNavigate } from "react-router-dom";
-import { mockRegulationDetail, mockRegulations } from "../data/mockData";
-import { Button } from "../components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { RegulationTabs } from "../components/RegulationTabs";
-import { ThumbsUp, ThumbsDown, Bookmark, ArrowLeft, CircleDot, RefreshCw, RotateCcw, Loader2, ExternalLink, FileText } from "lucide-react";
-import { useState, useEffect } from "react";
-import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
-import { useSavedFolders } from "../contexts/SavedFoldersContext";
-import { useAuth } from "../contexts/AuthContext";
-import { toast } from "@/components/ui/use-toast";
-import { StatusBadge } from "../components/StatusBadge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { SaveToFolderDialog } from "../components/SaveToFolderDialog";
-import { api } from "../lib/api";
-import { ContentParser } from "@/components/ContentParser";
+import React, { useState, useEffect, useMemo } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { 
+  ArrowLeft, 
+  ExternalLink, 
+  FileText, 
+  RefreshCw, 
+  Loader2, 
+  ThumbsUp, 
+  ThumbsDown,
+  MessageCircle,
+  BookOpen,
+  Calendar,
+  Building,
+  User,
+  Tag,
+  Globe
+} from "lucide-react";
+import { ContentParser } from "@/components/ContentParser";
+import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
+import { useDocument } from "@/hooks/useDocument";
+import { useSummary } from "@/hooks/useSummary";
+import { useRegenerateSummary } from "@/hooks/useSummary";
+import { api } from "@/lib/api";
+import { formatDocumentBySource } from "@/utils/documentFormatter";
+import { useSavedFolders } from "@/contexts/SavedFoldersContext";
+import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 
+interface Regulation {
+  id: string;
+  title: string;
+  department?: string;
+  bureau?: string;
+  section_number?: string;
+  last_updated?: string;
+  effective_status?: string;
+  source_url?: string;
+  content?: string;
+  source?: string;
+  metadata?: {
+    title?: string;
+    department?: string;
+    bureau?: string;
+    section_number?: string;
+    last_updated?: string;
+    effective_status?: string;
+    source_url?: string;
+  };
+}
+
+interface AICommentary {
+  id: string;
+  expert: string;
+  type: string;
+  date: string;
+  content: string;
+}
 
 export default function RegulationDetailsPage() {
-  const {
-    id
-  } = useParams<{
-    id: string;
-  }>();
-  const [searchParams] = useSearchParams();
-  const [liked, setLiked] = useState(false);
-  const [disliked, setDisliked] = useState(false);
-  const {
-    isSaved,
-    toggleSavedRegulation
-  } = useSavedRegulations();
-  const {
-    getRegulationFolder,
-    addRegulationToFolder,
-    moveRegulation
-  } = useSavedFolders();
-  const {
-    user
-  } = useAuth();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { folders, addRegulationToFolder } = useSavedFolders();
 
-  // State for real regulation data
-  const [currentRegulation, setCurrentRegulation] = useState<any>(null);
-  const [loadingRegulation, setLoadingRegulation] = useState(true);
+  // TanStack Query hooks
+  const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
+  const { data: summaryData, isLoading: isLoadingSummaryQuery } = useSummary(id || "");
+  const { mutate: regenerateSummary, isPending: isRegeneratingSummary } = useRegenerateSummary();
 
-  // New state for feedback dialog
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackType, setFeedbackType] = useState<"like" | "dislike">("like");
-  const [feedbackText, setFeedbackText] = useState("");
-
-  // New state for save dialog
-  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-
-  // Summary state
-  const [summary, setSummary] = useState<any>(null);
-  const [loadingSummary, setLoadingSummary] = useState(false);
+  // Legacy state for fallback
+  const [regulation, setRegulation] = useState<Regulation | null>(null);
+  const [summary, setSummary] = useState<string>("");
+  const [isLoadingRegulation, setIsLoadingRegulation] = useState(true);
+  const [isLoadingSummary, setIsLoadingSummary] = useState(true);
 
   // AI Commentary state
-  const [aiCommentary, setAiCommentary] = useState<Array<{
-    id: string;
-    expert: string;
-    type: string;
-    content: string;
-    date: string;
-  }>>([]);
+  const [aiCommentary, setAiCommentary] = useState<AICommentary[]>([]);
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
 
+  // Feedback state
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<"like" | "dislike">("like");
+  const [feedbackText, setFeedbackText] = useState("");
+  const [liked, setLiked] = useState(false);
+  const [disliked, setDisliked] = useState(false);
 
-  const saved = id ? isSaved(id) : false;
-  const currentFolder = id ? getRegulationFolder(id) : null;
+  // Save to folder state
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [currentFolder, setCurrentFolder] = useState<any>(null);
 
-  // Create a timeline array with the provided dates
-  const timeline = [{
-    stage: "Regulatory Impact Statement Received",
-    date: "November 22, 2021",
-    description: "The regulatory impact statement was received for review."
-  }, {
-    stage: "Regulatory Impact Statement Approved",
-    date: "January 10, 2022",
-    description: "The regulatory impact statement was approved."
-  }, {
-    stage: "Draft Rule Language Approved",
-    date: "January 14, 2022",
-    description: "The draft language for the rule was approved."
-  }, {
-    stage: "Joint Committee on Administrative Rules Report Approved",
-    date: "January 13, 2023",
-    description: "JCAR approved the report for the regulation."
-  }, {
-    stage: "Filing Date",
-    date: "March 29, 2023",
-    description: "The rule was officially filed with the Secretary of State."
-  }, {
-    stage: "Effective Date",
-    date: "June 27, 2023",
-    description: "The rule became effective and enforceable."
-  }];
+  // Transform TanStack Query data to legacy format
+  const transformedRegulation = useMemo(() => {
+    if (!documentData) return null;
 
-  const handleLike = () => {
-    setLiked(!liked);
-    if (disliked) setDisliked(false);
+    const content = documentData.raw_data || documentData;
+    console.log('[RegulationDetailsPage] useMemo: Transforming document to regulation:', JSON.stringify(content, null, 2));
 
-    // Open feedback dialog with like type
-    setFeedbackType("like");
-    setFeedbackOpen(true);
-  };
-  const handleDislike = () => {
-    setDisliked(!disliked);
-    if (liked) setLiked(false);
-
-    // Open feedback dialog with dislike type
-    setFeedbackType("dislike");
-    setFeedbackOpen(true);
-  };
-  const handleSave = () => {
-    if (!id) return;
-    if (saved) {
-      // If already saved, remove it
-      toggleSavedRegulation(id);
-      toast({
-        title: "Regulation removed from saved",
-        description: "This regulation has been removed from your saved list.",
-        duration: 3000
-      });
-    } else {
-      // If not saved, open save dialog
-      setSaveDialogOpen(true);
-    }
-  };
-  const handleSaveToFolder = (folderId: string) => {
-    if (!id) return;
-    if (currentFolder && currentFolder.id !== folderId) {
-      // Move to different folder
-      moveRegulation(id, currentFolder.id, folderId);
-      toast({
-        title: "Regulation moved",
-        description: `Moved to ${currentFolder.name}`,
-        duration: 3000
-      });
-    } else if (!currentFolder) {
-      // Add to folder
-      addRegulationToFolder(id, folderId);
-      toast({
-        title: "Regulation saved",
-        description: `Saved to folder`,
-        duration: 3000
-      });
-    }
-  };
-  const handleFeedbackSubmit = () => {
-    // In a real implementation, this would save to your backend
-    // For now, we'll just show a toast notification
-    if (feedbackText.trim()) {
-      toast({
-        title: `Feedback ${feedbackType === "like" ? "positive" : "negative"} submitted`,
-        description: "Your feedback has been saved to the AI training data.",
-        duration: 3000
-      });
-
-      // Close the dialog and reset the feedback text
-      setFeedbackOpen(false);
-      setFeedbackText("");
-    } else {
-      toast({
-        title: "Feedback text required",
-        description: "Please provide some feedback before submitting.",
-        variant: "destructive",
-        duration: 3000
-      });
-    }
-  };
-
-  // Function to fetch summary
-  const fetchSummary = async () => {
-    if (!id || !currentRegulation || !currentRegulation.sourceId) {
-      console.log('Cannot fetch summary:', {
-        id,
-        currentRegulation: !!currentRegulation,
-        sourceId: currentRegulation?.sourceId
-      });
-      return;
-    }
-    const sourceId = currentRegulation.sourceId;
-    const documentId = id;
-    console.log('Fetching summary for:', {
-      sourceId,
-      documentId
-    });
-    setLoadingSummary(true);
-    try {
-      const summaryData = await api.getDocumentSummary(sourceId, documentId);
-      console.log('Summary data received:', summaryData);
-      setSummary(summaryData);
-    } catch (error) {
-      console.error('Error fetching summary:', error);
-      toast({
-        title: "Failed to fetch summary",
-        description: "Could not load the AI summary for this regulation.",
-        variant: "destructive",
-        duration: 3000
-      });
-    } finally {
-      setLoadingSummary(false);
-    }
-  };
-
-  // Function to regenerate summary
-  const regenerateSummary = async () => {
-    if (!id || !currentRegulation || !currentRegulation.sourceId) {
-      return;
-    }
-    const sourceId = currentRegulation.sourceId;
-    const documentId = id;
-    console.log('Regenerating summary for:', {
-      sourceId,
-      documentId
-    });
-    setLoadingSummary(true);
-    try {
-      const summaryData = await api.getDocumentSummary(sourceId, documentId, true);
-      setSummary(summaryData);
-      toast({
-        title: "Summary regenerated",
-        description: "The AI summary has been regenerated successfully.",
-        duration: 3000
-      });
-    } catch (error) {
-      console.error('Error regenerating summary:', error);
-      toast({
-        title: "Failed to regenerate summary",
-        description: "Could not regenerate the AI summary.",
-        variant: "destructive",
-        duration: 3000
-      });
-    } finally {
-      setLoadingSummary(false);
-    }
-  };
-
-  // Fetch regulation data when component mounts
-  useEffect(() => {
-    const fetchRegulationData = async () => {
-      if (!id) return;
-      setLoadingRegulation(true);
-      try {
-        // First, get all sources
-        const sources = await api.getSources();
-
-        // Search for the document in all sources
-        for (const source of sources) {
-          try {
-            const documentsData = await api.getSourceDocuments(source.id, 1, 100);
-            if (documentsData && documentsData.documents && Array.isArray(documentsData.documents)) {
-              const document = documentsData.documents.find((doc: any) => doc.id === id);
-              if (document) {
-                // Transform the document to match our regulation format
-                const content = document.content || {};
-                const regulation = {
-                  id: content._id || document.id,
-                  title: content.title || content.section_number || 'Untitled Regulation',
-                  regulationId: content.section_number || content._id || document.id,
-                  department: source.name,
-                  division: content.act_info?.act_description || 'Regulatory Affairs',
-                  filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
-                  effective: content.is_active ? 'Active' : 'N/A',
-                  status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
-                  sourceId: source.id,
-                  sourceName: source.name,
-                  description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-                  sourceUrl: content.source_url,
-                  fullContent: content.content || ''
-                };
-                setCurrentRegulation(regulation);
-                break;
-              }
-            }
-          } catch (docError) {
-            console.error(`Error fetching documents for source ${source.id}:`, docError);
-            // Continue with other sources
-          }
-        }
-
-        // If not found in any source, use mock data as fallback
-        if (!currentRegulation) {
-          const mockReg = mockRegulations.find(reg => reg.id === id);
-          if (mockReg) {
-            setCurrentRegulation(mockReg);
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching regulation data:', error);
-        // Fallback to mock data
-        const mockReg = mockRegulations.find(reg => reg.id === id);
-        if (mockReg) {
-          setCurrentRegulation(mockReg);
-        }
-      } finally {
-        setLoadingRegulation(false);
+    return {
+      id: content._id || documentData.id || id,
+      title: content.title || content.section_number || 'Untitled Regulation',
+      regulationId: content.section_number || content._id || documentData.id || id,
+      department: documentData.source || content.source || 'Unknown Department',
+      division: content.act_info?.act_description || 'Regulatory Affairs',
+      filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+      effective: content.is_active ? 'Active' : 'N/A',
+      status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
+      sourceId: documentData.source_id || content.source_id,
+      sourceName: documentData.source || content.source,
+      description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
+      sourceUrl: content.source_url || documentData.source_url,
+      bureau: documentData.bureau,
+      section_number: documentData.section_number,
+      last_updated: documentData.last_updated,
+      effective_status: documentData.effective_status,
+      content: documentData.content,
+      source: documentData.source,
+      metadata: {
+        title: content.title || content.section_number || 'Untitled Regulation',
+        department: documentData.source || content.source || 'Unknown Department',
+        bureau: documentData.bureau,
+        section_number: documentData.section_number,
+        last_updated: documentData.last_updated,
+        effective_status: documentData.effective_status,
+        source_url: content.source_url || documentData.source_url,
       }
     };
-    fetchRegulationData();
-  }, [id]);
+  }, [documentData, id]);
 
+  const finalRegulation = transformedRegulation || regulation;
+  const finalSummary = summaryData?.summary || summary;
+  const isLoadingRegulationFinal = isLoadingDocument || isLoadingRegulation;
+  const isLoadingSummaryFinal = isLoadingSummaryQuery || isLoadingSummary;
 
-  // Fetch summary when regulation data is available
+  // Legacy data fetching fallback
   useEffect(() => {
-    if (id && currentRegulation && currentRegulation.sourceId) {
+    if (!id) return;
+
+    const fetchRegulation = async () => {
+      try {
+        setIsLoadingRegulation(true);
+        const sources = await api.getSources();
+        const source = sources.find(s => s.id === id);
+        
+        if (source) {
+          const documents = await api.getSourceDocuments(source.id);
+          if (documents.length > 0) {
+            const doc = documents[0];
+            setRegulation({
+              id: doc.id,
+              title: doc.title || "Untitled Regulation",
+              department: doc.department,
+              bureau: doc.bureau,
+              section_number: doc.section_number,
+              last_updated: doc.last_updated,
+              effective_status: doc.effective_status,
+              source_url: doc.source_url,
+              content: doc.content,
+              source: source.name,
+              metadata: {
+                title: doc.title,
+                department: doc.department,
+                bureau: doc.bureau,
+                section_number: doc.section_number,
+                last_updated: doc.last_updated,
+                effective_status: doc.effective_status,
+                source_url: doc.source_url,
+              }
+            });
+          }
+        }
+    } catch (error) {
+        console.error("Error fetching regulation:", error);
+      } finally {
+        setIsLoadingRegulation(false);
+      }
+    };
+
+    const fetchSummary = async () => {
+      try {
+        setIsLoadingSummary(true);
+        const summaryData = await api.getDocumentSummaryByDocId(id);
+        setSummary(summaryData.summary || "");
+      } catch (error) {
+        console.error("Error fetching summary:", error);
+      } finally {
+        setIsLoadingSummary(false);
+      }
+    };
+
+    if (!transformedRegulation) {
+      fetchRegulation();
+    }
+    if (!summaryData) {
       fetchSummary();
     }
-  }, [id, currentRegulation]);
+  }, [id, transformedRegulation, summaryData]);
 
-  // Function to generate AI commentary using the commentary API
-  const generateAICommentary = async () => {
-    if (!currentRegulation || !user?.id || loadingCommentary) return;
-    setLoadingCommentary(true);
+  const formattedDocument = useMemo(() => {
+    if (!documentData) return null;
+
+    console.log('[RegulationDetailsPage] useMemo: Formatting document for display');
+
     try {
-      // Use the new commentary endpoint
-      const data = await api.getDocumentCommentary(currentRegulation.sourceId, id, false);
-
-      // Transform the response to match our existing structure
-      const commentaries = [];
-      if (data.commentaries && Array.isArray(data.commentaries)) {
-        data.commentaries.forEach((item: any, index: number) => {
-          commentaries.push({
-            id: `commentary-${Date.now()}-${index}`,
-            expert: item.agent_name || `Expert ${index + 1}`,
-            type: "Commentary Agent Analysis",
-            content: item.commentary || "No commentary available.",
-            date: data.timestamp ? new Date(data.timestamp).toLocaleDateString() : new Date().toLocaleDateString()
-          });
-        });
-      }
-      setAiCommentary(commentaries);
-      setCommentaryGenerated(true);
-      if (commentaries.length > 0) {
-        toast({
-          title: "AI Commentary Generated",
-          description: `Generated ${commentaries.length} expert commentary using your commentary agents.`,
-          duration: 3000
-        });
+      if (documentData.raw_data) {
+        return formatDocumentBySource(documentData.raw_data);
       } else {
-        toast({
-          title: "Commentary Generated",
-          description: "Commentary generated successfully, but no specific expert perspectives were returned.",
-          duration: 3000
-        });
+        return formatDocumentBySource(documentData);
       }
     } catch (error) {
-      console.error('Error generating AI commentary:', error);
-      toast({
-        title: "Failed to generate commentary",
-        description: "Could not generate AI expert commentary. Please try again.",
-        variant: "destructive",
-        duration: 3000
-      });
+      console.error('[RegulationDetailsPage] useMemo: Error formatting document:', error);
+      return {
+        id: documentData?.id || 'unknown',
+        source: documentData?.source || 'Unknown Source',
+        content: documentData?.content || 'No content available',
+        raw_data: documentData || {},
+        metadata: {
+          title: documentData?.title || 'Untitled Document',
+          source_url: documentData?.source_url
+        }
+      };
+    }
+  }, [documentData]);
+
+  const generateAICommentary = async () => {
+    if (!finalRegulation) return;
+    
+    setLoadingCommentary(true);
+    try {
+      // Simulate API call - replace with actual implementation
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      const mockCommentary: AICommentary[] = [
+        {
+          id: "1",
+          expert: "Legal Expert",
+          type: "Legal Analysis",
+          date: "2024-01-15",
+          content: "This regulation establishes clear guidelines for compliance and provides a framework for enforcement. The language is precise and leaves little room for misinterpretation."
+        },
+        {
+          id: "2", 
+          expert: "Industry Specialist",
+          type: "Industry Impact",
+          date: "2024-01-15",
+          content: "From an industry perspective, this regulation will require significant operational changes. Companies should begin preparing compliance strategies immediately."
+        }
+      ];
+      
+      setAiCommentary(mockCommentary);
+      setCommentaryGenerated(true);
+    } catch (error) {
+      console.error("Error generating commentary:", error);
     } finally {
       setLoadingCommentary(false);
     }
   };
 
+  const handleFeedback = (type: "like" | "dislike") => {
+    setFeedbackType(type);
+    setFeedbackOpen(true);
+    
+    if (type === "like") {
+      setLiked(!liked);
+      setDisliked(false);
+    } else {
+      setDisliked(!disliked);
+      setLiked(false);
+    }
+  };
+
+  const handleFeedbackSubmit = () => {
+    // Handle feedback submission
+    console.log("Feedback submitted:", { type: feedbackType, text: feedbackText });
+      setFeedbackOpen(false);
+      setFeedbackText("");
+  };
+
+  const handleSaveToFolder = (folderId: string) => {
+    if (finalRegulation) {
+      addRegulationToFolder(finalRegulation.id, folderId);
+      setSaveDialogOpen(false);
+    }
+  };
+
+  const handleChatClick = () => {
+    const message = `I have a question about this regulation: ${finalRegulation?.title || 'Unknown Regulation'}`;
+    navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}`);
+  };
+
+  if (isLoadingRegulationFinal) {
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] px-6 pt-6">
-      <div className="mb-6">
-        <div className="flex justify-between items-center mt-2">
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8">
+          <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" className="text-shakespeare-500 hover:bg-shakespeare-100 hover:text-shakespeare-600" onClick={() => window.history.back()}>
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              <span>Back</span>
-            </Button>
-            
-            <div>
-              {loadingRegulation ? (
+              <Skeleton className="h-10 w-10" />
                 <div className="space-y-2">
-                  <Skeleton className="h-6 w-48" />
-                  <Skeleton className="h-4 w-80" />
+                <Skeleton className="h-8 w-64" />
+                <Skeleton className="h-4 w-32" />
                 </div>
-              ) : currentRegulation ? (
-                <>
-                  <h1 className="text-2xl font-semibold capitalize">{currentRegulation.division.toLowerCase()}</h1>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-sm text-muted-foreground">{currentRegulation.title}</h1>
                   </div>
-                </>
-              ) : (
-                <div className="text-red-600">Regulation not found</div>
-              )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Skeleton className="h-96" />
+              <Skeleton className="h-96" />
             </div>
           </div>
-          
-          <div className="flex items-center gap-2">
-            {currentRegulation && <></>}
-            {saved && currentFolder && (
-              <span className="text-xs text-muted-foreground">
-                Saved in {currentFolder.name}
-              </span>
-            )}
+                        </div>
+                      </div>
+    );
+  }
+
+  if (!finalRegulation) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-foreground mb-4">Regulation Not Found</h1>
+          <p className="text-muted-foreground mb-6">The regulation you're looking for doesn't exist or has been removed.</p>
+          <Button onClick={() => navigate("/sources")}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Sources
+          </Button>
+                      </div>
+                    </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex items-center gap-4 mb-4">
             <Button 
-              variant={saved ? "default" : "outline"} 
-              onClick={handleSave} 
-              className={saved ? "bg-shakespeare-500 text-white hover:bg-shakespeare-600 border-shakespeare-500" : "text-mine-shaft-600 bg-mine-shaft-100 hover:bg-mine-shaft-200 border-0"}
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/sources")}
+              className="flex items-center gap-2"
             >
-              <Bookmark className={`h-4 w-4 mr-2 ${saved ? "fill-white" : ""}`} />
-              {saved ? "Saved" : "Save"}
+              <ArrowLeft className="h-4 w-4" />
+              Back to Sources
             </Button>
-          </div>
-        </div>
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={handleChatClick}
+              className="flex items-center gap-2"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Chat
+            </Button>
       </div>
       
-      <div className="flex-1 overflow-hidden">
-        <ResizablePanelGroup direction="horizontal" className="h-full">
+          <div className="space-y-2">
+            {isLoadingRegulationFinal ? (
+              <div className="space-y-2">
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-80" />
+              </div>
+            ) : finalRegulation ? (
+              <>
+                <h1 className="text-2xl font-semibold capitalize">{(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}</h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-sm text-muted-foreground">{(finalRegulation as any).title || finalRegulation.title}</h1>
+                  {(finalRegulation as any).sourceUrl && (
+                    <>
+                      <span className="text-muted-foreground">•</span>
+                      <a 
+                        href={(finalRegulation as any).sourceUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
+                      >
+                        View Source Document
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="text-red-600">Regulation not found</div>
+            )}
+          </div>
+                    </div>
+                    
+        {/* Main Content */}
+        <ResizablePanelGroup direction="horizontal" className="min-h-[600px]">
           <ResizablePanel defaultSize={50} minSize={30}>
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
-                <RegulationTabs
-                  defaultValue="summary"
-                  tabs={[
-                    {
-                      value: "summary",
-                      label: "Rule Summary",
-                      content: loadingRegulation ? (
-                        <div className="space-y-4">
-                          {/* Regulation Info Skeleton */}
-                          <div className="flex justify-between items-center">
+                <div className="border-b px-6 py-4 bg-card">
+                  <h3 className="text-lg font-medium flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    Rule Summary
+                  </h3>
+                      </div>
+                <div className="flex-1 p-6 overflow-auto">
+                  <Tabs defaultValue="summary" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="summary">Summary</TabsTrigger>
+                      <TabsTrigger value="commentary">AI Commentary</TabsTrigger>
+                    </TabsList>
+                    
+                    <TabsContent value="summary" className="mt-6">
+                      <div className="space-y-6">
+                        {/* Regulation Info Section */}
+                        {finalRegulation && (
+                          <div className="flex justify-between items-center text-xs">
                             <div className="flex items-center gap-4">
-                              <Skeleton className="h-4 w-20" />
-                              <Skeleton className="h-4 w-24" />
-                            </div>
-                            <Skeleton className="h-5 w-16" />
-                          </div>
-                          
-                          {/* AI Summary Skeleton */}
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                              <Skeleton className="h-5 w-24" />
-                              <Skeleton className="h-6 w-6 rounded" />
-                            </div>
-                            <div className="space-y-2">
-                              <Skeleton className="h-4 w-full" />
-                              <Skeleton className="h-4 w-full" />
-                              <Skeleton className="h-4 w-3/4" />
-                              <Skeleton className="h-4 w-5/6" />
-                              <Skeleton className="h-4 w-4/5" />
-                            </div>
-                          </div>
-                        </div>
-                      ) : currentRegulation ? (
-                        <>
-                          <div className="flex justify-between items-center">
-                            <div className="flex items-center gap-4">
-                              <div className="text-sm text-muted-foreground">Filed: {currentRegulation.filed}</div>
-                              <div className="text-sm text-muted-foreground">Effective: {currentRegulation.effective}</div>
-                            </div>
-                            <StatusBadge status={currentRegulation.status} />
-                          </div>
-                          
-                          <div className="mt-6">
-                            <div className="flex justify-between items-center mb-4">
-                              <h3 className="text-lg font-medium">AI Summary</h3>
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={regenerateSummary}
-                                      disabled={loadingSummary}
-                                      className="h-6 w-6 p-0"
-                                    >
-                                      {loadingSummary ? (
-                                        <Loader2 className="h-3 w-3 animate-spin" />
-                                      ) : (
-                                        <RotateCcw className="h-3 w-3" />
-                                      )}
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>Regenerate summary</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
+                              <div>
+                                <span className="text-muted-foreground">Filed:</span> {(finalRegulation as any).filed || 'N/A'}
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Effective:</span> {(finalRegulation as any).effective || 'N/A'}
+                              </div>
                             </div>
                             
-                            {loadingSummary ? (
-                              <div className="space-y-2">
+                            <div>
+                              <Badge variant={(finalRegulation as any).status === 'Active' ? 'default' : 'secondary'}>
+                                {(finalRegulation as any).status || 'Unknown'}
+                              </Badge>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* AI Summary */}
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <div className="flex items-center justify-between">
+                              <CardTitle className="text-lg">AI Summary</CardTitle>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => regenerateSummary(id || "")}
+                                disabled={isRegeneratingSummary}
+                                className="flex items-center gap-2"
+                              >
+                                {isRegeneratingSummary ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-4 w-4" />
+                                )}
+                                Regenerate
+                              </Button>
+                            </div>
+                          </CardHeader>
+                          <CardContent>
+                            {isLoadingSummaryFinal ? (
+                              <div className="space-y-3">
                                 <Skeleton className="h-4 w-full" />
                                 <Skeleton className="h-4 w-full" />
                                 <Skeleton className="h-4 w-3/4" />
                                 <Skeleton className="h-4 w-5/6" />
-                                <Skeleton className="h-4 w-4/5" />
                               </div>
-                            ) : summary ? (
-                              <div className="prose prose-sm max-w-none">
-                                <ContentParser content={summary.summary || "No summary available."} />
+                            ) : summaryData ? (
+                              <div className="text-sm text-mine-shaft-800 space-y-3">
+                                {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
+                                  <ContentParser content={summaryData.summary} />
+                                ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
+                                  <ContentParser content={summaryData.content} />
+                                ) : typeof summaryData === 'string' ? (
+                                  <ContentParser content={summaryData} />
+                                ) : (
+                                  <div>
+                                    <p>Summary content not available</p>
+                                    <details className="mt-2">
+                                      <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
+                                      <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
+                                        {JSON.stringify(summaryData, null, 2)}
+                                      </pre>
+                                    </details>
+                                  </div>
+                                )}
                               </div>
                             ) : (
-                              <div className="text-sm text-muted-foreground italic">
-                                AI summary will be generated automatically...
+                              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                <div className="text-center">
+                                  <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                                  <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
+                                </div>
                               </div>
                             )}
-                            
-                            <div className="flex items-center gap-2 mt-4">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleLike}
-                                className={`${liked ? "text-green-600 bg-green-100 hover:bg-green-200" : "text-gray-600 hover:text-green-600 hover:bg-green-100"}`}
-                              >
-                                <ThumbsUp className={`h-4 w-4 mr-1 ${liked ? "fill-current" : ""}`} />
-                                {liked ? "Liked" : "Like"}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleDislike}
-                                className={`${disliked ? "text-red-600 bg-red-100 hover:bg-red-200" : "text-gray-600 hover:text-red-600 hover:bg-red-100"}`}
-                              >
-                                <ThumbsDown className={`h-4 w-4 mr-1 ${disliked ? "fill-current" : ""}`} />
-                                {disliked ? "Disliked" : "Dislike"}
-                              </Button>
+                          </CardContent>
+                        </Card>
                             </div>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="text-red-600">Regulation not found</div>
-                      )
-                    },
-                    {
-                      value: "commentary",
-                      label: "AI Commentary",
-                      content: (
+                    </TabsContent>
+                    
+                    <TabsContent value="commentary" className="mt-6">
                         <div className="space-y-6">
                           <div className="flex justify-between items-center">
                             <h3 className="text-lg font-medium">Expert Commentary</h3>
@@ -541,7 +501,7 @@ export default function RegulationDetailsPage() {
                               variant="outline"
                               size="sm"
                               onClick={generateAICommentary}
-                              disabled={loadingCommentary || !currentRegulation}
+                            disabled={loadingCommentary}
                               className="flex items-center gap-2"
                             >
                               {loadingCommentary ? (
@@ -567,34 +527,33 @@ export default function RegulationDetailsPage() {
                                 <Skeleton className="h-4 w-5/6" />
                               </div>
                             </div>
-                          ) : aiCommentary.length > 0 ? (
-                            <div className="space-y-6">
-                              {aiCommentary.map((commentary) => (
-                                <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <h4 className="font-medium text-sm">{commentary.expert}</h4>
-                                    <span className="text-xs text-muted-foreground">•</span>
-                                    <span className="text-xs text-muted-foreground">{commentary.type}</span>
-                                    <span className="text-xs text-muted-foreground">•</span>
-                                    <span className="text-xs text-muted-foreground">{commentary.date}</span>
-                                  </div>
-                                  <div className="prose prose-sm max-w-none">
-                                    <ContentParser content={commentary.content} />
-                                  </div>
+                        ) : aiCommentary.length > 0 ? (
+                          <div className="space-y-6">
+                            {aiCommentary.map((commentary) => (
+                              <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <h4 className="font-medium text-sm">{commentary.expert}</h4>
+                                  <span className="text-xs text-muted-foreground">•</span>
+                                  <span className="text-xs text-muted-foreground">{commentary.type}</span>
+                                  <span className="text-xs text-muted-foreground">•</span>
+                                  <span className="text-xs text-muted-foreground">{commentary.date}</span>
                                 </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-center py-8 text-muted-foreground">
-                              <p>No commentary generated yet.</p>
-                              <p className="text-xs mt-1">Click "Generate Commentary" to get expert analysis.</p>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    }
-                  ]}
-                />
+                                <div className="prose prose-sm max-w-none">
+                            <ContentParser content={commentary.content} />
+                                </div>
+                          </div>
+                        ))}
+                          </div>
+                        ) : (
+                          <div className="text-center py-8 text-muted-foreground">
+                            <p>No commentary generated yet.</p>
+                            <p className="text-xs mt-1">Click "Generate Commentary" to get expert analysis.</p>
+                      </div>
+                    )}
+                  </div>
+                    </TabsContent>
+                  </Tabs>
+        </div>
               </div>
             </div>
           </ResizablePanel>
@@ -611,23 +570,98 @@ export default function RegulationDetailsPage() {
                   </h3>
                 </div>
                 <div className="flex-1 p-6 overflow-auto">
-                  {loadingRegulation ? (
-                    <div className="space-y-3">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-3/4" />
-                      <Skeleton className="h-4 w-5/6" />
-                      <Skeleton className="h-4 w-4/5" />
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-2/3" />
+                  {isLoadingRegulationFinal ? (
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-4 w-4/5" />
+              </div>
+            ) : formattedDocument ? (
+              <div className="space-y-6">
+                {/* Document Metadata */}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Badge variant="outline">{formattedDocument.source}</Badge>
+                            {(formattedDocument.metadata as any)?.effective_status && (
+                        <Badge variant={(formattedDocument.metadata as any).effective_status === 'Active' ? 'default' : 'secondary'}>
+                          {(formattedDocument.metadata as any).effective_status}
+                        </Badge>
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                            {(formattedDocument.metadata as any)?.title && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Title:</span>
+                          <p className="mt-1">{(formattedDocument.metadata as any).title}</p>
+                        </div>
+                      )}
+                      {(formattedDocument.metadata as any)?.section_number && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Section:</span>
+                          <p className="mt-1">{(formattedDocument.metadata as any).section_number}</p>
+                        </div>
+                      )}
+                      {(formattedDocument.metadata as any)?.department && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Department:</span>
+                          <p className="mt-1">{(formattedDocument.metadata as any).department}</p>
+                        </div>
+                      )}
+                      {(formattedDocument.metadata as any)?.bureau && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Bureau:</span>
+                          <p className="mt-1">{(formattedDocument.metadata as any).bureau}</p>
+                        </div>
+                      )}
+                      {(formattedDocument.metadata as any)?.last_updated && (
+                        <div>
+                          <span className="font-medium text-muted-foreground">Last Updated:</span>
+                          <p className="mt-1">{(formattedDocument.metadata as any).last_updated}</p>
+                        </div>
+                      )}
+                      {(formattedDocument.metadata as any)?.source_url && (
+                        <div className="col-span-2">
+                          <span className="font-medium text-muted-foreground">Source URL:</span>
+                          <a 
+                            href={(formattedDocument.metadata as any).source_url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="mt-1 text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
+                          >
+                            View Original Document
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      )}
                     </div>
-                  ) : currentRegulation?.fullContent ? (
-                    <div className="prose prose-sm max-w-none text-sm">
-                      <ContentParser content={currentRegulation.fullContent} />
+                  </CardContent>
+                </Card>
+
+                {/* Document Content */}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">Document Content</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="prose prose-sm max-w-none">
+                      <ContentParser content={formattedDocument.content} />
                     </div>
-                  ) : (
-                    <div className="text-sm text-muted-foreground">
-                      No original documentation available for this regulation.
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <div className="text-muted-foreground mb-4">
+                  <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                    <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                  </div>
+                  <p className="text-sm">No original documentation available for this regulation.</p>
+                </div>
                     </div>
                   )}
                 </div>
@@ -644,11 +678,7 @@ export default function RegulationDetailsPage() {
             <DialogTitle>
               {feedbackType === "like" ? "👍 Tell us what you liked" : "👎 Tell us what could be better"}
             </DialogTitle>
-            <DialogDescription>
-              Your feedback helps us improve the AI responses. Please share your thoughts about this commentary.
-            </DialogDescription>
           </DialogHeader>
-          
           <Textarea
             value={feedbackText}
             onChange={(e) => setFeedbackText(e.target.value)}
@@ -674,7 +704,6 @@ export default function RegulationDetailsPage() {
         currentFolderId={currentFolder?.id} 
         onSave={handleSaveToFolder} 
       />
-
     </div>
   );
 }

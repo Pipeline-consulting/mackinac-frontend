@@ -32,6 +32,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [initialSessionChecked, setInitialSessionChecked] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
+  const [lastHandledUserId, setLastHandledUserId] = useState<string | null>(null);
 
   useEffect(() => {
     // Get initial session
@@ -97,18 +98,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       console.log('Auth state change:', event, session ? 'has session' : 'no session');
-      
+
       if (event === 'SIGNED_OUT') {
         setUser(null);
         setIsAuthenticated(false);
         setLoading(false);
+        setLastHandledUserId(null);
         navigate("/login");
         return;
       }
 
       if (session?.user) {
+        // Deduplication: Skip if we've already handled this user in this session
+        if (session.user.id === lastHandledUserId && event !== 'USER_UPDATED') {
+          console.log('[AuthContext] Skipping duplicate session handling for user:', session.user.id);
+          return;
+        }
+
         await handleUserSession(session.user);
-        
+
         // Only navigate to chat if we're currently on login page
         if (location.pathname === "/login") {
           navigate("/chat");
@@ -194,6 +202,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(user);
       setIsAuthenticated(true);
       setLoading(false);
+      setLastHandledUserId(supabaseUser.id);
     } catch (error) {
       console.error('Error in handleUserSession:', error);
       // Fallback to basic user
@@ -207,6 +216,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(user);
       setIsAuthenticated(true);
       setLoading(false);
+      setLastHandledUserId(supabaseUser.id);
     }
   };
 
