@@ -80,6 +80,10 @@ interface Message {
   metadata?: any;
   references?: string | null;
   parsedSections?: LegalSection[];
+  // New fields for streaming
+  answer?: string;
+  streamingAnswer?: string;
+  streamingReferences?: string;
 }
 export default function ChatPage() {
   const {
@@ -94,6 +98,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [docId, setDocId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -245,6 +250,8 @@ export default function ChatPage() {
   useEffect(() => {
     const conversationParam = searchParams.get('conversation');
     const messageParam = searchParams.get('message');
+    const docIdParam = searchParams.get('doc_id');
+    
     if (conversationParam && user?.id && !isLoadingConversation) {
       loadConversationFromAPI(conversationParam);
     }
@@ -253,6 +260,16 @@ export default function ChatPage() {
     if (messageParam && sources.length > 0 && !conversationParam) {
       const decodedMessage = decodeURIComponent(messageParam);
       startTypingGreeting(decodedMessage);
+    }
+    
+    // Handle doc_id parameter - could be used for context or filtering
+    if (docIdParam) {
+      console.log('Document ID from URL:', docIdParam);
+      setDocId(docIdParam);
+      // You can add specific logic here to handle the document ID
+      // For example, filtering sources or setting specific context
+    } else {
+      setDocId(null);
     }
   }, [searchParams, user?.id, sources]);
 
@@ -268,7 +285,21 @@ export default function ChatPage() {
           id: `${conversationId}-${index}`,
           content: msg.content,
           sender: msg.role === 'user' ? 'user' : 'ai',
-          timestamp: new Date(msg.timestamp)
+          timestamp: new Date(msg.timestamp),
+          // Map additional fields that might be present in stored conversations
+          references: msg.references || null,
+          sources: msg.sources || undefined,
+          metadata: msg.metadata || undefined,
+          // Parse references and sections if content contains them
+          ...(msg.role === 'assistant' && msg.content ? (() => {
+            const { content, references } = parseReferences(msg.content);
+            const parsedSections = parseLegalContent(content);
+            return {
+              content,
+              references,
+              parsedSections
+            };
+          })() : {})
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
@@ -542,96 +573,164 @@ export default function ChatPage() {
     };
     setMessages(prev => [...prev, aiMessage]);
 
-    // Use Server-Sent Events for streaming
+    // Use the new simple chat stream API with fallback to legacy implementation
     try {
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
-      const response = await fetch(`${API_BASE_URL}/chat-stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          user_id: user.id,
-          query: messageText,
-          conversation_id: conversationId || undefined,
-          source_id: selectedSourceId || undefined
-        })
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      if (!reader) {
-        throw new Error('No reader available');
-      }
-      while (true) {
-        const {
-          done,
-          value
-        } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, {
-          stream: true
-        });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        for (const line of lines) {
-          if (line.trim() === '') continue;
-          if (line.startsWith('event: ')) {
-            continue; // We'll handle based on data
-          }
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              console.log('SSE data:', data);
-              if (data.type === 'metadata' && data.conversation_id) {
-                setConversationId(data.conversation_id);
-              } else if (data.type === 'content' || data.content) {
-                // Update the streaming message with new content
-                setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
-                  ...msg,
-                  content: msg.content + data.content
-                } : msg));
-              } else if (data.sources) {
-                // Add sources to the message
-                setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
-                  ...msg,
-                  sources: data.sources
-                } : msg));
-              } else if (data.type === 'done' || data.total_chunks) {
-                // Mark streaming as complete and parse references and sections
-                setMessages(prev => prev.map(msg => {
-                  if (msg.id === aiMessageId) {
-                    const {
-                      content,
-                      references
-                    } = parseReferences(msg.content);
-                    const parsedSections = parseLegalContent(content);
-                    return {
-                      ...msg,
-                      content,
-                      references,
-                      parsedSections,
-                      isStreaming: false
-                    };
-                  }
-                  return msg;
-                }));
-                setIsLoading(false);
-                setTimeout(() => saveConversationToHistory(), 100);
-              } else if (data.type === 'error' || data.error) {
-                // Handle error
-                setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
-                  ...msg,
-                  content: data.error || 'An error occurred while processing your message.',
-                  isStreaming: false
-                } : msg));
-                setIsLoading(false);
+      // Try the new simple chat stream API first
+      if (api.simpleChatStream) {
+        await api.simpleChatStream(
+          user.id,
+          messageText,
+          conversationId || undefined,
+          selectedSourceId || undefined,
+          docId || undefined,
+          selectedFiles.length > 0 ? selectedFiles : undefined,
+          // onToken
+          (data) => {
+            console.log('Token received:', data);
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === aiMessageId) {
+                if (data.field === 'answer') {
+                  return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                } else if (data.field === 'references') {
+                  return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+                }
               }
-            } catch (e) {
-              console.error('Error parsing SSE data:', e);
+              return msg;
+            }));
+          },
+          // onStatus
+          (message) => {
+            console.log('Status:', message);
+            // You could show status messages in the UI if needed
+          },
+          // onFinal
+          (data) => {
+            console.log('Final data received:', data);
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === aiMessageId) {
+                return { 
+                  ...msg, 
+                  answer: data.answer,
+                  references: data.references,
+                  content: data.answer, // Set content to answer for display
+                  isStreaming: false 
+                };
+              }
+              return msg;
+            }));
+          },
+          // onCompletion
+          (data) => {
+            console.log('Completion data:', data);
+            setIsLoading(false);
+            setTimeout(() => saveConversationToHistory(), 100);
+          },
+          // onError
+          (error) => {
+            console.error('Streaming error:', error);
+            setMessages(prev => prev.map(msg => 
+              msg.id === aiMessageId
+                ? { 
+                    ...msg, 
+                    content: error || 'An error occurred while processing your message.', 
+                    isStreaming: false 
+                  }
+                : msg
+            ));
+            setIsLoading(false);
+          }
+        );
+      } else {
+        // Fallback to legacy implementation
+        const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+        const response = await fetch(`${API_BASE_URL}/chat-stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            user_id: user.id,
+            query: messageText,
+            conversation_id: conversationId || undefined,
+            source_id: selectedSourceId || undefined
+          })
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        if (!reader) {
+          throw new Error('No reader available');
+        }
+        while (true) {
+          const {
+            done,
+            value
+          } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, {
+            stream: true
+          });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (line.trim() === '') continue;
+            if (line.startsWith('event: ')) {
+              continue; // We'll handle based on data
+            }
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                console.log('SSE data:', data);
+                if (data.type === 'metadata' && data.conversation_id) {
+                  setConversationId(data.conversation_id);
+                } else if (data.type === 'content' || data.content) {
+                  // Update the streaming message with new content
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    content: msg.content + data.content
+                  } : msg));
+                } else if (data.sources) {
+                  // Add sources to the message
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    sources: data.sources
+                  } : msg));
+                } else if (data.type === 'done' || data.total_chunks) {
+                  // Mark streaming as complete and parse references and sections
+                  setMessages(prev => prev.map(msg => {
+                    if (msg.id === aiMessageId) {
+                      const {
+                        content,
+                        references
+                      } = parseReferences(msg.content);
+                      const parsedSections = parseLegalContent(content);
+                      return {
+                        ...msg,
+                        content,
+                        references,
+                        parsedSections,
+                        isStreaming: false
+                      };
+                    }
+                    return msg;
+                  }));
+                  setIsLoading(false);
+                  setTimeout(() => saveConversationToHistory(), 100);
+                } else if (data.type === 'error' || data.error) {
+                  // Handle error
+                  setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
+                    ...msg,
+                    content: data.error || 'An error occurred while processing your message.',
+                    isStreaming: false
+                  } : msg));
+                  setIsLoading(false);
+                }
+              } catch (parseError) {
+                console.error('Error parsing SSE data:', parseError);
+              }
             }
           }
         }
@@ -735,101 +834,124 @@ export default function ChatPage() {
     }
   };
   return <div className="h-screen flex flex-col bg-background">
-      <div className="p-4 flex items-center justify-between bg-white shadow-header">
-        {/* Left side - New Chat button */}
-        <Button size="sm" onClick={() => {
-          // Generate new conversation ID and reset chat
-          setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-          // Start typing animation
-          startTypingGreeting();
-        }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
-          <Plus className="h-4 w-4 mr-2" />
-          New Chat
-        </Button>
+      <div className="border-b p-4 flex items-center justify-between bg-white">
+        <div className="w-[300px]">
+          <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
+            </SelectTrigger>
+            <SelectContent>
+              {sources.map(source => <SelectItem key={source.id} value={source.id} className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800">
+                  {source.name}
+                </SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         
-        {/* Right side - History button */}
-        <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-          <SheetTrigger asChild>
-            <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
-              <History className="h-4 w-4 mr-2" />
-              History
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
-            <SheetHeader>
-              <SheetTitle>Conversation History</SheetTitle>
-              <SheetDescription>
-                View and resume your previous conversations
-              </SheetDescription>
-            </SheetHeader>
-            
-            <ScrollArea className="mt-6 flex-1">
-              <div className="space-y-4 pr-4">
-              {isLoadingConversation && <div className="flex items-center justify-center py-4">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                  <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
-                </div>}
+        {/* Document context indicator */}
+        {docId && (
+          <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+            <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-sm text-blue-800 dark:text-blue-200">
+              Document: {docId}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => {
+            // Generate new conversation ID and reset chat
+            setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+            // Start typing animation
+            startTypingGreeting();
+          }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
+            <Plus className="h-4 w-4 mr-2" />
+            New Chat
+          </Button>
+          
+          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
+                <History className="h-4 w-4 mr-2" />
+                History
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Conversation History</SheetTitle>
+                <SheetDescription>
+                  View and resume your previous conversations
+                </SheetDescription>
+              </SheetHeader>
               
-               {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <Clock className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">No conversation history yet</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Start chatting to see your conversations here
-                  </p>
-                </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
-                        <h3 className="font-medium text-sm truncate mb-1">
-                          {conversation.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          {formatConversationTime(conversation.date)}
-                        </p>
+              <ScrollArea className="mt-6 flex-1">
+                <div className="space-y-4 pr-4">
+                {isLoadingConversation && <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
+                  </div>}
+                
+                 {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Clock className="h-12 w-12 text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">No conversation history yet</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Start chatting to see your conversations here
+                    </p>
+                  </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
+                          <h3 className="font-medium text-sm truncate mb-1">
+                            {conversation.title}
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            {formatConversationTime(conversation.date)}
+                          </p>
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
+                              <MoreVertical className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onClick={(e) => {
+                              e.stopPropagation();
+                              toggleConversationPin(conversation.id);
+                            }}>
+                              {conversation.pinned ? (
+                                <>
+                                  <PinOff className="h-4 w-4 mr-2" />
+                                  Unpin from top
+                                </>
+                              ) : (
+                                <>
+                                  <Pin className="h-4 w-4 mr-2" />
+                                  Pin to top
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
+                              e.stopPropagation();
+                              deleteConversation(conversation.id);
+                            }}>
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete conversation
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
-                            <MoreVertical className="h-4 w-4" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onClick={(e) => {
-                            e.stopPropagation();
-                            toggleConversationPin(conversation.id);
-                          }}>
-                            {conversation.pinned ? (
-                              <>
-                                <PinOff className="h-4 w-4 mr-2" />
-                                Unpin from top
-                              </>
-                            ) : (
-                              <>
-                                <Pin className="h-4 w-4 mr-2" />
-                                Pin to top
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
-                            e.stopPropagation();
-                            deleteConversation(conversation.id);
-                          }}>
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete conversation
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </div>)}
-                  
-              {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
-                  <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
-                    Load More ({sortedConversationHistory.length - displayedConversations} remaining)
-                  </Button>
-                 </div>}
-              </div>
-            </ScrollArea>
-          </SheetContent>
-        </Sheet>
+                    </div>)}
+                    
+                {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
+                    <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
+                      Load More ({sortedConversationHistory.length - displayedConversations} remaining)
+                    </Button>
+                   </div>}
+                </div>
+              </ScrollArea>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
@@ -859,74 +981,90 @@ export default function ChatPage() {
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
                     {message.isStreaming ? <div className="flex items-start gap-2">
                         <div className="flex-1 min-h-[20px]">
-                          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                    // Customize code blocks
-                    code: ({
-                      node,
-                      className,
-                      children,
-                      ...props
-                    }: any) => {
-                      const match = /language-(\w+)/.exec(className || '');
-                      const isInline = !match;
-                      return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                                          <code className={className} {...props}>
-                                            {children}
-                                          </code>
-                                        </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                          {(message.streamingAnswer || message.content) ? <div>
+                            {/* Show streaming answer */}
+                            {message.streamingAnswer && <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                              // Customize code blocks
+                              code: ({
+                                node,
+                                className,
+                                children,
+                                ...props
+                              }: any) => {
+                                const match = /language-(\w+)/.exec(className || '');
+                                const isInline = !match;
+                                return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
+                                            <code className={className} {...props}>
+                                              {children}
+                                            </code>
+                                          </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
+                                              {children}
+                                            </code>;
+                              },
+                              // Customize links
+                              a: ({
+                                children,
+                                href,
+                                ...props
+                              }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
                                           {children}
-                                        </code>;
-                    },
-                    // Customize links
-                    a: ({
-                      children,
-                      href,
-                      ...props
-                    }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                                        {children}
-                                      </a>,
-                    // Customize blockquotes
-                    blockquote: ({
-                      children,
-                      ...props
-                    }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                                        {children}
-                                      </blockquote>,
-                    // Customize lists
-                    ul: ({
-                      children,
-                      ...props
-                    }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ul>,
-                    ol: ({
-                      children,
-                      ...props
-                    }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                                        {children}
-                                      </ol>,
-                    // Customize headings
-                    h1: ({
-                      children,
-                      ...props
-                    }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                                        {children}
-                                      </h1>,
-                    h2: ({
-                      children,
-                      ...props
-                    }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                                        {children}
-                                      </h2>,
-                    h3: ({
-                      children,
-                      ...props
-                    }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                                        {children}
-                                      </h3>
-                  }}>
-                            {message.content}
-                          </ReactMarkdown> : <div className="text-muted-foreground text-xs">Thinking...</div>}
+                                        </a>,
+                              // Customize blockquotes
+                              blockquote: ({
+                                children,
+                                ...props
+                              }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
+                                          {children}
+                                        </blockquote>,
+                              // Customize lists
+                              ul: ({
+                                children,
+                                ...props
+                              }) => <ul className="list-disc list-inside space-y-1" {...props}>
+                                          {children}
+                                        </ul>,
+                              ol: ({
+                                children,
+                                ...props
+                              }) => <ol className="list-decimal list-inside space-y-1" {...props}>
+                                          {children}
+                                        </ol>,
+                              // Customize headings
+                              h1: ({
+                                children,
+                                ...props
+                              }) => <h1 className="text-lg font-bold mb-2" {...props}>
+                                          {children}
+                                        </h1>,
+                              h2: ({
+                                children,
+                                ...props
+                              }) => <h2 className="text-base font-semibold mb-2" {...props}>
+                                          {children}
+                                        </h2>,
+                              h3: ({
+                                children,
+                                ...props
+                              }) => <h3 className="text-sm font-semibold mb-1" {...props}>
+                                          {children}
+                                        </h3>
+                            }}>
+                              {message.streamingAnswer}
+                            </ReactMarkdown>}
+                            
+                            {/* Show streaming references */}
+                            {message.streamingReferences && (
+                              <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded">
+                                <div className="text-xs font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                                  References:
+                                </div>
+                                <div 
+                                  className="text-xs text-amber-800 dark:text-amber-200 prose prose-sm max-w-none"
+                                  dangerouslySetInnerHTML={{ __html: message.streamingReferences }}
+                                />
+                              </div>
+                            )}
+                          </div> : <div className="text-muted-foreground text-xs">Thinking...</div>}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
                           <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
@@ -1022,13 +1160,10 @@ export default function ChatPage() {
                         <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
                           Legal References
                         </h4>
-                        <div className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                          {message.references.split(/,\s*/).map((ref: string, index: number) => <div key={index} className="inline-block mr-2 mb-1">
-                              <span className="bg-amber-100 dark:bg-amber-800/50 px-2 py-1 rounded-md font-mono text-[11px]">
-                                {ref.trim()}
-                              </span>
-                            </div>)}
-                        </div>
+                        <div 
+                          className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
+                          dangerouslySetInnerHTML={{ __html: message.references }}
+                        />
                       </div>
                     </div>
                   </Card>}
