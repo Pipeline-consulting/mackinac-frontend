@@ -162,7 +162,7 @@ export default function ChatPage() {
           const generalChatConversations = response.conversations.filter((conv: any) => conv.conversation_id.startsWith('conv_')).map((conv: any) => ({
             id: conv.conversation_id,
             title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
-            date: new Date(conv.last_updated).toLocaleDateString(),
+            date: conv.last_updated, // Store as ISO string for reliable parsing
             sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
             sourceId: selectedSourceId,
             messages: [], // We don't load full messages for history list
@@ -332,7 +332,7 @@ export default function ChatPage() {
     const conversation = {
       id: conversationId,
       title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
-      date: new Date().toLocaleDateString(),
+      date: new Date().toISOString(), // Store as ISO string for reliable parsing
       sourceTitle: selectedSource.name,
       sourceId: selectedSourceId,
       messages: messages
@@ -360,6 +360,12 @@ export default function ChatPage() {
   // Utility function to format conversation time
   const formatConversationTime = (dateString: string) => {
     const date = new Date(dateString);
+    
+    // Check if date is valid
+    if (isNaN(date.getTime())) {
+      return 'Unknown date';
+    }
+    
     const daysDiff = differenceInDays(new Date(), date);
     
     if (daysDiff === 0) {
