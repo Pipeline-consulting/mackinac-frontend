@@ -15,7 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
 import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../types/index";
-import { formatLocalDate, formatLocalDateTime } from "../utils/dateUtils";
+import { formatLocalDate, formatLocalDateTime, parseUTCDate } from "../utils/dateUtils";
 
 
 export default function ChatAgentDetailsPage() {
@@ -179,7 +179,7 @@ Guidelines:
             actualAnswer: existingResult.actual_response,
             expectedAnswer: q.expected_answer,
             status: status as 'matching' | 'different',
-            lastUpdated: new Date(existingResult.timestamp),
+            lastUpdated: parseUTCDate(existingResult.timestamp),
             versionUsed: 1,
             systemPromptVersion: templateResponse.name
           };
@@ -426,7 +426,7 @@ Guidelines:
               ...qa,
               actualAnswer: result.actual_response,
               status: status as 'matching' | 'different',
-              lastUpdated: new Date(result.timestamp),
+              lastUpdated: parseUTCDate(result.timestamp),
               versionUsed: activeTemplate ? 1 : 0,
               systemPromptVersion: response.template_name || 'Default'
             };
