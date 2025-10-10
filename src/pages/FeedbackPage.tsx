@@ -8,6 +8,7 @@ import { ThumbsUp, ThumbsDown, MessageSquare, User, Calendar } from "lucide-reac
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatLocalDateTime } from "@/utils/dateUtils";
 
 interface FeedbackItem {
   id: string;
@@ -200,7 +201,7 @@ export default function FeedbackPage() {
                       </div>
                       <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Calendar className="h-3 w-3" />
-                        {new Date(item.created_at).toLocaleDateString()}
+                        {formatLocalDateTime(item.created_at)}
                       </div>
                     </div>
 

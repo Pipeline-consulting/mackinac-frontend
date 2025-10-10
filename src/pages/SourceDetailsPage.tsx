@@ -8,6 +8,7 @@ import { Search, FileText, Calendar, Clock, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Source } from "../types";
 import { api } from "../lib/api";
+import { formatLocalDate } from "../utils/dateUtils";
 
 const agents = [
   {
@@ -213,12 +214,12 @@ export default function SourceDetailsPage() {
                             {doc.published_date && (
                               <div className="flex items-center gap-1">
                                 <Calendar className="h-3 w-3" />
-                                <span>{new Date(doc.published_date).toLocaleDateString()}</span>
+                                <span>{formatLocalDate(doc.published_date)}</span>
                               </div>
                             )}
                             <div className="flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              <span>{new Date(doc.created_at).toLocaleDateString()}</span>
+                              <span>{formatLocalDate(doc.created_at)}</span>
                             </div>
                           </div>
                         </div>

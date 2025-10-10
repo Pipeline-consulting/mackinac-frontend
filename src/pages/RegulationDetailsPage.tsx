@@ -28,6 +28,7 @@ import { ContentParser } from "@/components/ContentParser";
 import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
+import { formatLocalDate } from "@/utils/dateUtils";
 import { useRegenerateSummary } from "@/hooks/useSummary";
 import { api } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -109,7 +110,7 @@ export default function RegulationDetailsPage() {
       regulationId: content.section_number || content._id || documentData.id || id,
       department: documentData.source || content.source || 'Unknown Department',
       division: content.act_info?.act_description || 'Regulatory Affairs',
-      filed: content.scraped_at ? new Date(content.scraped_at).toLocaleDateString() : 'N/A',
+      filed: content.scraped_at ? formatLocalDate(content.scraped_at) : 'N/A',
       effective: content.is_active ? 'Active' : 'N/A',
       status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
       sourceId: documentData.source_id || content.source_id,

@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { SystemAgent } from "../types";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { formatLocalDate } from "../utils/dateUtils";
 
 export default function AgentsPage() {
   const [search, setSearch] = useState("");
@@ -225,7 +226,7 @@ export default function AgentsPage() {
                             <h3 className="text-lg font-medium">{agent.name}</h3>
                             <p className="text-sm text-muted-foreground mt-1">{agent.description}</p>
                             <p className="text-xs text-muted-foreground mt-2">
-                              Created: {new Date(agent.date_created).toLocaleDateString()}
+                              Created: {formatLocalDate(agent.date_created)}
                             </p>
                           </div>
                         </div>

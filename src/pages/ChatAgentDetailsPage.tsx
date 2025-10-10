@@ -15,6 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
 import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest } from "../types/index";
+import { formatLocalDate, formatLocalDateTime, parseUTCDate } from "../utils/dateUtils";
 
 
 export default function ChatAgentDetailsPage() {
@@ -178,7 +179,7 @@ Guidelines:
             actualAnswer: existingResult.actual_response,
             expectedAnswer: q.expected_answer,
             status: status as 'matching' | 'different',
-            lastUpdated: new Date(existingResult.timestamp),
+            lastUpdated: parseUTCDate(existingResult.timestamp),
             versionUsed: 1,
             systemPromptVersion: templateResponse.name
           };
@@ -301,7 +302,7 @@ Guidelines:
     try {
       const templateData = {
         name: newTemplateName.trim(),
-        description: newTemplateDescription.trim() || `Template created on ${new Date().toLocaleString()}`,
+        description: newTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
         instructions: newTemplateInstructions.trim(),
         created_by: user.id
       };
@@ -425,7 +426,7 @@ Guidelines:
               ...qa,
               actualAnswer: result.actual_response,
               status: status as 'matching' | 'different',
-              lastUpdated: new Date(result.timestamp),
+              lastUpdated: parseUTCDate(result.timestamp),
               versionUsed: activeTemplate ? 1 : 0,
               systemPromptVersion: response.template_name || 'Default'
             };
@@ -679,7 +680,7 @@ Guidelines:
                             <CardContent className="pt-0">
                               <div className="flex justify-between items-end">
                                  <div className={`text-xs ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>
-                                   Created: {new Date(template.date_created).toLocaleDateString()}
+                                   Created: {formatLocalDate(template.date_created)}
                                  </div>
                                 {!template.is_active && (
                                   <Button
@@ -868,7 +869,7 @@ Guidelines:
                   </div>
                   <div className="flex justify-between items-center text-xs text-muted-foreground">
                     {qa.lastUpdated && (
-                      <span>Last updated: {qa.lastUpdated.toLocaleString()}</span>
+                      <span>Last updated: {formatLocalDateTime(qa.lastUpdated)}</span>
                     )}
                     {qa.systemPromptVersion && (
                       <span className="px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full text-xs">

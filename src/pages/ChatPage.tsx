@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
+import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
@@ -357,35 +358,8 @@ export default function ChatPage() {
     }
   };
 
-  // Utility function to format conversation time
-  const formatConversationTime = (dateString: string) => {
-    const date = new Date(dateString);
-    
-    // Check if date is valid
-    if (isNaN(date.getTime())) {
-      return 'Unknown date';
-    }
-    
-    const daysDiff = differenceInDays(new Date(), date);
-    
-    if (daysDiff === 0) {
-      const distance = formatDistanceToNow(date, { addSuffix: true });
-      // For very recent conversations, show exact distance
-      if (distance.includes('less than a minute') || distance.includes('minute')) {
-        return distance;
-      }
-      if (distance.includes('hour')) {
-        return distance;
-      }
-      return 'Today';
-    } else if (daysDiff === 1) {
-      return 'Yesterday';
-    } else if (daysDiff <= 7) {
-      return `${daysDiff} days ago`;
-    } else {
-      return format(date, 'MMM d, yyyy');
-    }
-  };
+  // Utility function to format conversation time (uses centralized utility)
+  const formatConversationTime = formatConversationTimeUtil;
 
   // Function to delete conversation from history
   const deleteConversation = (conversationId: string) => {
