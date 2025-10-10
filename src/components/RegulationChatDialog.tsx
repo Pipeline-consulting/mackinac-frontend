@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { formatLocalTime } from "@/utils/dateUtils";
 
 interface ChatMessage {
   id: string;
@@ -101,7 +102,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
   };
 
   const formatTime = (date: Date) => {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return formatLocalTime(date);
   };
 
   return (

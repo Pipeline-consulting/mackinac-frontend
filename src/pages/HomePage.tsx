@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { formatLocalDate } from "../utils/dateUtils";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -123,15 +124,7 @@ export default function HomePage() {
             }
 
             // Format filed date better
-            let filed = 'N/A';
-            if (content.scraped_at) {
-              try {
-                const date = new Date(content.scraped_at);
-                filed = date.toLocaleDateString();
-              } catch {
-                filed = content.scraped_at;
-              }
-            }
+            const filed = content.scraped_at ? formatLocalDate(content.scraped_at) : 'N/A';
 
             // Add search score if available (for search results)
             const searchScore = content.search_score ? ` (Score: ${content.search_score.toFixed(2)})` : '';

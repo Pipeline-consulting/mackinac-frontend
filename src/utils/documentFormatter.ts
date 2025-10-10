@@ -1,3 +1,5 @@
+import { formatLocalDate } from './dateUtils';
+
 interface DocumentData {
   source: string;
   _id?: string;
@@ -64,7 +66,7 @@ ${doc_data.act_info ? JSON.stringify(doc_data.act_info, null, 2) : 'No act infor
     metadata = {
       title: baseTitle,
       section_number: doc_data.section_number,
-      last_updated: doc_data.scraped_at ? new Date(doc_data.scraped_at).toLocaleDateString() : undefined,
+      last_updated: doc_data.scraped_at ? formatLocalDate(doc_data.scraped_at) : undefined,
       effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
       source_url: doc_data.source_url
     };
@@ -123,7 +125,7 @@ ${Object.entries(doc_data)
       department: doc_data.department,
       bureau: doc_data.bureau,
       section_number: doc_data.section_number,
-      last_updated: doc_data.last_updated || doc_data.scraped_at ? new Date(doc_data.last_updated || doc_data.scraped_at!).toLocaleDateString() : undefined,
+      last_updated: doc_data.last_updated || doc_data.scraped_at ? formatLocalDate(doc_data.last_updated || doc_data.scraped_at!) : undefined,
       effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
       source_url: doc_data.source_url
     };
