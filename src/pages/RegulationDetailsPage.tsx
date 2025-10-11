@@ -648,10 +648,8 @@ export default function RegulationDetailsPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-lg">Document Content</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="prose prose-sm max-w-none">
-                      <ContentParser content={formattedDocument.content} />
-                    </div>
+                  <CardContent className="p-8 bg-muted/30">
+                    <ContentParser content={formattedDocument.content} />
                   </CardContent>
                 </Card>
               </div>

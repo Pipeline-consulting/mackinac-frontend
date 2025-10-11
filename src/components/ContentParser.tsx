@@ -13,7 +13,7 @@ interface ContentParserProps {
   className?: string;
 }
 
-export function ContentParser({ content, className = "prose prose-sm max-w-none text-sm" }: ContentParserProps) {
+export function ContentParser({ content, className = "prose prose-base max-w-none" }: ContentParserProps) {
   const parseStructuredContent = (text: string): { tables: ParsedTableData[], remainingContent: string } => {
     // Disable table parsing - just return original content
     return { tables: [], remainingContent: text.trim() };

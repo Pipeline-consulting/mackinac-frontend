@@ -128,78 +128,111 @@
   @apply text-foreground;
 }
 
+/* Paragraphs - Enhanced spacing and readability */
 .prose p {
-  @apply mb-2;
+  @apply mb-4 leading-relaxed;
 }
 
 .prose p:last-child {
   @apply mb-0;
 }
 
+.prose p + p {
+  @apply indent-4;
+}
+
 .prose strong {
-  @apply font-semibold;
+  @apply font-semibold text-foreground;
 }
 
 .prose em {
   @apply italic;
 }
 
+/* Inline code */
 .prose code {
-  @apply bg-muted px-1 py-0.5 rounded text-xs font-mono;
+  @apply bg-primary/10 text-primary px-1.5 py-0.5 rounded text-sm font-mono border border-primary/20;
 }
 
+/* Code blocks */
 .prose pre {
-  @apply bg-muted p-2 rounded-md overflow-x-auto;
+  @apply bg-card border border-border p-4 rounded-lg overflow-x-auto shadow-sm my-4;
 }
 
 .prose pre code {
-  @apply bg-transparent p-0;
+  @apply bg-transparent p-0 border-0 text-sm;
 }
 
+/* Blockquotes - Visual emphasis */
 .prose blockquote {
-  @apply border-l-4 border-primary pl-4 italic text-muted-foreground;
+  @apply border-l-4 border-primary/60 bg-primary/5 pl-6 pr-4 py-3 my-4 rounded-r-md italic text-muted-foreground;
 }
 
+/* Lists - Better hierarchy */
 .prose ul {
-  @apply list-disc list-inside space-y-1;
+  @apply list-disc list-outside pl-6 space-y-2 my-4;
 }
 
 .prose ol {
-  @apply list-decimal list-inside space-y-1;
+  @apply list-decimal list-outside pl-6 space-y-2 my-4;
 }
 
-.prose ol li {
-  @apply flex items-baseline;
+.prose ul ul,
+.prose ol ol {
+  @apply mt-2 mb-0 space-y-1;
+}
+
+.prose li {
+  @apply leading-relaxed;
 }
 
 .prose ol li::marker {
-  @apply mr-2;
+  @apply font-semibold text-primary;
 }
 
+/* Links - Shakespeare blue theme */
 .prose a {
-  @apply text-blue-600 dark:text-blue-400 underline;
+  @apply text-shakespeare-600 dark:text-shakespeare-400 underline decoration-shakespeare-300 hover:decoration-shakespeare-600 transition-colors;
 }
 
+/* Headings - Clear hierarchy */
 .prose h1 {
-  @apply text-lg font-bold mb-2;
+  @apply text-2xl font-bold mt-8 mb-4 pb-2 border-b-2 border-border first:mt-0;
 }
 
 .prose h2 {
-  @apply text-base font-semibold mb-2;
+  @apply text-xl font-semibold mt-6 mb-3 pl-3 border-l-4 border-primary/60;
 }
 
 .prose h3 {
-  @apply text-sm font-semibold mb-1;
+  @apply text-lg font-semibold mt-4 mb-2 text-primary;
 }
 
+.prose h4 {
+  @apply text-base font-semibold mt-3 mb-2;
+}
+
+/* Tables - Striped and interactive */
 .prose table {
-  @apply w-full border-collapse border border-border;
+  @apply w-full border-collapse border border-border rounded-lg overflow-hidden my-4;
+}
+
+.prose thead {
+  @apply bg-primary/10;
 }
 
 .prose th {
-  @apply border border-border p-2 text-left font-semibold;
+  @apply border border-border p-3 text-left font-semibold text-foreground;
 }
 
 .prose td {
-  @apply border border-border p-2;
+  @apply border border-border p-3;
+}
+
+.prose tbody tr:nth-child(even) {
+  @apply bg-muted/30;
+}
+
+.prose tbody tr:hover {
+  @apply bg-muted/50 transition-colors;
 }
