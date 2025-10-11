@@ -563,14 +563,14 @@ export default function RegulationDetailsPage() {
           
           <ResizablePanel defaultSize={50} minSize={30}>
             <div className="h-full p-6 overflow-auto">
-              <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
+              <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="border-b px-6 py-4 bg-card">
                   <h3 className="text-lg font-medium flex items-center gap-2">
                     <FileText className="h-5 w-5" />
                     Original Documentation
                   </h3>
                 </div>
-                <div className="flex-1 p-6 overflow-auto">
+                <div className="flex-1 p-6">
                   {isLoadingRegulationFinal ? (
               <div className="space-y-3">
                 <Skeleton className="h-4 w-full" />
@@ -644,14 +644,9 @@ export default function RegulationDetailsPage() {
                 </Card>
 
                 {/* Document Content */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-lg">Document Content</CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-8 bg-muted/30">
-                    <ContentParser content={formattedDocument.content} />
-                  </CardContent>
-                </Card>
+                <div className="pt-6">
+                  <ContentParser content={formattedDocument.content} />
+                </div>
               </div>
             ) : (
               <div className="text-center py-8">
