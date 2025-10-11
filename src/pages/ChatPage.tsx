@@ -736,10 +736,9 @@ export default function ChatPage() {
   const handleThumbsUp = (messageId: string) => {
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
-        ? { ...msg, feedback: { ...msg.feedback, liked: true } }
+        ? { ...msg, feedback: { ...msg.feedback, liked: msg.feedback?.liked === true ? undefined : true } }
         : msg
     ));
-    setFeedbackDialog({ open: true, messageId });
   };
   const handleThumbsDown = (messageId: string) => {
     setMessages(prev => prev.map(msg => 
@@ -1178,8 +1177,8 @@ export default function ChatPage() {
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2">
                     {/* Thumbs up */}
-                    <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-primary/10 ${message.feedback?.liked === true ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'}`} title="Like this response">
-                      <ThumbsUp className="h-4 w-4" />
+                    <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-shakespeare-100 ${message.feedback?.liked === true ? 'text-shakespeare-500 bg-shakespeare-100' : 'text-muted-foreground hover:text-shakespeare-500'}`} title="Like this response">
+                      <ThumbsUp className={`h-4 w-4 ${message.feedback?.liked === true ? 'fill-current' : ''}`} />
                     </Button>
                     
                     {/* Thumbs down */}
