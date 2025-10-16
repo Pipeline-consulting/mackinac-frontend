@@ -37,9 +37,9 @@ const parseReferences = (content: string) => {
     });
   }
 
-  // Return content without reference links and references as string
+  // Return content without reference links and references as HTML
   const cleanContent = content.replace(referencePattern, '$1');
-  const references = foundReferences.length > 0 ? foundReferences.map(ref => `${ref.title}: ${ref.url}`).join('\n') : null;
+  const references = foundReferences.length > 0 ? foundReferences.map(ref => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}</a>`).join('<br>') : null;
   return {
     content: cleanContent,
     references
@@ -99,6 +99,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -155,12 +156,13 @@ export default function ChatPage() {
   useEffect(() => {
     const loadConversationHistory = async () => {
       if (!user?.id || !selectedSourceId) return;
+      setIsLoadingConversationHistory(true);
       try {
         // Get conversations filtered by the selected source
         const response = await api.getUserConversations(user.id, selectedSourceId);
         if (response.conversations && Array.isArray(response.conversations)) {
-          // Filter for general chat conversations only (not feed conversations)
-          const generalChatConversations = response.conversations.filter((conv: any) => conv.conversation_id.startsWith('conv_')).map((conv: any) => ({
+          // Include all conversations (both general chat and other types)
+          const allConversations = response.conversations.map((conv: any) => ({
             id: conv.conversation_id,
             title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
             date: conv.last_updated, // Store as ISO string for reliable parsing
@@ -171,7 +173,7 @@ export default function ChatPage() {
           }));
 
           // Get pinned status from Supabase for each conversation using external_conversation_id
-          const conversationIds = generalChatConversations.map(c => c.id);
+          const conversationIds = allConversations.map(c => c.id);
           if (conversationIds.length > 0) {
             const { data: chatHistoryData } = await supabase
               .from('chat_history')
@@ -180,7 +182,7 @@ export default function ChatPage() {
               .eq('user_id', user.id);
 
             // Update conversations with pinned status
-            const updatedConversations = generalChatConversations.map(conv => {
+            const updatedConversations = allConversations.map(conv => {
               const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
               return {
                 ...conv,
@@ -190,11 +192,13 @@ export default function ChatPage() {
             
             setConversationHistory(updatedConversations);
           } else {
-            setConversationHistory(generalChatConversations);
+            setConversationHistory(allConversations);
           }
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
+      } finally {
+        setIsLoadingConversationHistory(false);
       }
     };
     loadConversationHistory();
@@ -289,16 +293,14 @@ export default function ChatPage() {
           timestamp: new Date(msg.timestamp),
           // Map additional fields that might be present in stored conversations
           references: msg.references || null,
-          sources: msg.sources || undefined,
+          sources: undefined, // Hide sources for past conversations
           metadata: msg.metadata || undefined,
-          // Parse references and sections if content contains them
+          // Parse references for past conversations to ensure proper display
           ...(msg.role === 'assistant' && msg.content ? (() => {
             const { content, references } = parseReferences(msg.content);
-            const parsedSections = parseLegalContent(content);
             return {
               content,
-              references,
-              parsedSections
+              references: references || msg.references // Use parsed references or fallback to stored references
             };
           })() : {})
         }));
@@ -865,18 +867,23 @@ export default function ChatPage() {
               
               <ScrollArea className="mt-6 flex-1">
                 <div className="space-y-4 pr-4">
+                {isLoadingConversationHistory && <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <span className="ml-2 text-sm text-muted-foreground">Loading conversations...</span>
+                  </div>}
+                
                 {isLoadingConversation && <div className="flex items-center justify-center py-4">
                     <Loader2 className="h-6 w-6 animate-spin" />
                     <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
                   </div>}
                 
-                 {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+                 {!isLoadingConversationHistory && conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                     <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                     <p className="text-muted-foreground">No conversation history yet</p>
                     <p className="text-sm text-muted-foreground mt-1">
                       Start chatting to see your conversations here
                     </p>
-                  </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
+                  </div> : !isLoadingConversationHistory && sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
                       <div className="flex items-center justify-between">
                         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                           <h3 className="font-medium text-sm truncate mb-1">
@@ -921,7 +928,7 @@ export default function ChatPage() {
                       </div>
                     </div>)}
                     
-                {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
+                {!isLoadingConversationHistory && sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
                     <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
                       Load More ({sortedConversationHistory.length - displayedConversations} remaining)
                     </Button>
