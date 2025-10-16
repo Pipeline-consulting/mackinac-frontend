@@ -37,9 +37,9 @@ const parseReferences = (content: string) => {
     });
   }
 
-  // Return content without reference links and references as string
+  // Return content without reference links and references as HTML
   const cleanContent = content.replace(referencePattern, '$1');
-  const references = foundReferences.length > 0 ? foundReferences.map(ref => `${ref.title}: ${ref.url}`).join('\n') : null;
+  const references = foundReferences.length > 0 ? foundReferences.map(ref => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}</a>`).join('<br>') : null;
   return {
     content: cleanContent,
     references
@@ -159,8 +159,8 @@ export default function ChatPage() {
         // Get conversations filtered by the selected source
         const response = await api.getUserConversations(user.id, selectedSourceId);
         if (response.conversations && Array.isArray(response.conversations)) {
-          // Filter for general chat conversations only (not feed conversations)
-          const generalChatConversations = response.conversations.filter((conv: any) => conv.conversation_id.startsWith('conv_')).map((conv: any) => ({
+          // Include all conversations (both general chat and other types)
+          const allConversations = response.conversations.map((conv: any) => ({
             id: conv.conversation_id,
             title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
             date: conv.last_updated, // Store as ISO string for reliable parsing
@@ -171,7 +171,7 @@ export default function ChatPage() {
           }));
 
           // Get pinned status from Supabase for each conversation using external_conversation_id
-          const conversationIds = generalChatConversations.map(c => c.id);
+          const conversationIds = allConversations.map(c => c.id);
           if (conversationIds.length > 0) {
             const { data: chatHistoryData } = await supabase
               .from('chat_history')
@@ -180,7 +180,7 @@ export default function ChatPage() {
               .eq('user_id', user.id);
 
             // Update conversations with pinned status
-            const updatedConversations = generalChatConversations.map(conv => {
+            const updatedConversations = allConversations.map(conv => {
               const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
               return {
                 ...conv,
@@ -190,7 +190,7 @@ export default function ChatPage() {
             
             setConversationHistory(updatedConversations);
           } else {
-            setConversationHistory(generalChatConversations);
+            setConversationHistory(allConversations);
           }
         }
       } catch (error) {
@@ -289,16 +289,14 @@ export default function ChatPage() {
           timestamp: new Date(msg.timestamp),
           // Map additional fields that might be present in stored conversations
           references: msg.references || null,
-          sources: msg.sources || undefined,
+          sources: undefined, // Hide sources for past conversations
           metadata: msg.metadata || undefined,
-          // Parse references and sections if content contains them
+          // Parse references for past conversations to ensure proper display
           ...(msg.role === 'assistant' && msg.content ? (() => {
             const { content, references } = parseReferences(msg.content);
-            const parsedSections = parseLegalContent(content);
             return {
               content,
-              references,
-              parsedSections
+              references: references || msg.references // Use parsed references or fallback to stored references
             };
           })() : {})
         }));
