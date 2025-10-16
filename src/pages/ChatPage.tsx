@@ -99,6 +99,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -155,6 +156,7 @@ export default function ChatPage() {
   useEffect(() => {
     const loadConversationHistory = async () => {
       if (!user?.id || !selectedSourceId) return;
+      setIsLoadingConversationHistory(true);
       try {
         // Get conversations filtered by the selected source
         const response = await api.getUserConversations(user.id, selectedSourceId);
@@ -195,6 +197,8 @@ export default function ChatPage() {
         }
       } catch (error) {
         console.error('Error loading conversation history:', error);
+      } finally {
+        setIsLoadingConversationHistory(false);
       }
     };
     loadConversationHistory();
@@ -863,18 +867,23 @@ export default function ChatPage() {
               
               <ScrollArea className="mt-6 flex-1">
                 <div className="space-y-4 pr-4">
+                {isLoadingConversationHistory && <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <span className="ml-2 text-sm text-muted-foreground">Loading conversations...</span>
+                  </div>}
+                
                 {isLoadingConversation && <div className="flex items-center justify-center py-4">
                     <Loader2 className="h-6 w-6 animate-spin" />
                     <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
                   </div>}
                 
-                 {conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+                 {!isLoadingConversationHistory && conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
                     <Clock className="h-12 w-12 text-muted-foreground mb-4" />
                     <p className="text-muted-foreground">No conversation history yet</p>
                     <p className="text-sm text-muted-foreground mt-1">
                       Start chatting to see your conversations here
                     </p>
-                  </div> : sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
+                  </div> : !isLoadingConversationHistory && sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
                       <div className="flex items-center justify-between">
                         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                           <h3 className="font-medium text-sm truncate mb-1">
@@ -919,7 +928,7 @@ export default function ChatPage() {
                       </div>
                     </div>)}
                     
-                {sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
+                {!isLoadingConversationHistory && sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
                     <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
                       Load More ({sortedConversationHistory.length - displayedConversations} remaining)
                     </Button>
