@@ -56,17 +56,15 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen">
       <div className="w-2/5 flex flex-col justify-start bg-mine-shaft-800 relative">
-        {/* Hero image at the top - full width with straight corners */}
-        <div className="w-full h-[380px] overflow-hidden">
-          <img 
-            src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
-            alt="Mackinac Center Building" 
-            className="w-full h-full object-cover"
-          />
-        </div>
+        {/* Full background image with transparency */}
+        <img 
+          src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
+          alt="Mackinac Center Building" 
+          className="absolute inset-0 w-full h-full object-cover opacity-30 z-0"
+        />
         
         {/* Content section with padding */}
-        <div className="px-10 py-6 flex flex-col h-full bg-mine-shaft-800">
+        <div className="px-10 py-6 flex flex-col h-full bg-transparent relative z-10">
           <div className="mb-6 flex items-center">
             <img 
               src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
