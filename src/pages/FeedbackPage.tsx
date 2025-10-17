@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ThumbsUp, ThumbsDown, MessageSquare, User, Calendar } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +32,7 @@ export default function FeedbackPage() {
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "positive" | "negative">("all");
+  const [selectedFeedback, setSelectedFeedback] = useState<FeedbackItem | null>(null);
 
   useEffect(() => {
     loadFeedback();
@@ -161,78 +163,112 @@ export default function FeedbackPage() {
         </Button>
       </div>
 
-      {/* Feedback List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Feedback Entries</CardTitle>
-          <CardDescription>
-            {filteredFeedback.length} feedback entries
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-          ) : filteredFeedback.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              No feedback entries found.
-            </div>
-          ) : (
-            <ScrollArea className="h-[600px]">
-              <div className="space-y-4">
-                {filteredFeedback.map((item) => (
-                  <div key={item.id} className="border rounded-lg p-4 space-y-3">
-                    {/* Header */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={item.feedback_type === "positive" ? "default" : "destructive"}>
-                          {item.feedback_type === "positive" ? (
-                            <ThumbsUp className="h-3 w-3 mr-1" />
-                          ) : (
-                            <ThumbsDown className="h-3 w-3 mr-1" />
-                          )}
-                          {item.feedback_type}
-                        </Badge>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <User className="h-3 w-3" />
-                          {item.profiles?.name || item.profiles?.email || "Anonymous"}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Calendar className="h-3 w-3" />
-                        {formatLocalDateTime(item.created_at)}
-                      </div>
-                    </div>
-
-                    {/* User Message */}
-                    <div>
-                      <h4 className="text-sm font-medium mb-1">User Message:</h4>
-                      <p className="text-sm bg-muted p-2 rounded">{item.user_message}</p>
-                    </div>
-
-                    {/* AI Response */}
-                    <div>
-                      <h4 className="text-sm font-medium mb-1">AI Response:</h4>
-                      <p className="text-sm bg-muted p-2 rounded line-clamp-3">{item.agent_response}</p>
-                    </div>
-
-                    {/* Feedback Text */}
-                    {item.feedback_text && (
-                      <div>
-                        <h4 className="text-sm font-medium mb-1">User Feedback:</h4>
-                        <p className="text-sm p-2 border rounded bg-background">{item.feedback_text}</p>
-                      </div>
+      {/* Feedback Cards Grid */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      ) : filteredFeedback.length === 0 ? (
+        <Card>
+          <CardContent className="text-center py-12 text-muted-foreground">
+            No feedback entries found.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredFeedback.map((item) => (
+            <Card 
+              key={item.id} 
+              className="cursor-pointer hover:shadow-lg transition-shadow"
+              onClick={() => setSelectedFeedback(item)}
+            >
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between mb-2">
+                  <Badge variant={item.feedback_type === "positive" ? "default" : "destructive"}>
+                    {item.feedback_type === "positive" ? (
+                      <ThumbsUp className="h-3 w-3 mr-1" />
+                    ) : (
+                      <ThumbsDown className="h-3 w-3 mr-1" />
                     )}
-
-                    <Separator className="my-2" />
+                    {item.feedback_type}
+                  </Badge>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Calendar className="h-3 w-3" />
+                    {formatLocalDateTime(item.created_at)}
                   </div>
-                ))}
+                </div>
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <User className="h-3 w-3" />
+                  {item.profiles?.name || item.profiles?.email || "Anonymous"}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm line-clamp-3 text-muted-foreground">
+                  {item.user_message}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Feedback Detail Dialog */}
+      <Dialog open={!!selectedFeedback} onOpenChange={() => setSelectedFeedback(null)}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          {selectedFeedback && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center justify-between mb-2">
+                  <Badge variant={selectedFeedback.feedback_type === "positive" ? "default" : "destructive"}>
+                    {selectedFeedback.feedback_type === "positive" ? (
+                      <ThumbsUp className="h-3 w-3 mr-1" />
+                    ) : (
+                      <ThumbsDown className="h-3 w-3 mr-1" />
+                    )}
+                    {selectedFeedback.feedback_type}
+                  </Badge>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <Calendar className="h-3 w-3" />
+                    {formatLocalDateTime(selectedFeedback.created_at)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <User className="h-3 w-3" />
+                  {selectedFeedback.profiles?.name || selectedFeedback.profiles?.email || "Anonymous"}
+                </div>
+              </DialogHeader>
+
+              <div className="space-y-4 mt-4">
+                {/* User Message */}
+                <div>
+                  <h4 className="text-sm font-medium mb-2">User Message:</h4>
+                  <div className="text-sm bg-muted p-3 rounded">
+                    {selectedFeedback.user_message}
+                  </div>
+                </div>
+
+                {/* AI Response */}
+                <div>
+                  <h4 className="text-sm font-medium mb-2">AI Response:</h4>
+                  <div className="text-sm bg-muted p-3 rounded">
+                    {selectedFeedback.agent_response}
+                  </div>
+                </div>
+
+                {/* Feedback Text */}
+                {selectedFeedback.feedback_text && (
+                  <div>
+                    <h4 className="text-sm font-medium mb-2">User Feedback:</h4>
+                    <div className="text-sm p-3 border rounded bg-background">
+                      {selectedFeedback.feedback_text}
+                    </div>
+                  </div>
+                )}
               </div>
-            </ScrollArea>
+            </>
           )}
-        </CardContent>
-      </Card>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
