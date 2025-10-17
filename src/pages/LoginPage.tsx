@@ -143,14 +143,6 @@ export default function LoginPage() {
         
         {/* Content section with padding */}
         <div className="px-10 py-6 flex flex-col h-full bg-transparent relative z-10">
-          <div className="mb-6 flex items-center">
-            <img 
-              src="/lovable-uploads/317e92a2-4a4f-4642-afbe-971429c51b1c.png" 
-              alt="Mackinac Center Logo" 
-              className="h-12 w-auto"
-            />
-          </div>
-          
           <div className="text-white mb-10">
             <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
             
