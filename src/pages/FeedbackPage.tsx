@@ -31,7 +31,7 @@ export default function FeedbackPage() {
   const { toast } = useToast();
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "positive" | "negative">("all");
+  const [filter, setFilter] = useState<"all" | "positive" | "negative">("negative");
   const [selectedFeedback, setSelectedFeedback] = useState<FeedbackItem | null>(null);
 
   useEffect(() => {
@@ -136,32 +136,6 @@ export default function FeedbackPage() {
         </Card>
       </div>
 
-      {/* Filter Buttons */}
-      <div className="flex gap-2">
-        <Button 
-          variant={filter === "all" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("all")}
-        >
-          All Feedback
-        </Button>
-        <Button 
-          variant={filter === "positive" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("positive")}
-        >
-          <ThumbsUp className="h-3 w-3 mr-1" />
-          Positive
-        </Button>
-        <Button 
-          variant={filter === "negative" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("negative")}
-        >
-          <ThumbsDown className="h-3 w-3 mr-1" />
-          Negative
-        </Button>
-      </div>
 
       {/* Feedback Cards Grid */}
       {loading ? (
