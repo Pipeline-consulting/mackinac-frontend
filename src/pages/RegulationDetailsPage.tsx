@@ -423,8 +423,8 @@ export default function RegulationDetailsPage() {
                         {/* Regulation Info Section */}
 
                         {/* AI Summary */}
-                        <Card>
-                          <CardHeader className="pb-3">
+                        <Card className="border-0 shadow-none p-0">
+                          <CardHeader className="p-0 pb-3">
                             <div className="flex items-center justify-between">
                               <CardTitle className="text-lg">AI Summary</CardTitle>
                               <Button
@@ -443,7 +443,7 @@ export default function RegulationDetailsPage() {
                               </Button>
                             </div>
                           </CardHeader>
-                          <CardContent>
+                          <CardContent className="p-0">
                             {isLoadingSummaryFinal ? (
                               <div className="space-y-3">
                                 <Skeleton className="h-4 w-full" />
