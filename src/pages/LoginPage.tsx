@@ -151,27 +151,26 @@ export default function LoginPage() {
         
         {/* Content section with padding */}
         <div className="px-10 py-6 flex flex-col h-full bg-transparent relative z-10">
-          <div className="text-white mb-10">
-            <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
-            
-            <div className="space-y-3 mt-6">
-              <div className="flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>Real-time updates</span>
-              </div>
+          <div className="mt-auto space-y-6">
+            <div className="text-white">
+              <p className="text-lg mb-4">Access Michigan's comprehensive regulatory database and stay updated with the latest policy changes.</p>
               
-              <div className="flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>Advanced search</span>
+              <div className="space-y-3 mt-6">
+                <div className="flex items-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>Real-time updates</span>
+                </div>
+                
+                <div className="flex items-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>Advanced search</span>
+                </div>
               </div>
             </div>
-          </div>
-          
-          <div className="mt-auto">
             <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" className="w-full bg-transparent text-white border-white/20 hover:bg-white/10">
