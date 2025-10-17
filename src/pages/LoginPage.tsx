@@ -62,7 +62,7 @@ export default function LoginPage() {
             <img 
               src="/lovable-uploads/logo.svg" 
               alt="Mackinac Center Logo" 
-              className="w-48 h-auto"
+              className="w-64 h-auto"
             />
           </div>
           
@@ -146,7 +146,7 @@ export default function LoginPage() {
         <img 
           src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
           alt="Mackinac Center Building" 
-          className="absolute inset-0 w-full h-full object-cover opacity-30 z-0"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-30 z-0"
         />
         
         {/* Content section with padding */}
