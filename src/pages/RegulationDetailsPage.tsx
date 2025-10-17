@@ -421,24 +421,6 @@ export default function RegulationDetailsPage() {
                     <TabsContent value="summary" className="mt-6">
                       <div className="space-y-6">
                         {/* Regulation Info Section */}
-                        {finalRegulation && (
-                          <div className="flex justify-between items-center text-xs">
-                            <div className="flex items-center gap-4">
-                              <div>
-                                <span className="text-muted-foreground">Filed:</span> {(finalRegulation as any).filed || 'N/A'}
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">Effective:</span> {(finalRegulation as any).effective || 'N/A'}
-                              </div>
-                            </div>
-                            
-                            <div>
-                              <Badge variant={(finalRegulation as any).status === 'Active' ? 'default' : 'secondary'}>
-                                {(finalRegulation as any).status || 'Unknown'}
-                              </Badge>
-                            </div>
-                          </div>
-                        )}
 
                         {/* AI Summary */}
                         <Card>
