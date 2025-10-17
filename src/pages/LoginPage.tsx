@@ -58,6 +58,14 @@ export default function LoginPage() {
       {/* Form side - now on the left */}
       <div className="w-3/5 flex items-center justify-center p-12">
         <div className="w-full max-w-md">
+          <div className="flex justify-center mb-8">
+            <img 
+              src="/lovable-uploads/logo.svg" 
+              alt="Mackinac Center Logo" 
+              className="w-[300px] h-auto"
+            />
+          </div>
+          
           <h2 className="text-2xl font-bold mb-2">
             {isSignupMode ? "Create Account" : "Welcome back"}
           </h2>
