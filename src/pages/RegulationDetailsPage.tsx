@@ -341,12 +341,13 @@ export default function RegulationDetailsPage() {
           <div className="flex items-center justify-between gap-4 mb-4">
             {/* Left: Back button (icon only) */}
             <Button 
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => navigate("/sources")}
-              className="flex items-center"
+              className="flex items-center gap-2"
             >
               <ArrowLeft className="h-4 w-4" />
+              Back
             </Button>
 
             {/* Center: Title and subtitle */}
