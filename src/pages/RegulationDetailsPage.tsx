@@ -25,6 +25,7 @@ import {
   Globe
 } from "lucide-react";
 import { ContentParser } from "@/components/ContentParser";
+import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -92,6 +93,11 @@ export default function RegulationDetailsPage() {
   const [feedbackText, setFeedbackText] = useState("");
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
+  
+  // Document search state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [matchCount, setMatchCount] = useState(0);
+  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
   // Save to folder state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -555,10 +561,36 @@ export default function RegulationDetailsPage() {
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="border-b px-6 py-4 bg-card">
-                  <h3 className="text-lg font-medium flex items-center gap-2">
-                    <FileText className="h-5 w-5" />
-                    Original Documentation
-                  </h3>
+                  <div className="flex items-center justify-between gap-4">
+                    <h3 className="text-lg font-medium flex items-center gap-2">
+                      <FileText className="h-5 w-5" />
+                      Original
+                    </h3>
+                    <DocumentSearch
+                      searchQuery={searchQuery}
+                      onSearchChange={(query) => {
+                        setSearchQuery(query);
+                        setCurrentMatchIndex(0);
+                      }}
+                      matchCount={matchCount}
+                      currentMatch={currentMatchIndex}
+                      onPrevious={() => {
+                        setCurrentMatchIndex((prev) => 
+                          prev > 0 ? prev - 1 : matchCount - 1
+                        );
+                      }}
+                      onNext={() => {
+                        setCurrentMatchIndex((prev) => 
+                          prev < matchCount - 1 ? prev + 1 : 0
+                        );
+                      }}
+                      onClear={() => {
+                        setSearchQuery("");
+                        setCurrentMatchIndex(0);
+                        setMatchCount(0);
+                      }}
+                    />
+                  </div>
                 </div>
                 <div className="flex-1 p-6">
                   {isLoadingRegulationFinal ? (
@@ -635,7 +667,12 @@ export default function RegulationDetailsPage() {
 
                 {/* Document Content */}
                 <div className="pt-6">
-                  <ContentParser content={formattedDocument.content} />
+                  <ContentParser 
+                    content={formattedDocument.content}
+                    searchQuery={searchQuery}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
                 </div>
               </div>
             ) : (
