@@ -62,14 +62,14 @@ export default function LoginPage() {
             <img 
               src="/lovable-uploads/logo.svg" 
               alt="Mackinac Center Logo" 
-              className="w-[300px] h-auto"
+              className="w-48 h-auto"
             />
           </div>
           
-          <h2 className="text-2xl font-bold mb-2">
+          <h2 className="text-4xl font-bold mb-2 text-center">
             {isSignupMode ? "Create Account" : "Welcome back"}
           </h2>
-          <p className="text-mine-shaft-600 mb-8">
+          <p className="text-mine-shaft-600 mb-8 text-center">
             {isSignupMode ? "Please enter your details to create an account" : "Please enter your details to sign in"}
           </p>
           
