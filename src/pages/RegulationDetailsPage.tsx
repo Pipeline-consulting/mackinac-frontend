@@ -338,16 +338,55 @@ export default function RegulationDetailsPage() {
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center gap-4 mb-4">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            {/* Left: Back button (icon only) */}
             <Button 
               variant="ghost"
               size="sm"
               onClick={() => navigate("/sources")}
-              className="flex items-center gap-2"
+              className="flex items-center"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Sources
             </Button>
+
+            {/* Center: Title and subtitle */}
+            <div className="flex-1 text-center space-y-1">
+              {isLoadingRegulationFinal ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-48 mx-auto" />
+                  <Skeleton className="h-4 w-32 mx-auto" />
+                </div>
+              ) : finalRegulation ? (
+                <>
+                  <h1 className="text-2xl font-semibold capitalize">
+                    {(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}
+                  </h1>
+                  <div className="flex items-center justify-center gap-2">
+                    <h2 className="text-sm text-muted-foreground">
+                      {(finalRegulation as any).title || finalRegulation.title}
+                    </h2>
+                    {(finalRegulation as any).sourceUrl && (
+                      <>
+                        <span className="text-muted-foreground">•</span>
+                        <a 
+                          href={(finalRegulation as any).sourceUrl} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
+                        >
+                          View Source Document
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="text-red-600">Regulation not found</div>
+              )}
+            </div>
+
+            {/* Right: Chat button */}
             <Button 
               variant="outline"
               size="sm"
@@ -357,38 +396,6 @@ export default function RegulationDetailsPage() {
               <MessageCircle className="h-4 w-4" />
               Chat
             </Button>
-      </div>
-      
-          <div className="space-y-2">
-            {isLoadingRegulationFinal ? (
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-48" />
-                <Skeleton className="h-4 w-80" />
-              </div>
-            ) : finalRegulation ? (
-              <>
-                <h1 className="text-2xl font-semibold capitalize">{(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}</h1>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-sm text-muted-foreground">{(finalRegulation as any).title || finalRegulation.title}</h1>
-                  {(finalRegulation as any).sourceUrl && (
-                    <>
-                      <span className="text-muted-foreground">•</span>
-                      <a 
-                        href={(finalRegulation as any).sourceUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
-                      >
-                        View Source Document
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="text-red-600">Regulation not found</div>
-            )}
           </div>
                     </div>
                     
