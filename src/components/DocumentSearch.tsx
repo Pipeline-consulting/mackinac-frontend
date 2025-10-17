@@ -24,27 +24,6 @@ export function DocumentSearch({
 }: DocumentSearchProps) {
   return (
     <div className="flex items-center gap-2">
-      <div className="relative">
-        <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="Search document..."
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 pr-8 w-[220px] h-9"
-        />
-        {searchQuery && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-0 top-1/2 -translate-y-1/2 h-7 w-7"
-            onClick={onClear}
-          >
-            <X className="h-3 w-3" />
-          </Button>
-        )}
-      </div>
-      
       {searchQuery && (
         <>
           <span className="text-sm text-muted-foreground whitespace-nowrap">
@@ -72,6 +51,27 @@ export function DocumentSearch({
           </div>
         </>
       )}
+      
+      <div className="relative">
+        <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Search document..."
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="pl-8 pr-8 w-[220px] h-9"
+        />
+        {searchQuery && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-0 top-1/2 -translate-y-1/2 h-7 w-7"
+            onClick={onClear}
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
