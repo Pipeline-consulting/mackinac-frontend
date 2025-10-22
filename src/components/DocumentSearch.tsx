@@ -23,9 +23,30 @@ export function DocumentSearch({
   onClear,
 }: DocumentSearchProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center justify-between gap-4">
+      <div className="relative flex-1 max-w-md">
+        <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Search document..."
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="pl-8 pr-8 w-full h-9"
+        />
+        {searchQuery && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-0 top-1/2 -translate-y-1/2 h-7 w-7"
+            onClick={onClear}
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        )}
+      </div>
+      
       {searchQuery && (
-        <>
+        <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground whitespace-nowrap">
             {matchCount > 0 ? `${currentMatch + 1} of ${matchCount}` : 'No matches'}
           </span>
@@ -49,29 +70,8 @@ export function DocumentSearch({
               <ChevronDown className="h-4 w-4" />
             </Button>
           </div>
-        </>
+        </div>
       )}
-      
-      <div className="relative">
-        <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="Search document..."
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 pr-8 w-full @lg:w-[220px] h-9"
-        />
-        {searchQuery && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-0 top-1/2 -translate-y-1/2 h-7 w-7"
-            onClick={onClear}
-          >
-            <X className="h-3 w-3" />
-          </Button>
-        )}
-      </div>
     </div>
   );
 }
