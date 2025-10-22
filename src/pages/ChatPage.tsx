@@ -276,6 +276,17 @@ export default function ChatPage() {
     } else {
       setDocId(null);
     }
+
+    // Handle scroll to bottom when coming from regulation details
+    if (window.location.hash === '#bottom') {
+      setTimeout(() => {
+        setHistoryOpen(true);
+        const element = document.getElementById('history-section');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      }, 300);
+    }
   }, [searchParams, user?.id, sources]);
 
   // Function to load conversation from API
@@ -857,7 +868,7 @@ export default function ChatPage() {
                 History
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
+            <SheetContent id="history-section" side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
               <SheetHeader>
                 <SheetTitle>Conversation History</SheetTitle>
                 <SheetDescription>

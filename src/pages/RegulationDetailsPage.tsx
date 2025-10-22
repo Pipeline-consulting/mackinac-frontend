@@ -299,7 +299,7 @@ export default function RegulationDetailsPage() {
 
   const handleChatClick = () => {
     const message = `I have a question about this regulation: ${finalRegulation?.title || 'Unknown Regulation'}`;
-    navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}`);
+    navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}&from=regulation`);
   };
 
   if (isLoadingRegulationFinal) {
@@ -349,7 +349,21 @@ export default function RegulationDetailsPage() {
             <Button 
               variant="outline"
               size="sm"
-              onClick={() => navigate(-1)}
+              onClick={() => {
+                const searchParams = new URLSearchParams(window.location.search);
+                const from = searchParams.get('from');
+                const conversationId = searchParams.get('conversation');
+                
+                if (from === 'chat' && conversationId) {
+                  navigate(`/chat?conversation=${conversationId}#bottom`);
+                } else if (from === 'history') {
+                  navigate('/history');
+                } else if (from === 'feed') {
+                  navigate('/feed');
+                } else {
+                  navigate(-1);
+                }
+              }}
               className="flex items-center gap-2"
             >
               <ArrowLeft className="h-4 w-4" />
