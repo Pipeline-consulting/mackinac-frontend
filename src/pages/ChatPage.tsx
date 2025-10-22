@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -891,25 +892,39 @@ export default function ChatPage() {
         </div>
         
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => {
-            // Generate new conversation ID and reset chat
-            setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-            saveConversationToHistory();
-            setConversationFiles([]);
-            // Start typing animation
-            startTypingGreeting();
-          }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
-            <Plus className="h-4 w-4 mr-2" />
-            New Chat
-          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" onClick={() => {
+                  setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+                  saveConversationToHistory();
+                  setConversationFiles([]);
+                  startTypingGreeting();
+                }}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>New Chat</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="sm" className="hover:bg-mine-shaft-200 dark:hover:bg-mine-shaft-800 hover:text-foreground">
-                <History className="h-4 w-4 mr-2" />
-                History
-              </Button>
-            </SheetTrigger>
+            <TooltipProvider>
+              <Tooltip>
+                <SheetTrigger asChild>
+                  <TooltipTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <History className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                </SheetTrigger>
+                <TooltipContent>
+                  <p>History</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <SheetContent id="history-section" side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
               <SheetHeader>
                 <SheetTitle>Conversation History</SheetTitle>
