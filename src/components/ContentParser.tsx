@@ -85,7 +85,7 @@ export function ContentParser({
         </div>
       ))}
       {remainingContent && (
-        <div className={`${className} whitespace-pre-line`}>
+        <div className={className}>
           {searchQuery ? (
             <div dangerouslySetInnerHTML={{ __html: highlightedContent }} />
           ) : (
