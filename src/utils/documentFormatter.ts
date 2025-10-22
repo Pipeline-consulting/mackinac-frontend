@@ -45,6 +45,9 @@ function addParagraphBreaks(text: string): string {
 
   let formatted = text;
 
+  // 0. Normalize whitespace - remove leading spaces from each line while preserving structure
+  formatted = formatted.split('\n').map(line => line.trimStart()).join('\n');
+
   // 1. Add breaks after sentence-ending periods followed by capital letters
   formatted = formatted.replace(/\. ([A-Z])/g, '.\n\n$1');
 
