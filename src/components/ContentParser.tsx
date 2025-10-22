@@ -131,13 +131,15 @@ export function ContentParser({
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       try {
         JSON.parse(trimmed);
+        console.log('[ContentParser] Content detected as JSON, searchQuery:', searchQuery);
         return true;
       } catch {
         return false;
       }
     }
+    console.log('[ContentParser] Content detected as MARKDOWN, searchQuery:', searchQuery);
     return false;
-  }, [content, preserveStructure]);
+  }, [content, preserveStructure, searchQuery]);
 
   React.useEffect(() => {
     // For JSON content, JSONHighlighter handles everything
@@ -200,22 +202,28 @@ export function ContentParser({
     );
   }
 
+  // Reset match counter before rendering (using useLayoutEffect to avoid reset on every render)
+  React.useLayoutEffect(() => {
+    if (searchQuery) {
+      matchIndexRef.current = 0;
+    }
+  }, [searchQuery, currentMatchIndex]);
+
   // Custom text renderer for search highlighting in ReactMarkdown
   const markdownComponents = useMemo(() => {
     if (!searchQuery) return {};
     
-    // Reset match index when creating new components
-    matchIndexRef.current = 0;
-    
     return {
       text: ({ children }: any) => {
         const text = String(children);
+        console.log('[ContentParser] text renderer called with:', text.substring(0, 100));
         const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
         const parts: { text: string; isMatch: boolean }[] = [];
         let lastIndex = 0;
         
         // Use matchAll to find all matches with their positions
         const matches = Array.from(text.matchAll(regex));
+        console.log('[ContentParser] Regex matches found:', matches.length, 'in text containing searchQuery:', text.toLowerCase().includes(searchQuery.toLowerCase()));
         
         matches.forEach((match) => {
           const matchStart = match.index!;
@@ -254,11 +262,13 @@ export function ContentParser({
                 <mark
                   key={i}
                   data-match-index={matchIdx}
-                  className={`${
-                    isCurrent 
-                      ? 'bg-yellow-400 dark:bg-yellow-600' 
-                      : 'bg-yellow-200 dark:bg-yellow-800'
-                  } px-0.5 rounded`}
+                  style={{
+                    backgroundColor: isCurrent 
+                      ? 'rgb(250 204 21)' 
+                      : 'rgb(254 240 138)',
+                    padding: '0 0.125rem',
+                    borderRadius: '0.125rem'
+                  }}
                   id={isCurrent ? 'current-search-match' : undefined}
                 >
                   {part.text}
