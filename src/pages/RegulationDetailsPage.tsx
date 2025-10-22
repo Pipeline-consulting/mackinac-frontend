@@ -98,7 +98,7 @@ export default function RegulationDetailsPage() {
   // Tab and search state
   const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('tab') || 'original';
+    return params.get('tab') || 'summary';
   });
   
   // Document search state
