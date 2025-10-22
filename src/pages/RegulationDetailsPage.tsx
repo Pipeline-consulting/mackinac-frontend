@@ -659,7 +659,6 @@ export default function RegulationDetailsPage() {
                     searchQuery={searchQuery}
                     currentMatchIndex={currentMatchIndex}
                     onMatchesFound={setMatchCount}
-                    preserveStructure={!!searchQuery}
                   />
                 </div>
               </div>

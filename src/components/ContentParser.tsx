@@ -151,14 +151,17 @@ export function ContentParser({
       return;
     }
 
+    // Preserve line breaks by converting them to <br> tags first
+    let processedContent = content.replace(/\n/g, '<br>');
+    
     // Highlight matches
     let matchIndex = 0;
-    const highlighted = content.replace(regex, (match) => {
+    const highlighted = processedContent.replace(regex, (match) => {
       const isCurrent = matchIndex === currentMatchIndex;
       matchIndex++;
-      const bgClass = isCurrent ? 'bg-yellow-400' : 'bg-yellow-200';
+      const bgClass = isCurrent ? 'bg-yellow-400 dark:bg-yellow-600' : 'bg-yellow-200 dark:bg-yellow-800';
       const id = isCurrent ? 'current-search-match' : '';
-      return `<mark class="${bgClass}" ${id ? `id="${id}"` : ''}>${match}</mark>`;
+      return `<mark class="${bgClass} px-0.5 rounded" ${id ? `id="${id}"` : ''}>${match}</mark>`;
     });
 
     setHighlightedContent(highlighted);
