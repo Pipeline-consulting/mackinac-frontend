@@ -368,6 +368,14 @@ export default function RegulationDetailsPage() {
                   <h1 className="text-2xl font-semibold capitalize">
                     {(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}
                   </h1>
+                  <div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+                    {(finalRegulation as any).section_number && (
+                      <span>Section {(finalRegulation as any).section_number}</span>
+                    )}
+                    {(finalRegulation as any).last_updated && (
+                      <span>Last Updated: {(finalRegulation as any).last_updated}</span>
+                    )}
+                  </div>
                   <div className="flex items-center justify-center gap-2">
                     <h2 className="text-sm text-muted-foreground">
                       {(finalRegulation as any).title || finalRegulation.title}
@@ -562,24 +570,12 @@ export default function RegulationDetailsPage() {
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
                   <div className="flex items-center justify-between gap-4 mb-3">
-                    {/* Left: Title with Section and Last Updated */}
+                    {/* Left: Title */}
                     <div className="flex-1">
                       <h3 className="text-lg font-medium flex items-center gap-2">
                         <FileText className="h-5 w-5" />
                         {(formattedDocument?.metadata as any)?.title || 'Document Title'}
                       </h3>
-                      <div className="flex items-center justify-between mt-1">
-                        {(formattedDocument?.metadata as any)?.section_number && (
-                          <p className="text-sm text-muted-foreground">
-                            Section {(formattedDocument.metadata as any).section_number}
-                          </p>
-                        )}
-                        {(formattedDocument?.metadata as any)?.last_updated && (
-                          <p className="text-sm text-muted-foreground">
-                            Last Updated: {(formattedDocument.metadata as any).last_updated}
-                          </p>
-                        )}
-                      </div>
                     </div>
                     
                     {/* Right: Search */}
