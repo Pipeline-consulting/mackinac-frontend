@@ -531,7 +531,7 @@ export default function RegulationDetailsPage() {
                 label: 'Original',
                 content: (
                   <div className="max-w-7xl mx-auto p-6">
-                    <div className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-3 mb-4">
+                    <div className="sticky top-[-24px] z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-3 mb-4">
                       <DocumentSearch
                         searchQuery={searchQuery}
                         onSearchChange={(query) => {
