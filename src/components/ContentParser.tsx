@@ -128,6 +128,11 @@ export function ContentParser({
   }, [content, preserveStructure]);
 
   React.useEffect(() => {
+    // Skip this effect for JSON content - JSONHighlighter handles it
+    if (isJSON && searchQuery) {
+      return;
+    }
+
     if (!searchQuery || !content) {
       setHighlightedContent(content);
       onMatchesFound?.(0);
@@ -157,7 +162,7 @@ export function ContentParser({
     });
 
     setHighlightedContent(highlighted);
-  }, [content, searchQuery, currentMatchIndex, onMatchesFound]);
+  }, [content, searchQuery, currentMatchIndex, onMatchesFound, isJSON]);
 
   // Auto-scroll to current match
   React.useEffect(() => {
