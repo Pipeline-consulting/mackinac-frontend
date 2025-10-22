@@ -104,8 +104,6 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     const formattedContent = addParagraphBreaks(rawContent);
     
     content = `
-# Michigan Administrative Code
-
 **Department:** ${doc_data.department || 'N/A'}
 
 **Bureau:** ${doc_data.bureau || 'N/A'}
