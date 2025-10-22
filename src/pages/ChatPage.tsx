@@ -102,6 +102,7 @@ export default function ChatPage() {
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
+  const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // History drawer state
@@ -272,10 +273,24 @@ export default function ChatPage() {
     if (docIdParam) {
       console.log('Document ID from URL:', docIdParam);
       setDocId(docIdParam);
-      // You can add specific logic here to handle the document ID
-      // For example, filtering sources or setting specific context
+      
+      // Fetch document data to get section number
+      const fetchDocumentData = async () => {
+        try {
+          const response = await fetch(`https://mackinac-backend-production.up.railway.app/document/${docIdParam}`);
+          if (response.ok) {
+            const data = await response.json();
+            setDocSectionNumber(data.section_number || null);
+          }
+        } catch (error) {
+          console.error('Error fetching document data:', error);
+          setDocSectionNumber(null);
+        }
+      };
+      fetchDocumentData();
     } else {
       setDocId(null);
+      setDocSectionNumber(null);
     }
 
     // Handle scroll to bottom when coming from regulation details
@@ -846,7 +861,7 @@ export default function ChatPage() {
           <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
             <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             <span className="text-sm text-blue-800 dark:text-blue-200">
-              Document: {docId}
+              {docSectionNumber || `Document: ${docId}`}
             </span>
           </div>
         )}
