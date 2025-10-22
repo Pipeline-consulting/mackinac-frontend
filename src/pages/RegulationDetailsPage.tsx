@@ -22,7 +22,9 @@ import {
   Building,
   User,
   Tag,
-  Globe
+  Globe,
+  Bookmark,
+  BookmarkCheck
 } from "lucide-react";
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
@@ -116,6 +118,11 @@ export default function RegulationDetailsPage() {
   // Save to folder state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [currentFolder, setCurrentFolder] = useState<any>(null);
+  
+  // Check if regulation is saved
+  const { isSaved } = useSavedRegulations();
+  const { getRegulationFolder } = useSavedFolders();
+  const isRegulationSaved = id ? isSaved(id) : false;
 
   // Transform TanStack Query data to legacy format
   const transformedRegulation = useMemo(() => {
@@ -319,6 +326,14 @@ export default function RegulationDetailsPage() {
     }
   };
 
+  const handleSaveClick = () => {
+    if (!id) return;
+    
+    const currentFolder = getRegulationFolder(id);
+    setCurrentFolder(currentFolder);
+    setSaveDialogOpen(true);
+  };
+
   const handleChatClick = () => {
     const message = `I have a question about this regulation: ${finalRegulation?.title || 'Unknown Regulation'}`;
     navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}&from=regulation`);
@@ -459,16 +474,37 @@ export default function RegulationDetailsPage() {
               )}
             </div>
 
-            {/* Right: Chat button */}
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={handleChatClick}
-              className="flex items-center gap-2"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Chat
-            </Button>
+            {/* Right: Save and Chat buttons */}
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={handleSaveClick}
+                className="flex items-center gap-2"
+              >
+                {isRegulationSaved ? (
+                  <>
+                    <BookmarkCheck className="h-4 w-4" />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-4 w-4" />
+                    Save
+                  </>
+                )}
+              </Button>
+
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={handleChatClick}
+                className="flex items-center gap-2"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Chat
+              </Button>
+            </div>
           </div>
                     </div>
                     
