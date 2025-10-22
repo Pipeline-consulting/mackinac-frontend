@@ -471,10 +471,10 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                               href={attachment.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="group relative block overflow-hidden rounded-lg border border-border hover:border-primary/40 transition-all hover:shadow-md bg-muted/50 w-20 flex-shrink-0"
+                              className="group relative block overflow-hidden rounded-lg border border-border hover:border-primary/40 transition-all hover:shadow-md bg-muted/50 w-14 max-w-[56px] flex-shrink-0"
                               title={`Open ${attachment.name}`}
                             >
-                              <div className="h-20 flex items-center justify-center overflow-hidden">
+                              <div className="h-14 flex items-center justify-center overflow-hidden">
                                 {isImage && attachment.previewUrl ? (
                                   <img
                                     src={attachment.previewUrl}
@@ -483,16 +483,16 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                                     loading="lazy"
                                   />
                                 ) : (
-                                  <div className="flex flex-col items-center justify-center p-2">
+                                  <div className="flex flex-col items-center justify-center p-1.5">
                                     {attachment.type.startsWith('image/') ? (
-                                      <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                                      <ImageIcon className="h-5 w-5 text-muted-foreground" />
                                     ) : attachment.type === 'text/plain' ? (
-                                      <FileText className="h-6 w-6 text-muted-foreground" />
+                                      <FileText className="h-5 w-5 text-muted-foreground" />
                                     ) : (
-                                      <File className="h-6 w-6 text-muted-foreground" />
+                                      <File className="h-5 w-5 text-muted-foreground" />
                                     )}
                                     {isPDF && (
-                                      <span className="text-[10px] mt-1 text-muted-foreground font-medium">PDF</span>
+                                      <span className="text-[9px] mt-0.5 text-muted-foreground font-medium">PDF</span>
                                     )}
                                   </div>
                                 )}
@@ -500,8 +500,8 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                                   <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                                 </div>
                               </div>
-                              <div className="px-1.5 py-1 border-t border-border">
-                                <p className="text-[10px] font-medium truncate leading-tight">{attachment.name}</p>
+                              <div className="px-1 py-0.5 border-t border-border">
+                                <p className="text-[9px] font-medium truncate leading-tight">{attachment.name}</p>
                               </div>
                             </a>
                           );
