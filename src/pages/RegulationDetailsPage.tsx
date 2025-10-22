@@ -562,12 +562,24 @@ export default function RegulationDetailsPage() {
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
                   <div className="flex items-center justify-between gap-4 mb-3">
-                    {/* Left: Title */}
+                    {/* Left: Title with Section and Last Updated */}
                     <div className="flex-1">
                       <h3 className="text-lg font-medium flex items-center gap-2">
                         <FileText className="h-5 w-5" />
                         {(formattedDocument?.metadata as any)?.title || 'Document Title'}
                       </h3>
+                      <div className="flex items-center justify-between mt-1">
+                        {(formattedDocument?.metadata as any)?.section_number && (
+                          <p className="text-sm text-muted-foreground">
+                            Section {(formattedDocument.metadata as any).section_number}
+                          </p>
+                        )}
+                        {(formattedDocument?.metadata as any)?.last_updated && (
+                          <p className="text-sm text-muted-foreground">
+                            Last Updated: {(formattedDocument.metadata as any).last_updated}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     
                     {/* Right: Search */}
@@ -595,29 +607,6 @@ export default function RegulationDetailsPage() {
                         setMatchCount(0);
                       }}
                     />
-                  </div>
-                  
-                  {/* Bottom: Last Updated and Source URL on same line */}
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    {(formattedDocument?.metadata as any)?.last_updated && (
-                      <span>Last Updated: {(formattedDocument.metadata as any).last_updated}</span>
-                    )}
-                    {(formattedDocument?.metadata as any)?.source_url && (
-                      <>
-                        {(formattedDocument?.metadata as any)?.last_updated && (
-                          <span>•</span>
-                        )}
-                        <a 
-                          href={(formattedDocument.metadata as any).source_url} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
-                        >
-                          View Source
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </>
-                    )}
                   </div>
                 </div>
                 <div className="flex-1 p-6">
