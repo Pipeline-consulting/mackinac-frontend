@@ -64,7 +64,9 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         // Add line breaks before "The People of the State of Michigan enact:"
         .replace(/The People of the State of Michigan enact:/g, '\n\n**The People of the State of Michigan enact:**')
         // Add line breaks before "Sec." (section markers)
-        .replace(/ Sec\. /g, '\n\nSec. ');
+        .replace(/ Sec\. /g, '\n\nSec. ')
+        // Add line breaks before "therefore Resolved"
+        .replace(/; therefore Resolved/g, ';\n\ntherefore Resolved');
     }
     
     content = `
@@ -74,7 +76,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
 **Content:**
 ${formattedContent}
-`.trim();
+    `.trim();
 
     metadata = {
       title: baseTitle,
