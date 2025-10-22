@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { SmartTable } from './SmartTable';
@@ -14,6 +14,91 @@ interface ContentParserProps {
   searchQuery?: string;
   currentMatchIndex?: number;
   onMatchesFound?: (count: number) => void;
+  preserveStructure?: boolean;
+}
+
+interface HighlightPart {
+  text: string;
+  isMatch: boolean;
+  isCurrent: boolean;
+}
+
+function JSONHighlighter({ 
+  content, 
+  searchQuery, 
+  currentMatchIndex,
+  onMatchesFound 
+}: {
+  content: string;
+  searchQuery: string;
+  currentMatchIndex: number;
+  onMatchesFound?: (count: number) => void;
+}) {
+  const parts = useMemo(() => {
+    if (!searchQuery) return [{ text: content, isMatch: false, isCurrent: false }];
+    
+    const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const matches = content.match(regex);
+    onMatchesFound?.(matches?.length || 0);
+    
+    const parts: HighlightPart[] = [];
+    let lastIndex = 0;
+    let matchIndex = 0;
+    
+    content.replace(regex, (match, offset) => {
+      // Add text before match
+      if (offset > lastIndex) {
+        parts.push({ text: content.slice(lastIndex, offset), isMatch: false, isCurrent: false });
+      }
+      // Add match
+      parts.push({ 
+        text: match, 
+        isMatch: true, 
+        isCurrent: matchIndex === currentMatchIndex 
+      });
+      matchIndex++;
+      lastIndex = offset + match.length;
+      return match;
+    });
+    
+    // Add remaining text
+    if (lastIndex < content.length) {
+      parts.push({ text: content.slice(lastIndex), isMatch: false, isCurrent: false });
+    }
+    
+    return parts;
+  }, [content, searchQuery, currentMatchIndex, onMatchesFound]);
+  
+  useEffect(() => {
+    if (searchQuery && currentMatchIndex >= 0) {
+      setTimeout(() => {
+        const currentEl = document.querySelector('[data-current-match="true"]');
+        currentEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    }
+  }, [currentMatchIndex, searchQuery]);
+  
+  return (
+    <pre className="whitespace-pre-wrap font-mono text-sm bg-muted p-4 rounded overflow-x-auto">
+      {parts.map((part, idx) => {
+        if (!part.isMatch) return <React.Fragment key={idx}>{part.text}</React.Fragment>;
+        
+        return (
+          <span
+            key={idx}
+            data-current-match={part.isCurrent}
+            className={`${
+              part.isCurrent 
+                ? 'bg-yellow-400 dark:bg-yellow-600' 
+                : 'bg-yellow-200 dark:bg-yellow-800'
+            } px-0.5 rounded`}
+          >
+            {part.text}
+          </span>
+        );
+      })}
+    </pre>
+  );
 }
 
 export function ContentParser({ 
@@ -21,10 +106,26 @@ export function ContentParser({
   className = "prose prose-base max-w-none",
   searchQuery = "",
   currentMatchIndex = 0,
-  onMatchesFound
+  onMatchesFound,
+  preserveStructure = false
 }: ContentParserProps) {
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [highlightedContent, setHighlightedContent] = React.useState(content);
+
+  // Detect if content is JSON
+  const isJSON = useMemo(() => {
+    if (preserveStructure) return true;
+    const trimmed = content.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        JSON.parse(trimmed);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }, [content, preserveStructure]);
 
   React.useEffect(() => {
     if (!searchQuery || !content) {
@@ -76,6 +177,20 @@ export function ContentParser({
   };
 
   const { tables, remainingContent } = parseStructuredContent(content);
+
+  // For JSON content with search, use CSS-based highlighting to preserve structure
+  if (isJSON && searchQuery) {
+    return (
+      <div ref={contentRef}>
+        <JSONHighlighter 
+          content={content} 
+          searchQuery={searchQuery}
+          currentMatchIndex={currentMatchIndex}
+          onMatchesFound={onMatchesFound}
+        />
+      </div>
+    );
+  }
 
   return (
     <div ref={contentRef}>
