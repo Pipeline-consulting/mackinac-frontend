@@ -1043,7 +1043,7 @@ Guidelines:
             </div>
           </div>
           
-          <DialogFooter className="flex justify-between items-center">
+          <DialogFooter className="flex justify-start items-center gap-2">
             <Button 
               variant="destructive" 
               onClick={handleDeleteTemplate}
@@ -1052,18 +1052,15 @@ Guidelines:
               <Trash2 className="h-4 w-4" />
               Delete
             </Button>
-            
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleCloseEditTemplateModal}>
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleUpdateTemplate}
-                disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}
-              >
-                Update Template
-              </Button>
-            </div>
+            <Button variant="outline" onClick={handleCloseEditTemplateModal}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleUpdateTemplate}
+              disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}
+            >
+              Update Template
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
