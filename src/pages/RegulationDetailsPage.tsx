@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { RegulationTabs } from "@/components/RegulationTabs";
 import { 
   ArrowLeft, 
   ExternalLink, 
@@ -93,6 +93,12 @@ export default function RegulationDetailsPage() {
   const [feedbackText, setFeedbackText] = useState("");
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
+  
+  // Tab and search state
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('tab') || 'original';
+  });
   
   // Document search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -451,232 +457,201 @@ export default function RegulationDetailsPage() {
                     </div>
                     
         {/* Main Content */}
-        <ResizablePanelGroup direction="horizontal" className="min-h-[600px]">
-          <ResizablePanel defaultSize={33.33} minSize={30}>
-            <div className="h-full p-6 overflow-auto">
-              <div className="border rounded-lg bg-card overflow-hidden flex flex-col h-full">
-                <div className="border-b px-6 py-4 bg-card">
-                  <h3 className="text-lg font-medium flex items-center gap-2">
-                    <BookOpen className="h-5 w-5" />
-                    Rule Summary
-                  </h3>
+        <RegulationTabs
+          tabs={[
+            {
+              value: 'summary',
+              label: 'Summary',
+              content: (
+                <div className="max-w-4xl mx-auto space-y-6 p-6">
+                  <Card className="border-0 shadow-none p-0">
+                    <CardHeader className="p-0 pb-3">
+                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <CardTitle className="text-lg">AI Summary</CardTitle>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => regenerateSummary(id || "")}
+                          disabled={isRegeneratingSummary}
+                          className="flex items-center gap-2 w-full lg:w-auto"
+                        >
+                          {isRegeneratingSummary ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4" />
+                          )}
+                          Regenerate
+                        </Button>
                       </div>
-                <div className="flex-1 p-6 overflow-auto @container">
-                  <Tabs defaultValue="summary" className="w-full">
-                    <TabsList className="grid w-full grid-cols-1 @lg:grid-cols-2">
-                      <TabsTrigger value="summary">Summary</TabsTrigger>
-                      <TabsTrigger value="commentary">AI Commentary</TabsTrigger>
-                    </TabsList>
-                    
-                    <TabsContent value="summary" className="mt-6">
-                      <div className="space-y-6">
-                        {/* Regulation Info Section */}
-
-                        {/* AI Summary */}
-                        <Card className="border-0 shadow-none p-0">
-                          <CardHeader className="p-0 pb-3">
-                            <div className="flex flex-col @lg:flex-row @lg:items-center @lg:justify-between gap-3">
-                              <CardTitle className="text-lg">AI Summary</CardTitle>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => regenerateSummary(id || "")}
-                                disabled={isRegeneratingSummary}
-                                className="flex items-center gap-2 w-full @lg:w-auto"
-                              >
-                                {isRegeneratingSummary ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <RefreshCw className="h-4 w-4" />
-                                )}
-                                Regenerate
-                              </Button>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      {isLoadingSummaryFinal ? (
+                        <div className="space-y-3">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-5/6" />
+                        </div>
+                      ) : summaryData ? (
+                        <div className="text-sm text-mine-shaft-800 space-y-3">
+                          {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
+                            <ContentParser content={summaryData.summary} />
+                          ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
+                            <ContentParser content={summaryData.content} />
+                          ) : typeof summaryData === 'string' ? (
+                            <ContentParser content={summaryData} />
+                          ) : (
+                            <div>
+                              <p>Summary content not available</p>
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
+                                <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
+                                  {JSON.stringify(summaryData, null, 2)}
+                                </pre>
+                              </details>
                             </div>
-                          </CardHeader>
-                          <CardContent className="p-0">
-                            {isLoadingSummaryFinal ? (
-                              <div className="space-y-3">
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-3/4" />
-                                <Skeleton className="h-4 w-5/6" />
-                              </div>
-                            ) : summaryData ? (
-                              <div className="text-sm text-mine-shaft-800 space-y-3">
-                                {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
-                                  <ContentParser content={summaryData.summary} />
-                                ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
-                                  <ContentParser content={summaryData.content} />
-                                ) : typeof summaryData === 'string' ? (
-                                  <ContentParser content={summaryData} />
-                                ) : (
-                                  <div>
-                                    <p>Summary content not available</p>
-                                    <details className="mt-2">
-                                      <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
-                                      <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
-                                        {JSON.stringify(summaryData, null, 2)}
-                                      </pre>
-                                    </details>
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                                <div className="text-center">
-                                  <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
-                                  <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
-                                </div>
-                              </div>
-                            )}
-                          </CardContent>
-                        </Card>
-                            </div>
-                    </TabsContent>
-                    
-                    <TabsContent value="commentary" className="mt-6">
-                        <div className="space-y-6">
-                          <div className="flex justify-between items-center">
-                            <h3 className="text-lg font-medium">Expert Commentary</h3>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={generateAICommentary}
-                            disabled={loadingCommentary}
-                              className="flex items-center gap-2"
-                            >
-                              {loadingCommentary ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <RefreshCw className="h-4 w-4" />
-                              )}
-                              {commentaryGenerated ? "Regenerate" : "Generate"} Commentary
-                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                          <div className="text-center">
+                            <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
+                            <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
                           </div>
-                          
-                          {loadingCommentary ? (
-                            <div className="space-y-4">
-                              <div className="space-y-2">
-                                <Skeleton className="h-4 w-32" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-3/4" />
-                              </div>
-                              <div className="space-y-2">
-                                <Skeleton className="h-4 w-40" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-5/6" />
-                              </div>
-                            </div>
-                        ) : aiCommentary.length > 0 ? (
-                          <div className="space-y-6">
-                            {aiCommentary.map((commentary) => (
-                              <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <h4 className="font-medium text-sm">{commentary.expert}</h4>
-                                  <span className="text-xs text-muted-foreground">•</span>
-                                  <span className="text-xs text-muted-foreground">{commentary.type}</span>
-                                  <span className="text-xs text-muted-foreground">•</span>
-                                  <span className="text-xs text-muted-foreground">{commentary.date}</span>
-                                </div>
-                                <div className="prose prose-sm max-w-none">
-                            <ContentParser content={commentary.content} />
-                                </div>
-                          </div>
-                        ))}
-                          </div>
-                        ) : (
-                          <div className="text-center py-8 text-muted-foreground">
-                            <p>No commentary generated yet.</p>
-                            <p className="text-xs mt-1">Click "Generate Commentary" to get expert analysis.</p>
-                      </div>
-                    )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              )
+            },
+            {
+              value: 'original',
+              label: 'Original',
+              content: (
+                <div className="max-w-7xl mx-auto p-6">
+                  <div className="mb-4">
+                    <DocumentSearch
+                      searchQuery={searchQuery}
+                      onSearchChange={(query) => {
+                        setSearchQuery(query);
+                        setCurrentMatchIndex(0);
+                      }}
+                      matchCount={matchCount}
+                      currentMatch={currentMatchIndex}
+                      onPrevious={() => {
+                        setCurrentMatchIndex((prev) => 
+                          prev > 0 ? prev - 1 : matchCount - 1
+                        );
+                      }}
+                      onNext={() => {
+                        setCurrentMatchIndex((prev) => 
+                          prev < matchCount - 1 ? prev + 1 : 0
+                        );
+                      }}
+                      onClear={() => {
+                        setSearchQuery("");
+                        setCurrentMatchIndex(0);
+                        setMatchCount(0);
+                      }}
+                    />
                   </div>
-                    </TabsContent>
-                  </Tabs>
-        </div>
-              </div>
-            </div>
-          </ResizablePanel>
-          
-          <ResizableHandle withHandle />
-          
-          <ResizablePanel defaultSize={66.67} minSize={30}>
-             <div className="h-full p-6 overflow-auto @container">
-               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
-                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
-                  <div className="flex flex-col @lg:flex-row @lg:items-center @lg:justify-between gap-4 mb-3">
-                    <div className="flex-1">
-                      <h3 className="text-lg font-medium flex items-center gap-2">
-                        <FileText className="h-5 w-5" />
-                        {(formattedDocument?.metadata as any)?.title || 'Document Title'}
-                      </h3>
+                  {isLoadingRegulationFinal ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-4/5" />
                     </div>
-                    
-                    <div className="w-full @lg:w-auto">
-                      <DocumentSearch
+                  ) : formattedDocument ? (
+                    <div className="overflow-hidden">
+                      <ContentParser 
+                        content={formattedDocument.content}
                         searchQuery={searchQuery}
-                        onSearchChange={(query) => {
-                          setSearchQuery(query);
-                          setCurrentMatchIndex(0);
-                        }}
-                        matchCount={matchCount}
-                        currentMatch={currentMatchIndex}
-                        onPrevious={() => {
-                          setCurrentMatchIndex((prev) => 
-                            prev > 0 ? prev - 1 : matchCount - 1
-                          );
-                        }}
-                        onNext={() => {
-                          setCurrentMatchIndex((prev) => 
-                            prev < matchCount - 1 ? prev + 1 : 0
-                          );
-                        }}
-                        onClear={() => {
-                          setSearchQuery("");
-                          setCurrentMatchIndex(0);
-                          setMatchCount(0);
-                        }}
+                        currentMatchIndex={currentMatchIndex}
+                        onMatchesFound={setMatchCount}
                       />
                     </div>
-                  </div>
-                </div>
-                <div className="flex-1 p-6">
-                  {isLoadingRegulationFinal ? (
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-5/6" />
-                <Skeleton className="h-4 w-4/5" />
-              </div>
-            ) : formattedDocument ? (
-              <div className="space-y-6 overflow-hidden">
-                {/* Document Content */}
-                <div className="w-full overflow-hidden">
-                  <ContentParser 
-                    content={formattedDocument.content}
-                    searchQuery={searchQuery}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <div className="text-muted-foreground mb-4">
-                  <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
-                    <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
-                  </div>
-                  <p className="text-sm">No original documentation available for this regulation.</p>
-                </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <div className="text-muted-foreground mb-4">
+                        <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                          <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                        </div>
+                        <p className="text-sm">No original documentation available for this regulation.</p>
+                      </div>
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+              )
+            },
+            {
+              value: 'commentary',
+              label: 'Commentary',
+              content: (
+                <div className="max-w-4xl mx-auto space-y-6 p-6">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-medium">Expert Commentary</h3>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={generateAICommentary}
+                      disabled={loadingCommentary}
+                      className="flex items-center gap-2"
+                    >
+                      {loadingCommentary ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      {commentaryGenerated ? "Regenerate" : "Generate"} Commentary
+                    </Button>
+                  </div>
+                  
+                  {loadingCommentary ? (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-3/4" />
+                      </div>
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-40" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-5/6" />
+                      </div>
+                    </div>
+                  ) : aiCommentary.length > 0 ? (
+                    <div className="space-y-6">
+                      {aiCommentary.map((commentary) => (
+                        <div key={commentary.id} className="border-l-4 border-shakespeare-200 pl-4">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h4 className="font-medium text-sm">{commentary.expert}</h4>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <span className="text-xs text-muted-foreground">{commentary.type}</span>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <span className="text-xs text-muted-foreground">{commentary.date}</span>
+                          </div>
+                          <div className="prose prose-sm max-w-none">
+                            <ContentParser content={commentary.content} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No commentary generated yet.</p>
+                      <p className="text-xs mt-1">Click "Generate Commentary" to get expert analysis.</p>
+                    </div>
+                  )}
+                </div>
+              )
+            }
+          ]}
+          defaultValue={activeTab}
+        />
       </div>
 
       {/* Feedback Dialog */}

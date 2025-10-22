@@ -101,7 +101,7 @@ export default function HistoryPage() {
         <TabsContent value="history">
           <div className="space-y-2">
             {filteredItems.map(item => (
-              <Link to={`/regulation/${item.id}?from=history`} key={item.id} className="block">
+              <Link to={`/regulation/${item.id}?from=history&tab=original`} key={item.id} className="block">
                 <div className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <h3 className="text-md font-medium">{item.title}</h3>
@@ -193,7 +193,7 @@ export default function HistoryPage() {
                     {folderRegulations.map(regulation => (
                       <Link 
                         key={regulation.id} 
-                        to={`/regulation/${regulation.id}?from=history`}
+                        to={`/regulation/${regulation.id}?from=history&tab=original`}
                         className="block p-3 rounded-md border hover:bg-accent/50 transition-colors"
                       >
                         <div className="flex justify-between items-start">
