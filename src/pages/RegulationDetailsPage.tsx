@@ -560,7 +560,7 @@ export default function RegulationDetailsPage() {
           <ResizablePanel defaultSize={50} minSize={30}>
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
-                <div className="border-b px-6 py-4 bg-card">
+                <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
                   <div className="flex items-center justify-between gap-4">
                     <h3 className="text-lg font-medium flex items-center gap-2">
                       <FileText className="h-5 w-5" />
