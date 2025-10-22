@@ -447,7 +447,7 @@ export default function RegulationDetailsPage() {
                           rel="noopener noreferrer"
                           className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
                         >
-                          View Source Document
+                          View {(finalRegulation as any).section_number || 'Source Document'}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </>
