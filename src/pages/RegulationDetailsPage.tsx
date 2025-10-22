@@ -372,14 +372,19 @@ export default function RegulationDetailsPage() {
                     {(finalRegulation as any).section_number && (
                       <span>Section {(finalRegulation as any).section_number}</span>
                     )}
-                    {(finalRegulation as any).last_updated && (
-                      <span>Last Updated: {(finalRegulation as any).last_updated}</span>
-                    )}
                   </div>
                   <div className="flex items-center justify-center gap-2">
                     <h2 className="text-sm text-muted-foreground">
                       {(finalRegulation as any).title || finalRegulation.title}
                     </h2>
+                    {(finalRegulation as any).last_updated && (
+                      <>
+                        <span className="text-muted-foreground">•</span>
+                        <span className="text-xs text-muted-foreground">
+                          Last Updated: {(finalRegulation as any).last_updated}
+                        </span>
+                      </>
+                    )}
                     {(finalRegulation as any).sourceUrl && (
                       <>
                         <span className="text-muted-foreground">•</span>
