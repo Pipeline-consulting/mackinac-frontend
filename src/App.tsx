@@ -13,7 +13,6 @@ import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
 import ProjectsPage from "./pages/ProjectsPage";
 
-import SourcesPage from "./pages/SourcesPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
 import AgentDetailsPage from "./pages/AgentDetailsPage";
@@ -42,7 +41,6 @@ const App = () => (
                   <Route index element={<ChatPage />} />
                   <Route path="feed" element={<HomePage />} />
                   <Route path="chat" element={<ChatPage />} />
-                  <Route path="sources" element={<SourcesPage />} />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />
                   <Route path="agents" element={
                     <ProtectedRoute requiredRole="Admin">

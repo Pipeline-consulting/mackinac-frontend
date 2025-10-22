@@ -49,10 +49,6 @@ export function CommandBar() {
               <Search className="mr-2 h-4 w-4" />
               <span>AI Agents</span>
             </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => navigate("/sources"))}>
-              <Search className="mr-2 h-4 w-4" />
-              <span>Sources</span>
-            </CommandItem>
             <CommandItem onSelect={() => runCommand(() => navigate("/history"))}>
               <Search className="mr-2 h-4 w-4" />
               <span>History</span>

@@ -13,10 +13,10 @@ const Index = () => {
             Login
           </a>
           <a 
-            href="/sources" 
+            href="/feed" 
             className="px-6 py-3 rounded-md border border-input bg-background text-foreground font-medium hover:bg-secondary transition-colors"
           >
-            Browse Sources
+            Browse Regulations
           </a>
         </div>
       </div>
