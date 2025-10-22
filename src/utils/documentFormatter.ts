@@ -38,6 +38,40 @@ interface FormattedDocument {
   };
 }
 
+function addParagraphBreaks(text: string): string {
+  if (!text || text === 'No content available') {
+    return text;
+  }
+
+  let formatted = text;
+
+  // 1. Add breaks after sentence-ending periods followed by capital letters
+  formatted = formatted.replace(/\. ([A-Z])/g, '.\n\n$1');
+
+  // 2. Add breaks before numbered sections
+  formatted = formatted.replace(/ (Sec\.|Section) /g, '\n\n$1 ');
+
+  // 3. Add breaks before WHEREAS clauses (after semicolons)
+  formatted = formatted.replace(/; WHEREAS,/g, ';\n\nWHEREAS,');
+  formatted = formatted.replace(/; and WHEREAS,/g, ';\n\nand WHEREAS,');
+
+  // 4. Add breaks before "therefore Resolved"
+  formatted = formatted.replace(/; therefore Resolved/g, ';\n\ntherefore Resolved');
+
+  // 5. Add breaks before and after History sections
+  formatted = formatted.replace(/ History:/g, '\n\nHistory:');
+  formatted = formatted.replace(/History: ([^\n]+)/g, 'History: $1\n\n');
+
+  // 6. Add breaks before major legal declarations
+  formatted = formatted.replace(/(BE IT ENACTED|BE IT RESOLVED|The People of the State of Michigan enact)/g, '\n\n$1');
+
+  // 7. Clean up multiple consecutive line breaks (more than 2)
+  formatted = formatted.replace(/\n{3,}/g, '\n\n');
+
+  // 8. Trim any leading/trailing whitespace
+  return formatted.trim();
+}
+
 export function formatDocumentBySource(doc_data: DocumentData): FormattedDocument {
   if (!doc_data) {
     throw new Error('Document data is required');
@@ -51,13 +85,15 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
   if (doc_data.source === "Michigan Compiled Laws") {
     // Michigan Compiled Laws format
+    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
+    
     content = `
 # Michigan Compiled Laws
 
 **Title:** ${doc_data.title || 'N/A'}
 
 **Content:**
-${doc_data.content || 'No content available'}`.trim();
+${formattedContent}`.trim();
 
     metadata = {
       title: baseTitle,
@@ -70,6 +106,9 @@ ${doc_data.content || 'No content available'}`.trim();
   } else if (doc_data.source === "Michigan Administrative Code") {
     // Michigan Administrative Code format
     const htmlContent = doc_data.html_content || {};
+    const rawContent = htmlContent.text_content || doc_data.content || 'No content available';
+    const formattedContent = addParagraphBreaks(rawContent);
+    
     content = `
 # Michigan Administrative Code
 
@@ -80,7 +119,7 @@ ${doc_data.content || 'No content available'}`.trim();
 **Title:** ${doc_data.title || 'N/A'}
 
 **Content:**
-${htmlContent.text_content || doc_data.content || 'No content available'}
+${formattedContent}
 
 **Effective Period:**
 - Start: ${doc_data.start || 'N/A'}
@@ -100,13 +139,15 @@ ${htmlContent.text_content || doc_data.content || 'No content available'}
 
   } else {
     // Default format for other sources
+    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
+    
     content = `
 # ${doc_data.source || 'Document'}
 
 **Title:** ${baseTitle}
 
 **Content:**
-${doc_data.content || 'No content available'}
+${formattedContent}
 
 **Additional Information:**
 ${Object.entries(doc_data)
