@@ -561,11 +561,21 @@ export default function RegulationDetailsPage() {
             <div className="h-full p-6 overflow-auto">
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="text-lg font-medium flex items-center gap-2">
-                      <FileText className="h-5 w-5" />
-                      Original
-                    </h3>
+                  <div className="flex items-center justify-between gap-4 mb-3">
+                    {/* Left: Title and Section */}
+                    <div className="flex-1">
+                      <h3 className="text-lg font-medium flex items-center gap-2">
+                        <FileText className="h-5 w-5" />
+                        {(formattedDocument?.metadata as any)?.title || 'Document Title'}
+                      </h3>
+                      {(formattedDocument?.metadata as any)?.section_number && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Section {(formattedDocument.metadata as any).section_number}
+                        </p>
+                      )}
+                    </div>
+                    
+                    {/* Right: Search */}
                     <DocumentSearch
                       searchQuery={searchQuery}
                       onSearchChange={(query) => {
@@ -591,6 +601,29 @@ export default function RegulationDetailsPage() {
                       }}
                     />
                   </div>
+                  
+                  {/* Bottom: Last Updated and Source URL on same line */}
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                    {(formattedDocument?.metadata as any)?.last_updated && (
+                      <span>Last Updated: {(formattedDocument.metadata as any).last_updated}</span>
+                    )}
+                    {(formattedDocument?.metadata as any)?.source_url && (
+                      <>
+                        {(formattedDocument?.metadata as any)?.last_updated && (
+                          <span>•</span>
+                        )}
+                        <a 
+                          href={(formattedDocument.metadata as any).source_url} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
+                        >
+                          View Source
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div className="flex-1 p-6">
                   {isLoadingRegulationFinal ? (
@@ -603,70 +636,8 @@ export default function RegulationDetailsPage() {
               </div>
             ) : formattedDocument ? (
               <div className="space-y-6">
-                {/* Document Metadata */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      <Badge variant="outline">{formattedDocument.source}</Badge>
-                            {(formattedDocument.metadata as any)?.effective_status && (
-                        <Badge variant={(formattedDocument.metadata as any).effective_status === 'Active' ? 'default' : 'secondary'}>
-                          {(formattedDocument.metadata as any).effective_status}
-                        </Badge>
-                      )}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                            {(formattedDocument.metadata as any)?.title && (
-                        <div>
-                          <span className="font-medium text-muted-foreground">Title:</span>
-                          <p className="mt-1">{(formattedDocument.metadata as any).title}</p>
-                        </div>
-                      )}
-                      {(formattedDocument.metadata as any)?.section_number && (
-                        <div>
-                          <span className="font-medium text-muted-foreground">Section:</span>
-                          <p className="mt-1">{(formattedDocument.metadata as any).section_number}</p>
-                        </div>
-                      )}
-                      {(formattedDocument.metadata as any)?.department && (
-                        <div>
-                          <span className="font-medium text-muted-foreground">Department:</span>
-                          <p className="mt-1">{(formattedDocument.metadata as any).department}</p>
-                        </div>
-                      )}
-                      {(formattedDocument.metadata as any)?.bureau && (
-                        <div>
-                          <span className="font-medium text-muted-foreground">Bureau:</span>
-                          <p className="mt-1">{(formattedDocument.metadata as any).bureau}</p>
-                        </div>
-                      )}
-                      {(formattedDocument.metadata as any)?.last_updated && (
-                        <div>
-                          <span className="font-medium text-muted-foreground">Last Updated:</span>
-                          <p className="mt-1">{(formattedDocument.metadata as any).last_updated}</p>
-                        </div>
-                      )}
-                      {(formattedDocument.metadata as any)?.source_url && (
-                        <div className="col-span-2">
-                          <span className="font-medium text-muted-foreground">Source URL:</span>
-                          <a 
-                            href={(formattedDocument.metadata as any).source_url} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="mt-1 text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline flex items-center gap-1"
-                          >
-                            View Original Document
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
                 {/* Document Content */}
-                <div className="pt-6">
+                <div>
                   <ContentParser 
                     content={formattedDocument.content}
                     searchQuery={searchQuery}
