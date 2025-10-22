@@ -105,6 +105,13 @@ export default function RegulationDetailsPage() {
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
+  // Reset search when switching tabs
+  React.useEffect(() => {
+    setSearchQuery("");
+    setCurrentMatchIndex(0);
+    setMatchCount(0);
+  }, [activeTab]);
+
   // Save to folder state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [currentFolder, setCurrentFolder] = useState<any>(null);
@@ -458,9 +465,8 @@ export default function RegulationDetailsPage() {
                     
         {/* Main Content */}
         <div className="bg-white rounded-xl shadow-sm">
-          {/* Search Bar - Only visible on Original tab */}
-          {activeTab === 'original' && (
-            <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-4 px-6 border-b border-border">
+          {/* Search Bar - Works across all tabs */}
+          <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-4 px-6 border-b border-border">
               <DocumentSearch
                 searchQuery={searchQuery}
                 onSearchChange={(query) => {
@@ -486,7 +492,6 @@ export default function RegulationDetailsPage() {
                 }}
               />
             </div>
-          )}
           
           <RegulationTabs
             tabs={[
@@ -526,11 +531,26 @@ export default function RegulationDetailsPage() {
                         ) : summaryData ? (
                           <div className="text-sm text-mine-shaft-800 space-y-3">
                             {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
-                              <ContentParser content={summaryData.summary} />
+                              <ContentParser 
+                                content={summaryData.summary}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
                             ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
-                              <ContentParser content={summaryData.content} />
+                              <ContentParser 
+                                content={summaryData.content}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
                             ) : typeof summaryData === 'string' ? (
-                              <ContentParser content={summaryData} />
+                              <ContentParser 
+                                content={summaryData}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
                             ) : (
                               <div>
                                 <p>Summary content not available</p>
@@ -640,7 +660,12 @@ export default function RegulationDetailsPage() {
                               <span className="text-xs text-muted-foreground">{commentary.date}</span>
                             </div>
                             <div className="prose prose-sm max-w-none">
-                              <ContentParser content={commentary.content} />
+                          <ContentParser 
+                            content={commentary.content}
+                            searchQuery={searchQuery}
+                            currentMatchIndex={currentMatchIndex}
+                            onMatchesFound={setMatchCount}
+                          />
                             </div>
                           </div>
                         ))}
