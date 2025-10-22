@@ -562,17 +562,12 @@ export default function RegulationDetailsPage() {
               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
                   <div className="flex items-center justify-between gap-4 mb-3">
-                    {/* Left: Title and Section */}
+                    {/* Left: Title */}
                     <div className="flex-1">
                       <h3 className="text-lg font-medium flex items-center gap-2">
                         <FileText className="h-5 w-5" />
                         {(formattedDocument?.metadata as any)?.title || 'Document Title'}
                       </h3>
-                      {(formattedDocument?.metadata as any)?.section_number && (
-                        <p className="text-sm text-muted-foreground mt-1">
-                          Section {(formattedDocument.metadata as any).section_number}
-                        </p>
-                      )}
                     </div>
                     
                     {/* Right: Search */}
