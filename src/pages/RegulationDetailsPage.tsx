@@ -368,12 +368,13 @@ export default function RegulationDetailsPage() {
                   <h1 className="text-2xl font-semibold capitalize">
                     {(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}
                   </h1>
-                  <div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+                  <div className="flex items-center justify-center gap-2 flex-wrap">
                     {(finalRegulation as any).section_number && (
-                      <span>Section {(finalRegulation as any).section_number}</span>
+                      <>
+                        <span className="text-sm text-muted-foreground">Section {(finalRegulation as any).section_number}</span>
+                        <span className="text-muted-foreground">•</span>
+                      </>
                     )}
-                  </div>
-                  <div className="flex items-center justify-center gap-2">
                     <h2 className="text-sm text-muted-foreground">
                       {(finalRegulation as any).title || finalRegulation.title}
                     </h2>
