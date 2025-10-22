@@ -55,6 +55,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     let formattedContent = doc_data.content || 'No content available';
     if (formattedContent !== 'No content available') {
       formattedContent = formattedContent
+        // Add line breaks before "WHEREAS" clauses (except the first one)
+        .replace(/; and WHEREAS,/g, ';\n\nWHEREAS,')
         // Add line breaks before "History:" sections
         .replace(/History:/g, '\n\n**History:**')
         // Add line breaks before major act declarations
@@ -62,7 +64,9 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         // Add line breaks before "The People of the State of Michigan enact:"
         .replace(/The People of the State of Michigan enact:/g, '\n\n**The People of the State of Michigan enact:**')
         // Add line breaks before "Sec." (section markers)
-        .replace(/ Sec\. /g, '\n\nSec. ');
+        .replace(/ Sec\. /g, '\n\nSec. ')
+        // Add line breaks before "therefore Resolved"
+        .replace(/; therefore Resolved/g, ';\n\ntherefore Resolved');
     }
     
     content = `
@@ -72,7 +76,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
 **Content:**
 ${formattedContent}
-`.trim();
+    `.trim();
 
     metadata = {
       title: baseTitle,
