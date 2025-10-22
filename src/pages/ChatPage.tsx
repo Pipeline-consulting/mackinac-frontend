@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2 } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -18,7 +18,7 @@ import { api } from "../lib/api";
 import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 
 // Utility functions for parsing content
@@ -91,6 +91,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -1178,17 +1179,32 @@ export default function ChatPage() {
                       </div>
                     </summary>
                     <div className="mt-2 space-y-1">
-                      {message.sources.map((source: any, index: number) => <div key={index} className="text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400">
-                          <div className="font-medium text-gray-900 dark:text-gray-100">
-                            {index + 1}. {source.title || 'Untitled'}
+                      {message.sources.map((source: any, index: number) => {
+                        const docId = source.doc_id || source.id || source._id;
+                        
+                        return (
+                          <div 
+                            key={index} 
+                            onClick={() => {
+                              if (docId) {
+                                navigate(`/regulation/${docId}?from=chat&conversation=${conversationId}`);
+                              }
+                            }}
+                            className={`text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400 transition-all ${docId ? 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-sm' : ''}`}
+                          >
+                            <div className="font-medium text-gray-900 dark:text-gray-100 flex items-center justify-between">
+                              <span>{index + 1}. {source.title || 'Untitled'}</span>
+                              {docId && <ExternalLink className="h-3 w-3 text-blue-500" />}
+                            </div>
+                            {source.score && <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
+                                Relevance: {(source.score * 100).toFixed(1)}%
+                              </div>}
+                            {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
+                                {source.content.slice(0, 150)}...
+                              </div>}
                           </div>
-                          {source.score && <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
-                              Relevance: {(source.score * 100).toFixed(1)}%
-                            </div>}
-                          {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                              {source.content.slice(0, 150)}...
-                            </div>}
-                        </div>)}
+                        );
+                      })}
                     </div>
                   </details>}
                 

@@ -325,14 +325,30 @@ export default function RegulationDetailsPage() {
   }
 
   if (!finalRegulation) {
+    const searchParams = new URLSearchParams(window.location.search);
+    const from = searchParams.get('from');
+    const conversationId = searchParams.get('conversation');
+    
+    const handleBackClick = () => {
+      if (from === 'chat' && conversationId) {
+        navigate(`/chat?conversation=${conversationId}#bottom`);
+      } else if (from === 'history') {
+        navigate('/history');
+      } else if (from === 'feed') {
+        navigate('/feed');
+      } else {
+        navigate('/feed');
+      }
+    };
+    
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-foreground mb-4">Regulation Not Found</h1>
           <p className="text-muted-foreground mb-6">The regulation you're looking for doesn't exist or has been removed.</p>
-          <Button onClick={() => navigate("/sources")}>
+          <Button onClick={handleBackClick}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Sources
+            Back
           </Button>
                       </div>
                     </div>
