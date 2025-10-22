@@ -1,4 +1,5 @@
 import { formatLocalDate } from './dateUtils';
+import { constructSourceUrl } from './urlUtils';
 
 interface DocumentData {
   source: string;
@@ -97,7 +98,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       section_number: doc_data.section_number,
       last_updated: doc_data.scraped_at ? formatLocalDate(doc_data.scraped_at) : undefined,
       effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: doc_data.source_url
+      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
     };
 
   } else if (doc_data.source === "Michigan Administrative Code") {
@@ -129,7 +130,7 @@ ${formattedContent}
       section_number: doc_data.section_number,
       last_updated: doc_data.last_updated,
       effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: doc_data.source_url
+      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
     };
 
   } else {
@@ -157,7 +158,7 @@ ${Object.entries(doc_data)
       section_number: doc_data.section_number,
       last_updated: doc_data.last_updated || doc_data.scraped_at ? formatLocalDate(doc_data.last_updated || doc_data.scraped_at!) : undefined,
       effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: doc_data.source_url
+      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
     };
   }
 

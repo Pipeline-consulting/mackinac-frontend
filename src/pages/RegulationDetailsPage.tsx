@@ -33,6 +33,7 @@ import { formatLocalDate } from "@/utils/dateUtils";
 import { useRegenerateSummary } from "@/hooks/useSummary";
 import { api } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
+import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 
@@ -135,7 +136,11 @@ export default function RegulationDetailsPage() {
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: content.source_url || documentData.source_url,
+      sourceUrl: constructSourceUrl(
+        documentData.source || content.source,
+        documentData.section_number || content.section_number,
+        content.source_url || documentData.source_url
+      ),
       bureau: documentData.bureau,
       section_number: documentData.section_number,
       last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
@@ -149,7 +154,11 @@ export default function RegulationDetailsPage() {
         section_number: documentData.section_number,
         last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
         effective_status: documentData.effective_status,
-        source_url: content.source_url || documentData.source_url,
+        source_url: constructSourceUrl(
+          documentData.source || content.source,
+          documentData.section_number || content.section_number,
+          content.source_url || documentData.source_url
+        ),
       }
     };
   }, [documentData, id]);
