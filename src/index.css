@@ -137,10 +137,6 @@
   @apply mb-0;
 }
 
-.prose p + p {
-  @apply indent-4;
-}
-
 .prose strong {
   @apply font-semibold text-foreground;
 }
