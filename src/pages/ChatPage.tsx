@@ -1037,7 +1037,7 @@ export default function ChatPage() {
                                 {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
                               </div>}
                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <ExternalLink className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                              <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
                           </div>
                           <div className="p-2 border-t border-primary-foreground/10">
