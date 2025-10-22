@@ -61,6 +61,7 @@ interface FileAttachment {
   size: number;
   type: string;
   url: string;
+  previewUrl?: string;
 }
 interface LegalSection {
   type: 'text' | 'legal-section' | 'citation' | 'summary';
@@ -557,7 +558,8 @@ export default function ChatPage() {
         name: file.name,
         size: file.size,
         type: file.type,
-        url: publicUrl
+        url: publicUrl,
+        previewUrl: file.type.startsWith('image/') ? publicUrl : undefined
       });
     }
     return attachments;
@@ -1022,20 +1024,29 @@ export default function ChatPage() {
               </div>}
             {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
                 {message.content && <p className="text-sm">{message.content}</p>}
-                {message.attachments && message.attachments.length > 0 && <div className={`space-y-2 ${message.content ? 'mt-2' : ''}`}>
-                    {message.attachments.map(attachment => {
+                {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
+                    <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                      {message.attachments.map(attachment => {
               const FileIcon = getFileIcon(attachment.type);
-              return <div key={attachment.id} className="flex items-center gap-2 p-2 bg-primary-foreground/10 rounded border border-primary-foreground/20">
-                          <FileIcon className="h-4 w-4 flex-shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate">{attachment.name}</p>
-                            <p className="text-xs text-primary-foreground/70">{formatFileSize(attachment.size)}</p>
+              const isImage = attachment.type.startsWith('image/');
+              const isPDF = attachment.type.includes('pdf');
+              return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5" title={`Open ${attachment.name}`}>
+                          <div className="aspect-square flex items-center justify-center overflow-hidden">
+                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
+                                <FileIcon className="h-12 w-12 text-primary-foreground/60" />
+                                {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
+                              </div>}
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                              <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
                           </div>
-                          <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="p-1 hover:bg-primary-foreground/10 rounded">
-                            <Download className="h-3 w-3" />
-                          </a>
-                        </div>;
+                          <div className="p-2 border-t border-primary-foreground/10">
+                            <p className="text-xs font-medium truncate text-primary-foreground">{attachment.name}</p>
+                            <p className="text-xs text-primary-foreground/60">{formatFileSize(attachment.size)}</p>
+                          </div>
+                        </a>;
             })}
+                    </div>
                   </div>}
               </div> : <div className="flex flex-col max-w-2xl">
                 <div className="p-3 bg-muted rounded-lg">
