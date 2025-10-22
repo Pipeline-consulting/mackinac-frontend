@@ -214,17 +214,31 @@ export function ContentParser({
         const parts: { text: string; isMatch: boolean }[] = [];
         let lastIndex = 0;
         
-        text.replace(regex, (match: string, offset: number) => {
-          if (offset > lastIndex) {
-            parts.push({ text: text.slice(lastIndex, offset), isMatch: false });
+        // Use matchAll to find all matches with their positions
+        const matches = Array.from(text.matchAll(regex));
+        
+        matches.forEach((match) => {
+          const matchStart = match.index!;
+          const matchEnd = matchStart + match[0].length;
+          
+          // Add text before match
+          if (matchStart > lastIndex) {
+            parts.push({ text: text.slice(lastIndex, matchStart), isMatch: false });
           }
-          parts.push({ text: match, isMatch: true });
-          lastIndex = offset + match.length;
-          return match;
+          
+          // Add match
+          parts.push({ text: match[0], isMatch: true });
+          lastIndex = matchEnd;
         });
         
+        // Add remaining text after last match
         if (lastIndex < text.length) {
           parts.push({ text: text.slice(lastIndex), isMatch: false });
+        }
+        
+        // If no matches found, return original text
+        if (parts.length === 0) {
+          return <>{text}</>;
         }
         
         return (
