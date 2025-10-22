@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
-import type { APISource } from "../types";
+import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -95,10 +95,12 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
-  const [selectedSourceId, setSelectedSourceId] = useState<string>("");
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
@@ -111,8 +113,7 @@ export default function ChatPage() {
     id: string;
     title: string;
     date: string;
-    sourceTitle: string;
-    sourceId: string;
+    templateName?: string;
     messages: Message[];
     pinned?: boolean;
   }>>([]);
@@ -144,7 +145,9 @@ export default function ChatPage() {
   // Function to set greeting message (no animation)
   const startTypingGreeting = (customMessage?: string) => {
     const messageId = "ai-greeting";
-    const fullMessage = customMessage || "Hello! I'm your AI assistant. Please select a source and ask me anything about Michigan regulations.";
+    const activeTemplate = templates.find(t => t.is_active);
+    const defaultMessage = `Hello! I'm your AI assistant configured with the "${activeTemplate?.name || 'default'}" template. I can search across all available sources. Ask me anything!`;
+    const fullMessage = customMessage || defaultMessage;
 
     // Set the message directly without typing animation
     setMessages([{
@@ -158,24 +161,22 @@ export default function ChatPage() {
   // Load conversation history from API
   useEffect(() => {
     const loadConversationHistory = async () => {
-      if (!user?.id || !selectedSourceId) return;
+      if (!user?.id) return;
       setIsLoadingConversationHistory(true);
       try {
-        // Get conversations filtered by the selected source
-        const response = await api.getUserConversations(user.id, selectedSourceId);
+        // Get all conversations (not filtered by source anymore)
+        const response = await api.getUserConversations(user.id);
         if (response.conversations && Array.isArray(response.conversations)) {
-          // Include all conversations (both general chat and other types)
           const allConversations = response.conversations.map((conv: any) => ({
             id: conv.conversation_id,
             title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
-            date: conv.last_updated, // Store as ISO string for reliable parsing
-            sourceTitle: sources.find(s => s.id === selectedSourceId)?.name || "Unknown Source",
-            sourceId: selectedSourceId,
-            messages: [], // We don't load full messages for history list
-            pinned: false // Default to false, will be updated below
+            date: conv.last_updated,
+            templateName: conv.template_name,
+            messages: [],
+            pinned: false
           }));
 
-          // Get pinned status from Supabase for each conversation using external_conversation_id
+          // Get pinned status from Supabase
           const conversationIds = allConversations.map(c => c.id);
           if (conversationIds.length > 0) {
             const { data: chatHistoryData } = await supabase
@@ -184,7 +185,6 @@ export default function ChatPage() {
               .in('external_conversation_id', conversationIds)
               .eq('user_id', user.id);
 
-            // Update conversations with pinned status
             const updatedConversations = allConversations.map(conv => {
               const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
               return {
@@ -205,56 +205,82 @@ export default function ChatPage() {
       }
     };
     loadConversationHistory();
-  }, [user?.id, selectedSourceId, sources]);
+  }, [user?.id, sources]);
 
-  // Load sources on component mount and start typing animation
+  // Load sources and templates on component mount
   useEffect(() => {
-    const loadSources = async () => {
+    const loadData = async () => {
       try {
+        // Load sources (for display purposes)
         const sourcesData = await api.getSources();
+        setSources(sourcesData);
+        setIsLoadingSources(false);
 
-        // Sort sources to put "Combined MCL And MAC" at the top
-        const sortedSources = sourcesData.sort((a, b) => {
-          if (a.name === "Combined MCL And MAC") return -1;
-          if (b.name === "Combined MCL And MAC") return 1;
-          return 0;
-        });
-        setSources(sortedSources);
-        // Set "Combined MCL And MAC" as default source if available, otherwise use first source
-        if (sortedSources.length > 0) {
-          const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
-          setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
+        // Load templates
+        const templatesResponse = await api.getPromptTemplates();
+        setTemplates(templatesResponse.templates);
+        
+        // Set the active template as default
+        const activeTemplate = templatesResponse.templates.find(t => t.is_active);
+        if (activeTemplate) {
+          setSelectedTemplateId(activeTemplate.id);
+        } else if (templatesResponse.templates.length > 0) {
+          setSelectedTemplateId(templatesResponse.templates[0].id);
+        }
+        setIsLoadingTemplates(false);
 
-          // Only start default greeting if there's no message parameter in URL
-          const messageParam = searchParams.get('message');
-          if (!messageParam) {
-            startTypingGreeting();
-          }
+        // Only start default greeting if there's no message parameter in URL
+        const messageParam = searchParams.get('message');
+        if (!messageParam) {
+          startTypingGreeting();
         }
       } catch (error) {
-        console.error('Failed to load sources:', error);
-      } finally {
+        console.error('Failed to load data:', error);
         setIsLoadingSources(false);
+        setIsLoadingTemplates(false);
       }
     };
-    loadSources();
+    loadData();
   }, [searchParams]);
 
-  // Generate new conversation ID when source changes (but not on initial load)
-  useEffect(() => {
-    if (selectedSourceId && !isLoadingSources) {
-      // Only reset conversation if this is not the initial load
-      if (messages.length > 0) {
-        setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-        // Save previous conversation to history if it has meaningful content
-        saveConversationToHistory();
-        // Clear conversation files
-        setConversationFiles([]);
-        // Reset messages with typing animation
-        startTypingGreeting();
-      }
+  // Handle template change
+  const handleTemplateChange = async (templateId: string) => {
+    try {
+      // Activate the selected template
+      await api.activatePromptTemplate(templateId);
+      setSelectedTemplateId(templateId);
+      
+      // Update templates list to reflect new active state
+      setTemplates(prev => prev.map(t => ({
+        ...t,
+        is_active: t.id === templateId
+      })));
+      
+      const selectedTemplate = templates.find(t => t.id === templateId);
+      
+      toast({
+        title: "Template activated",
+        description: `Now using: ${selectedTemplate?.name}`,
+      });
+      
+      // Start a new conversation when template changes
+      setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+      saveConversationToHistory();
+      setConversationFiles([]);
+      
+      // Show greeting with new template context
+      const greeting = `Hello! I'm now configured as: ${selectedTemplate?.name}. ${selectedTemplate?.description || 'How can I help you?'}`;
+      startTypingGreeting(greeting);
+      
+    } catch (error) {
+      console.error('Failed to activate template:', error);
+      toast({
+        title: "Error",
+        description: "Failed to change template",
+        variant: "destructive"
+      });
     }
-  }, [selectedSourceId]);
+  };
 
   // Load conversation from URL parameter and handle pre-filled message
   useEffect(() => {
@@ -336,15 +362,6 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
-
-        // For feed conversations, try to extract source info
-        if (conversationId.startsWith('feed_conv_') && conversation.messages.length > 0) {
-          // Look for source info in assistant messages
-          const assistantMessage = conversation.messages.find((msg: any) => msg.role === 'assistant' && msg.sources && msg.sources.length > 0);
-          if (assistantMessage && assistantMessage.sources[0].source_id) {
-            setSelectedSourceId(assistantMessage.sources[0].source_id);
-          }
-        }
       }
     } catch (error) {
       console.error('Error loading conversation:', error);
@@ -358,16 +375,14 @@ export default function ChatPage() {
 
   // Function to save conversation to history
   const saveConversationToHistory = () => {
-    if (messages.length <= 1 || !selectedSourceId) return; // Don't save greeting-only conversations
+    if (messages.length <= 1) return; // Don't save greeting-only conversations
 
-    const selectedSource = sources.find(s => s.id === selectedSourceId);
-    if (!selectedSource) return;
+    const activeTemplate = templates.find(t => t.is_active);
     const conversation = {
       id: conversationId,
       title: messages.find(m => m.sender === "user")?.content.slice(0, 50) + "..." || "New Conversation",
-      date: new Date().toISOString(), // Store as ISO string for reliable parsing
-      sourceTitle: selectedSource.name,
-      sourceId: selectedSourceId,
+      date: new Date().toISOString(),
+      templateName: activeTemplate?.name,
       messages: messages
     };
     const updatedHistory = [conversation, ...conversationHistory.filter(c => c.id !== conversationId)];
@@ -547,7 +562,7 @@ export default function ChatPage() {
     return attachments;
   };
   const handleSendMessage = async () => {
-    if (!input.trim() && selectedFiles.length === 0 || !selectedSourceId || !user || isLoading) return;
+    if (!input.trim() && selectedFiles.length === 0 || !user || isLoading) return;
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
 
@@ -596,7 +611,7 @@ export default function ChatPage() {
           user.id,
           messageText,
           conversationId || undefined,
-          selectedSourceId || undefined,
+          undefined, // No source_id - query all sources
           docId || undefined,
           selectedFiles.length > 0 ? selectedFiles : undefined,
           // onToken
@@ -666,8 +681,8 @@ export default function ChatPage() {
           body: JSON.stringify({
             user_id: user.id,
             query: messageText,
-            conversation_id: conversationId || undefined,
-            source_id: selectedSourceId || undefined
+            conversation_id: conversationId || undefined
+            // No source_id - query all sources
           })
         });
         if (!response.ok) {
@@ -850,16 +865,30 @@ export default function ChatPage() {
   return <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between bg-white">
         <div className="w-[300px]">
-          <Select value={selectedSourceId} onValueChange={setSelectedSourceId}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder={isLoadingSources ? "Loading sources..." : "Select a source"} />
-            </SelectTrigger>
-            <SelectContent>
-              {sources.map(source => <SelectItem key={source.id} value={source.id} className="data-[highlighted]:bg-gray-100 dark:data-[highlighted]:bg-gray-800">
-                  {source.name}
-                </SelectItem>)}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Template:</span>
+            <Select
+              value={selectedTemplateId}
+              onValueChange={handleTemplateChange}
+              disabled={isLoadingTemplates || isLoading}
+            >
+              <SelectTrigger className="w-full bg-background">
+                <SelectValue placeholder={isLoadingTemplates ? "Loading templates..." : "Select a template"} />
+              </SelectTrigger>
+              <SelectContent className="bg-popover z-50">
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    <div className="flex items-center gap-2">
+                      <span>{template.name}</span>
+                      {template.is_active && (
+                        <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">Active</span>
+                      )}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         
         <div className="flex items-center gap-2">
@@ -910,13 +939,20 @@ export default function ChatPage() {
                     </p>
                   </div> : !isLoadingConversationHistory && sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
                       <div className="flex items-center justify-between">
-                        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
+                         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
                           <h3 className="font-medium text-sm truncate mb-1">
                             {conversation.title}
                           </h3>
-                          <p className="text-xs text-muted-foreground">
-                            {formatConversationTime(conversation.date)}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs text-muted-foreground">
+                              {formatConversationTime(conversation.date)}
+                            </p>
+                            {conversation.templateName && (
+                              <span className="text-xs bg-muted px-1.5 py-0.5 rounded">
+                                {conversation.templateName}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -1346,14 +1382,14 @@ export default function ChatPage() {
             value={input} 
             onChange={e => setInput(e.target.value)} 
             onKeyDown={handleKeyPress} 
-            placeholder={!selectedSourceId ? "Please select a source first..." : "Type your message..."} 
+            placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
             className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
-            disabled={!selectedSourceId || uploadingFiles} 
+            disabled={uploadingFiles || isLoadingTemplates} 
           />
           
           <Button 
             onClick={handleSendMessage} 
-            disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || !selectedSourceId} 
+            disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
             size="sm" 
             className="absolute right-2 z-10 h-8 w-8 p-0"
           >
