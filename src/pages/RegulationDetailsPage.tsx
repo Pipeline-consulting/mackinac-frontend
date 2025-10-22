@@ -125,7 +125,7 @@ export default function RegulationDetailsPage() {
       sourceUrl: content.source_url || documentData.source_url,
       bureau: documentData.bureau,
       section_number: documentData.section_number,
-      last_updated: documentData.last_updated,
+      last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
       effective_status: documentData.effective_status,
       content: documentData.content,
       source: documentData.source,
@@ -134,7 +134,7 @@ export default function RegulationDetailsPage() {
         department: documentData.source || content.source || 'Unknown Department',
         bureau: documentData.bureau,
         section_number: documentData.section_number,
-        last_updated: documentData.last_updated,
+        last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
         effective_status: documentData.effective_status,
         source_url: content.source_url || documentData.source_url,
       }
