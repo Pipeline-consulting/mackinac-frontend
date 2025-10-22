@@ -457,7 +457,7 @@ export default function RegulationDetailsPage() {
                     </div>
                     
         {/* Main Content */}
-        <div className="bg-white rounded-xl shadow-sm p-6">
+        <div className="bg-white rounded-xl shadow-sm">
           <RegulationTabs
             tabs={[
               {
