@@ -125,6 +125,7 @@ export default function ChatPage() {
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [conversationFiles, setConversationFiles] = useState<FileAttachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Feedback state
@@ -247,6 +248,8 @@ export default function ChatPage() {
         setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
         // Save previous conversation to history if it has meaningful content
         saveConversationToHistory();
+        // Clear conversation files
+        setConversationFiles([]);
         // Reset messages with typing animation
         startTypingGreeting();
       }
@@ -378,6 +381,7 @@ export default function ChatPage() {
     if (!user?.id) return;
     setHistoryOpen(false);
     setIsLoadingConversation(true);
+    setConversationFiles([]); // Clear files when loading different conversation
     try {
       await loadConversationFromAPI(conversation.id);
     } catch (error) {
@@ -551,6 +555,8 @@ export default function ChatPage() {
     if (selectedFiles.length > 0) {
       try {
         attachments = await uploadFilesToSupabase(selectedFiles);
+        // Add successfully uploaded files to conversation files
+        setConversationFiles(prev => [...prev, ...attachments]);
       } catch (error) {
         console.error('File upload failed:', error);
         setUploadingFiles(false);
@@ -860,6 +866,8 @@ export default function ChatPage() {
           <Button size="sm" onClick={() => {
             // Generate new conversation ID and reset chat
             setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+            saveConversationToHistory();
+            setConversationFiles([]);
             // Start typing animation
             startTypingGreeting();
           }} className="bg-shakespeare-500 hover:bg-shakespeare-600 text-white">
@@ -1240,6 +1248,62 @@ export default function ChatPage() {
           </div>)}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Persistent Uploaded Files Display */}
+      {conversationFiles.length > 0 && (
+        <div className="px-4 py-3 bg-background border-t border-b">
+          <div className="flex items-center gap-2 mb-2">
+            <Paperclip className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium text-foreground">
+              Files in this conversation ({conversationFiles.length})
+            </span>
+          </div>
+          <ScrollArea className="w-full">
+            <div className="flex gap-3 pb-2">
+              {conversationFiles.map((file) => {
+                const FileIcon = getFileIcon(file.type);
+                const isImage = file.type.startsWith('image/');
+                
+                return (
+                  <div
+                    key={file.id}
+                    className="flex-shrink-0 group relative"
+                  >
+                    <div className="w-20 h-20 rounded-lg border-2 border-border hover:border-primary transition-colors overflow-hidden bg-muted flex items-center justify-center cursor-pointer"
+                         onClick={() => window.open(file.url, '_blank')}>
+                      {isImage ? (
+                        <img 
+                          src={file.url} 
+                          alt={file.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <FileIcon className="h-8 w-8 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="mt-1 w-20">
+                      <p className="text-xs truncate text-foreground font-medium" title={file.name}>
+                        {file.name}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {formatFileSize(file.size)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConversationFiles(prev => prev.filter(f => f.id !== file.id))}
+                      className="absolute -top-2 -right-2 h-5 w-5 p-0 rounded-full bg-background border border-border hover:bg-destructive hover:text-destructive-foreground hover:border-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
+        </div>
+      )}
 
       <div className="p-4 bg-white shadow-lg rounded-lg">
         {/* File Preview Area */}
