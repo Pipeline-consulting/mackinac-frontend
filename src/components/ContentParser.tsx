@@ -110,6 +110,7 @@ export function ContentParser({
   preserveStructure = false
 }: ContentParserProps) {
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const matchIndexRef = React.useRef(0);
   const [highlightedContent, setHighlightedContent] = React.useState(content);
 
   // Detect if content is JSON
@@ -203,7 +204,8 @@ export function ContentParser({
   const markdownComponents = useMemo(() => {
     if (!searchQuery) return {};
     
-    let globalMatchIndex = 0;
+    // Reset match index when creating new components
+    matchIndexRef.current = 0;
     
     return {
       text: ({ children }: any) => {
@@ -230,12 +232,14 @@ export function ContentParser({
             {parts.map((part, i) => {
               if (!part.isMatch) return <React.Fragment key={i}>{part.text}</React.Fragment>;
               
-              const isCurrent = globalMatchIndex === currentMatchIndex;
-              globalMatchIndex++;
+              const matchIdx = matchIndexRef.current;
+              const isCurrent = matchIdx === currentMatchIndex;
+              matchIndexRef.current++;
               
               return (
                 <mark
                   key={i}
+                  data-match-index={matchIdx}
                   className={`${
                     isCurrent 
                       ? 'bg-yellow-400 dark:bg-yellow-600' 
@@ -252,6 +256,18 @@ export function ContentParser({
       }
     };
   }, [searchQuery, currentMatchIndex]);
+
+  // Auto-scroll to current match
+  React.useEffect(() => {
+    if (searchQuery && currentMatchIndex >= 0) {
+      setTimeout(() => {
+        const currentMatch = document.getElementById('current-search-match');
+        if (currentMatch) {
+          currentMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+    }
+  }, [currentMatchIndex, searchQuery]);
 
   return (
     <div ref={contentRef}>
