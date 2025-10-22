@@ -116,6 +116,17 @@ export function ContentParser({
   const isJSON = useMemo(() => {
     if (preserveStructure) return true;
     const trimmed = content.trim();
+    
+    // Check for markdown indicators - if found, NOT JSON
+    const hasMarkdownIndicators = 
+      /^#{1,6}\s/.test(trimmed) ||        // Headers (# ## ###)
+      /\*\*[^*]+\*\*/.test(trimmed) ||    // Bold (**text**)
+      /^[-*]\s/m.test(trimmed) ||         // Bullet lists
+      /^\d+\.\s/m.test(trimmed);          // Numbered lists
+    
+    if (hasMarkdownIndicators) return false;
+    
+    // Only check JSON if starts with JSON delimiters
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       try {
         JSON.parse(trimmed);
@@ -128,44 +139,23 @@ export function ContentParser({
   }, [content, preserveStructure]);
 
   React.useEffect(() => {
-    // Skip this effect for JSON content - JSONHighlighter handles it
+    // For JSON content, JSONHighlighter handles everything
     if (isJSON && searchQuery) {
       return;
     }
 
     if (!searchQuery || !content) {
-      setHighlightedContent(content);
       onMatchesFound?.(0);
       return;
     }
 
-    // Find all matches
+    // Count matches for callback
     const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
     const matches = content.match(regex);
     const matchCount = matches ? matches.length : 0;
     
     onMatchesFound?.(matchCount);
-
-    if (matchCount === 0) {
-      setHighlightedContent(content);
-      return;
-    }
-
-    // Preserve line breaks by converting them to <br> tags first
-    let processedContent = content.replace(/\n/g, '<br>');
-    
-    // Highlight matches
-    let matchIndex = 0;
-    const highlighted = processedContent.replace(regex, (match) => {
-      const isCurrent = matchIndex === currentMatchIndex;
-      matchIndex++;
-      const bgClass = isCurrent ? 'bg-yellow-400 dark:bg-yellow-600' : 'bg-yellow-200 dark:bg-yellow-800';
-      const id = isCurrent ? 'current-search-match' : '';
-      return `<mark class="${bgClass} px-0.5 rounded" ${id ? `id="${id}"` : ''}>${match}</mark>`;
-    });
-
-    setHighlightedContent(highlighted);
-  }, [content, searchQuery, currentMatchIndex, onMatchesFound, isJSON]);
+  }, [content, searchQuery, onMatchesFound, isJSON]);
 
   // Auto-scroll to current match
   React.useEffect(() => {
@@ -187,18 +177,81 @@ export function ContentParser({
   const { tables, remainingContent } = parseStructuredContent(content);
 
   // For JSON content with search, use CSS-based highlighting to preserve structure
-  if (isJSON && searchQuery) {
+  if (isJSON) {
+    if (searchQuery) {
+      return (
+        <div ref={contentRef}>
+          <JSONHighlighter 
+            content={content} 
+            searchQuery={searchQuery}
+            currentMatchIndex={currentMatchIndex}
+            onMatchesFound={onMatchesFound}
+          />
+        </div>
+      );
+    }
     return (
       <div ref={contentRef}>
-        <JSONHighlighter 
-          content={content} 
-          searchQuery={searchQuery}
-          currentMatchIndex={currentMatchIndex}
-          onMatchesFound={onMatchesFound}
-        />
+        <pre className="whitespace-pre-wrap break-words font-mono text-base bg-card border border-border py-3 px-3 rounded-lg my-4 leading-relaxed text-left w-full box-border overflow-hidden">
+          {content}
+        </pre>
       </div>
     );
   }
+
+  // Custom text renderer for search highlighting in ReactMarkdown
+  const markdownComponents = useMemo(() => {
+    if (!searchQuery) return {};
+    
+    let globalMatchIndex = 0;
+    
+    return {
+      text: ({ children }: any) => {
+        const text = String(children);
+        const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        const parts: { text: string; isMatch: boolean }[] = [];
+        let lastIndex = 0;
+        
+        text.replace(regex, (match: string, offset: number) => {
+          if (offset > lastIndex) {
+            parts.push({ text: text.slice(lastIndex, offset), isMatch: false });
+          }
+          parts.push({ text: match, isMatch: true });
+          lastIndex = offset + match.length;
+          return match;
+        });
+        
+        if (lastIndex < text.length) {
+          parts.push({ text: text.slice(lastIndex), isMatch: false });
+        }
+        
+        return (
+          <>
+            {parts.map((part, i) => {
+              if (!part.isMatch) return <React.Fragment key={i}>{part.text}</React.Fragment>;
+              
+              const isCurrent = globalMatchIndex === currentMatchIndex;
+              globalMatchIndex++;
+              
+              return (
+                <mark
+                  key={i}
+                  className={`${
+                    isCurrent 
+                      ? 'bg-yellow-400 dark:bg-yellow-600' 
+                      : 'bg-yellow-200 dark:bg-yellow-800'
+                  } px-0.5 rounded`}
+                  id={isCurrent ? 'current-search-match' : undefined}
+                >
+                  {part.text}
+                </mark>
+              );
+            })}
+          </>
+        );
+      }
+    };
+  }, [searchQuery, currentMatchIndex]);
 
   return (
     <div ref={contentRef}>
@@ -209,13 +262,12 @@ export function ContentParser({
       ))}
       {remainingContent && (
         <div className={className}>
-          {searchQuery ? (
-            <div dangerouslySetInnerHTML={{ __html: highlightedContent }} />
-          ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {remainingContent}
-            </ReactMarkdown>
-          )}
+          <ReactMarkdown 
+            remarkPlugins={[remarkGfm]}
+            components={markdownComponents}
+          >
+            {remainingContent}
+          </ReactMarkdown>
         </div>
       )}
     </div>
