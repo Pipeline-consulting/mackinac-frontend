@@ -79,7 +79,7 @@ function JSONHighlighter({
   }, [currentMatchIndex, searchQuery]);
   
   return (
-    <pre className="whitespace-pre-wrap break-words font-mono text-base bg-card border border-border p-4 rounded-lg my-4 leading-relaxed text-left">
+    <pre className="whitespace-pre-wrap break-words font-mono text-base bg-card border border-border py-3 px-3 rounded-lg my-4 leading-relaxed text-left w-full box-border overflow-hidden">
       {parts.map((part, idx) => {
         if (!part.isMatch) return <React.Fragment key={idx}>{part.text}</React.Fragment>;
         

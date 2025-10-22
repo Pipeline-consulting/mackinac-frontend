@@ -152,11 +152,11 @@
 
 /* Code blocks */
 .prose pre {
-  @apply bg-card border border-border p-4 rounded-lg overflow-hidden whitespace-pre-wrap break-words shadow-sm my-4;
+  @apply bg-card border border-border py-3 px-3 rounded-lg whitespace-pre-wrap break-words shadow-sm my-4 w-full box-border;
 }
 
 .prose pre code {
-  @apply bg-transparent p-0 border-0 text-sm;
+  @apply bg-transparent p-0 border-0 text-sm whitespace-pre-wrap break-words;
 }
 
 /* Blockquotes - Visual emphasis */

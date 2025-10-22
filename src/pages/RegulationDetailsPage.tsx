@@ -651,9 +651,9 @@ export default function RegulationDetailsPage() {
                 <Skeleton className="h-4 w-4/5" />
               </div>
             ) : formattedDocument ? (
-              <div className="space-y-6">
+              <div className="space-y-6 overflow-hidden">
                 {/* Document Content */}
-                <div>
+                <div className="w-full overflow-hidden">
                   <ContentParser 
                     content={formattedDocument.content}
                     searchQuery={searchQuery}
