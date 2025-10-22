@@ -87,11 +87,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     // Michigan Compiled Laws format
     const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
     
-    content = `
-**Title:** ${doc_data.title || 'N/A'}
-
-**Content:**
-${formattedContent}`.trim();
+    content = formattedContent;
 
     metadata = {
       title: baseTitle,
