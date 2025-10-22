@@ -59,7 +59,7 @@ export function DocumentSearch({
           placeholder="Search document..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 pr-8 w-full lg:w-[220px] h-9"
+          className="pl-8 pr-8 w-full @lg:w-[220px] h-9"
         />
         {searchQuery && (
           <Button

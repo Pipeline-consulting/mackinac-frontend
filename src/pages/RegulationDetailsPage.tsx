@@ -461,9 +461,9 @@ export default function RegulationDetailsPage() {
                     Rule Summary
                   </h3>
                       </div>
-                <div className="flex-1 p-6 overflow-auto">
+                <div className="flex-1 p-6 overflow-auto @container">
                   <Tabs defaultValue="summary" className="w-full">
-                    <TabsList className="grid w-full grid-cols-1 lg:grid-cols-2">
+                    <TabsList className="grid w-full grid-cols-1 @lg:grid-cols-2">
                       <TabsTrigger value="summary">Summary</TabsTrigger>
                       <TabsTrigger value="commentary">AI Commentary</TabsTrigger>
                     </TabsList>
@@ -475,14 +475,14 @@ export default function RegulationDetailsPage() {
                         {/* AI Summary */}
                         <Card className="border-0 shadow-none p-0">
                           <CardHeader className="p-0 pb-3">
-                            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div className="flex flex-col @lg:flex-row @lg:items-center @lg:justify-between gap-3">
                               <CardTitle className="text-lg">AI Summary</CardTitle>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => regenerateSummary(id || "")}
                                 disabled={isRegeneratingSummary}
-                                className="flex items-center gap-2 w-full lg:w-auto"
+                                className="flex items-center gap-2 w-full @lg:w-auto"
                               >
                                 {isRegeneratingSummary ? (
                                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -602,10 +602,10 @@ export default function RegulationDetailsPage() {
           <ResizableHandle withHandle />
           
           <ResizablePanel defaultSize={66.67} minSize={30}>
-            <div className="h-full p-6 overflow-auto">
-              <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
-                <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-3">
+             <div className="h-full p-6 overflow-auto @container">
+               <div className="border rounded-lg bg-card overflow-hidden flex flex-col">
+                 <div className="sticky top-0 z-10 border-b px-6 py-4 bg-card">
+                  <div className="flex flex-col @lg:flex-row @lg:items-center @lg:justify-between gap-4 mb-3">
                     <div className="flex-1">
                       <h3 className="text-lg font-medium flex items-center gap-2">
                         <FileText className="h-5 w-5" />
@@ -613,7 +613,7 @@ export default function RegulationDetailsPage() {
                       </h3>
                     </div>
                     
-                    <div className="w-full lg:w-auto">
+                    <div className="w-full @lg:w-auto">
                       <DocumentSearch
                         searchQuery={searchQuery}
                         onSearchChange={(query) => {
