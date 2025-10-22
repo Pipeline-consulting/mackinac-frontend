@@ -202,82 +202,100 @@ export function ContentParser({
     );
   }
 
-  // Reset match counter before rendering (using useLayoutEffect to avoid reset on every render)
+  // Reset match counter before rendering
   React.useLayoutEffect(() => {
     if (searchQuery) {
       matchIndexRef.current = 0;
     }
   }, [searchQuery, currentMatchIndex]);
 
-  // Custom text renderer for search highlighting in ReactMarkdown
+  // Helper function to highlight text
+  const highlightText = (text: string) => {
+    if (!searchQuery || typeof text !== 'string') return text;
+    
+    const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const parts: { text: string; isMatch: boolean }[] = [];
+    let lastIndex = 0;
+    
+    const matches = Array.from(text.matchAll(regex));
+    
+    matches.forEach((match) => {
+      const matchStart = match.index!;
+      const matchEnd = matchStart + match[0].length;
+      
+      if (matchStart > lastIndex) {
+        parts.push({ text: text.slice(lastIndex, matchStart), isMatch: false });
+      }
+      
+      parts.push({ text: match[0], isMatch: true });
+      lastIndex = matchEnd;
+    });
+    
+    if (lastIndex < text.length) {
+      parts.push({ text: text.slice(lastIndex), isMatch: false });
+    }
+    
+    if (parts.length === 0) return text;
+    
+    return (
+      <>
+        {parts.map((part, i) => {
+          if (!part.isMatch) return <React.Fragment key={i}>{part.text}</React.Fragment>;
+          
+          const matchIdx = matchIndexRef.current;
+          const isCurrent = matchIdx === currentMatchIndex;
+          matchIndexRef.current++;
+          
+          return (
+            <mark
+              key={i}
+              data-match-index={matchIdx}
+              style={{
+                backgroundColor: isCurrent ? 'rgb(250 204 21)' : 'rgb(254 240 138)',
+                padding: '0 0.125rem',
+                borderRadius: '0.125rem'
+              }}
+              id={isCurrent ? 'current-search-match' : undefined}
+            >
+              {part.text}
+            </mark>
+          );
+        })}
+      </>
+    );
+  };
+
+  // Custom renderers that intercept text content in various elements
   const markdownComponents = useMemo(() => {
     if (!searchQuery) return {};
     
-    return {
-      text: ({ children }: any) => {
-        const text = String(children);
-        console.log('[ContentParser] text renderer called with:', text.substring(0, 100));
-        const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        const parts: { text: string; isMatch: boolean }[] = [];
-        let lastIndex = 0;
-        
-        // Use matchAll to find all matches with their positions
-        const matches = Array.from(text.matchAll(regex));
-        console.log('[ContentParser] Regex matches found:', matches.length, 'in text containing searchQuery:', text.toLowerCase().includes(searchQuery.toLowerCase()));
-        
-        matches.forEach((match) => {
-          const matchStart = match.index!;
-          const matchEnd = matchStart + match[0].length;
-          
-          // Add text before match
-          if (matchStart > lastIndex) {
-            parts.push({ text: text.slice(lastIndex, matchStart), isMatch: false });
-          }
-          
-          // Add match
-          parts.push({ text: match[0], isMatch: true });
-          lastIndex = matchEnd;
-        });
-        
-        // Add remaining text after last match
-        if (lastIndex < text.length) {
-          parts.push({ text: text.slice(lastIndex), isMatch: false });
-        }
-        
-        // If no matches found, return original text
-        if (parts.length === 0) {
-          return <>{text}</>;
-        }
-        
-        return (
-          <>
-            {parts.map((part, i) => {
-              if (!part.isMatch) return <React.Fragment key={i}>{part.text}</React.Fragment>;
-              
-              const matchIdx = matchIndexRef.current;
-              const isCurrent = matchIdx === currentMatchIndex;
-              matchIndexRef.current++;
-              
-              return (
-                <mark
-                  key={i}
-                  data-match-index={matchIdx}
-                  style={{
-                    backgroundColor: isCurrent 
-                      ? 'rgb(250 204 21)' 
-                      : 'rgb(254 240 138)',
-                    padding: '0 0.125rem',
-                    borderRadius: '0.125rem'
-                  }}
-                  id={isCurrent ? 'current-search-match' : undefined}
-                >
-                  {part.text}
-                </mark>
-              );
-            })}
-          </>
+    const textWrapper = (children: any) => {
+      if (typeof children === 'string') {
+        return highlightText(children);
+      }
+      if (Array.isArray(children)) {
+        return children.map((child, idx) => 
+          typeof child === 'string' ? <React.Fragment key={idx}>{highlightText(child)}</React.Fragment> : child
         );
       }
+      return children;
+    };
+    
+    return {
+      p: ({ children, ...props }: any) => <p {...props}>{textWrapper(children)}</p>,
+      li: ({ children, ...props }: any) => <li {...props}>{textWrapper(children)}</li>,
+      h1: ({ children, ...props }: any) => <h1 {...props}>{textWrapper(children)}</h1>,
+      h2: ({ children, ...props }: any) => <h2 {...props}>{textWrapper(children)}</h2>,
+      h3: ({ children, ...props }: any) => <h3 {...props}>{textWrapper(children)}</h3>,
+      h4: ({ children, ...props }: any) => <h4 {...props}>{textWrapper(children)}</h4>,
+      h5: ({ children, ...props }: any) => <h5 {...props}>{textWrapper(children)}</h5>,
+      h6: ({ children, ...props }: any) => <h6 {...props}>{textWrapper(children)}</h6>,
+      td: ({ children, ...props }: any) => <td {...props}>{textWrapper(children)}</td>,
+      th: ({ children, ...props }: any) => <th {...props}>{textWrapper(children)}</th>,
+      strong: ({ children, ...props }: any) => <strong {...props}>{textWrapper(children)}</strong>,
+      em: ({ children, ...props }: any) => <em {...props}>{textWrapper(children)}</em>,
+      code: ({ children, ...props }: any) => <code {...props}>{textWrapper(children)}</code>,
+      blockquote: ({ children, ...props }: any) => <blockquote {...props}>{textWrapper(children)}</blockquote>,
     };
   }, [searchQuery, currentMatchIndex]);
 
