@@ -152,7 +152,7 @@
 
 /* Code blocks */
 .prose pre {
-  @apply bg-card border border-border p-4 rounded-lg overflow-x-auto shadow-sm my-4;
+  @apply bg-card border border-border p-4 rounded-lg overflow-hidden whitespace-pre-wrap break-words shadow-sm my-4;
 }
 
 .prose pre code {
