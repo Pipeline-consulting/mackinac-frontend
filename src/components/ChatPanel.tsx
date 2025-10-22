@@ -266,15 +266,34 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     const attachments: FileAttachment[] = [];
 
     try {
-      // Implementation would upload to Supabase storage
-      // For now, return mock attachments
+      const { supabase } = await import('@/integrations/supabase/client');
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) throw new Error('User not authenticated');
+      
       for (const file of selectedFiles) {
+        const fileName = `${user.id}/${conversationId}/${Date.now()}_${file.name}`;
+        
+        const { error } = await supabase.storage
+          .from('chat-attachments')
+          .upload(fileName, file);
+        
+        if (error) {
+          console.error('Upload error:', error);
+          continue;
+        }
+        
+        const { data: { publicUrl } } = supabase.storage
+          .from('chat-attachments')
+          .getPublicUrl(fileName);
+        
         attachments.push({
           id: `file-${Date.now()}-${Math.random()}`,
           name: file.name,
           size: file.size,
           type: file.type,
-          url: URL.createObjectURL(file) // Temporary URL for demo
+          url: publicUrl,
+          previewUrl: file.type.startsWith('image/') ? publicUrl : undefined
         });
       }
     } catch (error) {
