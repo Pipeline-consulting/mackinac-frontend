@@ -396,6 +396,38 @@ Guidelines:
     }
   };
 
+  const handleDeleteTemplate = async () => {
+    if (!editingTemplate) return;
+    
+    if (!confirm(`Are you sure you want to delete the template "${editingTemplate.name}"? This action cannot be undone.`)) {
+      return;
+    }
+    
+    try {
+      await api.deletePromptTemplate(editingTemplate.id);
+      
+      if (activeTemplate?.id === editingTemplate.id) {
+        setActiveTemplate(null);
+        setEditableSystemPrompt(defaultSystemPrompt);
+        setHasUnsavedChanges(false);
+      }
+      
+      await loadTemplates();
+      handleCloseEditTemplateModal();
+      
+      toast({
+        title: "Template Deleted",
+        description: `"${editingTemplate.name}" has been deleted successfully`,
+      });
+    } catch (error) {
+      console.error('Error deleting template:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete template",
+        variant: "destructive",
+      });
+    }
+  };
 
   const updateAllAnswers = async () => {
     if (!user?.id || qaQuestions.length === 0) return;
@@ -1011,16 +1043,27 @@ Guidelines:
             </div>
           </div>
           
-          <DialogFooter className="flex gap-2">
-            <Button variant="outline" onClick={handleCloseEditTemplateModal}>
-              Cancel
-            </Button>
+          <DialogFooter className="flex justify-between items-center">
             <Button 
-              onClick={handleUpdateTemplate}
-              disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}
+              variant="destructive" 
+              onClick={handleDeleteTemplate}
+              className="flex items-center gap-2"
             >
-              Update Template
+              <Trash2 className="h-4 w-4" />
+              Delete
             </Button>
+            
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleCloseEditTemplateModal}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleUpdateTemplate}
+                disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}
+              >
+                Update Template
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
