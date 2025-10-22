@@ -58,9 +58,6 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
 **Content:**
 ${doc_data.content || 'No content available'}
-
-**Act Information:**
-${doc_data.act_info ? JSON.stringify(doc_data.act_info, null, 2) : 'No act information available'}
     `.trim();
 
     metadata = {
