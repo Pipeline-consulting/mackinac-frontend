@@ -88,8 +88,6 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
     
     content = `
-# Michigan Compiled Laws
-
 **Title:** ${doc_data.title || 'N/A'}
 
 **Content:**
