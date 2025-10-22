@@ -12,11 +12,12 @@ interface RegulationTabsProps {
   tabs: TabItem[];
   defaultValue?: string;
   className?: string;
+  onValueChange?: (value: string) => void;
 }
 
-export function RegulationTabs({ tabs, defaultValue, className = "" }: RegulationTabsProps) {
+export function RegulationTabs({ tabs, defaultValue, className = "", onValueChange }: RegulationTabsProps) {
   return (
-    <Tabs defaultValue={defaultValue || tabs[0]?.value} className={`h-full flex flex-col ${className}`}>
+    <Tabs defaultValue={defaultValue || tabs[0]?.value} onValueChange={onValueChange} className={`h-full flex flex-col ${className}`}>
       <div className="border-b">
         <TabsList className="flex w-full justify-start space-x-8 px-4 h-16 bg-transparent">
           {tabs.map((tab) => (

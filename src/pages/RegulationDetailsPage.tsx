@@ -458,6 +458,36 @@ export default function RegulationDetailsPage() {
                     
         {/* Main Content */}
         <div className="bg-white rounded-xl shadow-sm">
+          {/* Search Bar - Only visible on Original tab */}
+          {activeTab === 'original' && (
+            <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-4 px-6 border-b border-border">
+              <DocumentSearch
+                searchQuery={searchQuery}
+                onSearchChange={(query) => {
+                  setSearchQuery(query);
+                  setCurrentMatchIndex(0);
+                }}
+                matchCount={matchCount}
+                currentMatch={currentMatchIndex}
+                onPrevious={() => {
+                  setCurrentMatchIndex((prev) => 
+                    prev > 0 ? prev - 1 : matchCount - 1
+                  );
+                }}
+                onNext={() => {
+                  setCurrentMatchIndex((prev) => 
+                    prev < matchCount - 1 ? prev + 1 : 0
+                  );
+                }}
+                onClear={() => {
+                  setSearchQuery("");
+                  setCurrentMatchIndex(0);
+                  setMatchCount(0);
+                }}
+              />
+            </div>
+          )}
+          
           <RegulationTabs
             tabs={[
               {
@@ -531,32 +561,6 @@ export default function RegulationDetailsPage() {
                 label: 'Original',
                 content: (
                   <div className="max-w-7xl mx-auto p-6">
-                    <div className="sticky top-[-24px] z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-3 mb-4">
-                      <DocumentSearch
-                        searchQuery={searchQuery}
-                        onSearchChange={(query) => {
-                          setSearchQuery(query);
-                          setCurrentMatchIndex(0);
-                        }}
-                        matchCount={matchCount}
-                        currentMatch={currentMatchIndex}
-                        onPrevious={() => {
-                          setCurrentMatchIndex((prev) => 
-                            prev > 0 ? prev - 1 : matchCount - 1
-                          );
-                        }}
-                        onNext={() => {
-                          setCurrentMatchIndex((prev) => 
-                            prev < matchCount - 1 ? prev + 1 : 0
-                          );
-                        }}
-                        onClear={() => {
-                          setSearchQuery("");
-                          setCurrentMatchIndex(0);
-                          setMatchCount(0);
-                        }}
-                      />
-                    </div>
                     {isLoadingRegulationFinal ? (
                       <div className="space-y-3">
                         <Skeleton className="h-4 w-full" />
@@ -652,6 +656,7 @@ export default function RegulationDetailsPage() {
               }
             ]}
             defaultValue={activeTab}
+            onValueChange={setActiveTab}
           />
         </div>
       </div>
