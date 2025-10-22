@@ -866,7 +866,6 @@ export default function ChatPage() {
       <div className="border-b p-4 flex items-center justify-between bg-white">
         <div className="w-[300px]">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Template:</span>
             <Select
               value={selectedTemplateId}
               onValueChange={handleTemplateChange}
