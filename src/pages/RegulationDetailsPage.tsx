@@ -463,7 +463,7 @@ export default function RegulationDetailsPage() {
                       </div>
                 <div className="flex-1 p-6 overflow-auto">
                   <Tabs defaultValue="summary" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
+                    <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2">
                       <TabsTrigger value="summary">Summary</TabsTrigger>
                       <TabsTrigger value="commentary">AI Commentary</TabsTrigger>
                     </TabsList>
@@ -475,14 +475,14 @@ export default function RegulationDetailsPage() {
                         {/* AI Summary */}
                         <Card className="border-0 shadow-none p-0">
                           <CardHeader className="p-0 pb-3">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                               <CardTitle className="text-lg">AI Summary</CardTitle>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => regenerateSummary(id || "")}
                                 disabled={isRegeneratingSummary}
-                                className="flex items-center gap-2"
+                                className="flex items-center gap-2 w-full sm:w-auto"
                               >
                                 {isRegeneratingSummary ? (
                                   <Loader2 className="h-4 w-4 animate-spin" />
