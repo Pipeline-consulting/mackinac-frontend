@@ -57,8 +57,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 **Title:** ${doc_data.title || 'N/A'}
 
 **Content:**
-${doc_data.content || 'No content available'}
-    `.trim();
+${doc_data.content || 'No content available'}`.trim();
 
     metadata = {
       title: baseTitle,
@@ -87,8 +86,7 @@ ${htmlContent.text_content || doc_data.content || 'No content available'}
 - Start: ${doc_data.start || 'N/A'}
 - End: ${doc_data.end || 'N/A'}
 
-**Last Updated:** ${doc_data.last_updated || 'N/A'}
-    `.trim();
+**Last Updated:** ${doc_data.last_updated || 'N/A'}`.trim();
 
     metadata = {
       title: baseTitle,
@@ -114,8 +112,7 @@ ${doc_data.content || 'No content available'}
 ${Object.entries(doc_data)
   .filter(([key]) => !['_id', 'id', 'source', 'title', 'content'].includes(key))
   .map(([key, value]) => `**${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:** ${typeof value === 'object' ? JSON.stringify(value, null, 2) : value}`)
-  .join('\n\n')}
-    `.trim();
+  .join('\n\n')}`.trim();
 
     metadata = {
       title: baseTitle,
