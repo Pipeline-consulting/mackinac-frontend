@@ -5,7 +5,7 @@
  * @param href - The href attribute from a link
  * @returns A normalized href (relative path for internal links, unchanged for external)
  */
-export function normalizeInternalLinks(href: string | undefined): string | undefined {
+export function normalizeInternalLinks(href: string | undefined, conversationId?: string): string | undefined {
   if (!href) return href;
   
   try {
@@ -20,7 +20,15 @@ export function normalizeInternalLinks(href: string | undefined): string | undef
     
     // If it's one of your internal domains, convert to relative path
     if (internalDomains.some(domain => url.hostname.includes(domain))) {
-      return url.pathname + url.search + url.hash;
+      let relativePath = url.pathname + url.search + url.hash;
+      
+      // If we have a conversation ID and the URL doesn't already have one, append it
+      if (conversationId && !relativePath.includes('conversation=')) {
+        const separator = relativePath.includes('?') ? '&' : '?';
+        relativePath += `${separator}conversation=${conversationId}`;
+      }
+      
+      return relativePath;
     }
     
     // Otherwise return unchanged (external links like legislature.mi.gov)
@@ -38,7 +46,7 @@ export function normalizeInternalLinks(href: string | undefined): string | undef
  * @param html - HTML string containing anchor tags
  * @returns Transformed HTML with normalized links
  */
-export function normalizeLinksInHTML(html: string | undefined): string {
+export function normalizeLinksInHTML(html: string | undefined, conversationId?: string): string {
   if (!html) return '';
   
   // Create a temporary div to parse HTML
@@ -50,7 +58,7 @@ export function normalizeLinksInHTML(html: string | undefined): string {
   
   links.forEach(link => {
     const href = link.getAttribute('href');
-    const normalizedHref = normalizeInternalLinks(href);
+    const normalizedHref = normalizeInternalLinks(href, conversationId);
     
     if (normalizedHref) {
       link.setAttribute('href', normalizedHref);

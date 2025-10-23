@@ -1256,7 +1256,7 @@ export default function ChatPage() {
                         </h4>
                         <div 
                           className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
-                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references) }}
+                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references, conversationId) }}
                         />
                       </div>
                     </div>
