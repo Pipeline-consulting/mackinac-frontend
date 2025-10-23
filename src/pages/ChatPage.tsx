@@ -297,7 +297,8 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    if (conversationParam && user?.id && !isLoadingConversation) {
+    // Auto-restore conversation if URL has conversation ID but no messages loaded
+    if (conversationParam && user?.id && !isLoadingConversation && messages.length === 0) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -341,7 +342,7 @@ export default function ChatPage() {
         }
       }, 300);
     }
-  }, [searchParams, user?.id, sources]);
+  }, [searchParams, user?.id, sources, messages.length]);
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
@@ -726,6 +727,8 @@ export default function ChatPage() {
                 console.log('SSE data:', data);
                 if (data.type === 'metadata' && data.conversation_id) {
                   setConversationId(data.conversation_id);
+                  // Update URL to include conversation ID for persistence
+                  navigate(`/chat?conversation=${data.conversation_id}`, { replace: true });
                 } else if (data.type === 'content' || data.content) {
                   // Update the streaming message with new content
                   setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
