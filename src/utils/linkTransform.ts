@@ -31,3 +31,38 @@ export function normalizeInternalLinks(href: string | undefined): string | undef
   }
 }
 
+/**
+ * Normalizes links within HTML strings to be domain-agnostic and ensures external links
+ * open in new tabs. This is used for processing backend-generated HTML content.
+ * 
+ * @param html - HTML string containing anchor tags
+ * @returns Transformed HTML with normalized links
+ */
+export function normalizeLinksInHTML(html: string | undefined): string {
+  if (!html) return '';
+  
+  // Create a temporary div to parse HTML
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = html;
+  
+  // Find all anchor tags
+  const links = tempDiv.querySelectorAll('a');
+  
+  links.forEach(link => {
+    const href = link.getAttribute('href');
+    const normalizedHref = normalizeInternalLinks(href);
+    
+    if (normalizedHref) {
+      link.setAttribute('href', normalizedHref);
+    }
+    
+    // Ensure external links (not internal relative paths) open in new tab
+    if (normalizedHref && !normalizedHref.startsWith('/') && !normalizedHref.startsWith('#')) {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+  
+  return tempDiv.innerHTML;
+}
+

@@ -23,7 +23,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
-import { normalizeInternalLinks } from "@/utils/linkTransform";
+import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1252,7 +1252,7 @@ export default function ChatPage() {
                         </h4>
                         <div 
                           className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
-                          dangerouslySetInnerHTML={{ __html: message.references }}
+                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references) }}
                         />
                       </div>
                     </div>
