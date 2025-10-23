@@ -100,9 +100,9 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
         </Link>
         <div className="h-px bg-mine-shaft-700 my-1" />
         <button 
-          onClick={async () => {
+          onClick={() => {
             try {
-              await logout();
+              logout();
               setIsOpen(false);
             } catch (error) {
               console.error('Logout failed:', error);
