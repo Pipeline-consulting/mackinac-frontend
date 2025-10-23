@@ -40,9 +40,21 @@ const App = () => (
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/" element={<MainLayout />}>
-                  <Route index element={<ChatPage />} />
-                  <Route path="feed" element={<HomePage />} />
-                  <Route path="chat" element={<ChatPage />} />
+                  <Route index element={
+                    <ProtectedRoute requiredRole="user">
+                      <ChatPage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="feed" element={
+                    <ProtectedRoute requiredRole="user">
+                      <HomePage />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="chat" element={
+                    <ProtectedRoute requiredRole="user">
+                      <ChatPage />
+                    </ProtectedRoute>
+                  } />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />
                   <Route path="agents" element={
                     <ProtectedRoute requiredRole="Admin">
