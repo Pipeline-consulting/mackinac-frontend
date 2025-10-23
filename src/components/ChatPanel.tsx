@@ -71,9 +71,13 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const [feedbackDialog, setFeedbackDialog] = useState<{
     open: boolean;
     messageId: string | null;
+    feedbackId: string | null;
+    feedbackType: 'positive' | 'negative' | null;
   }>({
     open: false,
-    messageId: null
+    messageId: null,
+    feedbackId: null,
+    feedbackType: null
   });
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
@@ -310,70 +314,148 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     return attachments;
   };
 
-  // Handle feedback
-  const handleThumbsUp = (messageId: string) => {
+  // Handle feedback - Phase 1: Immediate save to database
+  const handleThumbsUp = async (messageId: string) => {
+    if (!user?.id) return;
+    
+    // Update UI immediately
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
         ? { ...msg, feedback: { ...msg.feedback, liked: true } }
         : msg
     ));
-    setFeedbackDialog({ open: true, messageId });
+
+    // Find the message and corresponding user message
+    const messageIndex = messages.findIndex(m => m.id === messageId);
+    const aiMessage = messages[messageIndex];
+    const userMessage = messages[messageIndex - 1];
+
+    if (!aiMessage || !userMessage || userMessage.sender !== "user") return;
+
+    try {
+      // Immediately save feedback to database
+      const { data, error } = await supabase.from("message_feedback").insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        user_message: userMessage.content,
+        agent_response: aiMessage.content,
+        feedback_type: "positive",
+        feedback_text: null,
+      }).select().single();
+
+      if (error) throw error;
+
+      // Show confirmation and open dialog for optional comment
+      toast({
+        title: "Feedback recorded",
+        description: "Thank you! You can add a comment if you'd like.",
+      });
+
+      setFeedbackDialog({ 
+        open: true, 
+        messageId, 
+        feedbackId: data.id,
+        feedbackType: 'positive'
+      });
+    } catch (error) {
+      console.error("Error saving feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save feedback. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleThumbsDown = (messageId: string) => {
+  const handleThumbsDown = async (messageId: string) => {
+    if (!user?.id) return;
+    
+    // Update UI immediately
     setMessages(prev => prev.map(msg => 
       msg.id === messageId 
         ? { ...msg, feedback: { ...msg.feedback, liked: false } }
         : msg
     ));
-    setFeedbackDialog({ open: true, messageId });
-  };
 
-  const handleFeedbackSubmit = async () => {
-    if (!feedbackDialog.messageId || !user?.id) return;
-    
-    const message = messages.find(m => m.id === feedbackDialog.messageId);
-    if (!message) return;
+    // Find the message and corresponding user message
+    const messageIndex = messages.findIndex(m => m.id === messageId);
+    const aiMessage = messages[messageIndex];
+    const userMessage = messages[messageIndex - 1];
 
-    // Find the corresponding user message
-    const messageIndex = messages.findIndex(m => m.id === feedbackDialog.messageId);
-    const userMessage = messages[messageIndex - 1]; // User message should be before AI message
-
-    if (!userMessage || userMessage.sender !== "user") return;
+    if (!aiMessage || !userMessage || userMessage.sender !== "user") return;
 
     try {
-      const { error } = await supabase.from("message_feedback").insert({
+      // Immediately save feedback to database
+      const { data, error } = await supabase.from("message_feedback").insert({
         user_id: user.id,
         conversation_id: conversationId,
         user_message: userMessage.content,
-        agent_response: message.content,
-        feedback_type: message.feedback?.liked === true ? "positive" : "negative",
-        feedback_text: feedbackText.trim() || null,
+        agent_response: aiMessage.content,
+        feedback_type: "negative",
+        feedback_text: null,
+      }).select().single();
+
+      if (error) throw error;
+
+      // Show confirmation and open dialog for optional comment
+      toast({
+        title: "Feedback recorded",
+        description: "Thank you! You can add a comment if you'd like.",
       });
+
+      setFeedbackDialog({ 
+        open: true, 
+        messageId, 
+        feedbackId: data.id,
+        feedbackType: 'negative'
+      });
+    } catch (error) {
+      console.error("Error saving feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save feedback. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Phase 2: Optional comment addition (UPDATE existing feedback)
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackDialog.feedbackId || !feedbackText.trim()) {
+      // Close dialog without updating if no comment provided
+      setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
+      setFeedbackText("");
+      return;
+    }
+
+    try {
+      // Update existing feedback record with comment
+      const { error } = await supabase
+        .from("message_feedback")
+        .update({ feedback_text: feedbackText.trim() })
+        .eq('id', feedbackDialog.feedbackId);
 
       if (error) throw error;
 
       // Update local state with feedback text
-      if (feedbackText.trim()) {
-        setMessages(prev => prev.map(msg => 
-          msg.id === feedbackDialog.messageId 
-            ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
-            : msg
-        ));
-      }
+      setMessages(prev => prev.map(msg => 
+        msg.id === feedbackDialog.messageId 
+          ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
+          : msg
+      ));
 
       toast({
-        title: "Feedback submitted",
-        description: "Thank you for your feedback!",
+        title: "Comment added",
+        description: "Thank you for your detailed feedback!",
       });
       
-      setFeedbackDialog({ open: false, messageId: null });
+      setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
       setFeedbackText("");
     } catch (error) {
-      console.error("Error submitting feedback:", error);
+      console.error("Error updating feedback:", error);
       toast({
         title: "Error",
-        description: "Failed to submit feedback. Please try again.",
+        description: "Failed to add comment. Please try again.",
         variant: "destructive",
       });
     }
@@ -617,26 +699,41 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       </div>
 
       {/* Feedback Dialog */}
-      <Dialog open={feedbackDialog.open} onOpenChange={(open) => setFeedbackDialog({ open, messageId: null })}>
+      <Dialog open={feedbackDialog.open} onOpenChange={(open) => {
+        if (!open) {
+          setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
+          setFeedbackText("");
+        }
+      }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Provide Feedback</DialogTitle>
+            <DialogTitle>Add a comment (optional)</DialogTitle>
             <DialogDescription>
-              Help us improve the AI responses by providing feedback.
+              Your {feedbackDialog.feedbackType === 'positive' ? 'positive' : 'negative'} feedback has been recorded. 
+              You can add additional details if you'd like.
             </DialogDescription>
           </DialogHeader>
           <Textarea
             value={feedbackText}
             onChange={(e) => setFeedbackText(e.target.value)}
-            placeholder="Enter your feedback..."
+            placeholder="Share more details about your experience..."
             rows={4}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setFeedbackDialog({ open: false, messageId: null })}>
-              Cancel
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
+                setFeedbackText("");
+              }}
+            >
+              Skip
             </Button>
-            <Button onClick={handleFeedbackSubmit}>
-              Submit
+            <Button 
+              onClick={handleFeedbackSubmit}
+              disabled={!feedbackText.trim()}
+            >
+              Add Comment
             </Button>
           </div>
         </DialogContent>
