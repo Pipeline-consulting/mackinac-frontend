@@ -743,14 +743,84 @@ Guidelines:
         {/* Right Panel - Q&A Testing Interface */}
         <div className="flex flex-col bg-card rounded-lg border h-full">
           {/* Header */}
-          <div className="p-4 border-b">
-            <h3 className="font-medium">Q&A Testing</h3>
-            <div className="flex items-center gap-2 mt-1">
-              {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
-                <Badge variant="outline" className="text-xs">
-                  Cached Results
-                </Badge>
-              )}
+          <div className="p-4 border-b flex justify-between items-center">
+            <div>
+              <h3 className="font-medium">Q&A Testing</h3>
+              <div className="flex items-center gap-2">
+                {qaTests.some(test => test.actualAnswer && test.lastUpdated) && (
+                  <Badge variant="outline" className="text-xs">
+                    Cached Results
+                  </Badge>
+                )}
+              </div>
+            </div>
+            
+            <div className="flex gap-2">
+              <Button 
+                onClick={updateAllAnswers} 
+                disabled={isUpdating || qaQuestions.length === 0}
+                variant="outline"
+                size="sm"
+              >
+                {isUpdating ? (
+                  <>
+                    <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
+                    Executing...
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4 mr-2" />
+                    {qaTests.some(test => test.actualAnswer && test.lastUpdated) ? 'Re-Execute All' : 'Execute All'}
+                  </>
+                )}
+              </Button>
+              
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Question
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingId ? 'Edit Test Question' : 'Add New Test Question'}</DialogTitle>
+                      <DialogDescription>
+                        {editingId ? 'Update the question and its expected answer.' : 'Create a new question with its expected answer to test the AI agent.'}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="question">Question</Label>
+                        <Textarea
+                          id="question"
+                          value={newQuestion}
+                          onChange={(e) => setNewQuestion(e.target.value)}
+                          placeholder="Enter your test question..."
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="expected">Expected Answer</Label>
+                        <Textarea
+                          id="expected"
+                          value={newExpectedAnswer}
+                          onChange={(e) => setNewExpectedAnswer(e.target.value)}
+                          placeholder="Enter the expected answer..."
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={handleDialogClose}>
+                        Cancel
+                      </Button>
+                      <Button onClick={addNewQuestion} disabled={!newQuestion.trim() || !newExpectedAnswer.trim()}>
+                        {editingId ? 'Update Question' : 'Add Question'}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
             </div>
           </div>
 
