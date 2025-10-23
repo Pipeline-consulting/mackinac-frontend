@@ -19,10 +19,13 @@ export default function LoginPage() {
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [isSignupMode, setIsSignupMode] = useState(false);
   const [name, setName] = useState("");
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
   
   const {
     login,
     signup,
+    resetPassword,
     loading: authLoading
   } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -51,6 +54,21 @@ export default function LoginPage() {
     setRequestName("");
     setRequestEmail("");
     setRequestReason("");
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await resetPassword(resetEmail);
+      toast.success("Password reset email sent! Please check your inbox.");
+      setIsResetDialogOpen(false);
+      setResetEmail("");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to send reset email. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
   
   return (
@@ -113,7 +131,37 @@ export default function LoginPage() {
                     <label htmlFor="remember" className="text-sm">Remember me</label>
                   </div>
                   
-                  <a href="#" className="text-sm text-primary hover:underline">Forgot password?</a>
+                  <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+                    <DialogTrigger asChild>
+                      <button type="button" className="text-sm text-primary hover:underline">
+                        Forgot password?
+                      </button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Reset Password</DialogTitle>
+                      </DialogHeader>
+                      <p className="text-sm text-muted-foreground mb-4">
+                        Enter your email address and we'll send you a link to reset your password.
+                      </p>
+                      <form onSubmit={handleResetPassword} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="reset-email">Email</Label>
+                          <Input
+                            id="reset-email"
+                            type="email"
+                            placeholder="Enter your email"
+                            value={resetEmail}
+                            onChange={(e) => setResetEmail(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <Button type="submit" className="w-full" disabled={loading}>
+                          {loading ? "Sending..." : "Send Reset Link"}
+                        </Button>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               )}
               
