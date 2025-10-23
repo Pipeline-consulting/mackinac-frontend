@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Label } from "../components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { RegulationTabs } from "../components/RegulationTabs";
 import { Badge } from "../components/ui/badge";
@@ -756,32 +757,39 @@ Guidelines:
             </div>
             
             <div className="flex gap-2">
-              <Button 
-                onClick={updateAllAnswers} 
-                disabled={isUpdating || qaQuestions.length === 0}
-                variant="outline"
-                size="sm"
-              >
-                {isUpdating ? (
-                  <>
-                    <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full mr-2" />
-                    Executing...
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-2" />
-                    {qaTests.some(test => test.actualAnswer && test.lastUpdated) ? 'Re-Execute All' : 'Execute All'}
-                  </>
-                )}
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    onClick={updateAllAnswers} 
+                    disabled={isUpdating || qaQuestions.length === 0}
+                    variant="outline"
+                    size="icon"
+                  >
+                    {isUpdating ? (
+                      <div className="animate-spin h-4 w-4 border border-current border-t-transparent rounded-full" />
+                    ) : (
+                      <Play className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{qaTests.some(test => test.actualAnswer && test.lastUpdated) ? 'Re-Execute All Tests' : 'Execute All Tests'}</p>
+                </TooltipContent>
+              </Tooltip>
               
-                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button size="sm">
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Question
-                    </Button>
-                  </DialogTrigger>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button size="icon">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Add Question</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>{editingId ? 'Edit Test Question' : 'Add New Test Question'}</DialogTitle>
