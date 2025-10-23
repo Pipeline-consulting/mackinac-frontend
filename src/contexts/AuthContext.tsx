@@ -112,6 +112,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (session?.user) {
+        // Skip handling USER_UPDATED events from password reset page to prevent race conditions
+        if (event === 'USER_UPDATED' && location.pathname === '/reset-password') {
+          console.log('[AuthContext] Skipping USER_UPDATED during password reset');
+          return;
+        }
+        
         // Deduplication: Skip if we've already handled this user in this session
         if (session.user.id === lastHandledUserId && event !== 'USER_UPDATED') {
           console.log('[AuthContext] Skipping duplicate session handling for user:', session.user.id);

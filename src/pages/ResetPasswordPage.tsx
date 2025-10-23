@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -30,7 +31,9 @@ export default function ResetPasswordPage() {
     setLoading(true);
     try {
       await updatePassword(newPassword);
-      toast.success("Password updated successfully!");
+      // Sign out to clear the session after password change
+      await supabase.auth.signOut();
+      toast.success("Password updated successfully! Please log in with your new password.");
       navigate("/login");
     } catch (error: any) {
       toast.error(error.message || "Failed to update password. Please try again.");
