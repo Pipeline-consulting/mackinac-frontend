@@ -25,7 +25,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
   }
 
   // If a specific role is required and user doesn't have it, redirect to chat
-  if (requiredRole && user.role !== requiredRole) {
+  if (requiredRole && !user.roles?.includes(requiredRole.toLowerCase())) {
     return <Navigate to="/chat" replace />;
   }
 

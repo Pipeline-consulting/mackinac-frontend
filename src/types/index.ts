@@ -284,3 +284,13 @@ export interface TemplateWithResultsResponse {
   questions: QAQuestion[];
 }
 
+// Auth User type with roles
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: string; // Keep for backward compatibility (displays as 'Admin' or 'Member')
+  roles: string[]; // New: array of roles from user_roles table
+  avatar_url?: string;
+}
+

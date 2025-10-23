@@ -8,7 +8,8 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: string; // For backward compatibility
+  roles: string[]; // New: array of roles from user_roles table
   avatar_url?: string;
 }
 
@@ -162,43 +163,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Continue without profile - this is not critical
       }
 
-      // Handle invited users - get role from user_metadata if no profile exists
-      let userRole = profile?.role || 'Member'; // Default to Member instead of 'user'
-      
-      if (!profile && supabaseUser.user_metadata?.role) {
-        userRole = supabaseUser.user_metadata.role;
-        
-        // Create profile for invited user
-        try {
-          const { error: profileError } = await supabase
-            .from('profiles')
-            .upsert({
-              id: supabaseUser.id,
-              email: supabaseUser.email,
-              name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
-              role: userRole,
-              created_at: new Date().toISOString(),
-            });
-          
-          if (profileError) {
-            console.error('Error creating profile for invited user:', profileError);
-          } else {
-            console.log('Created profile for invited user with role:', userRole);
-          }
-        } catch (profileCreateError) {
-          console.error('Failed to create profile:', profileCreateError);
+      // Fetch user roles from user_roles table
+      let userRoles: string[] = [];
+      try {
+        console.log('Fetching user roles from user_roles table');
+        const { data: rolesData, error: rolesError } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', supabaseUser.id);
+
+        if (rolesError) {
+          console.error('Error fetching user roles:', rolesError);
+        } else {
+          userRoles = rolesData?.map(r => r.role) || [];
+          console.log('User roles:', userRoles);
         }
+      } catch (rolesError) {
+        console.error('Failed to fetch user roles:', rolesError);
       }
+
+      // Determine display role for backward compatibility
+      const isAdmin = userRoles.includes('admin');
+      const displayRole = isAdmin ? 'Admin' : 'Member';
 
       const user: User = {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         name: profile?.name || supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
-        role: userRole,
+        role: displayRole, // For backward compatibility
+        roles: userRoles, // New roles array
         avatar_url: profile?.avatar_url || supabaseUser.user_metadata?.avatar_url,
       };
 
-      console.log('Setting user:', user);
+      console.log('Setting user with roles:', user);
       setUser(user);
       setIsAuthenticated(true);
       setLoading(false);
@@ -210,7 +207,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
-        role: supabaseUser.user_metadata?.role || 'Member',
+        role: 'Member',
+        roles: ['user'], // Default role
       };
       console.log('Setting fallback user:', user);
       setUser(user);

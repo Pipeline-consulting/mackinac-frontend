@@ -28,7 +28,7 @@ export function Sidebar() {
         
         <NavItem to="/feed" icon={<Library className="h-5 w-5" />} label="Library" isActive={isActive("/feed")} />
         {/* Only show AI Agents to Admin users */}
-        {user?.role === "Admin" && (
+        {user?.roles?.includes('admin') && (
           <>
             <NavItem to="/agents" icon={<Bot className="h-5 w-5" />} label="AI Agent" isActive={isActive("/agents")} />
             <NavItem to="/feedback" icon={<MessageCircle className="h-5 w-5" />} label="Feedback" isActive={isActive("/feedback")} />

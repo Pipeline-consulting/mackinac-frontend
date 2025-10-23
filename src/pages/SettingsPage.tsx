@@ -10,9 +10,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, Copy } from "lucide-react";
+import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
-import { Textarea } from "../components/ui/textarea";
+import { Badge } from "../components/ui/badge";
+
+interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  roles: string[];
+  isAdmin: boolean;
+  status: string;
+}
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -36,68 +45,72 @@ export default function SettingsPage() {
   // New state for the member invite form
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberEmail, setNewMemberEmail] = useState("");
-  const [newMemberRole, setNewMemberRole] = useState("Member");
+  const [newMemberRole, setNewMemberRole] = useState("user");
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
   // Team members from Supabase
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
+  const [updatingRole, setUpdatingRole] = useState<string | null>(null);
   
+  // Check if current user is admin
+  const isCurrentUserAdmin = user?.roles?.includes('admin') || false;
+
   // Load team members from database
   useEffect(() => {
-    const loadTeamMembers = async () => {
-      try {
-        console.log('Loading team members from profiles table...');
-        
-        const { data: profiles, error } = await supabase
-          .from('profiles')
-          .select('id, name, email, role, created_at')
-          .order('created_at', { ascending: false });
+    loadTeamMembers();
+  }, [user]);
 
-        if (error) {
-          console.error('Profiles table error:', error);
-          
-          // If profiles table doesn't exist or has permission issues, show mock data
-          if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
-            console.log('Profiles table not accessible, using fallback data');
-            const mockMembers = [
-              { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "admin@example.com", role: user?.role || "Admin", status: "Active" }
-            ];
-            setTeamMembers(mockMembers);
-            toast.error('Team members feature requires database setup. Contact administrator.');
-          } else {
-            toast.error('Failed to load team members');
-          }
-          return;
-        }
+  const loadTeamMembers = async () => {
+    try {
+      console.log('Loading team members with roles...');
+      setLoadingMembers(true);
+      
+      // Fetch profiles
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, name, email, created_at')
+        .order('created_at', { ascending: false });
 
-        console.log('Loaded profiles:', profiles);
+      if (profileError) {
+        console.error('Error loading profiles:', profileError);
+        toast.error('Failed to load team members');
+        return;
+      }
 
-        const members = (profiles || []).map(profile => ({
+      // Fetch all user roles
+      const { data: userRoles, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('user_id, role');
+
+      if (rolesError) {
+        console.error('Error loading roles:', rolesError);
+        toast.error('Failed to load user roles');
+        return;
+      }
+
+      // Combine profiles with their roles
+      const members: TeamMember[] = (profiles || []).map(profile => {
+        const roles = userRoles?.filter(r => r.user_id === profile.id).map(r => r.role) || [];
+        return {
           id: profile.id,
           name: profile.name || profile.email?.split('@')[0] || 'User',
           email: profile.email,
-          role: profile.role || 'Member',
-          status: 'Active', // All confirmed users are active
-        }));
+          roles: roles,
+          isAdmin: roles.includes('admin'),
+          status: 'Active',
+        };
+      });
 
-        setTeamMembers(members);
-      } catch (error) {
-        console.error('Error fetching team members:', error);
-        
-        // Fallback to showing current user only
-        const fallbackMembers = [
-          { id: user?.id || "1", name: user?.name || "Current User", email: user?.email || "user@example.com", role: user?.role || "Member", status: "Active" }
-        ];
-        setTeamMembers(fallbackMembers);
-        toast.error('Failed to load team members - using fallback data');
-      } finally {
-        setLoadingMembers(false);
-      }
-    };
-
-    loadTeamMembers();
-  }, [user]);
+      console.log('Loaded team members:', members);
+      setTeamMembers(members);
+    } catch (error) {
+      console.error('Error loading team members:', error);
+      toast.error('Failed to load team members');
+    } finally {
+      setLoadingMembers(false);
+    }
+  };
   
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -145,23 +158,16 @@ export default function SettingsPage() {
       // Update user profile with avatar URL
       const { error: profileError } = await supabase
         .from('profiles')
-        .upsert({
-          id: user?.id,
+        .update({
           avatar_url: publicUrl,
           updated_at: new Date().toISOString()
-        }, {
-          onConflict: 'id'
-        });
+        })
+        .eq('id', user?.id);
 
       if (profileError) {
         console.error('Profile update error:', profileError);
-        // If profiles table doesn't exist, just update local state
-        if (profileError.code === 'PGRST116' || profileError.message.includes('relation')) {
-          console.log('Profiles table not accessible, updating local state only');
-        } else {
-          toast.error("Failed to update profile");
-          return;
-        }
+        toast.error("Failed to update profile");
+        return;
       }
 
       // Update local state and AuthContext
@@ -213,8 +219,6 @@ export default function SettingsPage() {
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    console.log('Password change form submitted'); // Debug log
-    
     if (!newPassword || !confirmNewPassword) {
       toast.error("Please fill in both password fields");
       return;
@@ -233,42 +237,15 @@ export default function SettingsPage() {
     setUpdatingPassword(true);
     
     try {
-      console.log('Attempting to update password...'); // Debug log
-      
-      // Set up listener for auth state change to detect successful password update
-      let updateCompleted = false;
-      const unsubscribe = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'USER_UPDATED') {
-          console.log('Password update detected via auth state change'); // Debug log
-          updateCompleted = true;
-        }
-      });
-      
-      // Make the update request (don't await it since it might not resolve)
-      console.log('Making updateUser request...'); // Debug log
-      supabase.auth.updateUser({
+      const { error } = await supabase.auth.updateUser({
         password: newPassword
-      }).catch((error) => {
-        console.error('UpdateUser promise rejected:', error);
       });
-      
-      // Wait for either the auth state change or timeout
-      const startTime = Date.now();
-      while (!updateCompleted && (Date.now() - startTime) < 8000) {
-        await new Promise(resolve => setTimeout(resolve, 100)); // Wait 100ms
-      }
-      
-      // Clean up listener
-      unsubscribe.data?.subscription?.unsubscribe();
-      
-      if (updateCompleted) {
-        console.log('Password updated successfully'); // Debug log
-        toast.success("Password changed successfully");
-        setNewPassword("");
-        setConfirmNewPassword("");
-      } else {
-        toast.error("Password update timed out. It may have succeeded - try logging out and back in.");
-      }
+
+      if (error) throw error;
+
+      toast.success("Password changed successfully");
+      setNewPassword("");
+      setConfirmNewPassword("");
     } catch (error) {
       console.error('Error changing password:', error);
       toast.error(`Failed to change password: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -281,15 +258,15 @@ export default function SettingsPage() {
     e.preventDefault();
     
     try {
-      // Create user with Supabase Auth - they'll need to confirm email
+      console.log('Creating user with role:', newMemberRole);
+      
+      // Create user with Supabase Auth
       const { data, error } = await supabase.auth.signUp({
         email: newMemberEmail,
         password: Math.random().toString(36).slice(-8), // Temporary password
         options: {
           data: {
             name: newMemberName,
-            role: newMemberRole,
-            invited_by: user?.id,
           }
         }
       });
@@ -303,23 +280,38 @@ export default function SettingsPage() {
         return;
       }
 
-      // If successful, add to local state for UI
-      const newMember = {
-        id: data.user?.id || `${teamMembers.length + 1}`,
-        name: newMemberName,
-        email: newMemberEmail,
-        role: newMemberRole,
-        status: "Pending"
-      };
+      if (!data.user) {
+        toast.error('Failed to create user');
+        return;
+      }
+
+      // Assign role using edge function if admin
+      if (newMemberRole === 'admin') {
+        console.log('Assigning admin role to new user');
+        const { error: roleError } = await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'assign',
+            target_user_id: data.user.id,
+            role: 'admin'
+          }
+        });
+
+        if (roleError) {
+          console.error('Error assigning admin role:', roleError);
+          toast.warning('User created but failed to assign admin role. Please assign manually.');
+        }
+      }
       
-      setTeamMembers([...teamMembers, newMember]);
       toast.success(`Invitation sent to ${newMemberEmail}. They will receive a confirmation email.`);
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
-      setNewMemberRole("Member");
+      setNewMemberRole("user");
       setIsInviteModalOpen(false);
+      
+      // Reload members
+      loadTeamMembers();
     } catch (error) {
       console.error('Error sending invitation:', error);
       toast.error('Failed to send invitation');
@@ -335,8 +327,6 @@ export default function SettingsPage() {
         options: {
           data: {
             name: newMemberName,
-            role: newMemberRole,
-            invited_by: user?.id,
             invite_method: 'link'
           }
         }
@@ -351,32 +341,89 @@ export default function SettingsPage() {
         return;
       }
 
-      // Generate invite link with proper token
-      const inviteToken = btoa(`${data.user?.id}:${newMemberRole}:${Date.now()}`);
+      if (!data.user) {
+        toast.error('Failed to create user');
+        return;
+      }
+
+      // Assign role if admin
+      if (newMemberRole === 'admin') {
+        await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'assign',
+            target_user_id: data.user.id,
+            role: 'admin'
+          }
+        });
+      }
+
+      // Generate invite link
+      const inviteToken = btoa(`${data.user.id}:${newMemberRole}:${Date.now()}`);
       const inviteLink = `${window.location.origin}/login?invite=${inviteToken}&email=${encodeURIComponent(newMemberEmail)}`;
       
       await navigator.clipboard.writeText(inviteLink);
-      toast.success("Invite link copied to clipboard! User will still need to confirm their email.");
-      
-      // Add member to pending list
-      const newMember = {
-        id: data.user?.id || `${teamMembers.length + 1}`,
-        name: newMemberName,
-        email: newMemberEmail,
-        role: newMemberRole,
-        status: "Pending"
-      };
-      
-      setTeamMembers([...teamMembers, newMember]);
+      toast.success("Invite link copied to clipboard!");
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
-      setNewMemberRole("Member");
+      setNewMemberRole("user");
       setIsInviteModalOpen(false);
+      
+      // Reload members
+      loadTeamMembers();
     } catch (error) {
       console.error('Error creating invite link:', error);
       toast.error("Failed to copy invite link");
+    }
+  };
+
+  const handleRoleChange = async (userId: string, currentRoles: string[], newRole: 'admin' | 'user') => {
+    if (userId === user?.id) {
+      toast.error("You cannot change your own role");
+      return;
+    }
+
+    setUpdatingRole(userId);
+    
+    try {
+      console.log(`Changing role for user ${userId} to ${newRole}`);
+      
+      // If switching to admin, assign admin role
+      if (newRole === 'admin' && !currentRoles.includes('admin')) {
+        const { error } = await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'assign',
+            target_user_id: userId,
+            role: 'admin'
+          }
+        });
+
+        if (error) throw error;
+        toast.success('Admin role assigned successfully');
+      }
+      
+      // If switching to user, revoke admin role
+      if (newRole === 'user' && currentRoles.includes('admin')) {
+        const { error } = await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'revoke',
+            target_user_id: userId,
+            role: 'admin'
+          }
+        });
+
+        if (error) throw error;
+        toast.success('Admin role revoked successfully');
+      }
+      
+      // Reload members to show updated roles
+      await loadTeamMembers();
+    } catch (error) {
+      console.error('Error changing role:', error);
+      toast.error('Failed to update role');
+    } finally {
+      setUpdatingRole(null);
     }
   };
 
@@ -387,7 +434,7 @@ export default function SettingsPage() {
     }
 
     try {
-      // Try to delete from profiles table if it exists
+      // Delete from profiles table (this will cascade to user_roles via FK)
       const { error } = await supabase
         .from('profiles')
         .delete()
@@ -395,23 +442,15 @@ export default function SettingsPage() {
 
       if (error) {
         console.error('Error deleting member:', error);
-        // If profiles table doesn't exist or has permission issues, just remove from local state
-        if (error.code === 'PGRST116' || error.message.includes('relation') || error.message.includes('permission')) {
-          console.log('Profiles table not accessible, removing from local state only');
-        } else {
-          toast.error('Failed to remove team member from database');
-          return;
-        }
+        toast.error('Failed to remove team member');
+        return;
       }
 
-      // Remove from local state regardless
-      setTeamMembers(teamMembers.filter(member => member.id !== id));
       toast.success("Team member removed");
+      loadTeamMembers();
     } catch (error) {
       console.error('Error deleting member:', error);
-      // Fallback: just remove from local state
-      setTeamMembers(teamMembers.filter(member => member.id !== id));
-      toast.success("Team member removed (local only)");
+      toast.error("Failed to remove team member");
     }
   };
   
@@ -422,7 +461,7 @@ export default function SettingsPage() {
       <Tabs defaultValue="account" className="w-full">
         <TabsList>
           <TabsTrigger value="account">Account</TabsTrigger>
-          <TabsTrigger value="members">Members</TabsTrigger>
+          {isCurrentUserAdmin && <TabsTrigger value="members">Members</TabsTrigger>}
         </TabsList>
         
         <TabsContent value="account" className="mt-6 space-y-6">
@@ -483,7 +522,17 @@ export default function SettingsPage() {
                     
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Role</label>
-                      <Input defaultValue={user?.role || ""} readOnly className="bg-muted/30" />
+                      <div className="flex gap-2">
+                        {user?.roles?.map(role => (
+                          <Badge key={role} variant={role === 'admin' ? 'default' : 'secondary'}>
+                            {role === 'admin' ? (
+                              <><ShieldCheck className="h-3 w-3 mr-1" />Admin</>
+                            ) : (
+                              <><UserIcon className="h-3 w-3 mr-1" />User</>
+                            )}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
                     
                     <Button 
@@ -544,151 +593,190 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
         
-        <TabsContent value="members" className="mt-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Team Members</CardTitle>
-              <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
-                <DialogTrigger asChild>
-                  <Button className="flex items-center gap-2">
-                    <UserPlus size={16} />
-                    Add New Member
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Invite Team Member</DialogTitle>
-                    <DialogDescription>
-                      Send an invitation to join your team. They'll receive an email with a link to accept.
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <form onSubmit={handleInviteMember} className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Name</label>
-                      <Input 
-                        value={newMemberName}
-                        onChange={e => setNewMemberName(e.target.value)}
-                        placeholder="Enter full name"
-                        required
-                      />
-                    </div>
+        {isCurrentUserAdmin && (
+          <TabsContent value="members" className="mt-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Team Members</CardTitle>
+                <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="flex items-center gap-2">
+                      <UserPlus size={16} />
+                      Add New Member
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Invite Team Member</DialogTitle>
+                      <DialogDescription>
+                        Send an invitation to join your team. They'll receive an email with a link to accept.
+                      </DialogDescription>
+                    </DialogHeader>
                     
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Email</label>
-                      <Input 
-                        type="email"
-                        value={newMemberEmail}
-                        onChange={e => setNewMemberEmail(e.target.value)}
-                        placeholder="email@example.com"
-                        required
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Role</label>
-                      <Select value={newMemberRole} onValueChange={setNewMemberRole}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Admin">Admin</SelectItem>
-                          <SelectItem value="Member">Member</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <DialogFooter className="gap-2">
-                      <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
-                        <Copy size={16} />
-                        Copy Link
-                      </Button>
-                      <Button type="submit" className="gap-2">
-                        <Mail size={16} />
-                        Send Email
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="w-24">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loadingMembers ? (
+                    <form onSubmit={handleInviteMember} className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Name</label>
+                        <Input 
+                          value={newMemberName}
+                          onChange={e => setNewMemberName(e.target.value)}
+                          placeholder="Enter full name"
+                          required
+                        />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Email</label>
+                        <Input 
+                          type="email"
+                          value={newMemberEmail}
+                          onChange={e => setNewMemberEmail(e.target.value)}
+                          placeholder="email@example.com"
+                          required
+                        />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Role</label>
+                        <Select value={newMemberRole} onValueChange={setNewMemberRole}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="admin">Admin (can manage AI agents, view feedback, and add members)</SelectItem>
+                            <SelectItem value="user">User (can use chat and library)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <DialogFooter className="gap-2">
+                        <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
+                          <Copy size={16} />
+                          Copy Link
+                        </Button>
+                        <Button type="submit" className="gap-2">
+                          <Mail size={16} />
+                          Send Email
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-4">
-                          <div className="flex justify-center items-center gap-2">
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                            Loading team members...
-                          </div>
-                        </TableCell>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="w-24">Actions</TableHead>
                       </TableRow>
-                    ) : teamMembers.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
-                          No team members found
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      teamMembers
-                        .filter(member => !hiddenUserEmails.includes(member.email))
-                        .map((member) => (
-                      <TableRow key={member.id}>
-                        <TableCell className="font-medium">{member.name}</TableCell>
-                        <TableCell>{member.email}</TableCell>
-                        <TableCell>{member.role}</TableCell>
-                        <TableCell>
-                           <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
-                             member.status === "Active" ? "bg-shakespeare-100 text-shakespeare-800" : "bg-yellow-100 text-yellow-800"
-                           }`}>
-                            {member.status}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <span className="sr-only">Delete member</span>
-                                <Trash2 className="h-4 w-4 text-red-500" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  This will remove {member.name} from your team. This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDeleteMember(member.id)}>
-                                  Delete
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </TableCell>
-                      </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
+                    </TableHeader>
+                    <TableBody>
+                      {loadingMembers ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-4">
+                            <div className="flex justify-center items-center gap-2">
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                              Loading team members...
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ) : teamMembers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
+                            No team members found
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        teamMembers
+                          .filter(member => !hiddenUserEmails.includes(member.email))
+                          .map((member) => (
+                        <TableRow key={member.id}>
+                          <TableCell className="font-medium">{member.name}</TableCell>
+                          <TableCell>{member.email}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              {isCurrentUserAdmin && member.id !== user?.id ? (
+                                <Select 
+                                  value={member.isAdmin ? 'admin' : 'user'} 
+                                  onValueChange={(value) => handleRoleChange(member.id, member.roles, value as 'admin' | 'user')}
+                                  disabled={updatingRole === member.id}
+                                >
+                                  <SelectTrigger className="w-[150px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="admin">
+                                      <div className="flex items-center gap-2">
+                                        <ShieldCheck className="h-3 w-3" />
+                                        Admin
+                                      </div>
+                                    </SelectItem>
+                                    <SelectItem value="user">
+                                      <div className="flex items-center gap-2">
+                                        <UserIcon className="h-3 w-3" />
+                                        User
+                                      </div>
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <Badge variant={member.isAdmin ? 'default' : 'secondary'}>
+                                  {member.isAdmin ? (
+                                    <><ShieldCheck className="h-3 w-3 mr-1" />Admin</>
+                                  ) : (
+                                    <><UserIcon className="h-3 w-3 mr-1" />User</>
+                                  )}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                             <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                               member.status === "Active" ? "bg-shakespeare-100 text-shakespeare-800" : "bg-yellow-100 text-yellow-800"
+                             }`}>
+                              {member.status}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {member.id !== user?.id && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                    <span className="sr-only">Delete member</span>
+                                    <Trash2 className="h-4 w-4 text-red-500" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will remove {member.name} from your team. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteMember(member.id)}>
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
