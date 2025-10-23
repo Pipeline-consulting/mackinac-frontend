@@ -14,6 +14,7 @@ import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
+import { normalizeInternalLinks } from "@/utils/linkTransform";
 
 interface FileAttachment {
   id: string;
@@ -532,7 +533,22 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                 }`}>
                   {message.sender === "ai" ? (
                     <div className="prose prose-sm max-w-none">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown 
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          a: ({ children, href, ...props }) => (
+                            <a 
+                              href={normalizeInternalLinks(href)} 
+                              target="_blank" 
+                              rel="noopener noreferrer" 
+                              className="text-blue-600 dark:text-blue-400 underline"
+                              {...props}
+                            >
+                              {children}
+                            </a>
+                          )
+                        }}
+                      >
                         {message.content}
                       </ReactMarkdown>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}

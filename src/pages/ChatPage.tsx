@@ -23,6 +23,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
+import { normalizeInternalLinks } from "@/utils/linkTransform";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1095,7 +1096,7 @@ export default function ChatPage() {
                                 children,
                                 href,
                                 ...props
-                              }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                              }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
                                           {children}
                                         </a>,
                               // Customize blockquotes
@@ -1189,7 +1190,7 @@ export default function ChatPage() {
                   children,
                   href,
                   ...props
-                }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
+                }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
                             {children}
                           </a>,
                 // Customize blockquotes
