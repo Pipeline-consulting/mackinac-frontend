@@ -297,8 +297,9 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    // Auto-restore conversation if URL has conversation ID but no messages loaded
-    if (conversationParam && user?.id && !isLoadingConversation && messages.length === 0) {
+    // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
+    if (conversationParam && user?.id && !isLoadingConversation && 
+        (messages.length === 0 || conversationParam !== conversationId)) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -342,7 +343,7 @@ export default function ChatPage() {
         }
       }, 300);
     }
-  }, [searchParams, user?.id, sources, messages.length]);
+  }, [searchParams, user?.id, sources, messages.length, conversationId]);
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
