@@ -21,6 +21,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentContextBanner } from "@/components/DocumentContextBanner";
+import { useDocument } from "@/hooks/useDocument";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -107,7 +109,11 @@ export default function ChatPage() {
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
+  const [showDocBanner, setShowDocBanner] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Fetch document data when docId is present
+  const { data: documentData } = useDocument(docId || undefined);
 
   // History drawer state
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -1016,6 +1022,17 @@ export default function ChatPage() {
           </Sheet>
         </div>
       </div>
+      
+      {/* Document context banner - shows when chatting about a specific document */}
+      {docId && showDocBanner && documentData && (
+        <DocumentContextBanner
+          docId={docId}
+          source={documentData.source}
+          sectionNumber={documentData.section_number}
+          title={documentData.title}
+          onDismiss={() => setShowDocBanner(false)}
+        />
+      )}
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
         {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
