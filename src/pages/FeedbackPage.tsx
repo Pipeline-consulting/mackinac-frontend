@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { ThumbsDown, MessageSquare, User, Calendar, Eye } from "lucide-react";
+import { ThumbsDown, MessageSquare, User, Calendar, Eye, Check } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ interface FeedbackItem {
   feedback_type: string;
   feedback_text?: string;
   created_at: string;
+  resolved: boolean;
   profiles?: {
     name?: string;
     email?: string;
@@ -43,10 +44,11 @@ export default function FeedbackPage() {
     try {
       setLoading(true);
       
-      // Get feedback without profiles for now
+      // Get feedback without profiles for now, filter out resolved items
       const { data, error } = await supabase
         .from("message_feedback")
         .select("*")
+        .eq("resolved", false)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -78,6 +80,32 @@ export default function FeedbackPage() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResolve = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from("message_feedback")
+        .update({ resolved: true })
+        .eq("id", id);
+
+      if (error) throw error;
+
+      // Remove the item from the list
+      setFeedback(prev => prev.filter(item => item.id !== id));
+      
+      toast({
+        title: "Success",
+        description: "Feedback marked as resolved",
+      });
+    } catch (error) {
+      console.error("Error resolving feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to resolve feedback",
+        variant: "destructive",
+      });
     }
   };
 
@@ -130,7 +158,7 @@ export default function FeedbackPage() {
                     <TableHead className="w-[180px]">Date</TableHead>
                     <TableHead>User Message</TableHead>
                     <TableHead>Feedback Comment</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
+                    <TableHead className="w-[140px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -161,14 +189,24 @@ export default function FeedbackPage() {
                         </p>
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedFeedback(item)}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedFeedback(item)}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleResolve(item.id)}
+                            title="Mark as resolved"
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
