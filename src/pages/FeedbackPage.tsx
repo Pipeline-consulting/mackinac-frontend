@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ThumbsUp, ThumbsDown, MessageSquare, User, Calendar } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { ThumbsDown, MessageSquare, User, Calendar, Eye, Check } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ interface FeedbackItem {
   feedback_type: string;
   feedback_text?: string;
   created_at: string;
+  resolved: boolean;
   profiles?: {
     name?: string;
     email?: string;
@@ -31,8 +32,9 @@ export default function FeedbackPage() {
   const { toast } = useToast();
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "positive" | "negative">("negative");
   const [selectedFeedback, setSelectedFeedback] = useState<FeedbackItem | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   useEffect(() => {
     loadFeedback();
@@ -42,10 +44,11 @@ export default function FeedbackPage() {
     try {
       setLoading(true);
       
-      // Get feedback without profiles for now
+      // Get feedback without profiles for now, filter out resolved items
       const { data, error } = await supabase
         .from("message_feedback")
         .select("*")
+        .eq("resolved", false)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -80,13 +83,37 @@ export default function FeedbackPage() {
     }
   };
 
-  const filteredFeedback = feedback.filter((item) => {
-    if (filter === "all") return true;
-    return item.feedback_type === filter;
-  });
+  const handleResolve = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from("message_feedback")
+        .update({ resolved: true })
+        .eq("id", id);
 
-  const positiveCount = feedback.filter(f => f.feedback_type === "positive").length;
-  const negativeCount = feedback.filter(f => f.feedback_type === "negative").length;
+      if (error) throw error;
+
+      // Remove the item from the list
+      setFeedback(prev => prev.filter(item => item.id !== id));
+      
+      toast({
+        title: "Success",
+        description: "Feedback marked as resolved",
+      });
+    } catch (error) {
+      console.error("Error resolving feedback:", error);
+      toast({
+        title: "Error",
+        description: "Failed to resolve feedback",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Pagination calculations
+  const totalPages = Math.ceil(feedback.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentFeedback = feedback.slice(startIndex, endIndex);
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -97,93 +124,130 @@ export default function FeedbackPage() {
         </p>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Feedback</CardTitle>
-            <MessageSquare className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{feedback.length}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Positive</CardTitle>
-            <ThumbsUp className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">{positiveCount}</div>
-            <p className="text-xs text-muted-foreground">
-              {feedback.length > 0 ? Math.round((positiveCount / feedback.length) * 100) : 0}% of total
-            </p>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Negative</CardTitle>
-            <ThumbsDown className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">{negativeCount}</div>
-            <p className="text-xs text-muted-foreground">
-              {feedback.length > 0 ? Math.round((negativeCount / feedback.length) * 100) : 0}% of total
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Stats Card */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-medium">Total Feedback</CardTitle>
+          <MessageSquare className="h-4 w-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold">{feedback.length}</div>
+        </CardContent>
+      </Card>
 
 
-      {/* Feedback Cards Grid */}
+      {/* Feedback Table */}
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
         </div>
-      ) : filteredFeedback.length === 0 ? (
+      ) : feedback.length === 0 ? (
         <Card>
           <CardContent className="text-center py-12 text-muted-foreground">
             No feedback entries found.
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredFeedback.map((item) => (
-            <Card 
-              key={item.id} 
-              className="cursor-pointer hover:shadow-lg transition-shadow"
-              onClick={() => setSelectedFeedback(item)}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between mb-2">
-                  <Badge variant={item.feedback_type === "positive" ? "default" : "destructive"}>
-                    {item.feedback_type === "positive" ? (
-                      <ThumbsUp className="h-3 w-3 mr-1" />
-                    ) : (
-                      <ThumbsDown className="h-3 w-3 mr-1" />
-                    )}
-                    {item.feedback_type}
-                  </Badge>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Calendar className="h-3 w-3" />
-                    {formatLocalDateTime(item.created_at)}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <User className="h-3 w-3" />
-                  {item.profiles?.name || item.profiles?.email || "Anonymous"}
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm line-clamp-3 text-muted-foreground">
-                  {item.user_message}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <>
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[200px]">User</TableHead>
+                    <TableHead className="w-[180px]">Date</TableHead>
+                    <TableHead>User Message</TableHead>
+                    <TableHead>Feedback Comment</TableHead>
+                    <TableHead className="w-[140px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {currentFeedback.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">
+                            {item.profiles?.name || item.profiles?.email || "Anonymous"}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Calendar className="h-4 w-4" />
+                          {formatLocalDateTime(item.created_at)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm line-clamp-2">
+                          {item.user_message}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm line-clamp-2">
+                          {item.feedback_text || "-"}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedFeedback(item)}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleResolve(item.id)}
+                            title="Mark as resolved"
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                  />
+                </PaginationItem>
+                
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <PaginationItem key={page}>
+                    <PaginationLink
+                      onClick={() => setCurrentPage(page)}
+                      isActive={currentPage === page}
+                      className="cursor-pointer"
+                    >
+                      {page}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                
+                <PaginationItem>
+                  <PaginationNext
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
+        </>
       )}
 
       {/* Feedback Detail Dialog */}
@@ -193,13 +257,9 @@ export default function FeedbackPage() {
             <>
               <DialogHeader>
                 <div className="flex items-center justify-between mb-2">
-                  <Badge variant={selectedFeedback.feedback_type === "positive" ? "default" : "destructive"}>
-                    {selectedFeedback.feedback_type === "positive" ? (
-                      <ThumbsUp className="h-3 w-3 mr-1" />
-                    ) : (
-                      <ThumbsDown className="h-3 w-3 mr-1" />
-                    )}
-                    {selectedFeedback.feedback_type}
+                  <Badge variant="destructive">
+                    <ThumbsDown className="h-3 w-3 mr-1" />
+                    Feedback
                   </Badge>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">
                     <Calendar className="h-3 w-3" />

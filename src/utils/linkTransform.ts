@@ -22,10 +22,10 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
     if (internalDomains.some(domain => url.hostname.includes(domain))) {
       let relativePath = url.pathname + url.search + url.hash;
       
-      // If we have a conversation ID and the URL doesn't already have one, append it
+      // If we have a conversation ID and the URL doesn't already have one, append it along with from=chat
       if (conversationId && !relativePath.includes('conversation=')) {
         const separator = relativePath.includes('?') ? '&' : '?';
-        relativePath += `${separator}conversation=${conversationId}`;
+        relativePath += `${separator}conversation=${conversationId}&from=chat`;
       }
       
       return relativePath;

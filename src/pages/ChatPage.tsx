@@ -1167,7 +1167,7 @@ export default function ChatPage() {
           docId={docId}
           source={documentData.source}
           sectionNumber={documentData.section_number}
-          title={documentData.title}
+          title={documentData.raw_data?.title || documentData.title}
           onDismiss={() => setShowDocBanner(false)}
         />
       )}
@@ -1416,7 +1416,7 @@ export default function ChatPage() {
                             key={index} 
                             onClick={() => {
                               if (docId) {
-                                navigate(`/regulation/${docId}?from=chat&tab=original&conversation=${conversationId}`);
+                                navigate(`/regulation/${docId}?from=chat&conversation=${conversationId}`);
                               }
                             }}
                             className={`text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400 transition-all ${docId ? 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-sm' : ''}`}

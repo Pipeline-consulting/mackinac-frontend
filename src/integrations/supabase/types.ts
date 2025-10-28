@@ -312,6 +312,7 @@ export type Database = {
           feedback_text: string | null
           feedback_type: string
           id: string
+          resolved: boolean
           updated_at: string
           user_id: string
           user_message: string
@@ -323,6 +324,7 @@ export type Database = {
           feedback_text?: string | null
           feedback_type: string
           id?: string
+          resolved?: boolean
           updated_at?: string
           user_id: string
           user_message: string
@@ -334,6 +336,7 @@ export type Database = {
           feedback_text?: string | null
           feedback_type?: string
           id?: string
+          resolved?: boolean
           updated_at?: string
           user_id?: string
           user_message?: string

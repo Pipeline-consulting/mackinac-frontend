@@ -36,9 +36,9 @@ export function DocumentContextBanner({
           Discussing:
         </span>
         
-        {source && (
+        {title && (
           <span className="text-sm text-blue-800 dark:text-blue-200">
-            {source}
+            {title}
           </span>
         )}
         
