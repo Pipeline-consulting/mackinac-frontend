@@ -291,6 +291,9 @@ export default function ChatPage() {
     }
   };
 
+  // Track if auto-send has been triggered
+  const autoSendTriggeredRef = useRef(false);
+
   // Load conversation from URL parameter and handle pre-filled message
   useEffect(() => {
     const conversationParam = searchParams.get('conversation');
@@ -303,13 +306,7 @@ export default function ChatPage() {
       loadConversationFromAPI(conversationParam);
     }
 
-    // Handle pre-filled message parameter - use it as AI greeting instead of user input
-    if (messageParam && sources.length > 0 && !conversationParam) {
-      const decodedMessage = decodeURIComponent(messageParam);
-      startTypingGreeting(decodedMessage);
-    }
-    
-    // Handle doc_id parameter - could be used for context or filtering
+    // Handle doc_id parameter first - set it before sending message
     if (docIdParam) {
       console.log('Document ID from URL:', docIdParam);
       setDocId(docIdParam);
@@ -317,7 +314,7 @@ export default function ChatPage() {
       // Fetch document data to get section number
       const fetchDocumentData = async () => {
         try {
-          const response = await fetch(`https://mackinac-backend-production.up.railway.app/document/${docIdParam}`);
+          const response = await fetch(`https://mackinac-backend-production.up.railway.app/documents/${docIdParam}`);
           if (response.ok) {
             const data = await response.json();
             setDocSectionNumber(data.section_number || null);
@@ -333,6 +330,142 @@ export default function ChatPage() {
       setDocSectionNumber(null);
     }
 
+    // Handle pre-filled message parameter - automatically send it
+    if (messageParam && sources.length > 0 && !conversationParam && 
+        messages.length === 0 && user?.id && !isLoading && 
+        !autoSendTriggeredRef.current) {
+      
+      autoSendTriggeredRef.current = true;
+      const decodedMessage = decodeURIComponent(messageParam);
+      
+      // Set input first
+      setInput(decodedMessage);
+      
+      // Automatically send the message after a short delay
+      setTimeout(() => {
+        const sendAutoMessage = async () => {
+          const userMessage: Message = {
+            id: Date.now().toString(),
+            content: decodedMessage,
+            sender: "user",
+            timestamp: new Date()
+          };
+          
+          setMessages(prev => [...prev, userMessage]);
+          setInput("");
+          setIsLoading(true);
+
+          // Create streaming AI message
+          const aiMessageId = `ai-${Date.now()}`;
+          const aiMessage: Message = {
+            id: aiMessageId,
+            content: "",
+            sender: "ai",
+            timestamp: new Date(),
+            isStreaming: true
+          };
+          setMessages(prev => [...prev, aiMessage]);
+
+          try {
+            if (api.simpleChatStream) {
+              await api.simpleChatStream(
+                user.id,
+                decodedMessage,
+                conversationId || undefined,
+                undefined,
+                docIdParam || undefined,
+                undefined,
+                (data) => {
+                  console.log('Auto-send token received:', data);
+                  setMessages(prev => prev.map(msg => {
+                    if (msg.id === aiMessageId) {
+                      if (data.field === 'answer') {
+                        return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                      } else if (data.field === 'references') {
+                        return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+                      }
+                    }
+                    return msg;
+                  }));
+                },
+                (message) => {
+                  console.log('Auto-send status:', message);
+                },
+                (data) => {
+                  console.log('Auto-send final data:', data);
+                  setMessages(prev => prev.map(msg => {
+                    if (msg.id === aiMessageId) {
+                      return { 
+                        ...msg, 
+                        answer: data.answer,
+                        references: data.references,
+                        content: data.answer,
+                        isStreaming: false 
+                      };
+                    }
+                    return msg;
+                  }));
+                },
+                (data) => {
+                  console.log('Auto-send completion:', data);
+                  setIsLoading(false);
+                  
+                  // Update conversation ID if returned
+                  if (data.conversation_id) {
+                    setConversationId(data.conversation_id);
+                  }
+                  
+                  // Remove the message parameter from URL to prevent re-sending, but keep conversation context
+                  // Use window.history.replaceState to avoid triggering useEffect
+                  const newSearchParams = new URLSearchParams(window.location.search);
+                  newSearchParams.delete('message');
+                  newSearchParams.delete('from');
+                  
+                  if (data.conversation_id) {
+                    newSearchParams.set('conversation', data.conversation_id);
+                  }
+                  
+                  const newUrl = newSearchParams.toString() 
+                    ? `/chat?${newSearchParams.toString()}` 
+                    : '/chat';
+                  window.history.replaceState({}, '', newUrl);
+                  
+                  setTimeout(() => saveConversationToHistory(), 100);
+                },
+                (error) => {
+                  console.error('Auto-send error:', error);
+                  setMessages(prev => prev.map(msg => 
+                    msg.id === aiMessageId
+                      ? { 
+                          ...msg, 
+                          content: error || 'An error occurred while processing your message.', 
+                          isStreaming: false 
+                        }
+                      : msg
+                  ));
+                  setIsLoading(false);
+                }
+              );
+            }
+          } catch (error) {
+            console.error('Auto-send streaming error:', error);
+            setMessages(prev => prev.map(msg => 
+              msg.id === aiMessageId
+                ? {
+                    ...msg,
+                    content: 'Sorry, I encountered an error while processing your message. Please try again.',
+                    isStreaming: false
+                  }
+                : msg
+            ));
+            setIsLoading(false);
+          }
+        };
+        
+        sendAutoMessage();
+      }, 100);
+    }
+    
     // Handle scroll to bottom when coming from regulation details
     if (window.location.hash === '#bottom') {
       setTimeout(() => {
@@ -343,7 +476,7 @@ export default function ChatPage() {
         }
       }, 300);
     }
-  }, [searchParams, user?.id, sources, messages.length, conversationId]);
+  }, [searchParams, user?.id, sources, messages.length, conversationId, isLoading]);
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
