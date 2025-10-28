@@ -1034,7 +1034,7 @@ export default function ChatPage() {
           docId={docId}
           source={documentData.source}
           sectionNumber={documentData.section_number}
-          title={documentData.title}
+          title={documentData.title || documentData.doc_title || documentData.document_title || documentData.name || documentData.short_description}
           onDismiss={() => setShowDocBanner(false)}
         />
       )}
