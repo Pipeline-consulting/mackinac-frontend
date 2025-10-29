@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from "npm:resend@4.0.0";
-import { renderToString } from "npm:react-dom/server@18.3.1";
+import { renderToString } from "npm:react-dom@18.3.1/server";
 import React from "npm:react@18.3.1";
 import { PasswordResetEmail } from "../_shared/PasswordResetEmail.tsx";
 
