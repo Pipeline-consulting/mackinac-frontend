@@ -296,23 +296,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const resetPassword = async (email: string): Promise<void> => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+    // Send custom password reset email via edge function
+    // The edge function will generate the reset link using Supabase Admin API
+    const { data, error } = await supabase.functions.invoke('send-password-reset', {
+      body: { email }
     });
 
     if (error) {
-      throw new Error(error.message);
-    }
-
-    // Send custom password reset email
-    try {
-      const resetLink = `${window.location.origin}/reset-password`;
-      await supabase.functions.invoke('send-password-reset', {
-        body: { email, resetLink }
-      });
-    } catch (emailError) {
-      console.error('Failed to send custom password reset email:', emailError);
-      // Don't throw - the Supabase default email will still be sent
+      throw new Error(error.message || 'Failed to send password reset email');
     }
   };
 

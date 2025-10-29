@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { Resend } from "npm:resend@4.0.0";
 import { renderToString } from "npm:react-dom@18.3.1/server";
 import React from "npm:react@18.3.1";
@@ -13,7 +14,6 @@ const corsHeaders = {
 
 interface PasswordResetRequest {
   email: string;
-  resetLink: string;
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -22,10 +22,44 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { email, resetLink }: PasswordResetRequest = await req.json();
+    const { email }: PasswordResetRequest = await req.json();
 
-    console.log(`Sending password reset email to: ${email}`);
+    console.log(`Generating password reset link for: ${email}`);
 
+    // Create Supabase admin client to generate reset link
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      }
+    );
+
+    // Generate password reset link using Supabase Admin API
+    const { data, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+      type: 'recovery',
+      email: email,
+      options: {
+        redirectTo: `${req.headers.get('origin') || 'https://jcfjsvbdugtabrvrbvgk.supabase.co'}/reset-password`,
+      },
+    });
+
+    if (linkError) {
+      console.error("Error generating reset link:", linkError);
+      throw new Error(linkError.message);
+    }
+
+    if (!data?.properties?.action_link) {
+      throw new Error("Failed to generate reset link");
+    }
+
+    const resetLink = data.properties.action_link;
+    console.log(`Reset link generated successfully for: ${email}`);
+
+    // Render and send custom email via Resend
     const html = renderToString(
       React.createElement(PasswordResetEmail, { email, resetLink })
     );
@@ -44,7 +78,7 @@ const handler = async (req: Request): Promise<Response> => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: any) {
-    console.error("Error sending password reset email:", error);
+    console.error("Error in password reset flow:", error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
