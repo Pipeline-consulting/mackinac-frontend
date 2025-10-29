@@ -2,3 +2,15 @@ project_id = "jcfjsvbdugtabrvrbvgk"
 
 [functions.manage-user-roles]
 verify_jwt = true
+
+[functions.send-welcome-email]
+verify_jwt = false
+
+[functions.send-password-reset]
+verify_jwt = false
+
+[functions.send-contact-email]
+verify_jwt = false
+
+[functions.test-resend]
+verify_jwt = false
