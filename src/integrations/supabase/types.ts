@@ -218,48 +218,6 @@ export type Database = {
         }
         Relationships: []
       }
-      chat_attachments: {
-        Row: {
-          conversation_id: string
-          created_at: string | null
-          file_name: string
-          file_size: number | null
-          file_type: string
-          id: string
-          message_index: number
-          message_role: string
-          preview_url: string | null
-          storage_url: string
-          user_id: string
-        }
-        Insert: {
-          conversation_id: string
-          created_at?: string | null
-          file_name: string
-          file_size?: number | null
-          file_type: string
-          id?: string
-          message_index: number
-          message_role: string
-          preview_url?: string | null
-          storage_url: string
-          user_id: string
-        }
-        Update: {
-          conversation_id?: string
-          created_at?: string | null
-          file_name?: string
-          file_size?: number | null
-          file_type?: string
-          id?: string
-          message_index?: number
-          message_role?: string
-          preview_url?: string | null
-          storage_url?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       chat_history: {
         Row: {
           agent_id: string | null
