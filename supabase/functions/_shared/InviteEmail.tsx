@@ -12,14 +12,14 @@ export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps): JSX.
     React.createElement('body', { style: { fontFamily: 'Arial, sans-serif', lineHeight: '1.6', color: '#333', margin: '0', padding: '0', backgroundColor: '#f4f4f4' } },
       React.createElement('div', { style: { maxWidth: '600px', margin: '20px auto', background: 'white', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' } },
         React.createElement('div', { style: { backgroundColor: '#f8f8f8', padding: '30px 20px', textAlign: 'center', borderBottom: '1px solid #e0e0e0' } },
-          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png', alt: 'Mackinaw Center', style: { maxWidth: '200px', height: 'auto' } })
+          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png', alt: 'Mackinaw Center', style: { maxWidth: '200px', height: 'auto', display: 'block', margin: '0 auto' } })
         ),
         React.createElement('div', { style: { padding: '40px 30px' } },
           React.createElement('h1', { style: { color: '#333', marginTop: 0 } }, "You've Been Invited!"),
           React.createElement('p', null, `Hi ${name},`),
           React.createElement('p', null, "You've been invited to join the Mackinaw Center Research platform. Click the button below to accept your invitation and set up your account."),
           React.createElement('div', { style: { textAlign: 'center' } },
-            React.createElement('a', { href: inviteLink, style: { display: 'inline-block', padding: '14px 32px', backgroundColor: '#0066cc', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' } }, 'Accept Invitation')
+            React.createElement('a', { href: inviteLink, style: { display: 'inline-block', padding: '14px 32px', backgroundColor: '#006C85', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' } }, 'Accept Invitation')
           ),
           React.createElement('p', { style: { fontSize: '14px', color: '#666', marginTop: '30px' } },
             "If you didn't expect this invitation, you can safely ignore this email."
