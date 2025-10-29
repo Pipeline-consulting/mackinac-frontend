@@ -491,6 +491,15 @@ export default function ChatPage() {
           content: msg.content,
           sender: msg.role === 'user' ? 'user' : 'ai',
           timestamp: new Date(msg.timestamp),
+          // Map attachments from stored conversation
+          attachments: msg.attachments ? msg.attachments.map((att: any) => ({
+            id: att.id || `${conversationId}-${index}-${att.name}`,
+            name: att.name,
+            size: att.size || 0,
+            type: att.type || 'application/octet-stream',
+            url: att.url,
+            previewUrl: att.previewUrl || att.url
+          })) : undefined,
           // Map additional fields that might be present in stored conversations
           references: msg.references || null,
           sources: undefined, // Hide sources for past conversations
@@ -701,7 +710,7 @@ export default function ChatPage() {
         size: file.size,
         type: file.type,
         url: publicUrl,
-        previewUrl: file.type.startsWith('image/') ? publicUrl : undefined
+        previewUrl: publicUrl // Store preview URL for all file types
       });
     }
     return attachments;
@@ -1179,17 +1188,19 @@ export default function ChatPage() {
               </div>}
             {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
                 {message.content && <p className="text-sm">{message.content}</p>}
-                {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
-                    <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                 {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
+                    <div className="flex flex-wrap gap-2">
                       {message.attachments.map(attachment => {
               const FileIcon = getFileIcon(attachment.type);
               const isImage = attachment.type.startsWith('image/');
               const isPDF = attachment.type.includes('pdf');
-              return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5" title={`Open ${attachment.name}`}>
+              const isDoc = attachment.type.includes('word') || attachment.type.includes('document');
+              return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5 w-full sm:w-[160px]" title={`Open ${attachment.name}`}>
                           <div className="aspect-square flex items-center justify-center overflow-hidden">
-                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
-                                <FileIcon className="h-12 w-12 text-primary-foreground/60" />
+                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-4">
+                                <FileIcon className="h-10 w-10 text-primary-foreground/60" />
                                 {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
+                                {isDoc && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">DOC</span>}
                               </div>}
                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                               <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
