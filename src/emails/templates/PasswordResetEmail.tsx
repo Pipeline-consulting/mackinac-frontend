@@ -23,7 +23,7 @@ export const PasswordResetEmail = ({ resetLink }: PasswordResetEmailProps) => {
       <body>
         <div className="container">
           <div className="header">
-            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.svg" alt="Mackinaw Center" />
+            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.png" alt="Mackinaw Center" />
           </div>
           <div className="content">
             <h2>Reset Your Password</h2>

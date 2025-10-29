@@ -24,7 +24,7 @@ export const PasswordResetEmail = ({ resetLink }: PasswordResetEmailProps) => {
     React.createElement('body', null,
       React.createElement('div', { className: 'container' },
         React.createElement('div', { className: 'header' },
-          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.svg', alt: 'Mackinaw Center' })
+          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.png', alt: 'Mackinaw Center' })
         ),
         React.createElement('div', { className: 'content' },
           React.createElement('h2', null, 'Reset Your Password'),
