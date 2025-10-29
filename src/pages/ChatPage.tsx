@@ -796,7 +796,16 @@ export default function ChatPage() {
                   ...msg, 
                   answer: data.answer,
                   references: data.references,
-                  content: data.answer, // Set content to answer for display
+                  content: data.answer,
+                  // Capture attachments from backend response
+                  attachments: data.attachments ? data.attachments.map((att: any) => ({
+                    id: att.id || `backend-${Date.now()}-${att.name}`,
+                    name: att.name,
+                    size: att.size || 0,
+                    type: att.type || 'application/octet-stream',
+                    url: att.url,
+                    previewUrl: att.preview_url || att.previewUrl || att.url
+                  })) : undefined,
                   isStreaming: false 
                 };
               }
@@ -806,6 +815,25 @@ export default function ChatPage() {
           // onCompletion
           (data) => {
             console.log('Completion data:', data);
+            // Also capture attachments if they come in completion event
+            if (data.attachments) {
+              setMessages(prev => prev.map(msg => {
+                if (msg.id === aiMessageId) {
+                  return {
+                    ...msg,
+                    attachments: data.attachments.map((att: any) => ({
+                      id: att.id || `backend-${Date.now()}-${att.name}`,
+                      name: att.name,
+                      size: att.size || 0,
+                      type: att.type || 'application/octet-stream',
+                      url: att.url,
+                      previewUrl: att.preview_url || att.previewUrl || att.url
+                    }))
+                  };
+                }
+                return msg;
+              }));
+            }
             setIsLoading(false);
             setTimeout(() => saveConversationToHistory(), 100);
           },
