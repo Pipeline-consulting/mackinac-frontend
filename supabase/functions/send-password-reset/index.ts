@@ -31,7 +31,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const emailResponse = await resend.emails.send({
-      from: "Mackinaw Center <noreply@research.mackinac.org>",
+      from: "Mackinac Center <noreply@research.mackinac.org>",
       to: [email],
       subject: "Reset Your Password",
       html,

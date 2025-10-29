@@ -12,7 +12,7 @@ export const ContactNotificationEmail = ({ name, email, subject, message }: Cont
       <body style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif', backgroundColor: '#f4f4f4', margin: '0', padding: '0' }}>
         <div style={{ maxWidth: '600px', margin: '40px auto', backgroundColor: '#ffffff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
         <div style={{ backgroundColor: '#f8f8f8', padding: '40px 20px', textAlign: 'center', borderBottom: '1px solid #e0e0e0' }}>
-          <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.svg" alt="Mackinaw Center" style={{ maxWidth: '200px', height: 'auto', display: 'block', margin: '0 auto' }} />
+          <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.svg" alt="Mackinac Center" style={{ maxWidth: '200px', height: 'auto', display: 'block', margin: '0 auto' }} />
         </div>
           <div style={{ padding: '30px' }}>
             <h2 style={{ color: '#333', fontSize: '20px', marginTop: '0' }}>Contact Details</h2>
@@ -30,7 +30,7 @@ export const ContactNotificationEmail = ({ name, email, subject, message }: Cont
             </p>
           </div>
           <div style={{ backgroundColor: '#f8f8f8', padding: '20px 30px', textAlign: 'center', color: '#999', fontSize: '14px' }}>
-            <p>&copy; {new Date().getFullYear()} Mackinaw Center. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} Mackinac Center. All rights reserved.</p>
           </div>
         </div>
       </body>

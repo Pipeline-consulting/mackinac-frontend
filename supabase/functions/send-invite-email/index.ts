@@ -32,9 +32,9 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const emailResponse = await resend.emails.send({
-      from: "Mackinaw Center <noreply@research.mackinac.org>",
+      from: "Mackinac Center <noreply@research.mackinac.org>",
       to: [email],
-      subject: "You've Been Invited to Mackinaw Center Research",
+      subject: "You've Been Invited to Mackinac Center Research",
       html,
     });
 
