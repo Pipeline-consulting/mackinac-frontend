@@ -23,7 +23,7 @@ const handler = async (req: Request): Promise<Response> => {
     console.log(`Sending test email to: ${email}`);
 
     const emailResponse = await resend.emails.send({
-      from: "Mackinaw Center <onboarding@resend.dev>",
+      from: "Mackinaw Center <noreply@research.mackinac.org>",
       to: [email],
       subject: "Resend API Test - Success!",
       html: `

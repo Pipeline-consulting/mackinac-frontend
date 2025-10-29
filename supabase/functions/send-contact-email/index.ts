@@ -27,7 +27,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Send confirmation to user
     const userEmailResponse = await resend.emails.send({
-      from: "Mackinaw Center <onboarding@resend.dev>",
+      from: "Mackinaw Center <noreply@research.mackinac.org>",
       to: [email],
       subject: "We Received Your Message",
       html: `
@@ -71,8 +71,8 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Send notification to admin
     const adminEmailResponse = await resend.emails.send({
-      from: "Mackinaw Center <onboarding@resend.dev>",
-      to: ["support@mackinawcenter.com"], // Change to your admin email
+      from: "Mackinaw Center <noreply@research.mackinac.org>",
+      to: ["support@research.mackinac.org"],
       subject: `New Contact Form: ${subject}`,
       html: `
         <!DOCTYPE html>
