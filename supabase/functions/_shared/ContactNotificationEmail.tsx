@@ -13,8 +13,8 @@ export const ContactNotificationEmail = ({ name, email, subject, message }: Cont
       React.createElement('style', null, `
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background-color: #f4f4f4; margin: 0; padding: 0; }
         .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        .header { background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); padding: 30px 20px; text-align: center; }
-        .header h1 { color: #ffffff; margin: 0; font-size: 24px; }
+        .header { background-color: #f8f8f8; padding: 40px 20px; text-align: center; border-bottom: 1px solid #e0e0e0; }
+        .header img { max-width: 200px; height: auto; }
         .content { padding: 30px; }
         .content h2 { color: #333; font-size: 20px; margin-top: 0; }
         .content p { color: #666; line-height: 1.6; font-size: 16px; margin: 10px 0; }
@@ -27,7 +27,7 @@ export const ContactNotificationEmail = ({ name, email, subject, message }: Cont
     React.createElement('body', null,
       React.createElement('div', { className: 'container' },
         React.createElement('div', { className: 'header' },
-          React.createElement('h1', null, '🔔 New Contact Form Submission')
+          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.svg', alt: 'Mackinaw Center' })
         ),
         React.createElement('div', { className: 'content' },
           React.createElement('h2', null, 'Contact Details'),
