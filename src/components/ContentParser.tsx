@@ -240,7 +240,7 @@ export function ContentParser({
     return (
       <>
         {parts.map((part, i) => {
-          if (!part.isMatch) return <React.Fragment key={i}>{part.text}</React.Fragment>;
+          if (!part.isMatch) return <span key={i}>{part.text}</span>;
           
           const matchIdx = matchIndexRef.current;
           const isCurrent = matchIdx === currentMatchIndex;
@@ -275,7 +275,7 @@ export function ContentParser({
       }
       if (Array.isArray(children)) {
         return children.map((child, idx) => 
-          typeof child === 'string' ? <React.Fragment key={idx}>{highlightText(child)}</React.Fragment> : child
+          typeof child === 'string' ? <span key={idx}>{highlightText(child)}</span> : child
         );
       }
       return children;
