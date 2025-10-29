@@ -1474,10 +1474,10 @@ export default function ChatPage() {
                 {selectedFiles.length} file(s) selected
               </span>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
               {selectedFiles.map((file, index) => {
             const FileIcon = getFileIcon(file.type);
-            return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
+            return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border w-full md:max-w-[250px]">
                     <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{file.name}</p>
