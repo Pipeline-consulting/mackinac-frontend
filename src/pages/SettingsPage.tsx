@@ -268,7 +268,8 @@ export default function SettingsPage() {
         options: {
           data: {
             name: newMemberName,
-          }
+          },
+          emailRedirectTo: `${window.location.origin}/reset-password`
         }
       });
 
@@ -302,8 +303,33 @@ export default function SettingsPage() {
           toast.warning('User created but failed to assign admin role. Please assign manually.');
         }
       }
-      
-      toast.success(`Invitation sent to ${newMemberEmail}. They will receive a confirmation email.`);
+
+      // Generate password reset link for the new user
+      const { data: resetData, error: resetError } = await supabase.auth.resetPasswordForEmail(
+        newMemberEmail,
+        { redirectTo: `${window.location.origin}/reset-password` }
+      );
+
+      if (resetError) {
+        console.error('Error generating reset link:', resetError);
+      }
+
+      // Send branded invite email via edge function
+      const inviteLink = `${window.location.origin}/reset-password`;
+      const { error: emailError } = await supabase.functions.invoke('send-invite-email', {
+        body: {
+          email: newMemberEmail,
+          name: newMemberName,
+          inviteLink: inviteLink
+        }
+      });
+
+      if (emailError) {
+        console.error('Error sending invite email:', emailError);
+        toast.warning('User created but failed to send branded invitation email.');
+      } else {
+        toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
+      }
       
       // Reset form and close modal
       setNewMemberName("");

@@ -7,6 +7,7 @@ import { WelcomeEmail } from "@/emails/templates/WelcomeEmail";
 import { PasswordResetEmail } from "@/emails/templates/PasswordResetEmail";
 import { ContactConfirmationEmail } from "@/emails/templates/ContactConfirmationEmail";
 import { ContactNotificationEmail } from "@/emails/templates/ContactNotificationEmail";
+import { InviteEmail } from "@/emails/templates/InviteEmail";
 import { renderEmailToHtml, EmailTemplate } from "@/emails/emailRenderer";
 
 const emailTemplates: EmailTemplate[] = [
@@ -28,6 +29,17 @@ const emailTemplates: EmailTemplate[] = [
     sampleProps: {
       email: "john.doe@example.com",
       resetLink: "https://example.com/reset-password?token=abc123",
+    },
+  },
+  {
+    id: "invite",
+    name: "Team Invitation",
+    description: "Sent when inviting new team members",
+    component: InviteEmail,
+    sampleProps: {
+      name: "Jane Smith",
+      email: "jane.smith@example.com",
+      inviteLink: "https://research.mackinac.org/auth?token=xyz789&type=invite",
     },
   },
   {
