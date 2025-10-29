@@ -22,7 +22,7 @@ export const ContactConfirmationEmail = ({ name }: ContactConfirmationEmailProps
       <body>
         <div className="container">
           <div className="header">
-            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/logo.png" alt="Mackinaw Center" />
+            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png" alt="Mackinaw Center" />
           </div>
           <div className="content">
             <div className="checkmark">✓</div>
