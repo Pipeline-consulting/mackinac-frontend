@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { Badge } from "../components/ui/badge";
+import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
 
 interface TeamMember {
   id: string;
@@ -462,6 +463,7 @@ export default function SettingsPage() {
         <TabsList>
           <TabsTrigger value="account">Account</TabsTrigger>
           {isCurrentUserAdmin && <TabsTrigger value="members">Members</TabsTrigger>}
+          <TabsTrigger value="email-templates">Email Templates</TabsTrigger>
         </TabsList>
         
         <TabsContent value="account" className="mt-6 space-y-6">
@@ -777,6 +779,10 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
         )}
+
+        <TabsContent value="email-templates" className="mt-6">
+          <EmailTemplatePreview />
+        </TabsContent>
       </Tabs>
     </div>
   );
