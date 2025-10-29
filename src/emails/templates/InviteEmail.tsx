@@ -9,28 +9,18 @@ export interface InviteEmailProps {
 export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps) => {
   return (
     <html>
-      <head>
-        <style>{`
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f4f4f4; }
-          .container { max-width: 600px; margin: 20px auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-          .header { background-color: #f8f8f8; padding: 30px 20px; text-align: center; border-bottom: 1px solid #e0e0e0; }
-          .header img { max-width: 200px; height: auto; }
-          .content { padding: 40px 30px; }
-          .button { display: inline-block; padding: 14px 32px; background-color: #0066cc; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold; }
-          .footer { background-color: #f8f8f8; padding: 20px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #e0e0e0; }
-        `}</style>
-      </head>
-      <body>
-        <div className="container">
-          <div className="header">
-            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png" alt="Mackinaw Center" />
+      <head />
+      <body style={{ fontFamily: 'Arial, sans-serif', lineHeight: '1.6', color: '#333', margin: '0', padding: '0', backgroundColor: '#f4f4f4' }}>
+        <div style={{ maxWidth: '600px', margin: '20px auto', background: 'white', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+          <div style={{ backgroundColor: '#f8f8f8', padding: '30px 20px', textAlign: 'center', borderBottom: '1px solid #e0e0e0' }}>
+            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png" alt="Mackinaw Center" style={{ maxWidth: '200px', height: 'auto' }} />
           </div>
-          <div className="content">
+          <div style={{ padding: '40px 30px' }}>
             <h1 style={{ color: '#333', marginTop: 0 }}>You've Been Invited!</h1>
             <p>Hi {name},</p>
             <p>You've been invited to join the Mackinaw Center Research platform. Click the button below to accept your invitation and set up your account.</p>
             <div style={{ textAlign: 'center' }}>
-              <a href={inviteLink} className="button">Accept Invitation</a>
+              <a href={inviteLink} style={{ display: 'inline-block', padding: '14px 32px', backgroundColor: '#0066cc', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' }}>Accept Invitation</a>
             </div>
             <p style={{ fontSize: '14px', color: '#666', marginTop: '30px' }}>
               If you didn't expect this invitation, you can safely ignore this email.
@@ -40,7 +30,7 @@ export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps) => {
               <a href={inviteLink} style={{ color: '#0066cc', wordBreak: 'break-all' }}>{inviteLink}</a>
             </p>
           </div>
-          <div className="footer">
+          <div style={{ backgroundColor: '#f8f8f8', padding: '20px', textAlign: 'center', fontSize: '12px', color: '#666', borderTop: '1px solid #e0e0e0' }}>
             <p>&copy; 2024 Mackinaw Center. All rights reserved.</p>
           </div>
         </div>

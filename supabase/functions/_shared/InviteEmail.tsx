@@ -7,44 +7,33 @@ export interface InviteEmailProps {
 }
 
 export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps): JSX.Element => {
-  return (
-    <html>
-      <head>
-        <style>{`
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f4f4f4; }
-          .container { max-width: 600px; margin: 20px auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-          .header { background-color: #f8f8f8; padding: 30px 20px; text-align: center; border-bottom: 1px solid #e0e0e0; }
-          .header img { max-width: 200px; height: auto; }
-          .content { padding: 40px 30px; }
-          .button { display: inline-block; padding: 14px 32px; background-color: #0066cc; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold; }
-          .footer { background-color: #f8f8f8; padding: 20px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #e0e0e0; }
-        `}</style>
-      </head>
-      <body>
-        <div className="container">
-          <div className="header">
-            <img src="https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png" alt="Mackinaw Center" />
-          </div>
-          <div className="content">
-            <h1 style={{ color: '#333', marginTop: 0 }}>You've Been Invited!</h1>
-            <p>Hi {name},</p>
-            <p>You've been invited to join the Mackinaw Center Research platform. Click the button below to accept your invitation and set up your account.</p>
-            <div style={{ textAlign: 'center' }}>
-              <a href={inviteLink} className="button">Accept Invitation</a>
-            </div>
-            <p style={{ fontSize: '14px', color: '#666', marginTop: '30px' }}>
-              If you didn't expect this invitation, you can safely ignore this email.
-            </p>
-            <p style={{ fontSize: '14px', color: '#666' }}>
-              If the button doesn't work, copy and paste this link into your browser:<br />
-              <a href={inviteLink} style={{ color: '#0066cc', wordBreak: 'break-all' }}>{inviteLink}</a>
-            </p>
-          </div>
-          <div className="footer">
-            <p>&copy; 2024 Mackinaw Center. All rights reserved.</p>
-          </div>
-        </div>
-      </body>
-    </html>
+  return React.createElement('html', null,
+    React.createElement('head', null),
+    React.createElement('body', { style: { fontFamily: 'Arial, sans-serif', lineHeight: '1.6', color: '#333', margin: '0', padding: '0', backgroundColor: '#f4f4f4' } },
+      React.createElement('div', { style: { maxWidth: '600px', margin: '20px auto', background: 'white', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' } },
+        React.createElement('div', { style: { backgroundColor: '#f8f8f8', padding: '30px 20px', textAlign: 'center', borderBottom: '1px solid #e0e0e0' } },
+          React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png', alt: 'Mackinaw Center', style: { maxWidth: '200px', height: 'auto' } })
+        ),
+        React.createElement('div', { style: { padding: '40px 30px' } },
+          React.createElement('h1', { style: { color: '#333', marginTop: 0 } }, "You've Been Invited!"),
+          React.createElement('p', null, `Hi ${name},`),
+          React.createElement('p', null, "You've been invited to join the Mackinaw Center Research platform. Click the button below to accept your invitation and set up your account."),
+          React.createElement('div', { style: { textAlign: 'center' } },
+            React.createElement('a', { href: inviteLink, style: { display: 'inline-block', padding: '14px 32px', backgroundColor: '#0066cc', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' } }, 'Accept Invitation')
+          ),
+          React.createElement('p', { style: { fontSize: '14px', color: '#666', marginTop: '30px' } },
+            "If you didn't expect this invitation, you can safely ignore this email."
+          ),
+          React.createElement('p', { style: { fontSize: '14px', color: '#666' } },
+            "If the button doesn't work, copy and paste this link into your browser:",
+            React.createElement('br', null),
+            React.createElement('a', { href: inviteLink, style: { color: '#0066cc', wordBreak: 'break-all' } }, inviteLink)
+          )
+        ),
+        React.createElement('div', { style: { backgroundColor: '#f8f8f8', padding: '20px', textAlign: 'center', fontSize: '12px', color: '#666', borderTop: '1px solid #e0e0e0' } },
+          React.createElement('p', null, '© 2024 Mackinaw Center. All rights reserved.')
+        )
+      )
+    )
   );
 };
