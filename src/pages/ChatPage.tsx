@@ -485,21 +485,24 @@ export default function ChatPage() {
     try {
       const conversation = await api.getConversation(user.id, conversationId);
       if (conversation && conversation.messages) {
+        // Load attachments from database
+        const attachmentsByMessage = await loadAttachmentsFromDatabase(conversationId);
+        
         // Convert API messages to local Message format
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
           id: `${conversationId}-${index}`,
           content: msg.content,
           sender: msg.role === 'user' ? 'user' : 'ai',
           timestamp: new Date(msg.timestamp),
-          // Map attachments from stored conversation
-          attachments: msg.attachments ? msg.attachments.map((att: any) => ({
+          // Map attachments from database (overrides backend attachments if they exist)
+          attachments: attachmentsByMessage.get(index) || (msg.attachments ? msg.attachments.map((att: any) => ({
             id: att.id || `${conversationId}-${index}-${att.name}`,
             name: att.name,
             size: att.size || 0,
             type: att.type || 'application/octet-stream',
             url: att.url,
             previewUrl: att.previewUrl || att.url
-          })) : undefined,
+          })) : undefined),
           // Map additional fields that might be present in stored conversations
           references: msg.references || null,
           sources: undefined, // Hide sources for past conversations
@@ -684,6 +687,71 @@ export default function ChatPage() {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
+  // Save attachments to Supabase database
+  const saveAttachmentsToDatabase = async (
+    attachments: FileAttachment[],
+    conversationId: string,
+    messageIndex: number,
+    messageRole: 'user' | 'assistant'
+  ) => {
+    if (!user?.id || !attachments.length) return;
+    
+    const attachmentRecords = attachments.map(att => ({
+      user_id: user.id,
+      conversation_id: conversationId,
+      message_index: messageIndex,
+      message_role: messageRole,
+      file_name: att.name,
+      file_type: att.type,
+      file_size: att.size,
+      storage_url: att.url,
+      preview_url: att.previewUrl
+    }));
+    
+    const { error } = await supabase
+      .from('chat_attachments')
+      .insert(attachmentRecords);
+      
+    if (error) console.error('Error saving attachments:', error);
+  };
+
+  // Load attachments from Supabase database
+  const loadAttachmentsFromDatabase = async (
+    conversationId: string
+  ): Promise<Map<number, FileAttachment[]>> => {
+    if (!user?.id) return new Map();
+    
+    const { data, error } = await supabase
+      .from('chat_attachments')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('conversation_id', conversationId)
+      .order('message_index');
+      
+    if (error) {
+      console.error('Error loading attachments:', error);
+      return new Map();
+    }
+    
+    // Group attachments by message index
+    const attachmentsByMessage = new Map<number, FileAttachment[]>();
+    data.forEach(record => {
+      const attachment: FileAttachment = {
+        id: record.id,
+        name: record.file_name,
+        size: record.file_size || 0,
+        type: record.file_type,
+        url: record.storage_url,
+        previewUrl: record.preview_url || record.storage_url
+      };
+      
+      const existing = attachmentsByMessage.get(record.message_index) || [];
+      attachmentsByMessage.set(record.message_index, [...existing, attachment]);
+    });
+    
+    return attachmentsByMessage;
+  };
+
   const uploadFilesToSupabase = async (files: File[]): Promise<FileAttachment[]> => {
     const {
       supabase
@@ -741,6 +809,16 @@ export default function ChatPage() {
     };
     const messageText = input;
     setMessages(prev => [...prev, userMessage]);
+    
+    // Save user attachments to database
+    const currentConvId = conversationId || `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    if (!conversationId) setConversationId(currentConvId);
+    
+    const userMessageIndex = messages.length; // Index of the user message
+    if (attachments.length > 0) {
+      await saveAttachmentsToDatabase(attachments, currentConvId, userMessageIndex, 'user');
+    }
+    
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
@@ -813,26 +891,32 @@ export default function ChatPage() {
             }));
           },
           // onCompletion
-          (data) => {
+          async (data) => {
             console.log('Completion data:', data);
             // Also capture attachments if they come in completion event
             if (data.attachments) {
+              const aiAttachments = data.attachments.map((att: any) => ({
+                id: att.id || `backend-${Date.now()}-${att.name}`,
+                name: att.name,
+                size: att.size || 0,
+                type: att.type || 'application/octet-stream',
+                url: att.url,
+                previewUrl: att.preview_url || att.previewUrl || att.url
+              }));
+              
               setMessages(prev => prev.map(msg => {
                 if (msg.id === aiMessageId) {
                   return {
                     ...msg,
-                    attachments: data.attachments.map((att: any) => ({
-                      id: att.id || `backend-${Date.now()}-${att.name}`,
-                      name: att.name,
-                      size: att.size || 0,
-                      type: att.type || 'application/octet-stream',
-                      url: att.url,
-                      previewUrl: att.preview_url || att.previewUrl || att.url
-                    }))
+                    attachments: aiAttachments
                   };
                 }
                 return msg;
               }));
+              
+              // Save AI attachments to database
+              const aiMessageIndex = messages.length + 1; // User message + AI message
+              await saveAttachmentsToDatabase(aiAttachments, currentConvId, aiMessageIndex, 'assistant');
             }
             setIsLoading(false);
             setTimeout(() => saveConversationToHistory(), 100);
@@ -1214,242 +1298,126 @@ export default function ChatPage() {
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
-            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
-                {message.content && <p className="text-sm">{message.content}</p>}
-                 {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
+            {message.sender === "user" ? <div className={`max-w-md rounded-lg bg-shakespeare-500 text-primary-foreground`}>
+                <div className="p-3">
+                  {message.content && <p className="text-sm">{message.content}</p>}
+                </div>
+                
+                {/* Attachments row - shown BELOW message text */}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className="px-3 pb-3">
                     <div className="flex flex-wrap gap-2">
-                      {message.attachments.map(attachment => {
-              const FileIcon = getFileIcon(attachment.type);
-              const isImage = attachment.type.startsWith('image/');
-              const isPDF = attachment.type.includes('pdf');
-              const isDoc = attachment.type.includes('word') || attachment.type.includes('document');
-              return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5 w-full sm:w-[160px]" title={`Open ${attachment.name}`}>
-                          <div className="aspect-square flex items-center justify-center overflow-hidden">
-                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-4">
-                                <FileIcon className="h-10 w-10 text-primary-foreground/60" />
-                                {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
-                                {isDoc && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">DOC</span>}
-                              </div>}
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                      {message.attachments.map((attachment) => {
+                        const isImage = attachment.type.startsWith('image/');
+                        const isPDF = attachment.type.includes('pdf');
+                        
+                        return (
+                          <a
+                            key={attachment.id}
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative block w-20 h-20 rounded-lg overflow-hidden border-2 border-primary-foreground/20 hover:border-primary-foreground transition-colors"
+                            title={attachment.name}
+                          >
+                            {isImage ? (
+                              <img
+                                src={attachment.previewUrl || attachment.url}
+                                alt={attachment.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : isPDF ? (
+                              <div className="w-full h-full bg-red-50 flex flex-col items-center justify-center">
+                                <FileText className="w-8 h-8 text-red-600" />
+                                <span className="text-[10px] text-red-600 font-medium mt-1">PDF</span>
+                              </div>
+                            ) : (
+                              <div className="w-full h-full bg-blue-50 flex flex-col items-center justify-center">
+                                <File className="w-8 h-8 text-blue-600" />
+                                <span className="text-[10px] text-blue-600 font-medium mt-1">DOC</span>
+                              </div>
+                            )}
+                            
+                            {/* Hover overlay */}
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <ExternalLink className="w-5 h-5 text-white" />
                             </div>
-                          </div>
-                          <div className="p-2 border-t border-primary-foreground/10">
-                            <p className="text-xs font-medium truncate text-primary-foreground">{attachment.name}</p>
-                            <p className="text-xs text-primary-foreground/60">{formatFileSize(attachment.size)}</p>
-                          </div>
-                        </a>;
-            })}
+                          </a>
+                        );
+                      })}
                     </div>
-                  </div>}
+                  </div>
+                )}
               </div> : <div className="flex flex-col max-w-2xl">
                 <div className="p-3 bg-muted rounded-lg">
                   <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                    {message.isStreaming ? <div className="flex items-start gap-2">
+                    {message.isStreaming ? (
+                      <div className="flex items-start gap-2">
                         <div className="flex-1 min-h-[20px]">
-                          {(message.streamingAnswer || message.content) ? <div>
-                            {/* Show streaming answer */}
-                            {message.streamingAnswer && <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                              // Customize code blocks
-                              code: ({
-                                node,
-                                className,
-                                children,
-                                ...props
-                              }: any) => {
-                                const match = /language-(\w+)/.exec(className || '');
-                                const isInline = !match;
-                                return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                                            <code className={className} {...props}>
-                                              {children}
-                                            </code>
-                                          </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                                              {children}
-                                            </code>;
-                              },
-                              // Customize links
-                              a: ({
-                                children,
-                                href,
-                                ...props
-                              }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                                          {children}
-                                        </a>,
-                              // Customize blockquotes
-                              blockquote: ({
-                                children,
-                                ...props
-                              }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                                          {children}
-                                        </blockquote>,
-                              // Customize lists
-                              ul: ({
-                                children,
-                                ...props
-                              }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                                          {children}
-                                        </ul>,
-                              ol: ({
-                                children,
-                                ...props
-                              }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                                          {children}
-                                        </ol>,
-                              // Customize headings
-                              h1: ({
-                                children,
-                                ...props
-                              }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                                          {children}
-                                        </h1>,
-                              h2: ({
-                                children,
-                                ...props
-                              }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                                          {children}
-                                        </h2>,
-                              h3: ({
-                                children,
-                                ...props
-                              }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                                          {children}
-                                        </h3>
-                            }}>
-                              {message.streamingAnswer}
-                            </ReactMarkdown>}
-                            
-                            {/* Show streaming references */}
-                            {message.streamingReferences && (
-                              <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded">
-                                <div className="text-xs font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                                  References:
+                          {(message.streamingAnswer || message.content) ? (
+                            <div>
+                              {/* Streaming content */}
+                              {message.streamingAnswer && (
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {message.streamingAnswer}
+                                </ReactMarkdown>
+                              )}
+                              {message.streamingReferences && (
+                                <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded">
+                                  <div className="text-xs font-semibold text-amber-900 mb-1">References:</div>
+                                  <div className="text-xs text-amber-800" dangerouslySetInnerHTML={{ __html: message.streamingReferences }} />
                                 </div>
-                                <div 
-                                  className="text-xs text-amber-800 dark:text-amber-200 prose prose-sm max-w-none"
-                                  dangerouslySetInnerHTML={{ __html: message.streamingReferences }}
-                                />
-                              </div>
-                            )}
-                          </div> : <div className="text-muted-foreground text-xs">Thinking...</div>}
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-muted-foreground text-xs">Thinking...</div>
+                          )}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '0ms'
-                  }}></div>
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '150ms'
-                  }}></div>
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '300ms'
-                  }}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                         </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                // Customize code blocks
-                code: ({
-                  node,
-                  className,
-                  children,
-                  ...props
-                }: any) => {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const isInline = !match;
-                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                              <code className={className} {...props}>
-                                {children}
-                              </code>
-                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                              {children}
-                            </code>;
-                },
-                // Customize links
-                a: ({
-                  children,
-                  href,
-                  ...props
-                }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                            {children}
-                          </a>,
-                // Customize blockquotes
-                blockquote: ({
-                  children,
-                  ...props
-                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                            {children}
-                          </blockquote>,
-                // Customize lists
-                ul: ({
-                  children,
-                  ...props
-                }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                            {children}
-                          </ul>,
-                ol: ({
-                  children,
-                  ...props
-                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                            {children}
-                          </ol>,
-                // Customize headings
-                h1: ({
-                  children,
-                  ...props
-                }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                            {children}
-                          </h1>,
-                h2: ({
-                  children,
-                  ...props
-                }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                            {children}
-                          </h2>,
-                h3: ({
-                  children,
-                  ...props
-                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                            {children}
-                          </h3>
-              }}>
+                      </div>
+                    ) : (
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {message.content}
-                       </ReactMarkdown>}
+                      </ReactMarkdown>
+                    )}
                   </div>
                 </div>
                 
-                {/* Legal References - highlighted display */}
-                {message.references && <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                {/* References section */}
+                {message.references && (
+                  <Card className="mt-2 p-3 bg-amber-50 border border-amber-200">
                     <div className="flex items-start gap-2">
                       <div className="flex-shrink-0 mt-0.5">
-                        <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
+                        <div className="w-5 h-5 bg-amber-100 rounded-full flex items-center justify-center">
+                          <span className="text-xs font-bold text-amber-800">⚖</span>
                         </div>
                       </div>
                       <div className="flex-1">
-                        <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                          Legal References
-                        </h4>
-                        <div 
-                          className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
-                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references, conversationId) }}
-                        />
+                        <h4 className="text-sm font-semibold text-amber-900 mb-1">Legal References</h4>
+                        <div className="text-xs text-amber-800" dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references, conversationId) }} />
                       </div>
                     </div>
-                  </Card>}
+                  </Card>
+                )}
                 
-                {/* Sources - collapsible compact display */}
-                {message.sources && message.sources.length > 0 && <details className="mt-2 group">
+                {/* Sources section */}
+                {message.sources && message.sources.length > 0 && (
+                  <details className="mt-2 group">
                     <summary className="cursor-pointer list-none">
-                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
                         <div className="w-4 h-4 flex items-center justify-center">
                           <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
                         </div>
-                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
-                        </span>
+                        <span className="text-sm font-medium text-blue-900">📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}</span>
                       </div>
                     </summary>
                     <div className="mt-2 space-y-1">
                       {message.sources.map((source: any, index: number) => {
                         const docId = source.doc_id || source.id || source._id;
-                        
                         return (
                           <div 
                             key={index} 
@@ -1458,23 +1426,69 @@ export default function ChatPage() {
                                 navigate(`/regulation/${docId}?from=chat&conversation=${conversationId}`);
                               }
                             }}
-                            className={`text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400 transition-all ${docId ? 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-sm' : ''}`}
+                            className={`text-xs p-2 bg-gray-50 rounded border-l-2 border-blue-400 transition-all ${docId ? 'cursor-pointer hover:bg-blue-50 hover:shadow-sm' : ''}`}
                           >
-                            <div className="font-medium text-gray-900 dark:text-gray-100 flex items-center justify-between">
+                            <div className="font-medium text-gray-900 flex items-center justify-between">
                               <span>{index + 1}. {source.title || 'Untitled'}</span>
                               {docId && <ExternalLink className="h-3 w-3 text-blue-500" />}
                             </div>
-                            {source.score && <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
-                                Relevance: {(source.score * 100).toFixed(1)}%
-                              </div>}
-                            {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                                {source.content.slice(0, 150)}...
-                              </div>}
+                            {source.score && <div className="text-gray-500 text-[10px] mt-0.5">Relevance: {(source.score * 100).toFixed(1)}%</div>}
+                            {source.content && <div className="text-gray-600 mt-1 text-[11px]">{source.content.slice(0, 150)}...</div>}
                           </div>
                         );
                       })}
                     </div>
-                  </details>}
+                  </details>
+                )}
+                
+                {/* Attachments row for AI messages - shown BELOW message text */}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="flex flex-wrap gap-2">
+                      {message.attachments.map((attachment) => {
+                        const isImage = attachment.type.startsWith('image/');
+                        const isPDF = attachment.type.includes('pdf');
+                        
+                        return (
+                          <a
+                            key={attachment.id}
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative block w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200 hover:border-primary transition-colors"
+                            title={attachment.name}
+                          >
+                            {isImage ? (
+                              <img
+                                src={attachment.previewUrl || attachment.url}
+                                alt={attachment.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : isPDF ? (
+                              <div className="w-full h-full bg-red-50 flex flex-col items-center justify-center">
+                                <FileText className="w-8 h-8 text-red-600" />
+                                <span className="text-[10px] text-red-600 font-medium mt-1">PDF</span>
+                              </div>
+                            ) : (
+                              <div className="w-full h-full bg-blue-50 flex flex-col items-center justify-center">
+                                <File className="w-8 h-8 text-blue-600" />
+                                <span className="text-[10px] text-blue-600 font-medium mt-1">DOC</span>
+                              </div>
+                            )}
+                            
+                            {/* Hover overlay */}
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <ExternalLink className="w-5 h-5 text-white" />
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                      {message.attachments.length} file{message.attachments.length > 1 ? 's' : ''} attached
+                    </p>
+                  </div>
+                )}
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2">
