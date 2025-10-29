@@ -302,8 +302,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       body: { email }
     });
 
+    // Check for errors in both the response error and data.error fields
     if (error) {
       throw new Error(error.message || 'Failed to send password reset email');
+    }
+    
+    if (data?.error) {
+      throw new Error(data.error || 'Failed to send password reset email');
     }
   };
 
