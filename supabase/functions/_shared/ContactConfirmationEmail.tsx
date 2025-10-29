@@ -14,7 +14,7 @@ export const ContactConfirmationEmail = ({ name }: ContactConfirmationEmailProps
           React.createElement('img', { src: 'https://jcfjsvbdugtabrvrbvgk.supabase.co/storage/v1/object/public/lovable-uploads/Mackinac-Center.png', alt: 'Mackinaw Center', style: { maxWidth: '200px', height: 'auto', display: 'block', margin: '0 auto' } })
         ),
         React.createElement('div', { style: { padding: '40px 30px' } },
-          React.createElement('div', { style: { backgroundColor: '#28a745', color: 'white', width: '50px', height: '50px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '20px auto', fontSize: '30px' } }, '✓'),
+          React.createElement('div', { style: { backgroundColor: '#28a745', color: 'white', width: '50px', height: '50px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '20px 0', fontSize: '30px' } }, '✓'),
           React.createElement('h2', { style: { color: '#333', fontSize: '24px', marginTop: '0' } }, `Thank you, ${name}!`),
           React.createElement('p', { style: { color: '#666', lineHeight: '1.6', fontSize: '16px' } }, 'We have received your message and will get back to you as soon as possible.'),
           React.createElement('p', { style: { color: '#666', lineHeight: '1.6', fontSize: '16px' } }, 'Our team typically responds within 1-2 business days.'),
