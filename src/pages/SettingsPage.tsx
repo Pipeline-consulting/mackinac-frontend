@@ -261,75 +261,26 @@ export default function SettingsPage() {
     try {
       console.log('Creating user with role:', newMemberRole);
       
-      // Create user with Supabase Auth
-      const { data, error } = await supabase.auth.signUp({
-        email: newMemberEmail,
-        password: Math.random().toString(36).slice(-8), // Temporary password
-        options: {
-          data: {
-            name: newMemberName,
-          },
-          emailRedirectTo: `${window.location.origin}/reset-password`
-        }
-      });
-
-      if (error) {
-        if (error.message.includes('already registered')) {
-          toast.error('User is already registered');
-        } else {
-          toast.error(`Failed to send invitation: ${error.message}`);
-        }
-        return;
-      }
-
-      if (!data.user) {
-        toast.error('Failed to create user');
-        return;
-      }
-
-      // Assign role using edge function if admin
-      if (newMemberRole === 'admin') {
-        console.log('Assigning admin role to new user');
-        const { error: roleError } = await supabase.functions.invoke('manage-user-roles', {
-          body: {
-            action: 'assign',
-            target_user_id: data.user.id,
-            role: 'admin'
-          }
-        });
-
-        if (roleError) {
-          console.error('Error assigning admin role:', roleError);
-          toast.warning('User created but failed to assign admin role. Please assign manually.');
-        }
-      }
-
-      // Generate password reset link for the new user
-      const { data: resetData, error: resetError } = await supabase.auth.resetPasswordForEmail(
-        newMemberEmail,
-        { redirectTo: `${window.location.origin}/reset-password` }
-      );
-
-      if (resetError) {
-        console.error('Error generating reset link:', resetError);
-      }
-
-      // Send branded invite email via edge function
-      const inviteLink = `${window.location.origin}/reset-password`;
-      const { error: emailError } = await supabase.functions.invoke('send-invite-email', {
+      // Use admin API to create user without triggering Supabase's default email
+      const { error: createError } = await supabase.functions.invoke('manage-user-roles', {
         body: {
+          action: 'create',
           email: newMemberEmail,
           name: newMemberName,
-          inviteLink: inviteLink
+          role: newMemberRole
         }
       });
 
-      if (emailError) {
-        console.error('Error sending invite email:', emailError);
-        toast.warning('User created but failed to send branded invitation email.');
-      } else {
-        toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
+      if (createError) {
+        if (createError.message?.includes('already registered')) {
+          toast.error('User is already registered');
+        } else {
+          toast.error(`Failed to send invitation: ${createError.message}`);
+        }
+        return;
       }
+
+      toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
       
       // Reset form and close modal
       setNewMemberName("");

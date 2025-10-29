@@ -7,9 +7,11 @@ const corsHeaders = {
 };
 
 interface RoleManagementRequest {
-  action: 'assign' | 'revoke' | 'list' | 'delete';
+  action: 'assign' | 'revoke' | 'list' | 'delete' | 'create';
   target_user_id?: string;
   role?: 'admin' | 'user';
+  email?: string;
+  name?: string;
 }
 
 serve(async (req) => {
@@ -153,6 +155,101 @@ serve(async (req) => {
       console.log('User deleted successfully');
       return new Response(
         JSON.stringify({ success: true, message: 'User deleted' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (body.action === 'create' && body.email && body.name && body.role) {
+      console.log(`Creating new user ${body.email} with role ${body.role}`);
+      
+      // Create user without sending Supabase's default email
+      const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
+        email: body.email,
+        email_confirm: true, // Auto-confirm email
+        user_metadata: {
+          name: body.name
+        }
+      });
+
+      if (createError) {
+        console.error('Error creating user:', createError);
+        throw createError;
+      }
+
+      console.log('User created:', newUser.user.id);
+
+      // Create profile
+      const { error: profileError } = await supabaseClient
+        .from('profiles')
+        .insert({
+          id: newUser.user.id,
+          name: body.name,
+          email: body.email,
+          role: 'user',
+          avatar_url: '/default-avatar.jpg'
+        });
+
+      if (profileError) {
+        console.error('Error creating profile:', profileError);
+        // Don't throw - user is created, we can fix profile manually
+      }
+
+      // Assign role in user_roles table
+      const { error: roleError } = await supabaseClient
+        .from('user_roles')
+        .insert({
+          user_id: newUser.user.id,
+          role: body.role,
+          assigned_by: user.id
+        });
+
+      if (roleError) {
+        console.error('Error assigning role:', roleError);
+        // Don't throw - user is created, we can assign role manually
+      }
+
+      // Generate password reset link
+      const { data: resetData, error: resetError } = await supabaseClient.auth.admin.generateLink({
+        type: 'recovery',
+        email: body.email,
+      });
+
+      if (resetError) {
+        console.error('Error generating reset link:', resetError);
+        throw resetError;
+      }
+
+      console.log('Generated reset link');
+
+      // Send branded invite email via Resend
+      const inviteLink = resetData.properties.action_link;
+      
+      const resendResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-invite-email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')}`
+        },
+        body: JSON.stringify({
+          email: body.email,
+          name: body.name,
+          inviteLink: inviteLink
+        })
+      });
+
+      if (!resendResponse.ok) {
+        console.error('Error sending invite email');
+        throw new Error('Failed to send invite email');
+      }
+
+      console.log('Invite email sent successfully');
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          message: 'User created and invite sent',
+          user_id: newUser.user.id
+        }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
