@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink, Image as ImageIcon, File as FileIcon } from "lucide-react";
+import { FileCard } from "@/components/FileCard";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -678,7 +679,7 @@ export default function ChatPage() {
   const getFileIcon = (fileType: string) => {
     if (fileType.startsWith('image/')) return ImageIcon;
     if (fileType.includes('pdf')) return FileText;
-    return File;
+    return FileIcon;
   };
   const formatFileSize = (bytes: number) => {
     if (bytes === 0) return '0 Bytes';
@@ -695,6 +696,8 @@ export default function ChatPage() {
     messageRole: 'user' | 'assistant'
   ) => {
     if (!user?.id || !attachments.length) return;
+    
+    console.log('Saving attachments to database:', attachments.length, 'files');
     
     const attachmentRecords = attachments.map(att => ({
       user_id: user.id,
@@ -721,6 +724,8 @@ export default function ChatPage() {
   ): Promise<Map<number, FileAttachment[]>> => {
     if (!user?.id) return new Map();
     
+    console.log('Loading attachments from database for conversation:', conversationId);
+    
     const { data, error } = await supabase
       .from('chat_attachments')
       .select('*')
@@ -732,6 +737,8 @@ export default function ChatPage() {
       console.error('Error loading attachments:', error);
       return new Map();
     }
+    
+    console.log('Loaded attachments from database:', data?.length || 0, 'records');
     
     // Group attachments by message index
     const attachmentsByMessage = new Map<number, FileAttachment[]>();
@@ -753,34 +760,48 @@ export default function ChatPage() {
   };
 
   const uploadFilesToSupabase = async (files: File[]): Promise<FileAttachment[]> => {
-    const {
-      supabase
-    } = await import('../lib/supabase');
+    console.log('Starting upload for files:', files.map(f => f.name));
+    
+    const { supabase } = await import('../lib/supabase');
     const attachments: FileAttachment[] = [];
-    for (const file of files) {
-      const fileName = `${user!.id}/${conversationId}/${Date.now()}_${file.name}`;
-      const {
-        data,
-        error
-      } = await supabase.storage.from('chat-attachments').upload(fileName, file);
+    
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      console.log(`Uploading file ${index + 1}/${files.length}: ${file.name}`);
+      
+      const fileName = `${user!.id}/${conversationId}/${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}_${file.name}`;
+      
+      const { data, error } = await supabase.storage
+        .from('chat-attachments')
+        .upload(fileName, file);
+        
       if (error) {
-        console.error('Upload error:', error);
-        continue;
+        console.error(`Upload error for ${file.name}:`, error);
+        toast({
+          title: "Upload Failed",
+          description: `Could not upload ${file.name}: ${error.message}`,
+          variant: "destructive"
+        });
+        throw error;
       }
-      const {
-        data: {
-          publicUrl
-        }
-      } = supabase.storage.from('chat-attachments').getPublicUrl(fileName);
+      
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat-attachments')
+        .getPublicUrl(fileName);
+        
+      console.log(`Successfully uploaded: ${file.name}`, { url: publicUrl });
+      
       attachments.push({
-        id: Date.now().toString() + Math.random(),
+        id: `${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
         name: file.name,
         size: file.size,
         type: file.type,
         url: publicUrl,
-        previewUrl: publicUrl // Store preview URL for all file types
+        previewUrl: publicUrl
       });
     }
+    
+    console.log('All files uploaded successfully:', attachments.length, 'files');
     return attachments;
   };
   const handleSendMessage = async () => {
@@ -1307,44 +1328,16 @@ export default function ChatPage() {
                 {message.attachments && message.attachments.length > 0 && (
                   <div className="px-3 pb-3">
                     <div className="flex flex-wrap gap-2">
-                      {message.attachments.map((attachment) => {
-                        const isImage = attachment.type.startsWith('image/');
-                        const isPDF = attachment.type.includes('pdf');
-                        
-                        return (
-                          <a
-                            key={attachment.id}
-                            href={attachment.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative block w-20 h-20 rounded-lg overflow-hidden border-2 border-primary-foreground/20 hover:border-primary-foreground transition-colors"
-                            title={attachment.name}
-                          >
-                            {isImage ? (
-                              <img
-                                src={attachment.previewUrl || attachment.url}
-                                alt={attachment.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : isPDF ? (
-                              <div className="w-full h-full bg-red-50 flex flex-col items-center justify-center">
-                                <FileText className="w-8 h-8 text-red-600" />
-                                <span className="text-[10px] text-red-600 font-medium mt-1">PDF</span>
-                              </div>
-                            ) : (
-                              <div className="w-full h-full bg-blue-50 flex flex-col items-center justify-center">
-                                <File className="w-8 h-8 text-blue-600" />
-                                <span className="text-[10px] text-blue-600 font-medium mt-1">DOC</span>
-                              </div>
-                            )}
-                            
-                            {/* Hover overlay */}
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <ExternalLink className="w-5 h-5 text-white" />
-                            </div>
-                          </a>
-                        );
-                      })}
+                      {message.attachments.map((attachment) => (
+                        <FileCard
+                          key={attachment.id}
+                          name={attachment.name}
+                          size={attachment.size}
+                          type={attachment.type}
+                          url={attachment.url}
+                          showRemove={false}
+                        />
+                      ))}
                     </div>
                   </div>
                 )}
@@ -1445,48 +1438,17 @@ export default function ChatPage() {
                 {message.attachments && message.attachments.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     <div className="flex flex-wrap gap-2">
-                      {message.attachments.map((attachment) => {
-                        const isImage = attachment.type.startsWith('image/');
-                        const isPDF = attachment.type.includes('pdf');
-                        
-                        return (
-                          <a
-                            key={attachment.id}
-                            href={attachment.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative block w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200 hover:border-primary transition-colors"
-                            title={attachment.name}
-                          >
-                            {isImage ? (
-                              <img
-                                src={attachment.previewUrl || attachment.url}
-                                alt={attachment.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : isPDF ? (
-                              <div className="w-full h-full bg-red-50 flex flex-col items-center justify-center">
-                                <FileText className="w-8 h-8 text-red-600" />
-                                <span className="text-[10px] text-red-600 font-medium mt-1">PDF</span>
-                              </div>
-                            ) : (
-                              <div className="w-full h-full bg-blue-50 flex flex-col items-center justify-center">
-                                <File className="w-8 h-8 text-blue-600" />
-                                <span className="text-[10px] text-blue-600 font-medium mt-1">DOC</span>
-                              </div>
-                            )}
-                            
-                            {/* Hover overlay */}
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <ExternalLink className="w-5 h-5 text-white" />
-                            </div>
-                          </a>
-                        );
-                      })}
+                      {message.attachments.map((attachment) => (
+                        <FileCard
+                          key={attachment.id}
+                          name={attachment.name}
+                          size={attachment.size}
+                          type={attachment.type}
+                          url={attachment.url}
+                          showRemove={false}
+                        />
+                      ))}
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">
-                      {message.attachments.length} file{message.attachments.length > 1 ? 's' : ''} attached
-                    </p>
                   </div>
                 )}
                 
@@ -1528,19 +1490,16 @@ export default function ChatPage() {
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {selectedFiles.map((file, index) => {
-            const FileIcon = getFileIcon(file.type);
-            return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border w-full md:max-w-[250px]">
-                    <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{file.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => removeFile(index)} className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground">
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>;
-          })}
+              {selectedFiles.map((file, index) => (
+                <FileCard
+                  key={index}
+                  name={file.name}
+                  size={file.size}
+                  type={file.type}
+                  onRemove={() => removeFile(index)}
+                  showRemove={true}
+                />
+              ))}
             </div>
           </div>}
 
