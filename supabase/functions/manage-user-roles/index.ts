@@ -7,7 +7,7 @@ const corsHeaders = {
 };
 
 interface RoleManagementRequest {
-  action: 'assign' | 'revoke' | 'list';
+  action: 'assign' | 'revoke' | 'list' | 'delete';
   target_user_id?: string;
   role?: 'admin' | 'user';
 }
@@ -128,6 +128,31 @@ serve(async (req) => {
       console.log(`Found ${data?.length || 0} role entries`);
       return new Response(
         JSON.stringify({ roles: data }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (body.action === 'delete' && body.target_user_id) {
+      console.log(`Deleting user ${body.target_user_id}`);
+      
+      // Prevent self-deletion
+      if (body.target_user_id === user.id) {
+        throw new Error('Cannot delete your own account');
+      }
+
+      // Delete user from auth (will cascade to profiles and user_roles)
+      const { error } = await supabaseClient.auth.admin.deleteUser(
+        body.target_user_id
+      );
+
+      if (error) {
+        console.error('Error deleting user:', error);
+        throw error;
+      }
+
+      console.log('User deleted successfully');
+      return new Response(
+        JSON.stringify({ success: true, message: 'User deleted' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

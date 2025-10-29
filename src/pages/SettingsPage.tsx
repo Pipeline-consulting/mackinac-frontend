@@ -461,19 +461,21 @@ export default function SettingsPage() {
     }
 
     try {
-      // Delete from profiles table (this will cascade to user_roles via FK)
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', id);
+      // Use edge function to delete user from auth (requires service role)
+      const { error } = await supabase.functions.invoke('manage-user-roles', {
+        body: {
+          action: 'delete',
+          target_user_id: id
+        }
+      });
 
       if (error) {
         console.error('Error deleting member:', error);
-        toast.error('Failed to remove team member');
+        toast.error(`Failed to remove team member: ${error.message}`);
         return;
       }
 
-      toast.success("Team member removed");
+      toast.success("Team member removed successfully");
       loadTeamMembers();
     } catch (error) {
       console.error('Error deleting member:', error);
