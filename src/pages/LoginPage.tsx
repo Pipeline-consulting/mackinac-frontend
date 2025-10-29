@@ -133,7 +133,14 @@ export default function LoginPage() {
                   
                   <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
                     <DialogTrigger asChild>
-                      <button type="button" className="text-sm text-primary hover:underline">
+                      <button 
+                        type="button" 
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        className="text-sm text-primary hover:underline"
+                      >
                         Forgot password?
                       </button>
                     </DialogTrigger>
