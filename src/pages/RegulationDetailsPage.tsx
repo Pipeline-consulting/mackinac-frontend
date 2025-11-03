@@ -76,7 +76,7 @@ export default function RegulationDetailsPage() {
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
-  const { data: summaryData, isLoading: isLoadingSummaryQuery } = useSummary(id || "");
+  const { data: summaryData, isLoading: isLoadingSummaryQuery, refetch: fetchSummary } = useSummary(id || "", { enabled: false });
   const { mutate: regenerateSummary, isPending: isRegeneratingSummary } = useRegenerateSummary();
 
   // Legacy state for fallback
@@ -89,6 +89,9 @@ export default function RegulationDetailsPage() {
   const [aiCommentary, setAiCommentary] = useState<AICommentary[]>([]);
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
+
+  // Summary generation state
+  const [summaryGenerated, setSummaryGenerated] = useState(false);
 
   // Feedback state
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -264,6 +267,17 @@ export default function RegulationDetailsPage() {
       };
     }
   }, [documentData]);
+
+  const handleGenerateSummary = async () => {
+    if (!id) return;
+    
+    try {
+      await fetchSummary();
+      setSummaryGenerated(true);
+    } catch (error) {
+      console.error("Error generating summary:", error);
+    }
+  };
 
   const generateAICommentary = async () => {
     if (!finalRegulation) return;
@@ -552,21 +566,21 @@ export default function RegulationDetailsPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => regenerateSummary(id || "")}
-                            disabled={isRegeneratingSummary}
+                            onClick={handleGenerateSummary}
+                            disabled={isLoadingSummaryQuery}
                             className="flex items-center gap-2 w-full lg:w-auto"
                           >
-                            {isRegeneratingSummary ? (
+                            {isLoadingSummaryQuery ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
                               <RefreshCw className="h-4 w-4" />
                             )}
-                            Regenerate
+                            {summaryGenerated ? "Regenerate" : "Generate"} Summary
                           </Button>
                         </div>
                       </CardHeader>
                       <CardContent className="p-0">
-                        {isLoadingSummaryFinal ? (
+                        {isLoadingSummaryQuery ? (
                           <div className="space-y-3">
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-full" />
@@ -609,11 +623,9 @@ export default function RegulationDetailsPage() {
                             )}
                           </div>
                         ) : (
-                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                            <div className="text-center">
-                              <h4 className="font-medium text-yellow-900">No AI Summary Available</h4>
-                              <p className="text-sm text-yellow-700">Summary will be generated automatically when available</p>
-                            </div>
+                          <div className="text-center py-8 text-muted-foreground">
+                            <p>No summary generated yet.</p>
+                            <p className="text-xs mt-1">Click "Generate Summary" to get an AI-powered summary.</p>
                           </div>
                         )}
                       </CardContent>
