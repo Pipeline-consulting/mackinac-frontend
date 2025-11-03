@@ -7,7 +7,7 @@ interface MCLNavigationProps {
   expandedStatutes: Set<string>;
   onChapterToggle: (chapterId: string) => void;
   onStatuteToggle: (statuteId: string) => void;
-  onLoadDocuments: (documents: any[]) => void;
+  onLoadDocuments: (documents: any[], chapterName: string, statuteName: string) => void;
 }
 
 export function MCLNavigation({
@@ -41,8 +41,9 @@ export function MCLNavigation({
             {Object.entries(chapter.statutes).map(([statuteName, docs]: [string, any]) => (
               <button
                 key={statuteName}
-                className="w-full text-left text-sm pl-3 py-2 hover:bg-muted rounded border-l-2 border-border"
-                onClick={() => onLoadDocuments(docs)}
+                className="w-full text-left text-sm pl-3 py-2 hover:bg-muted rounded border-l-2 border-border transition-colors"
+                onClick={() => onLoadDocuments(docs, chapter.name, statuteName)}
+                aria-label={`Load ${docs.length} documents from ${statuteName}`}
               >
                 {statuteName} ({docs.length})
               </button>

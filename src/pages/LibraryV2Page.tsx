@@ -1,8 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, BookOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Search, BookOpen, Menu, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
@@ -15,6 +18,9 @@ import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
 
 export default function LibraryV2Page() {
+  // URL state management
+  const [searchParams, setSearchParams] = useSearchParams();
+  
   // Mode state
   const [searchMode, setSearchMode] = useState<'combined' | 'mac' | 'mcl'>('combined');
   
@@ -30,6 +36,7 @@ export default function LibraryV2Page() {
   const [documents, setDocuments] = useState<any[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadingType, setLoadingType] = useState<'hierarchy' | 'search' | null>(null);
   const itemsPerPage = 12;
   
   // Combined mode state
@@ -45,6 +52,11 @@ export default function LibraryV2Page() {
   const [mclHierarchy, setMclHierarchy] = useState<any[]>([]);
   const [expandedChapters, setExpandedChapters] = useState<Set<string>>(new Set());
   const [expandedStatutes, setExpandedStatutes] = useState<Set<string>>(new Set());
+  const [selectedChapter, setSelectedChapter] = useState<string>('');
+  const [selectedStatute, setSelectedStatute] = useState<string>('');
+  
+  // Mobile navigation
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   
   // Saved regulations
   const { savedRegulations, toggleSavedRegulation } = useSavedRegulations();
@@ -97,8 +109,8 @@ export default function LibraryV2Page() {
     };
   };
   
-  // Build MAC hierarchy
-  const buildMACHierarchy = (documents: any[]) => {
+  // Build MAC hierarchy (memoized)
+  const buildMACHierarchy = useCallback((documents: any[]) => {
     const hierarchy: Record<string, Record<string, any[]>> = {};
     
     documents.forEach(doc => {
@@ -113,10 +125,10 @@ export default function LibraryV2Page() {
     });
     
     return hierarchy;
-  };
+  }, []);
   
-  // Build MCL hierarchy
-  const buildMCLHierarchy = (documents: any[]) => {
+  // Build MCL hierarchy (memoized)
+  const buildMCLHierarchy = useCallback((documents: any[]) => {
     const chapters: Record<string, any> = {};
     
     documents.forEach(doc => {
@@ -142,13 +154,14 @@ export default function LibraryV2Page() {
     return Object.values(chapters).sort((a, b) => 
       parseInt(a.id) - parseInt(b.id)
     );
-  };
+  }, []);
   
-  // Combined search logic
-  const performCombinedSearch = async (query: string, page: number) => {
+  // Combined search logic (with error handling)
+  const performCombinedSearch = useCallback(async (query: string, page: number) => {
     if (!macSourceId || !mclSourceId) return;
     
     setLoading(true);
+    setLoadingType('search');
     try {
       const [macResults, mclResults] = await Promise.all([
         api.searchSourceDocuments(macSourceId, query, page, 6),
@@ -171,14 +184,22 @@ export default function LibraryV2Page() {
       });
       setTotalCount(macResults.total_count + mclResults.total_count);
     } catch (error) {
-      toast.error('Search failed');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      toast.error(`Search failed: ${errorMessage}`, {
+        action: {
+          label: 'Retry',
+          onClick: () => performCombinedSearch(query, page)
+        }
+      });
+      setDocuments([]);
     } finally {
       setLoading(false);
+      setLoadingType(null);
     }
-  };
+  }, [macSourceId, mclSourceId]);
   
   // Mode switching handler
-  const handleModeChange = (newMode: 'combined' | 'mac' | 'mcl') => {
+  const handleModeChange = useCallback((newMode: 'combined' | 'mac' | 'mcl') => {
     setSearchMode(newMode);
     setSearchQuery('');
     setDebouncedSearch('');
@@ -189,8 +210,44 @@ export default function LibraryV2Page() {
     setSelectedBureau('');
     setExpandedChapters(new Set());
     setExpandedStatutes(new Set());
+    setSelectedChapter('');
+    setSelectedStatute('');
     setSourceFilter('both');
-  };
+  }, []);
+  
+  // Load state from URL on mount
+  useEffect(() => {
+    const mode = searchParams.get('mode') as 'combined' | 'mac' | 'mcl' || 'combined';
+    const query = searchParams.get('q') || '';
+    const page = parseInt(searchParams.get('page') || '1');
+    const dept = searchParams.get('dept') || '';
+    const bureau = searchParams.get('bureau') || '';
+    const filter = searchParams.get('filter') as 'both' | 'code' | 'law' || 'both';
+    
+    setSearchMode(mode);
+    setSearchQuery(query);
+    setCurrentPage(page);
+    setSelectedDepartment(dept);
+    setSelectedBureau(bureau);
+    setSourceFilter(filter);
+  }, []);
+  
+  // Update URL when state changes
+  useEffect(() => {
+    const params: Record<string, string> = { mode: searchMode };
+    
+    if (searchQuery) params.q = searchQuery;
+    if (currentPage > 1) params.page = currentPage.toString();
+    
+    if (searchMode === 'mac') {
+      if (selectedDepartment) params.dept = selectedDepartment;
+      if (selectedBureau) params.bureau = selectedBureau;
+    } else if (searchMode === 'combined') {
+      if (sourceFilter !== 'both') params.filter = sourceFilter;
+    }
+    
+    setSearchParams(params, { replace: true });
+  }, [searchMode, searchQuery, currentPage, selectedDepartment, selectedBureau, sourceFilter, setSearchParams]);
   
   // Fetch sources on mount
   useEffect(() => {
@@ -220,38 +277,46 @@ export default function LibraryV2Page() {
     if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
         setLoading(true);
+        setLoadingType('hierarchy');
+        toast.info('Building document hierarchy, this may take a few seconds...');
         try {
           const result = await api.getSourceDocuments(macSourceId, 1, 10000);
           const hierarchy = buildMACHierarchy(result.documents);
           setMacHierarchy(hierarchy);
         } catch (error) {
-          toast.error('Failed to load MAC hierarchy');
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          toast.error(`Failed to load MAC hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
+          setLoadingType(null);
         }
       };
       loadMACHierarchy();
     }
-  }, [searchMode, macSourceId, macHierarchy]);
+  }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
   
   // MCL mode: Load hierarchy on first access
   useEffect(() => {
     if (searchMode === 'mcl' && mclSourceId && mclHierarchy.length === 0) {
       const loadMCLHierarchy = async () => {
         setLoading(true);
+        setLoadingType('hierarchy');
+        toast.info('Building document hierarchy, this may take a few seconds...');
         try {
           const result = await api.getSourceDocuments(mclSourceId, 1, 10000);
           const hierarchy = buildMCLHierarchy(result.documents);
           setMclHierarchy(hierarchy);
         } catch (error) {
-          toast.error('Failed to load MCL hierarchy');
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          toast.error(`Failed to load MCL hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
+          setLoadingType(null);
         }
       };
       loadMCLHierarchy();
     }
-  }, [searchMode, mclSourceId, mclHierarchy]);
+  }, [searchMode, mclSourceId, mclHierarchy, buildMCLHierarchy]);
   
   // MAC: Load documents when bureau selected
   useEffect(() => {
@@ -278,24 +343,48 @@ export default function LibraryV2Page() {
       performCombinedSearch(debouncedSearch, currentPage);
     } else if (searchMode === 'mac' && debouncedSearch.length >= 3 && macSourceId) {
       setLoading(true);
+      setLoadingType('search');
       api.searchSourceDocuments(macSourceId, debouncedSearch, currentPage, itemsPerPage)
         .then(result => {
           setDocuments(result.documents.map(d => transformDocument(d, 'Code')));
           setTotalCount(result.total_count);
         })
-        .catch(() => toast.error('Search failed'))
-        .finally(() => setLoading(false));
+        .catch((error) => {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          toast.error(`Search failed: ${errorMessage}`, {
+            action: {
+              label: 'Retry',
+              onClick: () => setDebouncedSearch('')
+            }
+          });
+        })
+        .finally(() => {
+          setLoading(false);
+          setLoadingType(null);
+        });
     } else if (searchMode === 'mcl' && debouncedSearch.length >= 3 && mclSourceId) {
       setLoading(true);
+      setLoadingType('search');
       api.searchSourceDocuments(mclSourceId, debouncedSearch, currentPage, itemsPerPage)
         .then(result => {
           setDocuments(result.documents.map(d => transformDocument(d, 'Law')));
           setTotalCount(result.total_count);
         })
-        .catch(() => toast.error('Search failed'))
-        .finally(() => setLoading(false));
+        .catch((error) => {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          toast.error(`Search failed: ${errorMessage}`, {
+            action: {
+              label: 'Retry',
+              onClick: () => setDebouncedSearch('')
+            }
+          });
+        })
+        .finally(() => {
+          setLoading(false);
+          setLoadingType(null);
+        });
     }
-  }, [debouncedSearch, currentPage, searchMode, macSourceId, mclSourceId]);
+  }, [debouncedSearch, currentPage, searchMode, macSourceId, mclSourceId, performCombinedSearch]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -340,38 +429,104 @@ export default function LibraryV2Page() {
         
         {/* Content Area */}
         <div className="flex flex-col lg:flex-row gap-6">
-          {/* Navigation Panel (MAC/MCL modes only) */}
-          {searchMode === 'mac' && !debouncedSearch && (
-            <MACNavigation
-              hierarchy={macHierarchy}
-              selectedDepartment={selectedDepartment}
-              selectedBureau={selectedBureau}
-              onDepartmentChange={setSelectedDepartment}
-              onBureauChange={setSelectedBureau}
-            />
+          {/* Mobile Navigation Toggle */}
+          {(searchMode === 'mac' || searchMode === 'mcl') && (
+            <div className="lg:hidden">
+              <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="outline" size="sm" className="w-full">
+                    <Menu className="h-4 w-4 mr-2" />
+                    Browse by Structure
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[300px] overflow-y-auto">
+                  {searchMode === 'mac' && (
+                    <MACNavigation
+                      hierarchy={macHierarchy}
+                      selectedDepartment={selectedDepartment}
+                      selectedBureau={selectedBureau}
+                      onDepartmentChange={(dept) => {
+                        setSelectedDepartment(dept);
+                        setSelectedBureau('');
+                      }}
+                      onBureauChange={(bureau) => {
+                        setSelectedBureau(bureau);
+                        setMobileNavOpen(false);
+                      }}
+                    />
+                  )}
+                  
+                  {searchMode === 'mcl' && (
+                    <MCLNavigation
+                      hierarchy={mclHierarchy}
+                      expandedChapters={expandedChapters}
+                      expandedStatutes={expandedStatutes}
+                      onChapterToggle={(id) => {
+                        const next = new Set(expandedChapters);
+                        next.has(id) ? next.delete(id) : next.add(id);
+                        setExpandedChapters(next);
+                      }}
+                      onStatuteToggle={(id) => {
+                        const next = new Set(expandedStatutes);
+                        next.has(id) ? next.delete(id) : next.add(id);
+                        setExpandedStatutes(next);
+                      }}
+                      onLoadDocuments={(docs, chapterName, statuteName) => {
+                        setDocuments(docs);
+                        setTotalCount(docs.length);
+                        setCurrentPage(1);
+                        setSelectedChapter(chapterName);
+                        setSelectedStatute(statuteName);
+                        setMobileNavOpen(false);
+                      }}
+                    />
+                  )}
+                </SheetContent>
+              </Sheet>
+            </div>
           )}
           
-          {searchMode === 'mcl' && !debouncedSearch && (
-            <MCLNavigation
-              hierarchy={mclHierarchy}
-              expandedChapters={expandedChapters}
-              expandedStatutes={expandedStatutes}
-              onChapterToggle={(id) => {
-                const next = new Set(expandedChapters);
-                next.has(id) ? next.delete(id) : next.add(id);
-                setExpandedChapters(next);
-              }}
-              onStatuteToggle={(id) => {
-                const next = new Set(expandedStatutes);
-                next.has(id) ? next.delete(id) : next.add(id);
-                setExpandedStatutes(next);
-              }}
-              onLoadDocuments={(docs) => {
-                setDocuments(docs);
-                setTotalCount(docs.length);
-                setCurrentPage(1);
-              }}
-            />
+          {/* Desktop Navigation Panel (MAC/MCL modes only) */}
+          {searchMode === 'mac' && (
+            <div className="hidden lg:block">
+              <MACNavigation
+                hierarchy={macHierarchy}
+                selectedDepartment={selectedDepartment}
+                selectedBureau={selectedBureau}
+                onDepartmentChange={(dept) => {
+                  setSelectedDepartment(dept);
+                  setSelectedBureau('');
+                }}
+                onBureauChange={setSelectedBureau}
+              />
+            </div>
+          )}
+          
+          {searchMode === 'mcl' && (
+            <div className="hidden lg:block">
+              <MCLNavigation
+                hierarchy={mclHierarchy}
+                expandedChapters={expandedChapters}
+                expandedStatutes={expandedStatutes}
+                onChapterToggle={(id) => {
+                  const next = new Set(expandedChapters);
+                  next.has(id) ? next.delete(id) : next.add(id);
+                  setExpandedChapters(next);
+                }}
+                onStatuteToggle={(id) => {
+                  const next = new Set(expandedStatutes);
+                  next.has(id) ? next.delete(id) : next.add(id);
+                  setExpandedStatutes(next);
+                }}
+                onLoadDocuments={(docs, chapterName, statuteName) => {
+                  setDocuments(docs);
+                  setTotalCount(docs.length);
+                  setCurrentPage(1);
+                  setSelectedChapter(chapterName);
+                  setSelectedStatute(statuteName);
+                }}
+              />
+            </div>
           )}
           
           {/* Results Area */}
@@ -385,7 +540,21 @@ export default function LibraryV2Page() {
               </div>
             )}
             
-            {loading ? (
+            {searchMode === 'mcl' && selectedChapter && selectedStatute && !debouncedSearch && (
+              <div className="mb-4 text-sm text-muted-foreground">
+                <span className="font-medium">{selectedChapter}</span>
+                {' › '}
+                <span className="font-medium">{selectedStatute}</span>
+              </div>
+            )}
+            
+            {loadingType === 'hierarchy' ? (
+              <div className="text-center py-12">
+                <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4 text-primary" />
+                <p className="text-lg font-medium">Building document hierarchy...</p>
+                <p className="text-sm text-muted-foreground">This may take up to 10 seconds</p>
+              </div>
+            ) : loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Card key={i} className="p-6">
@@ -411,6 +580,8 @@ export default function LibraryV2Page() {
                 showBreadcrumb={true}
                 savedRegulations={savedRegulations}
                 onSave={toggleSavedRegulation}
+                mode={searchMode}
+                hasSearch={debouncedSearch.length > 0}
               />
             )}
             

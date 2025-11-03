@@ -19,11 +19,13 @@ export function MACNavigation({
   const bureaus = selectedDepartment ? Object.keys(hierarchy[selectedDepartment] || {}).sort() : [];
   
   return (
-    <div className="w-full lg:w-[30%] bg-muted/50 p-6 rounded-lg space-y-4">
+    <div className="w-full lg:w-[30%] bg-muted/50 p-6 rounded-lg space-y-4 transition-all duration-200">
       <h3 className="font-semibold text-lg mb-4">Browse by Structure</h3>
       
       <div>
-        <label className="block text-sm font-medium mb-2">Department</label>
+        <label className="block text-sm font-medium mb-2" htmlFor="department-select">
+          Department
+        </label>
         <Select value={selectedDepartment} onValueChange={onDepartmentChange}>
           <SelectTrigger className="w-full">
             <SelectValue placeholder="Select Department" />
@@ -37,7 +39,9 @@ export function MACNavigation({
       </div>
       
       <div>
-        <label className="block text-sm font-medium mb-2">Bureau</label>
+        <label className="block text-sm font-medium mb-2" htmlFor="bureau-select">
+          Bureau
+        </label>
         <Select 
           value={selectedBureau} 
           onValueChange={onBureauChange}
