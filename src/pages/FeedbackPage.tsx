@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { ThumbsDown, MessageSquare, User, Calendar, Eye, Check } from "lucide-react";
+import { ThumbsDown, MessageSquare, User, Calendar, Eye } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -154,16 +155,28 @@ export default function FeedbackPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-[60px]">
+                      <span className="sr-only">Resolve</span>
+                    </TableHead>
                     <TableHead className="w-[200px]">User</TableHead>
                     <TableHead className="w-[180px]">Date</TableHead>
                     <TableHead>User Message</TableHead>
                     <TableHead>Feedback Comment</TableHead>
-                    <TableHead className="w-[140px]">Actions</TableHead>
+                    <TableHead className="w-[100px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {currentFeedback.map((item) => (
                     <TableRow key={item.id}>
+                      <TableCell>
+                        <div className="flex items-center justify-center">
+                          <Checkbox
+                            id={`resolve-${item.id}`}
+                            onCheckedChange={() => handleResolve(item.id)}
+                            className="h-5 w-5"
+                          />
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-muted-foreground" />
@@ -189,24 +202,14 @@ export default function FeedbackPage() {
                         </p>
                       </TableCell>
                       <TableCell>
-                        <div className="flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedFeedback(item)}
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            View
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleResolve(item.id)}
-                            title="Mark as resolved"
-                          >
-                            <Check className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedFeedback(item)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
