@@ -103,7 +103,7 @@ export default function RegulationDetailsPage() {
   // Tab and search state
   const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('tab') || 'summary';
+    return params.get('tab') || 'original';
   });
   
   // Document search state
@@ -555,6 +555,41 @@ export default function RegulationDetailsPage() {
           <RegulationTabs
             tabs={[
               {
+                value: 'original',
+                label: 'Original',
+                content: (
+                  <div className="max-w-7xl mx-auto p-6">
+                    {isLoadingRegulationFinal ? (
+                      <div className="space-y-3">
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-4 w-5/6" />
+                        <Skeleton className="h-4 w-4/5" />
+                      </div>
+                    ) : formattedDocument ? (
+                      <div className="overflow-hidden">
+                        <ContentParser 
+                          content={formattedDocument.content}
+                          searchQuery={searchQuery}
+                          currentMatchIndex={currentMatchIndex}
+                          onMatchesFound={setMatchCount}
+                        />
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <div className="text-muted-foreground mb-4">
+                          <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                            <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                          </div>
+                          <p className="text-sm">No original documentation available for this regulation.</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              },
+              {
                 value: 'summary',
                 label: 'Summary',
                 content: (
@@ -630,41 +665,6 @@ export default function RegulationDetailsPage() {
                         )}
                       </CardContent>
                     </Card>
-                  </div>
-                )
-              },
-              {
-                value: 'original',
-                label: 'Original',
-                content: (
-                  <div className="max-w-7xl mx-auto p-6">
-                    {isLoadingRegulationFinal ? (
-                      <div className="space-y-3">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-3/4" />
-                        <Skeleton className="h-4 w-5/6" />
-                        <Skeleton className="h-4 w-4/5" />
-                      </div>
-                    ) : formattedDocument ? (
-                      <div className="overflow-hidden">
-                        <ContentParser 
-                          content={formattedDocument.content}
-                          searchQuery={searchQuery}
-                          currentMatchIndex={currentMatchIndex}
-                          onMatchesFound={setMatchCount}
-                        />
-                      </div>
-                    ) : (
-                      <div className="text-center py-8">
-                        <div className="text-muted-foreground mb-4">
-                          <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
-                            <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
-                          </div>
-                          <p className="text-sm">No original documentation available for this regulation.</p>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )
               },
