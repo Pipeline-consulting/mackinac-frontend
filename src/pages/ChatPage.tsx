@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -1087,6 +1087,119 @@ export default function ChatPage() {
       });
     }
   };
+
+  const handleRegenerateMessage = async (messageId: string) => {
+    if (!user || isLoading) return;
+    
+    // Find the message to regenerate and the user message before it
+    const messageIndex = messages.findIndex(m => m.id === messageId);
+    if (messageIndex === -1 || messageIndex === 0) return;
+    
+    const messageToRegenerate = messages[messageIndex];
+    if (messageToRegenerate.sender !== 'ai') return;
+    
+    // Find the last user message before this AI message
+    let userMessageIndex = messageIndex - 1;
+    while (userMessageIndex >= 0 && messages[userMessageIndex].sender !== 'user') {
+      userMessageIndex--;
+    }
+    
+    if (userMessageIndex === -1) return;
+    
+    const userMessage = messages[userMessageIndex];
+    
+    // Remove the AI message we're regenerating
+    setMessages(prev => prev.filter(msg => msg.id !== messageId));
+    setIsLoading(true);
+    
+    // Create a new streaming AI message
+    const newAiMessageId = `ai-${Date.now()}`;
+    const newAiMessage: Message = {
+      id: newAiMessageId,
+      content: "",
+      sender: "ai",
+      timestamp: new Date(),
+      isStreaming: true
+    };
+    
+    setMessages(prev => [...prev, newAiMessage]);
+    
+    // Reuse the same streaming logic from handleSendMessage
+    try {
+      if (api.simpleChatStream) {
+        await api.simpleChatStream(
+          user.id,
+          userMessage.content,
+          conversationId || undefined,
+          undefined,
+          docId || undefined,
+          undefined, // Don't pass attachments - they're already uploaded and in conversation context
+          // onToken callback
+          (data) => {
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === newAiMessageId) {
+                if (data.field === 'answer') {
+                  return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                } else if (data.field === 'references') {
+                  return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+                }
+              }
+              return msg;
+            }));
+          },
+          // onStatus callback
+          (message) => {
+            console.log('Regenerate status:', message);
+          },
+          // onFinal callback
+          (data) => {
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === newAiMessageId) {
+                return { 
+                  ...msg, 
+                  answer: data.answer,
+                  references: data.references,
+                  content: data.answer,
+                  sources: data.sources,
+                  isStreaming: false 
+                };
+              }
+              return msg;
+            }));
+          },
+          // onCompletion callback
+          (data) => {
+            console.log('Regeneration complete:', data);
+            setIsLoading(false);
+            setTimeout(() => saveConversationToHistory(), 100);
+          },
+          // onError callback
+          (error) => {
+            console.error('Regeneration error:', error);
+            setMessages(prev => prev.map(msg => 
+              msg.id === newAiMessageId
+                ? { 
+                    ...msg, 
+                    content: error || 'An error occurred while regenerating the response.', 
+                    isStreaming: false 
+                  }
+                : msg
+            ));
+            setIsLoading(false);
+          }
+        );
+      }
+    } catch (error) {
+      console.error('Regenerate failed:', error);
+      toast({
+        title: "Regeneration Failed",
+        description: "Unable to regenerate the response. Please try again.",
+        variant: "destructive",
+      });
+      setIsLoading(false);
+    }
+  };
+
   return <div className="h-screen flex flex-col bg-background">
       <div className="border-b p-4 flex items-center justify-between bg-white">
         <div className="w-[300px]">
@@ -1535,6 +1648,11 @@ export default function ChatPage() {
                     {/* Thumbs down */}
                     <Button variant="ghost" size="sm" onClick={() => handleThumbsDown(message.id)} className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`} title="Dislike this response">
                       <ThumbsDown className="h-4 w-4" />
+                    </Button>
+                    
+                    {/* Regenerate response */}
+                    <Button variant="ghost" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 w-8 p-0 text-muted-foreground hover:text-shakespeare-600 hover:bg-shakespeare-50 disabled:opacity-50" title="Regenerate response">
+                      <RefreshCw className="h-4 w-4" />
                     </Button>
                     
                     {/* Copy message */}
