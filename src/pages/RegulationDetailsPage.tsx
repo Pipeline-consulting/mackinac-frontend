@@ -320,12 +320,12 @@ export default function RegulationDetailsPage() {
           return;
         }
         
-        // Fetch all documents in the same act/chapter (up to 1000)
-        const sourceId = documentData.source_id;
-        const response = await api.getSourceDocuments(sourceId, 1, 1000);
-        
-        // Filter to same act/chapter and extract section info
-        const sameSections = response.documents
+      // Fetch all documents in the same act/chapter (with proper pagination)
+      const sourceId = documentData.source_id;
+      const allDocuments = await api.getAllSourceDocuments(sourceId);
+      
+      // Filter to same act/chapter and extract section info
+      const sameSections = allDocuments
           .filter((doc: any) => {
             const docContent = doc.content || doc;
             const docActId = docContent.act_info?.act_id;
