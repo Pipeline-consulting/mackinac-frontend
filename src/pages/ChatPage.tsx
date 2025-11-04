@@ -315,16 +315,9 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    // Auto-restore conversation if URL has conversation ID
-    // Only load if: different conversation OR coming from regulation page with empty messages
-    const isComingFromRegulation = window.location.hash === '#bottom';
-    const shouldLoadConversation = conversationParam && 
-                                    user?.id && 
-                                    !isLoadingConversation &&
-                                    conversationParam !== conversationId &&
-                                    (messages.length === 0 || isComingFromRegulation);
-    
-    if (shouldLoadConversation) {
+    // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
+    if (conversationParam && user?.id && !isLoadingConversation && 
+        (messages.length === 0 || conversationParam !== conversationId)) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -489,14 +482,13 @@ export default function ChatPage() {
     }
     
     // Handle scroll to bottom when coming from regulation details
-    // Handle scroll to bottom when coming from regulation details
     if (window.location.hash === '#bottom') {
       setTimeout(() => {
-        if (messagesEndRef.current) {
-          messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        setHistoryOpen(true);
+        const element = document.getElementById('history-section');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }
-        // Clear the hash to prevent re-triggering
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }, 300);
     }
   }, [searchParams, user?.id, sources, messages.length, conversationId, isLoading]);
@@ -529,8 +521,6 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
-        // Update URL after successful load to prevent race condition
-        navigate(`/chat?conversation=${conversationId}`, { replace: true });
       }
     } catch (error) {
       console.error('Error loading conversation:', error);
@@ -566,10 +556,6 @@ export default function ChatPage() {
     setHistoryOpen(false);
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
-    
-    // Don't navigate here - let loadConversationFromAPI update URL after successful load
-    // This prevents race condition with useEffect
-    
     try {
       await loadConversationFromAPI(conversation.id);
     } catch (error) {
@@ -828,19 +814,6 @@ export default function ChatPage() {
           (data) => {
             console.log('Completion data:', data);
             setIsLoading(false);
-            
-            // Update conversation ID if returned from API
-            if (data.conversation_id && data.conversation_id !== conversationId) {
-              setConversationId(data.conversation_id);
-              navigate(`/chat?conversation=${data.conversation_id}`, { replace: true });
-            } else {
-              // Ensure URL has conversation ID even if not returned
-              const urlParams = new URLSearchParams(window.location.search);
-              if (urlParams.get('conversation') !== conversationId) {
-                navigate(`/chat?conversation=${conversationId}`, { replace: true });
-              }
-            }
-            
             setTimeout(() => saveConversationToHistory(), 100);
           },
           // onError
@@ -1085,9 +1058,7 @@ export default function ChatPage() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" onClick={() => {
-                  const newConversationId = `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-                  setConversationId(newConversationId);
-                  navigate(`/chat?conversation=${newConversationId}`, { replace: true });
+                  setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
                   saveConversationToHistory();
                   setConversationFiles([]);
                   startTypingGreeting();
