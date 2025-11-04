@@ -545,6 +545,7 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
+        navigate(`/chat?conversation=${conversationId}`, { replace: true });
       }
     } catch (error) {
       console.error('Error loading conversation:', error);
