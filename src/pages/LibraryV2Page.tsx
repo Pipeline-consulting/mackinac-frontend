@@ -126,6 +126,10 @@ export default function LibraryV2Page() {
     // Extract raw values from API - use correct field names
     // MAC API provides 'start' for regulation ID (e.g., "R 336.1201")
     const regulation_id = content.start || content.regulation_id || '';
+    // MCL API provides 'act_info.act_document' (e.g., "Act 343 of 2016")
+    const act_document = content.act_info?.act_document || '';
+    // MCL API provides 'section_number' (e.g., "691.1752")
+    const section_number = content.section_number || '';
     // MAC API provides 'last_updated' for dates
     const filed = content.last_updated || content.filed || content.scraped_at || '';
     // Effective date not provided by MAC API
@@ -136,6 +140,8 @@ export default function LibraryV2Page() {
       id: content._id || doc.id || Math.random().toString(),
       title: title + searchScore,
       regulation_id,
+      act_document,
+      section_number,
       description,
       department,
       division,

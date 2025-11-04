@@ -18,6 +18,8 @@ interface MCLDocument {
   id: string;
   title: string;
   regulation_id: string;
+  act_document?: string;
+  section_number?: string;
   description?: string;
   division?: string;
   chapter?: string;
@@ -56,9 +58,9 @@ export function MCLDocumentTable({
     }
   };
 
-  // Extract section number for display and sorting
+  // Extract act document name for display (matching official website)
   const getDocumentNumber = (doc: MCLDocument) => {
-    return doc.regulation_id || 'N/A';
+    return doc.act_document || doc.section_number || doc.regulation_id || 'N/A';
   };
 
   // Determine document type
