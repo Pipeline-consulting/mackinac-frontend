@@ -79,11 +79,6 @@ export default function RegulationDetailsPage() {
   const { data: summaryData, isLoading: isLoadingSummaryQuery, refetch: fetchSummary } = useSummary(id || "", { enabled: false });
   const { mutate: regenerateSummary, isPending: isRegeneratingSummary } = useRegenerateSummary();
 
-  // Legacy state for fallback
-  const [regulation, setRegulation] = useState<Regulation | null>(null);
-  const [summary, setSummary] = useState<string>("");
-  const [isLoadingRegulation, setIsLoadingRegulation] = useState(true);
-  const [isLoadingSummary, setIsLoadingSummary] = useState(true);
 
   // AI Commentary state
   const [aiCommentary, setAiCommentary] = useState<AICommentary[]>([]);
@@ -173,74 +168,11 @@ export default function RegulationDetailsPage() {
     };
   }, [documentData, id]);
 
-  const finalRegulation = transformedRegulation || regulation;
-  const finalSummary = summaryData?.summary || summary;
-  const isLoadingRegulationFinal = isLoadingDocument || isLoadingRegulation;
-  const isLoadingSummaryFinal = isLoadingSummaryQuery || isLoadingSummary;
+  const finalRegulation = transformedRegulation;
+  const finalSummary = summaryData?.summary;
+  const isLoadingRegulationFinal = isLoadingDocument;
+  const isLoadingSummaryFinal = isLoadingSummaryQuery;
 
-  // Legacy data fetching fallback
-  useEffect(() => {
-    if (!id) return;
-
-    const fetchRegulation = async () => {
-      try {
-        setIsLoadingRegulation(true);
-        const sources = await api.getSources();
-        const source = sources.find(s => s.id === id);
-        
-        if (source) {
-          const documents = await api.getSourceDocuments(source.id);
-          if (documents.length > 0) {
-            const doc = documents[0];
-            setRegulation({
-              id: doc.id,
-              title: doc.title || "Untitled Regulation",
-              department: doc.department,
-              bureau: doc.bureau,
-              section_number: doc.section_number,
-              last_updated: doc.last_updated,
-              effective_status: doc.effective_status,
-              source_url: doc.source_url,
-              content: doc.content,
-              source: source.name,
-              metadata: {
-                title: doc.title,
-                department: doc.department,
-                bureau: doc.bureau,
-                section_number: doc.section_number,
-                last_updated: doc.last_updated,
-                effective_status: doc.effective_status,
-                source_url: doc.source_url,
-              }
-            });
-          }
-        }
-    } catch (error) {
-        console.error("Error fetching regulation:", error);
-      } finally {
-        setIsLoadingRegulation(false);
-      }
-    };
-
-    const fetchSummary = async () => {
-      try {
-        setIsLoadingSummary(true);
-        const summaryData = await api.getDocumentSummaryByDocId(id);
-        setSummary(summaryData.summary || "");
-      } catch (error) {
-        console.error("Error fetching summary:", error);
-      } finally {
-        setIsLoadingSummary(false);
-      }
-    };
-
-    if (!transformedRegulation) {
-      fetchRegulation();
-    }
-    if (!summaryData) {
-      fetchSummary();
-    }
-  }, [id, transformedRegulation, summaryData]);
 
   const formattedDocument = useMemo(() => {
     if (!documentData) return null;
@@ -381,8 +313,8 @@ export default function RegulationDetailsPage() {
     const conversationId = searchParams.get('conversation');
     
     const handleBackClick = () => {
-      if (from === 'chat' && conversationId) {
-        navigate(`/chat?conversation=${conversationId}#bottom`);
+                if (from === 'chat' && conversationId) {
+                  navigate(`/chat?conversation=${conversationId}`);
       } else if (from === 'history') {
         navigate('/history');
       } else if (from === 'feed') {
@@ -422,7 +354,7 @@ export default function RegulationDetailsPage() {
                 const conversationId = searchParams.get('conversation');
                 
                 if (from === 'chat' && conversationId) {
-                  navigate(`/chat?conversation=${conversationId}#bottom`);
+                  navigate(`/chat?conversation=${conversationId}`);
                 } else if (from === 'history') {
                   navigate('/history');
                 } else if (from === 'feed') {
