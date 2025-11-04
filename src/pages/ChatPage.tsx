@@ -340,8 +340,9 @@ export default function ChatPage() {
     const docIdParam = searchParams.get('doc_id');
     
     // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
+    // More defensive check - don't reload if already loading or if it's the same conversation
     if (conversationParam && user?.id && !isLoadingConversation && 
-        (messages.length === 0 || conversationParam !== conversationId)) {
+        conversationParam !== conversationId) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -545,7 +546,6 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
-        navigate(`/chat?conversation=${conversationId}`, { replace: true });
       }
     } catch (error) {
       console.error('Error loading conversation:', error);
@@ -578,6 +578,10 @@ export default function ChatPage() {
   // Function to load conversation from history
   const loadConversation = async (conversation: typeof conversationHistory[0]) => {
     if (!user?.id) return;
+    
+    // Update URL FIRST, before loading data
+    navigate(`/chat?conversation=${conversation.id}`, { replace: true });
+    
     setHistoryOpen(false);
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
