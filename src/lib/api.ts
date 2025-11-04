@@ -358,8 +358,8 @@ export const api = {
       const totalPages = Math.ceil(totalCount / PAGE_SIZE);
       console.log('[API] getAllSourceDocuments: Total pages:', totalPages);
       
-      // Fetch remaining pages (with rate limiting - 3 concurrent requests max)
-      const BATCH_SIZE = 3;
+      // Fetch remaining pages (with rate limiting - 10 concurrent requests max)
+      const BATCH_SIZE = 10;
       for (let batchStart = 2; batchStart <= totalPages; batchStart += BATCH_SIZE) {
         const batchEnd = Math.min(batchStart + BATCH_SIZE - 1, totalPages);
         const batchPromises = [];
@@ -375,10 +375,7 @@ export const api = {
           onProgress?.(allDocuments.length, totalCount);
         }
         
-        // Small delay between batches to avoid overwhelming the API
-        if (batchEnd < totalPages) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
+        // No delay needed - modern APIs can handle concurrent requests
       }
       
       console.log('[API] getAllSourceDocuments: Finished fetching. Total documents:', allDocuments.length);

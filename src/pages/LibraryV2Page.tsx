@@ -298,7 +298,7 @@ export default function LibraryV2Page() {
         setLoading(true);
         setLoadingType('hierarchy');
         setLoadingProgress({ current: 0, total: 0 });
-        toast.info('Loading documents, this may take 20-40 seconds...');
+        toast.info('Loading documents, this may take 10-20 seconds...');
         try {
           const documents = await api.getAllSourceDocuments(
             macSourceId,
@@ -351,7 +351,7 @@ export default function LibraryV2Page() {
         setLoading(true);
         setLoadingType('hierarchy');
         setLoadingProgress({ current: 0, total: 0 });
-        toast.info('Loading documents, this may take 60-120 seconds...');
+        toast.info('Loading documents, this may take 25-40 seconds...');
         try {
           const documents = await api.getAllSourceDocuments(
             mclSourceId,
@@ -576,6 +576,13 @@ export default function LibraryV2Page() {
                   current={loadingProgress.current}
                   total={loadingProgress.total}
                   title="Loading MAC"
+                  onSkip={() => {
+                    setSearchMode('combined');
+                    setLoading(false);
+                    setLoadingType(null);
+                    setLoadingProgress({ current: 0, total: 0 });
+                    toast.info('Switched to search mode. Try searching for specific terms.');
+                  }}
                 />
               ) : (
                 <MACNavigation
@@ -599,6 +606,13 @@ export default function LibraryV2Page() {
                   current={loadingProgress.current}
                   total={loadingProgress.total}
                   title="Loading MCL"
+                  onSkip={() => {
+                    setSearchMode('combined');
+                    setLoading(false);
+                    setLoadingType(null);
+                    setLoadingProgress({ current: 0, total: 0 });
+                    toast.info('Switched to search mode. Try searching for specific terms.');
+                  }}
                 />
               ) : (
                 <MCLNavigation
