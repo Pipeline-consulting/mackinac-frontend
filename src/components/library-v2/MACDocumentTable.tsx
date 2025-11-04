@@ -64,9 +64,10 @@ export function MACDocumentTable({
   };
 
   const formatDate = (date: string | Date | undefined) => {
-    if (!date) return 'N/A';
+    if (!date || date === 'N/A' || (typeof date === 'string' && date.trim() === '')) return 'N/A';
     try {
       const d = typeof date === 'string' ? new Date(date) : date;
+      if (isNaN(d.getTime())) return 'N/A';
       return d.toLocaleDateString('en-US', { 
         year: 'numeric', 
         month: '2-digit', 

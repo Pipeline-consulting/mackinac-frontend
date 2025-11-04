@@ -98,16 +98,21 @@ export default function LibraryV2Page() {
       division = `Chapter ${content.chapter}`;
     }
 
-    const filed = content.scraped_at ? formatLocalDate(content.scraped_at) : 'N/A';
+    // Extract raw values from API - don't pre-format dates
+    const regulation_id = content.regulation_id || '';
+    const filed = content.filed || content.scraped_at || '';
+    const effective = content.effective || '';
     const searchScore = content.search_score ? ` (${content.search_score.toFixed(2)})` : '';
 
     return {
       id: content._id || doc.id || Math.random().toString(),
       title: title + searchScore,
+      regulation_id,
       description,
       department,
       division,
       filed,
+      effective,
       status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
       source
     };
