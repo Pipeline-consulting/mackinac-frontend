@@ -58,52 +58,6 @@ const parseLegalContent = (content: string): LegalSection[] => {
     content: section.trim()
   }));
 };
-
-// Parse legal references from HTML and extract document identifiers
-const parseLegalReferences = (html: string): Array<{ text: string; docId?: string; href?: string }> => {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  const links = doc.querySelectorAll('a');
-  
-  const references: Array<{ text: string; docId?: string; href?: string }> = [];
-  
-  links.forEach((link) => {
-    const text = link.textContent || '';
-    const href = link.getAttribute('href') || '';
-    
-    // Check if it's a Michigan law link and extract document ID
-    if (href.includes('legislature.mi.gov/Laws/MCL')) {
-      // Extract MCL section number: MCL-388-1701 -> 388.1701
-      const match = href.match(/MCL-([0-9-]+)/);
-      if (match) {
-        const docId = match[1].replace(/-/g, '.');
-        references.push({ text, docId });
-      } else {
-        references.push({ text, href });
-      }
-    } else if (href.includes('legislature.mi.gov/Laws/MAC')) {
-      // Extract MAC section number: R-340-101 -> 340.101
-      const match = href.match(/R-([0-9-]+)/);
-      if (match) {
-        const docId = match[1].replace(/-/g, '.');
-        references.push({ text, docId });
-      } else {
-        references.push({ text, href });
-      }
-    } else {
-      // External link
-      references.push({ text, href });
-    }
-  });
-  
-  // If no links found, return the plain text as a single reference
-  if (references.length === 0 && html.trim()) {
-    const plainText = doc.body.textContent || html;
-    references.push({ text: plainText });
-  }
-  
-  return references;
-};
 interface FileAttachment {
   id: string;
   name: string;
@@ -1448,48 +1402,24 @@ export default function ChatPage() {
                 </div>
                 
                 {/* Legal References - highlighted display */}
-                {message.references && (() => {
-                  const parsedReferences = parseLegalReferences(message.references);
-                  
-                  return (
-                    <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-                      <div className="flex items-start gap-2">
-                        <div className="flex-shrink-0 mt-0.5">
-                          <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
-                            <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
-                          </div>
-                        </div>
-                        <div className="flex-1">
-                          <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                            Legal References
-                          </h4>
-                          <div className="space-y-1">
-                            {parsedReferences.map((ref, index) => (
-                              <div
-                                key={index}
-                                onClick={() => {
-                                  if (ref.docId) {
-                                    navigate(`/regulation/${ref.docId}?from=chat&conversation=${conversationId}`);
-                                  } else if (ref.href) {
-                                    window.open(ref.href, '_blank', 'noopener,noreferrer');
-                                  }
-                                }}
-                                className={`text-xs p-2 bg-amber-100 dark:bg-amber-800/50 rounded border-l-2 border-amber-400 transition-all ${
-                                  ref.docId || ref.href ? 'cursor-pointer hover:bg-amber-200 dark:hover:bg-amber-700/50 hover:shadow-sm' : ''
-                                }`}
-                              >
-                                <div className="font-medium text-amber-900 dark:text-amber-100 flex items-center justify-between">
-                                  <span>{ref.text}</span>
-                                  {(ref.docId || ref.href) && <ExternalLink className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                {message.references && <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-shrink-0 mt-0.5">
+                        <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
+                          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
                         </div>
                       </div>
-                    </Card>
-                  );
-                })()}
+                      <div className="flex-1">
+                        <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                          Legal References
+                        </h4>
+                        <div 
+                          className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
+                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references, conversationId) }}
+                        />
+                      </div>
+                    </div>
+                  </Card>}
                 
                 {/* Sources - collapsible compact display */}
                 {message.sources && message.sources.length > 0 && <details className="mt-2 group">
