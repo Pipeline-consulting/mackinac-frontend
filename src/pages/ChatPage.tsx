@@ -108,6 +108,7 @@ export default function ChatPage() {
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const [showDocBanner, setShowDocBanner] = useState(true);
@@ -571,6 +572,7 @@ export default function ChatPage() {
   const deleteConversation = (conversationId: string) => {
     const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
     setConversationHistory(updatedHistory);
+    setDeleteConfirmId(null); // Reset confirmation state
     // Note: We're just removing from local state for now
     // In a full implementation, you might want to call an API to delete the conversation
   };
@@ -1128,7 +1130,11 @@ export default function ChatPage() {
                             )}
                           </div>
                         </div>
-                        <DropdownMenu>
+                        <DropdownMenu onOpenChange={(open) => {
+                          if (!open) {
+                            setDeleteConfirmId(null);
+                          }
+                        }}>
                           <DropdownMenuTrigger asChild>
                             <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
                               <MoreVertical className="h-4 w-4" />
@@ -1153,10 +1159,16 @@ export default function ChatPage() {
                             </DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
                               e.stopPropagation();
-                              deleteConversation(conversation.id);
+                              if (deleteConfirmId === conversation.id) {
+                                // Second click - actually delete
+                                deleteConversation(conversation.id);
+                              } else {
+                                // First click - show confirmation
+                                setDeleteConfirmId(conversation.id);
+                              }
                             }}>
                               <Trash2 className="h-4 w-4 mr-2" />
-                              Delete conversation
+                              {deleteConfirmId === conversation.id ? "Are you sure?" : "Delete conversation"}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
