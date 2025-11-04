@@ -66,8 +66,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(null);
           setIsAuthenticated(false);
           
-          // If no session and not on login page, redirect to login
-          if (location.pathname !== "/login") {
+          // If no session and not on login or reset-password page, redirect to login
+          if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
             navigate("/login");
           }
         }
@@ -76,8 +76,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         
-        // On error, redirect to login if not already there
-        if (location.pathname !== "/login") {
+        // On error, redirect to login if not already there or on reset-password page
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
           navigate("/login");
         }
       } finally {
@@ -134,7 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         setLoading(false);
-        if (location.pathname !== "/login") {
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
           navigate("/login");
         }
       }

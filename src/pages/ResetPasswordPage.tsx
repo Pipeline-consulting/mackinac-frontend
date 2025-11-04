@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
@@ -6,13 +6,40 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "../components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 export default function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [validSession, setValidSession] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const { updatePassword } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Check if we have a valid recovery session
+    const checkSession = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (error || !session) {
+          setError("Invalid or expired password reset link. Please request a new one.");
+          setValidSession(false);
+          return;
+        }
+        
+        setValidSession(true);
+      } catch (err) {
+        console.error("Error checking session:", err);
+        setError("Unable to verify password reset link. Please try again.");
+        setValidSession(false);
+      }
+    };
+
+    checkSession();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,6 +69,15 @@ export default function ResetPasswordPage() {
     }
   };
 
+  // Show loading state while checking session
+  if (validSession === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center p-12 bg-background">
       <div className="w-full max-w-md">
@@ -59,8 +95,22 @@ export default function ResetPasswordPage() {
         <p className="text-muted-foreground mb-8 text-center">
           Enter your new password below
         </p>
-        
-        <form onSubmit={handleSubmit} className="space-y-6">
+
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {validSession === false ? (
+          <div className="text-center">
+            <Button onClick={() => navigate("/login")} className="w-full">
+              Back to Login
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-2">
             <Label htmlFor="new-password">New Password</Label>
             <Input 
@@ -94,6 +144,7 @@ export default function ResetPasswordPage() {
             {loading ? "Updating..." : "Update Password"}
           </Button>
         </form>
+        )}
       </div>
     </div>
   );

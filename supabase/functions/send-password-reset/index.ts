@@ -43,7 +43,7 @@ const handler = async (req: Request): Promise<Response> => {
       type: 'recovery',
       email: email,
       options: {
-        redirectTo: `${req.headers.get('origin') || 'https://jcfjsvbdugtabrvrbvgk.supabase.co'}/reset-password`,
+        redirectTo: 'https://research.mackinac.org/reset-password',
       },
     });
 
