@@ -128,6 +128,7 @@ export default function ChatPage() {
     templateName?: string;
     messages: Message[];
     pinned?: boolean;
+    external_conversation_id?: string;
   }>>([]);
 
   // Lazy loading state for conversation history
@@ -220,19 +221,20 @@ export default function ChatPage() {
           // Get pinned status from Supabase
           const conversationIds = allConversations.map(c => c.id);
           if (conversationIds.length > 0) {
-            const { data: chatHistoryData } = await supabase
-              .from('chat_history')
-              .select('external_conversation_id, pinned')
-              .in('external_conversation_id', conversationIds)
-              .eq('user_id', user.id);
+          const { data: chatHistoryData } = await supabase
+            .from('chat_history')
+            .select('external_conversation_id, pinned, conversation_url')
+            .in('external_conversation_id', conversationIds)
+            .eq('user_id', user.id);
 
-            const updatedConversations = allConversations.map(conv => {
-              const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
-              return {
-                ...conv,
-                pinned: dbRecord?.pinned || false
-              };
-            });
+          const updatedConversations = allConversations.map(conv => {
+            const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
+            return {
+              ...conv,
+              external_conversation_id: conv.id, // The backend's ID
+              pinned: dbRecord?.pinned || false
+            };
+          });
             
             console.log('[ChatPage] Setting conversation history:', updatedConversations.length, 'conversations');
             setConversationHistory(updatedConversations);
@@ -523,6 +525,7 @@ export default function ChatPage() {
     if (!user?.id) return;
     setIsLoadingConversation(true);
     try {
+      console.log('[loadConversationFromAPI] Loading conversation:', conversationId);
       const conversation = await api.getConversation(user.id, conversationId);
       if (conversation && conversation.messages) {
         // Convert API messages to local Message format
@@ -546,12 +549,21 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
+      } else {
+        console.error('[loadConversationFromAPI] No conversation data returned');
+        toast({
+          title: "Conversation not found",
+          description: "This conversation could not be loaded.",
+          variant: "destructive",
+        });
       }
     } catch (error) {
-      console.error('Error loading conversation:', error);
-      // Fall back to creating a new conversation
-      setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-      startTypingGreeting();
+      console.error('[loadConversationFromAPI] Error loading conversation:', error);
+      toast({
+        title: "Failed to load conversation",
+        description: "There was an error loading this conversation. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoadingConversation(false);
     }
@@ -579,14 +591,23 @@ export default function ChatPage() {
   const loadConversation = async (conversation: typeof conversationHistory[0]) => {
     if (!user?.id) return;
     
+    // Use external_conversation_id for the API call and URL (this is the backend's conversation ID)
+    const conversationIdToLoad = conversation.external_conversation_id || conversation.id;
+    
+    console.log('[loadConversation] Loading conversation:', {
+      displayId: conversation.id,
+      externalId: conversation.external_conversation_id,
+      usingId: conversationIdToLoad
+    });
+    
     // Update URL FIRST, before loading data
-    navigate(`/chat?conversation=${conversation.id}`, { replace: true });
+    navigate(`/chat?conversation=${conversationIdToLoad}`, { replace: true });
     
     setHistoryOpen(false);
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
     try {
-      await loadConversationFromAPI(conversation.id);
+      await loadConversationFromAPI(conversationIdToLoad);
     } catch (error) {
       console.error('Error loading conversation:', error);
     } finally {
@@ -624,11 +645,13 @@ export default function ChatPage() {
       if (!userId) throw new Error('User not authenticated');
       
       // Try to upsert in chat_history first (create record if it doesn't exist)
+      const conversation_url = `/chat?conversation=${conversationId}`;
       const { error: chatError, data: chatData } = await supabase
         .from('chat_history')
         .upsert({
           user_id: userId,
           external_conversation_id: conversationId,
+          conversation_url: conversation_url,
           pinned: newPinnedState,
           title: conversation.title || 'Untitled Conversation',
           message_count: conversation.messages?.length || 0
