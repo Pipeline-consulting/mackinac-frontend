@@ -17,6 +17,7 @@ export type Database = {
       agent_conversations: {
         Row: {
           agent_id: string | null
+          conversation_url: string | null
           created_at: string
           external_conversation_id: string | null
           id: string
@@ -30,6 +31,7 @@ export type Database = {
         }
         Insert: {
           agent_id?: string | null
+          conversation_url?: string | null
           created_at?: string
           external_conversation_id?: string | null
           id?: string
@@ -43,6 +45,7 @@ export type Database = {
         }
         Update: {
           agent_id?: string | null
+          conversation_url?: string | null
           created_at?: string
           external_conversation_id?: string | null
           id?: string
@@ -259,98 +262,6 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
-      }
-      chat_history: {
-        Row: {
-          agent_id: string | null
-          conversation_url: string | null
-          created_at: string
-          external_conversation_id: string | null
-          id: string
-          message_count: number | null
-          pinned: boolean | null
-          regulation_id: string | null
-          title: string | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          agent_id?: string | null
-          conversation_url?: string | null
-          created_at?: string
-          external_conversation_id?: string | null
-          id?: string
-          message_count?: number | null
-          pinned?: boolean | null
-          regulation_id?: string | null
-          title?: string | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          agent_id?: string | null
-          conversation_url?: string | null
-          created_at?: string
-          external_conversation_id?: string | null
-          id?: string
-          message_count?: number | null
-          pinned?: boolean | null
-          regulation_id?: string | null
-          title?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chat_history_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "chat_history_regulation_id_fkey"
-            columns: ["regulation_id"]
-            isOneToOne: false
-            referencedRelation: "regulations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      chat_messages: {
-        Row: {
-          chat_history_id: string
-          content: string
-          created_at: string
-          id: string
-          sender: string
-          timestamp: string
-        }
-        Insert: {
-          chat_history_id: string
-          content: string
-          created_at?: string
-          id?: string
-          sender: string
-          timestamp?: string
-        }
-        Update: {
-          chat_history_id?: string
-          content?: string
-          created_at?: string
-          id?: string
-          sender?: string
-          timestamp?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chat_messages_chat_history_id_fkey"
-            columns: ["chat_history_id"]
-            isOneToOne: false
-            referencedRelation: "chat_history"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       message_feedback: {
         Row: {

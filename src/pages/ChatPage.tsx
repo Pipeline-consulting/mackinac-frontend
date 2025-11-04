@@ -222,7 +222,7 @@ export default function ChatPage() {
           const conversationIds = allConversations.map(c => c.id);
           if (conversationIds.length > 0) {
           const { data: chatHistoryData } = await supabase
-            .from('chat_history')
+            .from('agent_conversations')
             .select('external_conversation_id, pinned, conversation_url')
             .in('external_conversation_id', conversationIds)
             .eq('user_id', user.id);
@@ -644,10 +644,10 @@ export default function ChatPage() {
       const userId = (await supabase.auth.getUser()).data.user?.id;
       if (!userId) throw new Error('User not authenticated');
       
-      // Try to upsert in chat_history first (create record if it doesn't exist)
+      // Upsert in agent_conversations with conversation_url
       const conversation_url = `/chat?conversation=${conversationId}`;
-      const { error: chatError, data: chatData } = await supabase
-        .from('chat_history')
+      const { error } = await supabase
+        .from('agent_conversations')
         .upsert({
           user_id: userId,
           external_conversation_id: conversationId,
@@ -659,25 +659,9 @@ export default function ChatPage() {
           onConflict: 'user_id,external_conversation_id'
         });
       
-      if (chatError) {
-        console.error('Chat history upsert error:', chatError);
-        // If chat_history upsert fails, try agent_conversations
-        const { error: agentError, data: agentData } = await supabase
-          .from('agent_conversations')
-          .upsert({
-            user_id: userId,
-            external_conversation_id: conversationId,
-            pinned: newPinnedState,
-            title: conversation.title || 'Untitled Conversation',
-            message_count: conversation.messages?.length || 0
-          }, {
-            onConflict: 'user_id,external_conversation_id'
-          });
-        
-        if (agentError) {
-          console.error('Agent conversations upsert error:', agentError);
-          throw agentError;
-        }
+      if (error) {
+        console.error('Agent conversations upsert error:', error);
+        throw error;
       }
     } catch (error) {
       console.error('Error updating pin status:', error);
