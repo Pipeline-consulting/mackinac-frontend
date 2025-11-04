@@ -49,11 +49,13 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (linkError) {
       console.error("Error generating reset link:", linkError);
-      // Provide a user-friendly error message if the email doesn't exist
-      if (linkError.message?.includes('missing') || linkError.message?.includes('not found')) {
-        throw new Error("No account found with this email address. Please check your email or sign up for a new account.");
-      }
-      throw new Error(linkError.message);
+      // For security: Don't reveal if email exists or not
+      // Return success even if email doesn't exist to prevent email enumeration
+      console.log('Email not found or error, but returning success for security');
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (!data?.properties?.action_link) {

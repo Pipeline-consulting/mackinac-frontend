@@ -35,7 +35,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const userEmailResponse = await resend.emails.send({
-      from: "Mackinaw Center <noreply@research.mackinac.org>",
+      from: "Mackinac Center <noreply@research.mackinac.org>",
       to: [email],
       subject: "We Received Your Message",
       html: userEmailHtml,
@@ -47,7 +47,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const adminEmailResponse = await resend.emails.send({
-      from: "Mackinaw Center <noreply@research.mackinac.org>",
+      from: "Mackinac Center <noreply@research.mackinac.org>",
       to: ["support@research.mackinac.org"],
       subject: `New Contact Form: ${subject}`,
       html: adminEmailHtml,
