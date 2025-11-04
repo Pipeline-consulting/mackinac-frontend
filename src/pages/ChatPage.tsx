@@ -522,12 +522,27 @@ export default function ChatPage() {
 
   // Function to load conversation from API
   const loadConversationFromAPI = async (conversationId: string) => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      console.error('🔍 [loadConversationFromAPI] No user ID found');
+      return;
+    }
     setIsLoadingConversation(true);
     try {
-      console.log('[loadConversationFromAPI] Loading conversation:', conversationId);
+      console.log('🔍 [loadConversationFromAPI] Starting to load conversation:', conversationId);
+      console.log('🔍 [loadConversationFromAPI] User ID:', user.id);
+      
       const conversation = await api.getConversation(user.id, conversationId);
+      
+      console.log('🔍 [loadConversationFromAPI] API response received:', {
+        hasConversation: !!conversation,
+        hasMessages: !!conversation?.messages,
+        messageCount: conversation?.messages?.length || 0,
+        conversationData: JSON.stringify(conversation, null, 2)
+      });
+      
       if (conversation && conversation.messages) {
+        console.log('✅ [loadConversationFromAPI] Processing', conversation.messages.length, 'messages');
+        
         // Convert API messages to local Message format
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
           id: `${conversationId}-${index}`,
@@ -547,10 +562,14 @@ export default function ChatPage() {
             };
           })() : {})
         }));
+        
+        console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
         setMessages(convertedMessages);
         setConversationId(conversationId);
+        console.log('✅ [loadConversationFromAPI] Successfully loaded conversation');
       } else {
-        console.error('[loadConversationFromAPI] No conversation data returned');
+        console.error('❌ [loadConversationFromAPI] No conversation data returned');
+        console.log('❌ [loadConversationFromAPI] Response was:', conversation);
         toast({
           title: "Conversation not found",
           description: "This conversation could not be loaded.",
@@ -558,7 +577,8 @@ export default function ChatPage() {
         });
       }
     } catch (error) {
-      console.error('[loadConversationFromAPI] Error loading conversation:', error);
+      console.error('❌ [loadConversationFromAPI] Error loading conversation:', error);
+      console.error('❌ [loadConversationFromAPI] Error details:', JSON.stringify(error, null, 2));
       toast({
         title: "Failed to load conversation",
         description: "There was an error loading this conversation. Please try again.",
@@ -566,6 +586,7 @@ export default function ChatPage() {
       });
     } finally {
       setIsLoadingConversation(false);
+      console.log('🔍 [loadConversationFromAPI] Finished loading attempt');
     }
   };
 
@@ -589,29 +610,43 @@ export default function ChatPage() {
 
   // Function to load conversation from history
   const loadConversation = async (conversation: typeof conversationHistory[0]) => {
-    if (!user?.id) return;
+    console.log('🔍 [loadConversation] Starting to load conversation:', conversation);
+    
+    if (!user?.id) {
+      console.error('❌ [loadConversation] No user ID found');
+      return;
+    }
     
     // Use external_conversation_id for the API call and URL (this is the backend's conversation ID)
     const conversationIdToLoad = conversation.external_conversation_id || conversation.id;
     
-    console.log('[loadConversation] Loading conversation:', {
+    console.log('🔍 [loadConversation] Conversation details:', {
       displayId: conversation.id,
       externalId: conversation.external_conversation_id,
-      usingId: conversationIdToLoad
+      usingId: conversationIdToLoad,
+      title: conversation.title,
+      lastMessage: (conversation as any).last_message,
+      conversationUrl: (conversation as any).conversation_url
     });
     
     // Update URL FIRST, before loading data
+    console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
     navigate(`/chat?conversation=${conversationIdToLoad}`, { replace: true });
     
     setHistoryOpen(false);
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
+    
     try {
+      console.log('✅ [loadConversation] Calling loadConversationFromAPI with ID:', conversationIdToLoad);
       await loadConversationFromAPI(conversationIdToLoad);
+      console.log('✅ [loadConversation] Successfully loaded conversation');
     } catch (error) {
-      console.error('Error loading conversation:', error);
+      console.error('❌ [loadConversation] Error loading conversation:', error);
+      console.error('❌ [loadConversation] Error details:', JSON.stringify(error, null, 2));
     } finally {
       setIsLoadingConversation(false);
+      console.log('🔍 [loadConversation] Finished loading attempt');
     }
   };
 
