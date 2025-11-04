@@ -226,7 +226,10 @@ export default function LibraryV2Page() {
     const bureau = searchParams.get('bureau') || '';
     const filter = searchParams.get('filter') as 'both' | 'code' | 'law' || 'both';
     
-    setSearchMode(mode);
+    // Check user preference for search mode
+    const preferredMode = localStorage.getItem('library-preferred-mode') as 'combined' | 'mac' | 'mcl' | null;
+    
+    setSearchMode(preferredMode || mode);
     setSearchQuery(query);
     setCurrentPage(page);
     setSelectedDepartment(dept);
@@ -278,23 +281,6 @@ export default function LibraryV2Page() {
   useEffect(() => {
     if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
-        // Check localStorage cache first
-        const cacheKey = `mac-hierarchy-${macSourceId}`;
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          try {
-            const { hierarchy, timestamp } = JSON.parse(cached);
-            // Cache valid for 24 hours
-            if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
-              console.log('Using cached MAC hierarchy');
-              setMacHierarchy(hierarchy);
-              return;
-            }
-          } catch (e) {
-            console.error('Failed to parse cached hierarchy:', e);
-          }
-        }
-        
         setLoading(true);
         setLoadingType('hierarchy');
         setLoadingProgress({ current: 0, total: 0 });
@@ -306,13 +292,6 @@ export default function LibraryV2Page() {
           );
           const hierarchy = buildMACHierarchy(documents);
           setMacHierarchy(hierarchy);
-          
-          // Cache the result
-          localStorage.setItem(cacheKey, JSON.stringify({
-            hierarchy,
-            timestamp: Date.now()
-          }));
-          
           toast.success(`Loaded ${documents.length} documents successfully!`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -331,23 +310,6 @@ export default function LibraryV2Page() {
   useEffect(() => {
     if (searchMode === 'mcl' && mclSourceId && mclHierarchy.length === 0) {
       const loadMCLHierarchy = async () => {
-        // Check localStorage cache first
-        const cacheKey = `mcl-hierarchy-${mclSourceId}`;
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          try {
-            const { hierarchy, timestamp } = JSON.parse(cached);
-            // Cache valid for 24 hours
-            if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
-              console.log('Using cached MCL hierarchy');
-              setMclHierarchy(hierarchy);
-              return;
-            }
-          } catch (e) {
-            console.error('Failed to parse cached hierarchy:', e);
-          }
-        }
-        
         setLoading(true);
         setLoadingType('hierarchy');
         setLoadingProgress({ current: 0, total: 0 });
@@ -359,13 +321,6 @@ export default function LibraryV2Page() {
           );
           const hierarchy = buildMCLHierarchy(documents);
           setMclHierarchy(hierarchy);
-          
-          // Cache the result
-          localStorage.setItem(cacheKey, JSON.stringify({
-            hierarchy,
-            timestamp: Date.now()
-          }));
-          
           toast.success(`Loaded ${documents.length} documents successfully!`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -577,11 +532,12 @@ export default function LibraryV2Page() {
                   total={loadingProgress.total}
                   title="Loading MAC"
                   onSkip={() => {
+                    localStorage.setItem('library-preferred-mode', 'combined');
                     setSearchMode('combined');
                     setLoading(false);
                     setLoadingType(null);
                     setLoadingProgress({ current: 0, total: 0 });
-                    toast.info('Switched to search mode. Try searching for specific terms.');
+                    toast.success('Switched to search mode - your preference has been saved!');
                   }}
                 />
               ) : (
@@ -607,11 +563,12 @@ export default function LibraryV2Page() {
                   total={loadingProgress.total}
                   title="Loading MCL"
                   onSkip={() => {
+                    localStorage.setItem('library-preferred-mode', 'combined');
                     setSearchMode('combined');
                     setLoading(false);
                     setLoadingType(null);
                     setLoadingProgress({ current: 0, total: 0 });
-                    toast.info('Switched to search mode. Try searching for specific terms.');
+                    toast.success('Switched to search mode - your preference has been saved!');
                   }}
                 />
               ) : (
