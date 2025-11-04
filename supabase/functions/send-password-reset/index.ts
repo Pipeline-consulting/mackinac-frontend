@@ -59,30 +59,44 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (!data?.properties?.action_link) {
-      throw new Error("Failed to generate reset link");
+      console.log('No action link generated, but returning success for security');
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const resetLink = data.properties.action_link;
     console.log(`Reset link generated successfully for: ${email}`);
 
-    // Render and send custom email via Resend
-    const html = renderToString(
-      React.createElement(PasswordResetEmail, { email, resetLink })
-    );
+    // Only attempt to send email if we have a valid reset link
+    try {
+      const html = renderToString(
+        React.createElement(PasswordResetEmail, { email, resetLink })
+      );
 
-    const emailResponse = await resend.emails.send({
-      from: "Mackinac Center <noreply@research.mackinac.org>",
-      to: [email],
-      subject: "Reset Your Password",
-      html,
-    });
+      const emailResponse = await resend.emails.send({
+        from: "Mackinac Center <noreply@research.mackinac.org>",
+        to: [email],
+        subject: "Reset Your Password",
+        html,
+      });
 
-    console.log("Password reset email sent successfully:", emailResponse);
+      console.log("Password reset email sent successfully:", emailResponse);
 
-    return new Response(JSON.stringify(emailResponse), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (emailError: any) {
+      console.error("Error sending email via Resend:", emailError);
+      // Don't expose the actual error to the user for security reasons
+      // Return success to maintain security (don't reveal if email exists)
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
   } catch (error: any) {
     console.error("Error in password reset flow:", error);
     return new Response(
