@@ -9,6 +9,8 @@ import { Search, BookOpen, Menu, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
+import { useSavedFolders } from "@/contexts/SavedFoldersContext";
+import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { ModeSelector } from "@/components/library-v2/ModeSelector";
 import { MACNavigation } from "@/components/library-v2/MACNavigation";
@@ -63,7 +65,12 @@ export default function LibraryV2Page() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   
   // Saved regulations
-  const { savedRegulations, toggleSavedRegulation } = useSavedRegulations();
+  const { savedRegulations, toggleSavedRegulation, isSaved } = useSavedRegulations();
+  const { addRegulationToFolder } = useSavedFolders();
+  
+  // Save to folder dialog state
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [pendingRegulationId, setPendingRegulationId] = useState<string | null>(null);
   
   // Transform document helper
   const transformDocument = (doc: any, source?: 'Code' | 'Law') => {
@@ -98,9 +105,12 @@ export default function LibraryV2Page() {
       division = `Chapter ${content.chapter}`;
     }
 
-    // Extract raw values from API - don't pre-format dates
-    const regulation_id = content.regulation_id || '';
-    const filed = content.filed || content.scraped_at || '';
+    // Extract raw values from API - use correct field names
+    // MAC API provides 'start' for regulation ID (e.g., "R 336.1201")
+    const regulation_id = content.start || content.regulation_id || '';
+    // MAC API provides 'last_updated' for dates
+    const filed = content.last_updated || content.filed || content.scraped_at || '';
+    // Effective date not provided by MAC API
     const effective = content.effective || '';
     const searchScore = content.search_score ? ` (${content.search_score.toFixed(2)})` : '';
 
@@ -206,6 +216,26 @@ export default function LibraryV2Page() {
       setLoadingType(null);
     }
   }, [macSourceId, mclSourceId]);
+  
+  // Save to folder handlers
+  const handleSave = useCallback((regulationId: string) => {
+    if (isSaved(regulationId)) {
+      toggleSavedRegulation(regulationId);
+      toast.success('Removed from saved regulations');
+    } else {
+      setPendingRegulationId(regulationId);
+      setSaveDialogOpen(true);
+    }
+  }, [isSaved, toggleSavedRegulation]);
+
+  const handleFolderSave = useCallback((folderId: string) => {
+    if (pendingRegulationId) {
+      addRegulationToFolder(pendingRegulationId, folderId);
+      toast.success('Saved to folder');
+      setSaveDialogOpen(false);
+      setPendingRegulationId(null);
+    }
+  }, [pendingRegulationId, addRegulationToFolder]);
   
   // Mode switching handler
   const handleModeChange = useCallback((newMode: 'combined' | 'mac' | 'mcl') => {
@@ -647,13 +677,13 @@ export default function LibraryV2Page() {
                 sourceFilter={sourceFilter}
                 onSourceFilterChange={setSourceFilter}
                 savedRegulations={savedRegulations}
-                onSave={toggleSavedRegulation}
+                onSave={handleSave}
               />
             ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
               <MACDocumentTable
                 documents={documents}
                 savedRegulations={savedRegulations}
-                onSave={toggleSavedRegulation}
+                onSave={handleSave}
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
@@ -663,7 +693,7 @@ export default function LibraryV2Page() {
                 showSourceBadge={false}
                 showBreadcrumb={true}
                 savedRegulations={savedRegulations}
-                onSave={toggleSavedRegulation}
+                onSave={handleSave}
                 mode={searchMode}
                 hasSearch={debouncedSearch.length > 0}
               />
@@ -682,6 +712,14 @@ export default function LibraryV2Page() {
           </div>
         </div>
       </div>
+
+      {/* Save to Folder Dialog */}
+      <SaveToFolderDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        regulationId={pendingRegulationId ?? ''}
+        onSave={handleFolderSave}
+      />
     </div>
   );
 }
