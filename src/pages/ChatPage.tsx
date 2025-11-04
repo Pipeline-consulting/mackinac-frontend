@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -113,6 +113,8 @@ export default function ChatPage() {
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const [showDocBanner, setShowDocBanner] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const [showScrollButton, setShowScrollButton] = useState(false);
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
@@ -151,6 +153,28 @@ export default function ChatPage() {
   const {
     toast
   } = useToast();
+
+  // Scroll handling
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    if (chatContainerRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = chatContainerRef.current;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      setShowScrollButton(!isNearBottom);
+    }
+  }, []);
+
+  // Attach scroll listener
+  useEffect(() => {
+    const container = chatContainerRef.current;
+    if (container) {
+      container.addEventListener('scroll', handleScroll);
+      return () => container.removeEventListener('scroll', handleScroll);
+    }
+  }, [handleScroll]);
 
   // Function to set greeting message (no animation)
   const startTypingGreeting = (customMessage?: string) => {
@@ -1198,7 +1222,7 @@ export default function ChatPage() {
         />
       )}
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
+      <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
         {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
@@ -1491,6 +1515,19 @@ export default function ChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Scroll to Bottom Button */}
+      {showScrollButton && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10">
+          <Button
+            onClick={scrollToBottom}
+            size="sm"
+            className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
+            title="Scroll to bottom"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
 
       <div className="p-4 bg-white shadow-lg rounded-lg">
         {/* File Preview Area */}
