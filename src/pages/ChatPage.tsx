@@ -279,9 +279,10 @@ export default function ChatPage() {
         }
         setIsLoadingTemplates(false);
 
-        // Only start default greeting if there's no message parameter in URL
+        // Only start default greeting if there's no message parameter AND no conversation parameter in URL
         const messageParam = searchParams.get('message');
-        if (!messageParam) {
+        const conversationParam = searchParams.get('conversation');
+        if (!messageParam && !conversationParam) {
           startTypingGreeting();
         }
       } catch (error) {
