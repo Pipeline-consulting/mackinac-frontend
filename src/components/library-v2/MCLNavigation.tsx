@@ -19,8 +19,8 @@ export function MCLNavigation({
   onLoadDocuments
 }: MCLNavigationProps) {
   return (
-    <div className="w-full lg:w-[30%] bg-muted/50 p-6 rounded-lg space-y-2 max-h-[calc(100vh-200px)] overflow-y-auto">
-      <h3 className="font-semibold text-lg mb-4">Browse by Chapter</h3>
+    <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-2 max-h-[calc(100vh-200px)] overflow-y-auto">
+      <h3 className="font-semibold text-lg mb-4 whitespace-normal break-words">Browse by Chapter</h3>
       
       {hierarchy.map(chapter => (
         <Collapsible
