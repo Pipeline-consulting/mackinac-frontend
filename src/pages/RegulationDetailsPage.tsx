@@ -311,57 +311,82 @@ export default function RegulationDetailsPage() {
       setIsLoadingNavigation(true);
       try {
         const content = documentData.raw_data;
-        const currentSection = parseFloat(content.section_number || '0');
+        const currentSectionRaw = content.section_number || '0';
+        const currentSection = parseFloat(String(currentSectionRaw).split('-')[0]);
         const actId = content.act_info?.act_id;
         const chapter = content.chapter;
+
+        console.log('[Navigation] Current document', {
+          sectionNumberRaw: currentSectionRaw,
+          currentSectionParsed: currentSection,
+          actId,
+          chapter,
+          docId: documentData.id || content._id,
+        });
         
         if (!actId && !chapter) {
+          console.log('[Navigation] No act_id or chapter found, skipping navigation');
           setIsLoadingNavigation(false);
           return;
         }
         
-      // Fetch all documents in the same act/chapter (with proper pagination)
-      const sourceId = documentData.source_id;
-      const allDocuments = await api.getAllSourceDocuments(sourceId);
-      
-      // Filter to same act/chapter and extract section info
-      const sameSections = allDocuments
+        // Fetch all documents in the same act/chapter (with proper pagination)
+        const sourceId = documentData.source_id;
+        console.log('[Navigation] Fetching all documents for source:', sourceId);
+        const allDocuments = await api.getAllSourceDocuments(sourceId);
+        console.log('[Navigation] Fetched total documents:', allDocuments?.length);
+        
+        // Filter to same act/chapter and extract section info
+        const sameSections = allDocuments
           .filter((doc: any) => {
             const docContent = doc.content || doc;
             const docActId = docContent.act_info?.act_id;
             const docChapter = docContent.chapter;
-            return (actId && docActId === actId) || (chapter && docChapter === chapter);
+            const matches = (actId && docActId === actId) || (chapter && docChapter === chapter);
+            return matches;
           })
-          .map((doc: any) => ({
-            id: doc.id || doc._id,
-            sectionNumber: parseFloat(doc.content?.section_number || doc.section_number || '0')
-          }))
-          .filter(s => s.sectionNumber > 0)
+          .map((doc: any) => {
+            const sectionNumRaw = doc.content?.section_number || doc.section_number || '0';
+            const parsed = parseFloat(String(sectionNumRaw).split('-')[0]);
+            return {
+              id: doc.id || doc._id,
+              sectionNumber: parsed,
+              sectionNumberRaw: sectionNumRaw,
+            };
+          })
+          .filter((s) => s.sectionNumber > 0 && !Number.isNaN(s.sectionNumber))
           .sort((a, b) => a.sectionNumber - b.sectionNumber);
         
-        // Find current index
-        const currentIndex = sameSections.findIndex(s => 
-          Math.abs(s.sectionNumber - currentSection) < 0.001
+        console.log('[Navigation] Same act/chapter sections count:', sameSections.length);
+        console.log('[Navigation] Section numbers raw:', sameSections.map(s => s.sectionNumberRaw).join(', '));
+        
+        // Find current index (tolerant comparison for floats)
+        const currentIndex = sameSections.findIndex((s) =>
+          Math.abs(s.sectionNumber - currentSection) < 0.0001
         );
+        console.log('[Navigation] Current index in sameSections:', currentIndex);
         
         if (currentIndex > 0) {
           setPreviousSectionId(sameSections[currentIndex - 1].id);
+          console.log('[Navigation] Previous section:', sameSections[currentIndex - 1]);
         } else {
           setPreviousSectionId(null);
+          console.log('[Navigation] No previous section');
         }
         
-        if (currentIndex < sameSections.length - 1 && currentIndex !== -1) {
+        if (currentIndex !== -1 && currentIndex < sameSections.length - 1) {
           setNextSectionId(sameSections[currentIndex + 1].id);
+          console.log('[Navigation] Next section:', sameSections[currentIndex + 1]);
         } else {
           setNextSectionId(null);
+          console.log('[Navigation] No next section');
         }
       } catch (error) {
-        console.error('Error fetching adjacent sections:', error);
+        console.error('[Navigation] Error fetching adjacent sections:', error);
       } finally {
         setIsLoadingNavigation(false);
       }
     };
-    
     fetchAdjacentSections();
   }, [documentData]);
 
