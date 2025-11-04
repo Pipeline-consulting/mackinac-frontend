@@ -556,6 +556,10 @@ export default function ChatPage() {
     setHistoryOpen(false);
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
+    
+    // Update URL with conversation ID
+    navigate(`/chat?conversation=${conversation.id}`, { replace: true });
+    
     try {
       await loadConversationFromAPI(conversation.id);
     } catch (error) {
@@ -814,6 +818,19 @@ export default function ChatPage() {
           (data) => {
             console.log('Completion data:', data);
             setIsLoading(false);
+            
+            // Update conversation ID if returned from API
+            if (data.conversation_id && data.conversation_id !== conversationId) {
+              setConversationId(data.conversation_id);
+              navigate(`/chat?conversation=${data.conversation_id}`, { replace: true });
+            } else {
+              // Ensure URL has conversation ID even if not returned
+              const urlParams = new URLSearchParams(window.location.search);
+              if (urlParams.get('conversation') !== conversationId) {
+                navigate(`/chat?conversation=${conversationId}`, { replace: true });
+              }
+            }
+            
             setTimeout(() => saveConversationToHistory(), 100);
           },
           // onError
@@ -1058,7 +1075,9 @@ export default function ChatPage() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" onClick={() => {
-                  setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+                  const newConversationId = `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+                  setConversationId(newConversationId);
+                  navigate(`/chat?conversation=${newConversationId}`, { replace: true });
                   saveConversationToHistory();
                   setConversationFiles([]);
                   startTypingGreeting();
