@@ -509,16 +509,6 @@ export default function ChatPage() {
       }, 100);
     }
     
-    // Handle scroll to bottom when coming from regulation details
-    if (window.location.hash === '#bottom') {
-      setTimeout(() => {
-        setHistoryOpen(true);
-        const element = document.getElementById('history-section');
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-      }, 300);
-    }
   }, [searchParams, user?.id, sources, messages.length, conversationId, isLoading]);
 
   // Function to load conversation from API
