@@ -1,6 +1,4 @@
-import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useMemo } from 'react';
 
 interface MCLDocumentFormatterProps {
   content: any;
@@ -8,7 +6,6 @@ interface MCLDocumentFormatterProps {
 }
 
 export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterProps) {
-  const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const formattedContent = useMemo(() => {
     if (!content) return null;
@@ -113,27 +110,25 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
 
   return (
     <div className="mcl-document">
-      {/* Act Title */}
+      {/* Act Title - Centered, Bold, Uppercase */}
       {formattedContent.actDescription && (
-        <h1 className="mcl-title">
+        <h1 className="mcl-title text-center font-bold uppercase mb-2">
           {formattedContent.actDescription}
         </h1>
       )}
       
-      {/* Act Number */}
+      {/* Act Number - Centered */}
       {formattedContent.actNumber && (
-        <p className="mcl-act-info">
+        <p className="mcl-act-info text-center font-semibold mb-6">
           {formattedContent.actNumber}
         </p>
       )}
 
-      {/* Section Header */}
+      {/* Section Header with Number First */}
       {formattedContent.sectionNumber && (
-        <h2 className="mcl-section-header">
-          <span className="mcl-section-number">{formattedContent.sectionNumber}</span>
-          {formattedContent.sectionTitle && (
-            <span> {formattedContent.sectionTitle}</span>
-          )}
+        <h2 className="mcl-section-header font-bold mb-4">
+          {formattedContent.sectionNumber}
+          {formattedContent.sectionTitle && <> {formattedContent.sectionTitle}</>}
         </h2>
       )}
 
@@ -142,42 +137,27 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
         {formattedContent.paragraphs}
       </div>
 
-      {/* History Section (Collapsible) */}
+      {/* History Section - Always Visible */}
       {formattedContent.history && (
-        <div className="mcl-history">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setHistoryExpanded(!historyExpanded)}
-            className="mb-2 p-0 h-auto font-semibold hover:bg-transparent"
-          >
-            <span className="mcl-history-label">History:</span>
-            {historyExpanded ? (
-              <ChevronUp className="h-4 w-4 ml-1" />
-            ) : (
-              <ChevronDown className="h-4 w-4 ml-1" />
-            )}
-          </Button>
-          
-          {historyExpanded && (
-            <div className="mt-2">
-              <p>{formattedContent.history}</p>
-            </div>
-          )}
+        <div className="mcl-history mt-6 pt-4 border-t border-border">
+          <span className="font-bold">History: </span>
+          <span>{formattedContent.history}</span>
         </div>
       )}
 
       {/* Former Section */}
       {formattedContent.former && (
-        <div className="mcl-former">
-          <span className="font-semibold">Former:</span> {formattedContent.former}
+        <div className="mcl-former mt-4">
+          <span className="font-semibold">Former: </span>
+          <span>{formattedContent.former}</span>
         </div>
       )}
 
       {/* Popular Name */}
       {formattedContent.popular && (
-        <div className="mcl-former">
-          <span className="font-semibold">Popular name:</span> {formattedContent.popular}
+        <div className="mcl-former mt-2">
+          <span className="font-semibold">Popular name: </span>
+          <span>{formattedContent.popular}</span>
         </div>
       )}
     </div>
