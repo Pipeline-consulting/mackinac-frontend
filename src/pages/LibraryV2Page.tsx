@@ -20,6 +20,18 @@ import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
 import { LoadingProgress } from "@/components/library-v2/LoadingProgress";
 
+interface MACDocument {
+  id: string;
+  title: string;
+  regulation_id: string;
+  department: string;
+  division?: string;
+  filed: string | Date;
+  effective: string | Date;
+  status: 'Active' | 'Under Review';
+  description?: string;
+}
+
 export default function LibraryV2Page() {
   // URL state management
   const [searchParams, setSearchParams] = useSearchParams();
@@ -280,34 +292,63 @@ export default function LibraryV2Page() {
     fetchSources();
   }, []);
   
-  // MAC mode: Load hierarchy on first access
+  // MAC mode: Load hierarchy from Supabase on first access
   useEffect(() => {
-    if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
+    if (searchMode === 'mac' && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
         setLoading(true);
         setLoadingType('hierarchy');
-        setLoadingProgress({ current: 0, total: 0 });
-        toast.info('Loading documents, this may take 10-20 seconds...');
+        toast.info('Loading MAC regulations from database...');
+        
         try {
-          const documents = await api.getAllSourceDocuments(
-            macSourceId,
-            (current, total) => setLoadingProgress({ current, total })
-          );
-          const hierarchy = buildMACHierarchy(documents);
+          const { data, error } = await supabase
+            .from('regulations')
+            .select('*')
+            .order('department', { ascending: true })
+            .order('division', { ascending: true })
+            .order('regulation_id', { ascending: true });
+          
+          if (error) throw error;
+
+          // Build hierarchy from database rows
+          const hierarchy: Record<string, Record<string, MACDocument[]>> = {};
+          (data || []).forEach((reg) => {
+            const dept = reg.department;
+            const bureau = reg.division;
+            
+            if (!hierarchy[dept]) {
+              hierarchy[dept] = {};
+            }
+            if (!hierarchy[dept][bureau]) {
+              hierarchy[dept][bureau] = [];
+            }
+            
+            hierarchy[dept][bureau].push({
+              id: reg.id,
+              title: reg.title,
+              regulation_id: reg.regulation_id,
+              department: reg.department,
+              division: reg.division,
+              filed: reg.filed,
+              effective: reg.effective,
+              status: reg.status as 'Active' | 'Under Review',
+              description: reg.description
+            });
+          });
+
           setMacHierarchy(hierarchy);
-          toast.success(`Loaded ${documents.length} documents successfully!`);
+          toast.success(`Loaded ${data?.length || 0} regulations from database`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           toast.error(`Failed to load MAC hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
           setLoadingType(null);
-          setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMACHierarchy();
     }
-  }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
+  }, [searchMode, macHierarchy]);
   
   // MCL mode: Load hierarchy on first access
   useEffect(() => {
@@ -338,50 +379,20 @@ export default function LibraryV2Page() {
     }
   }, [searchMode, mclSourceId, mclHierarchy, buildMCLHierarchy]);
   
-  // MAC: Load documents when bureau selected - fetch from Supabase
+  // MAC: Load documents when bureau selected - slice from in-memory hierarchy
   useEffect(() => {
-    if (searchMode === 'mac' && selectedDepartment && selectedBureau && !debouncedSearch) {
-      const fetchMACRegulations = async () => {
-        setLoading(true);
-        try {
-          const { data, error } = await supabase
-            .from('regulations')
-            .select('*')
-            .eq('department', selectedDepartment)
-            .eq('division', selectedBureau)
-            .order('regulation_id', { ascending: true });
-          
-          if (error) throw error;
-          
-          // Transform Supabase data to match MACDocument interface
-          const transformedDocs = (data || []).map(reg => ({
-            id: reg.id,
-            title: reg.title,
-            regulation_id: reg.regulation_id,
-            department: reg.department,
-            division: reg.division,
-            filed: reg.filed,
-            effective: reg.effective,
-            status: reg.status as 'Active' | 'Under Review',
-            description: reg.description
-          }));
-          
-          setDocuments(transformedDocs);
-          setTotalCount(transformedDocs.length);
-          setCurrentPage(1);
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          toast.error(`Failed to load regulations: ${errorMessage}`);
-          setDocuments([]);
-          setTotalCount(0);
-        } finally {
-          setLoading(false);
-        }
-      };
+    if (searchMode === 'mac' && selectedDepartment && selectedBureau && !debouncedSearch && macHierarchy) {
+      const docs = macHierarchy[selectedDepartment]?.[selectedBureau] || [];
       
-      fetchMACRegulations();
+      if (docs.length === 0) {
+        toast.error(`No regulations found for ${selectedBureau} in the database`);
+      }
+      
+      setDocuments(docs);
+      setTotalCount(docs.length);
+      setCurrentPage(1);
     }
-  }, [searchMode, selectedDepartment, selectedBureau, debouncedSearch]);
+  }, [searchMode, selectedDepartment, selectedBureau, debouncedSearch, macHierarchy]);
   
   // Search debounce
   useEffect(() => {
