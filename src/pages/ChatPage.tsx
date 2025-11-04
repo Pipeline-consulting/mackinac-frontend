@@ -315,13 +315,16 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    // Auto-restore conversation if URL has conversation ID and either:
-    // 1. No messages loaded yet
-    // 2. Different conversation ID
-    // 3. Coming back from regulation page (has #bottom hash)
+    // Auto-restore conversation if URL has conversation ID
+    // Only load if: different conversation OR coming from regulation page with empty messages
     const isComingFromRegulation = window.location.hash === '#bottom';
-    if (conversationParam && user?.id && !isLoadingConversation && 
-        (messages.length === 0 || conversationParam !== conversationId || isComingFromRegulation)) {
+    const shouldLoadConversation = conversationParam && 
+                                    user?.id && 
+                                    !isLoadingConversation &&
+                                    conversationParam !== conversationId &&
+                                    (messages.length === 0 || isComingFromRegulation);
+    
+    if (shouldLoadConversation) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -526,6 +529,8 @@ export default function ChatPage() {
         }));
         setMessages(convertedMessages);
         setConversationId(conversationId);
+        // Update URL after successful load to prevent race condition
+        navigate(`/chat?conversation=${conversationId}`, { replace: true });
       }
     } catch (error) {
       console.error('Error loading conversation:', error);
@@ -562,8 +567,8 @@ export default function ChatPage() {
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
     
-    // Update URL with conversation ID
-    navigate(`/chat?conversation=${conversation.id}`, { replace: true });
+    // Don't navigate here - let loadConversationFromAPI update URL after successful load
+    // This prevents race condition with useEffect
     
     try {
       await loadConversationFromAPI(conversation.id);
