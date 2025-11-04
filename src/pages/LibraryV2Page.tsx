@@ -21,6 +21,7 @@ import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
 import { MCLDocumentTable } from "@/components/library-v2/MCLDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
 import { LoadingProgress } from "@/components/library-v2/LoadingProgress";
+import { MCL_CHAPTER_DESCRIPTIONS } from "@/data/mclChapterDescriptions";
 
 export default function LibraryV2Page() {
   // URL state management
@@ -175,7 +176,8 @@ export default function LibraryV2Page() {
       if (!chapters[chapterNum]) {
         chapters[chapterNum] = {
           id: chapterNum,
-          name: content.chapter || `Chapter ${chapterNum}`,
+          name: `Chapter ${chapterNum}`,
+          description: MCL_CHAPTER_DESCRIPTIONS[chapterNum] || '',
           statutes: {}
         };
       }

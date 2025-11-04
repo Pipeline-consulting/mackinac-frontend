@@ -28,11 +28,21 @@ export function MCLNavigation({
           open={expandedChapters.has(chapter.id)}
           onOpenChange={() => onChapterToggle(chapter.id)}
         >
-          <CollapsibleTrigger className="w-full flex items-center justify-between p-3 hover:bg-muted rounded transition-colors">
-            <span className="font-medium text-sm text-left break-words">
-              {chapter.name} ({Object.keys(chapter.statutes).length})
-            </span>
-            <ChevronRight className={`h-4 w-4 transition-transform flex-shrink-0 ml-2 ${
+          <CollapsibleTrigger className="w-full flex items-start justify-between p-3 hover:bg-muted rounded transition-colors group">
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-2">
+              <span className="font-semibold text-sm text-foreground">
+                {chapter.name}
+              </span>
+              {chapter.description && (
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide line-clamp-2">
+                  {chapter.description}
+                </span>
+              )}
+              <span className="text-xs text-muted-foreground mt-0.5">
+                {Object.keys(chapter.statutes).length} {Object.keys(chapter.statutes).length === 1 ? 'statute' : 'statutes'}
+              </span>
+            </div>
+            <ChevronRight className={`h-4 w-4 transition-transform flex-shrink-0 mt-1 ${
               expandedChapters.has(chapter.id) ? 'rotate-90' : ''
             }`} />
           </CollapsibleTrigger>
