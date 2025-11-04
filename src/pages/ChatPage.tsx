@@ -1211,6 +1211,7 @@ export default function ChatPage() {
           undefined,
           docId || undefined,
           undefined,
+          undefined, // conversation history
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
