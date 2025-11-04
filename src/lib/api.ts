@@ -331,6 +331,64 @@ export const api = {
     }
   },
 
+  // Get ALL source documents with pagination (for hierarchy building)
+  async getAllSourceDocuments(
+    sourceId: string, 
+    onProgress?: (current: number, total: number) => void
+  ): Promise<any[]> {
+    console.log('[API] getAllSourceDocuments: Starting to fetch all documents for source:', sourceId);
+    
+    const PAGE_SIZE = 100; // Maximum allowed by API
+    const allDocuments: any[] = [];
+    
+    try {
+      // First request to get total count
+      const firstPage = await this.getSourceDocuments(sourceId, 1, PAGE_SIZE);
+      const totalCount = firstPage.total_count || 0;
+      allDocuments.push(...firstPage.documents);
+      
+      console.log('[API] getAllSourceDocuments: Total documents:', totalCount);
+      onProgress?.(allDocuments.length, totalCount);
+      
+      if (totalCount <= PAGE_SIZE) {
+        return allDocuments;
+      }
+      
+      // Calculate remaining pages
+      const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+      console.log('[API] getAllSourceDocuments: Total pages:', totalPages);
+      
+      // Fetch remaining pages (with rate limiting - 3 concurrent requests max)
+      const BATCH_SIZE = 3;
+      for (let batchStart = 2; batchStart <= totalPages; batchStart += BATCH_SIZE) {
+        const batchEnd = Math.min(batchStart + BATCH_SIZE - 1, totalPages);
+        const batchPromises = [];
+        
+        for (let page = batchStart; page <= batchEnd; page++) {
+          batchPromises.push(this.getSourceDocuments(sourceId, page, PAGE_SIZE));
+        }
+        
+        const batchResults = await Promise.all(batchPromises);
+        
+        for (const result of batchResults) {
+          allDocuments.push(...result.documents);
+          onProgress?.(allDocuments.length, totalCount);
+        }
+        
+        // Small delay between batches to avoid overwhelming the API
+        if (batchEnd < totalPages) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
+      
+      console.log('[API] getAllSourceDocuments: Finished fetching. Total documents:', allDocuments.length);
+      return allDocuments;
+    } catch (error) {
+      console.error('[API] getAllSourceDocuments: Error fetching all documents:', error);
+      throw error;
+    }
+  },
+
   // Get document commentary
   async getDocumentCommentary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
     console.log('[API] getDocumentCommentary: Fetching commentary for source:', sourceId, 'document:', documentId, 'forceRegenerate:', forceRegenerate);

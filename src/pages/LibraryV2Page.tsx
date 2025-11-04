@@ -16,6 +16,7 @@ import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
+import { LoadingProgress } from "@/components/library-v2/LoadingProgress";
 
 export default function LibraryV2Page() {
   // URL state management
@@ -37,6 +38,7 @@ export default function LibraryV2Page() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadingType, setLoadingType] = useState<'hierarchy' | 'search' | null>(null);
+  const [loadingProgress, setLoadingProgress] = useState({ current: 0, total: 0 });
   const itemsPerPage = 12;
   
   // Combined mode state
@@ -276,19 +278,49 @@ export default function LibraryV2Page() {
   useEffect(() => {
     if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
+        // Check localStorage cache first
+        const cacheKey = `mac-hierarchy-${macSourceId}`;
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          try {
+            const { hierarchy, timestamp } = JSON.parse(cached);
+            // Cache valid for 24 hours
+            if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
+              console.log('Using cached MAC hierarchy');
+              setMacHierarchy(hierarchy);
+              return;
+            }
+          } catch (e) {
+            console.error('Failed to parse cached hierarchy:', e);
+          }
+        }
+        
         setLoading(true);
         setLoadingType('hierarchy');
-        toast.info('Building document hierarchy, this may take a few seconds...');
+        setLoadingProgress({ current: 0, total: 0 });
+        toast.info('Loading documents, this may take 20-40 seconds...');
         try {
-          const result = await api.getSourceDocuments(macSourceId, 1, 10000);
-          const hierarchy = buildMACHierarchy(result.documents);
+          const documents = await api.getAllSourceDocuments(
+            macSourceId,
+            (current, total) => setLoadingProgress({ current, total })
+          );
+          const hierarchy = buildMACHierarchy(documents);
           setMacHierarchy(hierarchy);
+          
+          // Cache the result
+          localStorage.setItem(cacheKey, JSON.stringify({
+            hierarchy,
+            timestamp: Date.now()
+          }));
+          
+          toast.success(`Loaded ${documents.length} documents successfully!`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           toast.error(`Failed to load MAC hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
           setLoadingType(null);
+          setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMACHierarchy();
@@ -299,19 +331,49 @@ export default function LibraryV2Page() {
   useEffect(() => {
     if (searchMode === 'mcl' && mclSourceId && mclHierarchy.length === 0) {
       const loadMCLHierarchy = async () => {
+        // Check localStorage cache first
+        const cacheKey = `mcl-hierarchy-${mclSourceId}`;
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          try {
+            const { hierarchy, timestamp } = JSON.parse(cached);
+            // Cache valid for 24 hours
+            if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
+              console.log('Using cached MCL hierarchy');
+              setMclHierarchy(hierarchy);
+              return;
+            }
+          } catch (e) {
+            console.error('Failed to parse cached hierarchy:', e);
+          }
+        }
+        
         setLoading(true);
         setLoadingType('hierarchy');
-        toast.info('Building document hierarchy, this may take a few seconds...');
+        setLoadingProgress({ current: 0, total: 0 });
+        toast.info('Loading documents, this may take 60-120 seconds...');
         try {
-          const result = await api.getSourceDocuments(mclSourceId, 1, 10000);
-          const hierarchy = buildMCLHierarchy(result.documents);
+          const documents = await api.getAllSourceDocuments(
+            mclSourceId,
+            (current, total) => setLoadingProgress({ current, total })
+          );
+          const hierarchy = buildMCLHierarchy(documents);
           setMclHierarchy(hierarchy);
+          
+          // Cache the result
+          localStorage.setItem(cacheKey, JSON.stringify({
+            hierarchy,
+            timestamp: Date.now()
+          }));
+          
+          toast.success(`Loaded ${documents.length} documents successfully!`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           toast.error(`Failed to load MCL hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
           setLoadingType(null);
+          setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMCLHierarchy();
@@ -441,45 +503,65 @@ export default function LibraryV2Page() {
                 </SheetTrigger>
                 <SheetContent side="left" className="w-[300px] overflow-y-auto">
                   {searchMode === 'mac' && (
-                    <MACNavigation
-                      hierarchy={macHierarchy}
-                      selectedDepartment={selectedDepartment}
-                      selectedBureau={selectedBureau}
-                      onDepartmentChange={(dept) => {
-                        setSelectedDepartment(dept);
-                        setSelectedBureau('');
-                      }}
-                      onBureauChange={(bureau) => {
-                        setSelectedBureau(bureau);
-                        setMobileNavOpen(false);
-                      }}
-                    />
+                    loading && loadingType === 'hierarchy' ? (
+                      <div className="p-4">
+                        <LoadingProgress
+                          current={loadingProgress.current}
+                          total={loadingProgress.total}
+                          title="Loading MAC"
+                        />
+                      </div>
+                    ) : (
+                      <MACNavigation
+                        hierarchy={macHierarchy}
+                        selectedDepartment={selectedDepartment}
+                        selectedBureau={selectedBureau}
+                        onDepartmentChange={(dept) => {
+                          setSelectedDepartment(dept);
+                          setSelectedBureau('');
+                        }}
+                        onBureauChange={(bureau) => {
+                          setSelectedBureau(bureau);
+                          setMobileNavOpen(false);
+                        }}
+                      />
+                    )
                   )}
                   
                   {searchMode === 'mcl' && (
-                    <MCLNavigation
-                      hierarchy={mclHierarchy}
-                      expandedChapters={expandedChapters}
-                      expandedStatutes={expandedStatutes}
-                      onChapterToggle={(id) => {
-                        const next = new Set(expandedChapters);
-                        next.has(id) ? next.delete(id) : next.add(id);
-                        setExpandedChapters(next);
-                      }}
-                      onStatuteToggle={(id) => {
-                        const next = new Set(expandedStatutes);
-                        next.has(id) ? next.delete(id) : next.add(id);
-                        setExpandedStatutes(next);
-                      }}
-                      onLoadDocuments={(docs, chapterName, statuteName) => {
-                        setDocuments(docs);
-                        setTotalCount(docs.length);
-                        setCurrentPage(1);
-                        setSelectedChapter(chapterName);
-                        setSelectedStatute(statuteName);
-                        setMobileNavOpen(false);
-                      }}
-                    />
+                    loading && loadingType === 'hierarchy' ? (
+                      <div className="p-4">
+                        <LoadingProgress
+                          current={loadingProgress.current}
+                          total={loadingProgress.total}
+                          title="Loading MCL"
+                        />
+                      </div>
+                    ) : (
+                      <MCLNavigation
+                        hierarchy={mclHierarchy}
+                        expandedChapters={expandedChapters}
+                        expandedStatutes={expandedStatutes}
+                        onChapterToggle={(id) => {
+                          const next = new Set(expandedChapters);
+                          next.has(id) ? next.delete(id) : next.add(id);
+                          setExpandedChapters(next);
+                        }}
+                        onStatuteToggle={(id) => {
+                          const next = new Set(expandedStatutes);
+                          next.has(id) ? next.delete(id) : next.add(id);
+                          setExpandedStatutes(next);
+                        }}
+                        onLoadDocuments={(docs, chapterName, statuteName) => {
+                          setDocuments(docs);
+                          setTotalCount(docs.length);
+                          setCurrentPage(1);
+                          setSelectedChapter(chapterName);
+                          setSelectedStatute(statuteName);
+                          setMobileNavOpen(false);
+                        }}
+                      />
+                    )
                   )}
                 </SheetContent>
               </Sheet>
@@ -489,43 +571,59 @@ export default function LibraryV2Page() {
           {/* Desktop Navigation Panel (MAC/MCL modes only) */}
           {searchMode === 'mac' && (
             <div className="hidden lg:block">
-              <MACNavigation
-                hierarchy={macHierarchy}
-                selectedDepartment={selectedDepartment}
-                selectedBureau={selectedBureau}
-                onDepartmentChange={(dept) => {
-                  setSelectedDepartment(dept);
-                  setSelectedBureau('');
-                }}
-                onBureauChange={setSelectedBureau}
-              />
+              {loading && loadingType === 'hierarchy' ? (
+                <LoadingProgress
+                  current={loadingProgress.current}
+                  total={loadingProgress.total}
+                  title="Loading MAC"
+                />
+              ) : (
+                <MACNavigation
+                  hierarchy={macHierarchy}
+                  selectedDepartment={selectedDepartment}
+                  selectedBureau={selectedBureau}
+                  onDepartmentChange={(dept) => {
+                    setSelectedDepartment(dept);
+                    setSelectedBureau('');
+                  }}
+                  onBureauChange={setSelectedBureau}
+                />
+              )}
             </div>
           )}
           
           {searchMode === 'mcl' && (
             <div className="hidden lg:block">
-              <MCLNavigation
-                hierarchy={mclHierarchy}
-                expandedChapters={expandedChapters}
-                expandedStatutes={expandedStatutes}
-                onChapterToggle={(id) => {
-                  const next = new Set(expandedChapters);
-                  next.has(id) ? next.delete(id) : next.add(id);
-                  setExpandedChapters(next);
-                }}
-                onStatuteToggle={(id) => {
-                  const next = new Set(expandedStatutes);
-                  next.has(id) ? next.delete(id) : next.add(id);
-                  setExpandedStatutes(next);
-                }}
-                onLoadDocuments={(docs, chapterName, statuteName) => {
-                  setDocuments(docs);
-                  setTotalCount(docs.length);
-                  setCurrentPage(1);
-                  setSelectedChapter(chapterName);
-                  setSelectedStatute(statuteName);
-                }}
-              />
+              {loading && loadingType === 'hierarchy' ? (
+                <LoadingProgress
+                  current={loadingProgress.current}
+                  total={loadingProgress.total}
+                  title="Loading MCL"
+                />
+              ) : (
+                <MCLNavigation
+                  hierarchy={mclHierarchy}
+                  expandedChapters={expandedChapters}
+                  expandedStatutes={expandedStatutes}
+                  onChapterToggle={(id) => {
+                    const next = new Set(expandedChapters);
+                    next.has(id) ? next.delete(id) : next.add(id);
+                    setExpandedChapters(next);
+                  }}
+                  onStatuteToggle={(id) => {
+                    const next = new Set(expandedStatutes);
+                    next.has(id) ? next.delete(id) : next.add(id);
+                    setExpandedStatutes(next);
+                  }}
+                  onLoadDocuments={(docs, chapterName, statuteName) => {
+                    setDocuments(docs);
+                    setTotalCount(docs.length);
+                    setCurrentPage(1);
+                    setSelectedChapter(chapterName);
+                    setSelectedStatute(statuteName);
+                  }}
+                />
+              )}
             </div>
           )}
           

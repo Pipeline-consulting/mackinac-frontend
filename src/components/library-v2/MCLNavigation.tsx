@@ -28,11 +28,11 @@ export function MCLNavigation({
           open={expandedChapters.has(chapter.id)}
           onOpenChange={() => onChapterToggle(chapter.id)}
         >
-          <CollapsibleTrigger className="w-full flex items-center justify-between p-3 hover:bg-muted rounded">
-            <span className="font-medium text-sm">
+          <CollapsibleTrigger className="w-full flex items-center justify-between p-3 hover:bg-muted rounded transition-colors">
+            <span className="font-medium text-sm text-left break-words">
               {chapter.name} ({Object.keys(chapter.statutes).length})
             </span>
-            <ChevronRight className={`h-4 w-4 transition-transform ${
+            <ChevronRight className={`h-4 w-4 transition-transform flex-shrink-0 ml-2 ${
               expandedChapters.has(chapter.id) ? 'rotate-90' : ''
             }`} />
           </CollapsibleTrigger>
@@ -41,7 +41,7 @@ export function MCLNavigation({
             {Object.entries(chapter.statutes).map(([statuteName, docs]: [string, any]) => (
               <button
                 key={statuteName}
-                className="w-full text-left text-sm pl-3 py-2 hover:bg-muted rounded border-l-2 border-border transition-colors"
+                className="w-full text-left text-sm pl-3 py-2 hover:bg-muted rounded border-l-2 border-border transition-colors break-words"
                 onClick={() => onLoadDocuments(docs, chapter.name, statuteName)}
                 aria-label={`Load ${docs.length} documents from ${statuteName}`}
               >

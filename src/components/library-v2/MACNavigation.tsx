@@ -27,13 +27,18 @@ export function MACNavigation({
           Department
         </label>
         <Select value={selectedDepartment} onValueChange={onDepartmentChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full bg-background">
             <SelectValue placeholder="Select Department" />
           </SelectTrigger>
-          <SelectContent>
-            {departments.map(dept => (
-              <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-            ))}
+          <SelectContent className="bg-background">
+            {departments.map(dept => {
+              const bureauCount = Object.keys(hierarchy[dept] || {}).length;
+              return (
+                <SelectItem key={dept} value={dept}>
+                  {dept} ({bureauCount})
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
       </div>
@@ -47,21 +52,26 @@ export function MACNavigation({
           onValueChange={onBureauChange}
           disabled={!selectedDepartment}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full bg-background">
             <SelectValue placeholder="Select Bureau" />
           </SelectTrigger>
-          <SelectContent>
-            {bureaus.map(bureau => (
-              <SelectItem key={bureau} value={bureau}>{bureau}</SelectItem>
-            ))}
+          <SelectContent className="bg-background">
+            {bureaus.map(bureau => {
+              const docCount = hierarchy[selectedDepartment]?.[bureau]?.length || 0;
+              return (
+                <SelectItem key={bureau} value={bureau}>
+                  {bureau} ({docCount})
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
       </div>
       
       {selectedDepartment && selectedBureau && (
-        <div className="mt-4 p-3 bg-primary/10 rounded text-sm">
-          <p className="text-foreground">
-            {hierarchy[selectedDepartment]?.[selectedBureau]?.length || 0} documents
+        <div className="mt-4 p-3 bg-primary/10 rounded-lg text-sm">
+          <p className="text-foreground font-medium">
+            {hierarchy[selectedDepartment]?.[selectedBureau]?.length || 0} documents available
           </p>
         </div>
       )}
