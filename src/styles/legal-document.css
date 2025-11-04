@@ -1,0 +1,88 @@
+/* Legal Document Styling - Michigan Administrative Code Format */
+
+.legal-document {
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  line-height: 1.6;
+  color: hsl(var(--foreground));
+}
+
+.legal-heading-main {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.legal-heading-section {
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+.legal-content {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.legal-paragraph {
+  margin-bottom: 1rem;
+  text-align: justify;
+  hyphens: auto;
+}
+
+.legal-rule-number {
+  font-weight: 500;
+  margin-top: 1.5rem;
+}
+
+.legal-section-number {
+  font-weight: 600;
+  display: inline-block;
+}
+
+/* Hanging indents for numbered items */
+.legal-indent-1 {
+  padding-left: 2.5rem;
+  text-indent: -2.5rem;
+}
+
+.legal-indent-2 {
+  padding-left: 3.5rem;
+  text-indent: -2rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .legal-document {
+    font-size: 0.95rem;
+  }
+  
+  .legal-heading-main {
+    font-size: 1.25rem;
+  }
+  
+  .legal-heading-section {
+    font-size: 1rem;
+  }
+  
+  .legal-paragraph {
+    text-align: left;
+    hyphens: none;
+  }
+  
+  .legal-indent-1 {
+    padding-left: 1.5rem;
+    text-indent: -1.5rem;
+  }
+  
+  .legal-indent-2 {
+    padding-left: 2.5rem;
+    text-indent: -1.5rem;
+  }
+}

@@ -29,6 +29,8 @@ import {
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
+import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
+import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -501,12 +503,19 @@ export default function RegulationDetailsPage() {
                       </div>
                     ) : formattedDocument ? (
                       <div className="overflow-hidden">
-                        <ContentParser 
-                          content={formattedDocument.content}
-                          searchQuery={searchQuery}
-                          currentMatchIndex={currentMatchIndex}
-                          onMatchesFound={setMatchCount}
-                        />
+                        {formattedDocument.source === 'Michigan Administrative Code' ? (
+                          <MACDocumentFormatter 
+                            content={formattedDocument.content}
+                            title={formattedDocument.metadata?.title}
+                          />
+                        ) : (
+                          <ContentParser 
+                            content={formattedDocument.content}
+                            searchQuery={searchQuery}
+                            currentMatchIndex={currentMatchIndex}
+                            onMatchesFound={setMatchCount}
+                          />
+                        )}
                       </div>
                     ) : (
                       <div className="text-center py-8">

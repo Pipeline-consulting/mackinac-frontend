@@ -1,5 +1,7 @@
 
 
+@import './styles/legal-document.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

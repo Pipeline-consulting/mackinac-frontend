@@ -15,6 +15,7 @@ import { MACNavigation } from "@/components/library-v2/MACNavigation";
 import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
+import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
 import { LoadingProgress } from "@/components/library-v2/LoadingProgress";
 
@@ -40,6 +41,7 @@ export default function LibraryV2Page() {
   const [loadingType, setLoadingType] = useState<'hierarchy' | 'search' | null>(null);
   const [loadingProgress, setLoadingProgress] = useState({ current: 0, total: 0 });
   const itemsPerPage = 12;
+  const [macEntriesPerPage, setMacEntriesPerPage] = useState(10);
   
   // Combined mode state
   const [sourceFilter, setSourceFilter] = useState<'both' | 'code' | 'law'>('both');
@@ -642,6 +644,14 @@ export default function LibraryV2Page() {
                 savedRegulations={savedRegulations}
                 onSave={toggleSavedRegulation}
               />
+            ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
+              <MACDocumentTable
+                documents={documents}
+                savedRegulations={savedRegulations}
+                onSave={toggleSavedRegulation}
+                entriesPerPage={macEntriesPerPage}
+                onEntriesChange={setMacEntriesPerPage}
+              />
             ) : (
               <DocumentGrid
                 documents={documents}
@@ -654,8 +664,8 @@ export default function LibraryV2Page() {
               />
             )}
             
-            {/* Pagination */}
-            {!loading && totalCount > itemsPerPage && (
+            {/* Pagination - hide for MAC table mode since it has its own controls */}
+            {!loading && searchMode !== 'mac' && totalCount > itemsPerPage && (
               <PaginationControls
                 currentPage={currentPage}
                 totalPages={Math.ceil(totalCount / itemsPerPage)}
