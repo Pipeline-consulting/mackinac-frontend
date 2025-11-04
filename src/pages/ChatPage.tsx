@@ -343,13 +343,33 @@ export default function ChatPage() {
       
       // Automatically send the message after a short delay
       setTimeout(() => {
-        const sendAutoMessage = async () => {
+          const sendAutoMessage = async () => {
           const userMessage: Message = {
             id: Date.now().toString(),
             content: decodedMessage,
             sender: "user",
             timestamp: new Date()
           };
+          
+          // Build conversation history from existing messages (exclude greeting and streaming messages)
+          // This should be done BEFORE adding the new messages to state
+          const conversationHistory = messages
+            .filter(msg => 
+              msg.id !== 'ai-greeting' && 
+              !msg.isStreaming && 
+              msg.content.trim() !== '' &&
+              (msg.sender === 'user' || msg.sender === 'ai')
+            )
+            .map(msg => ({
+              role: msg.sender === 'user' ? 'user' : 'assistant',
+              content: msg.content
+            }));
+          
+          // Generate conversation_id if it doesn't exist (for first message)
+          const currentConversationId = conversationId || `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          if (!conversationId) {
+            setConversationId(currentConversationId);
+          }
           
           setMessages(prev => [...prev, userMessage]);
           setInput("");
@@ -368,13 +388,15 @@ export default function ChatPage() {
 
           try {
             if (api.simpleChatStream) {
+              
               await api.simpleChatStream(
                 user.id,
                 decodedMessage,
-                conversationId || undefined,
+                currentConversationId,
                 undefined,
                 docIdParam || undefined,
                 undefined,
+                conversationHistory.length > 0 ? conversationHistory : undefined,
                 (data) => {
                   console.log('Auto-send token received:', data);
                   setMessages(prev => prev.map(msg => {
@@ -731,6 +753,27 @@ export default function ChatPage() {
       attachments: attachments.length > 0 ? attachments : undefined
     };
     const messageText = input;
+    
+    // Build conversation history from existing messages (exclude greeting and streaming messages)
+    // This should be done BEFORE adding the new messages to state
+    const conversationHistory = messages
+      .filter(msg => 
+        msg.id !== 'ai-greeting' && 
+        !msg.isStreaming && 
+        msg.content.trim() !== '' &&
+        (msg.sender === 'user' || msg.sender === 'ai')
+      )
+      .map(msg => ({
+        role: msg.sender === 'user' ? 'user' : 'assistant',
+        content: msg.content
+      }));
+    
+    // Generate conversation_id if it doesn't exist (for first message)
+    const currentConversationId = conversationId || `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    if (!conversationId) {
+      setConversationId(currentConversationId);
+    }
+    
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
@@ -755,10 +798,11 @@ export default function ChatPage() {
         await api.simpleChatStream(
           user.id,
           messageText,
-          conversationId || undefined,
+          currentConversationId,
           undefined, // No source_id - query all sources
           docId || undefined,
           selectedFiles.length > 0 ? selectedFiles : undefined,
+          conversationHistory.length > 0 ? conversationHistory : undefined,
           // onToken
           (data) => {
             console.log('Token received:', data);

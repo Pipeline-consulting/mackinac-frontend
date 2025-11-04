@@ -925,6 +925,7 @@ export const api = {
     source_id?: string,
     doc_id?: string,
     files?: File[],
+    conversation?: Array<{ role: string; content: string }>,
     onToken?: (data: any) => void,
     onStatus?: (message: string) => void,
     onFinal?: (data: any) => void,
@@ -935,9 +936,16 @@ export const api = {
       const formData = new FormData();
       formData.append('user_id', user_id);
       formData.append('query', query);
-      if (conversation_id) formData.append('conversation_id', conversation_id);
+      if (conversation_id && conversation_id.trim() !== '') {
+        formData.append('conversation_id', conversation_id);
+      }
       if (source_id) formData.append('source_id', source_id);
       if (doc_id) formData.append('doc_id', doc_id);
+      
+      // Add conversation history if provided
+      if (conversation && conversation.length > 0) {
+        formData.append('conversation', JSON.stringify(conversation));
+      }
       
       // Add files if any
       if (files && files.length > 0) {
