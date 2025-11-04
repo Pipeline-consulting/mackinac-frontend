@@ -315,9 +315,13 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
+    // Auto-restore conversation if URL has conversation ID and either:
+    // 1. No messages loaded yet
+    // 2. Different conversation ID
+    // 3. Coming back from regulation page (has #bottom hash)
+    const isComingFromRegulation = window.location.hash === '#bottom';
     if (conversationParam && user?.id && !isLoadingConversation && 
-        (messages.length === 0 || conversationParam !== conversationId)) {
+        (messages.length === 0 || conversationParam !== conversationId || isComingFromRegulation)) {
       loadConversationFromAPI(conversationParam);
     }
 
@@ -487,6 +491,8 @@ export default function ChatPage() {
         if (messagesEndRef.current) {
           messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }
+        // Clear the hash to prevent re-triggering on subsequent renders
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }, 300);
     }
   }, [searchParams, user?.id, sources, messages.length, conversationId, isLoading]);
