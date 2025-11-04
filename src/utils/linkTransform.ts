@@ -8,16 +8,6 @@
 export function normalizeInternalLinks(href: string | undefined, conversationId?: string): string | undefined {
   if (!href) return href;
   
-  // Handle relative paths (already internal links)
-  if (href.startsWith('/')) {
-    if (conversationId && !href.includes('conversation=')) {
-      const separator = href.includes('?') ? '&' : '?';
-      return `${href}${separator}conversation=${conversationId}&from=chat`;
-    }
-    return href;
-  }
-  
-  // Handle absolute URLs
   try {
     const url = new URL(href);
     
@@ -44,7 +34,7 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
     // Otherwise return unchanged (external links like legislature.mi.gov)
     return href;
   } catch (e) {
-    // If it's not a valid URL (malformed), return as-is
+    // If it's not a valid URL (already relative or malformed), return as-is
     return href;
   }
 }
