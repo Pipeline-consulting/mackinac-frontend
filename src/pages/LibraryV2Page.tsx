@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Search, BookOpen, Menu, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -337,15 +338,50 @@ export default function LibraryV2Page() {
     }
   }, [searchMode, mclSourceId, mclHierarchy, buildMCLHierarchy]);
   
-  // MAC: Load documents when bureau selected
+  // MAC: Load documents when bureau selected - fetch from Supabase
   useEffect(() => {
     if (searchMode === 'mac' && selectedDepartment && selectedBureau && !debouncedSearch) {
-      const docs = macHierarchy[selectedDepartment]?.[selectedBureau] || [];
-      setDocuments(docs);
-      setTotalCount(docs.length);
-      setCurrentPage(1);
+      const fetchMACRegulations = async () => {
+        setLoading(true);
+        try {
+          const { data, error } = await supabase
+            .from('regulations')
+            .select('*')
+            .eq('department', selectedDepartment)
+            .eq('division', selectedBureau)
+            .order('regulation_id', { ascending: true });
+          
+          if (error) throw error;
+          
+          // Transform Supabase data to match MACDocument interface
+          const transformedDocs = (data || []).map(reg => ({
+            id: reg.id,
+            title: reg.title,
+            regulation_id: reg.regulation_id,
+            department: reg.department,
+            division: reg.division,
+            filed: reg.filed,
+            effective: reg.effective,
+            status: reg.status as 'Active' | 'Under Review',
+            description: reg.description
+          }));
+          
+          setDocuments(transformedDocs);
+          setTotalCount(transformedDocs.length);
+          setCurrentPage(1);
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          toast.error(`Failed to load regulations: ${errorMessage}`);
+          setDocuments([]);
+          setTotalCount(0);
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      fetchMACRegulations();
     }
-  }, [searchMode, selectedDepartment, selectedBureau, macHierarchy, debouncedSearch]);
+  }, [searchMode, selectedDepartment, selectedBureau, debouncedSearch]);
   
   // Search debounce
   useEffect(() => {
