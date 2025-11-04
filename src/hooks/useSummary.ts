@@ -13,8 +13,8 @@ export function useSummary(docId: string | undefined, options?: { enabled?: bool
       return data;
     },
     enabled: options?.enabled ?? false, // Default to false (manual generation)
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: 30 * 60 * 1000, // 30 minutes - summaries don't change often
+    gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
   });
 }

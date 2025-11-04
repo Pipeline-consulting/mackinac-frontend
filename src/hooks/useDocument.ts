@@ -13,8 +13,8 @@ export function useDocument(docId: string | undefined) {
       return data;
     },
     enabled: !!docId,
-    staleTime: 10 * 60 * 1000, // 10 minutes - documents don't change often
-    gcTime: 15 * 60 * 1000, // 15 minutes
+    staleTime: 30 * 60 * 1000, // 30 minutes - documents don't change often
+    gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
   });
 }
