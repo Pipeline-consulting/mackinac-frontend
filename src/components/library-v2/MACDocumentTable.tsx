@@ -17,9 +17,11 @@ import { Button } from '@/components/ui/button';
 interface MACDocument {
   id: string;
   title: string;
+  regulation_id: string;
   department: string;
   division?: string;
-  filed: string;
+  filed: string | Date;
+  effective: string | Date;
   status: 'Active' | 'Under Review';
   description?: string;
 }
@@ -58,8 +60,21 @@ export function MACDocumentTable({
 
   // Extract section number for sorting
   const getSectionNumber = (doc: MACDocument) => {
-    const match = doc.title?.match(/R\s*(\d+(?:\.\d+)*)/);
-    return match ? match[1] : '';
+    return doc.regulation_id || 'N/A';
+  };
+
+  const formatDate = (date: string | Date | undefined) => {
+    if (!date) return 'N/A';
+    try {
+      const d = typeof date === 'string' ? new Date(date) : date;
+      return d.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: '2-digit', 
+        day: '2-digit' 
+      });
+    } catch {
+      return 'N/A';
+    }
   };
 
   // Extract department-bureau for display
@@ -106,10 +121,10 @@ export function MACDocumentTable({
           comparison = (a.title || '').localeCompare(b.title || '');
           break;
         case 'filed':
-          comparison = (a.filed || '').localeCompare(b.filed || '');
+          comparison = (a.filed || '').toString().localeCompare((b.filed || '').toString());
           break;
         case 'effective':
-          comparison = (a.filed || '').localeCompare(b.filed || '');
+          comparison = (a.effective || '').toString().localeCompare((b.effective || '').toString());
           break;
       }
       
@@ -247,8 +262,8 @@ export function MACDocumentTable({
                         {doc.title}
                       </div>
                     </TableCell>
-                    <TableCell>{doc.filed}</TableCell>
-                    <TableCell>{doc.filed}</TableCell>
+                    <TableCell>{formatDate(doc.filed)}</TableCell>
+                    <TableCell>{formatDate(doc.effective)}</TableCell>
                   </TableRow>
                 );
               })}
