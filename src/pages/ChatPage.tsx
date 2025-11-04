@@ -170,11 +170,18 @@ export default function ChatPage() {
   // Load conversation history from API
   useEffect(() => {
     const loadConversationHistory = async () => {
-      if (!user?.id) return;
+      if (!user?.id) {
+        setIsLoadingConversationHistory(false);
+        return;
+      }
+      
       setIsLoadingConversationHistory(true);
       try {
+        console.log('[ChatPage] Loading conversation history for user:', user.id);
         // Get all conversations (not filtered by source anymore)
         const response = await api.getUserConversations(user.id);
+        console.log('[ChatPage] Conversation history response:', response);
+        
         if (response.conversations && Array.isArray(response.conversations)) {
           const allConversations = response.conversations.map((conv: any) => ({
             id: conv.conversation_id,
@@ -202,19 +209,26 @@ export default function ChatPage() {
               };
             });
             
+            console.log('[ChatPage] Setting conversation history:', updatedConversations.length, 'conversations');
             setConversationHistory(updatedConversations);
           } else {
+            console.log('[ChatPage] Setting conversation history:', allConversations.length, 'conversations');
             setConversationHistory(allConversations);
           }
+        } else {
+          console.log('[ChatPage] No conversations found in response');
+          setConversationHistory([]);
         }
       } catch (error) {
-        console.error('Error loading conversation history:', error);
+        console.error('[ChatPage] Error loading conversation history:', error);
+        setConversationHistory([]);
       } finally {
+        console.log('[ChatPage] Finished loading conversation history');
         setIsLoadingConversationHistory(false);
       }
     };
     loadConversationHistory();
-  }, [user?.id, sources]);
+  }, [user?.id]);
 
   // Load sources and templates on component mount
   useEffect(() => {
