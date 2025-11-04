@@ -1148,7 +1148,9 @@ export default function ChatPage() {
           answer: "",
           references: null,
           sources: [],
-          isStreaming: true
+          isStreaming: true,
+          streamingAnswer: "",
+          streamingReferences: ""
         };
       }
       return msg;
