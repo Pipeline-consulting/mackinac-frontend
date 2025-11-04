@@ -18,6 +18,7 @@ import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
 import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
+import { MCLDocumentTable } from "@/components/library-v2/MCLDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
 import { LoadingProgress } from "@/components/library-v2/LoadingProgress";
 
@@ -43,7 +44,14 @@ export default function LibraryV2Page() {
   const [loadingType, setLoadingType] = useState<'hierarchy' | 'search' | null>(null);
   const [loadingProgress, setLoadingProgress] = useState({ current: 0, total: 0 });
   const itemsPerPage = 12;
-  const [macEntriesPerPage, setMacEntriesPerPage] = useState(10);
+  const [macEntriesPerPage, setMacEntriesPerPage] = useState(() => {
+    const saved = localStorage.getItem('library-mac-entries-per-page');
+    return saved ? parseInt(saved) : 10;
+  });
+  const [mclEntriesPerPage, setMclEntriesPerPage] = useState(() => {
+    const saved = localStorage.getItem('library-mcl-entries-per-page');
+    return saved ? parseInt(saved) : 25;
+  });
   
   // Combined mode state
   const [sourceFilter, setSourceFilter] = useState<'both' | 'code' | 'law'>('both');
@@ -71,6 +79,15 @@ export default function LibraryV2Page() {
   // Save to folder dialog state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [pendingRegulationId, setPendingRegulationId] = useState<string | null>(null);
+  
+  // Persist entries per page settings
+  useEffect(() => {
+    localStorage.setItem('library-mac-entries-per-page', macEntriesPerPage.toString());
+  }, [macEntriesPerPage]);
+
+  useEffect(() => {
+    localStorage.setItem('library-mcl-entries-per-page', mclEntriesPerPage.toString());
+  }, [mclEntriesPerPage]);
   
   // Transform document helper
   const transformDocument = (doc: any, source?: 'Code' | 'Law') => {
@@ -687,6 +704,14 @@ export default function LibraryV2Page() {
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
+            ) : searchMode === 'mcl' && !debouncedSearch && documents.length > 0 ? (
+              <MCLDocumentTable
+                documents={documents}
+                savedRegulations={savedRegulations}
+                onSave={handleSave}
+                entriesPerPage={mclEntriesPerPage}
+                onEntriesChange={setMclEntriesPerPage}
+              />
             ) : (
               <DocumentGrid
                 documents={documents}
@@ -699,8 +724,8 @@ export default function LibraryV2Page() {
               />
             )}
             
-            {/* Pagination - hide for MAC table mode since it has its own controls */}
-            {!loading && searchMode !== 'mac' && totalCount > itemsPerPage && (
+            {/* Pagination - hide for MAC/MCL table modes since they have their own controls */}
+            {!loading && searchMode !== 'mac' && searchMode !== 'mcl' && totalCount > itemsPerPage && (
               <PaginationControls
                 currentPage={currentPage}
                 totalPages={Math.ceil(totalCount / itemsPerPage)}

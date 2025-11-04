@@ -30,6 +30,7 @@ import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
+import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -506,6 +507,13 @@ export default function RegulationDetailsPage() {
                         {formattedDocument.source === 'Michigan Administrative Code' ? (
                           <MACDocumentFormatter 
                             content={formattedDocument.content}
+                            title={formattedDocument.metadata?.title}
+                          />
+                        ) : formattedDocument.source === 'Michigan Compiled Laws' || 
+                           formattedDocument.raw_data?.chapter || 
+                           formattedDocument.raw_data?.act_info ? (
+                          <MCLDocumentFormatter 
+                            content={formattedDocument.raw_data || formattedDocument}
                             title={formattedDocument.metadata?.title}
                           />
                         ) : (

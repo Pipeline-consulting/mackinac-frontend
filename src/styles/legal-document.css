@@ -86,3 +86,139 @@
     text-indent: -1.5rem;
   }
 }
+
+/* MCL Document Formatting */
+.mcl-document {
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.8;
+  color: hsl(var(--foreground));
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+/* Act title - centered and prominent */
+.mcl-title {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  letter-spacing: 0.05em;
+}
+
+/* Act information (e.g., "Act 451 of 1976") */
+.mcl-act-info {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 2rem;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Section number and title */
+.mcl-section-header {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 2rem 0 1rem;
+  color: hsl(var(--foreground));
+}
+
+.mcl-section-number {
+  font-weight: 700;
+}
+
+/* Section content paragraph */
+.mcl-section-content {
+  text-align: justify;
+  margin-bottom: 1rem;
+  hyphens: auto;
+}
+
+/* Sec. prefix */
+.mcl-sec-prefix {
+  font-weight: 600;
+}
+
+/* Subsection indentation */
+.mcl-indent-1 {
+  padding-left: 2rem;
+}
+
+.mcl-indent-2 {
+  padding-left: 4rem;
+}
+
+.mcl-indent-3 {
+  padding-left: 6rem;
+}
+
+/* History section */
+.mcl-history {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid hsl(var(--border));
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.6;
+}
+
+.mcl-history-label {
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+/* Centered headings for major sections */
+.mcl-heading-centered {
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.125rem;
+  margin: 2rem 0 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Former/Popular name sections */
+.mcl-former {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  margin-top: 1rem;
+  font-style: italic;
+}
+
+/* MCL Responsive adjustments */
+@media (max-width: 768px) {
+  .mcl-document {
+    padding: 1rem;
+    font-size: 0.95rem;
+  }
+  
+  .mcl-title {
+    font-size: 1.25rem;
+  }
+  
+  .mcl-section-header {
+    font-size: 1.125rem;
+  }
+  
+  .mcl-section-content {
+    text-align: left;
+    hyphens: none;
+  }
+  
+  .mcl-indent-1 {
+    padding-left: 1rem;
+  }
+  
+  .mcl-indent-2 {
+    padding-left: 2rem;
+  }
+  
+  .mcl-indent-3 {
+    padding-left: 3rem;
+  }
+  
+  .mcl-heading-centered {
+    font-size: 1rem;
+  }
+}
