@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown } from "lucide-react";
+import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -90,6 +90,16 @@ interface Message {
   answer?: string;
   streamingAnswer?: string;
   streamingReferences?: string;
+  // Version control fields
+  versions?: Array<{
+    id: string;
+    content: string;
+    answer?: string;
+    references?: string | null;
+    sources?: any[];
+    timestamp: Date;
+  }>;
+  currentVersionIndex?: number;
 }
 export default function ChatPage() {
   const {
@@ -1091,7 +1101,6 @@ export default function ChatPage() {
   const handleRegenerateMessage = async (messageId: string) => {
     if (!user || isLoading) return;
     
-    // Find the message to regenerate and the user message before it
     const messageIndex = messages.findIndex(m => m.id === messageId);
     if (messageIndex === -1 || messageIndex === 0) return;
     
@@ -1105,26 +1114,48 @@ export default function ChatPage() {
     }
     
     if (userMessageIndex === -1) return;
-    
     const userMessage = messages[userMessageIndex];
     
-    // Remove the AI message we're regenerating
-    setMessages(prev => prev.filter(msg => msg.id !== messageId));
+    // Save current version and add a new streaming version
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId) {
+        // Initialize versions array if it doesn't exist
+        const versions = msg.versions || [{
+          id: msg.id,
+          content: msg.content,
+          answer: msg.answer,
+          references: msg.references,
+          sources: msg.sources,
+          timestamp: msg.timestamp
+        }];
+        
+        // Add new streaming version
+        const newVersionId = `${msg.id}-v${versions.length}`;
+        versions.push({
+          id: newVersionId,
+          content: "",
+          answer: "",
+          references: null,
+          sources: [],
+          timestamp: new Date()
+        });
+        
+        return {
+          ...msg,
+          versions,
+          currentVersionIndex: versions.length - 1,
+          content: "",
+          answer: "",
+          references: null,
+          sources: [],
+          isStreaming: true
+        };
+      }
+      return msg;
+    }));
+    
     setIsLoading(true);
     
-    // Create a new streaming AI message
-    const newAiMessageId = `ai-${Date.now()}`;
-    const newAiMessage: Message = {
-      id: newAiMessageId,
-      content: "",
-      sender: "ai",
-      timestamp: new Date(),
-      isStreaming: true
-    };
-    
-    setMessages(prev => [...prev, newAiMessage]);
-    
-    // Reuse the same streaming logic from handleSendMessage
     try {
       if (api.simpleChatStream) {
         await api.simpleChatStream(
@@ -1133,15 +1164,41 @@ export default function ChatPage() {
           conversationId || undefined,
           undefined,
           docId || undefined,
-          undefined, // Don't pass attachments - they're already uploaded and in conversation context
+          undefined,
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
-              if (msg.id === newAiMessageId) {
+              if (msg.id === messageId) {
+                const updatedVersions = [...(msg.versions || [])];
+                const currentIdx = msg.currentVersionIndex ?? 0;
+                
                 if (data.field === 'answer') {
-                  return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                  const currentAnswer = updatedVersions[currentIdx]?.answer || '';
+                  updatedVersions[currentIdx] = {
+                    ...updatedVersions[currentIdx],
+                    answer: currentAnswer + data.content,
+                    content: currentAnswer + data.content
+                  };
+                  
+                  return { 
+                    ...msg, 
+                    versions: updatedVersions,
+                    streamingAnswer: (msg.streamingAnswer || '') + data.content,
+                    content: updatedVersions[currentIdx].content
+                  };
                 } else if (data.field === 'references') {
-                  return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
+                  const currentRefs = updatedVersions[currentIdx]?.references || '';
+                  updatedVersions[currentIdx] = {
+                    ...updatedVersions[currentIdx],
+                    references: currentRefs + data.content
+                  };
+                  
+                  return { 
+                    ...msg, 
+                    versions: updatedVersions,
+                    streamingReferences: (msg.streamingReferences || '') + data.content,
+                    references: updatedVersions[currentIdx].references
+                  };
                 }
               }
               return msg;
@@ -1154,9 +1211,22 @@ export default function ChatPage() {
           // onFinal callback
           (data) => {
             setMessages(prev => prev.map(msg => {
-              if (msg.id === newAiMessageId) {
+              if (msg.id === messageId) {
+                const updatedVersions = [...(msg.versions || [])];
+                const currentIdx = msg.currentVersionIndex ?? 0;
+                
+                updatedVersions[currentIdx] = {
+                  ...updatedVersions[currentIdx],
+                  answer: data.answer,
+                  content: data.answer,
+                  references: data.references,
+                  sources: data.sources,
+                  timestamp: new Date()
+                };
+                
                 return { 
                   ...msg, 
+                  versions: updatedVersions,
                   answer: data.answer,
                   references: data.references,
                   content: data.answer,
@@ -1176,15 +1246,25 @@ export default function ChatPage() {
           // onError callback
           (error) => {
             console.error('Regeneration error:', error);
-            setMessages(prev => prev.map(msg => 
-              msg.id === newAiMessageId
-                ? { 
-                    ...msg, 
-                    content: error || 'An error occurred while regenerating the response.', 
-                    isStreaming: false 
-                  }
-                : msg
-            ));
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === messageId) {
+                // Remove the failed version
+                const versions = msg.versions?.slice(0, -1) || [];
+                const previousIdx = versions.length - 1;
+                
+                return {
+                  ...msg,
+                  versions,
+                  currentVersionIndex: previousIdx,
+                  content: versions[previousIdx]?.content || msg.content,
+                  answer: versions[previousIdx]?.answer || msg.answer,
+                  references: versions[previousIdx]?.references || msg.references,
+                  sources: versions[previousIdx]?.sources || msg.sources,
+                  isStreaming: false
+                };
+              }
+              return msg;
+            }));
             setIsLoading(false);
           }
         );
@@ -1198,6 +1278,44 @@ export default function ChatPage() {
       });
       setIsLoading(false);
     }
+  };
+
+  const handlePreviousVersion = (messageId: string) => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId && msg.versions && msg.currentVersionIndex !== undefined) {
+        const newIndex = Math.max(0, msg.currentVersionIndex - 1);
+        const version = msg.versions[newIndex];
+        
+        return {
+          ...msg,
+          currentVersionIndex: newIndex,
+          content: version.content,
+          answer: version.answer,
+          references: version.references,
+          sources: version.sources
+        };
+      }
+      return msg;
+    }));
+  };
+
+  const handleNextVersion = (messageId: string) => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId && msg.versions && msg.currentVersionIndex !== undefined) {
+        const newIndex = Math.min(msg.versions.length - 1, msg.currentVersionIndex + 1);
+        const version = msg.versions[newIndex];
+        
+        return {
+          ...msg,
+          currentVersionIndex: newIndex,
+          content: version.content,
+          answer: version.answer,
+          references: version.references,
+          sources: version.sources
+        };
+      }
+      return msg;
+    }));
   };
 
   return <div className="h-screen flex flex-col bg-background">
@@ -1639,7 +1757,43 @@ export default function ChatPage() {
                   </details>}
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
-                {!message.isStreaming && <div className="flex gap-2 mt-2">
+                {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">
+                    {/* Version Navigation - only show if multiple versions exist */}
+                    {message.versions && message.versions.length > 1 && (
+                      <div className="flex items-center gap-1 mr-2">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => handlePreviousVersion(message.id)}
+                          disabled={(message.currentVersionIndex ?? 0) === 0}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
+                          title="Previous version"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        
+                        <span className="text-xs text-muted-foreground font-medium px-2 min-w-[40px] text-center">
+                          {(message.currentVersionIndex ?? 0) + 1}/{message.versions.length}
+                        </span>
+                        
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => handleNextVersion(message.id)}
+                          disabled={(message.currentVersionIndex ?? 0) === message.versions.length - 1}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
+                          title="Next version"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                    
+                    {/* Regenerate response - MOVED TO FIRST POSITION */}
+                    <Button variant="ghost" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 w-8 p-0 text-muted-foreground hover:text-shakespeare-600 hover:bg-shakespeare-50 disabled:opacity-50" title="Regenerate response">
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                    
                     {/* Thumbs up */}
                     <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-shakespeare-100 ${message.feedback?.liked === true ? 'text-shakespeare-500 bg-shakespeare-100' : 'text-muted-foreground hover:text-shakespeare-500'}`} title="Like this response">
                       <ThumbsUp className={`h-4 w-4 ${message.feedback?.liked === true ? 'fill-current' : ''}`} />
@@ -1648,11 +1802,6 @@ export default function ChatPage() {
                     {/* Thumbs down */}
                     <Button variant="ghost" size="sm" onClick={() => handleThumbsDown(message.id)} className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`} title="Dislike this response">
                       <ThumbsDown className="h-4 w-4" />
-                    </Button>
-                    
-                    {/* Regenerate response */}
-                    <Button variant="ghost" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 w-8 p-0 text-muted-foreground hover:text-shakespeare-600 hover:bg-shakespeare-50 disabled:opacity-50" title="Regenerate response">
-                      <RefreshCw className="h-4 w-4" />
                     </Button>
                     
                     {/* Copy message */}
