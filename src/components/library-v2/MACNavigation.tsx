@@ -1,4 +1,4 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 
 interface MACNavigationProps {
   hierarchy: Record<string, Record<string, any[]>>;
@@ -18,54 +18,48 @@ export function MACNavigation({
   const departments = Object.keys(hierarchy).sort();
   const bureaus = selectedDepartment ? Object.keys(hierarchy[selectedDepartment] || {}).sort() : [];
   
+  // Transform data for Combobox
+  const departmentOptions: ComboboxOption[] = departments.map(dept => ({
+    value: dept,
+    label: dept,
+    count: Object.keys(hierarchy[dept] || {}).length
+  }));
+
+  const bureauOptions: ComboboxOption[] = bureaus.map(bureau => ({
+    value: bureau,
+    label: bureau,
+    count: hierarchy[selectedDepartment]?.[bureau]?.length || 0
+  }));
+  
   return (
     <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-4 transition-all duration-200">
       <h3 className="font-semibold text-lg mb-4">Browse by Structure</h3>
       
       <div>
-        <label className="block text-sm font-medium mb-2" htmlFor="department-select">
+        <label className="block text-sm font-medium mb-2">
           Department
         </label>
-        <Select value={selectedDepartment} onValueChange={onDepartmentChange}>
-          <SelectTrigger className="w-full bg-background text-left">
-            <SelectValue placeholder="Select Department" />
-          </SelectTrigger>
-          <SelectContent position="popper" sideOffset={5} className="z-50 max-h-[300px] overflow-y-auto bg-background">
-            {departments.map(dept => {
-              const bureauCount = Object.keys(hierarchy[dept] || {}).length;
-              return (
-                <SelectItem key={dept} value={dept}>
-                  {dept} ({bureauCount})
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
+        <Combobox
+          value={selectedDepartment}
+          onValueChange={onDepartmentChange}
+          options={departmentOptions}
+          placeholder="Select Department"
+          emptyMessage="No department found."
+        />
       </div>
       
       <div>
-        <label className="block text-sm font-medium mb-2" htmlFor="bureau-select">
+        <label className="block text-sm font-medium mb-2">
           Bureau
         </label>
-        <Select 
-          value={selectedBureau} 
+        <Combobox
+          value={selectedBureau}
           onValueChange={onBureauChange}
+          options={bureauOptions}
+          placeholder="Select Bureau"
+          emptyMessage="No bureau found."
           disabled={!selectedDepartment}
-        >
-          <SelectTrigger className="w-full bg-background text-left">
-            <SelectValue placeholder="Select Bureau" />
-          </SelectTrigger>
-          <SelectContent position="popper" sideOffset={5} className="z-50 max-h-[300px] overflow-y-auto bg-background">
-            {bureaus.map(bureau => {
-              const docCount = hierarchy[selectedDepartment]?.[bureau]?.length || 0;
-              return (
-                <SelectItem key={bureau} value={bureau}>
-                  {bureau} ({docCount})
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
+        />
       </div>
       
       {selectedDepartment && selectedBureau && (
