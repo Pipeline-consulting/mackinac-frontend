@@ -22,12 +22,13 @@ interface MCLChapter {
 interface MCLChapterTableProps {
   chapters: MCLChapter[];
   onChapterClick: (chapterId: string) => void;
+  isLoading?: boolean;
 }
 
 type SortField = 'chapter' | 'description';
 type SortDirection = 'asc' | 'desc';
 
-export function MCLChapterTable({ chapters, onChapterClick }: MCLChapterTableProps) {
+export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }: MCLChapterTableProps) {
   const [tableSearch, setTableSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('chapter');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -158,9 +159,16 @@ export function MCLChapterTable({ chapters, onChapterClick }: MCLChapterTablePro
       </Card>
 
       {/* Table Info */}
-      <div className="text-sm text-muted-foreground">
-        Showing {filteredAndSorted.length} of {allChapters.length} chapters
-        {tableSearch && ` (filtered)`}
+      <div className="text-sm text-muted-foreground flex items-center gap-2">
+        <span>
+          Showing {filteredAndSorted.length} of {allChapters.length} chapters
+          {tableSearch && ` (filtered)`}
+        </span>
+        {isLoading && (
+          <span className="text-xs text-primary animate-pulse">
+            • Loading sections...
+          </span>
+        )}
       </div>
     </div>
   );

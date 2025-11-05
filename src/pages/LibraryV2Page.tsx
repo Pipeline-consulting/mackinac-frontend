@@ -67,6 +67,8 @@ export default function LibraryV2Page() {
   
   // MCL hierarchy state
   const [mclHierarchy, setMclHierarchy] = useState<any[]>([]);
+  const [mclHierarchyLoading, setMclHierarchyLoading] = useState(false);
+  const [mclHierarchyLoaded, setMclHierarchyLoaded] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState<Set<string>>(new Set());
   const [expandedStatutes, setExpandedStatutes] = useState<Set<string>>(new Set());
   const [selectedChapter, setSelectedChapter] = useState<string>('');
@@ -372,14 +374,12 @@ export default function LibraryV2Page() {
     }
   }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
   
-  // MCL mode: Load hierarchy on first access
+  // MCL mode: Load hierarchy in background (non-blocking)
   useEffect(() => {
-    if (searchMode === 'mcl' && mclSourceId && mclHierarchy.length === 0) {
+    if (searchMode === 'mcl' && mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
       const loadMCLHierarchy = async () => {
-        setLoading(true);
-        setLoadingType('hierarchy');
-        setLoadingProgress({ current: 0, total: 0 });
-        toast.info('Loading documents, this may take 25-40 seconds...');
+        setMclHierarchyLoading(true);
+        toast.info('Loading sections in background...', { duration: 2000 });
         try {
           const documents = await api.getAllSourceDocuments(
             mclSourceId,
@@ -387,19 +387,19 @@ export default function LibraryV2Page() {
           );
           const hierarchy = buildMCLHierarchy(documents);
           setMclHierarchy(hierarchy);
-          toast.success(`Loaded ${documents.length} documents successfully!`);
+          setMclHierarchyLoaded(true);
+          toast.success('All sections loaded!');
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          toast.error(`Failed to load MCL hierarchy: ${errorMessage}`);
+          toast.error(`Background load failed: ${errorMessage}`);
         } finally {
-          setLoading(false);
-          setLoadingType(null);
+          setMclHierarchyLoading(false);
           setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMCLHierarchy();
     }
-  }, [searchMode, mclSourceId, mclHierarchy, buildMCLHierarchy]);
+  }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading, buildMCLHierarchy]);
   
   // MAC: Load documents when bureau selected
   useEffect(() => {
@@ -621,46 +621,30 @@ export default function LibraryV2Page() {
             </div>
           )}
           
-          {searchMode === 'mcl' && debouncedSearch && (
+          {searchMode === 'mcl' && debouncedSearch && mclHierarchyLoaded && (
             <div className="hidden lg:block">
-              {loading && loadingType === 'hierarchy' ? (
-                <LoadingProgress
-                  current={loadingProgress.current}
-                  total={loadingProgress.total}
-                  title="Loading MCL"
-                  onSkip={() => {
-                    localStorage.setItem('library-preferred-mode', 'combined');
-                    setSearchMode('combined');
-                    setLoading(false);
-                    setLoadingType(null);
-                    setLoadingProgress({ current: 0, total: 0 });
-                    toast.success('Switched to search mode - your preference has been saved!');
-                  }}
-                />
-              ) : (
-                <MCLNavigation
-                  hierarchy={mclHierarchy}
-                  expandedChapters={expandedChapters}
-                  expandedStatutes={expandedStatutes}
-                  onChapterToggle={(id) => {
-                    const next = new Set(expandedChapters);
-                    next.has(id) ? next.delete(id) : next.add(id);
-                    setExpandedChapters(next);
-                  }}
-                  onStatuteToggle={(id) => {
-                    const next = new Set(expandedStatutes);
-                    next.has(id) ? next.delete(id) : next.add(id);
-                    setExpandedStatutes(next);
-                  }}
-                  onLoadDocuments={(docs, chapterName, statuteName) => {
-                    setDocuments(docs);
-                    setTotalCount(docs.length);
-                    setCurrentPage(1);
-                    setSelectedChapter(chapterName);
-                    setSelectedStatute(statuteName);
-                  }}
-                />
-              )}
+              <MCLNavigation
+                hierarchy={mclHierarchy}
+                expandedChapters={expandedChapters}
+                expandedStatutes={expandedStatutes}
+                onChapterToggle={(id) => {
+                  const next = new Set(expandedChapters);
+                  next.has(id) ? next.delete(id) : next.add(id);
+                  setExpandedChapters(next);
+                }}
+                onStatuteToggle={(id) => {
+                  const next = new Set(expandedStatutes);
+                  next.has(id) ? next.delete(id) : next.add(id);
+                  setExpandedStatutes(next);
+                }}
+                onLoadDocuments={(docs, chapterName, statuteName) => {
+                  setDocuments(docs);
+                  setTotalCount(docs.length);
+                  setCurrentPage(1);
+                  setSelectedChapter(chapterName);
+                  setSelectedStatute(statuteName);
+                }}
+              />
             </div>
           )}
           
@@ -721,7 +705,13 @@ export default function LibraryV2Page() {
               mclViewMode === 'chapters' ? (
                 <MCLChapterTable
                   chapters={mclHierarchy}
+                  isLoading={mclHierarchyLoading}
                   onChapterClick={(chapterId) => {
+                    const chapter = mclHierarchy.find(c => c.id === chapterId);
+                    if (!chapter && !mclHierarchyLoaded) {
+                      toast.info('Loading chapter data, please wait...');
+                      return;
+                    }
                     setSelectedChapter(chapterId);
                     setMclViewMode('statutes');
                   }}
