@@ -100,10 +100,22 @@ export default function LibraryV2Page() {
   const transformDocument = (doc: any, source?: 'Code' | 'Law') => {
     const content = doc.content || {};
     
+    // Try multiple field names for description
     let description = 'Regulatory content';
-    if (typeof content.content === 'string') {
-      const cleanContent = content.content.replace(/\s+/g, ' ').trim();
-      description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
+    const possibleDescFields = [
+      content.content,
+      content.text,
+      content.body,
+      content.summary,
+      content.description,
+    ];
+    
+    for (const field of possibleDescFields) {
+      if (field && typeof field === 'string' && field.trim()) {
+        const cleanContent = field.replace(/\s+/g, ' ').trim();
+        description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
+        break;
+      }
     }
 
     let title = 'Untitled Regulation';
@@ -129,13 +141,13 @@ export default function LibraryV2Page() {
       division = `Chapter ${content.chapter}`;
     }
 
-    // Extract raw values from API - use correct field names
+    // Extract raw values from API - use correct field names with multiple fallbacks
     // MAC API provides 'start' for regulation ID (e.g., "R 336.1201")
-    const regulation_id = content.start || content.regulation_id || '';
+    const regulation_id = content.start || content.regulation_id || content.regulation_number || content.rule_number || '';
     // MCL API provides 'act_info.act_document' (e.g., "Act 343 of 2016")
     const act_document = content.act_info?.act_document || '';
     // MCL API provides 'section_number' (e.g., "691.1752")
-    const section_number = content.section_number || '';
+    const section_number = content.section_number || content.section || content.statute_number || '';
     // MAC API provides 'last_updated' for dates
     const filed = content.last_updated || content.filed || content.scraped_at || '';
     // Effective date not provided by MAC API

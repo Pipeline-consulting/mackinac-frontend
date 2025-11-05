@@ -75,7 +75,7 @@ export function SearchResultsTable({
               <TableCell>
                 <Badge
                   variant={doc.source === 'Law' ? 'default' : 'secondary'}
-                  className={doc.source === 'Law' ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600'}
+                  className={doc.source === 'Law' ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}
                 >
                   {doc.source}
                 </Badge>
