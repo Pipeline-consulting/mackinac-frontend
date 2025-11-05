@@ -15,6 +15,8 @@ import { formatLocalDate } from "@/utils/dateUtils";
 import { ModeSelector } from "@/components/library-v2/ModeSelector";
 import { MACNavigation } from "@/components/library-v2/MACNavigation";
 import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
+import { MCLChapterTable } from "@/components/library-v2/MCLChapterTable";
+import { MCLStatuteTable } from "@/components/library-v2/MCLStatuteTable";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
 import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
@@ -69,6 +71,7 @@ export default function LibraryV2Page() {
   const [expandedStatutes, setExpandedStatutes] = useState<Set<string>>(new Set());
   const [selectedChapter, setSelectedChapter] = useState<string>('');
   const [selectedStatute, setSelectedStatute] = useState<string>('');
+  const [mclViewMode, setMclViewMode] = useState<'chapters' | 'statutes' | 'sections'>('chapters');
   
   // Mobile navigation
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -276,6 +279,7 @@ export default function LibraryV2Page() {
     setExpandedStatutes(new Set());
     setSelectedChapter('');
     setSelectedStatute('');
+    setMclViewMode('chapters');
     setSourceFilter('both');
   }, []);
   
@@ -617,7 +621,7 @@ export default function LibraryV2Page() {
             </div>
           )}
           
-          {searchMode === 'mcl' && (
+          {searchMode === 'mcl' && debouncedSearch && (
             <div className="hidden lg:block">
               {loading && loadingType === 'hierarchy' ? (
                 <LoadingProgress
@@ -671,7 +675,7 @@ export default function LibraryV2Page() {
               </div>
             )}
             
-            {searchMode === 'mcl' && selectedChapter && selectedStatute && !debouncedSearch && (
+            {searchMode === 'mcl' && !debouncedSearch && mclViewMode === 'sections' && selectedChapter && selectedStatute && (
               <div className="mb-4 text-sm text-muted-foreground">
                 <span className="font-medium">{selectedChapter}</span>
                 {' › '}
@@ -712,14 +716,44 @@ export default function LibraryV2Page() {
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
-            ) : searchMode === 'mcl' && !debouncedSearch && documents.length > 0 ? (
-              <MCLDocumentTable
-                documents={documents}
-                savedRegulations={savedRegulations}
-                onSave={handleSave}
-                entriesPerPage={mclEntriesPerPage}
-                onEntriesChange={setMclEntriesPerPage}
-              />
+            ) : searchMode === 'mcl' && !debouncedSearch ? (
+              // MCL Three-level hierarchy navigation
+              mclViewMode === 'chapters' ? (
+                <MCLChapterTable
+                  chapters={mclHierarchy}
+                  onChapterClick={(chapterId) => {
+                    setSelectedChapter(chapterId);
+                    setMclViewMode('statutes');
+                  }}
+                />
+              ) : mclViewMode === 'statutes' ? (
+                <MCLStatuteTable
+                  chapter={mclHierarchy.find(c => c.id === selectedChapter)}
+                  onStatuteClick={(statute) => {
+                    setSelectedStatute(statute);
+                    setMclViewMode('sections');
+                    const chapter = mclHierarchy.find(c => c.id === selectedChapter);
+                    if (chapter) {
+                      const docs = chapter.statutes[statute] || [];
+                      setDocuments(docs);
+                      setTotalCount(docs.length);
+                      setCurrentPage(1);
+                    }
+                  }}
+                  onBack={() => {
+                    setMclViewMode('chapters');
+                    setSelectedChapter('');
+                  }}
+                />
+              ) : (
+                <MCLDocumentTable
+                  documents={documents}
+                  savedRegulations={savedRegulations}
+                  onSave={handleSave}
+                  entriesPerPage={mclEntriesPerPage}
+                  onEntriesChange={setMclEntriesPerPage}
+                />
+              )
             ) : (
               <DocumentGrid
                 documents={documents}
