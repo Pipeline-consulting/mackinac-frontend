@@ -1,66 +1,86 @@
-import { ChevronRight } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { useMemo } from "react";
+import { Combobox } from "@/components/ui/combobox";
 
 interface MCLNavigationProps {
   hierarchy: any[];
-  expandedChapters: Set<string>;
-  expandedStatutes: Set<string>;
-  onChapterToggle: (chapterId: string) => void;
-  onStatuteToggle: (statuteId: string) => void;
-  onLoadDocuments: (documents: any[], chapterName: string, statuteName: string) => void;
+  selectedChapter: string;
+  selectedStatute: string;
+  onChapterChange: (chapterId: string) => void;
+  onStatuteChange: (statuteName: string) => void;
 }
 
 export function MCLNavigation({
   hierarchy,
-  expandedChapters,
-  expandedStatutes,
-  onChapterToggle,
-  onStatuteToggle,
-  onLoadDocuments
+  selectedChapter,
+  selectedStatute,
+  onChapterChange,
+  onStatuteChange
 }: MCLNavigationProps) {
+  // Transform hierarchy into chapter options
+  const chapterOptions = useMemo(() => {
+    return hierarchy.map(chapter => ({
+      value: chapter.id,
+      label: chapter.description 
+        ? `Chapter ${chapter.id} - ${chapter.description}`
+        : `Chapter ${chapter.id}`,
+      count: Object.keys(chapter.statutes).length
+    }));
+  }, [hierarchy]);
+
+  // Get statute options based on selected chapter
+  const statuteOptions = useMemo(() => {
+    if (!selectedChapter) return [];
+    
+    const chapter = hierarchy.find(c => c.id === selectedChapter);
+    if (!chapter) return [];
+
+    return Object.entries(chapter.statutes).map(([statuteName, docs]: [string, any]) => ({
+      value: statuteName,
+      label: statuteName,
+      count: docs.length
+    }));
+  }, [hierarchy, selectedChapter]);
+
+  const selectedChapterData = hierarchy.find(c => c.id === selectedChapter);
+  const documentCount = selectedChapterData && selectedStatute
+    ? selectedChapterData.statutes[selectedStatute]?.length || 0
+    : 0;
+
   return (
-    <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-2 max-h-[calc(100vh-200px)] overflow-y-auto">
-      <h3 className="font-semibold text-lg mb-4 whitespace-normal break-words">Browse by Chapter</h3>
+    <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
+      <h3 className="font-semibold text-lg mb-2 whitespace-normal break-words">Browse by Structure</h3>
       
-      {hierarchy.map(chapter => (
-        <Collapsible
-          key={chapter.id}
-          open={expandedChapters.has(chapter.id)}
-          onOpenChange={() => onChapterToggle(chapter.id)}
-        >
-          <CollapsibleTrigger className="w-full flex items-start justify-between p-3 hover:bg-muted rounded transition-colors group">
-            <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-2">
-              <span className="font-semibold text-sm text-foreground">
-                {chapter.name}
-              </span>
-              {chapter.description && (
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide line-clamp-2">
-                  {chapter.description}
-                </span>
-              )}
-              <span className="text-xs text-muted-foreground mt-0.5">
-                {Object.keys(chapter.statutes).length} {Object.keys(chapter.statutes).length === 1 ? 'statute' : 'statutes'}
-              </span>
-            </div>
-            <ChevronRight className={`h-4 w-4 transition-transform flex-shrink-0 mt-1 ${
-              expandedChapters.has(chapter.id) ? 'rotate-90' : ''
-            }`} />
-          </CollapsibleTrigger>
-          
-          <CollapsibleContent className="ml-4 mt-2 space-y-2">
-            {Object.entries(chapter.statutes).map(([statuteName, docs]: [string, any]) => (
-              <button
-                key={statuteName}
-                className="w-full text-left text-sm pl-3 py-2 hover:bg-muted rounded border-l-2 border-border transition-colors break-words"
-                onClick={() => onLoadDocuments(docs, chapter.name, statuteName)}
-                aria-label={`Load ${docs.length} documents from ${statuteName}`}
-              >
-                {statuteName} ({docs.length})
-              </button>
-            ))}
-          </CollapsibleContent>
-        </Collapsible>
-      ))}
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">Chapter</label>
+          <Combobox
+            value={selectedChapter}
+            onValueChange={onChapterChange}
+            options={chapterOptions}
+            placeholder="Select Chapter..."
+            emptyMessage="No chapters found"
+          />
+        </div>
+
+        {selectedChapter && (
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-foreground">Section</label>
+            <Combobox
+              value={selectedStatute}
+              onValueChange={onStatuteChange}
+              options={statuteOptions}
+              placeholder="Select Section..."
+              emptyMessage="No sections found"
+            />
+          </div>
+        )}
+
+        {selectedChapter && selectedStatute && (
+          <div className="text-sm text-muted-foreground pt-2 border-t">
+            {documentCount} {documentCount === 1 ? 'document' : 'documents'} available
+          </div>
+        )}
+      </div>
     </div>
   );
 }

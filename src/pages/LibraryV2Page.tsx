@@ -15,8 +15,6 @@ import { formatLocalDate } from "@/utils/dateUtils";
 import { ModeSelector } from "@/components/library-v2/ModeSelector";
 import { MACNavigation } from "@/components/library-v2/MACNavigation";
 import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
-import { MCLChapterTable } from "@/components/library-v2/MCLChapterTable";
-import { MCLStatuteTable } from "@/components/library-v2/MCLStatuteTable";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
 import { SearchResultsTable } from "@/components/library-v2/SearchResultsTable";
@@ -70,11 +68,8 @@ export default function LibraryV2Page() {
   const [mclHierarchy, setMclHierarchy] = useState<any[]>([]);
   const [mclHierarchyLoading, setMclHierarchyLoading] = useState(false);
   const [mclHierarchyLoaded, setMclHierarchyLoaded] = useState(false);
-  const [expandedChapters, setExpandedChapters] = useState<Set<string>>(new Set());
-  const [expandedStatutes, setExpandedStatutes] = useState<Set<string>>(new Set());
   const [selectedChapter, setSelectedChapter] = useState<string>('');
   const [selectedStatute, setSelectedStatute] = useState<string>('');
-  const [mclViewMode, setMclViewMode] = useState<'chapters' | 'statutes' | 'sections'>('chapters');
   
   // Mobile navigation
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -290,12 +285,28 @@ export default function LibraryV2Page() {
     setCurrentPage(1);
     setSelectedDepartment('');
     setSelectedBureau('');
-    setExpandedChapters(new Set());
-    setExpandedStatutes(new Set());
     setSelectedChapter('');
     setSelectedStatute('');
-    setMclViewMode('chapters');
   }, []);
+  
+  // MCL chapter/statute change handlers
+  const handleMCLChapterChange = useCallback((chapterId: string) => {
+    setSelectedChapter(chapterId);
+    setSelectedStatute('');
+    setDocuments([]);
+    setTotalCount(0);
+  }, []);
+
+  const handleMCLStatuteChange = useCallback((statuteName: string) => {
+    setSelectedStatute(statuteName);
+    const chapter = mclHierarchy.find(c => c.id === selectedChapter);
+    if (chapter?.statutes[statuteName]) {
+      const docs = chapter.statutes[statuteName];
+      setDocuments(docs);
+      setTotalCount(docs.length);
+      setCurrentPage(1);
+    }
+  }, [mclHierarchy, selectedChapter]);
   
   // Load state from URL on mount
   useEffect(() => {
@@ -573,24 +584,14 @@ export default function LibraryV2Page() {
                     ) : (
                       <MCLNavigation
                         hierarchy={mclHierarchy}
-                        expandedChapters={expandedChapters}
-                        expandedStatutes={expandedStatutes}
-                        onChapterToggle={(id) => {
-                          const next = new Set(expandedChapters);
-                          next.has(id) ? next.delete(id) : next.add(id);
-                          setExpandedChapters(next);
+                        selectedChapter={selectedChapter}
+                        selectedStatute={selectedStatute}
+                        onChapterChange={(chapterId) => {
+                          handleMCLChapterChange(chapterId);
+                          setMobileNavOpen(false);
                         }}
-                        onStatuteToggle={(id) => {
-                          const next = new Set(expandedStatutes);
-                          next.has(id) ? next.delete(id) : next.add(id);
-                          setExpandedStatutes(next);
-                        }}
-                        onLoadDocuments={(docs, chapterName, statuteName) => {
-                          setDocuments(docs);
-                          setTotalCount(docs.length);
-                          setCurrentPage(1);
-                          setSelectedChapter(chapterName);
-                          setSelectedStatute(statuteName);
+                        onStatuteChange={(statuteName) => {
+                          handleMCLStatuteChange(statuteName);
                           setMobileNavOpen(false);
                         }}
                       />
@@ -633,29 +634,14 @@ export default function LibraryV2Page() {
             </div>
           )}
           
-          {searchMode === 'mcl' && debouncedSearch && mclHierarchyLoaded && (
+          {searchMode === 'mcl' && !debouncedSearch && (
             <div className="hidden lg:block">
               <MCLNavigation
                 hierarchy={mclHierarchy}
-                expandedChapters={expandedChapters}
-                expandedStatutes={expandedStatutes}
-                onChapterToggle={(id) => {
-                  const next = new Set(expandedChapters);
-                  next.has(id) ? next.delete(id) : next.add(id);
-                  setExpandedChapters(next);
-                }}
-                onStatuteToggle={(id) => {
-                  const next = new Set(expandedStatutes);
-                  next.has(id) ? next.delete(id) : next.add(id);
-                  setExpandedStatutes(next);
-                }}
-                onLoadDocuments={(docs, chapterName, statuteName) => {
-                  setDocuments(docs);
-                  setTotalCount(docs.length);
-                  setCurrentPage(1);
-                  setSelectedChapter(chapterName);
-                  setSelectedStatute(statuteName);
-                }}
+                selectedChapter={selectedChapter}
+                selectedStatute={selectedStatute}
+                onChapterChange={handleMCLChapterChange}
+                onStatuteChange={handleMCLStatuteChange}
               />
             </div>
           )}
@@ -671,9 +657,9 @@ export default function LibraryV2Page() {
               </div>
             )}
             
-            {searchMode === 'mcl' && !debouncedSearch && mclViewMode === 'sections' && selectedChapter && selectedStatute && (
+            {searchMode === 'mcl' && !debouncedSearch && selectedChapter && selectedStatute && (
               <div className="mb-4 text-sm text-muted-foreground">
-                <span className="font-medium">{selectedChapter}</span>
+                <span className="font-medium">Chapter {selectedChapter}</span>
                 {' › '}
                 <span className="font-medium">{selectedStatute}</span>
               </div>
@@ -703,54 +689,34 @@ export default function LibraryV2Page() {
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
-            ) : searchMode === 'mcl' && !debouncedSearch ? (
-              // MCL Three-level hierarchy navigation
-              mclViewMode === 'chapters' ? (
-                <MCLChapterTable
-                  chapters={mclHierarchy}
-                  onChapterClick={(chapterId) => {
-                    setSelectedChapter(chapterId);
-                    setMclViewMode('statutes');
-                  }}
-                />
-              ) : mclViewMode === 'statutes' ? (
-                <MCLStatuteTable
-                  chapter={mclHierarchy.find(c => c.id === selectedChapter)}
-                  onStatuteClick={(statute) => {
-                    setSelectedStatute(statute);
-                    setMclViewMode('sections');
-                    const chapter = mclHierarchy.find(c => c.id === selectedChapter);
-                    if (chapter) {
-                      const docs = chapter.statutes[statute] || [];
-                      setDocuments(docs);
-                      setTotalCount(docs.length);
-                      setCurrentPage(1);
-                    }
-                  }}
-                  onBack={() => {
-                    setMclViewMode('chapters');
-                    setSelectedChapter('');
-                  }}
-                />
-              ) : (
-                <MCLDocumentTable
-                  documents={documents}
-                  savedRegulations={savedRegulations}
-                  onSave={handleSave}
-                  entriesPerPage={mclEntriesPerPage}
-                  onEntriesChange={setMclEntriesPerPage}
-                />
-              )
-            ) : (
+            ) : searchMode === 'mcl' && !debouncedSearch && selectedChapter && selectedStatute && documents.length > 0 ? (
+              <MCLDocumentTable
+                documents={documents}
+                savedRegulations={savedRegulations}
+                onSave={handleSave}
+                entriesPerPage={mclEntriesPerPage}
+                onEntriesChange={setMclEntriesPerPage}
+              />
+            ) : searchMode === 'mcl' && !debouncedSearch && selectedChapter && !selectedStatute ? (
+              <Card className="p-8 text-center">
+                <p className="text-muted-foreground">Select a section to view documents</p>
+              </Card>
+            ) : searchMode === 'mcl' && !debouncedSearch && !selectedChapter ? (
+              <Card className="p-8 text-center">
+                <BookOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                <h3 className="text-lg font-semibold mb-2">Browse Michigan Compiled Laws</h3>
+                <p className="text-muted-foreground">Select a chapter and section to view documents</p>
+              </Card>
+            ) : debouncedSearch.length > 0 ? (
               <SearchResultsTable
                 documents={documents}
                 searchQuery={debouncedSearch}
                 savedRegulations={savedRegulations}
                 onSave={handleSave}
                 mode={searchMode}
-                hasSearch={debouncedSearch.length > 0}
+                hasSearch={true}
               />
-            )}
+            ) : null}
             
             {/* Pagination - hide for MAC/MCL table modes since they have their own controls */}
             {!loading && searchMode !== 'mac' && searchMode !== 'mcl' && totalCount > itemsPerPage && (
