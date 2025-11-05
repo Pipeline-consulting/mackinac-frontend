@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { DocumentGrid } from "./DocumentGrid";
+import { SearchResultsTable } from "./SearchResultsTable";
 
 interface CombinedResultsProps {
   documents: any[];
@@ -8,6 +8,7 @@ interface CombinedResultsProps {
   onSourceFilterChange: (filter: 'both' | 'code' | 'law') => void;
   savedRegulations: string[];
   onSave: (id: string) => void;
+  searchQuery: string;
 }
 
 export function CombinedResults({
@@ -16,7 +17,8 @@ export function CombinedResults({
   sourceFilter,
   onSourceFilterChange,
   savedRegulations,
-  onSave
+  onSave,
+  searchQuery
 }: CombinedResultsProps) {
   const filteredDocs = documents.filter(d => {
     if (sourceFilter === 'both') return true;
@@ -68,13 +70,14 @@ export function CombinedResults({
         </div>
       </div>
       
-      {/* Document Grid */}
-      <DocumentGrid 
-        documents={filteredDocs} 
-        showSourceBadge={true}
-        showBreadcrumb={false}
+      {/* Search Results Table */}
+      <SearchResultsTable
+        documents={filteredDocs}
+        searchQuery={searchQuery}
         savedRegulations={savedRegulations}
         onSave={onSave}
+        mode="combined"
+        hasSearch={true}
       />
     </div>
   );

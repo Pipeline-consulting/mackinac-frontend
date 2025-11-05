@@ -19,6 +19,7 @@ import { MCLChapterTable } from "@/components/library-v2/MCLChapterTable";
 import { MCLStatuteTable } from "@/components/library-v2/MCLStatuteTable";
 import { CombinedResults } from "@/components/library-v2/CombinedResults";
 import { DocumentGrid } from "@/components/library-v2/DocumentGrid";
+import { SearchResultsTable } from "@/components/library-v2/SearchResultsTable";
 import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
 import { MCLDocumentTable } from "@/components/library-v2/MCLDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
@@ -695,6 +696,7 @@ export default function LibraryV2Page() {
                 onSourceFilterChange={setSourceFilter}
                 savedRegulations={savedRegulations}
                 onSave={handleSave}
+                searchQuery={debouncedSearch}
               />
             ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
               <MACDocumentTable
@@ -743,10 +745,9 @@ export default function LibraryV2Page() {
                 />
               )
             ) : (
-              <DocumentGrid
+              <SearchResultsTable
                 documents={documents}
-                showSourceBadge={false}
-                showBreadcrumb={true}
+                searchQuery={debouncedSearch}
                 savedRegulations={savedRegulations}
                 onSave={handleSave}
                 mode={searchMode}
