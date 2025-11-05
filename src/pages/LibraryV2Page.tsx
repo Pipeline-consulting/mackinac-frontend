@@ -376,25 +376,32 @@ export default function LibraryV2Page() {
   
   // MCL mode: Load hierarchy in background (non-blocking, silent)
   useEffect(() => {
-    if (searchMode === 'mcl' && mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
-      const loadMCLHierarchy = async () => {
-        setMclHierarchyLoading(true);
-        try {
-          const documents = await api.getAllSourceDocuments(
-            mclSourceId,
-            (current, total) => setLoadingProgress({ current, total })
-          );
-          const hierarchy = buildMCLHierarchy(documents);
-          setMclHierarchy(hierarchy);
-          setMclHierarchyLoaded(true);
-        } catch (error) {
-          console.error('Background MCL load failed:', error);
-        } finally {
-          setMclHierarchyLoading(false);
-          setLoadingProgress({ current: 0, total: 0 });
-        }
-      };
-      loadMCLHierarchy();
+    if (searchMode === 'mcl') {
+      // Clear any blocking loading states when entering MCL mode
+      setLoadingType(null);
+      setLoading(false);
+      
+      // Start background loading if needed
+      if (mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
+        const loadMCLHierarchy = async () => {
+          setMclHierarchyLoading(true);
+          try {
+            const documents = await api.getAllSourceDocuments(
+              mclSourceId,
+              (current, total) => setLoadingProgress({ current, total })
+            );
+            const hierarchy = buildMCLHierarchy(documents);
+            setMclHierarchy(hierarchy);
+            setMclHierarchyLoaded(true);
+          } catch (error) {
+            console.error('Background MCL load failed:', error);
+          } finally {
+            setMclHierarchyLoading(false);
+            setLoadingProgress({ current: 0, total: 0 });
+          }
+        };
+        loadMCLHierarchy();
+      }
     }
   }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading, buildMCLHierarchy]);
   
