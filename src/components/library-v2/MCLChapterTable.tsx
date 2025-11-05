@@ -45,9 +45,10 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
   // Build complete chapter list from MCL_CHAPTER_DESCRIPTIONS
   const allChapters = Object.keys(MCL_CHAPTER_DESCRIPTIONS).map(chapterNum => {
     const hierarchyChapter = chapters.find(c => c.id === chapterNum);
+    // null = not loaded yet, 0 = loaded but empty, >0 = loaded with data
     const documentCount = hierarchyChapter 
       ? Object.values(hierarchyChapter.statutes).flat().length 
-      : 0;
+      : null;
     
     return {
       id: chapterNum,
@@ -133,12 +134,12 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-2">
                       {chapter.name}
-                      {chapter.documentCount > 0 && (
+                      {chapter.documentCount !== null && chapter.documentCount > 0 && (
                         <span className="text-xs text-muted-foreground">
                           ({chapter.documentCount.toLocaleString()} sections)
                         </span>
                       )}
-                      {chapter.isEmpty && (
+                      {chapter.documentCount === 0 && (
                         <span className="text-xs text-muted-foreground">(0 sections)</span>
                       )}
                     </div>
@@ -164,11 +165,6 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
           Showing {filteredAndSorted.length} of {allChapters.length} chapters
           {tableSearch && ` (filtered)`}
         </span>
-        {isLoading && (
-          <span className="text-xs text-primary animate-pulse">
-            • Loading sections...
-          </span>
-        )}
       </div>
     </div>
   );

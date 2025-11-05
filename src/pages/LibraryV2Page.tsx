@@ -374,12 +374,11 @@ export default function LibraryV2Page() {
     }
   }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
   
-  // MCL mode: Load hierarchy in background (non-blocking)
+  // MCL mode: Load hierarchy in background (non-blocking, silent)
   useEffect(() => {
     if (searchMode === 'mcl' && mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
       const loadMCLHierarchy = async () => {
         setMclHierarchyLoading(true);
-        toast.info('Loading sections in background...', { duration: 2000 });
         try {
           const documents = await api.getAllSourceDocuments(
             mclSourceId,
@@ -388,10 +387,8 @@ export default function LibraryV2Page() {
           const hierarchy = buildMCLHierarchy(documents);
           setMclHierarchy(hierarchy);
           setMclHierarchyLoaded(true);
-          toast.success('All sections loaded!');
         } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          toast.error(`Background load failed: ${errorMessage}`);
+          console.error('Background MCL load failed:', error);
         } finally {
           setMclHierarchyLoading(false);
           setLoadingProgress({ current: 0, total: 0 });
@@ -705,13 +702,7 @@ export default function LibraryV2Page() {
               mclViewMode === 'chapters' ? (
                 <MCLChapterTable
                   chapters={mclHierarchy}
-                  isLoading={mclHierarchyLoading}
                   onChapterClick={(chapterId) => {
-                    const chapter = mclHierarchy.find(c => c.id === chapterId);
-                    if (!chapter && !mclHierarchyLoaded) {
-                      toast.info('Loading chapter data, please wait...');
-                      return;
-                    }
                     setSelectedChapter(chapterId);
                     setMclViewMode('statutes');
                   }}
