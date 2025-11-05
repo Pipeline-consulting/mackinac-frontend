@@ -31,7 +31,7 @@ export default function LibraryV2Page() {
   const [searchParams, setSearchParams] = useSearchParams();
   
   // Mode state
-  const [searchMode, setSearchMode] = useState<'combined' | 'mac' | 'mcl'>('combined');
+  const [searchMode, setSearchMode] = useState<'mac' | 'mcl'>('mac');
   
   // Data sources
   const [sources, setSources] = useState<any[]>([]);
@@ -281,7 +281,7 @@ export default function LibraryV2Page() {
   }, [pendingRegulationId, addRegulationToFolder]);
   
   // Mode switching handler
-  const handleModeChange = useCallback((newMode: 'combined' | 'mac' | 'mcl') => {
+  const handleModeChange = useCallback((newMode: 'mac' | 'mcl') => {
     setSearchMode(newMode);
     setSearchQuery('');
     setDebouncedSearch('');
@@ -295,27 +295,24 @@ export default function LibraryV2Page() {
     setSelectedChapter('');
     setSelectedStatute('');
     setMclViewMode('chapters');
-    setSourceFilter('both');
   }, []);
   
   // Load state from URL on mount
   useEffect(() => {
-    const mode = searchParams.get('mode') as 'combined' | 'mac' | 'mcl' || 'combined';
+    const mode = searchParams.get('mode') as 'mac' | 'mcl' || 'mac';
     const query = searchParams.get('q') || '';
     const page = parseInt(searchParams.get('page') || '1');
     const dept = searchParams.get('dept') || '';
     const bureau = searchParams.get('bureau') || '';
-    const filter = searchParams.get('filter') as 'both' | 'code' | 'law' || 'both';
     
     // Check user preference for search mode
-    const preferredMode = localStorage.getItem('library-preferred-mode') as 'combined' | 'mac' | 'mcl' | null;
+    const preferredMode = localStorage.getItem('library-preferred-mode') as 'mac' | 'mcl' | null;
     
     setSearchMode(preferredMode || mode);
     setSearchQuery(query);
     setCurrentPage(page);
     setSelectedDepartment(dept);
     setSelectedBureau(bureau);
-    setSourceFilter(filter);
   }, []);
   
   // Update URL when state changes
@@ -328,12 +325,10 @@ export default function LibraryV2Page() {
     if (searchMode === 'mac') {
       if (selectedDepartment) params.dept = selectedDepartment;
       if (selectedBureau) params.bureau = selectedBureau;
-    } else if (searchMode === 'combined') {
-      if (sourceFilter !== 'both') params.filter = sourceFilter;
     }
     
     setSearchParams(params, { replace: true });
-  }, [searchMode, searchQuery, currentPage, selectedDepartment, selectedBureau, sourceFilter, setSearchParams]);
+  }, [searchMode, searchQuery, currentPage, selectedDepartment, selectedBureau, setSearchParams]);
   
   // Fetch sources on mount
   useEffect(() => {
@@ -439,9 +434,7 @@ export default function LibraryV2Page() {
   
   // Search effect
   useEffect(() => {
-    if (searchMode === 'combined' && debouncedSearch.length >= 3) {
-      performCombinedSearch(debouncedSearch, currentPage);
-    } else if (searchMode === 'mac' && debouncedSearch.length >= 3 && macSourceId) {
+    if (searchMode === 'mac' && debouncedSearch.length >= 3 && macSourceId) {
       setLoading(true);
       setLoadingType('search');
       api.searchSourceDocuments(macSourceId, debouncedSearch, currentPage, itemsPerPage)
@@ -490,45 +483,44 @@ export default function LibraryV2Page() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <div className="border-b bg-card">
-        <div className="container mx-auto px-4 py-6">
+        <div className="container mx-auto px-4 pt-6">
           <div className="flex items-center gap-3 mb-2">
             <BookOpen className="h-8 w-8 text-primary" />
             <h1 className="text-3xl font-bold">Library v2</h1>
           </div>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground mb-6">
             Browse regulations by structure or search across both sources
           </p>
+          
+          {/* Tab Bar with Search - Horizontal Layout */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-0">
+            {/* Tabs on the left */}
+            <ModeSelector 
+              selectedMode={searchMode} 
+              onChange={handleModeChange} 
+            />
+            
+            {/* Search on the right */}
+            <div className="md:w-96 pb-3 md:pb-0">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input
+                  placeholder={
+                    searchMode === 'mac'
+                      ? "Search Admin Code..."
+                      : "Search Compiled Laws..."
+                  }
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       <div className="container mx-auto px-4 py-8">
-        {/* Tab Bar with Search - Horizontal Layout */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 border-b pb-0">
-          {/* Tabs on the left */}
-          <ModeSelector 
-            selectedMode={searchMode} 
-            onChange={handleModeChange} 
-          />
-          
-          {/* Search on the right */}
-          <div className="md:w-96 pb-3 md:pb-0">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                placeholder={
-                  searchMode === 'combined' 
-                    ? "Search both sources..." 
-                    : searchMode === 'mac'
-                    ? "Search Admin Code..."
-                    : "Search Compiled Laws..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </div>
-        </div>
         
         {/* Content Area */}
         <div className="flex flex-col lg:flex-row gap-6">
@@ -618,12 +610,12 @@ export default function LibraryV2Page() {
                   total={loadingProgress.total}
                   title="Loading MAC"
                   onSkip={() => {
-                    localStorage.setItem('library-preferred-mode', 'combined');
-                    setSearchMode('combined');
+                    localStorage.setItem('library-preferred-mode', 'mcl');
+                    setSearchMode('mcl');
                     setLoading(false);
                     setLoadingType(null);
                     setLoadingProgress({ current: 0, total: 0 });
-                    toast.success('Switched to search mode - your preference has been saved!');
+                    toast.success('Switched to Compiled Laws mode - your preference has been saved!');
                   }}
                 />
               ) : (
@@ -703,16 +695,6 @@ export default function LibraryV2Page() {
                   </Card>
                 ))}
               </div>
-            ) : searchMode === 'combined' && debouncedSearch ? (
-              <CombinedResults
-                documents={documents}
-                counts={combinedCounts}
-                sourceFilter={sourceFilter}
-                onSourceFilterChange={setSourceFilter}
-                savedRegulations={savedRegulations}
-                onSave={handleSave}
-                searchQuery={debouncedSearch}
-              />
             ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
               <MACDocumentTable
                 documents={documents}
