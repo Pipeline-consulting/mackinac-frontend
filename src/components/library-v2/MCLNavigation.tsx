@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Combobox } from "@/components/ui/combobox";
+import { Loader2 } from "lucide-react";
 
 interface MCLNavigationProps {
   hierarchy: any[];
@@ -7,6 +8,7 @@ interface MCLNavigationProps {
   selectedStatute: string;
   onChapterChange: (chapterId: string) => void;
   onStatuteChange: (statuteName: string) => void;
+  isLoading?: boolean;
 }
 
 export function MCLNavigation({
@@ -14,7 +16,8 @@ export function MCLNavigation({
   selectedChapter,
   selectedStatute,
   onChapterChange,
-  onStatuteChange
+  onStatuteChange,
+  isLoading = false
 }: MCLNavigationProps) {
   // Transform hierarchy into chapter options
   const chapterOptions = useMemo(() => {
@@ -50,6 +53,12 @@ export function MCLNavigation({
     <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
       <h3 className="font-semibold text-lg mb-2 whitespace-normal break-words">Browse by Structure</h3>
       
+      {isLoading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="ml-3 text-sm text-muted-foreground">Loading chapters...</p>
+        </div>
+      ) : (
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">Chapter</label>
@@ -81,6 +90,7 @@ export function MCLNavigation({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

@@ -594,6 +594,7 @@ export default function LibraryV2Page() {
                           handleMCLStatuteChange(statuteName);
                           setMobileNavOpen(false);
                         }}
+                        isLoading={mclHierarchyLoading}
                       />
                     )
                   )}
@@ -642,6 +643,7 @@ export default function LibraryV2Page() {
                 selectedStatute={selectedStatute}
                 onChapterChange={handleMCLChapterChange}
                 onStatuteChange={handleMCLStatuteChange}
+                isLoading={mclHierarchyLoading}
               />
             </div>
           )}
