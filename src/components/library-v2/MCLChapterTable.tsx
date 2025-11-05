@@ -29,7 +29,6 @@ type SortField = 'chapter' | 'description';
 type SortDirection = 'asc' | 'desc';
 
 export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }: MCLChapterTableProps) {
-  const [tableSearch, setTableSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('chapter');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
@@ -59,16 +58,8 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
     };
   });
 
-  // Filter and sort
-  const filteredAndSorted = allChapters
-    .filter(chapter => {
-      if (!tableSearch) return true;
-      const searchLower = tableSearch.toLowerCase();
-      return (
-        chapter.name.toLowerCase().includes(searchLower) ||
-        chapter.description.toLowerCase().includes(searchLower)
-      );
-    })
+  // Sort chapters
+  const sortedChapters = allChapters
     .sort((a, b) => {
       let comparison = 0;
       
@@ -86,18 +77,6 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
 
   return (
     <div className="space-y-4">
-      {/* Search */}
-      <div className="flex justify-end">
-        <div className="w-full sm:w-64">
-          <Input
-            placeholder="Search chapters..."
-            value={tableSearch}
-            onChange={(e) => setTableSearch(e.target.value)}
-            className="w-full"
-          />
-        </div>
-      </div>
-
       {/* Table */}
       <Card>
         <div className="overflow-x-auto">
@@ -125,7 +104,7 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAndSorted.map((chapter) => (
+              {sortedChapters.map((chapter) => (
                 <TableRow 
                   key={chapter.id}
                   className={`cursor-pointer hover:bg-muted/30 ${chapter.isEmpty ? 'opacity-50' : ''}`}
@@ -147,7 +126,7 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
                   <TableCell>{chapter.description}</TableCell>
                 </TableRow>
               ))}
-              {filteredAndSorted.length === 0 && (
+              {sortedChapters.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
                     No chapters found
@@ -162,8 +141,7 @@ export function MCLChapterTable({ chapters, onChapterClick, isLoading = false }:
       {/* Table Info */}
       <div className="text-sm text-muted-foreground flex items-center gap-2">
         <span>
-          Showing {filteredAndSorted.length} of {allChapters.length} chapters
-          {tableSearch && ` (filtered)`}
+          Showing {sortedChapters.length} of {allChapters.length} chapters
         </span>
       </div>
     </div>

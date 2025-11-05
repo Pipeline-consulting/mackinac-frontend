@@ -45,7 +45,6 @@ export function MCLDocumentTable({
   onEntriesChange 
 }: MCLDocumentTableProps) {
   const navigate = useNavigate();
-  const [tableSearch, setTableSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('document');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
@@ -75,17 +74,8 @@ export function MCLDocumentTable({
     return cleanTitle || doc.description || 'No description available';
   };
 
-  // Filter and sort documents
-  const filteredAndSorted = documents
-    .filter(doc => {
-      if (!tableSearch) return true;
-      const searchLower = tableSearch.toLowerCase();
-      return (
-        getDocumentNumber(doc).toLowerCase().includes(searchLower) ||
-        getDescription(doc).toLowerCase().includes(searchLower) ||
-        doc.division?.toLowerCase().includes(searchLower)
-      );
-    })
+  // Sort documents
+  const sortedDocuments = documents
     .sort((a, b) => {
       let comparison = 0;
       
@@ -119,40 +109,29 @@ export function MCLDocumentTable({
       return sortDirection === 'asc' ? comparison : -comparison;
     });
 
-  const totalEntries = filteredAndSorted.length;
+  const totalEntries = sortedDocuments.length;
   const displayCount = Math.min(entriesPerPage, totalEntries);
 
   return (
     <div className="space-y-4">
       {/* Table Controls */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Show</span>
-          <Select 
-            value={entriesPerPage.toString()} 
-            onValueChange={(val) => onEntriesChange?.(parseInt(val))}
-          >
-            <SelectTrigger className="w-20">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10">10</SelectItem>
-              <SelectItem value="25">25</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-              <SelectItem value="100">100</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-sm text-muted-foreground">entries</span>
-        </div>
-
-        <div className="w-full sm:w-64">
-          <Input
-            placeholder="Search table..."
-            value={tableSearch}
-            onChange={(e) => setTableSearch(e.target.value)}
-            className="w-full"
-          />
-        </div>
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-muted-foreground">Show</span>
+        <Select 
+          value={entriesPerPage.toString()} 
+          onValueChange={(val) => onEntriesChange?.(parseInt(val))}
+        >
+          <SelectTrigger className="w-20">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="10">10</SelectItem>
+            <SelectItem value="25">25</SelectItem>
+            <SelectItem value="50">50</SelectItem>
+            <SelectItem value="100">100</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-muted-foreground">entries</span>
       </div>
 
       {/* Table */}
@@ -192,7 +171,7 @@ export function MCLDocumentTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAndSorted.slice(0, entriesPerPage).map((doc) => {
+              {sortedDocuments.slice(0, entriesPerPage).map((doc) => {
                 const isSaved = Array.isArray(savedRegulations) 
                   ? savedRegulations.includes(doc.id)
                   : savedRegulations.has(doc.id);
@@ -235,7 +214,7 @@ export function MCLDocumentTable({
                   </TableRow>
                 );
               })}
-              {filteredAndSorted.length === 0 && (
+              {sortedDocuments.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                     No documents found
@@ -250,7 +229,6 @@ export function MCLDocumentTable({
       {/* Table Info */}
       <div className="text-sm text-muted-foreground">
         Showing 1 to {displayCount} of {totalEntries} entries
-        {tableSearch && ` (filtered from ${documents.length} total entries)`}
       </div>
     </div>
   );

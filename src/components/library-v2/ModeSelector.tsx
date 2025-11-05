@@ -1,3 +1,5 @@
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 interface ModeSelectorProps {
   selectedMode: 'combined' | 'mac' | 'mcl';
   onChange: (mode: 'combined' | 'mac' | 'mcl') => void;
@@ -5,40 +7,30 @@ interface ModeSelectorProps {
 
 export function ModeSelector({ selectedMode, onChange }: ModeSelectorProps) {
   return (
-    <div className="flex flex-wrap gap-4 mb-6">
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input 
-          type="radio" 
-          name="mode" 
-          value="combined" 
-          checked={selectedMode === 'combined'}
-          onChange={() => onChange('combined')}
-          className="text-primary cursor-pointer"
-        />
-        <span className="text-sm font-medium">Search Both Code & Law</span>
-      </label>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input 
-          type="radio" 
-          name="mode" 
-          value="mac" 
-          checked={selectedMode === 'mac'}
-          onChange={() => onChange('mac')}
-          className="text-primary cursor-pointer"
-        />
-        <span className="text-sm font-medium">Michigan Administrative Code</span>
-      </label>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input 
-          type="radio" 
-          name="mode" 
-          value="mcl" 
-          checked={selectedMode === 'mcl'}
-          onChange={() => onChange('mcl')}
-          className="text-primary cursor-pointer"
-        />
-        <span className="text-sm font-medium">Michigan Compiled Laws</span>
-      </label>
-    </div>
+    <Tabs 
+      value={selectedMode} 
+      onValueChange={(value) => onChange(value as 'combined' | 'mac' | 'mcl')}
+    >
+      <TabsList className="h-12 bg-transparent border-b-0 w-auto p-0 rounded-none">
+        <TabsTrigger 
+          value="combined"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12"
+        >
+          All Sources
+        </TabsTrigger>
+        <TabsTrigger 
+          value="mac"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12"
+        >
+          Admin Code
+        </TabsTrigger>
+        <TabsTrigger 
+          value="mcl"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12"
+        >
+          Compiled Laws
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }

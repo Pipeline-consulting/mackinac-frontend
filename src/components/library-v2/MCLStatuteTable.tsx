@@ -29,7 +29,6 @@ type SortField = 'statute' | 'sections';
 type SortDirection = 'asc' | 'desc';
 
 export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteTableProps) {
-  const [tableSearch, setTableSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('statute');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
@@ -56,13 +55,8 @@ export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteT
     sectionCount: documents.length
   }));
 
-  // Filter and sort
-  const filteredAndSorted = statutes
-    .filter(statute => {
-      if (!tableSearch) return true;
-      const searchLower = tableSearch.toLowerCase();
-      return statute.name.toLowerCase().includes(searchLower);
-    })
+  // Sort statutes
+  const sortedStatutes = statutes
     .sort((a, b) => {
       let comparison = 0;
       
@@ -96,18 +90,6 @@ export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteT
         <p className="text-muted-foreground">{chapter.description}</p>
       </div>
 
-      {/* Search */}
-      <div className="flex justify-end">
-        <div className="w-full sm:w-64">
-          <Input
-            placeholder="Search statutes..."
-            value={tableSearch}
-            onChange={(e) => setTableSearch(e.target.value)}
-            className="w-full"
-          />
-        </div>
-      </div>
-
       {/* Table */}
       <Card>
         <div className="overflow-x-auto">
@@ -135,7 +117,7 @@ export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteT
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAndSorted.map((statute) => (
+              {sortedStatutes.map((statute) => (
                 <TableRow 
                   key={statute.name}
                   className="cursor-pointer hover:bg-muted/30"
@@ -147,7 +129,7 @@ export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteT
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredAndSorted.length === 0 && (
+              {sortedStatutes.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
                     No statutes found
@@ -161,8 +143,7 @@ export function MCLStatuteTable({ chapter, onStatuteClick, onBack }: MCLStatuteT
 
       {/* Table Info */}
       <div className="text-sm text-muted-foreground">
-        Showing {filteredAndSorted.length} of {statutes.length} statutes
-        {tableSearch && ` (filtered)`}
+        Showing {sortedStatutes.length} of {statutes.length} statutes
       </div>
     </div>
   );

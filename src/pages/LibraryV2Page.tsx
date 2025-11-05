@@ -502,28 +502,31 @@ export default function LibraryV2Page() {
       </div>
 
       <div className="container mx-auto px-4 py-8">
-        {/* Mode Selector */}
-        <ModeSelector 
-          selectedMode={searchMode} 
-          onChange={handleModeChange} 
-        />
-        
-        {/* Search Bar */}
-        <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder={
-                searchMode === 'combined' 
-                  ? "Search both Code and Law..." 
-                  : searchMode === 'mac'
-                  ? "Search Administrative Code..."
-                  : "Search Compiled Laws..."
-              }
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
+        {/* Tab Bar with Search - Horizontal Layout */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 border-b pb-0">
+          {/* Tabs on the left */}
+          <ModeSelector 
+            selectedMode={searchMode} 
+            onChange={handleModeChange} 
+          />
+          
+          {/* Search on the right */}
+          <div className="md:w-96 pb-3 md:pb-0">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+              <Input
+                placeholder={
+                  searchMode === 'combined' 
+                    ? "Search both sources..." 
+                    : searchMode === 'mac'
+                    ? "Search Admin Code..."
+                    : "Search Compiled Laws..."
+                }
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
           </div>
         </div>
         
