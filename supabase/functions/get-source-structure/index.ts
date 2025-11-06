@@ -80,21 +80,25 @@ async function fetchAllDocuments(sourceId: string): Promise<any[]> {
   const API_BASE_URL = 'https://mackinac-backend-production.up.railway.app';
   const allDocuments: any[] = [];
   let page = 1;
-  const pageSize = 1000;
+  const pageSize = 100; // Match frontend API usage
 
   console.log(`[get-source-structure] Fetching documents for source: ${sourceId}`);
 
   while (true) {
-    const response = await fetch(
-      `${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`,
-      {
-        method: 'GET',
-        headers: { 'accept': 'application/json' },
-      }
-    );
+    const url = `${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`;
+    console.log(`[get-source-structure] Fetching page ${page} from: ${url}`);
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { 'accept': 'application/json' },
+    });
+
+    console.log(`[get-source-structure] Response status: ${response.status}`);
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      const errorText = await response.text();
+      console.error(`[get-source-structure] Error response body: ${errorText}`);
+      throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`);
     }
 
     const data = await response.json();
