@@ -77,7 +77,7 @@ function buildMACHierarchy(documents: any[]): MACDepartment[] {
 }
 
 async function fetchAllDocuments(sourceId: string): Promise<any[]> {
-  const API_BASE_URL = 'https://web-production-e90a.up.railway.app/api/v1';
+  const API_BASE_URL = 'https://mackinac-backend-production.up.railway.app';
   const allDocuments: any[] = [];
   let page = 1;
   const pageSize = 1000;
