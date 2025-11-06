@@ -364,65 +364,67 @@ export default function LibraryV2Page() {
     fetchSources();
   }, []);
   
-  // MAC mode: Load hierarchy on first access
+  // MAC mode: Load structure from edge function (fast, no documents)
   useEffect(() => {
     if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
         setLoading(true);
         setLoadingType('hierarchy');
-        setLoadingProgress({ current: 0, total: 0 });
-        toast.info('Loading documents, this may take 10-20 seconds...');
+        console.log('[LibraryV2] Loading MAC structure from edge function...');
         try {
-          const documents = await api.getAllSourceDocuments(
-            macSourceId,
-            (current, total) => setLoadingProgress({ current, total })
-          );
-          const hierarchy = buildMACHierarchy(documents);
-          setMacHierarchy(hierarchy);
-          toast.success(`Loaded ${documents.length} documents successfully!`);
+          const result = await api.getSourceStructure(macSourceId, 'mac');
+          console.log('[LibraryV2] MAC structure loaded:', result.structure?.length, 'departments');
+          
+          // Convert array structure to object format for compatibility
+          const hierarchyObj: any = {};
+          result.structure?.forEach((dept: any) => {
+            hierarchyObj[dept.name] = dept.bureaus;
+          });
+          
+          setMacHierarchy(hierarchyObj);
+          toast.success('MAC structure loaded');
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           toast.error(`Failed to load MAC hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
           setLoadingType(null);
-          setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMACHierarchy();
     }
-  }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
+  }, [searchMode, macSourceId, macHierarchy]);
   
-  // MCL mode: Load hierarchy in background (non-blocking, silent)
+  // MCL mode: Load structure from edge function (fast, no documents)
   useEffect(() => {
     if (searchMode === 'mcl') {
       // Clear any blocking loading states when entering MCL mode
       setLoadingType(null);
       setLoading(false);
       
-      // Start background loading if needed
+      // Start loading structure if needed
       if (mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
         const loadMCLHierarchy = async () => {
+          console.log('[LibraryV2] Loading MCL structure from edge function...');
           setMclHierarchyLoading(true);
           try {
-            const documents = await api.getAllSourceDocuments(
-              mclSourceId,
-              (current, total) => setLoadingProgress({ current, total })
-            );
-            const hierarchy = buildMCLHierarchy(documents);
-            setMclHierarchy(hierarchy);
+            const result = await api.getSourceStructure(mclSourceId, 'mcl');
+            console.log('[LibraryV2] MCL structure loaded:', result.structure?.length, 'chapters');
+            
+            setMclHierarchy(result.structure || []);
             setMclHierarchyLoaded(true);
+            toast.success('MCL structure loaded');
           } catch (error) {
-            console.error('Background MCL load failed:', error);
+            console.error('[LibraryV2] Failed to load MCL structure:', error);
+            toast.error('Failed to load MCL structure');
           } finally {
             setMclHierarchyLoading(false);
-            setLoadingProgress({ current: 0, total: 0 });
           }
         };
         loadMCLHierarchy();
       }
     }
-  }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading, buildMCLHierarchy]);
+  }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading]);
   
   // MAC: Load documents when bureau selected
   useEffect(() => {
