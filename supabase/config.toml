@@ -1,8 +1,5 @@
 project_id = "jcfjsvbdugtabrvrbvgk"
 
-[functions.get-source-structure]
-verify_jwt = false
-
 [functions.manage-user-roles]
 verify_jwt = true
 

@@ -301,28 +301,6 @@ export const api = {
     }
   },
 
-  // Get source structure from edge function (MCL chapters/statutes or MAC departments/bureaus)
-  async getSourceStructure(sourceId: string, type: 'mcl' | 'mac'): Promise<any> {
-    console.log(`[API] getSourceStructure: Fetching ${type} structure for source ${sourceId}`);
-    
-    try {
-      const { data, error } = await (await import('@/integrations/supabase/client')).supabase.functions.invoke('get-source-structure', {
-        body: { source_id: sourceId, type }
-      });
-
-      if (error) {
-        console.error('[API] getSourceStructure: Error from edge function:', error);
-        throw error;
-      }
-
-      console.log(`[API] getSourceStructure: Success. Structure loaded with ${data.structure?.length || 0} items`);
-      return data;
-    } catch (error) {
-      console.error('[API] getSourceStructure: Error:', error);
-      throw error;
-    }
-  },
-
   // Get source documents
   async getSourceDocuments(sourceId: string, page: number = 1, pageSize: number = 20): Promise<any> {
     console.log('[API] getSourceDocuments: Fetching documents for source:', sourceId, 'page:', page, 'pageSize:', pageSize);

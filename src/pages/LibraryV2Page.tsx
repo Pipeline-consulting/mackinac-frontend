@@ -364,67 +364,65 @@ export default function LibraryV2Page() {
     fetchSources();
   }, []);
   
-  // MAC mode: Load structure from edge function (fast, no documents)
+  // MAC mode: Load hierarchy on first access
   useEffect(() => {
     if (searchMode === 'mac' && macSourceId && Object.keys(macHierarchy).length === 0) {
       const loadMACHierarchy = async () => {
         setLoading(true);
         setLoadingType('hierarchy');
-        console.log('[LibraryV2] Loading MAC structure from edge function...');
+        setLoadingProgress({ current: 0, total: 0 });
+        toast.info('Loading documents, this may take 10-20 seconds...');
         try {
-          const result = await api.getSourceStructure(macSourceId, 'mac');
-          console.log('[LibraryV2] MAC structure loaded:', result.structure?.length, 'departments');
-          
-          // Convert array structure to object format for compatibility
-          const hierarchyObj: any = {};
-          result.structure?.forEach((dept: any) => {
-            hierarchyObj[dept.name] = dept.bureaus;
-          });
-          
-          setMacHierarchy(hierarchyObj);
-          toast.success('MAC structure loaded');
+          const documents = await api.getAllSourceDocuments(
+            macSourceId,
+            (current, total) => setLoadingProgress({ current, total })
+          );
+          const hierarchy = buildMACHierarchy(documents);
+          setMacHierarchy(hierarchy);
+          toast.success(`Loaded ${documents.length} documents successfully!`);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           toast.error(`Failed to load MAC hierarchy: ${errorMessage}`);
         } finally {
           setLoading(false);
           setLoadingType(null);
+          setLoadingProgress({ current: 0, total: 0 });
         }
       };
       loadMACHierarchy();
     }
-  }, [searchMode, macSourceId, macHierarchy]);
+  }, [searchMode, macSourceId, macHierarchy, buildMACHierarchy]);
   
-  // MCL mode: Load structure from edge function (fast, no documents)
+  // MCL mode: Load hierarchy in background (non-blocking, silent)
   useEffect(() => {
     if (searchMode === 'mcl') {
       // Clear any blocking loading states when entering MCL mode
       setLoadingType(null);
       setLoading(false);
       
-      // Start loading structure if needed
+      // Start background loading if needed
       if (mclSourceId && !mclHierarchyLoaded && !mclHierarchyLoading) {
         const loadMCLHierarchy = async () => {
-          console.log('[LibraryV2] Loading MCL structure from edge function...');
           setMclHierarchyLoading(true);
           try {
-            const result = await api.getSourceStructure(mclSourceId, 'mcl');
-            console.log('[LibraryV2] MCL structure loaded:', result.structure?.length, 'chapters');
-            
-            setMclHierarchy(result.structure || []);
+            const documents = await api.getAllSourceDocuments(
+              mclSourceId,
+              (current, total) => setLoadingProgress({ current, total })
+            );
+            const hierarchy = buildMCLHierarchy(documents);
+            setMclHierarchy(hierarchy);
             setMclHierarchyLoaded(true);
-            toast.success('MCL structure loaded');
           } catch (error) {
-            console.error('[LibraryV2] Failed to load MCL structure:', error);
-            toast.error('Failed to load MCL structure');
+            console.error('Background MCL load failed:', error);
           } finally {
             setMclHierarchyLoading(false);
+            setLoadingProgress({ current: 0, total: 0 });
           }
         };
         loadMCLHierarchy();
       }
     }
-  }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading]);
+  }, [searchMode, mclSourceId, mclHierarchyLoaded, mclHierarchyLoading, buildMCLHierarchy]);
   
   // MAC: Load documents when bureau selected
   useEffect(() => {
@@ -685,7 +683,7 @@ export default function LibraryV2Page() {
                   </Card>
                 ))}
               </div>
-            ) : searchMode === 'mac' && !debouncedSearch && selectedDepartment && selectedBureau && documents.length > 0 ? (
+            ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
               <MACDocumentTable
                 documents={documents}
                 savedRegulations={savedRegulations}
@@ -693,16 +691,6 @@ export default function LibraryV2Page() {
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
-            ) : searchMode === 'mac' && !debouncedSearch && selectedDepartment && !selectedBureau ? (
-              <Card className="p-8 text-center">
-                <p className="text-muted-foreground">Select a bureau to view documents</p>
-              </Card>
-            ) : searchMode === 'mac' && !debouncedSearch && !selectedDepartment ? (
-              <Card className="p-8 text-center">
-                <BookOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">Browse Michigan Administrative Code</h3>
-                <p className="text-muted-foreground">Select a department and bureau to view documents</p>
-              </Card>
             ) : searchMode === 'mcl' && !debouncedSearch && selectedChapter && selectedStatute && documents.length > 0 ? (
               <MCLDocumentTable
                 documents={documents}
