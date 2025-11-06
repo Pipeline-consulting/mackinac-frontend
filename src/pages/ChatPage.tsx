@@ -740,6 +740,29 @@ export default function ChatPage() {
     return new Date(b.date).getTime() - new Date(a.date).getTime();
   });
 
+  // Auto-scroll to bottom when returning from a reference link
+  useEffect(() => {
+    const fromParam = searchParams.get('from');
+    
+    if (fromParam === 'chat' && messages.length > 0) {
+      // Force scroll to bottom when returning from a reference
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "smooth", 
+          block: "end" 
+        });
+        
+        // Clean up the 'from' parameter from URL
+        const newSearchParams = new URLSearchParams(searchParams);
+        newSearchParams.delete('from');
+        const newUrl = newSearchParams.toString() 
+          ? `/chat?${newSearchParams.toString()}`
+          : '/chat';
+        navigate(newUrl, { replace: true });
+      }, 100);
+    }
+  }, [searchParams, messages.length, navigate]);
+
   // Auto-scroll to bottom when new messages are added - with improved behavior
   useEffect(() => {
     const scrollToBottom = () => {
