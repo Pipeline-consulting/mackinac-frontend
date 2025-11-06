@@ -685,7 +685,7 @@ export default function LibraryV2Page() {
                   </Card>
                 ))}
               </div>
-            ) : searchMode === 'mac' && !debouncedSearch && documents.length > 0 ? (
+            ) : searchMode === 'mac' && !debouncedSearch && selectedDepartment && selectedBureau && documents.length > 0 ? (
               <MACDocumentTable
                 documents={documents}
                 savedRegulations={savedRegulations}
@@ -693,6 +693,16 @@ export default function LibraryV2Page() {
                 entriesPerPage={macEntriesPerPage}
                 onEntriesChange={setMacEntriesPerPage}
               />
+            ) : searchMode === 'mac' && !debouncedSearch && selectedDepartment && !selectedBureau ? (
+              <Card className="p-8 text-center">
+                <p className="text-muted-foreground">Select a bureau to view documents</p>
+              </Card>
+            ) : searchMode === 'mac' && !debouncedSearch && !selectedDepartment ? (
+              <Card className="p-8 text-center">
+                <BookOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                <h3 className="text-lg font-semibold mb-2">Browse Michigan Administrative Code</h3>
+                <p className="text-muted-foreground">Select a department and bureau to view documents</p>
+              </Card>
             ) : searchMode === 'mcl' && !debouncedSearch && selectedChapter && selectedStatute && documents.length > 0 ? (
               <MCLDocumentTable
                 documents={documents}
