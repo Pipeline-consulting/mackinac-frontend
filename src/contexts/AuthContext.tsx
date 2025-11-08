@@ -112,9 +112,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (session?.user) {
-        // Skip handling USER_UPDATED events from password reset page to prevent race conditions
-        if (event === 'USER_UPDATED' && location.pathname === '/reset-password') {
-          console.log('[AuthContext] Skipping USER_UPDATED during password reset');
+        // Skip handling auth events during password recovery flow
+        if (event === 'PASSWORD_RECOVERY' || (event === 'USER_UPDATED' && location.pathname === '/reset-password')) {
+          console.log('[AuthContext] Skipping auth handling during password recovery flow');
           return;
         }
         
