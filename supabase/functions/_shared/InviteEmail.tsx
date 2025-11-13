@@ -17,9 +17,9 @@ export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps): JSX.
         React.createElement('div', { style: { padding: '40px 30px' } },
           React.createElement('h1', { style: { color: '#333', marginTop: 0 } }, "You've Been Invited!"),
           React.createElement('p', null, `Hi ${name},`),
-          React.createElement('p', null, "You've been invited to join the Mackinac Center Research platform. Click the button below to accept your invitation and set up your account."),
+          React.createElement('p', null, "You've been invited to join the Mackinac Center Research platform. Click the button below to set up your account with a password and complete your profile."),
           React.createElement('div', { style: { textAlign: 'center' } },
-            React.createElement('a', { href: inviteLink, style: { display: 'inline-block', padding: '14px 32px', backgroundColor: '#006C85', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' } }, 'Accept Invitation')
+            React.createElement('a', { href: inviteLink, style: { display: 'inline-block', padding: '14px 32px', backgroundColor: '#006C85', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' } }, 'Setup Account')
           ),
           React.createElement('p', { style: { fontSize: '14px', color: '#666', marginTop: '30px' } },
             "If you didn't expect this invitation, you can safely ignore this email."

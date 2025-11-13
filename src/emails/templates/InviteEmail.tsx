@@ -18,9 +18,9 @@ export const InviteEmail = ({ name, email, inviteLink }: InviteEmailProps) => {
           <div style={{ padding: '40px 30px' }}>
             <h1 style={{ color: '#333', marginTop: 0 }}>You've Been Invited!</h1>
             <p>Hi {name},</p>
-            <p>You've been invited to join the Mackinac Center Research platform. Click the button below to accept your invitation and set up your account.</p>
+            <p>You've been invited to join the Mackinac Center Research platform. Click the button below to set up your account with a password and complete your profile.</p>
             <div style={{ textAlign: 'center' }}>
-              <a href={inviteLink} style={{ display: 'inline-block', padding: '14px 32px', backgroundColor: '#006C85', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' }}>Accept Invitation</a>
+              <a href={inviteLink} style={{ display: 'inline-block', padding: '14px 32px', backgroundColor: '#006C85', color: 'white', textDecoration: 'none', borderRadius: '5px', margin: '20px 0', fontWeight: 'bold' }}>Setup Account</a>
             </div>
             <p style={{ fontSize: '14px', color: '#666', marginTop: '30px' }}>
               If you didn't expect this invitation, you can safely ignore this email.

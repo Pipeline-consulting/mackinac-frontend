@@ -208,10 +208,13 @@ serve(async (req) => {
         // Don't throw - user is created, we can assign role manually
       }
 
-      // Generate password reset link
+      // Generate password reset link that redirects to setup-account page
       const { data: resetData, error: resetError } = await supabaseClient.auth.admin.generateLink({
         type: 'recovery',
         email: body.email,
+        options: {
+          redirectTo: `${Deno.env.get('SUPABASE_URL')?.includes('jcfjsvbdugtabrvrbvgk') ? 'https://research.mackinac.org' : 'http://localhost:5173'}/setup-account`
+        }
       });
 
       if (resetError) {
@@ -219,7 +222,7 @@ serve(async (req) => {
         throw resetError;
       }
 
-      console.log('Generated reset link');
+      console.log('Generated reset link with redirect to setup-account');
 
       // Send branded invite email via Resend
       const inviteLink = resetData.properties.action_link;
