@@ -23,6 +23,7 @@ import SettingsPage from "./pages/SettingsPage";
 import FeedbackPage from "./pages/FeedbackPage";
 import LoginPage from "./pages/LoginPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +40,7 @@ const App = () => (
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/setup-account" element={<SetupAccountPage />} />
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<ChatPage />} />
                   <Route path="feed" element={<HomePage />} />
