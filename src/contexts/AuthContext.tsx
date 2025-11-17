@@ -66,8 +66,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(null);
           setIsAuthenticated(false);
           
-          // If no session and not on login or reset-password page, redirect to login
-          if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
+          // If no session and not on login, reset-password, or setup-account page, redirect to login
+          if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
             navigate("/login");
           }
         }
@@ -76,8 +76,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         
-        // On error, redirect to login if not already there or on reset-password page
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
+        // On error, redirect to login if not already there or on reset-password or setup-account page
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
           navigate("/login");
         }
       } finally {
@@ -112,9 +112,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (session?.user) {
-        // Skip handling auth events during password recovery flow
-        if (event === 'PASSWORD_RECOVERY' || (event === 'USER_UPDATED' && location.pathname === '/reset-password')) {
-          console.log('[AuthContext] Skipping auth handling during password recovery flow');
+        // Skip handling auth events during password recovery and account setup flow
+        if (event === 'PASSWORD_RECOVERY' || (event === 'USER_UPDATED' && location.pathname === '/reset-password') || location.pathname === '/setup-account') {
+          console.log('[AuthContext] Skipping auth handling during password recovery or account setup flow');
           return;
         }
         
@@ -134,7 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         setLoading(false);
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password") {
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
           navigate("/login");
         }
       }

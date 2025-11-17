@@ -22,19 +22,43 @@ export default function SetupAccountPage() {
     // Check if we have a valid recovery session from invite
     const checkSession = async () => {
       try {
+        // Log URL parameters for debugging
+        const urlParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+
+        console.log('Setup account page loaded');
+        console.log('URL search params:', Object.fromEntries(urlParams.entries()));
+        console.log('URL hash params:', Object.fromEntries(hashParams.entries()));
+
         const { data: { session }, error } = await supabase.auth.getSession();
-        
-        if (error || !session) {
+
+        console.log('Session check result:', {
+          hasSession: !!session,
+          error: error?.message,
+          sessionUser: session?.user?.email
+        });
+
+        if (error) {
+          console.error("Session error:", error);
+          setError(`Invalid or expired invitation link: ${error.message}. Please contact your administrator.`);
+          setValidSession(false);
+          return;
+        }
+
+        if (!session) {
+          console.error("No session found");
           setError("Invalid or expired invitation link. Please contact your administrator.");
           setValidSession(false);
           return;
         }
-        
+
         // Get user email from session
         if (session.user.email) {
+          console.log('Setting email from session:', session.user.email);
           setEmail(session.user.email);
         }
-        
+
+        console.log('Valid session found, ready for account setup');
         setValidSession(true);
       } catch (err) {
         console.error("Error checking session:", err);
