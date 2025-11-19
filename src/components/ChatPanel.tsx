@@ -15,6 +15,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
+import { useSmartScroll } from "@/hooks/useSmartScroll";
+import { ChatScrollButton } from "@/components/ChatScrollButton";
 
 interface FileAttachment {
   id: string;
@@ -61,7 +63,6 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -82,15 +83,15 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   });
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
+  const chatContainerRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  // Smart scroll hook
+  const { scrollToBottom, showScrollButton, handleUserScroll } = useSmartScroll({
+    scrollAreaRef: chatContainerRef,
+    threshold: 100,
+    throttleMs: 150,
+    dependencies: [messages]
+  });
 
   // Load sources and initialize chat
   useEffect(() => {
@@ -514,7 +515,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
       {/* Messages */}
       <ScrollArea className="flex-1 p-4">
-        <div className="space-y-4">
+        <div ref={chatContainerRef} onScroll={handleUserScroll} className="space-y-4">
           {messages.map((message) => (
             <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
               {message.sender === "ai" && (
@@ -649,8 +650,13 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
             </div>
           ))}
         </div>
-        <div ref={messagesEndRef} />
       </ScrollArea>
+
+      {/* Scroll to Bottom Button */}
+      <ChatScrollButton 
+        show={showScrollButton} 
+        onClick={() => scrollToBottom(true, true)} 
+      />
 
       {/* Input area */}
       <div className="p-4 border-t">

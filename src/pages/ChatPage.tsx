@@ -24,6 +24,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import { useSmartScroll } from "@/hooks/useSmartScroll";
+import { ChatScrollButton } from "@/components/ChatScrollButton";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -122,9 +124,15 @@ export default function ChatPage() {
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const [showDocBanner, setShowDocBanner] = useState(true);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const [showScrollButton, setShowScrollButton] = useState(false);
+  
+  // Smart scroll hook
+  const { scrollToBottom, showScrollButton, handleUserScroll } = useSmartScroll({
+    scrollAreaRef: chatContainerRef,
+    threshold: 100,
+    throttleMs: 150,
+    dependencies: [messages]
+  });
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
@@ -165,27 +173,7 @@ export default function ChatPage() {
     toast
   } = useToast();
 
-  // Scroll handling
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    if (chatContainerRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = chatContainerRef.current;
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-      setShowScrollButton(!isNearBottom);
-    }
-  }, []);
-
-  // Attach scroll listener
-  useEffect(() => {
-    const container = chatContainerRef.current;
-    if (container) {
-      container.addEventListener('scroll', handleScroll);
-      return () => container.removeEventListener('scroll', handleScroll);
-    }
-  }, [handleScroll]);
+  // Scroll handling removed - now using useSmartScroll hook
 
   // Function to set greeting message (no animation)
   const startTypingGreeting = (customMessage?: string) => {
@@ -740,6 +728,8 @@ export default function ChatPage() {
     return new Date(b.date).getTime() - new Date(a.date).getTime();
   });
 
+  // Auto-scroll is now handled by useSmartScroll hook
+  
   // Auto-scroll to bottom when returning from a reference link
   useEffect(() => {
     const fromParam = searchParams.get('from');
@@ -747,10 +737,7 @@ export default function ChatPage() {
     if (fromParam === 'chat' && messages.length > 0) {
       // Force scroll to bottom when returning from a reference
       setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "smooth", 
-          block: "end" 
-        });
+        scrollToBottom(true, true);
         
         // Clean up the 'from' parameter from URL
         const newSearchParams = new URLSearchParams(searchParams);
@@ -761,33 +748,8 @@ export default function ChatPage() {
         navigate(newUrl, { replace: true });
       }, 100);
     }
-  }, [searchParams, messages.length, navigate]);
-
-  // Auto-scroll to bottom when new messages are added - with improved behavior
-  useEffect(() => {
-    const scrollToBottom = () => {
-      if (messagesEndRef.current) {
-        const chatContainer = messagesEndRef.current.parentElement;
-        if (chatContainer) {
-          const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-
-          // Only auto-scroll if user is near the bottom or if it's a new message
-          if (isNearBottom || messages.length === 0 || messages.length > 0 && messages[messages.length - 1].isStreaming) {
-            messagesEndRef.current.scrollIntoView({
-              behavior: "smooth",
-              block: "end"
-            });
-          }
-        }
-      }
-    };
-
-    // Use requestAnimationFrame for smoother scrolling during streaming
-    const timeoutId = setTimeout(() => {
-      requestAnimationFrame(scrollToBottom);
-    }, 50);
-    return () => clearTimeout(timeoutId);
-  }, [messages]);
+  }, [searchParams, messages.length, navigate, scrollToBottom]);
+  
   // File handling functions
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -1561,7 +1523,7 @@ export default function ChatPage() {
         />
       )}
       
-      <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
+      <div ref={chatContainerRef} onScroll={handleUserScroll} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
         {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
@@ -1887,22 +1849,13 @@ export default function ChatPage() {
                 </AvatarFallback>
               </Avatar>}
           </div>)}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Scroll to Bottom Button */}
-      {showScrollButton && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10">
-          <Button
-            onClick={scrollToBottom}
-            size="sm"
-            className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
-            title="Scroll to bottom"
-          >
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
+      <ChatScrollButton 
+        show={showScrollButton} 
+        onClick={() => scrollToBottom(true, true)} 
+      />
 
       <div className="p-4 bg-white shadow-lg rounded-lg">
         {/* File Preview Area */}
