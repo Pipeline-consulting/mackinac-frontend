@@ -90,7 +90,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     scrollAreaRef: chatContainerRef,
     threshold: 200,
     throttleMs: 150,
-    streamingThrottleMs: 800,
+    streamingThrottleMs: 300,
     dependencies: [messages]
   });
 
