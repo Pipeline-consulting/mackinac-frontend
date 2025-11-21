@@ -39,7 +39,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
     scrollAreaRef,
     threshold: 200,
     throttleMs: 150,
-    streamingThrottleMs: 800,
+    streamingThrottleMs: 300,
     dependencies: [messages]
   });
 

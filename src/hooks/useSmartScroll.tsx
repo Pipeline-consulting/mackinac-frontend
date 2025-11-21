@@ -22,7 +22,7 @@ export function useSmartScroll({
   scrollAreaRef,
   threshold = 200,
   throttleMs = 150,
-  streamingThrottleMs = 800,
+  streamingThrottleMs = 300,
   dependencies = []
 }: UseSmartScrollOptions): UseSmartScrollReturn {
   const [isNearBottom, setIsNearBottom] = useState(true);
@@ -93,8 +93,8 @@ export function useSmartScroll({
 
     isScrollingProgrammatically.current = true;
 
-    // Gentle scroll: only go 60% of the way down, leaving context visible
-    const targetScroll = scrollTop + (distanceToScroll * 0.6);
+    // Gentle scroll: only go 85% of the way down, leaving context visible
+    const targetScroll = scrollTop + (distanceToScroll * 0.85);
     
     element.scrollTo({
       top: Math.min(targetScroll, scrollHeight),

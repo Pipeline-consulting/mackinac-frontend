@@ -849,6 +849,7 @@ export default function ChatPage() {
     }
     
     setMessages(prev => [...prev, userMessage]);
+    scrollToBottom(true, 'instant');
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
@@ -869,6 +870,7 @@ export default function ChatPage() {
     try {
       // Try the new simple chat stream API first
       if (api.simpleChatStream) {
+        startStreaming();
         await api.simpleChatStream(
           user.id,
           messageText,
@@ -915,12 +917,14 @@ export default function ChatPage() {
           // onCompletion
           (data) => {
             console.log('Completion data:', data);
+            stopStreaming();
             setIsLoading(false);
             setTimeout(() => saveConversationToHistory(), 100);
           },
           // onError
           (error) => {
             console.error('Streaming error:', error);
+            stopStreaming();
             setMessages(prev => prev.map(msg => 
               msg.id === aiMessageId
                 ? { 
@@ -1012,6 +1016,7 @@ export default function ChatPage() {
                     }
                     return msg;
                   }));
+                  stopStreaming();
                   setIsLoading(false);
                   setTimeout(() => saveConversationToHistory(), 100);
                 } else if (data.type === 'error' || data.error) {
@@ -1021,6 +1026,7 @@ export default function ChatPage() {
                     content: data.error || 'An error occurred while processing your message.',
                     isStreaming: false
                   } : msg));
+                  stopStreaming();
                   setIsLoading(false);
                 }
               } catch (parseError) {
@@ -1037,6 +1043,7 @@ export default function ChatPage() {
         content: 'Sorry, I encountered an error while processing your message. Please try again.',
         isStreaming: false
       } : msg));
+      stopStreaming();
       setIsLoading(false);
     }
   };
