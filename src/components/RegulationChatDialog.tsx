@@ -35,10 +35,11 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
     scrollAreaRef,
-    threshold: 100,
+    threshold: 200,
     throttleMs: 150,
+    streamingThrottleMs: 800,
     dependencies: [messages]
   });
 
@@ -69,7 +70,14 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
 
     setMessages(prev => [...prev, userMessage]);
     setInputValue('');
+    
+    // Instant scroll for user's own message
+    scrollToBottom(true, 'instant');
+    
     setIsLoading(true);
+    
+    // Start streaming mode for gentle auto-scroll
+    startStreaming();
 
     try {
       // For now, we'll create a mock response
@@ -87,6 +95,9 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
       };
 
       setMessages(prev => [...prev, assistantMessage]);
+      
+      // Stop streaming and do final scroll
+      stopStreaming();
     } catch (error) {
       console.error('Error sending message:', error);
       toast({
@@ -96,6 +107,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
       });
     } finally {
       setIsLoading(false);
+      stopStreaming();
     }
   };
 
@@ -161,7 +173,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
           {/* Scroll to Bottom Button */}
           <ChatScrollButton 
             show={showScrollButton} 
-            onClick={() => scrollToBottom(true, true)} 
+            onClick={() => scrollToBottom(true, 'fast')} 
           />
           
           <div className="flex gap-2">

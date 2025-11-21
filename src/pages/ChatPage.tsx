@@ -127,10 +127,11 @@ export default function ChatPage() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
     scrollAreaRef: chatContainerRef,
-    threshold: 100,
+    threshold: 200,
     throttleMs: 150,
+    streamingThrottleMs: 800,
     dependencies: [messages]
   });
 
@@ -737,7 +738,7 @@ export default function ChatPage() {
     if (fromParam === 'chat' && messages.length > 0) {
       // Force scroll to bottom when returning from a reference
       setTimeout(() => {
-        scrollToBottom(true, true);
+        scrollToBottom(true, 'fast');
         
         // Clean up the 'from' parameter from URL
         const newSearchParams = new URLSearchParams(searchParams);
@@ -1854,7 +1855,7 @@ export default function ChatPage() {
       {/* Scroll to Bottom Button */}
       <ChatScrollButton 
         show={showScrollButton} 
-        onClick={() => scrollToBottom(true, true)} 
+        onClick={() => scrollToBottom(true, 'fast')} 
       />
 
       <div className="p-4 bg-white shadow-lg rounded-lg">
