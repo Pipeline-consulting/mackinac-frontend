@@ -86,10 +86,11 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
     scrollAreaRef: chatContainerRef,
-    threshold: 100,
+    threshold: 200,
     throttleMs: 150,
+    streamingThrottleMs: 800,
     dependencies: [messages]
   });
 
@@ -157,7 +158,14 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setSelectedFiles([]);
+    
+    // Instant scroll for user's own message
+    scrollToBottom(true, 'instant');
+    
     setIsLoading(true);
+    
+    // Start streaming mode for gentle auto-scroll
+    startStreaming();
 
     const aiMessageId = `ai-${Date.now()}`;
     const aiMessage: Message = {
@@ -234,6 +242,9 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
           ? { ...msg, content: aiContent, isStreaming: false }
           : msg
       ));
+      
+      // Stop streaming and do final scroll
+      stopStreaming();
 
     } catch (error) {
       console.error('Error sending message:', error);
@@ -253,6 +264,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       });
     } finally {
       setIsLoading(false);
+      stopStreaming();
     }
   };
 
@@ -655,7 +667,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       {/* Scroll to Bottom Button */}
       <ChatScrollButton 
         show={showScrollButton} 
-        onClick={() => scrollToBottom(true, true)} 
+        onClick={() => scrollToBottom(true, 'fast')} 
       />
 
       {/* Input area */}
