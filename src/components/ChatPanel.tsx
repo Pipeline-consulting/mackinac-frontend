@@ -86,7 +86,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming, resetForNewMessage } = useSmartScroll({
     scrollAreaRef: chatContainerRef,
     threshold: 200,
     throttleMs: 150,
@@ -156,11 +156,9 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     };
 
     setMessages(prev => [...prev, userMessage]);
+    resetForNewMessage();
     setInput("");
     setSelectedFiles([]);
-    
-    // Instant scroll for user's own message
-    scrollToBottom(true, 'instant');
     
     setIsLoading(true);
     

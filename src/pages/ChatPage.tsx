@@ -127,7 +127,7 @@ export default function ChatPage() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming, resetForNewMessage } = useSmartScroll({
     scrollAreaRef: chatContainerRef,
     threshold: 200,
     throttleMs: 150,
@@ -849,7 +849,7 @@ export default function ChatPage() {
     }
     
     setMessages(prev => [...prev, userMessage]);
-    scrollToBottom(true, 'instant');
+    resetForNewMessage();
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);

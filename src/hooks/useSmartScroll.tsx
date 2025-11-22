@@ -16,6 +16,7 @@ interface UseSmartScrollReturn {
   handleUserScroll: () => void;
   startStreaming: () => void;
   stopStreaming: () => void;
+  resetForNewMessage: () => void;
 }
 
 export function useSmartScroll({
@@ -143,41 +144,32 @@ export function useSmartScroll({
     isStreamingRef.current = true;
     userScrolledAwayRef.current = false;
     setShouldAutoScroll(true);
-  }, []);
+    
+    // Do ONE initial scroll to show the start of the response
+    setTimeout(() => {
+      scrollToBottom(false, 'fast');
+      // Then IMMEDIATELY disable auto-scroll for the rest of streaming
+      setShouldAutoScroll(false);
+    }, 50);
+  }, [scrollToBottom]);
 
   const stopStreaming = useCallback(() => {
     isStreamingRef.current = false;
-    // Final scroll to absolute bottom when streaming completes
-    if (shouldAutoScroll && !userScrolledAwayRef.current) {
-      scrollToBottom(true, 'fast');
-    }
-  }, [shouldAutoScroll, scrollToBottom]);
+    // Do NOT auto-scroll when streaming completes
+    // Let user read at their own pace
+    // They can use the scroll button if they want to see the end
+  }, []);
 
-  // Auto-scroll on dependencies change (e.g., new messages)
-  useEffect(() => {
-    if (dependencies.length === 0) return;
+  // Reset for new user message
+  const resetForNewMessage = useCallback(() => {
+    userScrolledAwayRef.current = false;
+    setShouldAutoScroll(true);
+    isStreamingRef.current = false;
+    scrollToBottom(true, 'instant');
+  }, [scrollToBottom]);
 
-    // Use throttle for streaming updates
-    if (throttleTimer.current) {
-      clearTimeout(throttleTimer.current);
-    }
-
-    // Use SLOWER throttle during streaming for gentle scroll
-    const effectiveThrottle = isStreamingRef.current ? streamingThrottleMs : throttleMs;
-
-    throttleTimer.current = setTimeout(() => {
-      if (shouldAutoScroll && !userScrolledAwayRef.current) {
-        // Use gentle scroll during streaming
-        scrollToBottom(false, isStreamingRef.current ? 'gentle' : 'fast');
-      }
-    }, effectiveThrottle);
-
-    return () => {
-      if (throttleTimer.current) {
-        clearTimeout(throttleTimer.current);
-      }
-    };
-  }, dependencies);
+  // Dependencies effect removed - no auto-scroll during streaming
+  // User has full control to read at their own pace
 
   // Cleanup
   useEffect(() => {
@@ -195,6 +187,7 @@ export function useSmartScroll({
     showScrollButton,
     handleUserScroll,
     startStreaming,
-    stopStreaming
+    stopStreaming,
+    resetForNewMessage
   };
 }

@@ -35,7 +35,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming } = useSmartScroll({
+  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming, resetForNewMessage } = useSmartScroll({
     scrollAreaRef,
     threshold: 200,
     throttleMs: 150,
@@ -69,10 +69,8 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
     };
 
     setMessages(prev => [...prev, userMessage]);
+    resetForNewMessage();
     setInputValue('');
-    
-    // Instant scroll for user's own message
-    scrollToBottom(true, 'instant');
     
     setIsLoading(true);
     
