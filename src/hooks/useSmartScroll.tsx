@@ -121,8 +121,8 @@ export function useSmartScroll({
     setTimeout(() => {
       const { scrollHeight, clientHeight } = container;
       
-      // Calculate position that puts the new content at the top
-      const targetPosition = scrollHeight - clientHeight;
+      // Scroll up by 75% of viewport height - keeps context while showing new message
+      const targetPosition = scrollHeight - (clientHeight * 1.75);
       
       isScrollingProgrammatically.current = true;
       
