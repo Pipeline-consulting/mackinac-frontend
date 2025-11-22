@@ -10,6 +10,7 @@ interface UseSmartScrollOptions {
 
 interface UseSmartScrollReturn {
   scrollToBottom: (force?: boolean, speed?: 'instant' | 'fast' | 'gentle') => void;
+  scrollToShowNewMessage: () => void;
   isNearBottom: boolean;
   shouldAutoScroll: boolean;
   showScrollButton: boolean;
@@ -107,6 +108,38 @@ export function useSmartScroll({
     }, 300); // Longer delay for gentle scroll
   }, [scrollAreaRef]);
 
+  // Scroll to show new message at top of viewport (Claude-like behavior)
+  const scrollToShowNewMessage = useCallback(() => {
+    const container = scrollAreaRef.current;
+    if (!container) return;
+
+    // Find all message divs - they are direct children of the scroll container
+    const messageElements = container.querySelectorAll(':scope > div');
+    if (messageElements.length === 0) return;
+
+    // Get the last message (the new AI response)
+    const lastMessage = messageElements[messageElements.length - 1] as HTMLElement;
+    
+    // Calculate how much to scroll to bring this message to the top
+    const containerTop = container.getBoundingClientRect().top;
+    const messageTop = lastMessage.getBoundingClientRect().top;
+    const scrollAmount = messageTop - containerTop;
+    
+    // Only scroll if we need to scroll down (positive amount)
+    if (scrollAmount > 0) {
+      isScrollingProgrammatically.current = true;
+      
+      container.scrollBy({
+        top: scrollAmount,
+        behavior: 'smooth'
+      });
+      
+      setTimeout(() => {
+        isScrollingProgrammatically.current = false;
+      }, 300);
+    }
+  }, [scrollAreaRef]);
+
   // Scroll to bottom function with speed control
   const scrollToBottom = useCallback((force = false, speed: 'instant' | 'fast' | 'gentle' = 'fast') => {
     const element = scrollAreaRef.current;
@@ -147,11 +180,11 @@ export function useSmartScroll({
     
     // Do ONE initial scroll to show the start of the response
     setTimeout(() => {
-      scrollToBottom(false, 'fast');
+      scrollToShowNewMessage();
       // Then IMMEDIATELY disable auto-scroll for the rest of streaming
       setShouldAutoScroll(false);
     }, 50);
-  }, [scrollToBottom]);
+  }, [scrollToShowNewMessage]);
 
   const stopStreaming = useCallback(() => {
     isStreamingRef.current = false;
@@ -182,6 +215,7 @@ export function useSmartScroll({
 
   return {
     scrollToBottom,
+    scrollToShowNewMessage,
     isNearBottom,
     shouldAutoScroll,
     showScrollButton,
