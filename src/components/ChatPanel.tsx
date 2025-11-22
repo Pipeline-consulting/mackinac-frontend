@@ -527,7 +527,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       <ScrollArea className="flex-1 p-4">
         <div ref={chatContainerRef} onScroll={handleUserScroll} className="space-y-4">
           {messages.map((message) => (
-            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
+            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""} ${message.sender === "ai" ? "animate-fade-in" : ""}`}>
               {message.sender === "ai" && (
                 <Avatar className="h-8 w-8 shrink-0">
                   <AvatarFallback className="bg-primary text-primary-foreground">
