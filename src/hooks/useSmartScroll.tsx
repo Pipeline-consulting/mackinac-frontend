@@ -122,24 +122,23 @@ export function useSmartScroll({
     
     // Wait a bit for the element to fully render with content
     setTimeout(() => {
-      // Calculate how much to scroll to bring this message to the top
-      const containerRect = container.getBoundingClientRect();
-      const messageRect = lastMessage.getBoundingClientRect();
-      const scrollAmount = messageRect.top - containerRect.top;
+      // Get the message's position within the container
+      const messageOffsetTop = lastMessage.offsetTop;
       
-      // Only scroll if we need to scroll down (positive amount)
-      if (scrollAmount > 0) {
-        isScrollingProgrammatically.current = true;
-        
-        container.scrollBy({
-          top: scrollAmount,
-          behavior: 'smooth'
-        });
-        
-        setTimeout(() => {
-          isScrollingProgrammatically.current = false;
-        }, 300);
-      }
+      // Scroll to position the message at the top of the container
+      // Add small padding (16px) for better visual appearance
+      const targetScrollPosition = Math.max(0, messageOffsetTop - 16);
+      
+      isScrollingProgrammatically.current = true;
+      
+      container.scrollTo({
+        top: targetScrollPosition,
+        behavior: 'smooth'
+      });
+      
+      setTimeout(() => {
+        isScrollingProgrammatically.current = false;
+      }, 300);
     }, 100); // Extra delay to ensure element is fully rendered
   }, [scrollAreaRef]);
 
