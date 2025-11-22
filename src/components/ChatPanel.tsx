@@ -15,8 +15,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
-import { useSmartScroll } from "@/hooks/useSmartScroll";
-import { ChatScrollButton } from "@/components/ChatScrollButton";
 
 interface FileAttachment {
   id: string;
@@ -63,6 +61,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -83,16 +82,15 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   });
   const [feedbackText, setFeedbackText] = useState("");
   const { toast } = useToast();
-  const chatContainerRef = useRef<HTMLDivElement>(null);
 
-  // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming, resetForNewMessage } = useSmartScroll({
-    scrollAreaRef: chatContainerRef,
-    threshold: 200,
-    throttleMs: 150,
-    streamingThrottleMs: 300,
-    dependencies: [messages]
-  });
+  // Auto-scroll to bottom
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   // Load sources and initialize chat
   useEffect(() => {
@@ -156,14 +154,9 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     };
 
     setMessages(prev => [...prev, userMessage]);
-    resetForNewMessage();
     setInput("");
     setSelectedFiles([]);
-    
     setIsLoading(true);
-    
-    // Start streaming mode for gentle auto-scroll
-    startStreaming();
 
     const aiMessageId = `ai-${Date.now()}`;
     const aiMessage: Message = {
@@ -240,9 +233,6 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
           ? { ...msg, content: aiContent, isStreaming: false }
           : msg
       ));
-      
-      // Stop streaming and do final scroll
-      stopStreaming();
 
     } catch (error) {
       console.error('Error sending message:', error);
@@ -262,7 +252,6 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       });
     } finally {
       setIsLoading(false);
-      stopStreaming();
     }
   };
 
@@ -525,9 +514,9 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
       {/* Messages */}
       <ScrollArea className="flex-1 p-4">
-        <div ref={chatContainerRef} onScroll={handleUserScroll} className="space-y-4">
+        <div className="space-y-4">
           {messages.map((message) => (
-            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""} ${message.sender === "ai" ? "animate-fade-in" : ""}`}>
+            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
               {message.sender === "ai" && (
                 <Avatar className="h-8 w-8 shrink-0">
                   <AvatarFallback className="bg-primary text-primary-foreground">
@@ -660,13 +649,8 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
             </div>
           ))}
         </div>
+        <div ref={messagesEndRef} />
       </ScrollArea>
-
-      {/* Scroll to Bottom Button */}
-      <ChatScrollButton 
-        show={showScrollButton} 
-        onClick={() => scrollToBottom(true, 'fast')} 
-      />
 
       {/* Input area */}
       <div className="p-4 border-t">

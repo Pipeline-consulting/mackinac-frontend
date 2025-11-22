@@ -6,8 +6,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { formatLocalTime } from "@/utils/dateUtils";
-import { useSmartScroll } from "@/hooks/useSmartScroll";
-import { ChatScrollButton } from "@/components/ChatScrollButton";
 
 interface ChatMessage {
   id: string;
@@ -34,15 +32,6 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // Smart scroll hook
-  const { scrollToBottom, showScrollButton, handleUserScroll, startStreaming, stopStreaming, resetForNewMessage } = useSmartScroll({
-    scrollAreaRef,
-    threshold: 200,
-    throttleMs: 150,
-    streamingThrottleMs: 300,
-    dependencies: [messages]
-  });
-
   // Initialize chat with welcome message when dialog opens
   useEffect(() => {
     if (open && regulation && messages.length === 0) {
@@ -56,7 +45,12 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
     }
   }, [open, regulation, messages.length]);
 
-  // Auto-scroll is now handled by useSmartScroll hook
+  // Scroll to bottom when new messages are added
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [messages]);
 
   const sendMessage = async () => {
     if (!inputValue.trim() || !regulation || isLoading) return;
@@ -69,13 +63,8 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
     };
 
     setMessages(prev => [...prev, userMessage]);
-    resetForNewMessage();
     setInputValue('');
-    
     setIsLoading(true);
-    
-    // Start streaming mode for gentle auto-scroll
-    startStreaming();
 
     try {
       // For now, we'll create a mock response
@@ -93,9 +82,6 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
       };
 
       setMessages(prev => [...prev, assistantMessage]);
-      
-      // Stop streaming and do final scroll
-      stopStreaming();
     } catch (error) {
       console.error('Error sending message:', error);
       toast({
@@ -105,7 +91,6 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
       });
     } finally {
       setIsLoading(false);
-      stopStreaming();
     }
   };
 
@@ -134,8 +119,8 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
         </DialogHeader>
         
         <div className="flex-1 flex flex-col gap-4 min-h-0">
-          <ScrollArea className="flex-1 pr-4">
-            <div ref={scrollAreaRef} onScroll={handleUserScroll} className="space-y-4">
+          <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
+            <div className="space-y-4">
               {messages.map((message) => (
                 <div
                   key={message.id}
@@ -167,12 +152,6 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
               )}
             </div>
           </ScrollArea>
-          
-          {/* Scroll to Bottom Button */}
-          <ChatScrollButton 
-            show={showScrollButton} 
-            onClick={() => scrollToBottom(true, 'fast')} 
-          />
           
           <div className="flex gap-2">
             <Input
