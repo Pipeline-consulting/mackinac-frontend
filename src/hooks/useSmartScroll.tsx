@@ -120,24 +120,27 @@ export function useSmartScroll({
     // Get the last message (the new AI response)
     const lastMessage = messageElements[messageElements.length - 1] as HTMLElement;
     
-    // Calculate how much to scroll to bring this message to the top
-    const containerTop = container.getBoundingClientRect().top;
-    const messageTop = lastMessage.getBoundingClientRect().top;
-    const scrollAmount = messageTop - containerTop;
-    
-    // Only scroll if we need to scroll down (positive amount)
-    if (scrollAmount > 0) {
-      isScrollingProgrammatically.current = true;
+    // Wait a bit for the element to fully render with content
+    setTimeout(() => {
+      // Calculate how much to scroll to bring this message to the top
+      const containerRect = container.getBoundingClientRect();
+      const messageRect = lastMessage.getBoundingClientRect();
+      const scrollAmount = messageRect.top - containerRect.top;
       
-      container.scrollBy({
-        top: scrollAmount,
-        behavior: 'smooth'
-      });
-      
-      setTimeout(() => {
-        isScrollingProgrammatically.current = false;
-      }, 300);
-    }
+      // Only scroll if we need to scroll down (positive amount)
+      if (scrollAmount > 0) {
+        isScrollingProgrammatically.current = true;
+        
+        container.scrollBy({
+          top: scrollAmount,
+          behavior: 'smooth'
+        });
+        
+        setTimeout(() => {
+          isScrollingProgrammatically.current = false;
+        }, 300);
+      }
+    }, 100); // Extra delay to ensure element is fully rendered
   }, [scrollAreaRef]);
 
   // Scroll to bottom function with speed control
@@ -178,12 +181,14 @@ export function useSmartScroll({
     userScrolledAwayRef.current = false;
     setShouldAutoScroll(true);
     
-    // Do ONE initial scroll to show the start of the response
+    // Wait for React to render the new AI message to the DOM
     setTimeout(() => {
       scrollToShowNewMessage();
       // Then IMMEDIATELY disable auto-scroll for the rest of streaming
-      setShouldAutoScroll(false);
-    }, 50);
+      setTimeout(() => {
+        setShouldAutoScroll(false);
+      }, 50);
+    }, 200); // Increased from 50ms to 200ms to allow React rendering
   }, [scrollToShowNewMessage]);
 
   const stopStreaming = useCallback(() => {
