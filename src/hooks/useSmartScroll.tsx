@@ -113,33 +113,28 @@ export function useSmartScroll({
     const container = scrollAreaRef.current;
     if (!container) return;
 
-    // Find all message divs - they are direct children of the scroll container
-    const messageElements = container.querySelectorAll(':scope > div');
-    if (messageElements.length === 0) return;
-
-    // Get the last message (the new AI response)
-    const lastMessage = messageElements[messageElements.length - 1] as HTMLElement;
+    // The new AI message is being added to the bottom
+    // We want to scroll so that the bottom content is at the TOP of the viewport
+    // This means: scrollTop = scrollHeight - clientHeight (bottom of content at top of view)
     
-    // Wait a bit for the element to fully render with content
+    // Wait a moment for the element to be added to DOM
     setTimeout(() => {
-      // Get the message's position within the container
-      const messageOffsetTop = lastMessage.offsetTop;
+      const { scrollHeight, clientHeight } = container;
       
-      // Scroll to position the message at the top of the container
-      // Add small padding (16px) for better visual appearance
-      const targetScrollPosition = Math.max(0, messageOffsetTop - 16);
+      // Calculate position that puts the new content at the top
+      const targetPosition = scrollHeight - clientHeight;
       
       isScrollingProgrammatically.current = true;
       
       container.scrollTo({
-        top: targetScrollPosition,
+        top: Math.max(0, targetPosition),
         behavior: 'smooth'
       });
       
       setTimeout(() => {
         isScrollingProgrammatically.current = false;
       }, 300);
-    }, 100); // Extra delay to ensure element is fully rendered
+    }, 150); // Wait for DOM update
   }, [scrollAreaRef]);
 
   // Scroll to bottom function with speed control
