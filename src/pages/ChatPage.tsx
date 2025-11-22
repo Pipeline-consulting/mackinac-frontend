@@ -125,6 +125,8 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
+  // Track whether we've scrolled to position the current streaming AI message
+  const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
@@ -763,30 +765,35 @@ export default function ChatPage() {
     }
   }, [searchParams, messages.length, navigate]);
 
-  // Auto-scroll to bottom when new messages are added - with improved behavior
+  // Claude Desktop-style auto-scroll: scroll once to show start of AI response, then stop
   useEffect(() => {
-    const scrollToBottom = () => {
-      if (messagesEndRef.current) {
-        const chatContainer = messagesEndRef.current.parentElement;
-        if (chatContainer) {
-          const isNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-
-          // Only auto-scroll if user is near the bottom or if it's a new message
-          if (isNearBottom || messages.length === 0 || messages.length > 0 && messages[messages.length - 1].isStreaming) {
-            messagesEndRef.current.scrollIntoView({
-              behavior: "smooth",
-              block: "end"
-            });
-          }
-        }
+    const lastMessage = messages[messages.length - 1];
+    
+    // Only handle new AI streaming messages
+    if (!lastMessage || lastMessage.sender !== 'ai' || !lastMessage.isStreaming) {
+      return;
+    }
+    
+    // If we've already scrolled for this message, do nothing (let user scroll manually)
+    if (hasScrolledToCurrentMessageRef.current === lastMessage.id) {
+      return;
+    }
+    
+    // Find the AI message container and scroll it to the top of viewport ONCE
+    if (chatContainerRef.current) {
+      const messageElements = chatContainerRef.current.querySelectorAll('[data-message-id]');
+      const lastMessageElement = Array.from(messageElements).find(
+        el => el.getAttribute('data-message-id') === lastMessage.id
+      ) as HTMLElement | undefined;
+      
+      if (lastMessageElement) {
+        // Scroll ONCE to position the message at the top of the viewport
+        lastMessageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        
+        // Mark that we've scrolled for this message - no more auto-scrolling
+        hasScrolledToCurrentMessageRef.current = lastMessage.id;
       }
-    };
-
-    // Use requestAnimationFrame for smoother scrolling during streaming
-    const timeoutId = setTimeout(() => {
-      requestAnimationFrame(scrollToBottom);
-    }, 50);
-    return () => clearTimeout(timeoutId);
+    }
   }, [messages]);
   // File handling functions
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -886,6 +893,8 @@ export default function ChatPage() {
     }
     
     setMessages(prev => [...prev, userMessage]);
+    // Reset scroll tracking for new conversation turn
+    hasScrolledToCurrentMessageRef.current = null;
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
@@ -1562,7 +1571,11 @@ export default function ChatPage() {
       )}
       
       <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
-        {messages.map(message => <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}>
+                {messages.map(message => <div 
+                  key={message.id} 
+                  data-message-id={message.id}
+                  className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
+                >
             {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
