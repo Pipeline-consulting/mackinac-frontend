@@ -19,6 +19,7 @@ import { api } from "../lib/api";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
@@ -1576,7 +1577,7 @@ export default function ChatPage() {
                         <div className="flex-1 min-h-[20px]">
                           {(message.streamingAnswer || message.content) ? <div>
                             {/* Show streaming answer */}
-                            {message.streamingAnswer && <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                            {message.streamingAnswer && <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={{
                               // Customize code blocks
                               code: ({
                                 node,
@@ -1644,19 +1645,6 @@ export default function ChatPage() {
                             }}>
                               {message.streamingAnswer}
                             </ReactMarkdown>}
-                            
-                            {/* Show streaming references */}
-                            {message.streamingReferences && (
-                              <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded">
-                                <div className="text-xs font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                                  References:
-                                </div>
-                                <div 
-                                  className="text-xs text-amber-800 dark:text-amber-200 prose prose-sm max-w-none"
-                                  dangerouslySetInnerHTML={{ __html: message.streamingReferences }}
-                                />
-                              </div>
-                            )}
                           </div> : <div className="text-muted-foreground text-xs">Thinking...</div>}
                         </div>
                         <div className="flex space-x-1 pt-1 flex-shrink-0">
@@ -1670,7 +1658,7 @@ export default function ChatPage() {
                     animationDelay: '300ms'
                   }}></div>
                         </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={{
                 // Customize code blocks
                 code: ({
                   node,
@@ -1740,26 +1728,6 @@ export default function ChatPage() {
                        </ReactMarkdown>}
                   </div>
                 </div>
-                
-                {/* Legal References - highlighted display */}
-                {message.references && <Card className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-                    <div className="flex items-start gap-2">
-                      <div className="flex-shrink-0 mt-0.5">
-                        <div className="w-5 h-5 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">⚖</span>
-                        </div>
-                      </div>
-                      <div className="flex-1">
-                        <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                          Legal References
-                        </h4>
-                        <div 
-                          className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed prose prose-sm max-w-none"
-                          dangerouslySetInnerHTML={{ __html: normalizeLinksInHTML(message.references, conversationId) }}
-                        />
-                      </div>
-                    </div>
-                  </Card>}
                 
                 {/* Sources - collapsible compact display */}
                 {message.sources && message.sources.length > 0 && <details className="mt-2 group">
