@@ -46,8 +46,8 @@ const handler = async (req: Request): Promise<Response> => {
     if (fetchError || !otpRecord) {
       console.error("OTP not found or already used:", fetchError);
       return new Response(
-        JSON.stringify({ error: "Invalid or expired verification code" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: false, error: "The code you entered is incorrect. Please try again." }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -58,8 +58,8 @@ const handler = async (req: Request): Promise<Response> => {
     if (now > expiresAt) {
       console.error("OTP expired:", { now, expiresAt });
       return new Response(
-        JSON.stringify({ error: "Verification code has expired" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: false, error: "This code has expired. Please request a new one." }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
