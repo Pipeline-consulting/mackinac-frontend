@@ -25,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -190,20 +191,35 @@ export default function ChatPage() {
     }
   }, [handleScroll]);
 
-  // Function to set greeting message (no animation)
-  const startTypingGreeting = (customMessage?: string) => {
-    const messageId = "ai-greeting";
-    const activeTemplate = templates.find(t => t.is_active);
-    const defaultMessage = `Hello! I'm your AI assistant configured with the "${activeTemplate?.name || 'default'}" template. I can search across all available sources. Ask me anything!`;
-    const fullMessage = customMessage || defaultMessage;
+  // Determine if we should show the welcome screen
+  // Show when no messages, or only the ai-greeting exists
+  const showWelcomeScreen = messages.length === 0;
 
-    // Set the message directly without typing animation
-    setMessages([{
-      id: messageId,
-      content: fullMessage,
-      sender: "ai",
-      timestamp: new Date()
-    }]);
+  // Function to set greeting message (no animation) - used after template changes
+  const startTypingGreeting = (customMessage?: string) => {
+    // Clear messages to show welcome screen
+    setMessages([]);
+  };
+
+  // Handle suggestion chip click - sets input and sends immediately
+  const handleSuggestionClick = (suggestion: string) => {
+    setInput(suggestion);
+  };
+  
+  // Effect to auto-send when input is set from suggestion
+  const pendingSuggestionRef = useRef<string | null>(null);
+  
+  useEffect(() => {
+    if (pendingSuggestionRef.current && input === pendingSuggestionRef.current && !isLoading) {
+      pendingSuggestionRef.current = null;
+      handleSendMessage();
+    }
+  }, [input]);
+  
+  // Updated suggestion click that triggers the send
+  const triggerSuggestionSend = (suggestion: string) => {
+    pendingSuggestionRef.current = suggestion;
+    setInput(suggestion);
   };
 
   // Load conversation history from API
@@ -292,12 +308,8 @@ export default function ChatPage() {
         }
         setIsLoadingTemplates(false);
 
-        // Only start default greeting if there's no message parameter AND no conversation parameter in URL
-        const messageParam = searchParams.get('message');
-        const conversationParam = searchParams.get('conversation');
-        if (!messageParam && !conversationParam) {
-          startTypingGreeting();
-        }
+        // Welcome screen will show by default when no messages
+        // No need to set a greeting message anymore
       } catch (error) {
         console.error('Failed to load data:', error);
         setIsLoadingSources(false);
@@ -1571,332 +1583,270 @@ export default function ChatPage() {
         />
       )}
       
-      <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-white scroll-smooth">
-                {messages.map(message => <div 
-                  key={message.id} 
-                  data-message-id={message.id}
-                  className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
-                >
-            {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+      {/* Welcome Screen or Chat Messages */}
+      {showWelcomeScreen ? (
+        <ChatWelcomeScreen
+          userName={user?.name || ""}
+          input={input}
+          onInputChange={setInput}
+          onSend={handleSendMessage}
+          onSuggestionClick={triggerSuggestionSend}
+          onKeyPress={handleKeyPress}
+          onFileSelect={handleFileSelect}
+          selectedFiles={selectedFiles}
+          onRemoveFile={removeFile}
+          isLoading={isLoading}
+          isLoadingTemplates={isLoadingTemplates}
+          uploadingFiles={uploadingFiles}
+        />
+      ) : (
+        <>
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-background scroll-smooth">
+            {messages.map(message => <div 
+              key={message.id} 
+              data-message-id={message.id}
+              className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
+            >
+              {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
-            {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
+              {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
                 {message.content && <p className="text-sm">{message.content}</p>}
                 {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
-                    <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                      {message.attachments.map(attachment => {
-              const FileIcon = getFileIcon(attachment.type);
-              const isImage = attachment.type.startsWith('image/');
-              const isPDF = attachment.type.includes('pdf');
-              return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5" title={`Open ${attachment.name}`}>
-                          <div className="aspect-square flex items-center justify-center overflow-hidden">
-                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
-                                <FileIcon className="h-12 w-12 text-primary-foreground/60" />
-                                {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
-                              </div>}
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                            </div>
+                  <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                    {message.attachments.map(attachment => {
+                      const FileIcon = getFileIcon(attachment.type);
+                      const isImage = attachment.type.startsWith('image/');
+                      const isPDF = attachment.type.includes('pdf');
+                      return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5" title={`Open ${attachment.name}`}>
+                        <div className="aspect-square flex items-center justify-center overflow-hidden">
+                          {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
+                            <FileIcon className="h-12 w-12 text-primary-foreground/60" />
+                            {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
+                          </div>}
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                            <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
-                          <div className="p-2 border-t border-primary-foreground/10">
-                            <p className="text-xs font-medium truncate text-primary-foreground">{attachment.name}</p>
-                            <p className="text-xs text-primary-foreground/60">{formatFileSize(attachment.size)}</p>
-                          </div>
-                        </a>;
-            })}
-                    </div>
-                  </div>}
-              </div> : <div className="flex flex-col max-w-2xl">
-                <div className="p-3 bg-muted rounded-lg">
-                  <div className="text-sm prose prose-sm max-w-none dark:prose-invert">
-                    {message.isStreaming ? <div className="flex items-start gap-2">
-                        <div className="flex-1 min-h-[20px]">
-                          {(message.streamingAnswer || message.content) ? <div>
-                            {/* Show streaming answer */}
-                            {message.streamingAnswer && <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={{
-                              // Customize code blocks
-                              code: ({
-                                node,
-                                className,
-                                children,
-                                ...props
-                              }: any) => {
-                                const match = /language-(\w+)/.exec(className || '');
-                                const isInline = !match;
-                                return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                                            <code className={className} {...props}>
-                                              {children}
-                                            </code>
-                                          </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                                              {children}
-                                            </code>;
-                              },
-                              // Customize links
-                              a: ({
-                                children,
-                                href,
-                                ...props
-                              }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                                          {children}
-                                        </a>,
-                              // Customize blockquotes
-                              blockquote: ({
-                                children,
-                                ...props
-                              }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                                          {children}
-                                        </blockquote>,
-                              // Customize lists
-                              ul: ({
-                                children,
-                                ...props
-                              }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                                          {children}
-                                        </ul>,
-                              ol: ({
-                                children,
-                                ...props
-                              }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                                          {children}
-                                        </ol>,
-                              // Customize headings
-                              h1: ({
-                                children,
-                                ...props
-                              }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                                          {children}
-                                        </h1>,
-                              h2: ({
-                                children,
-                                ...props
-                              }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                                          {children}
-                                        </h2>,
-                              h3: ({
-                                children,
-                                ...props
-                              }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                                          {children}
-                                        </h3>
-                            }}>
-                              {message.streamingAnswer}
-                            </ReactMarkdown>}
-                          </div> : <div className="text-muted-foreground text-xs">Thinking...</div>}
                         </div>
-                        <div className="flex space-x-1 pt-1 flex-shrink-0">
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '0ms'
-                  }}></div>
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '150ms'
-                  }}></div>
-                          <div className="w-1.5 h-1.5 bg-shakespeare-400 rounded-full animate-bounce" style={{
-                    animationDelay: '300ms'
-                  }}></div>
+                        <div className="px-2 py-1.5 bg-primary-foreground/10 border-t border-primary-foreground/10">
+                          <p className="text-xs font-medium truncate text-primary-foreground/80">{attachment.name}</p>
                         </div>
-                      </div> : <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={{
-                // Customize code blocks
-                code: ({
-                  node,
-                  className,
-                  children,
-                  ...props
-                }: any) => {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const isInline = !match;
-                  return !isInline ? <pre className="bg-muted p-2 rounded-md overflow-x-auto">
-                              <code className={className} {...props}>
-                                {children}
-                              </code>
-                            </pre> : <code className="bg-muted px-1 py-0.5 rounded text-xs" {...props}>
-                              {children}
-                            </code>;
-                },
-                // Customize links
-                a: ({
-                  children,
-                  href,
-                  ...props
-                }) => <a href={normalizeInternalLinks(href)} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline" {...props}>
-                            {children}
-                          </a>,
-                // Customize blockquotes
-                blockquote: ({
-                  children,
-                  ...props
-                }) => <blockquote className="border-l-4 border-primary pl-4 italic text-muted-foreground" {...props}>
-                            {children}
-                          </blockquote>,
-                // Customize lists
-                ul: ({
-                  children,
-                  ...props
-                }) => <ul className="list-disc list-inside space-y-1" {...props}>
-                            {children}
-                          </ul>,
-                ol: ({
-                  children,
-                  ...props
-                }) => <ol className="list-decimal list-inside space-y-1" {...props}>
-                            {children}
-                          </ol>,
-                // Customize headings
-                h1: ({
-                  children,
-                  ...props
-                }) => <h1 className="text-lg font-bold mb-2" {...props}>
-                            {children}
-                          </h1>,
-                h2: ({
-                  children,
-                  ...props
-                }) => <h2 className="text-base font-semibold mb-2" {...props}>
-                            {children}
-                          </h2>,
-                h3: ({
-                  children,
-                  ...props
-                }) => <h3 className="text-sm font-semibold mb-1" {...props}>
-                            {children}
-                          </h3>
-              }}>
-                        {message.content}
-                       </ReactMarkdown>}
+                      </a>;
+                    })}
                   </div>
-                </div>
-                
-                {/* Sources - collapsible compact display */}
-                {message.sources && message.sources.length > 0 && <details className="mt-2 group">
-                    <summary className="cursor-pointer list-none">
-                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
-                        <div className="w-4 h-4 flex items-center justify-center">
-                          <div className="w-0 h-0 border-l-[6px] border-l-blue-600 border-t-[4px] border-t-transparent border-b-[4px] border-b-transparent transition-transform group-open:rotate-90"></div>
-                        </div>
-                        <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                          📚 {message.sources.length} source{message.sources.length > 1 ? 's' : ''}
-                        </span>
-                      </div>
-                    </summary>
-                    <div className="mt-2 space-y-1">
-                      {message.sources.map((source: any, index: number) => {
-                        const docId = source.doc_id || source.id || source._id;
-                        
-                        return (
-                          <div 
-                            key={index} 
-                            onClick={() => {
-                              if (docId) {
-                                navigate(`/regulation/${docId}?from=chat&conversation=${conversationId}`);
-                              }
-                            }}
-                            className={`text-xs p-2 bg-gray-50 dark:bg-gray-800/50 rounded border-l-2 border-blue-400 transition-all ${docId ? 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-sm' : ''}`}
-                          >
-                            <div className="font-medium text-gray-900 dark:text-gray-100 flex items-center justify-between">
-                              <span>{index + 1}. {source.title || 'Untitled'}</span>
-                              {docId && <ExternalLink className="h-3 w-3 text-blue-500" />}
-                            </div>
-                            {source.score && <div className="text-gray-500 dark:text-gray-400 text-[10px] mt-0.5">
-                                Relevance: {(source.score * 100).toFixed(1)}%
-                              </div>}
-                            {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                                {source.content.slice(0, 150)}...
-                              </div>}
+                </div>}
+              </div> : <div className="flex-1 max-w-3xl">
+                {message.isStreaming && !message.content && !message.streamingAnswer ? <div className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-muted-foreground text-sm">Thinking...</span>
+                </div> : <div className="prose prose-sm max-w-none dark:prose-invert">
+                  <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
+                    <ReactMarkdown 
+                      remarkPlugins={[remarkGfm]} 
+                      rehypePlugins={[rehypeRaw]}
+                      components={{
+                        a: ({node, href, children, ...props}) => {
+                          const transformedHref = normalizeInternalLinks(href || '');
+                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document');
+                          
+                          if (isInternal) {
+                            return (
+                              <a 
+                                href={transformedHref} 
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  const separator = transformedHref.includes('?') ? '&' : '?';
+                                  const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
+                                  navigate(returnUrl);
+                                }}
+                                className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                {...props}
+                              >
+                                {children}
+                              </a>
+                            );
+                          }
+                          
+                          return (
+                            <a 
+                              href={transformedHref} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-primary hover:text-primary/80 underline underline-offset-2"
+                              {...props}
+                            >
+                              {children}
+                            </a>
+                          );
+                        },
+                        table: ({node, ...props}) => (
+                          <div className="overflow-x-auto my-4">
+                            <table className="min-w-full border-collapse border border-border" {...props} />
                           </div>
-                        );
-                      })}
-                    </div>
-                  </details>}
+                        ),
+                        thead: ({node, ...props}) => (
+                          <thead className="bg-muted" {...props} />
+                        ),
+                        th: ({node, ...props}) => (
+                          <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
+                        ),
+                        td: ({node, ...props}) => (
+                          <td className="border border-border px-3 py-2" {...props} />
+                        ),
+                        code: ({node, className, children, ...props}) => {
+                          const match = /language-(\w+)/.exec(className || '');
+                          const isInline = !match;
+                          return isInline ? (
+                            <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
+                              {children}
+                            </code>
+                          ) : (
+                            <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
+                              {children}
+                            </code>
+                          );
+                        }
+                      }}
+                    >
+                      {message.streamingAnswer || message.content}
+                    </ReactMarkdown>
+                  </div>
+                </div>}
+                
+                {(message.references || message.streamingReferences) && <details className="mt-3 group">
+                  <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
+                    <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
+                    References
+                  </summary>
+                  <div className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground" dangerouslySetInnerHTML={{
+                    __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
+                  }} />
+                </details>}
+                
+                {message.sources && message.sources.length > 0 && <details className="mt-3 group">
+                  <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
+                    <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
+                    Sources ({message.sources.length})
+                  </summary>
+                  <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
+                    {message.sources.map((source: any, idx: number) => {
+                      const sourceUrl = source.document_url || source.url;
+                      const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
+                      return (
+                        <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
+                          {sourceUrl ? <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
+                            const transformedUrl = normalizeInternalLinks(sourceUrl);
+                            if (transformedUrl.startsWith('/')) {
+                              e.preventDefault();
+                              const separator = transformedUrl.includes('?') ? '&' : '?';
+                              navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
+                            }
+                          }}>
+                            {sourceTitle}
+                            <ExternalLink className="h-3 w-3" />
+                          </a> : <span className="font-medium">{sourceTitle}</span>}
+                          {source.relevance_score && <div className="text-[10px] text-muted-foreground mt-0.5">
+                            Relevance: {(source.relevance_score * 100).toFixed(0)}%
+                          </div>}
+                          {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
+                            {source.content.slice(0, 150)}...
+                          </div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>}
                 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">
-                    {/* Version Navigation - only show if multiple versions exist */}
-                    {message.versions && message.versions.length > 1 && (
-                      <div className="flex items-center gap-1 mr-2">
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => handlePreviousVersion(message.id)}
-                          disabled={(message.currentVersionIndex ?? 0) === 0}
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
-                          title="Previous version"
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        
-                        <span className="text-xs text-muted-foreground font-medium px-2 min-w-[40px] text-center">
-                          {(message.currentVersionIndex ?? 0) + 1}/{message.versions.length}
-                        </span>
-                        
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => handleNextVersion(message.id)}
-                          disabled={(message.currentVersionIndex ?? 0) === message.versions.length - 1}
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
-                          title="Next version"
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    )}
-                    
-                    {/* Regenerate response - MOVED TO FIRST POSITION */}
-                    <Button variant="ghost" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 w-8 p-0 text-muted-foreground hover:text-shakespeare-600 hover:bg-shakespeare-50 disabled:opacity-50" title="Regenerate response">
-                      <RefreshCw className="h-4 w-4" />
-                    </Button>
-                    
-                    {/* Thumbs up */}
-                    <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-shakespeare-100 ${message.feedback?.liked === true ? 'text-shakespeare-500 bg-shakespeare-100' : 'text-muted-foreground hover:text-shakespeare-500'}`} title="Like this response">
-                      <ThumbsUp className={`h-4 w-4 ${message.feedback?.liked === true ? 'fill-current' : ''}`} />
-                    </Button>
-                    
-                    {/* Thumbs down */}
-                    <Button variant="ghost" size="sm" onClick={() => handleThumbsDown(message.id)} className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`} title="Dislike this response">
-                      <ThumbsDown className="h-4 w-4" />
-                    </Button>
-                    
-                    {/* Copy message */}
-                    <Button variant="ghost" size="sm" onClick={() => handleCopyMessage(message.content)} className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10" title="Copy message">
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                  </div>}
+                  {/* Version Navigation - only show if multiple versions exist */}
+                  {message.versions && message.versions.length > 1 && (
+                    <div className="flex items-center gap-1 mr-2">
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => handlePreviousVersion(message.id)}
+                        disabled={(message.currentVersionIndex ?? 0) === 0}
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Previous version"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      
+                      <span className="text-xs text-muted-foreground font-medium px-2 min-w-[40px] text-center">
+                        {(message.currentVersionIndex ?? 0) + 1}/{message.versions.length}
+                      </span>
+                      
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => handleNextVersion(message.id)}
+                        disabled={(message.currentVersionIndex ?? 0) === message.versions.length - 1}
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Next version"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  
+                  {/* Regenerate response - MOVED TO FIRST POSITION */}
+                  <Button variant="ghost" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 w-8 p-0 text-muted-foreground hover:text-shakespeare-600 hover:bg-shakespeare-50 disabled:opacity-50" title="Regenerate response">
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Thumbs up */}
+                  <Button variant="ghost" size="sm" onClick={() => handleThumbsUp(message.id)} className={`h-8 w-8 p-0 hover:bg-shakespeare-100 ${message.feedback?.liked === true ? 'text-shakespeare-500 bg-shakespeare-100' : 'text-muted-foreground hover:text-shakespeare-500'}`} title="Like this response">
+                    <ThumbsUp className={`h-4 w-4 ${message.feedback?.liked === true ? 'fill-current' : ''}`} />
+                  </Button>
+                  
+                  {/* Thumbs down */}
+                  <Button variant="ghost" size="sm" onClick={() => handleThumbsDown(message.id)} className={`h-8 w-8 p-0 hover:bg-destructive/10 ${message.feedback?.liked === false ? 'text-destructive bg-destructive/10' : 'text-muted-foreground hover:text-destructive'}`} title="Dislike this response">
+                    <ThumbsDown className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Copy message */}
+                  <Button variant="ghost" size="sm" onClick={() => handleCopyMessage(message.content)} className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10" title="Copy message">
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>}
               </div>}
-            {message.sender === "user" && <Avatar className="w-8 h-8">
+              {message.sender === "user" && <Avatar className="w-8 h-8">
                 <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
                 <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                   {user?.name?.charAt(0)?.toUpperCase() || "U"}
                 </AvatarFallback>
               </Avatar>}
-          </div>)}
-        <div ref={messagesEndRef} />
-      </div>
+            </div>)}
+            <div ref={messagesEndRef} />
+          </div>
 
-      {/* Scroll to Bottom Button */}
-      {showScrollButton && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10">
-          <Button
-            onClick={scrollToBottom}
-            size="sm"
-            className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
-            title="Scroll to bottom"
-          >
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
-
-      <div className="p-4 bg-white shadow-lg rounded-lg">
-        {/* File Preview Area */}
-        {selectedFiles.length > 0 && <div className="mb-3 p-3 bg-muted rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                {selectedFiles.length} file(s) selected
-              </span>
+          {/* Scroll to Bottom Button */}
+          {showScrollButton && (
+            <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10">
+              <Button
+                onClick={scrollToBottom}
+                size="sm"
+                className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
+                title="Scroll to bottom"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </Button>
             </div>
-            <div className="space-y-2">
-              {selectedFiles.map((file, index) => {
-            const FileIcon = getFileIcon(file.type);
-            return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
+          )}
+
+          <div className="p-4 bg-background shadow-lg rounded-lg">
+            {/* File Preview Area */}
+            {selectedFiles.length > 0 && <div className="mb-3 p-3 bg-muted rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  {selectedFiles.length} file(s) selected
+                </span>
+              </div>
+              <div className="space-y-2">
+                {selectedFiles.map((file, index) => {
+                  const FileIcon = getFileIcon(file.type);
+                  return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
                     <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{file.name}</p>
@@ -1906,44 +1856,46 @@ export default function ChatPage() {
                       <X className="h-3 w-3" />
                     </Button>
                   </div>;
-          })}
+                })}
+              </div>
+            </div>}
+
+            {/* Integrated Input Field */}
+            <div className="relative flex items-center bg-background border border-input rounded-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => fileInputRef.current?.click()} 
+                disabled={isLoading || uploadingFiles} 
+                className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+              
+              <Input 
+                value={input} 
+                onChange={e => setInput(e.target.value)} 
+                onKeyDown={handleKeyPress} 
+                placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
+                className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
+                disabled={uploadingFiles || isLoadingTemplates} 
+              />
+              
+              <Button 
+                onClick={handleSendMessage} 
+                disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
+                size="sm" 
+                className="absolute right-2 z-10 h-8 w-8 p-0"
+              >
+                {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
             </div>
-          </div>}
 
-        {/* Integrated Input Field */}
-        <div className="relative flex items-center bg-white border border-input rounded-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={() => fileInputRef.current?.click()} 
-            disabled={isLoading || uploadingFiles} 
-            className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
-          >
-            <Paperclip className="h-4 w-4" />
-          </Button>
-          
-          <Input 
-            value={input} 
-            onChange={e => setInput(e.target.value)} 
-            onKeyDown={handleKeyPress} 
-            placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
-            className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
-            disabled={uploadingFiles || isLoadingTemplates} 
-          />
-          
-          <Button 
-            onClick={handleSendMessage} 
-            disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
-            size="sm" 
-            className="absolute right-2 z-10 h-8 w-8 p-0"
-          >
-            {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
-        </div>
-
-        {/* Hidden File Input */}
-        <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
-      </div>
+            {/* Hidden File Input */}
+            <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
+          </div>
+        </>
+      )}
 
       {/* Feedback Dialog */}
       <Dialog open={feedbackDialog.open} onOpenChange={open => setFeedbackDialog({
