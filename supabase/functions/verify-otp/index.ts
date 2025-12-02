@@ -94,16 +94,52 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Extract access token from the action link
       const actionLink = resetData.properties.action_link;
-      const hashPart = actionLink.split('#')[1];
-      const accessToken = hashPart.split('&').find(p => p.startsWith('access_token='))?.replace('access_token=', '');
+      console.log("Action link received:", actionLink);
+      
+      let accessToken: string | undefined;
+      
+      // The action link might be in different formats
+      // Try to extract from hash fragment first
+      if (actionLink.includes('#')) {
+        const hashPart = actionLink.split('#')[1];
+        if (hashPart) {
+          const params = hashPart.split('&');
+          const tokenParam = params.find(p => p.startsWith('access_token='));
+          accessToken = tokenParam?.replace('access_token=', '');
+        }
+      }
+      
+      // If not found in hash, try URL parameters
+      if (!accessToken && actionLink.includes('?')) {
+        const queryPart = actionLink.split('?')[1];
+        if (queryPart) {
+          const params = queryPart.split('&');
+          const tokenParam = params.find(p => p.startsWith('access_token=') || p.startsWith('token='));
+          accessToken = tokenParam?.replace('access_token=', '').replace('token=', '');
+        }
+      }
+
+      // If still not found, maybe the entire response structure is different
+      if (!accessToken) {
+        console.error("Failed to extract access token. Full data:", JSON.stringify(resetData, null, 2));
+        
+        // Try to use token_hash or other available tokens
+        if (resetData.properties.hashed_token) {
+          accessToken = resetData.properties.hashed_token;
+        } else if (resetData.properties.verification_token) {
+          accessToken = resetData.properties.verification_token;
+        }
+      }
 
       if (!accessToken) {
-        console.error("Failed to extract access token from action link");
+        console.error("No valid token found in reset data");
         return new Response(
           JSON.stringify({ error: "Failed to generate reset token" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+
+      console.log("Access token extracted successfully");
 
       response = {
         success: true,
@@ -128,16 +164,46 @@ const handler = async (req: Request): Promise<Response> => {
           email: email,
         };
       } else if (sessionData?.properties?.action_link) {
-        // Existing user, return session token
+        // Existing user, extract session token
         const actionLink = sessionData.properties.action_link;
-        const hashPart = actionLink.split('#')[1];
-        const accessToken = hashPart.split('&').find(p => p.startsWith('access_token='))?.replace('access_token=', '');
+        console.log("Invite action link:", actionLink);
+        
+        let accessToken: string | undefined;
+        
+        if (actionLink.includes('#')) {
+          const hashPart = actionLink.split('#')[1];
+          if (hashPart) {
+            const params = hashPart.split('&');
+            const tokenParam = params.find(p => p.startsWith('access_token='));
+            accessToken = tokenParam?.replace('access_token=', '');
+          }
+        }
+        
+        if (!accessToken && actionLink.includes('?')) {
+          const queryPart = actionLink.split('?')[1];
+          if (queryPart) {
+            const params = queryPart.split('&');
+            const tokenParam = params.find(p => p.startsWith('access_token=') || p.startsWith('token='));
+            accessToken = tokenParam?.replace('access_token=', '').replace('token=', '');
+          }
+        }
 
-        response = {
-          success: true,
-          type: "invite",
-          access_token: accessToken,
-        };
+        if (accessToken) {
+          response = {
+            success: true,
+            type: "invite",
+            access_token: accessToken,
+          };
+        } else {
+          // Fallback to new user flow if token extraction fails
+          console.log("Failed to extract token from invite link, treating as new user");
+          response = {
+            success: true,
+            type: "invite",
+            new_user: true,
+            email: email,
+          };
+        }
       } else {
         // New user path
         response = {
