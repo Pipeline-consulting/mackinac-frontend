@@ -12,6 +12,7 @@ export default function OTPVerificationPage() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [step, setStep] = useState<"code" | "password">("code");
   const [accessToken, setAccessToken] = useState<string>("");
@@ -107,6 +108,7 @@ export default function OTPVerificationPage() {
   const handleResend = async () => {
     if (!email || !type || resendCooldown > 0) return;
 
+    setResendLoading(true);
     try {
       const { error } = await supabase.functions.invoke("send-otp", {
         body: { email, type },
@@ -120,6 +122,8 @@ export default function OTPVerificationPage() {
     } catch (error: any) {
       console.error("Resend error:", error);
       toast.error("Failed to resend code");
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -220,12 +224,19 @@ export default function OTPVerificationPage() {
               <Button
                 variant="link"
                 onClick={handleResend}
-                disabled={resendCooldown > 0}
+                disabled={resendCooldown > 0 || resendLoading}
                 className="text-sm"
               >
-                {resendCooldown > 0
-                  ? `Resend code in ${resendCooldown}s`
-                  : "Resend code"}
+                {resendLoading ? (
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Sending...</span>
+                  </div>
+                ) : resendCooldown > 0 ? (
+                  `Resend code in ${resendCooldown}s`
+                ) : (
+                  "Resend code"
+                )}
               </Button>
 
               <Button
