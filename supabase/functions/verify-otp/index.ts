@@ -77,8 +77,7 @@ const handler = async (req: Request): Promise<Response> => {
     let response: any = { success: true };
 
     if (type === "password_reset") {
-      // For password reset, generate a recovery link directly
-      // If the email doesn't exist, generateLink will handle it gracefully
+      // For password reset, generate a recovery link
       const { data: resetData, error: resetError } = await supabaseAdmin.auth.admin.generateLink({
         type: 'recovery',
         email: email,
@@ -92,59 +91,45 @@ const handler = async (req: Request): Promise<Response> => {
         );
       }
 
-      // Extract access token from the action link
+      // Extract the verification token from the action link
       const actionLink = resetData.properties.action_link;
       console.log("Action link received:", actionLink);
       
-      let accessToken: string | undefined;
-      
-      // The action link might be in different formats
-      // Try to extract from hash fragment first
-      if (actionLink.includes('#')) {
-        const hashPart = actionLink.split('#')[1];
-        if (hashPart) {
-          const params = hashPart.split('&');
-          const tokenParam = params.find(p => p.startsWith('access_token='));
-          accessToken = tokenParam?.replace('access_token=', '');
-        }
-      }
-      
-      // If not found in hash, try URL parameters
-      if (!accessToken && actionLink.includes('?')) {
-        const queryPart = actionLink.split('?')[1];
-        if (queryPart) {
-          const params = queryPart.split('&');
-          const tokenParam = params.find(p => p.startsWith('access_token=') || p.startsWith('token='));
-          accessToken = tokenParam?.replace('access_token=', '').replace('token=', '');
-        }
-      }
+      const verifyUrl = new URL(actionLink);
+      const token = verifyUrl.searchParams.get('token');
+      const tokenType = verifyUrl.searchParams.get('type');
 
-      // If still not found, maybe the entire response structure is different
-      if (!accessToken) {
-        console.error("Failed to extract access token. Full data:", JSON.stringify(resetData, null, 2));
-        
-        // Try to use token_hash or other available tokens
-        if (resetData.properties.hashed_token) {
-          accessToken = resetData.properties.hashed_token;
-        } else if (resetData.properties.verification_token) {
-          accessToken = resetData.properties.verification_token;
-        }
-      }
-
-      if (!accessToken) {
-        console.error("No valid token found in reset data");
+      if (!token) {
+        console.error("No token found in action link");
         return new Response(
-          JSON.stringify({ error: "Failed to generate reset token" }),
+          JSON.stringify({ error: "Failed to extract verification token" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      console.log("Access token extracted successfully");
+      console.log("Token extracted, verifying OTP...");
+
+      // Use verifyOtp to exchange the token for a real session with JWTs
+      const { data: sessionData, error: verifyError } = await supabaseAdmin.auth.verifyOtp({
+        token_hash: token,
+        type: 'recovery',
+      });
+
+      if (verifyError || !sessionData.session) {
+        console.error("Error verifying OTP token:", verifyError);
+        return new Response(
+          JSON.stringify({ error: "Failed to create session from verification token" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      console.log("Session created successfully with JWT tokens");
 
       response = {
         success: true,
         type: "password_reset",
-        access_token: accessToken,
+        access_token: sessionData.session.access_token,
+        refresh_token: sessionData.session.refresh_token,
       };
 
     } else if (type === "invite") {
