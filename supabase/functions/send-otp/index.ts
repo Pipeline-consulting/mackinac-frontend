@@ -88,7 +88,7 @@ const handler = async (req: Request): Promise<Response> => {
       : "Your Verification Code";
 
     const { error: emailError } = await resend.emails.send({
-      from: "Mackinac Center <onboarding@resend.dev>",
+      from: "Mackinac Center <noreply@research.mackinac.org>",
       to: [email],
       subject,
       html: emailHtml,
