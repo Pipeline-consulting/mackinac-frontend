@@ -14,6 +14,7 @@ export default function OTPVerificationPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [step, setStep] = useState<"code" | "password">("code");
   const [accessToken, setAccessToken] = useState<string>("");
+  const [refreshToken, setRefreshToken] = useState<string>("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -62,8 +63,9 @@ export default function OTPVerificationPage() {
 
       // Handle different types
       if (type === "password_reset") {
-        // Store the access token and move to password step
+        // Store both tokens and move to password step
         setAccessToken(data.access_token);
+        setRefreshToken(data.refresh_token);
         setStep("password");
       } else if (type === "invite") {
         if (data.new_user) {
@@ -128,10 +130,10 @@ export default function OTPVerificationPage() {
 
     setLoading(true);
     try {
-      // Set the session using the access token
+      // Set the session using both the access token and refresh token
       const { error: sessionError } = await supabase.auth.setSession({
         access_token: accessToken,
-        refresh_token: accessToken,
+        refresh_token: refreshToken,
       });
 
       if (sessionError) throw sessionError;
