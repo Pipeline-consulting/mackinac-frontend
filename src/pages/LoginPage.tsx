@@ -22,6 +22,10 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
+  const [resetStep, setResetStep] = useState<"email" | "code" | "password">("email");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   
   const navigate = useNavigate();
   const {
@@ -58,7 +62,7 @@ export default function LoginPage() {
     setRequestReason("");
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
+  const handleSendResetCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
@@ -69,15 +73,128 @@ export default function LoginPage() {
       if (error) throw error;
 
       toast.success("Verification code sent! Check your email.");
-      setIsResetDialogOpen(false);
-      
-      // Navigate to OTP verification page
-      navigate(`/verify-otp?email=${encodeURIComponent(resetEmail)}&type=password_reset`);
-      setResetEmail("");
+      setResetStep("code");
     } catch (error: any) {
       toast.error(error.message || "Failed to send reset code. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetCode.length !== 6) {
+      toast.error("Please enter a valid 6-digit code");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("verify-otp", {
+        body: { email: resetEmail, code: resetCode, type: "password_reset" },
+      });
+
+      if (error) throw error;
+
+      if (data.error) {
+        toast.error(data.error);
+        return;
+      }
+
+      toast.success("Code verified!");
+      setResetStep("password");
+    } catch (error: any) {
+      toast.error(error.message || "Invalid or expired code");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // First verify the code again to get a session
+      const { data: verifyData, error: verifyError } = await supabase.functions.invoke("verify-otp", {
+        body: { email: resetEmail, code: resetCode, type: "password_reset" },
+      });
+
+      if (verifyError || verifyData.error) {
+        throw new Error("Session expired. Please request a new code.");
+      }
+
+      // Set the session
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: verifyData.access_token,
+        refresh_token: verifyData.access_token,
+      });
+
+      if (sessionError) throw sessionError;
+
+      // Update password
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) throw updateError;
+
+      // Sign out
+      await supabase.auth.signOut();
+
+      toast.success("Password updated successfully! Please log in.");
+      
+      // Reset modal state
+      setIsResetDialogOpen(false);
+      setResetStep("email");
+      setResetEmail("");
+      setResetCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to update password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.functions.invoke('send-otp', {
+        body: { email: resetEmail, type: 'password_reset' }
+      });
+
+      if (error) throw error;
+
+      toast.success("New code sent!");
+      setResetCode("");
+    } catch (error: any) {
+      toast.error("Failed to resend code");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetDialogClose = (open: boolean) => {
+    setIsResetDialogOpen(open);
+    if (!open) {
+      // Reset all state when dialog closes
+      setResetStep("email");
+      setResetEmail("");
+      setResetCode("");
+      setNewPassword("");
+      setConfirmPassword("");
     }
   };
   
@@ -141,7 +258,7 @@ export default function LoginPage() {
                     <label htmlFor="remember" className="text-sm">Remember me</label>
                   </div>
                   
-                  <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+                  <Dialog open={isResetDialogOpen} onOpenChange={handleResetDialogClose}>
                     <DialogTrigger asChild>
                       <button 
                         type="button"
@@ -154,25 +271,106 @@ export default function LoginPage() {
                       <DialogHeader>
                         <DialogTitle>Reset Password</DialogTitle>
                       </DialogHeader>
-                      <p className="text-sm text-muted-foreground mb-4">
-                        Enter your email address and we'll send you a verification code to reset your password.
-                      </p>
-                      <form onSubmit={handleResetPassword} className="space-y-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="reset-email">Email</Label>
-                          <Input
-                            id="reset-email"
-                            type="email"
-                            placeholder="Enter your email"
-                            value={resetEmail}
-                            onChange={(e) => setResetEmail(e.target.value)}
-                            required
-                          />
-                        </div>
-                        <Button type="submit" className="w-full" disabled={loading}>
-                          {loading ? "Sending..." : "Send Reset Link"}
-                        </Button>
-                      </form>
+
+                      {resetStep === "email" && (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-4">
+                            Enter your email address and we'll send you a verification code.
+                          </p>
+                          <form onSubmit={handleSendResetCode} className="space-y-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="reset-email">Email</Label>
+                              <Input
+                                id="reset-email"
+                                type="email"
+                                placeholder="Enter your email"
+                                value={resetEmail}
+                                onChange={(e) => setResetEmail(e.target.value)}
+                                required
+                                disabled={loading}
+                              />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                              {loading ? "Sending..." : "Send Code"}
+                            </Button>
+                          </form>
+                        </>
+                      )}
+
+                      {resetStep === "code" && (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-4">
+                            Enter the 6-digit code sent to {resetEmail}
+                          </p>
+                          <form onSubmit={handleVerifyCode} className="space-y-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="reset-code">Verification Code</Label>
+                              <Input
+                                id="reset-code"
+                                type="text"
+                                placeholder="Enter 6-digit code"
+                                value={resetCode}
+                                onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                maxLength={6}
+                                required
+                                disabled={loading}
+                                className="text-center text-2xl tracking-widest"
+                              />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={loading || resetCode.length !== 6}>
+                              {loading ? "Verifying..." : "Verify Code"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={handleResendCode}
+                              disabled={loading}
+                              className="w-full"
+                            >
+                              Resend Code
+                            </Button>
+                          </form>
+                        </>
+                      )}
+
+                      {resetStep === "password" && (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-4">
+                            Enter your new password
+                          </p>
+                          <form onSubmit={handleUpdatePassword} className="space-y-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="new-password">New Password</Label>
+                              <Input
+                                id="new-password"
+                                type="password"
+                                placeholder="Enter new password"
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                minLength={6}
+                                required
+                                disabled={loading}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="confirm-password">Confirm Password</Label>
+                              <Input
+                                id="confirm-password"
+                                type="password"
+                                placeholder="Confirm new password"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                minLength={6}
+                                required
+                                disabled={loading}
+                              />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                              {loading ? "Updating..." : "Update Password"}
+                            </Button>
+                          </form>
+                        </>
+                      )}
                     </DialogContent>
                   </Dialog>
                 </div>
