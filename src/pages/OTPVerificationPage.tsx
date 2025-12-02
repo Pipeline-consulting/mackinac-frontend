@@ -1,0 +1,176 @@
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { toast } from "sonner";
+
+export default function OTPVerificationPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  const email = searchParams.get("email");
+  const type = searchParams.get("type") as "password_reset" | "invite" | null;
+
+  useEffect(() => {
+    if (!email || !type) {
+      toast.error("Invalid verification link");
+      navigate("/login");
+    }
+  }, [email, type, navigate]);
+
+  useEffect(() => {
+    if (resendCooldown > 0) {
+      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCooldown]);
+
+  // Auto-submit when 6 digits are entered
+  useEffect(() => {
+    if (code.length === 6) {
+      handleVerify();
+    }
+  }, [code]);
+
+  const handleVerify = async () => {
+    if (!email || !type || code.length !== 6) return;
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("verify-otp", {
+        body: { email, code, type },
+      });
+
+      if (error) throw error;
+
+      if (data.error) {
+        toast.error(data.error);
+        setCode("");
+        return;
+      }
+
+      toast.success("Code verified successfully!");
+
+      // Handle different types
+      if (type === "password_reset") {
+        // Store the access token temporarily for password reset
+        sessionStorage.setItem("reset_token", data.access_token);
+        sessionStorage.setItem("reset_email", email);
+        navigate("/reset-password");
+      } else if (type === "invite") {
+        if (data.new_user) {
+          // New user needs to complete signup
+          sessionStorage.setItem("invite_email", email);
+          navigate("/setup-account");
+        } else {
+          // Existing user, set session
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.access_token, // Using same token as placeholder
+          });
+
+          if (sessionError) {
+            toast.error("Failed to create session");
+            return;
+          }
+
+          navigate("/setup-account");
+        }
+      }
+    } catch (error: any) {
+      console.error("Verification error:", error);
+      toast.error(error.message || "Failed to verify code");
+      setCode("");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email || !type || resendCooldown > 0) return;
+
+    try {
+      const { error } = await supabase.functions.invoke("send-otp", {
+        body: { email, type },
+      });
+
+      if (error) throw error;
+
+      toast.success("New code sent to your email");
+      setResendCooldown(60);
+      setCode("");
+    } catch (error: any) {
+      console.error("Resend error:", error);
+      toast.error("Failed to resend code");
+    }
+  };
+
+  const maskEmail = (email: string) => {
+    const [username, domain] = email.split("@");
+    const maskedUsername = username.charAt(0) + "***" + username.charAt(username.length - 1);
+    return `${maskedUsername}@${domain}`;
+  };
+
+  if (!email || !type) return null;
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="w-full max-w-md space-y-8">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold tracking-tight">Enter Verification Code</h1>
+          <p className="mt-2 text-muted-foreground">
+            We sent a 6-digit code to
+          </p>
+          <p className="font-medium">{maskEmail(email)}</p>
+        </div>
+
+        <div className="flex justify-center">
+          <InputOTP
+            maxLength={6}
+            value={code}
+            onChange={setCode}
+            disabled={loading}
+          >
+            <InputOTPGroup>
+              <InputOTPSlot index={0} />
+              <InputOTPSlot index={1} />
+              <InputOTPSlot index={2} />
+              <InputOTPSlot index={3} />
+              <InputOTPSlot index={4} />
+              <InputOTPSlot index={5} />
+            </InputOTPGroup>
+          </InputOTP>
+        </div>
+
+        <div className="text-center space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Code expires in 15 minutes
+          </p>
+
+          <Button
+            variant="link"
+            onClick={handleResend}
+            disabled={resendCooldown > 0}
+            className="text-sm"
+          >
+            {resendCooldown > 0
+              ? `Resend code in ${resendCooldown}s`
+              : "Resend code"}
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={() => navigate("/login")}
+            className="w-full"
+          >
+            Back to login
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

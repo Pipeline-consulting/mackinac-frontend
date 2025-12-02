@@ -1,5 +1,5 @@
-
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   
+  const navigate = useNavigate();
   const {
     login,
     signup,
@@ -60,12 +62,20 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await resetPassword(resetEmail);
-      toast.success("Password reset email sent! Please check your inbox.");
+      const { error } = await supabase.functions.invoke('send-otp', {
+        body: { email: resetEmail, type: 'password_reset' }
+      });
+
+      if (error) throw error;
+
+      toast.success("Verification code sent! Check your email.");
       setIsResetDialogOpen(false);
+      
+      // Navigate to OTP verification page
+      navigate(`/verify-otp?email=${encodeURIComponent(resetEmail)}&type=password_reset`);
       setResetEmail("");
     } catch (error: any) {
-      toast.error(error.message || "Failed to send reset email. Please try again.");
+      toast.error(error.message || "Failed to send reset code. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -145,7 +155,7 @@ export default function LoginPage() {
                         <DialogTitle>Reset Password</DialogTitle>
                       </DialogHeader>
                       <p className="text-sm text-muted-foreground mb-4">
-                        Enter your email address and we'll send you a link to reset your password.
+                        Enter your email address and we'll send you a verification code to reset your password.
                       </p>
                       <form onSubmit={handleResetPassword} className="space-y-4">
                         <div className="space-y-2">

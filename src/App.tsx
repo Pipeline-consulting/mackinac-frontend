@@ -26,6 +26,8 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
 
+import OTPVerificationPage from "./pages/OTPVerificationPage";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -41,6 +43,7 @@ const App = () => (
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/setup-account" element={<SetupAccountPage />} />
+                <Route path="/verify-otp" element={<OTPVerificationPage />} />
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<ChatPage />} />
                   <Route path="feed" element={<HomePage />} />
