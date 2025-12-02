@@ -77,25 +77,28 @@ const handler = async (req: Request): Promise<Response> => {
     let response: any = { success: true };
 
     if (type === "password_reset") {
-      // For password reset, generate a temporary session token
-      // The user will use this to set their new password
-      const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserByEmail(email);
-      
-      if (userError || !userData?.user) {
-        return new Response(
-          JSON.stringify({ error: "User not found" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      // Generate a password reset token
+      // For password reset, generate a recovery link directly
+      // If the email doesn't exist, generateLink will handle it gracefully
       const { data: resetData, error: resetError } = await supabaseAdmin.auth.admin.generateLink({
         type: 'recovery',
         email: email,
       });
 
-      if (resetError || !resetData) {
+      if (resetError || !resetData?.properties?.action_link) {
         console.error("Error generating reset link:", resetError);
+        return new Response(
+          JSON.stringify({ error: "Unable to generate reset session. Please check the email address." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Extract access token from the action link
+      const actionLink = resetData.properties.action_link;
+      const hashPart = actionLink.split('#')[1];
+      const accessToken = hashPart.split('&').find(p => p.startsWith('access_token='))?.replace('access_token=', '');
+
+      if (!accessToken) {
+        console.error("Failed to extract access token from action link");
         return new Response(
           JSON.stringify({ error: "Failed to generate reset token" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -105,36 +108,38 @@ const handler = async (req: Request): Promise<Response> => {
       response = {
         success: true,
         type: "password_reset",
-        user_id: userData.user.id,
-        access_token: resetData.properties.action_link.split('#')[1].split('&')[0].replace('access_token=', ''),
+        access_token: accessToken,
       };
 
     } else if (type === "invite") {
-      // For invites, check if user exists
-      const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserByEmail(email);
-      
-      if (userData?.user) {
-        // User exists, generate session
-        const { data: sessionData, error: sessionError } = await supabaseAdmin.auth.admin.generateLink({
-          type: 'magiclink',
-          email: email,
-        });
+      // For invites, try to generate a magic link
+      // This will work for existing users
+      const { data: sessionData, error: sessionError } = await supabaseAdmin.auth.admin.generateLink({
+        type: 'magiclink',
+        email: email,
+      });
 
-        if (sessionError || !sessionData) {
-          return new Response(
-            JSON.stringify({ error: "Failed to generate session" }),
-            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
+      if (sessionError) {
+        // User doesn't exist yet, they need to complete signup
+        response = {
+          success: true,
+          type: "invite",
+          new_user: true,
+          email: email,
+        };
+      } else if (sessionData?.properties?.action_link) {
+        // Existing user, return session token
+        const actionLink = sessionData.properties.action_link;
+        const hashPart = actionLink.split('#')[1];
+        const accessToken = hashPart.split('&').find(p => p.startsWith('access_token='))?.replace('access_token=', '');
 
         response = {
           success: true,
           type: "invite",
-          user_id: userData.user.id,
-          access_token: sessionData.properties.action_link.split('#')[1].split('&')[0].replace('access_token=', ''),
+          access_token: accessToken,
         };
       } else {
-        // New user, they'll need to complete signup
+        // New user path
         response = {
           success: true,
           type: "invite",
