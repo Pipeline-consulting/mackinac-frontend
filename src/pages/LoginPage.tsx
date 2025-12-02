@@ -34,6 +34,12 @@ export default function LoginPage() {
   
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Early return if fields are empty (prevents accidental submissions)
+    if (!email.trim() || !password.trim()) {
+      return;
+    }
+    
     setLoading(true);
     try {
       if (isSignupMode) {
@@ -60,6 +66,7 @@ export default function LoginPage() {
 
   const handleSendResetCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation(); // Prevent any event bubbling
     setLoading(true);
     try {
       const { error } = await supabase.functions.invoke('send-otp', {
@@ -145,41 +152,13 @@ export default function LoginPage() {
                     <label htmlFor="remember" className="text-sm">Remember me</label>
                   </div>
                   
-                  <Dialog open={isResetDialogOpen} onOpenChange={handleResetDialogClose}>
-                    <DialogTrigger asChild>
-                      <button 
-                        type="button"
-                        className="text-sm text-primary hover:underline"
-                      >
-                        Forgot password?
-                      </button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-md">
-                      <DialogHeader>
-                        <DialogTitle>Reset Password</DialogTitle>
-                      </DialogHeader>
-                      <p className="text-sm text-muted-foreground mb-4">
-                        Enter your email address and we'll send you a verification code.
-                      </p>
-                      <form onSubmit={handleSendResetCode} className="space-y-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="reset-email">Email</Label>
-                          <Input
-                            id="reset-email"
-                            type="email"
-                            placeholder="Enter your email"
-                            value={resetEmail}
-                            onChange={(e) => setResetEmail(e.target.value)}
-                            required
-                            disabled={loading}
-                          />
-                        </div>
-                        <Button type="submit" className="w-full" disabled={loading}>
-                          {loading ? "Sending..." : "Send Code"}
-                        </Button>
-                      </form>
-                    </DialogContent>
-                  </Dialog>
+                  <button 
+                    type="button"
+                    className="text-sm text-primary hover:underline"
+                    onClick={() => setIsResetDialogOpen(true)}
+                  >
+                    Forgot password?
+                  </button>
                 </div>
               )}
               
@@ -205,6 +184,35 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
+
+      {/* Reset Password Dialog - Outside of form */}
+      <Dialog open={isResetDialogOpen} onOpenChange={handleResetDialogClose}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground mb-4">
+            Enter your email address and we'll send you a verification code.
+          </p>
+          <form onSubmit={handleSendResetCode} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="reset-email">Email</Label>
+              <Input
+                id="reset-email"
+                type="email"
+                placeholder="Enter your email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Sending..." : "Send Code"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Image side - now on the right */}
       <div className="w-2/5 flex flex-col justify-start bg-mine-shaft-800 relative">
