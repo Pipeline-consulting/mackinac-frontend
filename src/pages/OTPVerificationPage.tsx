@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 export default function OTPVerificationPage() {
   const [searchParams] = useSearchParams();
@@ -51,10 +52,17 @@ export default function OTPVerificationPage() {
         body: { email, code, type },
       });
 
-      if (error) throw error;
+      // Check for HTTP-level errors (actual system failures)
+      if (error) {
+        console.error("Verification error:", error);
+        toast.error("Unable to verify code. Please try again.");
+        setCode("");
+        return;
+      }
 
-      if (data.error) {
-        toast.error(data.error);
+      // Check for validation errors from the edge function
+      if (!data.success || data.error) {
+        toast.error(data.error || "Invalid verification code");
         setCode("");
         return;
       }
@@ -196,6 +204,13 @@ export default function OTPVerificationPage() {
                 </InputOTPGroup>
               </InputOTP>
             </div>
+
+            {loading && (
+              <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>Verifying code...</span>
+              </div>
+            )}
 
             <div className="text-center space-y-4">
               <p className="text-sm text-muted-foreground">
