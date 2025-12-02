@@ -66,8 +66,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(null);
           setIsAuthenticated(false);
           
-          // If no session and not on login, reset-password, or setup-account page, redirect to login
-          if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
+          // If no session and not on login, reset-password, setup-account, or verify-otp page, redirect to login
+          if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
             navigate("/login");
           }
         }
@@ -76,8 +76,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         
-        // On error, redirect to login if not already there or on reset-password or setup-account page
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
+        // On error, redirect to login if not already there or on reset-password, setup-account, or verify-otp page
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
           navigate("/login");
         }
       } finally {
@@ -112,9 +112,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (session?.user) {
-        // Skip handling auth events during password recovery and account setup flow
-        if (event === 'PASSWORD_RECOVERY' || (event === 'USER_UPDATED' && location.pathname === '/reset-password') || location.pathname === '/setup-account') {
-          console.log('[AuthContext] Skipping auth handling during password recovery or account setup flow');
+        // Skip handling auth events during password recovery, account setup, and OTP verification flow
+        if (event === 'PASSWORD_RECOVERY' || (event === 'USER_UPDATED' && location.pathname === '/reset-password') || location.pathname === '/setup-account' || location.pathname === '/verify-otp') {
+          console.log('[AuthContext] Skipping auth handling during password recovery, account setup, or OTP verification flow');
           return;
         }
         
@@ -134,7 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         setLoading(false);
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account") {
+        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
           navigate("/login");
         }
       }
