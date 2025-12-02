@@ -1,0 +1,188 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Paperclip, Send, Loader2, X } from "lucide-react";
+import { useRef } from "react";
+
+interface ChatWelcomeScreenProps {
+  userName: string;
+  input: string;
+  onInputChange: (value: string) => void;
+  onSend: () => void;
+  onSuggestionClick: (suggestion: string) => void;
+  onKeyPress: (e: React.KeyboardEvent) => void;
+  onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  selectedFiles: File[];
+  onRemoveFile: (index: number) => void;
+  isLoading: boolean;
+  isLoadingTemplates: boolean;
+  uploadingFiles: boolean;
+}
+
+const SUGGESTIONS = [
+  "Summarize MCL 750.224f",
+  "Compare regulation changes over time",
+  "Find administrative rules on licensing",
+  "Explain the history of education funding",
+];
+
+const getTimeBasedGreeting = (name: string): string => {
+  const hour = new Date().getHours();
+  let timeGreeting: string;
+
+  if (hour < 12) {
+    timeGreeting = "Good morning";
+  } else if (hour < 17) {
+    timeGreeting = "Good afternoon";
+  } else {
+    timeGreeting = "Good evening";
+  }
+
+  const firstName = name?.split(" ")[0] || "there";
+  return `${timeGreeting}, ${firstName}`;
+};
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return "0 Bytes";
+  const k = 1024;
+  const sizes = ["Bytes", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+};
+
+export function ChatWelcomeScreen({
+  userName,
+  input,
+  onInputChange,
+  onSend,
+  onSuggestionClick,
+  onKeyPress,
+  onFileSelect,
+  selectedFiles,
+  onRemoveFile,
+  isLoading,
+  isLoadingTemplates,
+  uploadingFiles,
+}: ChatWelcomeScreenProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center px-4 bg-background">
+      <div className="w-full max-w-2xl space-y-8">
+        {/* Greeting */}
+        <div className="text-center space-y-2">
+          <h1 className="text-3xl font-semibold text-foreground">
+            {getTimeBasedGreeting(userName)}
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            How can I help with your research today?
+          </p>
+        </div>
+
+        {/* Input Field */}
+        <div className="space-y-3">
+          {/* File Preview */}
+          {selectedFiles.length > 0 && (
+            <div className="p-3 bg-muted rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  {selectedFiles.length} file(s) selected
+                </span>
+              </div>
+              <div className="space-y-2">
+                {selectedFiles.map((file, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center gap-2 p-2 bg-background rounded border"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{file.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatFileSize(file.size)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onRemoveFile(index)}
+                      className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Input Container */}
+          <div className="relative flex items-center bg-background border border-input rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading || uploadingFiles}
+              className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+
+            <Input
+              value={input}
+              onChange={(e) => onInputChange(e.target.value)}
+              onKeyDown={onKeyPress}
+              placeholder={
+                isLoadingTemplates
+                  ? "Loading templates..."
+                  : "What would you like to know?"
+              }
+              className="flex-1 border-0 bg-transparent pl-12 pr-12 py-6 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
+              disabled={uploadingFiles || isLoadingTemplates}
+            />
+
+            <Button
+              onClick={onSend}
+              disabled={
+                isLoading ||
+                uploadingFiles ||
+                (!input.trim() && selectedFiles.length === 0) ||
+                isLoadingTemplates
+              }
+              size="sm"
+              className="absolute right-2 z-10 h-8 w-8 p-0"
+            >
+              {isLoading || uploadingFiles ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+
+          {/* Hidden File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            onChange={onFileSelect}
+            className="hidden"
+            accept="image/*,.pdf,.doc,.docx,.txt"
+          />
+        </div>
+
+        {/* Suggestion Chips */}
+        <div className="flex flex-wrap justify-center gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              onClick={() => onSuggestionClick(suggestion)}
+              disabled={isLoading || isLoadingTemplates}
+              className="px-4 py-2 text-sm bg-muted hover:bg-muted/80 text-foreground rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
