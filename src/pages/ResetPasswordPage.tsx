@@ -17,9 +17,20 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if we have a valid recovery session
+    // Check if we have a valid recovery session or temp token
     const checkSession = async () => {
       try {
+        // First check for temp token from OTP verification
+        const tempToken = sessionStorage.getItem("reset_token");
+        const tokenEmail = sessionStorage.getItem("reset_email");
+        
+        if (tempToken && tokenEmail) {
+          // We have an OTP-verified session
+          setValidSession(true);
+          return;
+        }
+
+        // Fallback: Check for regular session
         const { data: { session }, error } = await supabase.auth.getSession();
         
         if (error || !session) {
@@ -55,19 +66,47 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      // Update password directly using Supabase client
-      const { error } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
+      // Check for temp token from OTP flow
+      const tempToken = sessionStorage.getItem("reset_token");
+      const tokenEmail = sessionStorage.getItem("reset_email");
 
-      if (error) {
-        throw error;
+      if (tempToken && tokenEmail) {
+        // OTP flow: Use the temp token to set session and update password
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: tempToken,
+          refresh_token: tempToken,
+        });
+
+        if (sessionError) {
+          throw new Error("Invalid reset session. Please request a new code.");
+        }
+
+        // Now update password
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+
+        if (updateError) throw updateError;
+
+        // Clean up temp storage
+        sessionStorage.removeItem("reset_token");
+        sessionStorage.removeItem("reset_email");
+        
+        await supabase.auth.signOut();
+        toast.success("Password updated successfully! Please log in with your new password.");
+        navigate("/login");
+      } else {
+        // Regular flow: Use existing session
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+
+        if (error) throw error;
+
+        await supabase.auth.signOut();
+        toast.success("Password updated successfully! Please log in with your new password.");
+        navigate("/login");
       }
-
-      // Sign out to clear the session after password change
-      await supabase.auth.signOut();
-      toast.success("Password updated successfully! Please log in with your new password.");
-      navigate("/login");
     } catch (error: any) {
       toast.error(error.message || "Failed to update password. Please try again.");
     } finally {

@@ -19,24 +19,20 @@ export default function SetupAccountPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if we have a valid recovery session from invite
+    // Check if we have a valid recovery session from OTP invite
     const checkSession = async () => {
       try {
-        // Log URL parameters for debugging
-        const urlParams = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        // First check for invite email from OTP flow
+        const inviteEmail = sessionStorage.getItem("invite_email");
+        
+        if (inviteEmail) {
+          setEmail(inviteEmail);
+          setValidSession(true);
+          return;
+        }
 
-        console.log('Setup account page loaded');
-        console.log('URL search params:', Object.fromEntries(urlParams.entries()));
-        console.log('URL hash params:', Object.fromEntries(hashParams.entries()));
-
+        // Fallback: Check for regular session
         const { data: { session }, error } = await supabase.auth.getSession();
-
-        console.log('Session check result:', {
-          hasSession: !!session,
-          error: error?.message,
-          sessionUser: session?.user?.email
-        });
 
         if (error) {
           console.error("Session error:", error);
@@ -54,11 +50,9 @@ export default function SetupAccountPage() {
 
         // Get user email from session
         if (session.user.email) {
-          console.log('Setting email from session:', session.user.email);
           setEmail(session.user.email);
         }
 
-        console.log('Valid session found, ready for account setup');
         setValidSession(true);
       } catch (err) {
         console.error("Error checking session:", err);
@@ -91,41 +85,76 @@ export default function SetupAccountPage() {
 
     setLoading(true);
     try {
-      // Update password and user metadata
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-        data: {
-          name: name.trim(),
+      // Check for invite email from OTP flow (new user)
+      const inviteEmail = sessionStorage.getItem("invite_email");
+
+      if (inviteEmail) {
+        // New user from OTP invite - create account
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: inviteEmail,
+          password: newPassword,
+          options: {
+            data: {
+              name: name.trim(),
+            },
+            emailRedirectTo: `${window.location.origin}/`,
+          },
+        });
+
+        if (signUpError) throw signUpError;
+
+        // Update profile
+        if (signUpData.user) {
+          const { error: profileError } = await supabase
+            .from('profiles')
+            .upsert({
+              id: signUpData.user.id,
+              name: name.trim(),
+              email: inviteEmail,
+              updated_at: new Date().toISOString(),
+            });
+
+          if (profileError) {
+            console.error("Profile update error:", profileError);
+          }
         }
-      });
 
-      if (updateError) {
-        throw updateError;
-      }
-
-      // Update profile with name
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert({
-            id: user.id,
+        // Clean up temp storage
+        sessionStorage.removeItem("invite_email");
+        
+        toast.success("Account created successfully! Redirecting...");
+        setTimeout(() => navigate("/"), 1500);
+      } else {
+        // Existing user from session - just update password
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: newPassword,
+          data: {
             name: name.trim(),
-            email: user.email,
-            updated_at: new Date().toISOString(),
-          });
+          }
+        });
 
-        if (profileError) {
-          console.error("Profile update error:", profileError);
+        if (updateError) throw updateError;
+
+        // Update profile
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { error: profileError } = await supabase
+            .from('profiles')
+            .upsert({
+              id: user.id,
+              name: name.trim(),
+              email: user.email,
+              updated_at: new Date().toISOString(),
+            });
+
+          if (profileError) {
+            console.error("Profile update error:", profileError);
+          }
         }
-      }
 
-      toast.success("Account setup complete! Redirecting...");
-      
-      // Wait a moment then navigate to home
-      setTimeout(() => {
-        navigate("/");
-      }, 1500);
+        toast.success("Account setup complete! Redirecting...");
+        setTimeout(() => navigate("/"), 1500);
+      }
     } catch (error: any) {
       toast.error(error.message || "Failed to setup account. Please try again.");
     } finally {
