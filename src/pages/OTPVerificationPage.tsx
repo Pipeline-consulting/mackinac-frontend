@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { toast } from "sonner";
 
@@ -11,6 +12,10 @@ export default function OTPVerificationPage() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [step, setStep] = useState<"code" | "password">("code");
+  const [accessToken, setAccessToken] = useState<string>("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const email = searchParams.get("email");
   const type = searchParams.get("type") as "password_reset" | "invite" | null;
@@ -57,10 +62,9 @@ export default function OTPVerificationPage() {
 
       // Handle different types
       if (type === "password_reset") {
-        // Store the access token temporarily for password reset
-        sessionStorage.setItem("reset_token", data.access_token);
-        sessionStorage.setItem("reset_email", email);
-        navigate("/reset-password");
+        // Store the access token and move to password step
+        setAccessToken(data.access_token);
+        setStep("password");
       } else if (type === "invite") {
         if (data.new_user) {
           // New user needs to complete signup
@@ -109,6 +113,49 @@ export default function OTPVerificationPage() {
     }
   };
 
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Set the session using the access token
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: accessToken,
+      });
+
+      if (sessionError) throw sessionError;
+
+      // Update password
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) throw updateError;
+
+      // Sign out
+      await supabase.auth.signOut();
+
+      toast.success("Password updated successfully! Please log in.");
+      navigate("/login");
+    } catch (error: any) {
+      console.error("Password update error:", error);
+      toast.error(error.message || "Failed to update password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const maskEmail = (email: string) => {
     const [username, domain] = email.split("@");
     const maskedUsername = username.charAt(0) + "***" + username.charAt(username.length - 1);
@@ -120,56 +167,116 @@ export default function OTPVerificationPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-8">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Enter Verification Code</h1>
-          <p className="mt-2 text-muted-foreground">
-            We sent a 6-digit code to
-          </p>
-          <p className="font-medium">{maskEmail(email)}</p>
-        </div>
+        {step === "code" ? (
+          <>
+            <div className="text-center">
+              <h1 className="text-3xl font-bold tracking-tight">Enter Verification Code</h1>
+              <p className="mt-2 text-muted-foreground">
+                We sent a 6-digit code to
+              </p>
+              <p className="font-medium">{maskEmail(email)}</p>
+            </div>
 
-        <div className="flex justify-center">
-          <InputOTP
-            maxLength={6}
-            value={code}
-            onChange={setCode}
-            disabled={loading}
-          >
-            <InputOTPGroup>
-              <InputOTPSlot index={0} />
-              <InputOTPSlot index={1} />
-              <InputOTPSlot index={2} />
-              <InputOTPSlot index={3} />
-              <InputOTPSlot index={4} />
-              <InputOTPSlot index={5} />
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
+            <div className="flex justify-center">
+              <InputOTP
+                maxLength={6}
+                value={code}
+                onChange={setCode}
+                disabled={loading}
+              >
+                <InputOTPGroup>
+                  <InputOTPSlot index={0} />
+                  <InputOTPSlot index={1} />
+                  <InputOTPSlot index={2} />
+                  <InputOTPSlot index={3} />
+                  <InputOTPSlot index={4} />
+                  <InputOTPSlot index={5} />
+                </InputOTPGroup>
+              </InputOTP>
+            </div>
 
-        <div className="text-center space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Code expires in 15 minutes
-          </p>
+            <div className="text-center space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Code expires in 15 minutes
+              </p>
 
-          <Button
-            variant="link"
-            onClick={handleResend}
-            disabled={resendCooldown > 0}
-            className="text-sm"
-          >
-            {resendCooldown > 0
-              ? `Resend code in ${resendCooldown}s`
-              : "Resend code"}
-          </Button>
+              <Button
+                variant="link"
+                onClick={handleResend}
+                disabled={resendCooldown > 0}
+                className="text-sm"
+              >
+                {resendCooldown > 0
+                  ? `Resend code in ${resendCooldown}s`
+                  : "Resend code"}
+              </Button>
 
-          <Button
-            variant="ghost"
-            onClick={() => navigate("/login")}
-            className="w-full"
-          >
-            Back to login
-          </Button>
-        </div>
+              <Button
+                variant="ghost"
+                onClick={() => navigate("/login")}
+                className="w-full"
+              >
+                Back to login
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="text-center">
+              <h1 className="text-3xl font-bold tracking-tight">Reset Your Password</h1>
+              <p className="mt-2 text-muted-foreground">
+                Enter your new password
+              </p>
+            </div>
+
+            <form onSubmit={handleUpdatePassword} className="space-y-6">
+              <div className="space-y-2">
+                <label htmlFor="new-password" className="block text-sm font-medium">
+                  New Password
+                </label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  minLength={6}
+                  required
+                  disabled={loading}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="confirm-password" className="block text-sm font-medium">
+                  Confirm Password
+                </label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  placeholder="Confirm new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  minLength={6}
+                  required
+                  disabled={loading}
+                />
+              </div>
+
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Updating..." : "Update Password"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => navigate("/login")}
+                className="w-full"
+              >
+                Back to login
+              </Button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
