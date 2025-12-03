@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus } from "lucide-react";
+import { Button } from "./ui/button";
 import { useState } from "react";
 import {
   Popover,
@@ -25,6 +26,17 @@ export function Sidebar() {
           alt="Logo" 
           className="h-10 w-10 object-contain" 
         />
+      </div>
+
+      {/* New Chat Button */}
+      <div className="px-2 py-2">
+        <Link to="/chat">
+          <Button 
+            className="w-full bg-shakespeare-500 hover:bg-shakespeare-600 text-white rounded-lg p-2 flex items-center justify-center h-10"
+          >
+            <Plus className="h-5 w-5" />
+          </Button>
+        </Link>
       </div>
 
       {/* Navigation */}
@@ -58,10 +70,10 @@ interface NavItemProps {
 function NavItem({ to, icon, label, isActive }: NavItemProps) {
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
-      <div className={`flex flex-col items-center gap-1 p-2 rounded-lg w-full transition-colors ${
+      <div className={`flex flex-col items-center gap-1 p-2 rounded-lg w-full transition-all ${
         isActive 
-          ? 'bg-shakespeare-500 text-white' 
-          : 'hover:bg-mine-shaft-700 text-sidebar-foreground'
+          ? 'bg-mine-shaft-800 text-sidebar-foreground' 
+          : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
       }`}>
         {icon}
         <span className="text-[10px] font-medium">{label}</span>
