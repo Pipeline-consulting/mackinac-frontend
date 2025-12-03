@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Paperclip, Send, Loader2, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useEffect } from "react";
 
 interface ChatWelcomeScreenProps {
   userName: string;
@@ -64,6 +64,14 @@ export function ChatWelcomeScreen({
   uploadingFiles,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Focus input when loading completes
+  useEffect(() => {
+    if (!isLoadingTemplates && !uploadingFiles && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isLoadingTemplates, uploadingFiles]);
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 bg-background">
@@ -127,6 +135,7 @@ export function ChatWelcomeScreen({
             </Button>
 
             <Input
+              ref={inputRef}
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={onKeyPress}
@@ -137,7 +146,6 @@ export function ChatWelcomeScreen({
               }
               className="flex-1 border-0 bg-transparent pl-12 pr-12 py-6 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={uploadingFiles || isLoadingTemplates}
-              autoFocus
             />
 
             <Button
