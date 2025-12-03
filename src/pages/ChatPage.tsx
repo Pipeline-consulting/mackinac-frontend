@@ -1819,12 +1819,6 @@ export default function ChatPage() {
                   </Button>
                 </div>}
               </div>}
-              {message.sender === "user" && <Avatar className="w-8 h-8">
-                <AvatarImage src={user?.avatar_url} alt={user?.name || "User"} />
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
-                </AvatarFallback>
-              </Avatar>}
             </div>)}
             <div ref={messagesEndRef} />
           </div>
