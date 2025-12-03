@@ -1882,7 +1882,8 @@ export default function ChatPage() {
                 onKeyDown={handleKeyPress} 
                 placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
                 className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
-                disabled={uploadingFiles || isLoadingTemplates} 
+                disabled={uploadingFiles || isLoadingTemplates}
+                autoFocus
               />
               
               <Button 
