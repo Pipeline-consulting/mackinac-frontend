@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "./ui/popover";
+import MackniacLogo from "@/assets/MackniacLogo.svg";
 
 export function Sidebar() {
   const location = useLocation();
@@ -22,8 +23,8 @@ export function Sidebar() {
       {/* Small centered logo */}
       <div className="p-3 flex justify-center">
         <img 
-          src="/lovable-uploads/logo.png" 
-          alt="Logo" 
+          src={MackniacLogo} 
+          alt="Mackniac Logo" 
           className="h-10 w-10 object-contain" 
         />
       </div>
