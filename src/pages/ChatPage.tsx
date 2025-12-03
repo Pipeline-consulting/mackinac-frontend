@@ -26,6 +26,7 @@ import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
+import { useProfile } from "@/hooks/useProfile";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -107,6 +108,7 @@ export default function ChatPage() {
   const {
     user
   } = useAuth();
+  const { data: profile } = useProfile(user?.id);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -1610,31 +1612,37 @@ export default function ChatPage() {
               {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>}
-              {message.sender === "user" ? <div className={`max-w-md p-3 rounded-lg bg-shakespeare-500 text-primary-foreground`}>
-                {message.content && <p className="text-sm">{message.content}</p>}
-                {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
-                  <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                    {message.attachments.map(attachment => {
-                      const FileIcon = getFileIcon(attachment.type);
-                      const isImage = attachment.type.startsWith('image/');
-                      const isPDF = attachment.type.includes('pdf');
-                      return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-primary-foreground/20 hover:border-primary-foreground/40 transition-all hover:shadow-md bg-primary-foreground/5" title={`Open ${attachment.name}`}>
-                        <div className="aspect-square flex items-center justify-center overflow-hidden">
-                          {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
-                            <FileIcon className="h-12 w-12 text-primary-foreground/60" />
-                            {isPDF && <span className="text-xs mt-2 text-primary-foreground/60 font-medium">PDF</span>}
-                          </div>}
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                            <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+              {message.sender === "user" ? <div className="flex items-start gap-3 max-w-2xl p-3 rounded-lg bg-muted">
+                <div className="flex-1">
+                  {message.content && <p className="text-sm text-foreground">{message.content}</p>}
+                  {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
+                    <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                      {message.attachments.map(attachment => {
+                        const FileIcon = getFileIcon(attachment.type);
+                        const isImage = attachment.type.startsWith('image/');
+                        const isPDF = attachment.type.includes('pdf');
+                        return <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-lg border border-border hover:border-border/80 transition-all hover:shadow-md bg-background" title={`Open ${attachment.name}`}>
+                          <div className="aspect-square flex items-center justify-center overflow-hidden">
+                            {isImage && attachment.previewUrl ? <img src={attachment.previewUrl} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" /> : <div className="flex flex-col items-center justify-center p-6">
+                              <FileIcon className="h-12 w-12 text-muted-foreground" />
+                              {isPDF && <span className="text-xs mt-2 text-muted-foreground font-medium">PDF</span>}
+                            </div>}
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                              <ExternalLink className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
                           </div>
-                        </div>
-                        <div className="px-2 py-1.5 bg-primary-foreground/10 border-t border-primary-foreground/10">
-                          <p className="text-xs font-medium truncate text-primary-foreground/80">{attachment.name}</p>
-                        </div>
-                      </a>;
-                    })}
-                  </div>
-                </div>}
+                          <div className="px-2 py-1.5 bg-muted border-t border-border">
+                            <p className="text-xs font-medium truncate text-foreground/80">{attachment.name}</p>
+                          </div>
+                        </a>;
+                      })}
+                    </div>
+                  </div>}
+                </div>
+                <Avatar className="w-8 h-8 flex-shrink-0">
+                  <AvatarImage src={profile?.avatar_url || "/default-avatar.jpg"} alt="User" />
+                  <AvatarFallback>{profile?.name?.charAt(0) || "U"}</AvatarFallback>
+                </Avatar>
               </div> : <div className="flex-1 max-w-3xl">
                 {message.isStreaming && !message.content && !message.streamingAnswer ? <div className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
