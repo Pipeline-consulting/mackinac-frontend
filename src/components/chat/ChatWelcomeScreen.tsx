@@ -137,6 +137,7 @@ export function ChatWelcomeScreen({
               }
               className="flex-1 border-0 bg-transparent pl-12 pr-12 py-6 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={uploadingFiles || isLoadingTemplates}
+              autoFocus
             />
 
             <Button
