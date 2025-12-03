@@ -1603,8 +1603,9 @@ export default function ChatPage() {
         />
       ) : (
         <>
-          <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-background scroll-smooth">
-            {messages.map(message => <div 
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto bg-background scroll-smooth">
+            <div className="relative max-w-3xl mx-auto p-4 space-y-4">
+            {messages.map(message => <div
               key={message.id} 
               data-message-id={message.id}
               className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
@@ -1821,21 +1822,22 @@ export default function ChatPage() {
               </div>}
             </div>)}
             <div ref={messagesEndRef} />
-          </div>
 
-          {/* Scroll to Bottom Button */}
-          {showScrollButton && (
-            <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10">
-              <Button
-                onClick={scrollToBottom}
-                size="sm"
-                className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
-                title="Scroll to bottom"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </Button>
+            {/* Scroll to Bottom Button - positioned within content area */}
+            {showScrollButton && (
+              <div className="sticky bottom-20 z-10 flex justify-center">
+                <Button
+                  onClick={scrollToBottom}
+                  size="sm"
+                  className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
+                  title="Scroll to bottom"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
             </div>
-          )}
+          </div>
 
           <div className="p-4 bg-background shadow-lg rounded-lg">
             {/* File Preview Area */}
