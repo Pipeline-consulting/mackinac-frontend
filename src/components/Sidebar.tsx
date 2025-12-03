@@ -1,7 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus } from "lucide-react";
-import { Button } from "./ui/button";
 import { useState } from "react";
 import {
   Popover,
@@ -30,13 +29,11 @@ export function Sidebar() {
       </div>
 
       {/* New Chat Button */}
-      <div className="px-2 py-2">
+      <div className="w-full flex justify-center py-2">
         <Link to="/chat">
-          <Button 
-            className="w-full bg-shakespeare-500 hover:bg-shakespeare-600 text-white rounded-lg p-2 flex items-center justify-center h-10"
-          >
-            <Plus className="h-5 w-5" />
-          </Button>
+          <div className="p-2.5 rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer">
+            <Plus className="h-6 w-6 text-white" />
+          </div>
         </Link>
       </div>
 
