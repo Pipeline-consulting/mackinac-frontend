@@ -71,12 +71,14 @@ interface NavItemProps {
 function NavItem({ to, icon, label, isActive }: NavItemProps) {
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
-      <div className={`flex flex-col items-center gap-1 p-2 rounded-lg w-full transition-opacity duration-200 ${
-        isActive 
-          ? 'bg-mine-shaft-800 text-sidebar-foreground' 
-          : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
+      <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
+        isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
       }`}>
-        {icon}
+        <div className={`p-2.5 rounded-xl transition-colors ${
+          isActive ? 'bg-mine-shaft-800' : 'hover:bg-mine-shaft-800/50'
+        }`}>
+          {icon}
+        </div>
         <span className="text-[10px] font-medium">{label}</span>
       </div>
     </Link>
