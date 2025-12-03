@@ -128,6 +128,7 @@ export default function ChatPage() {
   const [showDocBanner, setShowDocBanner] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   // Track whether we've scrolled to position the current streaming AI message
   const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
@@ -157,6 +158,13 @@ export default function ChatPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [conversationFiles, setConversationFiles] = useState<FileAttachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Focus chat input when loading completes (for active chat view)
+  useEffect(() => {
+    if (!isLoadingTemplates && !uploadingFiles && chatInputRef.current && messages.length > 0) {
+      chatInputRef.current.focus();
+    }
+  }, [isLoadingTemplates, uploadingFiles, messages.length]);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -1877,13 +1885,13 @@ export default function ChatPage() {
               </Button>
               
               <Input 
+                ref={chatInputRef}
                 value={input} 
                 onChange={e => setInput(e.target.value)} 
                 onKeyDown={handleKeyPress} 
                 placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
                 className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
                 disabled={uploadingFiles || isLoadingTemplates}
-                autoFocus
               />
               
               <Button 
