@@ -1449,24 +1449,6 @@ export default function ChatPage() {
         </div>
         
         <div className="flex items-center gap-2">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="outline" size="sm" onClick={() => {
-                  setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-                  saveConversationToHistory();
-                  setConversationFiles([]);
-                  startTypingGreeting();
-                }}>
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>New Chat</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <TooltipProvider>
               <Tooltip>
