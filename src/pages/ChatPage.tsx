@@ -1459,7 +1459,7 @@ export default function ChatPage() {
   };
 
   return <div className="h-screen flex flex-col bg-background">
-      <div className="border-b p-3 flex items-center justify-between bg-background">
+      <div className="p-3 flex items-center justify-between bg-background">
         <div className="flex items-center gap-2">
           {isEditingTitle ? (
             <Input
