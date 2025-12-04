@@ -1893,14 +1893,14 @@ export default function ChatPage() {
 
             {/* Scroll to Bottom Button - positioned within content area */}
             {showScrollButton && (
-              <div className="sticky bottom-20 z-10 flex justify-center">
+              <div className="sticky bottom-6 z-10 flex justify-center">
                 <Button
                   onClick={scrollToBottom}
                   size="sm"
-                  className="rounded-full shadow-lg hover:shadow-xl transition-all bg-shakespeare-600 hover:bg-shakespeare-700 text-white"
+                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-gray-200"
                   title="Scroll to bottom"
                 >
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4 text-shakespeare-600" />
                 </Button>
               </div>
             )}
