@@ -136,6 +136,13 @@ export default function ChatPage() {
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
 
+  // Store active conversation in sessionStorage for persistence across navigation
+  useEffect(() => {
+    if (conversationId && conversationId !== '') {
+      sessionStorage.setItem('activeConversationId', conversationId);
+    }
+  }, [conversationId]);
+
   // History drawer state
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conversationHistory, setConversationHistory] = useState<Array<{
