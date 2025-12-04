@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft, Star } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
   Popover,
@@ -83,9 +83,8 @@ export function Sidebar() {
         {/* Starred Conversations Section - Only visible when expanded */}
         {isExpanded && starredConversations.length > 0 && (
           <div className="mt-4 px-1">
-            <div className="flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider">
-              <Star className="h-3.5 w-3.5" />
-              <span>Starred</span>
+            <div className="px-2 py-1.5 text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider">
+              Starred
             </div>
             <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-mine-shaft-700 scrollbar-track-transparent">
               {starredConversations.map((conv) => (
