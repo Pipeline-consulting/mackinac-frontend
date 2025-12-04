@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -18,6 +18,7 @@ interface StarredConversation {
 
 export function Sidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
   const [starredConversations, setStarredConversations] = useState<StarredConversation[]>([]);
@@ -45,6 +46,11 @@ export function Sidebar() {
 
     fetchStarredConversations();
   }, [user?.id]);
+
+  const handleNewChat = () => {
+    sessionStorage.removeItem('activeConversationId');
+    navigate('/chat', { replace: true });
+  };
   
   return (
     <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
@@ -59,16 +65,15 @@ export function Sidebar() {
 
       {/* New Chat Button */}
       <div className={`w-full flex ${isExpanded ? 'px-3' : 'justify-center'} py-2`}>
-        <Link 
-          to="/chat" 
+        <button 
+          onClick={handleNewChat}
           className={isExpanded ? 'w-full' : ''}
-          onClick={() => sessionStorage.removeItem('activeConversationId')}
         >
           <div className={`rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'px-3 py-2 justify-center gap-2' : 'p-2.5 justify-center'}`}>
             <Plus className={`text-white ${isExpanded ? 'h-4 w-4' : 'h-6 w-6'}`} />
             {isExpanded && <span className="text-white text-sm font-medium">New Chat</span>}
           </div>
-        </Link>
+        </button>
       </div>
 
       {/* Navigation */}
