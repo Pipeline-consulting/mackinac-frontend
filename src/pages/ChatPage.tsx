@@ -215,8 +215,9 @@ export default function ChatPage() {
   }, [handleScroll]);
 
   // Determine if we should show the welcome screen
-  // Show when no messages, or only the ai-greeting exists
-  const showWelcomeScreen = messages.length === 0;
+  // Don't show welcome screen when loading a conversation from URL parameter
+  const conversationParam = searchParams.get('conversation');
+  const showWelcomeScreen = messages.length === 0 && !conversationParam && !isLoadingConversation;
 
   // Function to set greeting message (no animation) - used after template changes
   const startTypingGreeting = (customMessage?: string) => {
@@ -1704,7 +1705,11 @@ export default function ChatPage() {
       )}
       
       {/* Welcome Screen or Chat Messages */}
-      {showWelcomeScreen ? (
+      {isLoadingConversation && messages.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : showWelcomeScreen ? (
         <ChatWelcomeScreen
           userName={user?.name || ""}
           input={input}
