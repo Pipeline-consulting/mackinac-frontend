@@ -58,7 +58,11 @@ export function Sidebar() {
 
       {/* New Chat Button */}
       <div className={`w-full flex ${isExpanded ? 'px-3' : 'justify-center'} py-2`}>
-        <Link to="/chat" className={isExpanded ? 'w-full' : ''}>
+        <Link 
+          to="/chat" 
+          className={isExpanded ? 'w-full' : ''}
+          onClick={() => sessionStorage.removeItem('activeConversationId')}
+        >
           <div className={`p-2.5 rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'justify-center gap-2' : 'justify-center'}`}>
             <Plus className="h-6 w-6 text-white" />
             {isExpanded && <span className="text-white font-medium">New Chat</span>}
@@ -69,7 +73,16 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
         <div className={`flex flex-col ${isExpanded ? 'items-stretch' : 'items-center'}`}>
-          <NavItem to="/" icon={<MessageSquare className="h-6 w-6" />} label="Chat" isActive={isActive("/") || isActive("/chat")} isExpanded={isExpanded} />
+          <NavItem 
+            to={(() => {
+              const activeId = sessionStorage.getItem('activeConversationId');
+              return activeId ? `/chat?conversation=${activeId}` : '/';
+            })()}
+            icon={<MessageSquare className="h-6 w-6" />} 
+            label="Chat" 
+            isActive={isActive("/") || isActive("/chat")} 
+            isExpanded={isExpanded} 
+          />
           <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} isExpanded={isExpanded} />
           
           {user?.roles?.includes('admin') && (
