@@ -1951,7 +1951,7 @@ export default function ChatPage() {
                 />
                 
                 {/* Controls Row */}
-                <div className="flex items-center justify-between px-3 py-2 border-t border-input/50">
+                <div className="flex items-center justify-between px-3 py-2">
                   {/* Left: Attachment */}
                   <Button 
                     variant="ghost" 
@@ -1963,17 +1963,8 @@ export default function ChatPage() {
                     <Paperclip className="h-4 w-4" />
                   </Button>
                   
-                  {/* Right: Send + Model Dropdown */}
+                  {/* Right: Model Dropdown + Send */}
                   <div className="flex items-center gap-2">
-                    <Button 
-                      onClick={handleSendMessage} 
-                      disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
-                      size="sm" 
-                      className="h-8 px-3"
-                    >
-                      {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    </Button>
-                    
                     <Select
                       value={selectedTemplateId}
                       onValueChange={handleTemplateChange}
@@ -1990,6 +1981,15 @@ export default function ChatPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                    
+                    <Button 
+                      onClick={handleSendMessage} 
+                      disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
+                      size="sm" 
+                      className="h-8 px-3"
+                    >
+                      {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    </Button>
                   </div>
                 </div>
               </div>
