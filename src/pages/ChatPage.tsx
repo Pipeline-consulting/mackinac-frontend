@@ -268,7 +268,7 @@ export default function ChatPage() {
           if (conversationIds.length > 0) {
           const { data: chatHistoryData } = await supabase
             .from('agent_conversations')
-            .select('external_conversation_id, pinned, conversation_url')
+            .select('external_conversation_id, pinned, conversation_url, title')
             .in('external_conversation_id', conversationIds)
             .eq('user_id', user.id);
 
@@ -277,7 +277,8 @@ export default function ChatPage() {
             return {
               ...conv,
               external_conversation_id: conv.id, // The backend's ID
-              pinned: dbRecord?.pinned || false
+              pinned: dbRecord?.pinned || false,
+              title: dbRecord?.title || conv.title // Use database title if available
             };
           });
             
@@ -1432,13 +1433,35 @@ export default function ChatPage() {
   };
 
   // Handle title edit save
-  const handleSaveTitle = () => {
+  const handleSaveTitle = async () => {
     if (editingTitleValue.trim()) {
-      setConversationTitle(editingTitleValue.trim());
+      const newTitle = editingTitleValue.trim();
+      setConversationTitle(newTitle);
       // Update in conversation history if exists
       setConversationHistory(prev => prev.map(conv => 
-        conv.id === conversationId ? { ...conv, title: editingTitleValue.trim() } : conv
+        conv.id === conversationId ? { ...conv, title: newTitle } : conv
       ));
+      
+      // Save to database
+      if (conversationId) {
+        try {
+          const userId = (await supabase.auth.getUser()).data.user?.id;
+          if (userId) {
+            await supabase
+              .from('agent_conversations')
+              .upsert({
+                user_id: userId,
+                external_conversation_id: conversationId,
+                conversation_url: `/chat?conversation=${conversationId}`,
+                title: newTitle,
+              }, {
+                onConflict: 'user_id,external_conversation_id'
+              });
+          }
+        } catch (error) {
+          console.error('Error saving title to database:', error);
+        }
+      }
     }
     setIsEditingTitle(false);
   };
@@ -1452,9 +1475,32 @@ export default function ChatPage() {
   }, [isEditingTitle]);
 
   // Auto-generate title from first user message
-  const generateTitleFromMessage = (message: string) => {
+  const generateTitleFromMessage = async (message: string, convId?: string) => {
     const title = message.slice(0, 50) + (message.length > 50 ? "..." : "");
     setConversationTitle(title);
+    
+    // Save to database
+    const targetConvId = convId || conversationId;
+    if (targetConvId) {
+      try {
+        const userId = (await supabase.auth.getUser()).data.user?.id;
+        if (userId) {
+          await supabase
+            .from('agent_conversations')
+            .upsert({
+              user_id: userId,
+              external_conversation_id: targetConvId,
+              conversation_url: `/chat?conversation=${targetConvId}`,
+              title: title,
+            }, {
+              onConflict: 'user_id,external_conversation_id'
+            });
+        }
+      } catch (error) {
+        console.error('Error saving auto-generated title to database:', error);
+      }
+    }
+    
     return title;
   };
 
