@@ -48,11 +48,11 @@ export function Sidebar() {
   return (
     <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
       {/* Logo */}
-      <div className={`p-3 flex ${isExpanded ? 'justify-start px-4' : 'justify-center'}`}>
+      <div className="p-3 flex justify-center">
         <img 
           src={isExpanded ? "/lovable-uploads/logo.svg" : MackniacLogo} 
           alt="Mackniac Logo" 
-          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-8' : 'h-10 w-10'}`} 
+          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-6' : 'h-10 w-10'}`} 
         />
       </div>
 
@@ -63,9 +63,9 @@ export function Sidebar() {
           className={isExpanded ? 'w-full' : ''}
           onClick={() => sessionStorage.removeItem('activeConversationId')}
         >
-          <div className={`p-2.5 rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'justify-center gap-2' : 'justify-center'}`}>
-            <Plus className="h-6 w-6 text-white" />
-            {isExpanded && <span className="text-white font-medium">New Chat</span>}
+          <div className={`rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'px-3 py-2 justify-center gap-2' : 'p-2.5 justify-center'}`}>
+            <Plus className={`text-white ${isExpanded ? 'h-4 w-4' : 'h-6 w-6'}`} />
+            {isExpanded && <span className="text-white text-sm font-medium">New Chat</span>}
           </div>
         </Link>
       </div>
@@ -160,16 +160,16 @@ interface NavItemProps {
 
 function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
   if (isExpanded) {
-    // Horizontal layout when expanded
+    // Horizontal layout when expanded - compact size
     return (
-      <Link to={to} className="w-full mb-1">
-        <div className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
+      <Link to={to} className="w-full mb-0.5">
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${
           isActive 
             ? 'bg-mine-shaft-800 text-sidebar-foreground' 
             : 'text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50'
         }`}>
-          {icon}
-          <span className="text-sm font-medium">{label}</span>
+          <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
+          <span className="text-xs font-medium">{label}</span>
         </div>
       </Link>
     );
