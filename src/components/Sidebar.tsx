@@ -47,12 +47,12 @@ export function Sidebar() {
   
   return (
     <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
-      {/* Small centered logo */}
-      <div className="p-3 flex justify-center">
+      {/* Logo */}
+      <div className={`p-3 flex ${isExpanded ? 'justify-start px-4' : 'justify-center'}`}>
         <img 
-          src={MackniacLogo} 
+          src={isExpanded ? "/lovable-uploads/logo.svg" : MackniacLogo} 
           alt="Mackniac Logo" 
-          className="h-10 w-10 object-contain" 
+          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-8' : 'h-10 w-10'}`} 
         />
       </div>
 
@@ -101,18 +101,37 @@ export function Sidebar() {
         )}
       </nav>
 
-      {/* Expand/Collapse Toggle and Avatar */}
-      <div className="p-3 flex flex-col items-center gap-2">
-        {/* Toggle Button */}
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
-        >
-          {isExpanded ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-        </button>
-        
-        {/* User Avatar */}
-        <UserProfileSection user={user} logout={logout} />
+      {/* User Section */}
+      <div className="p-3">
+        {isExpanded ? (
+          <div className="flex items-center gap-3">
+            <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-sidebar-foreground truncate">
+                {user?.name || 'User'}
+              </p>
+              <p className="text-xs text-sidebar-foreground/60 truncate">
+                {user?.email || ''}
+              </p>
+            </div>
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground flex-shrink-0"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -163,15 +182,16 @@ function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
 interface UserProfileSectionProps {
   user: any;
   logout: () => void;
+  isExpanded: boolean;
 }
 
-function UserProfileSection({ user, logout }: UserProfileSectionProps) {
+function UserProfileSection({ user, logout, isExpanded }: UserProfileSectionProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="p-1 rounded-full hover:bg-mine-shaft-700 transition-colors">
+        <button className="p-1 rounded-full hover:bg-mine-shaft-700 transition-colors flex-shrink-0">
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
