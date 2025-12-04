@@ -8,6 +8,7 @@ import {
   PopoverTrigger,
 } from "./ui/popover";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
+import MackinacLogoLight from "@/assets/MackinacLogo-Light.svg";
 import { supabase } from "@/integrations/supabase/client";
 
 interface StarredConversation {
@@ -50,9 +51,9 @@ export function Sidebar() {
       {/* Logo */}
       <div className="p-3 flex justify-center">
         <img 
-          src={isExpanded ? "/lovable-uploads/logo.svg" : MackniacLogo} 
-          alt="Mackniac Logo" 
-          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-6' : 'h-10 w-10'}`} 
+          src={isExpanded ? MackinacLogoLight : MackniacLogo} 
+          alt="Mackinac Logo" 
+          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-6' : 'h-10 w-10'}`}
         />
       </div>
 
