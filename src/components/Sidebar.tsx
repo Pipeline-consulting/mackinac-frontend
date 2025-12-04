@@ -1,24 +1,52 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus } from "lucide-react";
-import { useState } from "react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft, Star } from "lucide-react";
+import { useState, useEffect } from "react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "./ui/popover";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
+import { supabase } from "@/integrations/supabase/client";
+
+interface StarredConversation {
+  external_conversation_id: string;
+  title: string;
+}
 
 export function Sidebar() {
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [starredConversations, setStarredConversations] = useState<StarredConversation[]>([]);
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
+
+  // Fetch starred conversations
+  useEffect(() => {
+    const fetchStarredConversations = async () => {
+      if (!user?.id) return;
+      
+      const { data, error } = await supabase
+        .from('agent_conversations')
+        .select('external_conversation_id, title')
+        .eq('user_id', user.id)
+        .eq('pinned', true)
+        .order('updated_at', { ascending: false });
+      
+      if (!error && data) {
+        setStarredConversations(data.filter(c => c.external_conversation_id));
+      }
+    };
+
+    fetchStarredConversations();
+  }, [user?.id]);
   
   return (
-    <div className="w-20 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
+    <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
       {/* Small centered logo */}
       <div className="p-3 flex justify-center">
         <img 
@@ -29,29 +57,62 @@ export function Sidebar() {
       </div>
 
       {/* New Chat Button */}
-      <div className="w-full flex justify-center py-2">
-        <Link to="/chat">
-          <div className="p-2.5 rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer">
+      <div className={`w-full flex ${isExpanded ? 'px-3' : 'justify-center'} py-2`}>
+        <Link to="/chat" className={isExpanded ? 'w-full' : ''}>
+          <div className={`p-2.5 rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'justify-center gap-2' : 'justify-center'}`}>
             <Plus className="h-6 w-6 text-white" />
+            {isExpanded && <span className="text-white font-medium">New Chat</span>}
           </div>
         </Link>
       </div>
 
       {/* Navigation */}
-      <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col items-center">
-        <NavItem to="/" icon={<MessageSquare className="h-6 w-6" />} label="Chat" isActive={isActive("/") || isActive("/chat")} />
-        <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
-        
-        {user?.roles?.includes('admin') && (
-          <>
-            <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
-            <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} />
-          </>
+      <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
+        <div className={`flex flex-col ${isExpanded ? 'items-stretch' : 'items-center'}`}>
+          <NavItem to="/" icon={<MessageSquare className="h-6 w-6" />} label="Chat" isActive={isActive("/") || isActive("/chat")} isExpanded={isExpanded} />
+          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} isExpanded={isExpanded} />
+          
+          {user?.roles?.includes('admin') && (
+            <>
+              <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} isExpanded={isExpanded} />
+              <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} isExpanded={isExpanded} />
+            </>
+          )}
+        </div>
+
+        {/* Starred Conversations Section - Only visible when expanded */}
+        {isExpanded && starredConversations.length > 0 && (
+          <div className="mt-4 px-1">
+            <div className="flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider">
+              <Star className="h-3.5 w-3.5" />
+              <span>Starred</span>
+            </div>
+            <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-mine-shaft-700 scrollbar-track-transparent">
+              {starredConversations.map((conv) => (
+                <Link
+                  key={conv.external_conversation_id}
+                  to={`/chat?conversation=${conv.external_conversation_id}`}
+                  className="block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors"
+                >
+                  {conv.title || 'Untitled'}
+                </Link>
+              ))}
+            </div>
+          </div>
         )}
       </nav>
 
-      {/* Avatar only user section */}
-      <div className="p-3 flex justify-center">
+      {/* Expand/Collapse Toggle and Avatar */}
+      <div className="p-3 flex flex-col items-center gap-2">
+        {/* Toggle Button */}
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
+        >
+          {isExpanded ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+        </button>
+        
+        {/* User Avatar */}
         <UserProfileSection user={user} logout={logout} />
       </div>
     </div>
@@ -63,9 +124,27 @@ interface NavItemProps {
   icon: React.ReactNode;
   label: string;
   isActive: boolean;
+  isExpanded: boolean;
 }
 
-function NavItem({ to, icon, label, isActive }: NavItemProps) {
+function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
+  if (isExpanded) {
+    // Horizontal layout when expanded
+    return (
+      <Link to={to} className="w-full mb-1">
+        <div className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
+          isActive 
+            ? 'bg-mine-shaft-800 text-sidebar-foreground' 
+            : 'text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50'
+        }`}>
+          {icon}
+          <span className="text-sm font-medium">{label}</span>
+        </div>
+      </Link>
+    );
+  }
+
+  // Vertical icon-only layout when collapsed
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
       <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
