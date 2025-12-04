@@ -53,7 +53,7 @@ export function Sidebar() {
         <img 
           src={isExpanded ? MackinacLogoLight : MackniacLogo} 
           alt="Mackinac Logo" 
-          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-6' : 'h-10 w-10'}`}
+          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-8' : 'h-10 w-10'}`}
         />
       </div>
 
