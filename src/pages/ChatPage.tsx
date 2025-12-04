@@ -128,7 +128,7 @@ export default function ChatPage() {
   const [showDocBanner, setShowDocBanner] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   // Track whether we've scrolled to position the current streaming AI message
   const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
@@ -165,6 +165,12 @@ export default function ChatPage() {
       chatInputRef.current.focus();
     }
   }, [isLoadingTemplates, uploadingFiles, messages.length]);
+
+  // Conversation title state
+  const [conversationTitle, setConversationTitle] = useState("New conversation");
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editingTitleValue, setEditingTitleValue] = useState("");
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -915,6 +921,11 @@ export default function ChatPage() {
       setConversationId(currentConversationId);
     }
     
+    // Auto-generate title from first message
+    if (messages.length === 0 && messageText.trim()) {
+      generateTitleFromMessage(messageText.trim());
+    }
+    
     setMessages(prev => [...prev, userMessage]);
     // Reset scroll tracking for new conversation turn
     hasScrolledToCurrentMessageRef.current = null;
@@ -1420,32 +1431,96 @@ export default function ChatPage() {
     }));
   };
 
+  // Handle title edit save
+  const handleSaveTitle = () => {
+    if (editingTitleValue.trim()) {
+      setConversationTitle(editingTitleValue.trim());
+      // Update in conversation history if exists
+      setConversationHistory(prev => prev.map(conv => 
+        conv.id === conversationId ? { ...conv, title: editingTitleValue.trim() } : conv
+      ));
+    }
+    setIsEditingTitle(false);
+  };
+
+  // Focus title input when editing starts
+  useEffect(() => {
+    if (isEditingTitle && titleInputRef.current) {
+      titleInputRef.current.focus();
+      titleInputRef.current.select();
+    }
+  }, [isEditingTitle]);
+
+  // Auto-generate title from first user message
+  const generateTitleFromMessage = (message: string) => {
+    const title = message.slice(0, 50) + (message.length > 50 ? "..." : "");
+    setConversationTitle(title);
+    return title;
+  };
+
   return <div className="h-screen flex flex-col bg-background">
-      <div className="border-b p-4 flex items-center justify-between bg-white">
-        <div className="w-[300px]">
-          <div className="flex items-center gap-2">
-            <Select
-              value={selectedTemplateId}
-              onValueChange={handleTemplateChange}
-              disabled={isLoadingTemplates || isLoading}
-            >
-              <SelectTrigger className="w-full bg-background">
-                <SelectValue placeholder={isLoadingTemplates ? "Loading templates..." : "Select a template"} />
-              </SelectTrigger>
-              <SelectContent className="bg-popover z-50">
-                {templates.map((template) => (
-                  <SelectItem key={template.id} value={template.id}>
-                    <div className="flex items-center gap-2">
-                      <span>{template.name}</span>
-                      {template.is_active && (
-                        <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">Active</span>
-                      )}
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="border-b p-3 flex items-center justify-between bg-background">
+        <div className="flex items-center gap-2">
+          {isEditingTitle ? (
+            <Input
+              ref={titleInputRef}
+              value={editingTitleValue}
+              onChange={(e) => setEditingTitleValue(e.target.value)}
+              onBlur={handleSaveTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveTitle();
+                if (e.key === 'Escape') setIsEditingTitle(false);
+              }}
+              className="h-8 w-[300px] text-sm font-medium"
+            />
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-muted transition-colors text-sm font-medium">
+                  <span className="max-w-[300px] truncate">{conversationTitle}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48 bg-popover">
+                <DropdownMenuItem onClick={() => {
+                  const conv = conversationHistory.find(c => c.id === conversationId);
+                  if (conv) {
+                    toggleConversationPin(conv.id);
+                  }
+                }}>
+                  {conversationHistory.find(c => c.id === conversationId)?.pinned ? (
+                    <>
+                      <PinOff className="h-4 w-4 mr-2" />
+                      Unstar
+                    </>
+                  ) : (
+                    <>
+                      <Pin className="h-4 w-4 mr-2" />
+                      Star
+                    </>
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => {
+                  setEditingTitleValue(conversationTitle);
+                  setIsEditingTitle(true);
+                }}>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => {
+                    if (conversationId) {
+                      deleteConversation(conversationId);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
         
         <div className="flex items-center gap-2">
@@ -1454,7 +1529,7 @@ export default function ChatPage() {
               <Tooltip>
                 <SheetTrigger asChild>
                   <TooltipTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="ghost" size="sm">
                       <History className="h-4 w-4" />
                     </Button>
                   </TooltipTrigger>
@@ -1590,6 +1665,9 @@ export default function ChatPage() {
           isLoading={isLoading}
           isLoadingTemplates={isLoadingTemplates}
           uploadingFiles={uploadingFiles}
+          templates={templates}
+          selectedTemplateId={selectedTemplateId}
+          onTemplateChange={handleTemplateChange}
         />
       ) : (
         <>
@@ -1829,65 +1907,96 @@ export default function ChatPage() {
             </div>
           </div>
 
-          <div className="p-4 bg-background shadow-lg rounded-lg">
-            {/* File Preview Area */}
-            {selectedFiles.length > 0 && <div className="mb-3 p-3 bg-muted rounded-lg">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-muted-foreground">
-                  {selectedFiles.length} file(s) selected
-                </span>
-              </div>
-              <div className="space-y-2">
-                {selectedFiles.map((file, index) => {
-                  const FileIcon = getFileIcon(file.type);
-                  return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
-                    <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{file.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => removeFile(index)} className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground">
-                      <X className="h-3 w-3" />
+          <div className="p-4 bg-background">
+            <div className="max-w-3xl mx-auto space-y-3">
+              {/* File Preview Area */}
+              {selectedFiles.length > 0 && <div className="p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {selectedFiles.length} file(s) selected
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {selectedFiles.map((file, index) => {
+                    const FileIcon = getFileIcon(file.type);
+                    return <div key={index} className="flex items-center gap-2 p-2 bg-background rounded border">
+                      <FileIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{file.name}</p>
+                        <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => removeFile(index)} className="h-6 w-6 p-0 hover:bg-destructive hover:text-destructive-foreground">
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>;
+                  })}
+                </div>
+              </div>}
+
+              {/* Textarea Row */}
+              <div className="border border-input rounded-lg bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                <Textarea 
+                  ref={chatInputRef}
+                  value={input} 
+                  onChange={e => setInput(e.target.value)} 
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
+                  className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none" 
+                  disabled={uploadingFiles || isLoadingTemplates}
+                />
+                
+                {/* Controls Row */}
+                <div className="flex items-center justify-between px-3 py-2 border-t border-input/50">
+                  {/* Left: Attachment */}
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    onClick={() => fileInputRef.current?.click()} 
+                    disabled={isLoading || uploadingFiles} 
+                    className="h-8 w-8 p-0 hover:bg-accent"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Right: Send + Model Dropdown */}
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      onClick={handleSendMessage} 
+                      disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
+                      size="sm" 
+                      className="h-8 px-3"
+                    >
+                      {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </Button>
-                  </div>;
-                })}
+                    
+                    <Select
+                      value={selectedTemplateId}
+                      onValueChange={handleTemplateChange}
+                      disabled={isLoadingTemplates || isLoading}
+                    >
+                      <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs bg-background">
+                        <SelectValue placeholder="Model" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover z-50">
+                        {templates.map((template) => (
+                          <SelectItem key={template.id} value={template.id} className="text-xs">
+                            {template.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
-            </div>}
 
-            {/* Integrated Input Field */}
-            <div className="relative flex items-center bg-background border border-input rounded-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => fileInputRef.current?.click()} 
-                disabled={isLoading || uploadingFiles} 
-                className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
-              >
-                <Paperclip className="h-4 w-4" />
-              </Button>
-              
-              <Input 
-                ref={chatInputRef}
-                value={input} 
-                onChange={e => setInput(e.target.value)} 
-                onKeyDown={handleKeyPress} 
-                placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
-                className="flex-1 border-0 bg-transparent pl-12 pr-12 focus-visible:ring-0 focus-visible:ring-offset-0" 
-                disabled={uploadingFiles || isLoadingTemplates}
-              />
-              
-              <Button 
-                onClick={handleSendMessage} 
-                disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 
-                size="sm" 
-                className="absolute right-2 z-10 h-8 w-8 p-0"
-              >
-                {isLoading || uploadingFiles ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              </Button>
+              {/* Hidden File Input */}
+              <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
             </div>
-
-            {/* Hidden File Input */}
-            <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
           </div>
         </>
       )}

@@ -1,7 +1,14 @@
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Paperclip, Send, Loader2, X } from "lucide-react";
 import { useRef, useEffect } from "react";
+
+interface PromptTemplate {
+  id: string;
+  name: string;
+  is_active?: boolean;
+}
 
 interface ChatWelcomeScreenProps {
   userName: string;
@@ -16,6 +23,9 @@ interface ChatWelcomeScreenProps {
   isLoading: boolean;
   isLoadingTemplates: boolean;
   uploadingFiles: boolean;
+  templates?: PromptTemplate[];
+  selectedTemplateId?: string;
+  onTemplateChange?: (templateId: string) => void;
 }
 
 const SUGGESTIONS = [
@@ -62,9 +72,12 @@ export function ChatWelcomeScreen({
   isLoading,
   isLoadingTemplates,
   uploadingFiles,
+  templates = [],
+  selectedTemplateId,
+  onTemplateChange,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Focus input when loading completes
   useEffect(() => {
@@ -73,9 +86,16 @@ export function ChatWelcomeScreen({
     }
   }, [isLoadingTemplates, uploadingFiles]);
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      onSend();
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 bg-background">
-      <div className="w-full max-w-2xl space-y-8">
+      <div className="w-full max-w-3xl space-y-8">
         {/* Greeting */}
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-semibold text-foreground">
@@ -122,49 +142,75 @@ export function ChatWelcomeScreen({
             </div>
           )}
 
-          {/* Input Container */}
-          <div className="relative flex items-center bg-background border border-input rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoading || uploadingFiles}
-              className="absolute left-2 z-10 h-8 w-8 p-0 hover:bg-accent"
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-
-            <Input
+          {/* Input Container - Two Row Layout */}
+          <div className="border border-input rounded-lg bg-background shadow-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+            <Textarea
               ref={inputRef}
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
-              onKeyDown={onKeyPress}
+              onKeyDown={handleKeyDown}
               placeholder={
                 isLoadingTemplates
                   ? "Loading templates..."
                   : "What would you like to know?"
               }
-              className="flex-1 border-0 bg-transparent pl-12 pr-12 py-6 text-base focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="min-h-[80px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none text-base"
               disabled={uploadingFiles || isLoadingTemplates}
             />
+            
+            {/* Controls Row */}
+            <div className="flex items-center justify-between px-3 py-2 border-t border-input/50">
+              {/* Left: Attachment */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isLoading || uploadingFiles}
+                className="h-8 w-8 p-0 hover:bg-accent"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
 
-            <Button
-              onClick={onSend}
-              disabled={
-                isLoading ||
-                uploadingFiles ||
-                (!input.trim() && selectedFiles.length === 0) ||
-                isLoadingTemplates
-              }
-              size="sm"
-              className="absolute right-2 z-10 h-8 w-8 p-0"
-            >
-              {isLoading || uploadingFiles ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
+              {/* Right: Send + Model Dropdown */}
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={onSend}
+                  disabled={
+                    isLoading ||
+                    uploadingFiles ||
+                    (!input.trim() && selectedFiles.length === 0) ||
+                    isLoadingTemplates
+                  }
+                  size="sm"
+                  className="h-8 px-3"
+                >
+                  {isLoading || uploadingFiles ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+                
+                {templates.length > 0 && onTemplateChange && (
+                  <Select
+                    value={selectedTemplateId}
+                    onValueChange={onTemplateChange}
+                    disabled={isLoadingTemplates || isLoading}
+                  >
+                    <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs bg-background">
+                      <SelectValue placeholder="Model" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover z-50">
+                      {templates.map((template) => (
+                        <SelectItem key={template.id} value={template.id} className="text-xs">
+                          {template.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Hidden File Input */}
