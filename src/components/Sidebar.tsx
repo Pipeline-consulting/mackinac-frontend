@@ -1,22 +1,25 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft, Star } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, Star } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "./ui/popover";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "./ui/hover-card";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
-import MackinacLogoLight from "@/assets/MackinacLogo-Light.svg";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 
 export function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const { starredConversations, newlyStarredId, toggleStar } = useStarredConversations();
+  const { starredConversations, toggleStar } = useStarredConversations();
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -27,136 +30,65 @@ export function Sidebar() {
     navigate('/chat', { replace: true });
   };
 
-  // Compute chat URL outside JSX to avoid URL encoding issues
   const activeConversationId = sessionStorage.getItem('activeConversationId');
   const chatUrl = activeConversationId ? `/chat?conversation=${activeConversationId}` : '/';
   
   return (
-    <div className={`${isExpanded ? 'w-48' : 'w-16'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
+    <div className="w-16 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
       {/* Logo */}
       <div className="p-3 flex justify-center">
-        {isExpanded ? (
+        <div className="group cursor-pointer">
           <img 
-            src={MackinacLogoLight} 
+            src={MackniacLogo} 
             alt="Mackinac Logo" 
-            className="h-8 object-contain transition-all duration-200"
+            className="h-10 w-10 object-contain transition-all duration-200 
+              brightness-0 invert 
+              group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
+              group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
           />
-        ) : (
-          <div className="group cursor-pointer">
-            <img 
-              src={MackniacLogo} 
-              alt="Mackinac Logo" 
-              className="h-10 w-10 object-contain transition-all duration-200 
-                brightness-0 invert 
-                group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
-                group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
-            />
-          </div>
-        )}
+        </div>
       </div>
 
       {/* New Chat Button */}
-      <div className={`w-full flex ${isExpanded ? 'px-3' : 'justify-center'} py-2`}>
-        <button 
-          onClick={handleNewChat}
-          className={isExpanded ? 'w-full' : ''}
-        >
-          <div className={`bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'rounded-xl px-3 py-2 justify-center gap-2' : 'rounded-full p-2.5 justify-center'}`}>
-            <Plus className={`text-white ${isExpanded ? 'h-4 w-4' : 'h-6 w-6'}`} />
-            {isExpanded && <span className="text-white text-sm font-medium">New Chat</span>}
+      <div className="w-full flex justify-center py-2">
+        <button onClick={handleNewChat}>
+          <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
+            <Plus className="text-white h-6 w-6" />
           </div>
         </button>
       </div>
 
       {/* Navigation */}
       <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
-        <div className={`flex flex-col ${isExpanded ? 'items-stretch' : 'items-center'}`}>
+        <div className="flex flex-col items-center">
           <NavItem 
             to={chatUrl}
             icon={<MessageSquare className="h-6 w-6" />} 
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
-            isExpanded={isExpanded} 
           />
-          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} isExpanded={isExpanded} />
+          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
           
           {user?.roles?.includes('admin') && (
             <>
-              <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} isExpanded={isExpanded} />
-              <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} isExpanded={isExpanded} />
+              <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
+              <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} />
             </>
           )}
-        </div>
 
-        {/* Starred Conversations Section - Only visible when expanded */}
-        {isExpanded && starredConversations.length > 0 && (
-          <div className="mt-4 px-1">
-            <div className="px-2 py-1.5 text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider">
-              Starred
-            </div>
-            <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-mine-shaft-700 scrollbar-track-transparent">
-              {starredConversations.map((conv) => (
-                <div
-                  key={conv.external_conversation_id}
-                  className={`group relative flex items-center ${
-                    newlyStarredId === conv.external_conversation_id ? 'animate-starred-enter' : ''
-                  }`}
-                >
-                  <Link
-                    to={`/chat?conversation=${conv.external_conversation_id}`}
-                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors"
-                  >
-                    {conv.title || 'Untitled'}
-                  </Link>
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleStar(conv.external_conversation_id, conv.title || 'Untitled');
-                    }}
-                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
-                    title="Unstar conversation"
-                  >
-                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+          {/* Starred Conversations - Only show if there are starred items */}
+          {starredConversations.length > 0 && (
+            <StarredNavItem 
+              starredConversations={starredConversations} 
+              toggleStar={toggleStar} 
+            />
+          )}
+        </div>
       </nav>
 
       {/* User Section */}
-      <div className="p-3">
-        {isExpanded ? (
-          <div className="flex items-center gap-3">
-            <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">
-                {user?.name || 'User'}
-              </p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">
-                {user?.email || ''}
-              </p>
-            </div>
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground flex-shrink-0"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-            <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
-          </div>
-        )}
+      <div className="p-3 flex justify-center">
+        <UserProfileSection user={user} logout={logout} />
       </div>
     </div>
   );
@@ -167,27 +99,9 @@ interface NavItemProps {
   icon: React.ReactNode;
   label: string;
   isActive: boolean;
-  isExpanded: boolean;
 }
 
-function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
-  if (isExpanded) {
-    // Horizontal layout when expanded - compact size
-    return (
-      <Link to={to} className="w-full mb-0.5">
-        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${
-          isActive 
-            ? 'bg-mine-shaft-800 text-sidebar-foreground' 
-            : 'text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50'
-        }`}>
-          <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
-          <span className="text-xs font-medium">{label}</span>
-        </div>
-      </Link>
-    );
-  }
-
-  // Vertical icon-only layout when collapsed
+function NavItem({ to, icon, label, isActive }: NavItemProps) {
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
       <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
@@ -204,13 +118,69 @@ function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
   );
 }
 
+interface StarredNavItemProps {
+  starredConversations: Array<{ external_conversation_id: string; title: string }>;
+  toggleStar: (id: string, title: string) => void;
+}
+
+function StarredNavItem({ starredConversations, toggleStar }: StarredNavItemProps) {
+  return (
+    <HoverCard openDelay={100} closeDelay={200}>
+      <HoverCardTrigger asChild>
+        <div className="w-full flex justify-center mb-2 cursor-pointer">
+          <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
+            <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-800/50">
+              <Star className="h-6 w-6" />
+            </div>
+            <span className="text-[10px] font-medium">Starred</span>
+          </div>
+        </div>
+      </HoverCardTrigger>
+      <HoverCardContent 
+        side="right" 
+        align="start"
+        className="w-56 bg-mine-shaft-800 border-mine-shaft-700 p-2"
+      >
+        <div className="text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider mb-2 px-2">
+          Starred Conversations
+        </div>
+        <div className="max-h-64 overflow-y-auto">
+          {starredConversations.map((conv) => (
+            <div
+              key={conv.external_conversation_id}
+              className="group relative flex items-center"
+            >
+              <Link
+                to={`/chat?conversation=${conv.external_conversation_id}`}
+                className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
+              >
+                {conv.title || 'Untitled'}
+              </Link>
+              <button
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toggleStar(conv.external_conversation_id, conv.title || 'Untitled');
+                }}
+                className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
+                title="Unstar conversation"
+              >
+                <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
 interface UserProfileSectionProps {
   user: any;
   logout: () => void;
-  isExpanded: boolean;
 }
 
-function UserProfileSection({ user, logout, isExpanded }: UserProfileSectionProps) {
+function UserProfileSection({ user, logout }: UserProfileSectionProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
