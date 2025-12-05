@@ -88,7 +88,7 @@
     @apply bg-background text-foreground;
   }
 
-  /* Minimal scrollbar styling - fade in on hover/scroll */
+  /* Minimal scrollbar styling */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -99,28 +99,18 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: transparent;
+    background: hsl(var(--muted-foreground) / 0.3);
     border-radius: 3px;
-    transition: background 0.2s ease;
   }
 
-  /* Show scrollbar on hover of scrollable container */
-  *:hover::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.25);
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
   }
 
-  *:hover::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.4);
-  }
-
-  /* Firefox scrollbar - thin and subtle */
+  /* Firefox scrollbar */
   * {
     scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  *:hover {
-    scrollbar-color: hsl(var(--muted-foreground) / 0.25) transparent;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
   }
 }
 

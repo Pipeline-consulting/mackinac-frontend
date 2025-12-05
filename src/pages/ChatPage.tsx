@@ -392,15 +392,6 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
     
-    // If no conversation param but we have a conversationId, clear everything for new chat
-    if (!conversationParam && conversationId) {
-      setMessages([]);
-      setConversationId(null);
-      setInput('');
-      autoSendTriggeredRef.current = false;
-      return;
-    }
-    
     // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
     // More defensive check - don't reload if already loading or if it's the same conversation
     if (conversationParam && user?.id && !isLoadingConversation && 
