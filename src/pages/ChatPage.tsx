@@ -1508,12 +1508,11 @@ export default function ChatPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48 bg-popover">
                 <DropdownMenuItem onClick={() => {
-                  const conv = conversationHistory.find(c => c.id === conversationId);
-                  if (conv) {
-                    toggleConversationPin(conv.id);
+                  if (conversationId) {
+                    toggleStar(conversationId, conversationTitle || 'Untitled Conversation');
                   }
                 }}>
-                  {conversationHistory.find(c => c.id === conversationId)?.pinned ? (
+                  {isStarred(conversationId || '') ? (
                     <>
                       <PinOff className="h-4 w-4 mr-2" />
                       Unstar
