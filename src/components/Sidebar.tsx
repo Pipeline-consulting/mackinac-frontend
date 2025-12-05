@@ -35,11 +35,24 @@ export function Sidebar() {
     <div className={`${isExpanded ? 'w-48' : 'w-16'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
       {/* Logo */}
       <div className="p-3 flex justify-center">
-        <img 
-          src={isExpanded ? MackinacLogoLight : MackniacLogo} 
-          alt="Mackinac Logo" 
-          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-8' : 'h-10 w-10'}`}
-        />
+        {isExpanded ? (
+          <img 
+            src={MackinacLogoLight} 
+            alt="Mackinac Logo" 
+            className="h-8 object-contain transition-all duration-200"
+          />
+        ) : (
+          <div className="group cursor-pointer">
+            <img 
+              src={MackniacLogo} 
+              alt="Mackinac Logo" 
+              className="h-10 w-10 object-contain transition-all duration-200 
+                brightness-0 invert 
+                group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
+                group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
+            />
+          </div>
+        )}
       </div>
 
       {/* New Chat Button */}
