@@ -114,6 +114,29 @@
   }
 }
 
+/* Starred item animation */
+@keyframes starred-enter {
+  0% {
+    opacity: 0;
+    transform: translateX(-16px) scale(0.95);
+    background-color: hsl(var(--primary) / 0.25);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    background-color: hsl(var(--primary) / 0.15);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    background-color: transparent;
+  }
+}
+
+.animate-starred-enter {
+  animation: starred-enter 0.5s ease-out forwards;
+}
+
 .status-badge-active {
   @apply bg-green-100 text-green-800 border-green-200;
 }

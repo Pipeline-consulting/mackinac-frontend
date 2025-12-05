@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Popover,
   PopoverContent,
@@ -9,43 +9,18 @@ import {
 } from "./ui/popover";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import MackinacLogoLight from "@/assets/MackinacLogo-Light.svg";
-import { supabase } from "@/integrations/supabase/client";
-
-interface StarredConversation {
-  external_conversation_id: string;
-  title: string;
-}
+import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 
 export function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [starredConversations, setStarredConversations] = useState<StarredConversation[]>([]);
+  const { starredConversations, newlyStarredId } = useStarredConversations();
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
-
-  // Fetch starred conversations
-  useEffect(() => {
-    const fetchStarredConversations = async () => {
-      if (!user?.id) return;
-      
-      const { data, error } = await supabase
-        .from('agent_conversations')
-        .select('external_conversation_id, title')
-        .eq('user_id', user.id)
-        .eq('pinned', true)
-        .order('updated_at', { ascending: false });
-      
-      if (!error && data) {
-        setStarredConversations(data.filter(c => c.external_conversation_id));
-      }
-    };
-
-    fetchStarredConversations();
-  }, [user?.id]);
 
   const handleNewChat = () => {
     sessionStorage.removeItem('activeConversationId');
@@ -110,7 +85,9 @@ export function Sidebar() {
                 <Link
                   key={conv.external_conversation_id}
                   to={`/chat?conversation=${conv.external_conversation_id}`}
-                  className="block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors"
+                  className={`block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors ${
+                    newlyStarredId === conv.external_conversation_id ? 'animate-starred-enter' : ''
+                  }`}
                 >
                   {conv.title || 'Untitled'}
                 </Link>

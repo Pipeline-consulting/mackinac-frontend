@@ -15,6 +15,7 @@ import { formatConversationTime as formatConversationTimeUtil } from "@/utils/da
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
+import { useStarredConversations } from "../contexts/StarredConversationsContext";
 import { api } from "../lib/api";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
@@ -109,6 +110,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
+  const { toggleStar, isStarred } = useStarredConversations();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -725,7 +727,7 @@ export default function ChatPage() {
     // In a full implementation, you might want to call an API to delete the conversation
   };
 
-  // Function to pin/unpin conversation
+  // Function to pin/unpin conversation - uses shared context for sidebar animation
   const toggleConversationPin = async (conversationId: string) => {
     const conversation = conversationHistory.find(c => c.id === conversationId);
     if (!conversation) return;
@@ -738,39 +740,8 @@ export default function ChatPage() {
     );
     setConversationHistory(updatedHistory);
 
-    try {
-      const userId = (await supabase.auth.getUser()).data.user?.id;
-      if (!userId) throw new Error('User not authenticated');
-      
-      // Upsert in agent_conversations with conversation_url
-      const conversation_url = `/chat?conversation=${conversationId}`;
-      const { error } = await supabase
-        .from('agent_conversations')
-        .upsert({
-          user_id: userId,
-          external_conversation_id: conversationId,
-          conversation_url: conversation_url,
-          pinned: newPinnedState,
-          title: conversation.title || 'Untitled Conversation',
-          message_count: conversation.messages?.length || 0
-        }, {
-          onConflict: 'user_id,external_conversation_id'
-        });
-      
-      if (error) {
-        console.error('Agent conversations upsert error:', error);
-        throw error;
-      }
-    } catch (error) {
-      console.error('Error updating pin status:', error);
-      // Revert local state on error
-      setConversationHistory(conversationHistory);
-      toast({
-        title: "Error",
-        description: "Failed to update pin status. Please try again.",
-        variant: "destructive",
-      });
-    }
+    // Use shared context to update sidebar (with animation)
+    await toggleStar(conversationId, conversation.title || conversationTitle || 'Untitled Conversation');
   };
 
   // Sort conversations: pinned first, then by date
