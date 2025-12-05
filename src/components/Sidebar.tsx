@@ -26,6 +26,10 @@ export function Sidebar() {
     sessionStorage.removeItem('activeConversationId');
     navigate('/chat', { replace: true });
   };
+
+  // Compute chat URL outside JSX to avoid URL encoding issues
+  const activeConversationId = sessionStorage.getItem('activeConversationId');
+  const chatUrl = activeConversationId ? `/chat?conversation=${activeConversationId}` : '/';
   
   return (
     <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
@@ -55,10 +59,7 @@ export function Sidebar() {
       <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
         <div className={`flex flex-col ${isExpanded ? 'items-stretch' : 'items-center'}`}>
           <NavItem 
-            to={(() => {
-              const activeId = sessionStorage.getItem('activeConversationId');
-              return activeId ? `/chat?conversation=${activeId}` : '/';
-            })()}
+            to={chatUrl}
             icon={<MessageSquare className="h-6 w-6" />} 
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
