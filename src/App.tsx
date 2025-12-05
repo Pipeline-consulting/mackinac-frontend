@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
+import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
 import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
@@ -37,9 +38,10 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <SavedFoldersProvider>
-            <SavedRegulationsProvider>
-              <Routes>
+          <StarredConversationsProvider>
+            <SavedFoldersProvider>
+              <SavedRegulationsProvider>
+                <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/setup-account" element={<SetupAccountPage />} />
@@ -81,8 +83,9 @@ const App = () => (
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>
-            </SavedRegulationsProvider>
-          </SavedFoldersProvider>
+              </SavedRegulationsProvider>
+            </SavedFoldersProvider>
+          </StarredConversationsProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
