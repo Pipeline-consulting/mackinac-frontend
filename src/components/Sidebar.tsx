@@ -32,45 +32,45 @@ export function Sidebar() {
   const chatUrl = activeConversationId ? `/chat?conversation=${activeConversationId}` : '/';
   
   return (
-    <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
+    <div className={`${isExpanded ? 'w-48' : 'w-14'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
       {/* Logo */}
-      <div className="p-3 flex justify-center">
+      <div className="p-2 flex justify-center">
         <img 
           src={isExpanded ? MackinacLogoLight : MackniacLogo} 
           alt="Mackinac Logo" 
-          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-8' : 'h-10 w-10'}`}
+          className={`object-contain transition-all duration-200 ${isExpanded ? 'h-6' : 'h-7 w-7'}`}
         />
       </div>
 
       {/* New Chat Button */}
-      <div className={`w-full flex ${isExpanded ? 'px-3' : 'justify-center'} py-2`}>
+      <div className={`w-full flex ${isExpanded ? 'px-2' : 'justify-center'} py-1.5`}>
         <button 
           onClick={handleNewChat}
           className={isExpanded ? 'w-full' : ''}
         >
-          <div className={`rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'px-3 py-2 justify-center gap-2' : 'p-2.5 justify-center'}`}>
-            <Plus className={`text-white ${isExpanded ? 'h-4 w-4' : 'h-6 w-6'}`} />
-            {isExpanded && <span className="text-white text-sm font-medium">New Chat</span>}
+          <div className={`rounded-lg bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'px-2 py-1.5 justify-center gap-1.5' : 'p-1.5 justify-center'}`}>
+            <Plus className={`text-white ${isExpanded ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
+            {isExpanded && <span className="text-white text-xs font-medium">New Chat</span>}
           </div>
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
+      <nav className="px-1.5 py-2 flex-1 overflow-y-auto flex flex-col">
         <div className={`flex flex-col ${isExpanded ? 'items-stretch' : 'items-center'}`}>
           <NavItem 
             to={chatUrl}
-            icon={<MessageSquare className="h-6 w-6" />} 
+            icon={<MessageSquare className="h-4 w-4" />} 
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
             isExpanded={isExpanded} 
           />
-          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} isExpanded={isExpanded} />
+          <NavItem to="/feed" icon={<Library className="h-4 w-4" />} label="Library" isActive={isActive("/feed")} isExpanded={isExpanded} />
           
           {user?.roles?.includes('admin') && (
             <>
-              <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} isExpanded={isExpanded} />
-              <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} isExpanded={isExpanded} />
+              <NavItem to="/agents" icon={<Bot className="h-4 w-4" />} label="Agent" isActive={isActive("/agents")} isExpanded={isExpanded} />
+              <NavItem to="/feedback" icon={<MessageCircle className="h-4 w-4" />} label="Feedback" isActive={isActive("/feedback")} isExpanded={isExpanded} />
             </>
           )}
         </div>
@@ -114,32 +114,32 @@ export function Sidebar() {
       </nav>
 
       {/* User Section */}
-      <div className="p-3">
+      <div className="p-2">
         {isExpanded ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">
+              <p className="text-xs font-medium text-sidebar-foreground truncate">
                 {user?.name || 'User'}
               </p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">
+              <p className="text-[10px] text-sidebar-foreground/60 truncate">
                 {user?.email || ''}
               </p>
             </div>
             <button
               onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground flex-shrink-0"
+              className="p-1 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground flex-shrink-0"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-1.5">
             <button
               onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
+              className="p-1 rounded-lg hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground/60 hover:text-sidebar-foreground"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-4 w-4" />
             </button>
             <UserProfileSection user={user} logout={logout} isExpanded={isExpanded} />
           </div>
@@ -176,16 +176,16 @@ function NavItem({ to, icon, label, isActive, isExpanded }: NavItemProps) {
 
   // Vertical icon-only layout when collapsed
   return (
-    <Link to={to} className="w-full flex justify-center mb-2">
-      <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
+    <Link to={to} className="w-full flex justify-center mb-1.5">
+      <div className={`flex flex-col items-center gap-0.5 w-full transition-opacity duration-200 ${
         isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
       }`}>
-        <div className={`p-2.5 rounded-xl transition-colors ${
+        <div className={`p-1.5 rounded-lg transition-colors ${
           isActive ? 'bg-mine-shaft-800' : 'hover:bg-mine-shaft-800/50'
         }`}>
           {icon}
         </div>
-        <span className="text-[10px] font-medium">{label}</span>
+        <span className="text-[9px] font-medium">{label}</span>
       </div>
     </Link>
   );
@@ -203,11 +203,11 @@ function UserProfileSection({ user, logout, isExpanded }: UserProfileSectionProp
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="p-1 rounded-full hover:bg-mine-shaft-700 transition-colors flex-shrink-0">
+        <button className="p-0.5 rounded-full hover:bg-mine-shaft-700 transition-colors flex-shrink-0">
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
-            className="h-10 w-10 rounded-full object-cover" 
+            className="h-7 w-7 rounded-full object-cover" 
           />
         </button>
       </PopoverTrigger>
