@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft, Star } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -16,7 +16,7 @@ export function Sidebar() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
-  const { starredConversations, newlyStarredId } = useStarredConversations();
+  const { starredConversations, newlyStarredId, toggleStar } = useStarredConversations();
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -83,15 +83,30 @@ export function Sidebar() {
             </div>
             <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-mine-shaft-700 scrollbar-track-transparent">
               {starredConversations.map((conv) => (
-                <Link
+                <div
                   key={conv.external_conversation_id}
-                  to={`/chat?conversation=${conv.external_conversation_id}`}
-                  className={`block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors ${
+                  className={`group relative flex items-center ${
                     newlyStarredId === conv.external_conversation_id ? 'animate-starred-enter' : ''
                   }`}
                 >
-                  {conv.title || 'Untitled'}
-                </Link>
+                  <Link
+                    to={`/chat?conversation=${conv.external_conversation_id}`}
+                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors"
+                  >
+                    {conv.title || 'Untitled'}
+                  </Link>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toggleStar(conv.external_conversation_id, conv.title || 'Untitled');
+                    }}
+                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
+                    title="Unstar conversation"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                  </button>
+                </div>
               ))}
             </div>
           </div>
