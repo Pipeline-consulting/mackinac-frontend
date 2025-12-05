@@ -32,7 +32,7 @@ export function Sidebar() {
   const chatUrl = activeConversationId ? `/chat?conversation=${activeConversationId}` : '/';
   
   return (
-    <div className={`${isExpanded ? 'w-60' : 'w-20'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
+    <div className={`${isExpanded ? 'w-48' : 'w-16'} h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden transition-all duration-200`}>
       {/* Logo */}
       <div className="p-3 flex justify-center">
         <img 
