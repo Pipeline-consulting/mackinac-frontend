@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, ChevronRight, ChevronLeft } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   Popover,
   PopoverContent,
@@ -10,7 +10,6 @@ import {
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import MackinacLogoLight from "@/assets/MackinacLogo-Light.svg";
 import { supabase } from "@/integrations/supabase/client";
-import { useConversations } from "@/contexts/ConversationsContext";
 
 interface StarredConversation {
   external_conversation_id: string;
@@ -23,7 +22,6 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
   const [starredConversations, setStarredConversations] = useState<StarredConversation[]>([]);
-  const { recentConversations, clearNewFlag } = useConversations();
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -113,29 +111,6 @@ export function Sidebar() {
                   key={conv.external_conversation_id}
                   to={`/chat?conversation=${conv.external_conversation_id}`}
                   className="block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors"
-                >
-                  {conv.title || 'Untitled'}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Recent Conversations Section - Only visible when expanded */}
-        {isExpanded && recentConversations.length > 0 && (
-          <div className="mt-4 px-1">
-            <div className="px-2 py-1.5 text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider">
-              Recent
-            </div>
-            <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-mine-shaft-700 scrollbar-track-transparent">
-              {recentConversations.map((conv) => (
-                <Link
-                  key={conv.id}
-                  to={`/chat?conversation=${conv.id}`}
-                  className={`block px-2 py-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800/50 rounded-lg truncate transition-colors ${
-                    conv.isNew ? 'animate-slide-in-top' : ''
-                  }`}
-                  onAnimationEnd={() => conv.isNew && clearNewFlag(conv.id)}
                 >
                   {conv.title || 'Untitled'}
                 </Link>

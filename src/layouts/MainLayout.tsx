@@ -2,7 +2,6 @@ import { Outlet } from "react-router-dom";
 import { Sidebar } from "../components/Sidebar";
 import { useAuth } from "../contexts/AuthContext";
 import { Loader2 } from "lucide-react";
-import { ConversationsProvider } from "../contexts/ConversationsContext";
 
 export function MainLayout() {
   const { loading } = useAuth();
@@ -19,13 +18,11 @@ export function MainLayout() {
   }
 
   return (
-    <ConversationsProvider>
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 overflow-auto">
-          <Outlet />
-        </div>
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar />
+      <div className="flex-1 overflow-auto">
+        <Outlet />
       </div>
-    </ConversationsProvider>
+    </div>
   );
 }

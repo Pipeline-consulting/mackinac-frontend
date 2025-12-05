@@ -269,19 +269,3 @@
 .prose tbody tr:hover {
   @apply bg-muted/50 transition-colors;
 }
-
-/* Sidebar conversation slide-in animation */
-@keyframes slide-in-from-top {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-slide-in-top {
-  animation: slide-in-from-top 0.3s ease-out forwards;
-}
