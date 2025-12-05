@@ -61,7 +61,7 @@ export function Sidebar() {
           onClick={handleNewChat}
           className={isExpanded ? 'w-full' : ''}
         >
-          <div className={`rounded-xl bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'px-3 py-2 justify-center gap-2' : 'p-2.5 justify-center'}`}>
+          <div className={`bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center ${isExpanded ? 'rounded-xl px-3 py-2 justify-center gap-2' : 'rounded-full p-2.5 justify-center'}`}>
             <Plus className={`text-white ${isExpanded ? 'h-4 w-4' : 'h-6 w-6'}`} />
             {isExpanded && <span className="text-white text-sm font-medium">New Chat</span>}
           </div>
