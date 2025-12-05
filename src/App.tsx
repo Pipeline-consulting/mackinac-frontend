@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { URLDecoder } from "./components/URLDecoder";
 import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
@@ -36,10 +37,11 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
-          <SavedFoldersProvider>
-            <SavedRegulationsProvider>
-              <Routes>
+        <URLDecoder>
+          <AuthProvider>
+            <SavedFoldersProvider>
+              <SavedRegulationsProvider>
+                <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/setup-account" element={<SetupAccountPage />} />
@@ -80,10 +82,11 @@ const App = () => (
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />
-              </Routes>
-            </SavedRegulationsProvider>
-          </SavedFoldersProvider>
-        </AuthProvider>
+                </Routes>
+              </SavedRegulationsProvider>
+            </SavedFoldersProvider>
+          </AuthProvider>
+        </URLDecoder>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
