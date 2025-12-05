@@ -27,6 +27,7 @@ import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { useProfile } from "@/hooks/useProfile";
+import { useConversations } from "@/contexts/ConversationsContext";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -109,6 +110,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
+  const { addConversation } = useConversations();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -939,9 +941,12 @@ export default function ChatPage() {
       setConversationId(currentConversationId);
     }
     
-    // Auto-generate title from first message
+    // Auto-generate title from first message and add to sidebar
     if (messages.length === 0 && messageText.trim()) {
+      const title = messageText.trim().slice(0, 50) + (messageText.trim().length > 50 ? '...' : '');
       generateTitleFromMessage(messageText.trim());
+      // Add new conversation to sidebar with animation
+      addConversation(currentConversationId, title);
     }
     
     setMessages(prev => [...prev, userMessage]);
