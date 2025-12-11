@@ -128,11 +128,14 @@ export default function HomePage() {
             // Add search score if available (for search results)
             const searchScore = content.search_score ? ` (Score: ${content.search_score.toFixed(2)})` : '';
 
+            // Extract Act document info (e.g., "Act 78 of 1945")
+            const actDocument = content.act_info?.act_document || '';
+
             return {
               id: content._id || doc.id || Math.random().toString(),
               title: title + (isSearching ? searchScore : ''),
               description: description,
-              regulationId: content.section_number || content._id || doc.id,
+              regulationId: actDocument || content.section_number || content._id || doc.id,
               department: department,
               division: division,
               filed: filed,
