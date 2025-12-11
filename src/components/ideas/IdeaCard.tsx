@@ -3,14 +3,16 @@ import { Card } from '@/components/ui/card';
 import { VoteButtons } from './VoteButtons';
 import { StatusBadge } from './StatusBadge';
 import { formatDistanceToNow } from 'date-fns';
+import { highlightSearchTerm } from '@/utils/textHighlighter';
 import type { Idea } from '@/hooks/useIdeas';
 
 interface IdeaCardProps {
   idea: Idea;
   onClick: () => void;
+  searchQuery?: string;
 }
 
-export function IdeaCard({ idea, onClick }: IdeaCardProps) {
+export function IdeaCard({ idea, onClick, searchQuery = '' }: IdeaCardProps) {
   return (
     <Card 
       className="p-4 cursor-pointer hover:bg-muted/50 transition-colors"
@@ -25,13 +27,15 @@ export function IdeaCard({ idea, onClick }: IdeaCardProps) {
         
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-medium text-base line-clamp-2">{idea.title}</h3>
+            <h3 className="font-medium text-base line-clamp-2">
+              {highlightSearchTerm(idea.title, searchQuery)}
+            </h3>
             <StatusBadge status={idea.status} />
           </div>
           
           {idea.description && (
             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-              {idea.description}
+              {highlightSearchTerm(idea.description, searchQuery)}
             </p>
           )}
           
