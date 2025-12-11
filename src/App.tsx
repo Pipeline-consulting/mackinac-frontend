@@ -22,6 +22,7 @@ import HistoryPage from "./pages/HistoryPage";
 import RegulationDetailsPage from "./pages/RegulationDetailsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FeedbackPage from "./pages/FeedbackPage";
+import IdeasPage from "./pages/IdeasPage";
 import LoginPage from "./pages/LoginPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
@@ -80,6 +81,7 @@ const App = () => (
                     </ProtectedRoute>
                   } />
                   <Route path="settings" element={<SettingsPage />} />
+                  <Route path="ideas" element={<IdeasPage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>

@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, Star } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, Star, Lightbulb } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -83,6 +83,11 @@ export function Sidebar() {
               toggleStar={toggleStar} 
             />
           )}
+        </div>
+
+        {/* Ideas - positioned at bottom of nav, above user section */}
+        <div className="mt-auto flex flex-col items-center">
+          <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Ideas" isActive={isActive("/ideas")} />
         </div>
       </nav>
 
