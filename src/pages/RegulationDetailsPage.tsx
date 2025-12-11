@@ -104,8 +104,11 @@ export default function RegulationDetailsPage() {
     return params.get('tab') || 'original';
   });
   
-  // Document search state
-  const [searchQuery, setSearchQuery] = useState("");
+  // Document search state - initialize from URL param if coming from search
+  const [searchQuery, setSearchQuery] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('search') || '';
+  });
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
