@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -105,26 +105,29 @@ export default function RegulationDetailsPage() {
   });
   
   // Document search state - initialize from URL param if coming from search
-  const [searchQuery, setSearchQuery] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('search') || '';
-  });
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
-  // Track if this is the first render (to preserve URL search param)
-  const isFirstRender = React.useRef(true);
-
-  // Reset search when switching tabs (but not on initial load)
-  React.useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
+  // Sync search query when navigating with URL param
+  useEffect(() => {
+    const urlSearch = searchParams.get('search');
+    if (urlSearch && searchQuery !== urlSearch) {
+      setSearchQuery(urlSearch);
     }
-    setSearchQuery("");
-    setCurrentMatchIndex(0);
-    setMatchCount(0);
-  }, [activeTab]);
+  }, [searchParams]);
+
+  // Reset search when switching tabs
+  const [prevTab, setPrevTab] = useState(activeTab);
+  useEffect(() => {
+    if (prevTab !== activeTab) {
+      setSearchQuery("");
+      setCurrentMatchIndex(0);
+      setMatchCount(0);
+      setPrevTab(activeTab);
+    }
+  }, [activeTab, prevTab]);
 
   // Save to folder state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
