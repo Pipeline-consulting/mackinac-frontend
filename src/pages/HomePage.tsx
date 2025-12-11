@@ -1,9 +1,7 @@
 import { useState, useEffect } from "react";
-import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -11,7 +9,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
-import { highlightSearchTerm } from "../utils/textHighlighter";
+import { FeedDocumentTable } from "../components/FeedDocumentTable";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -262,35 +260,20 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-            <div className="space-y-4">
-              {filteredRegulations.length === 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground">
-                    {isSearching ? `No regulations found for "${searchQuery}"` : 'No regulations found matching your criteria.'}
-                  </p>
-                </div>
-              ) : (
-                filteredRegulations.map(regulation => (
-                  <Link to={`/regulation/${regulation.id}?from=feed${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ''}`} key={regulation.id}>
-                    <div className="border border-mine-shaft-100 rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
-                      <div className="flex justify-between items-start">
-                        <div className="w-full">
-                          {/* Title: Rule Set Title */}
-                          <div className="mb-1">
-                            <h3 className="text-lg font-medium">{highlightSearchTerm(regulation.title, searchQuery)}</h3>
-                          </div>
-                          
-                          {/* Department - Bureau */}
-                          <div className="text-sm text-muted-foreground mb-2">
-                            {highlightSearchTerm(regulation.department, searchQuery)} - {highlightSearchTerm(regulation.division, searchQuery)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ))
-              )}
-            </div>
+            <FeedDocumentTable
+              documents={filteredRegulations}
+              searchQuery={searchQuery}
+              savedRegulations={savedRegulations}
+              onSave={(id) => {
+                // Toggle save - this will use the context's toggle function
+                const isSaved = savedRegulations.includes(id);
+                if (isSaved) {
+                  toast.success("Removed from saved");
+                } else {
+                  toast.success("Added to saved");
+                }
+              }}
+            />
             
             <div className="flex justify-between items-center mt-6">
               <div className="text-sm text-muted-foreground">
