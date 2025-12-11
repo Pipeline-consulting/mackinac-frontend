@@ -1,14 +1,40 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { highlightSearchTerm } from '@/utils/textHighlighter';
 
 interface MCLDocumentFormatterProps {
   content: any;
   title?: string;
+  searchQuery?: string;
+  currentMatchIndex?: number;
+  onMatchesFound?: (count: number) => void;
 }
 
-export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterProps) {
+export function MCLDocumentFormatter({ 
+  content, 
+  title,
+  searchQuery = '',
+  currentMatchIndex = 0,
+  onMatchesFound 
+}: MCLDocumentFormatterProps) {
   const [historyExpanded, setHistoryExpanded] = useState(false);
+
+  // Count matches when search query changes
+  useEffect(() => {
+    if (!searchQuery || !content) {
+      onMatchesFound?.(0);
+      return;
+    }
+    
+    const textContent = typeof content === 'string' ? content : content.content || '';
+    const actInfo = content.act_info || {};
+    const allText = (actInfo.act_description || '') + ' ' + (content.title || title || '') + ' ' + textContent;
+    
+    const regex = new RegExp(searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const matches = allText.match(regex);
+    onMatchesFound?.(matches?.length || 0);
+  }, [searchQuery, content, title, onMatchesFound]);
 
   const formattedContent = useMemo(() => {
     if (!content) return null;
@@ -53,7 +79,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
         return (
           <div key={index} className="mcl-section-content">
             <span className="mcl-sec-prefix">{secPrefix}</span>
-            <span> {rest}</span>
+            <span> {searchQuery ? highlightSearchTerm(rest, searchQuery) : rest}</span>
           </div>
         );
       }
@@ -75,7 +101,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
         return (
           <p key={index} className={`mcl-section-content ${indentClass}`}>
             <span className="font-semibold">{marker}</span>
-            <span> {text}</span>
+            <span> {searchQuery ? highlightSearchTerm(text, searchQuery) : text}</span>
           </p>
         );
       }
@@ -84,7 +110,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
       if (trimmed === trimmed.toUpperCase() && trimmed.length < 100 && /[A-Z]/.test(trimmed)) {
         return (
           <h3 key={index} className="mcl-heading-centered">
-            {trimmed}
+            {searchQuery ? highlightSearchTerm(trimmed, searchQuery) : trimmed}
           </h3>
         );
       }
@@ -92,7 +118,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
       // Regular paragraph
       return (
         <p key={index} className="mcl-section-content">
-          {trimmed}
+          {searchQuery ? highlightSearchTerm(trimmed, searchQuery) : trimmed}
         </p>
       );
     });
@@ -107,23 +133,26 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
       former: formerText,
       popular: popularText
     };
-  }, [content, title]);
+  }, [content, title, searchQuery]);
 
   if (!formattedContent) return null;
+
+  // Helper to apply highlighting
+  const highlight = (text: string) => searchQuery ? highlightSearchTerm(text, searchQuery) : text;
 
   return (
     <div className="mcl-document">
       {/* Act Title */}
       {formattedContent.actDescription && (
         <h1 className="mcl-title">
-          {formattedContent.actDescription}
+          {highlight(formattedContent.actDescription)}
         </h1>
       )}
       
       {/* Act Number */}
       {formattedContent.actNumber && (
         <p className="mcl-act-info">
-          {formattedContent.actNumber}
+          {highlight(formattedContent.actNumber)}
         </p>
       )}
 
@@ -132,7 +161,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
         <h2 className="mcl-section-header">
           <span className="mcl-section-number">{formattedContent.sectionNumber}</span>
           {formattedContent.sectionTitle && (
-            <span> {formattedContent.sectionTitle}</span>
+            <span> {highlight(formattedContent.sectionTitle)}</span>
           )}
         </h2>
       )}
@@ -161,7 +190,7 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
           
           {historyExpanded && (
             <div className="mt-2">
-              <p>{formattedContent.history}</p>
+              <p>{highlight(formattedContent.history)}</p>
             </div>
           )}
         </div>
@@ -170,14 +199,14 @@ export function MCLDocumentFormatter({ content, title }: MCLDocumentFormatterPro
       {/* Former Section */}
       {formattedContent.former && (
         <div className="mcl-former">
-          <span className="font-semibold">Former:</span> {formattedContent.former}
+          <span className="font-semibold">Former:</span> {highlight(formattedContent.former)}
         </div>
       )}
 
       {/* Popular Name */}
       {formattedContent.popular && (
         <div className="mcl-former">
-          <span className="font-semibold">Popular name:</span> {formattedContent.popular}
+          <span className="font-semibold">Popular name:</span> {highlight(formattedContent.popular)}
         </div>
       )}
     </div>

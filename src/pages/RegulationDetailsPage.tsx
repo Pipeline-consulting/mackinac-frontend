@@ -112,8 +112,15 @@ export default function RegulationDetailsPage() {
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
-  // Reset search when switching tabs
+  // Track if this is the first render (to preserve URL search param)
+  const isFirstRender = React.useRef(true);
+
+  // Reset search when switching tabs (but not on initial load)
   React.useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     setSearchQuery("");
     setCurrentMatchIndex(0);
     setMatchCount(0);
@@ -511,6 +518,9 @@ export default function RegulationDetailsPage() {
                           <MACDocumentFormatter 
                             content={formattedDocument.content}
                             title={formattedDocument.metadata?.title}
+                            searchQuery={searchQuery}
+                            currentMatchIndex={currentMatchIndex}
+                            onMatchesFound={setMatchCount}
                           />
                         ) : formattedDocument.source === 'Michigan Compiled Laws' || 
                            formattedDocument.raw_data?.chapter || 
@@ -518,6 +528,9 @@ export default function RegulationDetailsPage() {
                           <MCLDocumentFormatter 
                             content={formattedDocument.raw_data || formattedDocument}
                             title={formattedDocument.metadata?.title}
+                            searchQuery={searchQuery}
+                            currentMatchIndex={currentMatchIndex}
+                            onMatchesFound={setMatchCount}
                           />
                         ) : (
                           <ContentParser 
