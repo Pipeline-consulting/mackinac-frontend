@@ -11,6 +11,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
+import { highlightSearchTerm } from "../utils/textHighlighter";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -276,12 +277,12 @@ export default function HomePage() {
                         <div className="w-full">
                           {/* Title: Rule Set Title */}
                           <div className="mb-1">
-                            <h3 className="text-lg font-medium">{regulation.title}</h3>
+                            <h3 className="text-lg font-medium">{highlightSearchTerm(regulation.title, searchQuery)}</h3>
                           </div>
                           
                           {/* Department - Bureau */}
                           <div className="text-sm text-muted-foreground mb-2">
-                            {regulation.department} - {regulation.division}
+                            {highlightSearchTerm(regulation.department, searchQuery)} - {highlightSearchTerm(regulation.division, searchQuery)}
                           </div>
                         </div>
                       </div>
