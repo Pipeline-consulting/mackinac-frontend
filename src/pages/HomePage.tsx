@@ -271,7 +271,7 @@ export default function HomePage() {
                 </div>
               ) : (
                 filteredRegulations.map(regulation => (
-                  <Link to={`/regulation/${regulation.id}?from=feed`} key={regulation.id}>
+                  <Link to={`/regulation/${regulation.id}?from=feed${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ''}`} key={regulation.id}>
                     <div className="border border-mine-shaft-100 rounded-lg p-4 hover:shadow-md transition-shadow bg-card my-[14px]">
                       <div className="flex justify-between items-start">
                         <div className="w-full">
