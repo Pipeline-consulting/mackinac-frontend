@@ -82,6 +82,7 @@ export default function IdeasPage() {
               <IdeaCard
                 key={idea.id}
                 idea={idea}
+                searchQuery={search}
                 onClick={() => handleIdeaClick(idea)}
               />
             ))
