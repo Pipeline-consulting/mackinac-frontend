@@ -20,11 +20,11 @@ export interface Idea {
 export type FilterType = 'all' | 'my_ideas' | 'top_voted';
 export type SortType = 'newest' | 'oldest' | 'most_voted';
 
-export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest') {
+export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', search: string = '') {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['ideas', filter, sort, user?.id],
+    queryKey: ['ideas', filter, sort, search, user?.id],
     queryFn: async () => {
       // Fetch ideas
       let query = supabase
@@ -58,7 +58,7 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest') 
       const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
 
       // Combine data
-      const enrichedIdeas: Idea[] = (ideas || []).map(idea => {
+      let enrichedIdeas: Idea[] = (ideas || []).map(idea => {
         const ideaVotes = votes?.filter(v => v.idea_id === idea.id) || [];
         const voteCount = ideaVotes.reduce((acc, v) => acc + v.vote_type, 0);
         const userVote = user?.id ? ideaVotes.find(v => v.user_id === user.id)?.vote_type || null : null;
@@ -74,6 +74,15 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest') 
           author_avatar: author?.avatar_url || null,
         };
       });
+
+      // Filter by search
+      if (search.trim()) {
+        const searchLower = search.toLowerCase();
+        enrichedIdeas = enrichedIdeas.filter(idea =>
+          idea.title.toLowerCase().includes(searchLower) ||
+          (idea.description?.toLowerCase().includes(searchLower) ?? false)
+        );
+      }
 
       // Sort
       if (sort === 'newest') {

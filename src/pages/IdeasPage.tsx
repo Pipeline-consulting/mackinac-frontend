@@ -11,11 +11,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function IdeasPage() {
   const [filter, setFilter] = useState<FilterType>('all');
   const [sort, setSort] = useState<SortType>('newest');
+  const [search, setSearch] = useState('');
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
-  const { data: ideas, isLoading } = useIdeas(filter, sort);
+  const { data: ideas, isLoading } = useIdeas(filter, sort, search);
 
   const handleIdeaClick = (idea: Idea) => {
     setSelectedIdea(idea);
@@ -49,8 +50,10 @@ export default function IdeasPage() {
           <IdeasFilters
             filter={filter}
             sort={sort}
+            search={search}
             onFilterChange={setFilter}
             onSortChange={setSort}
+            onSearchChange={setSearch}
           />
         </div>
 
