@@ -2103,7 +2103,7 @@ export default function ChatPage() {
                 />
                 
                 {/* Controls Row */}
-                <div className="flex items-center justify-between px-3 py-2">
+                <div className="flex items-center justify-between px-3 py-2 bg-transparent border-t-0">
                   {/* Left: Attachment */}
                   <Button 
                     variant="ghost" 
