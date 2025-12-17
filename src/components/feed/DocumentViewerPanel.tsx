@@ -110,7 +110,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         content.source_url || documentData.source_url
       ),
       bureau: documentData.bureau,
-      section_number: documentData.section_number,
+      section_number: content.section_number || documentData.section_number,
       last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
       effective_status: documentData.effective_status,
       content: documentData.content,
