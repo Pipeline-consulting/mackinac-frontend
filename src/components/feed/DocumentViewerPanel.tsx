@@ -313,7 +313,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Search */}
-      <div className="p-3 border-b border-border bg-muted/30 shrink-0">
+      <div className="p-3 shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
