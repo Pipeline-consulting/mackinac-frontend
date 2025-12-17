@@ -24,7 +24,7 @@ interface SubmitIdeaDialogProps {
 
 export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) {
   const { user } = useAuth();
-  const [type, setType] = useState<'bug' | 'idea'>('idea');
+  const [type, setType] = useState<'bug' | 'idea'>('bug');
   
   // Bug fields
   const [bugTitle, setBugTitle] = useState('');
