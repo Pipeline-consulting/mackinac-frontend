@@ -103,7 +103,7 @@ export default function SetupAccountPage() {
 
         if (signUpError) throw signUpError;
 
-        // Update profile
+        // Update profile and mark setup as complete
         if (signUpData.user) {
           const { error: profileError } = await supabase
             .from('profiles')
@@ -111,6 +111,7 @@ export default function SetupAccountPage() {
               id: signUpData.user.id,
               name: name.trim(),
               email: inviteEmail,
+              setup_completed: true,
               updated_at: new Date().toISOString(),
             });
 
@@ -135,15 +136,16 @@ export default function SetupAccountPage() {
 
         if (updateError) throw updateError;
 
-        // Update profile
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
+        // Update profile and mark setup as complete
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        if (currentUser) {
           const { error: profileError } = await supabase
             .from('profiles')
             .upsert({
-              id: user.id,
+              id: currentUser.id,
               name: name.trim(),
-              email: user.email,
+              email: currentUser.email,
+              setup_completed: true,
               updated_at: new Date().toISOString(),
             });
 

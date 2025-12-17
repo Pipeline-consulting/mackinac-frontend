@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
+import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon, RefreshCw } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { Badge } from "../components/ui/badge";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
@@ -21,7 +21,8 @@ interface TeamMember {
   email: string;
   roles: string[];
   isAdmin: boolean;
-  status: string;
+  status: 'Active' | 'Pending';
+  setupCompleted: boolean;
 }
 
 export default function SettingsPage() {
@@ -53,6 +54,7 @@ export default function SettingsPage() {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [updatingRole, setUpdatingRole] = useState<string | null>(null);
+  const [sendingReminder, setSendingReminder] = useState<string | null>(null);
   
   // Check if current user is admin
   const isCurrentUserAdmin = user?.roles?.includes('admin') || false;
@@ -67,10 +69,10 @@ export default function SettingsPage() {
       console.log('Loading team members with roles...');
       setLoadingMembers(true);
       
-      // Fetch profiles
+      // Fetch profiles including setup_completed field
       const { data: profiles, error: profileError } = await supabase
         .from('profiles')
-        .select('id, name, email, created_at')
+        .select('id, name, email, created_at, setup_completed')
         .order('created_at', { ascending: false });
 
       if (profileError) {
@@ -93,13 +95,15 @@ export default function SettingsPage() {
       // Combine profiles with their roles
       const members: TeamMember[] = (profiles || []).map(profile => {
         const roles = userRoles?.filter(r => r.user_id === profile.id).map(r => r.role) || [];
+        const setupCompleted = profile.setup_completed ?? true; // Default to true for existing users
         return {
           id: profile.id,
           name: profile.name || profile.email?.split('@')[0] || 'User',
           email: profile.email,
           roles: roles,
           isAdmin: roles.includes('admin'),
-          status: 'Active',
+          status: setupCompleted ? 'Active' : 'Pending',
+          setupCompleted: setupCompleted,
         };
       });
 
@@ -433,6 +437,51 @@ export default function SettingsPage() {
       toast.error("Failed to remove team member");
     }
   };
+
+  const handleSendReminder = async (member: TeamMember) => {
+    setSendingReminder(member.id);
+    
+    try {
+      // Generate a new OTP for the user
+      const { error: otpError } = await supabase.functions.invoke('send-otp', {
+        body: {
+          email: member.email,
+          type: 'invite'
+        }
+      });
+
+      if (otpError) {
+        console.error('Error generating OTP:', otpError);
+        toast.error(`Failed to send reminder: ${otpError.message}`);
+        return;
+      }
+
+      // Build the invite link with email
+      const inviteLink = `${window.location.origin}/verify-otp?email=${encodeURIComponent(member.email)}&type=invite`;
+
+      // Send the reminder email
+      const { error: emailError } = await supabase.functions.invoke('send-reminder-email', {
+        body: {
+          name: member.name,
+          email: member.email,
+          inviteLink: inviteLink
+        }
+      });
+
+      if (emailError) {
+        console.error('Error sending reminder email:', emailError);
+        toast.error(`Failed to send reminder: ${emailError.message}`);
+        return;
+      }
+
+      toast.success(`Reminder sent to ${member.email}`);
+    } catch (error) {
+      console.error('Error sending reminder:', error);
+      toast.error('Failed to send reminder');
+    } finally {
+      setSendingReminder(null);
+    }
+  };
   
   return (
     <div className="p-6">
@@ -723,30 +772,51 @@ export default function SettingsPage() {
                             </span>
                           </TableCell>
                           <TableCell>
-                            {member.id !== user?.id && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                    <span className="sr-only">Delete member</span>
-                                    <Trash2 className="h-4 w-4 text-red-500" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This will remove {member.name} from your team. This action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteMember(member.id)}>
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
+                            <div className="flex items-center gap-1">
+                              {/* Send Reminder button - only for Pending users */}
+                              {member.status === 'Pending' && member.id !== user?.id && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-8 w-8 p-0"
+                                  onClick={() => handleSendReminder(member)}
+                                  disabled={sendingReminder === member.id}
+                                  title="Send reminder email"
+                                >
+                                  <span className="sr-only">Send reminder</span>
+                                  {sendingReminder === member.id ? (
+                                    <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
+                                  ) : (
+                                    <Mail className="h-4 w-4 text-shakespeare-600" />
+                                  )}
+                                </Button>
+                              )}
+                              {/* Delete button */}
+                              {member.id !== user?.id && (
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                      <span className="sr-only">Delete member</span>
+                                      <Trash2 className="h-4 w-4 text-red-500" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        This will remove {member.name} from your team. This action cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => handleDeleteMember(member.id)}>
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                         ))
