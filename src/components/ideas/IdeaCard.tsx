@@ -1,5 +1,6 @@
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Bug, Lightbulb, Image as ImageIcon } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { VoteButtons } from './VoteButtons';
 import { StatusBadge } from './StatusBadge';
 import { formatDistanceToNow } from 'date-fns';
@@ -14,19 +15,37 @@ interface IdeaCardProps {
 }
 
 export function IdeaCard({ idea, onClick, searchQuery = '', compact = false }: IdeaCardProps) {
+  const TypeIcon = idea.type === 'bug' ? Bug : Lightbulb;
+  const typeLabel = idea.type === 'bug' ? 'Bug' : 'Idea';
+  
+  // For ideas, show problem statement instead of description
+  const displayText = idea.type === 'idea' && idea.problem_statement 
+    ? idea.problem_statement 
+    : idea.description;
+
   if (compact) {
     return (
       <Card 
         className="p-3 cursor-pointer hover:bg-muted/50 transition-colors"
         onClick={onClick}
       >
+        <div className="flex items-center gap-1.5 mb-2">
+          <Badge variant={idea.type === 'bug' ? 'destructive' : 'secondary'} className="h-5 text-xs px-1.5">
+            <TypeIcon className="h-3 w-3 mr-1" />
+            {typeLabel}
+          </Badge>
+          {idea.type === 'bug' && idea.screenshot_url && (
+            <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />
+          )}
+        </div>
+        
         <h3 className="font-medium text-sm line-clamp-2 mb-2">
           {highlightSearchTerm(idea.title, searchQuery)}
         </h3>
         
-        {idea.description && (
+        {displayText && (
           <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
-            {highlightSearchTerm(idea.description, searchQuery)}
+            {highlightSearchTerm(displayText, searchQuery)}
           </p>
         )}
         
@@ -65,15 +84,28 @@ export function IdeaCard({ idea, onClick, searchQuery = '', compact = false }: I
         
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-medium text-base line-clamp-2">
-              {highlightSearchTerm(idea.title, searchQuery)}
-            </h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant={idea.type === 'bug' ? 'destructive' : 'secondary'} className="h-5 text-xs">
+                <TypeIcon className="h-3 w-3 mr-1" />
+                {typeLabel}
+              </Badge>
+              {idea.type === 'bug' && idea.screenshot_url && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Screenshot
+                </span>
+              )}
+            </div>
             <StatusBadge status={idea.status} />
           </div>
           
-          {idea.description && (
+          <h3 className="font-medium text-base line-clamp-2 mt-2">
+            {highlightSearchTerm(idea.title, searchQuery)}
+          </h3>
+          
+          {displayText && (
             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-              {highlightSearchTerm(idea.description, searchQuery)}
+              {highlightSearchTerm(displayText, searchQuery)}
             </p>
           )}
           

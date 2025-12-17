@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2, Pencil, X, Check } from 'lucide-react';
+import { Trash2, Pencil, X, Check, Bug, Lightbulb, ExternalLink } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 import { VoteButtons } from './VoteButtons';
 import { StatusBadge } from './StatusBadge';
 import { StatusSelector } from './StatusSelector';
@@ -52,6 +53,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
 
   if (!idea) return null;
 
+  const TypeIcon = idea.type === 'bug' ? Bug : Lightbulb;
+  const typeLabel = idea.type === 'bug' ? 'Bug Report' : 'Feature Idea';
+
   const handleStartEdit = () => {
     setEditTitle(idea.title);
     setEditDescription(idea.description || '');
@@ -71,10 +75,10 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
         title: editTitle.trim(),
         description: editDescription.trim(),
       });
-      toast.success('Idea updated');
+      toast.success('Feedback updated');
       setIsEditing(false);
     } catch (error) {
-      toast.error('Failed to update idea');
+      toast.error('Failed to update feedback');
     }
   };
 
@@ -90,10 +94,10 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   const handleDelete = async () => {
     try {
       await deleteIdea.mutateAsync(idea.id);
-      toast.success('Idea deleted');
+      toast.success('Feedback deleted');
       onOpenChange(false);
     } catch (error) {
-      toast.error('Failed to delete idea');
+      toast.error('Failed to delete feedback');
     }
   };
 
@@ -109,6 +113,13 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
                 userVote={idea.user_vote}
               />
               <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge variant={idea.type === 'bug' ? 'destructive' : 'secondary'}>
+                    <TypeIcon className="h-3 w-3 mr-1" />
+                    {typeLabel}
+                  </Badge>
+                </div>
+                
                 {isEditing ? (
                   <div className="space-y-3">
                     <Input
@@ -146,6 +157,56 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
               </div>
             </div>
           </DialogHeader>
+
+          {/* Type-specific content */}
+          {!isEditing && (
+            <div className="space-y-4 py-2">
+              {idea.type === 'bug' && idea.screenshot_url && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-medium">Screenshot</h4>
+                  <a
+                    href={idea.screenshot_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block relative group"
+                  >
+                    <img
+                      src={idea.screenshot_url}
+                      alt="Bug screenshot"
+                      className="w-full rounded-lg border max-h-64 object-contain bg-muted"
+                    />
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center">
+                      <span className="text-white text-sm flex items-center gap-1">
+                        <ExternalLink className="h-4 w-4" />
+                        View full size
+                      </span>
+                    </div>
+                  </a>
+                </div>
+              )}
+
+              {idea.type === 'idea' && (
+                <>
+                  {idea.problem_statement && (
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-medium">Problem to Solve</h4>
+                      <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-lg">
+                        {idea.problem_statement}
+                      </p>
+                    </div>
+                  )}
+                  {idea.desired_outcome && (
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-medium">Desired Outcome</h4>
+                      <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-lg">
+                        {idea.desired_outcome}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-between py-3">
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -202,9 +263,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Idea</AlertDialogTitle>
+            <AlertDialogTitle>Delete Feedback</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this idea? This action cannot be undone.
+              Are you sure you want to delete this feedback? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
