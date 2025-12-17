@@ -1,6 +1,4 @@
-
-import { useState } from "react";
-import { mockHistoryItems } from "../data/mockData";
+import { useState, useEffect } from "react";
 import { Input } from "../components/ui/input";
 import { Search, Trash2, FolderOpen, MoreVertical, Edit2 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -9,30 +7,86 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { useSavedFolders } from "../contexts/SavedFoldersContext";
 import { mockRegulations } from "../data/mockData";
 import { Button } from "../components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
   DropdownMenuTrigger 
 } from "../components/ui/dropdown-menu";
+import { format } from "date-fns";
+
+interface ConversationHistoryItem {
+  id: string;
+  external_conversation_id: string;
+  title: string;
+  updated_at: string;
+  message_count: number | null;
+}
 
 export default function HistoryPage() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
-  const [historyItems, setHistoryItems] = useState(mockHistoryItems);
+  const [historyItems, setHistoryItems] = useState<ConversationHistoryItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [savedSearch, setSavedSearch] = useState("");
   const { folders, deleteFolder, renameFolder } = useSavedFolders();
 
-  const filteredItems = historyItems.filter(item => item.title.toLowerCase().includes(search.toLowerCase()));
+  // Fetch conversations from database
+  useEffect(() => {
+    const fetchConversations = async () => {
+      if (!user?.id) return;
+      
+      setIsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('agent_conversations')
+          .select('id, external_conversation_id, title, updated_at, message_count')
+          .eq('user_id', user.id)
+          .order('updated_at', { ascending: false });
+        
+        if (error) {
+          console.error('Error fetching conversations:', error);
+          toast.error('Failed to load conversation history');
+        } else if (data) {
+          setHistoryItems(data.filter(item => item.external_conversation_id));
+        }
+      } catch (error) {
+        console.error('Error fetching conversations:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchConversations();
+  }, [user?.id]);
+
+  const filteredItems = historyItems.filter(item => 
+    item.title.toLowerCase().includes(search.toLowerCase())
+  );
   
-  const handleDelete = (id: string, event: React.MouseEvent) => {
-    event.preventDefault(); // Prevent navigation to detail page
-    event.stopPropagation(); // Stop event bubbling
+  const handleDelete = async (id: string, externalId: string, event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
     
-    // Remove the item from the list
-    setHistoryItems(prev => prev.filter(item => item.id !== id));
-    
-    // Show confirmation toast
-    toast.success("Conversation removed from history");
+    try {
+      const { error } = await supabase
+        .from('agent_conversations')
+        .delete()
+        .eq('id', id);
+      
+      if (error) {
+        toast.error('Failed to delete conversation');
+        return;
+      }
+      
+      setHistoryItems(prev => prev.filter(item => item.id !== id));
+      toast.success("Conversation removed from history");
+    } catch (error) {
+      console.error('Error deleting conversation:', error);
+      toast.error('Failed to delete conversation');
+    }
   };
 
   const handleDeleteFolder = (folderId: string) => {
@@ -74,6 +128,14 @@ export default function HistoryPage() {
 
   const savedRegulations = getSavedRegulations();
 
+  const formatDate = (dateString: string) => {
+    try {
+      return format(new Date(dateString), 'MMM d, yyyy h:mm a');
+    } catch {
+      return dateString;
+    }
+  };
+
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
@@ -100,34 +162,48 @@ export default function HistoryPage() {
         
         <TabsContent value="history">
           <div className="space-y-2">
-            {filteredItems.map(item => (
-              <Link to={`/regulation/${item.id}?from=history&tab=original`} key={item.id} className="block">
-                <div className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <h3 className="text-md font-medium">{item.title}</h3>
-                    <span className="text-sm text-muted-foreground">
-                      Last updated: {item.lastUpdated}
-                    </span>
-                    <div className="bg-secondary h-6 rounded-full flex items-center justify-center text-xs font-medium px-3">
-                      {item.messageCount} messages
-                    </div>
-                  </div>
-                  
-                  <button 
-                    onClick={(e) => handleDelete(item.id, e)} 
-                    className="p-2 rounded-full hover:bg-mine-shaft-100 dark:hover:bg-mine-shaft-800 text-muted-foreground hover:text-destructive transition-colors"
-                    aria-label="Delete history item"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </Link>
-            ))}
-
-            {filteredItems.length === 0 && (
+            {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">
-                No conversations found
+                Loading conversations...
               </div>
+            ) : (
+              <>
+                {filteredItems.map(item => (
+                  <Link 
+                    to={`/chat?conversation=${item.external_conversation_id}`} 
+                    key={item.id} 
+                    className="block"
+                  >
+                    <div className="border rounded-lg px-5 py-3 hover:shadow-md transition-shadow bg-card flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <h3 className="text-md font-medium">{item.title}</h3>
+                        <span className="text-sm text-muted-foreground">
+                          {formatDate(item.updated_at)}
+                        </span>
+                        {item.message_count !== null && item.message_count > 0 && (
+                          <div className="bg-secondary h-6 rounded-full flex items-center justify-center text-xs font-medium px-3">
+                            {item.message_count} messages
+                          </div>
+                        )}
+                      </div>
+                      
+                      <button 
+                        onClick={(e) => handleDelete(item.id, item.external_conversation_id, e)} 
+                        className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-destructive transition-colors"
+                        aria-label="Delete history item"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </Link>
+                ))}
+
+                {filteredItems.length === 0 && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No conversations found
+                  </div>
+                )}
+              </>
             )}
           </div>
         </TabsContent>

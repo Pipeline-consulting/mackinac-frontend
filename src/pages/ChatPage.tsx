@@ -115,7 +115,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
-  const { toggleStar, isStarred } = useStarredConversations();
+  const { toggleStar, isStarred, refreshStarred } = useStarredConversations();
   const { openTabs, activeTabId, openTab, updateTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -637,6 +637,28 @@ export default function ChatPage() {
         console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
         setMessages(convertedMessages);
         setConversationId(conversationId);
+        
+        // Fetch title from database
+        const { data: convRecord } = await supabase
+          .from('agent_conversations')
+          .select('title')
+          .eq('user_id', user.id)
+          .eq('external_conversation_id', conversationId)
+          .single();
+
+        if (convRecord?.title) {
+          setConversationTitle(convRecord.title);
+          console.log('✅ [loadConversationFromAPI] Loaded title from database:', convRecord.title);
+        } else {
+          // Generate title from first user message
+          const firstUserMsg = convertedMessages.find(m => m.sender === 'user');
+          if (firstUserMsg) {
+            const title = firstUserMsg.content.slice(0, 50) + (firstUserMsg.content.length > 50 ? '...' : '');
+            setConversationTitle(title);
+            console.log('✅ [loadConversationFromAPI] Generated title from first message:', title);
+          }
+        }
+        
         console.log('✅ [loadConversationFromAPI] Successfully loaded conversation');
       } else {
         console.error('❌ [loadConversationFromAPI] No conversation data returned');
@@ -1442,6 +1464,9 @@ export default function ChatPage() {
               }, {
                 onConflict: 'user_id,external_conversation_id'
               });
+            
+            // Refresh starred conversations to pick up the new title
+            await refreshStarred();
           }
         } catch (error) {
           console.error('Error saving title to database:', error);
