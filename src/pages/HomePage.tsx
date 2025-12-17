@@ -10,6 +10,10 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
 import { FeedDocumentTable } from "../components/FeedDocumentTable";
+import { useDocumentTabs } from "../components/feed/useDocumentTabs";
+import { DocumentTabs } from "../components/feed/DocumentTabs";
+import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
+import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -23,6 +27,9 @@ export default function HomePage() {
   const [selectedSource, setSelectedSource] = useState<string>("");
   const [totalCount, setTotalCount] = useState<number>(0);
   const [isSearching, setIsSearching] = useState(false);
+  
+  // Document tabs state
+  const { openTabs, activeTabId, openTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
   
   const itemsPerPage = 10;
 
@@ -187,153 +194,189 @@ export default function HomePage() {
     setCurrentPage(1); // Reset to first page when source changes
     setSearch(""); // Clear search when changing sources
   };
+
+  const handleDocumentClick = (doc: any) => {
+    openTab({
+      id: doc.id,
+      title: doc.title,
+      regulationId: doc.regulationId,
+    });
+  };
+
+  const hasOpenTabs = openTabs.length > 0;
   
   return (
-    <div className="p-6 bg-mine-shaft-50 min-h-screen">
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Feed'}</h1>
-        </div>
-        <div className="flex space-x-3 items-center">
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search regulations..." 
-              className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
-              value={search} 
-              onChange={e => setSearch(e.target.value)} 
-            />
+    <div className="h-screen flex flex-col bg-mine-shaft-50">
+      {/* Header */}
+      <div className="p-6 pb-0 shrink-0">
+        <div className="flex justify-between items-center mb-6">
+          <div className="flex items-center gap-4">
+            <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Feed'}</h1>
           </div>
-          
-          <Select value={selectedSource} onValueChange={handleSourceChange}>
-            <SelectTrigger className="w-[200px] bg-white">
-              <SelectValue placeholder="Select a source" />
-            </SelectTrigger>
-            <SelectContent>
-              {displaySources.map((source) => (
-                <SelectItem key={source.id} value={source.id}>
-                  {source.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex space-x-3 items-center">
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search regulations..." 
+                className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
+                value={search} 
+                onChange={e => setSearch(e.target.value)} 
+              />
+            </div>
+            
+            <Select value={selectedSource} onValueChange={handleSourceChange}>
+              <SelectTrigger className="w-[200px] bg-white">
+                <SelectValue placeholder="Select a source" />
+              </SelectTrigger>
+              <SelectContent>
+                {displaySources.map((source) => (
+                  <SelectItem key={source.id} value={source.id}>
+                    {source.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="bg-mine-shaft-100">
-              <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
-              <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="bg-mine-shaft-100">
+                <TabsTrigger value="all" className="data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white">All</TabsTrigger>
+                <TabsTrigger value="saved" className="data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white">Saved</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
         </div>
       </div>
       
-      <div className="mb-6">
-        {loading ? (
-          <div className="space-y-4">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="border border-mine-shaft-100 rounded-lg p-4 bg-card my-[14px]">
-                <div className="w-full">
-                  {/* Rule ID + Title skeleton */}
-                  <div className="flex items-baseline gap-2 mb-1">
-                    <Skeleton className="h-4 w-16" />
-                    <Skeleton className="h-5 w-64" />
-                  </div>
-                  
-                  {/* Department - Division skeleton */}
-                  <Skeleton className="h-4 w-48 mb-2" />
-                  
-                  {/* Description skeleton */}
-                  <div className="space-y-1 mb-3">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4" />
-                  </div>
-                  
-                  {/* Footer with dates and status skeleton */}
-                  <div className="flex justify-between items-center mt-3">
-                    <div className="flex items-center gap-4">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-3 w-24" />
+      {/* Main Content - Split View */}
+      <div className="flex-1 flex min-h-0 px-6 pb-6">
+        {/* Left Panel - Document List */}
+        <div className={cn(
+          "flex flex-col transition-all duration-300 ease-in-out",
+          hasOpenTabs ? "w-1/2 pr-3" : "w-full"
+        )}>
+          <div className="flex-1 min-h-0 overflow-auto">
+            {loading ? (
+              <div className="space-y-4">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="border border-mine-shaft-100 rounded-lg p-4 bg-card my-[14px]">
+                    <div className="w-full">
+                      <div className="flex items-baseline gap-2 mb-1">
+                        <Skeleton className="h-4 w-16" />
+                        <Skeleton className="h-5 w-64" />
+                      </div>
+                      <Skeleton className="h-4 w-48 mb-2" />
+                      <div className="space-y-1 mb-3">
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-3/4" />
+                      </div>
+                      <div className="flex justify-between items-center mt-3">
+                        <div className="flex items-center gap-4">
+                          <Skeleton className="h-3 w-20" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </div>
                     </div>
-                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <FeedDocumentTable
+                  documents={filteredRegulations}
+                  searchQuery={searchQuery}
+                  savedRegulations={savedRegulations}
+                  onSave={(id) => {
+                    const isSaved = savedRegulations.includes(id);
+                    if (isSaved) {
+                      toast.success("Removed from saved");
+                    } else {
+                      toast.success("Added to saved");
+                    }
+                  }}
+                  onDocumentClick={handleDocumentClick}
+                  activeDocId={activeTabId}
+                />
+                
+                <div className="flex justify-between items-center mt-6">
+                  <div className="text-sm text-muted-foreground">
+                    Showing {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} rules
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
+                      <ChevronLeft className="h-4 w-4" />
+                      <span className="ml-1">Previous</span>
+                    </Button>
+                    
+                    {totalPages <= 5 ?
+                      Array.from({
+                        length: totalPages
+                      }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+                            {pageNum}
+                          </Button>) :
+                      <>
+                        <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+                          1
+                        </Button>
+                        
+                        {currentPage > 3 && <Button variant="outline" size="sm" disabled>
+                            ...
+                          </Button>}
+                        
+                        {currentPage > 2 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
+                            {currentPage - 1}
+                          </Button>}
+                        
+                        {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700">
+                            {currentPage}
+                          </Button>}
+                        
+                        {currentPage < totalPages - 1 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
+                            {currentPage + 1}
+                          </Button>}
+                        
+                        {currentPage < totalPages - 2 && <Button variant="outline" size="sm" disabled>
+                            ...
+                          </Button>}
+                        
+                        <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
+                          {totalPages}
+                        </Button>
+                      </>}
+                    
+                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
+                      <span className="mr-1">Next</span>
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
-              </div>
-            ))}
+              </>
+            )}
           </div>
-        ) : (
-          <>
-            <FeedDocumentTable
-              documents={filteredRegulations}
-              searchQuery={searchQuery}
-              savedRegulations={savedRegulations}
-              onSave={(id) => {
-                // Toggle save - this will use the context's toggle function
-                const isSaved = savedRegulations.includes(id);
-                if (isSaved) {
-                  toast.success("Removed from saved");
-                } else {
-                  toast.success("Added to saved");
-                }
-              }}
-            />
-            
-            <div className="flex justify-between items-center mt-6">
-              <div className="text-sm text-muted-foreground">
-                Showing {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} rules
-              </div>
-              
-              <div className="flex space-x-2">
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  <ChevronLeft className="h-4 w-4" />
-                  <span className="ml-1">Previous</span>
-                </Button>
-                
-                {totalPages <= 5 ?
-              // Display all pages if there are 5 or fewer
-              Array.from({
-                length: totalPages
-              }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                    {pageNum}
-                  </Button>) :
-              // Display pagination with ellipsis for many pages
-              <>
-                    <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                      1
-                    </Button>
-                    
-                    {currentPage > 3 && <Button variant="outline" size="sm" disabled>
-                        ...
-                      </Button>}
-                    
-                    {currentPage > 2 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                        {currentPage - 1}
-                      </Button>}
-                    
-                    {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700">
-                        {currentPage}
-                      </Button>}
-                    
-                    {currentPage < totalPages - 1 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                        {currentPage + 1}
-                      </Button>}
-                    
-                    {currentPage < totalPages - 2 && <Button variant="outline" size="sm" disabled>
-                        ...
-                      </Button>}
-                    
-                    <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                      {totalPages}
-                    </Button>
-                  </>}
-                
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  <span className="mr-1">Next</span>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+        </div>
+
+        {/* Right Panel - Document Viewer */}
+        {hasOpenTabs && (
+          <div className="w-1/2 pl-3 flex flex-col min-h-0 border-l border-border">
+            <div className="bg-card rounded-lg flex flex-col flex-1 min-h-0 overflow-hidden">
+              <DocumentTabs
+                tabs={openTabs}
+                activeTabId={activeTabId}
+                onTabClick={setActiveDocTab}
+                onTabClose={closeTab}
+              />
+              {activeTabId && (
+                <div className="flex-1 min-h-0">
+                  <DocumentViewerPanel 
+                    docId={activeTabId} 
+                    searchQuery={searchQuery}
+                  />
+                </div>
+              )}
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
