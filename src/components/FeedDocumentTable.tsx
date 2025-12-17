@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { Bookmark } from "lucide-react";
 import {
   Table,
@@ -9,6 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { highlightSearchTerm } from "@/utils/textHighlighter";
+import { cn } from "@/lib/utils";
 
 interface Regulation {
   id: string;
@@ -26,6 +26,8 @@ interface FeedDocumentTableProps {
   searchQuery: string;
   savedRegulations: string[];
   onSave: (id: string) => void;
+  onDocumentClick?: (doc: Regulation) => void;
+  activeDocId?: string | null;
 }
 
 export function FeedDocumentTable({
@@ -33,6 +35,8 @@ export function FeedDocumentTable({
   searchQuery,
   savedRegulations,
   onSave,
+  onDocumentClick,
+  activeDocId,
 }: FeedDocumentTableProps) {
   if (documents.length === 0) {
     return (
@@ -47,6 +51,12 @@ export function FeedDocumentTable({
   }
 
   const isRepealed = (status: string) => status === "Under Review";
+
+  const handleRowClick = (doc: Regulation) => {
+    if (onDocumentClick) {
+      onDocumentClick(doc);
+    }
+  };
 
   return (
     <div className="border border-border rounded-lg bg-card overflow-hidden">
@@ -63,31 +73,32 @@ export function FeedDocumentTable({
           {documents.map((doc) => (
             <TableRow
               key={doc.id}
-              className="hover:bg-muted/30 cursor-pointer group"
+              className={cn(
+                "hover:bg-muted/30 cursor-pointer group transition-colors",
+                activeDocId === doc.id && "bg-shakespeare-50 hover:bg-shakespeare-100"
+              )}
+              onClick={() => handleRowClick(doc)}
             >
               <TableCell className="font-medium">
-                <Link
-                  to={`/regulation/${doc.id}?from=feed${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ""}`}
-                  className="text-primary hover:underline"
-                >
+                <span className={cn(
+                  "text-primary hover:underline",
+                  activeDocId === doc.id && "text-shakespeare-700"
+                )}>
                   {highlightSearchTerm(doc.regulationId || doc.title, searchQuery)}
-                </Link>
+                </span>
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {doc.sourceName === "Michigan Compiled Laws" ? "Statute" : "Rule"}
               </TableCell>
               <TableCell>
-                <Link
-                  to={`/regulation/${doc.id}?from=feed${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ""}`}
-                  className="block"
-                >
+                <div>
                   {isRepealed(doc.status) && (
                     <span className="text-destructive font-medium">Repealed - </span>
                   )}
                   <span className={isRepealed(doc.status) ? "text-muted-foreground" : ""}>
                     {highlightSearchTerm(doc.division || doc.description, searchQuery)}
                   </span>
-                </Link>
+                </div>
               </TableCell>
               <TableCell>
                 <button
