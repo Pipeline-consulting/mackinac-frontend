@@ -2098,13 +2098,12 @@ export default function ChatPage() {
                     }
                   }}
                   placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
-                  className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0" 
+                  className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none" 
                   disabled={uploadingFiles || isLoadingTemplates}
                 />
-              </div>
-              
-              {/* Controls Row */}
-              <div className="flex items-center justify-between px-1 py-1">
+                
+                {/* Controls Row */}
+                <div className="flex items-center justify-between px-3 py-2 bg-transparent border-t-0">
                   {/* Left: Attachment */}
                   <Button 
                     variant="ghost" 
@@ -2145,6 +2144,7 @@ export default function ChatPage() {
                     </Button>
                   </div>
                 </div>
+              </div>
 
               {/* Hidden File Input */}
               <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
