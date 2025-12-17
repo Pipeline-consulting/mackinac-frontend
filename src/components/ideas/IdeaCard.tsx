@@ -10,9 +10,47 @@ interface IdeaCardProps {
   idea: Idea;
   onClick: () => void;
   searchQuery?: string;
+  compact?: boolean;
 }
 
-export function IdeaCard({ idea, onClick, searchQuery = '' }: IdeaCardProps) {
+export function IdeaCard({ idea, onClick, searchQuery = '', compact = false }: IdeaCardProps) {
+  if (compact) {
+    return (
+      <Card 
+        className="p-3 cursor-pointer hover:bg-muted/50 transition-colors"
+        onClick={onClick}
+      >
+        <h3 className="font-medium text-sm line-clamp-2 mb-2">
+          {highlightSearchTerm(idea.title, searchQuery)}
+        </h3>
+        
+        {idea.description && (
+          <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+            {highlightSearchTerm(idea.description, searchQuery)}
+          </p>
+        )}
+        
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <img
+              src={idea.author_avatar || '/default-avatar.jpg'}
+              alt=""
+              className="h-4 w-4 rounded-full object-cover"
+            />
+            <span className="truncate max-w-[80px]">{idea.author_name || 'Anonymous'}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{idea.vote_count > 0 ? `+${idea.vote_count}` : idea.vote_count}</span>
+            <div className="flex items-center gap-0.5">
+              <MessageSquare className="h-3 w-3" />
+              <span>{idea.comment_count}</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card 
       className="p-4 cursor-pointer hover:bg-muted/50 transition-colors"
