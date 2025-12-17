@@ -33,12 +33,12 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
 
     try {
       await createIdea.mutateAsync({ title: title.trim(), description: description.trim() });
-      toast.success('Idea submitted successfully');
+      toast.success('Feedback submitted successfully');
       setTitle('');
       setDescription('');
       onOpenChange(false);
     } catch (error) {
-      toast.error('Failed to submit idea');
+      toast.error('Failed to submit feedback');
     }
   };
 
@@ -46,14 +46,14 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Submit an Idea</DialogTitle>
+          <DialogTitle>Submit Feedback</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="title">Title *</Label>
             <Input
               id="title"
-              placeholder="What's your idea?"
+              placeholder="Bug report or feature idea"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={200}
@@ -63,7 +63,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
             <Label htmlFor="description">Description (optional)</Label>
             <Textarea
               id="description"
-              placeholder="Provide more details about your idea..."
+              placeholder="Provide more details..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
@@ -75,7 +75,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
               Cancel
             </Button>
             <Button type="submit" disabled={createIdea.isPending}>
-              {createIdea.isPending ? 'Submitting...' : 'Submit Idea'}
+              {createIdea.isPending ? 'Submitting...' : 'Submit'}
             </Button>
           </DialogFooter>
         </form>
