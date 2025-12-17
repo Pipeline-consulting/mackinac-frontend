@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,13 +26,15 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
+  hideChat?: boolean;
 }
 
-export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '' }: DocumentViewerPanelProps) {
+export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '', hideChat = false }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
@@ -47,6 +49,43 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  
+  // Scroll-based header visibility
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const lastScrollTop = useRef(0);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  // Handle scroll to show/hide header
+  const handleScroll = useCallback((e: Event) => {
+    const target = e.target as HTMLElement;
+    const scrollTop = target.scrollTop;
+    const scrollDelta = scrollTop - lastScrollTop.current;
+    
+    // Only trigger after scrolling a bit (threshold of 10px)
+    if (Math.abs(scrollDelta) > 10) {
+      if (scrollDelta > 0 && scrollTop > 50) {
+        // Scrolling down - hide header
+        setHeaderVisible(false);
+      } else if (scrollDelta < 0) {
+        // Scrolling up - show header
+        setHeaderVisible(true);
+      }
+      lastScrollTop.current = scrollTop;
+    }
+  }, []);
+
+  // Attach scroll listener to ScrollArea viewport
+  useEffect(() => {
+    const scrollArea = scrollAreaRef.current;
+    if (!scrollArea) return;
+    
+    // Find the actual scrollable viewport inside ScrollArea
+    const viewport = scrollArea.querySelector('[data-radix-scroll-area-viewport]');
+    if (!viewport) return;
+    
+    viewport.addEventListener('scroll', handleScroll);
+    return () => viewport.removeEventListener('scroll', handleScroll);
+  }, [handleScroll]);
 
   // Sync initial search query
   useEffect(() => {
@@ -253,9 +292,14 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="p-4 bg-card shrink-0">
+    <div className="h-full flex flex-col overflow-hidden">
+      {/* Header - slides up/down based on scroll */}
+      <div 
+        className={cn(
+          "p-4 bg-card shrink-0 transition-all duration-300 ease-in-out overflow-hidden",
+          headerVisible ? "max-h-32 opacity-100" : "max-h-0 opacity-0 p-0"
+        )}
+      >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
@@ -299,15 +343,17 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
               )}
               <span className="hidden sm:inline">{isRegulationSaved ? 'Saved' : 'Save'}</span>
             </Button>
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={handleChatClick}
-              className="flex items-center gap-1.5"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Chat</span>
-            </Button>
+            {!hideChat && (
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={handleChatClick}
+                className="flex items-center gap-1.5"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span className="hidden sm:inline">Chat</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -341,7 +387,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Content */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <RegulationTabs
           tabs={tabs}
           defaultValue="original"
