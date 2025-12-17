@@ -25,13 +25,14 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
-import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
-import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
-import { useProfile } from "@/hooks/useProfile";
-import { useDocumentTabs } from "@/components/feed/useDocumentTabs";
-import { DocumentTabs } from "@/components/feed/DocumentTabs";
-import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
-import { cn } from "@/lib/utils";
+import { normalizeInternalLinks } from '@/utils/linkTransform';
+import { ChatWelcomeScreen } from '@/components/chat/ChatWelcomeScreen';
+import { useProfile } from '@/hooks/useProfile';
+import { useDocumentTabs } from '@/components/feed/useDocumentTabs';
+import { DocumentTabs } from '@/components/feed/DocumentTabs';
+import { DocumentViewerPanel } from '@/components/feed/DocumentViewerPanel';
+import { ReferencesContent } from '@/components/chat/ReferencesContent';
+import { cn } from '@/lib/utils';
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1499,9 +1500,19 @@ export default function ChatPage() {
 
   // Extract doc ID from various URL formats
   const extractDocIdFromUrl = (url: string): string | null => {
-    // Handle /library/v2?doc_id=xxx or /document/xxx formats
-    const docIdMatch = url.match(/doc_id=([^&]+)/) || url.match(/\/document\/([^?&]+)/);
-    return docIdMatch ? docIdMatch[1] : null;
+    const patterns = [
+      /doc_id=([^&]+)/,
+      /\/document\/([^?&\/]+)/,
+      /\/regulation\/([^?&\/]+)/,
+      /\/library\/v2\?.*doc_id=([^&]+)/,
+      /\/feed\?.*doc_id=([^&]+)/,
+    ];
+    
+    for (const pattern of patterns) {
+      const match = url.match(pattern);
+      if (match) return match[1];
+    }
+    return null;
   };
 
   const hasOpenTabs = openTabs.length > 0;
@@ -1780,7 +1791,8 @@ export default function ChatPage() {
                       components={{
                         a: ({node, href, children, ...props}) => {
                           const transformedHref = normalizeInternalLinks(href || '');
-                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document');
+                          // Internal links are those that start with / (relative) after transformation
+                          const isInternal = transformedHref?.startsWith('/');
                           
                           if (isInternal) {
                             // Extract doc ID from URL to open in panel
@@ -1862,9 +1874,11 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     References
                   </summary>
-                  <div className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground" dangerouslySetInnerHTML={{
-                    __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
-                  }} />
+                  <ReferencesContent 
+                    html={message.streamingReferences || message.references || ''}
+                    onDocumentClick={handleOpenDocumentInPanel}
+                    conversationId={conversationId}
+                  />
                 </details>}
                 
                 {message.sources && message.sources.length > 0 && <details className="mt-3 group">
