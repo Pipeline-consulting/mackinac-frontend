@@ -77,7 +77,8 @@ export default function IdeasPage() {
     <div className="flex-1 flex flex-col overflow-hidden h-full">
       {/* Header */}
       <div className="p-6 pb-4 shrink-0">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between">
+          {/* Left - Title */}
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-primary/10">
               <Lightbulb className="h-6 w-6 text-primary" />
@@ -89,14 +90,8 @@ export default function IdeasPage() {
               </p>
             </div>
           </div>
-          <Button onClick={() => setSubmitDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Submit Feedback
-          </Button>
-        </div>
 
-        {/* Tabs and Search */}
-        <div className="flex items-center justify-between gap-4">
+          {/* Center - Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>
               <TabsTrigger value="all">All</TabsTrigger>
@@ -105,24 +100,31 @@ export default function IdeasPage() {
             </TabsList>
           </Tabs>
 
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search feedback..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-[200px] pl-8 pr-8"
-            />
-            {search && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 h-7 w-7"
-                onClick={() => setSearch('')}
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            )}
+          {/* Right - Search and Button */}
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-[160px] pl-8 pr-8"
+              />
+              {search && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 h-7 w-7"
+                  onClick={() => setSearch('')}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+            <Button onClick={() => setSubmitDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Feedback
+            </Button>
           </div>
         </div>
       </div>
