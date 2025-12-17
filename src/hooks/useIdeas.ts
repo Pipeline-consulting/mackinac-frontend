@@ -84,6 +84,11 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         );
       }
 
+      // Filter for top voted (must have at least 1 vote)
+      if (filter === 'top_voted') {
+        enrichedIdeas = enrichedIdeas.filter(idea => idea.vote_count >= 1);
+      }
+
       // Sort
       if (sort === 'newest') {
         enrichedIdeas.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
