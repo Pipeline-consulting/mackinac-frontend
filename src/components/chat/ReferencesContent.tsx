@@ -10,7 +10,7 @@ interface ReferencesContentProps {
 const extractDocIdFromUrl = (url: string): string | null => {
   const patterns = [
     /doc_id=([^&]+)/,
-    /\/document\/([^?&\/]+)/,
+    /\/documents?\/([^?&\/]+)/,  // Match both /document/ and /documents/
     /\/regulation\/([^?&\/]+)/,
     /\/library\/v2\?.*doc_id=([^&]+)/,
     /\/feed\?.*doc_id=([^&]+)/,
