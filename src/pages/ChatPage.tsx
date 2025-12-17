@@ -1891,25 +1891,36 @@ export default function ChatPage() {
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
-                          {sourceUrl ? <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                            const transformedUrl = normalizeInternalLinks(sourceUrl);
-                            if (transformedUrl.startsWith('/')) {
-                              e.preventDefault();
-                              // Extract doc ID to open in panel
-                              const docIdMatch = transformedUrl.match(/doc_id=([^&]+)/) || transformedUrl.match(/\/document\/([^?&]+)/);
-                              const extractedDocId = docIdMatch ? docIdMatch[1] : null;
-                              
-                              if (extractedDocId) {
-                                handleOpenDocumentInPanel(extractedDocId, sourceTitle);
-                              } else {
-                                const separator = transformedUrl.includes('?') ? '&' : '?';
-                                navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
-                              }
-                            }
-                          }}>
-                            {sourceTitle}
-                            <ExternalLink className="h-3 w-3" />
-                          </a> : <span className="font-medium">{sourceTitle}</span>}
+                          {sourceUrl ? (() => {
+                            const transformedUrl = normalizeInternalLinks(sourceUrl, conversationId) || sourceUrl;
+                            const isInternal = transformedUrl.startsWith('/');
+
+                            return (
+                              <a
+                                href={transformedUrl}
+                                target={isInternal ? '_self' : '_blank'}
+                                rel="noopener noreferrer"
+                                className="font-medium text-primary hover:underline flex items-center gap-1"
+                                onClick={(e) => {
+                                  if (!isInternal) return;
+                                  e.preventDefault();
+
+                                  const extractedDocId = extractDocIdFromUrl(transformedUrl);
+                                  if (extractedDocId) {
+                                    handleOpenDocumentInPanel(extractedDocId, sourceTitle);
+                                  } else {
+                                    const separator = transformedUrl.includes('?') ? '&' : '?';
+                                    navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
+                                  }
+                                }}
+                              >
+                                {sourceTitle}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            );
+                          })() : (
+                            <span className="font-medium">{sourceTitle}</span>
+                          )}
                           {source.relevance_score && <div className="text-[10px] text-muted-foreground mt-0.5">
                             Relevance: {(source.relevance_score * 100).toFixed(0)}%
                           </div>}
