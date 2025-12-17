@@ -15,7 +15,9 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
     const internalDomains = [
       'mackinac-center.pipeline.app',
       'research.mackinac.org',
-      'mackinac.org'
+      'mackinac.org',
+      'lovableproject.com',  // Lovable preview domains
+      'lovable.app',         // Lovable hosted domains
     ];
     
     // If it's one of your internal domains, convert to relative path
