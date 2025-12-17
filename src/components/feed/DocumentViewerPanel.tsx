@@ -32,9 +32,10 @@ interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
   hideChat?: boolean;
+  onUpdateTab?: (updates: { title?: string; regulationId?: string }) => void;
 }
 
-export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '', hideChat = false }: DocumentViewerPanelProps) {
+export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '', hideChat = false, onUpdateTab }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
@@ -116,6 +117,17 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       source: documentData.source,
     };
   }, [documentData, docId]);
+
+  // Update tab title when document loads with actual section number
+  useEffect(() => {
+    if (transformedRegulation?.section_number && onUpdateTab) {
+      const sectionNumber = transformedRegulation.section_number;
+      onUpdateTab({
+        title: sectionNumber,
+        regulationId: sectionNumber,
+      });
+    }
+  }, [transformedRegulation?.section_number, onUpdateTab]);
 
   const formattedDocument = useMemo(() => {
     if (!documentData) return null;

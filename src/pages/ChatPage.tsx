@@ -116,7 +116,7 @@ export default function ChatPage() {
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
   const { toggleStar, isStarred } = useStarredConversations();
-  const { openTabs, activeTabId, openTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, updateTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -2117,6 +2117,7 @@ export default function ChatPage() {
                 <DocumentViewerPanel 
                   docId={activeTabId}
                   hideChat
+                  onUpdateTab={(updates) => updateTab(activeTabId, updates)}
                 />
               </div>
             )}
