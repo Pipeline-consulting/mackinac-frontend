@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, MessageCircle, Plus, Star, Lightbulb } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -70,10 +70,7 @@ export function Sidebar() {
           <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
           
           {user?.roles?.includes('admin') && (
-            <>
-              <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
-              <NavItem to="/feedback" icon={<MessageCircle className="h-6 w-6" />} label="Feedback" isActive={isActive("/feedback")} />
-            </>
+            <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
           )}
 
           {/* Starred Conversations - Only show if there are starred items */}
