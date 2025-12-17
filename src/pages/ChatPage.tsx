@@ -1796,8 +1796,7 @@ export default function ChatPage() {
                           
                           if (isInternal) {
                             // Extract doc ID from URL to open in panel
-                            const docIdMatch = transformedHref.match(/doc_id=([^&]+)/) || transformedHref.match(/\/document\/([^?&]+)/);
-                            const extractedDocId = docIdMatch ? docIdMatch[1] : null;
+                            const extractedDocId = extractDocIdFromUrl(transformedHref);
                             
                             return (
                               <a 
