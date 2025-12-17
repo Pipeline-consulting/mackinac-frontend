@@ -255,7 +255,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="p-4 border-b border-border bg-card shrink-0">
+      <div className="p-4 bg-card shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
