@@ -2116,6 +2116,7 @@ export default function ChatPage() {
               <div className="flex-1 min-h-0">
                 <DocumentViewerPanel 
                   docId={activeTabId}
+                  hideChat
                 />
               </div>
             )}
