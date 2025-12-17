@@ -410,6 +410,15 @@ export default function ChatPage() {
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
 
+    // Reset to fresh state when navigating to /chat without any parameters
+    if (!conversationParam && !messageParam && !docIdParam && (messages.length > 0 || conversationId)) {
+      setMessages([]);
+      setConversationId('');
+      setConversationTitle('New conversation');
+      autoSendTriggeredRef.current = false;
+      return;
+    }
+
     // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
     // More defensive check - don't reload if already loading or if it's the same conversation
     if (conversationParam && user?.id && !isLoadingConversation && conversationParam !== conversationId) {
@@ -1905,7 +1914,7 @@ export default function ChatPage() {
           <div className="bg-card flex flex-col flex-1 min-h-0 overflow-hidden">
             <DocumentTabs tabs={openTabs} activeTabId={activeTabId} onTabClick={setActiveDocTab} onTabClose={closeTab} />
             {activeTabId && <div className="flex-1 min-h-0">
-                <DocumentViewerPanel docId={activeTabId} className="text-inherit bg-transparent" />
+                <DocumentViewerPanel docId={activeTabId} />
               </div>}
           </div>
         </div>}
