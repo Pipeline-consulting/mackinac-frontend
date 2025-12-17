@@ -42,6 +42,41 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
 }
 
 /**
+ * Extracts MCL section number from legislature.mi.gov URLs.
+ * Handles URLs like: https://legislature.mi.gov/doc.aspx?mcl-28-421
+ * 
+ * @param url - The URL to parse
+ * @returns The section number (e.g., "28.421") or null if not a legislature URL
+ */
+export function extractMCLSectionFromLegislatureUrl(url: string): string | null {
+  try {
+    const urlObj = new URL(url);
+    if (!urlObj.hostname.includes('legislature.mi.gov')) return null;
+    
+    // Check for mcl-XX-XXX format in the URL (common pattern)
+    const fullUrl = url.toLowerCase();
+    const mclMatch = fullUrl.match(/mcl-(\d+)-(\d+[a-z]?)/i);
+    if (mclMatch) {
+      return `${mclMatch[1]}.${mclMatch[2]}`;
+    }
+    
+    // Check objectName parameter
+    const objectName = urlObj.searchParams.get('objectName');
+    if (objectName) {
+      const objMatch = objectName.match(/^MCL-(.+)$/i);
+      if (objMatch) {
+        // Convert hyphens back to dots: 28-421 → 28.421
+        return objMatch[1].replace(/-/g, '.');
+      }
+    }
+    
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Normalizes links within HTML strings to be domain-agnostic and ensures external links
  * open in new tabs. This is used for processing backend-generated HTML content.
  * 
