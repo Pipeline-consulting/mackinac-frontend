@@ -51,13 +51,13 @@ export default function IdeasPage() {
       ) : ideas?.length === 0 ? (
         <div className="text-center py-12">
           <Lightbulb className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-          <h3 className="font-medium mb-1">No ideas yet</h3>
+          <h3 className="font-medium mb-1">No feedback yet</h3>
           <p className="text-sm text-muted-foreground mb-4">
-            Be the first to share an idea!
+            Be the first to share feedback!
           </p>
           <Button onClick={() => setSubmitDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Submit Idea
+            Submit Feedback
           </Button>
         </div>
       ) : (
@@ -83,15 +83,15 @@ export default function IdeasPage() {
               <Lightbulb className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold">Ideas</h1>
+              <h1 className="text-2xl font-semibold">Feedback</h1>
               <p className="text-sm text-muted-foreground">
-                Share your ideas and vote on others
+                Submit bugs and ideas
               </p>
             </div>
           </div>
           <Button onClick={() => setSubmitDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Submit Idea
+            Submit Feedback
           </Button>
         </div>
 
@@ -108,7 +108,7 @@ export default function IdeasPage() {
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search ideas..."
+              placeholder="Search feedback..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-[200px] pl-8 pr-8"
@@ -170,7 +170,7 @@ export default function IdeasPage() {
                         </>
                       ) : groupedIdeas[key]?.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground text-sm">
-                          No ideas
+                          No feedback
                         </div>
                       ) : (
                         groupedIdeas[key]?.map((idea) => (
