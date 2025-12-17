@@ -25,7 +25,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
-import { normalizeInternalLinks } from '@/utils/linkTransform';
+import { normalizeInternalLinks, extractMCLSectionFromLegislatureUrl } from '@/utils/linkTransform';
 import { ChatWelcomeScreen } from '@/components/chat/ChatWelcomeScreen';
 import { useProfile } from '@/hooks/useProfile';
 import { useDocumentTabs } from '@/components/feed/useDocumentTabs';
@@ -1793,6 +1793,34 @@ export default function ChatPage() {
                           const transformedHref = normalizeInternalLinks(href || '');
                           // Internal links are those that start with / (relative) after transformation
                           const isInternal = transformedHref?.startsWith('/');
+                          
+                          // Check for legislature.mi.gov MCL links
+                          const legislatureSectionNumber = extractMCLSectionFromLegislatureUrl(href || '');
+                          
+                          if (legislatureSectionNumber) {
+                            // Handle legislature.mi.gov links - try to open in side panel
+                            return (
+                              <a 
+                                href={href} 
+                                onClick={async (e) => {
+                                  e.preventDefault();
+                                  const linkText = typeof children === 'string' ? children : `MCL ${legislatureSectionNumber}`;
+                                  // Try to find document by section number
+                                  const docId = await api.findDocumentBySectionNumber(legislatureSectionNumber);
+                                  if (docId) {
+                                    handleOpenDocumentInPanel(docId, linkText);
+                                  } else {
+                                    // Fallback to opening external link
+                                    window.open(href, '_blank');
+                                  }
+                                }}
+                                className="text-primary hover:text-primary/80 underline underline-offset-2 cursor-pointer"
+                                {...props}
+                              >
+                                {children}
+                              </a>
+                            );
+                          }
                           
                           if (isInternal) {
                             // Extract doc ID from URL to open in panel

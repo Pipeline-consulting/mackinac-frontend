@@ -1,4 +1,5 @@
-import { normalizeInternalLinks } from '@/utils/linkTransform';
+import { normalizeInternalLinks, extractMCLSectionFromLegislatureUrl } from '@/utils/linkTransform';
+import { api } from '@/lib/api';
 
 interface ReferencesContentProps {
   html: string;
@@ -24,6 +25,20 @@ const extractDocIdFromUrl = (url: string): string | null => {
 };
 
 export function ReferencesContent({ html, onDocumentClick, conversationId }: ReferencesContentProps) {
+  // Handle legislature.mi.gov link clicks
+  const handleLegislatureLinkClick = async (e: React.MouseEvent, href: string, text: string, sectionNumber: string) => {
+    e.preventDefault();
+    const linkText = text || `MCL ${sectionNumber}`;
+    // Try to find document by section number
+    const docId = await api.findDocumentBySectionNumber(sectionNumber);
+    if (docId) {
+      onDocumentClick(docId, linkText);
+    } else {
+      // Fallback to opening external link
+      window.open(href, '_blank');
+    }
+  };
+
   // Parse HTML and render links with proper click handlers
   const parseAndRender = () => {
     // Create a temporary element to parse HTML
@@ -86,6 +101,22 @@ export function ReferencesContent({ html, onDocumentClick, conversationId }: Ref
             const transformedHref = normalizeInternalLinks(data.href, conversationId);
             const isInternal = transformedHref?.startsWith('/');
             const docId = transformedHref ? extractDocIdFromUrl(transformedHref) : null;
+            
+            // Check for legislature.mi.gov MCL links
+            const legislatureSectionNumber = extractMCLSectionFromLegislatureUrl(data.href);
+            
+            if (legislatureSectionNumber) {
+              return (
+                <a
+                  key={`anchor-${idx}`}
+                  href={data.href}
+                  onClick={(e) => handleLegislatureLinkClick(e, data.href, data.text, legislatureSectionNumber)}
+                  className="text-primary hover:text-primary/80 underline underline-offset-2 cursor-pointer"
+                >
+                  {data.text}
+                </a>
+              );
+            }
             
             if (isInternal && docId) {
               return (
