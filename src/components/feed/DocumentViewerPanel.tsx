@@ -52,26 +52,15 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   
   // Scroll-based header visibility
   const [headerVisible, setHeaderVisible] = useState(true);
-  const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // Handle scroll to show/hide header
+  // Handle scroll - only show header when at the very top
   const handleScroll = useCallback((e: Event) => {
     const target = e.target as HTMLElement;
     const scrollTop = target.scrollTop;
-    const scrollDelta = scrollTop - lastScrollTop.current;
     
-    // Only trigger after scrolling a bit (threshold of 10px)
-    if (Math.abs(scrollDelta) > 10) {
-      if (scrollDelta > 0 && scrollTop > 50) {
-        // Scrolling down - hide header
-        setHeaderVisible(false);
-      } else if (scrollDelta < 0) {
-        // Scrolling up - show header
-        setHeaderVisible(true);
-      }
-      lastScrollTop.current = scrollTop;
-    }
+    // Show header only when at the top (within 10px)
+    setHeaderVisible(scrollTop < 10);
   }, []);
 
   // Attach scroll listener to ScrollArea viewport
