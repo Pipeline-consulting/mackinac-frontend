@@ -832,7 +832,30 @@ export default function ChatPage() {
   // Core send message function that accepts optional text override
   const handleSendMessageWithText = async (overrideText?: string) => {
     const messageText = overrideText ?? input;
-    if (!messageText.trim() && selectedFiles.length === 0 || !user || isLoading) return;
+    
+    // Defensive guards with logging
+    console.log('[Send] Starting with:', { 
+      messageText: messageText.substring(0, 50), 
+      hasUser: !!user, 
+      isLoading, 
+      filesCount: selectedFiles.length 
+    });
+
+    if (!user) {
+      console.warn('[Send] No user - aborting');
+      return;
+    }
+    if (isLoading) {
+      console.warn('[Send] Already loading - aborting');
+      return;
+    }
+    if (!messageText.trim() && selectedFiles.length === 0) {
+      console.warn('[Send] Empty message and no files - aborting');
+      return;
+    }
+
+    console.log('[Send] Passed all guards, proceeding...');
+    
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
 
@@ -843,11 +866,12 @@ export default function ChatPage() {
         // Add successfully uploaded files to conversation files
         setConversationFiles(prev => [...prev, ...attachments]);
       } catch (error) {
-        console.error('File upload failed:', error);
+        console.error('[Send] File upload failed:', error);
         setUploadingFiles(false);
         return;
       }
     }
+    
     const userMessage: Message = {
       id: Date.now().toString(),
       content: messageText || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
@@ -873,13 +897,18 @@ export default function ChatPage() {
     if (messages.length === 0 && messageText.trim()) {
       generateTitleFromMessage(messageText.trim());
     }
+    
+    // Add user message to state FIRST to trigger UI transition from welcome screen
+    console.log('[Send] Adding user message to state');
     setMessages(prev => [...prev, userMessage]);
+    
     // Reset scroll tracking for new conversation turn
     hasScrolledToCurrentMessageRef.current = null;
     setInput("");
     setSelectedFiles([]);
     setUploadingFiles(false);
     setIsLoading(true);
+    console.log('[Send] State updated, starting API call');
 
     // Create streaming AI message
     const aiMessageId = `ai-${Date.now()}`;
@@ -896,12 +925,12 @@ export default function ChatPage() {
     try {
       // Try the new simple chat stream API first
       if (api.simpleChatStream) {
+        console.log('[Send] Calling simpleChatStream API');
         await api.simpleChatStream(user.id, messageText, currentConversationId, undefined,
         // No source_id - query all sources
         docId || undefined, selectedFiles.length > 0 ? selectedFiles : undefined, conversationHistory.length > 0 ? conversationHistory : undefined,
         // onToken
         data => {
-          console.log('Token received:', data);
           setMessages(prev => prev.map(msg => {
             if (msg.id === aiMessageId) {
               if (data.field === 'answer') {
@@ -921,12 +950,11 @@ export default function ChatPage() {
         },
         // onStatus
         message => {
-          console.log('Status:', message);
-          // You could show status messages in the UI if needed
+          console.log('[Send] Status:', message);
         },
         // onFinal
         data => {
-          console.log('Final data received:', data);
+          console.log('[Send] Final data received');
           setMessages(prev => prev.map(msg => {
             if (msg.id === aiMessageId) {
               return {
@@ -934,7 +962,6 @@ export default function ChatPage() {
                 answer: data.answer,
                 references: data.references,
                 content: data.answer,
-                // Set content to answer for display
                 isStreaming: false
               };
             }
@@ -943,13 +970,13 @@ export default function ChatPage() {
         },
         // onCompletion
         data => {
-          console.log('Completion data:', data);
+          console.log('[Send] Completion callback fired');
           setIsLoading(false);
           setTimeout(() => saveConversationToHistory(), 100);
         },
         // onError
         error => {
-          console.error('Streaming error:', error);
+          console.error('[Send] Streaming error callback:', error);
           setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
             ...msg,
             content: error || 'An error occurred while processing your message.',
@@ -959,6 +986,7 @@ export default function ChatPage() {
         });
       } else {
         // Fallback to legacy implementation
+        console.log('[Send] Using legacy implementation');
         const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
         const response = await fetch(`${API_BASE_URL}/chat-stream`, {
           method: 'POST',
@@ -969,7 +997,6 @@ export default function ChatPage() {
             user_id: user.id,
             query: messageText,
             conversation_id: conversationId || undefined
-            // No source_id - query all sources
           })
         });
         if (!response.ok) {
@@ -995,32 +1022,27 @@ export default function ChatPage() {
           for (const line of lines) {
             if (line.trim() === '') continue;
             if (line.startsWith('event: ')) {
-              continue; // We'll handle based on data
+              continue;
             }
             if (line.startsWith('data: ')) {
               try {
                 const data = JSON.parse(line.slice(6));
-                console.log('SSE data:', data);
                 if (data.type === 'metadata' && data.conversation_id) {
                   setConversationId(data.conversation_id);
-                  // Update URL to include conversation ID for persistence
                   navigate(`/chat?conversation=${data.conversation_id}`, {
                     replace: true
                   });
                 } else if (data.type === 'content' || data.content) {
-                  // Update the streaming message with new content
                   setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
                     ...msg,
                     content: msg.content + data.content
                   } : msg));
                 } else if (data.sources) {
-                  // Add sources to the message
                   setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
                     ...msg,
                     sources: data.sources
                   } : msg));
                 } else if (data.type === 'done' || data.total_chunks) {
-                  // Mark streaming as complete and parse references and sections
                   setMessages(prev => prev.map(msg => {
                     if (msg.id === aiMessageId) {
                       const {
@@ -1041,7 +1063,6 @@ export default function ChatPage() {
                   setIsLoading(false);
                   setTimeout(() => saveConversationToHistory(), 100);
                 } else if (data.type === 'error' || data.error) {
-                  // Handle error
                   setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
                     ...msg,
                     content: data.error || 'An error occurred while processing your message.',
@@ -1050,20 +1071,26 @@ export default function ChatPage() {
                   setIsLoading(false);
                 }
               } catch (parseError) {
-                console.error('Error parsing SSE data:', parseError);
+                console.error('[Send] Error parsing SSE data:', parseError);
               }
             }
           }
         }
+        // Legacy path completed
+        setIsLoading(false);
       }
     } catch (error) {
-      console.error('Streaming error:', error);
+      console.error('[Send] Unexpected error:', error);
       setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
         ...msg,
         content: 'Sorry, I encountered an error while processing your message. Please try again.',
         isStreaming: false
       } : msg));
+    } finally {
+      // GUARANTEED cleanup - always reset loading state
+      console.log('[Send] Finally block - ensuring loading state is reset');
       setIsLoading(false);
+      setUploadingFiles(false);
     }
   };
 
