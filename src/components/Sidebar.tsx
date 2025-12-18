@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb } from "lucide-react";
-import { useState } from "react";
+import { User, LogOut, Star } from "lucide-react";
+import { useState, useRef } from "react";
 import {
   Popover,
   PopoverContent,
@@ -14,6 +14,14 @@ import {
 } from "./ui/hover-card";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
+import { 
+  MessageSquareIcon, 
+  LibraryIcon, 
+  BotIcon, 
+  StarIcon, 
+  LightbulbIcon, 
+  PlusIcon 
+} from "./icons";
 
 export function Sidebar() {
   const location = useLocation();
@@ -53,7 +61,7 @@ export function Sidebar() {
       <div className="w-full flex justify-center py-2">
         <button onClick={handleNewChat}>
           <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
-            <Plus className="text-white h-6 w-6" />
+            <PlusIcon size={24} className="text-white" />
           </div>
         </button>
       </div>
@@ -61,16 +69,26 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
         <div className="flex flex-col items-center">
-          <NavItem 
+          <AnimatedNavItem 
             to={chatUrl}
-            icon={<MessageSquare className="h-6 w-6" />} 
+            icon={MessageSquareIcon} 
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
           />
-          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
+          <AnimatedNavItem 
+            to="/feed" 
+            icon={LibraryIcon} 
+            label="Library" 
+            isActive={isActive("/feed")} 
+          />
           
           {user?.roles?.includes('admin') && (
-            <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
+            <AnimatedNavItem 
+              to="/agents" 
+              icon={BotIcon} 
+              label="Agent" 
+              isActive={isActive("/agents")} 
+            />
           )}
 
           {/* Starred Conversations - Only show if there are starred items */}
@@ -84,7 +102,12 @@ export function Sidebar() {
 
         {/* Feedback - positioned at bottom of nav, above user section */}
         <div className="mt-auto flex flex-col items-center">
-          <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Feedback" isActive={isActive("/ideas")} />
+          <AnimatedNavItem 
+            to="/ideas" 
+            icon={LightbulbIcon} 
+            label="Feedback" 
+            isActive={isActive("/ideas")} 
+          />
         </div>
       </nav>
 
@@ -96,23 +119,45 @@ export function Sidebar() {
   );
 }
 
-interface NavItemProps {
+interface AnimatedNavItemProps {
   to: string;
-  icon: React.ReactNode;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   isActive: boolean;
 }
 
-function NavItem({ to, icon, label, isActive }: NavItemProps) {
+function AnimatedNavItem({ to, icon: Icon, label, isActive }: AnimatedNavItemProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleMouseEnter = () => {
+    // Trigger the icon's animation by dispatching a mouseenter event to the icon container
+    const iconElement = containerRef.current?.querySelector('.cursor-pointer');
+    if (iconElement) {
+      iconElement.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    }
+  };
+
+  const handleMouseLeave = () => {
+    const iconElement = containerRef.current?.querySelector('.cursor-pointer');
+    if (iconElement) {
+      iconElement.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    }
+  };
+
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
-      <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
-        isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
-      }`}>
+      <div 
+        ref={containerRef}
+        className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
+          isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
+        }`}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
         <div className={`p-2.5 rounded-xl transition-colors ${
           isActive ? 'bg-mine-shaft-800' : 'hover:bg-mine-shaft-800/50'
         }`}>
-          {icon}
+          <Icon size={24} />
         </div>
         <span className="text-[10px] font-medium">{label}</span>
       </div>
@@ -126,13 +171,34 @@ interface StarredNavItemProps {
 }
 
 function StarredNavItem({ starredConversations, toggleStar }: StarredNavItemProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleMouseEnter = () => {
+    const iconElement = containerRef.current?.querySelector('.cursor-pointer');
+    if (iconElement) {
+      iconElement.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    }
+  };
+
+  const handleMouseLeave = () => {
+    const iconElement = containerRef.current?.querySelector('.cursor-pointer');
+    if (iconElement) {
+      iconElement.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    }
+  };
+
   return (
     <HoverCard openDelay={100} closeDelay={200}>
       <HoverCardTrigger asChild>
-        <div className="w-full flex justify-center mb-2 cursor-pointer">
+        <div 
+          ref={containerRef}
+          className="w-full flex justify-center mb-2 cursor-pointer"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
           <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
             <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-800/50">
-              <Star className="h-6 w-6" />
+              <StarIcon size={24} />
             </div>
             <span className="text-[10px] font-medium">Starred</span>
           </div>
