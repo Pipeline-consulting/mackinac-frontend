@@ -1071,6 +1071,8 @@ export const api = {
         throw new Error('No reader available');
       }
 
+      let completionCalled = false;
+      
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1097,6 +1099,7 @@ export const api = {
                   onFinal?.(data);
                   break;
                 case 'completion':
+                  completionCalled = true;
                   onCompletion?.(data);
                   break;
                 case 'error':
@@ -1109,9 +1112,33 @@ export const api = {
           }
         }
       }
+      
+      // Process any remaining buffer after stream ends
+      if (buffer.trim()) {
+        const remainingLines = buffer.split('\n');
+        for (const line of remainingLines) {
+          if (line.trim() === '' || !line.startsWith('data: ')) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.type === 'final') onFinal?.(data);
+            if (data.type === 'completion') {
+              completionCalled = true;
+              onCompletion?.(data);
+            }
+          } catch (e) {
+            // Ignore parsing errors in final buffer
+          }
+        }
+      }
+      
+      // If stream ended without a completion event, call onCompletion to clean up state
+      if (!completionCalled) {
+        console.log('[simpleChatStream] Stream ended without completion event, calling onCompletion');
+        onCompletion?.({});
+      }
     } catch (error) {
       console.error('Streaming error:', error);
       onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
     }
   },
-}; 
+};
