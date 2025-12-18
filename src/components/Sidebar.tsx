@@ -15,11 +15,11 @@ import {
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 import { 
-  MessageSquareIcon, 
-  LibraryIcon, 
-  BotIcon, 
-  StarIcon, 
-  LightbulbIcon, 
+  MessageCircleMoreIcon, 
+  FileTextIcon, 
+  ZapIcon, 
+  HeartIcon, 
+  ArrowUpIcon, 
   PlusIcon 
 } from "./icons";
 
@@ -71,13 +71,13 @@ export function Sidebar() {
         <div className="flex flex-col items-center">
           <AnimatedNavItem 
             to={chatUrl}
-            icon={MessageSquareIcon} 
+            icon={MessageCircleMoreIcon} 
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
           />
           <AnimatedNavItem 
             to="/feed" 
-            icon={LibraryIcon} 
+            icon={FileTextIcon} 
             label="Library" 
             isActive={isActive("/feed")} 
           />
@@ -85,7 +85,7 @@ export function Sidebar() {
           {user?.roles?.includes('admin') && (
             <AnimatedNavItem 
               to="/agents" 
-              icon={BotIcon} 
+              icon={ZapIcon} 
               label="Agent" 
               isActive={isActive("/agents")} 
             />
@@ -104,7 +104,7 @@ export function Sidebar() {
         <div className="mt-auto flex flex-col items-center">
           <AnimatedNavItem 
             to="/ideas" 
-            icon={LightbulbIcon} 
+            icon={ArrowUpIcon} 
             label="Feedback" 
             isActive={isActive("/ideas")} 
           />
@@ -198,7 +198,7 @@ function StarredNavItem({ starredConversations, toggleStar }: StarredNavItemProp
         >
           <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
             <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-800/50">
-              <StarIcon size={24} />
+              <HeartIcon size={24} />
             </div>
             <span className="text-[10px] font-medium">Starred</span>
           </div>
