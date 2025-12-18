@@ -139,6 +139,8 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
+  // Pending first message - forces immediate UI transition from welcome screen
+  const [pendingFirstMessage, setPendingFirstMessage] = useState<Message | null>(null);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -243,8 +245,16 @@ export default function ChatPage() {
 
   // Determine if we should show the welcome screen
   // Don't show welcome screen when loading a conversation from URL parameter
+  // Also hide immediately when pendingFirstMessage is set (avoids React batching delay)
   const conversationParam = searchParams.get('conversation');
-  const showWelcomeScreen = messages.length === 0 && !conversationParam && !isLoadingConversation;
+  const showWelcomeScreen = messages.length === 0 && !pendingFirstMessage && !conversationParam && !isLoadingConversation;
+
+  // Clear pendingFirstMessage once messages has caught up
+  useEffect(() => {
+    if (pendingFirstMessage && messages.length > 0) {
+      setPendingFirstMessage(null);
+    }
+  }, [messages, pendingFirstMessage]);
 
   // Function to set greeting message (no animation) - used after template changes
   const startTypingGreeting = (customMessage?: string) => {
@@ -898,7 +908,12 @@ export default function ChatPage() {
       generateTitleFromMessage(messageText.trim());
     }
     
-    // Add user message to state FIRST to trigger UI transition from welcome screen
+    // Set pending message IMMEDIATELY to force UI transition from welcome screen
+    // This bypasses React's batching delay for showWelcomeScreen
+    console.log('[Send] Setting pendingFirstMessage to force UI transition');
+    setPendingFirstMessage(userMessage);
+    
+    // Add user message to state
     console.log('[Send] Adding user message to state');
     setMessages(prev => [...prev, userMessage]);
     
