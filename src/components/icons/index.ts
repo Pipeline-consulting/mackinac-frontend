@@ -1,6 +1,6 @@
-export { MessageSquareIcon } from "./MessageSquareIcon";
-export { LibraryIcon } from "./LibraryIcon";
-export { BotIcon } from "./BotIcon";
-export { StarIcon } from "./StarIcon";
-export { LightbulbIcon } from "./LightbulbIcon";
+export { MessageCircleMoreIcon } from "./MessageCircleMoreIcon";
+export { FileTextIcon } from "./FileTextIcon";
+export { ZapIcon } from "./ZapIcon";
+export { HeartIcon } from "./HeartIcon";
+export { ArrowUpIcon } from "./ArrowUpIcon";
 export { PlusIcon } from "./PlusIcon";
