@@ -252,24 +252,11 @@ export default function ChatPage() {
     setMessages([]);
   };
 
-  // Handle suggestion chip click - sets input and sends immediately
-  const handleSuggestionClick = (suggestion: string) => {
-    setInput(suggestion);
-  };
-
-  // Effect to auto-send when input is set from suggestion
-  const pendingSuggestionRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (pendingSuggestionRef.current && input === pendingSuggestionRef.current && !isLoading) {
-      pendingSuggestionRef.current = null;
-      handleSendMessage();
-    }
-  }, [input]);
-
-  // Updated suggestion click that triggers the send
+  // Handle suggestion chip click - sends the suggestion directly
   const triggerSuggestionSend = (suggestion: string) => {
-    pendingSuggestionRef.current = suggestion;
-    setInput(suggestion);
+    // Call handleSendMessage directly with the suggestion text
+    // This avoids stale closure issues with useEffect
+    handleSendMessageWithText(suggestion);
   };
 
   // Load conversation history from API
@@ -842,8 +829,10 @@ export default function ChatPage() {
     }
     return attachments;
   };
-  const handleSendMessage = async () => {
-    if (!input.trim() && selectedFiles.length === 0 || !user || isLoading) return;
+  // Core send message function that accepts optional text override
+  const handleSendMessageWithText = async (overrideText?: string) => {
+    const messageText = overrideText ?? input;
+    if (!messageText.trim() && selectedFiles.length === 0 || !user || isLoading) return;
     setUploadingFiles(true);
     let attachments: FileAttachment[] = [];
 
@@ -861,12 +850,11 @@ export default function ChatPage() {
     }
     const userMessage: Message = {
       id: Date.now().toString(),
-      content: input || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
+      content: messageText || (attachments.length > 0 ? `Shared ${attachments.length} file(s)` : ''),
       sender: "user",
       timestamp: new Date(),
       attachments: attachments.length > 0 ? attachments : undefined
     };
-    const messageText = input;
 
     // Build conversation history from existing messages (exclude greeting and streaming messages)
     // This should be done BEFORE adding the new messages to state
@@ -1078,6 +1066,10 @@ export default function ChatPage() {
       setIsLoading(false);
     }
   };
+
+  // Wrapper for default send (uses input state)
+  const handleSendMessage = () => handleSendMessageWithText();
+  
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
