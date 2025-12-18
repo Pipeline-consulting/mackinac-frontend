@@ -445,51 +445,6 @@ export const api = {
     }
   },
 
-  // Find document by MCL section number
-  async findDocumentBySectionNumber(sectionNumber: string): Promise<string | null> {
-    console.log('[API] findDocumentBySectionNumber: Searching for section:', sectionNumber);
-    try {
-      // Search for documents matching the section number
-      const response = await fetch(`${API_BASE_URL}/documents/search?query=${encodeURIComponent(sectionNumber)}&page_size=10`, {
-        method: 'GET',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        console.log('[API] findDocumentBySectionNumber: Search failed with status:', response.status);
-        return null;
-      }
-
-      const data = await response.json();
-      console.log('[API] findDocumentBySectionNumber: Search results:', data);
-      
-      // Look for exact or close match in results
-      if (data.documents && data.documents.length > 0) {
-        // Try to find exact match first
-        const exactMatch = data.documents.find((doc: any) => {
-          const docSection = doc.raw_data?.section_number || doc.section_number;
-          return docSection === sectionNumber;
-        });
-        
-        if (exactMatch) {
-          console.log('[API] findDocumentBySectionNumber: Found exact match:', exactMatch.document_id);
-          return exactMatch.document_id;
-        }
-        
-        // Return first result as fallback
-        console.log('[API] findDocumentBySectionNumber: Using first result:', data.documents[0].document_id);
-        return data.documents[0].document_id;
-      }
-      
-      return null;
-    } catch (error) {
-      console.error('[API] findDocumentBySectionNumber: Error searching:', error);
-      return null;
-    }
-  },
-
   // Get system admin agents
   async getSystemAdminAgents(): Promise<SystemAgent[]> {
     try {
@@ -1071,8 +1026,6 @@ export const api = {
         throw new Error('No reader available');
       }
 
-      let completionCalled = false;
-      
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1099,7 +1052,6 @@ export const api = {
                   onFinal?.(data);
                   break;
                 case 'completion':
-                  completionCalled = true;
                   onCompletion?.(data);
                   break;
                 case 'error':
@@ -1112,33 +1064,9 @@ export const api = {
           }
         }
       }
-      
-      // Process any remaining buffer after stream ends
-      if (buffer.trim()) {
-        const remainingLines = buffer.split('\n');
-        for (const line of remainingLines) {
-          if (line.trim() === '' || !line.startsWith('data: ')) continue;
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.type === 'final') onFinal?.(data);
-            if (data.type === 'completion') {
-              completionCalled = true;
-              onCompletion?.(data);
-            }
-          } catch (e) {
-            // Ignore parsing errors in final buffer
-          }
-        }
-      }
-      
-      // If stream ended without a completion event, call onCompletion to clean up state
-      if (!completionCalled) {
-        console.log('[simpleChatStream] Stream ended without completion event, calling onCompletion');
-        onCompletion?.({});
-      }
     } catch (error) {
       console.error('Streaming error:', error);
       onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
     }
   },
-};
+}; 

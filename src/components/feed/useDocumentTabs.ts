@@ -29,12 +29,6 @@ export function useDocumentTabs() {
     });
   }, []);
 
-  const updateTab = useCallback((tabId: string, updates: Partial<Omit<DocumentTab, 'id'>>) => {
-    setOpenTabs(prev => prev.map(tab => 
-      tab.id === tabId ? { ...tab, ...updates } : tab
-    ));
-  }, []);
-
   const closeTab = useCallback((tabId: string) => {
     setOpenTabs(prev => {
       const newTabs = prev.filter(tab => tab.id !== tabId);
@@ -63,7 +57,6 @@ export function useDocumentTabs() {
     openTabs,
     activeTabId,
     openTab,
-    updateTab,
     closeTab,
     setActiveTab,
   };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,16 +26,13 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
 
 interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
-  hideChat?: boolean;
-  onUpdateTab?: (updates: { title?: string; regulationId?: string }) => void;
 }
 
-export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '', hideChat = false, onUpdateTab }: DocumentViewerPanelProps) {
+export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '' }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
@@ -50,32 +47,6 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  
-  // Scroll-based header visibility
-  const [headerVisible, setHeaderVisible] = useState(true);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
-
-  // Handle scroll - only show header when at the very top
-  const handleScroll = useCallback((e: Event) => {
-    const target = e.target as HTMLElement;
-    const scrollTop = target.scrollTop;
-    
-    // Show header only when at the top (within 10px)
-    setHeaderVisible(scrollTop < 10);
-  }, []);
-
-  // Attach scroll listener to ScrollArea viewport
-  useEffect(() => {
-    const scrollArea = scrollAreaRef.current;
-    if (!scrollArea) return;
-    
-    // Find the actual scrollable viewport inside ScrollArea
-    const viewport = scrollArea.querySelector('[data-radix-scroll-area-viewport]');
-    if (!viewport) return;
-    
-    viewport.addEventListener('scroll', handleScroll);
-    return () => viewport.removeEventListener('scroll', handleScroll);
-  }, [handleScroll]);
 
   // Sync initial search query
   useEffect(() => {
@@ -110,24 +81,13 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         content.source_url || documentData.source_url
       ),
       bureau: documentData.bureau,
-      section_number: content.section_number || documentData.section_number,
+      section_number: documentData.section_number,
       last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
       effective_status: documentData.effective_status,
       content: documentData.content,
       source: documentData.source,
     };
   }, [documentData, docId]);
-
-  // Update tab title when document loads with actual section number
-  useEffect(() => {
-    if (transformedRegulation?.section_number && onUpdateTab) {
-      const sectionNumber = transformedRegulation.section_number;
-      onUpdateTab({
-        title: sectionNumber,
-        regulationId: sectionNumber,
-      });
-    }
-  }, [transformedRegulation?.section_number, onUpdateTab]);
 
   const formattedDocument = useMemo(() => {
     if (!documentData) return null;
@@ -293,14 +253,9 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* Header - slides up/down based on scroll */}
-      <div 
-        className={cn(
-          "p-4 bg-card shrink-0 transition-all duration-300 ease-in-out overflow-hidden",
-          headerVisible ? "max-h-32 opacity-100" : "max-h-0 opacity-0 p-0"
-        )}
-      >
+    <div className="h-full flex flex-col">
+      {/* Header */}
+      <div className="p-4 border-b border-border bg-card shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
@@ -344,23 +299,21 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
               )}
               <span className="hidden sm:inline">{isRegulationSaved ? 'Saved' : 'Save'}</span>
             </Button>
-            {!hideChat && (
-              <Button 
-                variant="outline"
-                size="sm"
-                onClick={handleChatClick}
-                className="flex items-center gap-1.5"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span className="hidden sm:inline">Chat</span>
-              </Button>
-            )}
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={handleChatClick}
+              className="flex items-center gap-1.5"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">Chat</span>
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Search */}
-      <div className="p-3 shrink-0">
+      <div className="p-3 border-b border-border bg-muted/30 shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
@@ -388,7 +341,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Content */}
-      <ScrollArea className="flex-1" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1">
         <RegulationTabs
           tabs={tabs}
           defaultValue="original"

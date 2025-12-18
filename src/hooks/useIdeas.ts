@@ -7,10 +7,6 @@ export interface Idea {
   user_id: string;
   title: string;
   description: string | null;
-  type: 'bug' | 'idea';
-  screenshot_url: string | null;
-  problem_statement: string | null;
-  desired_outcome: string | null;
   status: 'new' | 'under_review' | 'planned' | 'in_progress' | 'completed' | 'declined';
   created_at: string;
   updated_at: string;
@@ -71,7 +67,6 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
 
         return {
           ...idea,
-          type: (idea.type as 'bug' | 'idea') || 'idea',
           vote_count: voteCount,
           user_vote: userVote,
           comment_count: commentCount,
@@ -85,9 +80,7 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         const searchLower = search.toLowerCase();
         enrichedIdeas = enrichedIdeas.filter(idea =>
           idea.title.toLowerCase().includes(searchLower) ||
-          (idea.description?.toLowerCase().includes(searchLower) ?? false) ||
-          (idea.problem_statement?.toLowerCase().includes(searchLower) ?? false) ||
-          (idea.desired_outcome?.toLowerCase().includes(searchLower) ?? false)
+          (idea.description?.toLowerCase().includes(searchLower) ?? false)
         );
       }
 
@@ -111,31 +104,18 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
   });
 }
 
-export interface CreateIdeaInput {
-  type: 'bug' | 'idea';
-  title: string;
-  description?: string;
-  screenshot_url?: string;
-  problem_statement?: string;
-  desired_outcome?: string;
-}
-
 export function useCreateIdea() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async (input: CreateIdeaInput) => {
+    mutationFn: async ({ title, description }: { title: string; description?: string }) => {
       const { data, error } = await supabase
         .from('ideas')
         .insert({
           user_id: user!.id,
-          type: input.type,
-          title: input.title,
-          description: input.description || null,
-          screenshot_url: input.screenshot_url || null,
-          problem_statement: input.problem_statement || null,
-          desired_outcome: input.desired_outcome || null,
+          title,
+          description: description || null,
         })
         .select()
         .single();

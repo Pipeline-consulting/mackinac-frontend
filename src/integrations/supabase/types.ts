@@ -344,39 +344,27 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
-          desired_outcome: string | null
           id: string
-          problem_statement: string | null
-          screenshot_url: string | null
           status: Database["public"]["Enums"]["idea_status"]
           title: string
-          type: string
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
           description?: string | null
-          desired_outcome?: string | null
           id?: string
-          problem_statement?: string | null
-          screenshot_url?: string | null
           status?: Database["public"]["Enums"]["idea_status"]
           title: string
-          type?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
           description?: string | null
-          desired_outcome?: string | null
           id?: string
-          problem_statement?: string | null
-          screenshot_url?: string | null
           status?: Database["public"]["Enums"]["idea_status"]
           title?: string
-          type?: string
           updated_at?: string
           user_id?: string
         }
