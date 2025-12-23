@@ -20,6 +20,66 @@ import type {
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+// The dropdown/documents API uses the same base URL when running locally, or the research API in production
+const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-research-api-production.up.railway.app';
+
+// Source IDs for Michigan laws
+export const MCL_SOURCE_ID = '688a720bd2adcbdc6c76d1ee';
+export const MAC_SOURCE_ID = '688a720cd2adcbdc6c76d1ef';
+
+// Types for dropdown API
+export interface DropdownChapter {
+  chapter: string;
+  description: string;
+  count: number;
+}
+
+export interface DropdownStatute {
+  statute: string;
+  description: string;
+  count: number;
+}
+
+export interface DropdownSection {
+  title: string;
+  section_number: string;
+}
+
+export interface DropdownDepartment {
+  department: string;
+  count: number;
+}
+
+export interface DropdownBureau {
+  bureau: string;
+  count: number;
+}
+
+export interface DropdownRule {
+  title: string;
+  start: string | null;
+  end: string | null;
+}
+
+export interface DropdownResponse {
+  source_id: string;
+  source_name: string;
+  source_type: 'mcl' | 'mac' | 'unknown';
+  chapters: DropdownChapter[];
+  statutes: DropdownStatute[];
+  sections: DropdownSection[];
+  departments: DropdownDepartment[];
+  bureaus: DropdownBureau[];
+  rules: DropdownRule[];
+}
+
+export interface FilteredDocumentsResponse {
+  documents: any[];
+  total_count: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
 
 interface WebSocketMessage {
   user_id: string;
@@ -968,6 +1028,100 @@ export const api = {
       return result;
     } catch (error) {
       console.error('Error executing Q&A tests:', error);
+      throw error;
+    }
+  },
+
+  // Get dropdown options for hierarchical filters
+  async getDropdownOptions(
+    sourceId: string,
+    filters?: {
+      chapter?: string;
+      statute?: string;
+      department?: string;
+      bureau?: string;
+    }
+  ): Promise<DropdownResponse> {
+    console.log('[API] getDropdownOptions: Fetching dropdown data for source:', sourceId, 'filters:', filters);
+    try {
+      const response = await fetch(`${RESEARCH_API_BASE_URL}/sources/${sourceId}/dropdowns`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(filters || {}),
+      });
+
+      console.log('[API] getDropdownOptions: Response status:', response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getDropdownOptions: Error response:', errorText);
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log('[API] getDropdownOptions: Response data:', data);
+      return data;
+    } catch (error) {
+      console.error('[API] getDropdownOptions: Error fetching dropdown options:', error);
+      throw error;
+    }
+  },
+
+  // Get filtered documents based on selected criteria
+  async getFilteredDocuments(
+    sourceId: string,
+    filters: {
+      chapters?: string[];
+      statutes?: string[];
+      sections?: string[];
+      departments?: string[];
+      bureaus?: string[];
+      page?: number;
+      page_size?: number;
+    }
+  ): Promise<FilteredDocumentsResponse> {
+    console.log('[API] getFilteredDocuments: Fetching documents for source:', sourceId, 'filters:', filters);
+    try {
+      // Build request body with filters and pagination
+      const requestBody: Record<string, any> = {
+        page: filters.page || 1,
+        page_size: filters.page_size || 20
+      };
+      
+      if (filters.chapters && filters.chapters.length > 0) requestBody.chapters = filters.chapters;
+      if (filters.statutes && filters.statutes.length > 0) requestBody.statutes = filters.statutes;
+      if (filters.sections && filters.sections.length > 0) requestBody.sections = filters.sections;
+      if (filters.departments && filters.departments.length > 0) requestBody.departments = filters.departments;
+      if (filters.bureaus && filters.bureaus.length > 0) requestBody.bureaus = filters.bureaus;
+
+      const url = `${RESEARCH_API_BASE_URL}/sources/${sourceId}/documents/filter`;
+      console.log('[API] getFilteredDocuments: URL:', url, 'Body:', requestBody);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      console.log('[API] getFilteredDocuments: Response status:', response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[API] getFilteredDocuments: Error response:', errorText);
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log('[API] getFilteredDocuments: Response data - total:', data.total_count, 'page:', data.page);
+      return data;
+    } catch (error) {
+      console.error('[API] getFilteredDocuments: Error fetching filtered documents:', error);
       throw error;
     }
   },
