@@ -21,7 +21,7 @@ import type {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 // The dropdown/documents API uses the same base URL when running locally, or the research API in production
-const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-research-api-production.up.railway.app';
+const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 
 // Source IDs for Michigan laws
 export const MCL_SOURCE_ID = '688a720bd2adcbdc6c76d1ee';
