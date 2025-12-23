@@ -1,73 +1,87 @@
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
+import { Loader2 } from "lucide-react";
+import { DropdownDepartment, DropdownBureau } from "@/lib/api";
 
 interface MACNavigationProps {
-  hierarchy: Record<string, Record<string, any[]>>;
+  departments: DropdownDepartment[];
+  bureaus: DropdownBureau[];
   selectedDepartment: string;
   selectedBureau: string;
   onDepartmentChange: (dept: string) => void;
   onBureauChange: (bureau: string) => void;
+  isLoading?: boolean;
+  documentCount?: number;
 }
 
 export function MACNavigation({
-  hierarchy,
+  departments,
+  bureaus,
   selectedDepartment,
   selectedBureau,
   onDepartmentChange,
-  onBureauChange
+  onBureauChange,
+  isLoading = false,
+  documentCount = 0
 }: MACNavigationProps) {
-  const departments = Object.keys(hierarchy).sort();
-  const bureaus = selectedDepartment ? Object.keys(hierarchy[selectedDepartment] || {}).sort() : [];
-  
   // Transform data for Combobox
   const departmentOptions: ComboboxOption[] = departments.map(dept => ({
-    value: dept,
-    label: dept,
-    count: Object.keys(hierarchy[dept] || {}).length
+    value: dept.department,
+    label: dept.department,
+    count: dept.count
   }));
 
   const bureauOptions: ComboboxOption[] = bureaus.map(bureau => ({
-    value: bureau,
-    label: bureau,
-    count: hierarchy[selectedDepartment]?.[bureau]?.length || 0
+    value: bureau.bureau,
+    label: bureau.bureau,
+    count: bureau.count
   }));
   
   return (
     <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-4 transition-all duration-200">
       <h3 className="font-semibold text-lg mb-4">Browse by Structure</h3>
       
-      <div>
-        <label className="block text-sm font-medium mb-2">
-          Department
-        </label>
-        <Combobox
-          value={selectedDepartment}
-          onValueChange={onDepartmentChange}
-          options={departmentOptions}
-          placeholder="Select Department"
-          emptyMessage="No department found."
-        />
-      </div>
-      
-      <div>
-        <label className="block text-sm font-medium mb-2">
-          Bureau
-        </label>
-        <Combobox
-          value={selectedBureau}
-          onValueChange={onBureauChange}
-          options={bureauOptions}
-          placeholder="Select Bureau"
-          emptyMessage="No bureau found."
-          disabled={!selectedDepartment}
-        />
-      </div>
-      
-      {selectedDepartment && selectedBureau && (
-        <div className="mt-4 p-3 bg-primary/10 rounded-lg text-sm">
-          <p className="text-foreground font-medium">
-            {hierarchy[selectedDepartment]?.[selectedBureau]?.length || 0} documents available
-          </p>
+      {isLoading && departments.length === 0 ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="ml-3 text-sm text-muted-foreground">Loading departments...</p>
         </div>
+      ) : (
+        <>
+          <div>
+            <label className="block text-sm font-medium mb-2">
+              Department
+            </label>
+            <Combobox
+              value={selectedDepartment}
+              onValueChange={onDepartmentChange}
+              options={departmentOptions}
+              placeholder="Select Department"
+              emptyMessage="No department found."
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium mb-2">
+              Bureau
+            </label>
+            <Combobox
+              value={selectedBureau}
+              onValueChange={onBureauChange}
+              options={bureauOptions}
+              placeholder="Select Bureau"
+              emptyMessage={selectedDepartment ? "No bureau found." : "Select a department first"}
+              disabled={!selectedDepartment}
+            />
+          </div>
+          
+          {selectedDepartment && documentCount > 0 && (
+            <div className="mt-4 p-3 bg-primary/10 rounded-lg text-sm">
+              <p className="text-foreground font-medium">
+                {documentCount} documents available
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
