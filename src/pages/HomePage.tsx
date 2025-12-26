@@ -7,12 +7,13 @@ import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
-import { api } from "../lib/api";
+import { api, MAC_SOURCE_ID, DropdownDepartment, DropdownBureau } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
 import { FeedDocumentTable } from "../components/FeedDocumentTable";
 import { useDocumentTabs } from "../components/feed/useDocumentTabs";
 import { DocumentTabs } from "../components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
+import { MACNavigation } from "../components/library-v2/MACNavigation";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
@@ -31,7 +32,15 @@ export default function HomePage() {
   // Document tabs state
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
   
+  // MAC Navigation state
+  const [macDepartments, setMacDepartments] = useState<DropdownDepartment[]>([]);
+  const [macBureaus, setMacBureaus] = useState<DropdownBureau[]>([]);
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('');
+  const [selectedBureau, setSelectedBureau] = useState<string>('');
+  const [dropdownLoading, setDropdownLoading] = useState(false);
+  
   const itemsPerPage = 10;
+  const isMACSource = selectedSource === MAC_SOURCE_ID;
 
   // Fetch sources on component mount
   useEffect(() => {
@@ -52,6 +61,52 @@ export default function HomePage() {
 
     fetchSources();
   }, []);
+
+  // Fetch MAC dropdown options when MAC source is selected
+  useEffect(() => {
+    if (!isMACSource) {
+      // Reset MAC state when switching away from MAC source
+      setMacDepartments([]);
+      setMacBureaus([]);
+      setSelectedDepartment('');
+      setSelectedBureau('');
+      return;
+    }
+
+    const fetchMACDropdownOptions = async () => {
+      setDropdownLoading(true);
+      try {
+        const response = await api.getDropdownOptions(MAC_SOURCE_ID);
+        setMacDepartments(response.departments || []);
+      } catch (error) {
+        console.error('Error fetching MAC dropdown options:', error);
+        toast.error('Failed to load department options');
+      } finally {
+        setDropdownLoading(false);
+      }
+    };
+
+    fetchMACDropdownOptions();
+  }, [isMACSource]);
+
+  // Fetch bureaus when department changes
+  useEffect(() => {
+    if (!isMACSource || !selectedDepartment) {
+      setMacBureaus([]);
+      return;
+    }
+
+    const fetchBureaus = async () => {
+      try {
+        const response = await api.getDropdownOptions(MAC_SOURCE_ID, { department: selectedDepartment });
+        setMacBureaus(response.bureaus || []);
+      } catch (error) {
+        console.error('Error fetching bureaus:', error);
+      }
+    };
+
+    fetchBureaus();
+  }, [isMACSource, selectedDepartment]);
 
   // Handle search with debounce
   useEffect(() => {
@@ -78,8 +133,17 @@ export default function HomePage() {
           // Use search endpoint when there's a search query
           setIsSearching(true);
           documentsData = await api.searchSourceDocuments(selectedSource, searchQuery, currentPage, itemsPerPage);
+        } else if (isMACSource && selectedDepartment) {
+          // Use filtered documents API when MAC source with department filter
+          setIsSearching(false);
+          documentsData = await api.getFilteredDocuments(MAC_SOURCE_ID, {
+            departments: [selectedDepartment],
+            bureaus: selectedBureau ? [selectedBureau] : undefined,
+            page: currentPage,
+            page_size: itemsPerPage
+          });
         } else {
-          // Use regular documents endpoint when no search
+          // Use regular documents endpoint when no search or filters
           setIsSearching(false);
           documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
         }
@@ -170,7 +234,7 @@ export default function HomePage() {
     };
 
     fetchRegulations();
-  }, [selectedSource, currentPage, sources, searchQuery, isSearching]);
+  }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau]);
 
   // Filter sources for display (hide "Combined MCL and MAC")
   const displaySources = sources.filter(source => 
@@ -193,6 +257,17 @@ export default function HomePage() {
     setSelectedSource(sourceId);
     setCurrentPage(1); // Reset to first page when source changes
     setSearch(""); // Clear search when changing sources
+  };
+
+  const handleMACDepartmentChange = (department: string) => {
+    setSelectedDepartment(department);
+    setSelectedBureau('');
+    setCurrentPage(1);
+  };
+
+  const handleMACBureauChange = (bureau: string) => {
+    setSelectedBureau(bureau);
+    setCurrentPage(1);
   };
 
   const handleDocumentClick = (doc: any) => {
@@ -248,11 +323,27 @@ export default function HomePage() {
       </div>
       
       {/* Main Content - Split View */}
-      <div className="flex-1 flex min-h-0 px-6 pb-6">
-        {/* Left Panel - Document List */}
+      <div className="flex-1 flex min-h-0 px-6 pb-6 gap-4">
+        {/* MAC Navigation Panel (left side, only for MAC source) */}
+        {isMACSource && (
+          <div className="flex-shrink-0">
+            <MACNavigation
+              departments={macDepartments}
+              bureaus={macBureaus}
+              selectedDepartment={selectedDepartment}
+              selectedBureau={selectedBureau}
+              onDepartmentChange={handleMACDepartmentChange}
+              onBureauChange={handleMACBureauChange}
+              isLoading={dropdownLoading}
+              documentCount={totalCount}
+            />
+          </div>
+        )}
+        
+        {/* Middle Panel - Document List */}
         <div className={cn(
-          "flex flex-col transition-all duration-300 ease-in-out",
-          hasOpenTabs ? "w-1/2 pr-3" : "w-full"
+          "flex flex-col transition-all duration-300 ease-in-out flex-1 min-w-0",
+          hasOpenTabs && "max-w-[50%]"
         )}>
           <div className="flex-1 min-h-0 overflow-auto">
             {loading ? (
@@ -359,7 +450,7 @@ export default function HomePage() {
 
         {/* Right Panel - Document Viewer */}
         {hasOpenTabs && (
-          <div className="w-1/2 pl-3 flex flex-col min-h-0 border-l border-border">
+          <div className="flex-1 max-w-[50%] flex flex-col min-h-0 border-l border-border pl-4">
             <div className="bg-card rounded-lg flex flex-col flex-1 min-h-0 overflow-hidden">
               <DocumentTabs
                 tabs={openTabs}
