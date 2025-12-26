@@ -7,13 +7,14 @@ import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
-import { api, MAC_SOURCE_ID, DropdownDepartment, DropdownBureau } from "../lib/api";
+import { api, MAC_SOURCE_ID, MCL_SOURCE_ID, DropdownDepartment, DropdownBureau, DropdownChapter, DropdownStatute, DropdownSection } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
 import { FeedDocumentTable } from "../components/FeedDocumentTable";
 import { useDocumentTabs } from "../components/feed/useDocumentTabs";
 import { DocumentTabs } from "../components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
 import { MACNavigation } from "../components/library-v2/MACNavigation";
+import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
@@ -39,8 +40,17 @@ export default function HomePage() {
   const [selectedBureau, setSelectedBureau] = useState<string>('');
   const [dropdownLoading, setDropdownLoading] = useState(false);
   
+  // MCL Navigation state
+  const [mclChapters, setMclChapters] = useState<DropdownChapter[]>([]);
+  const [mclStatutes, setMclStatutes] = useState<DropdownStatute[]>([]);
+  const [mclSections, setMclSections] = useState<DropdownSection[]>([]);
+  const [selectedChapter, setSelectedChapter] = useState<string>('');
+  const [selectedStatute, setSelectedStatute] = useState<string>('');
+  const [selectedSection, setSelectedSection] = useState<string>('');
+  
   const itemsPerPage = 10;
   const isMACSource = selectedSource === MAC_SOURCE_ID;
+  const isMCLSource = selectedSource === MCL_SOURCE_ID;
 
   // Fetch sources on component mount
   useEffect(() => {
@@ -108,6 +118,74 @@ export default function HomePage() {
     fetchBureaus();
   }, [isMACSource, selectedDepartment]);
 
+  // Fetch MCL dropdown options when MCL source is selected
+  useEffect(() => {
+    if (!isMCLSource) {
+      // Reset MCL state when switching away from MCL source
+      setMclChapters([]);
+      setMclStatutes([]);
+      setMclSections([]);
+      setSelectedChapter('');
+      setSelectedStatute('');
+      setSelectedSection('');
+      return;
+    }
+
+    const fetchMCLDropdownOptions = async () => {
+      setDropdownLoading(true);
+      try {
+        const response = await api.getDropdownOptions(MCL_SOURCE_ID);
+        setMclChapters(response.chapters || []);
+      } catch (error) {
+        console.error('Error fetching MCL dropdown options:', error);
+        toast.error('Failed to load chapter options');
+      } finally {
+        setDropdownLoading(false);
+      }
+    };
+
+    fetchMCLDropdownOptions();
+  }, [isMCLSource]);
+
+  // Fetch statutes when chapter changes
+  useEffect(() => {
+    if (!isMCLSource || !selectedChapter) {
+      setMclStatutes([]);
+      setMclSections([]);
+      return;
+    }
+
+    const fetchStatutes = async () => {
+      try {
+        const response = await api.getDropdownOptions(MCL_SOURCE_ID, { chapter: selectedChapter });
+        setMclStatutes(response.statutes || []);
+      } catch (error) {
+        console.error('Error fetching statutes:', error);
+      }
+    };
+
+    fetchStatutes();
+  }, [isMCLSource, selectedChapter]);
+
+  // Fetch sections when statute changes
+  useEffect(() => {
+    if (!isMCLSource || !selectedChapter || !selectedStatute) {
+      setMclSections([]);
+      return;
+    }
+
+    const fetchSections = async () => {
+      try {
+        const response = await api.getDropdownOptions(MCL_SOURCE_ID, { chapter: selectedChapter, statute: selectedStatute });
+        setMclSections(response.sections || []);
+      } catch (error) {
+        console.error('Error fetching sections:', error);
+      }
+    };
+
+    fetchSections();
+  }, [isMCLSource, selectedChapter, selectedStatute]);
+
   // Handle search with debounce
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -139,6 +217,16 @@ export default function HomePage() {
           documentsData = await api.getFilteredDocuments(MAC_SOURCE_ID, {
             departments: [selectedDepartment],
             bureaus: selectedBureau ? [selectedBureau] : undefined,
+            page: currentPage,
+            page_size: itemsPerPage
+          });
+        } else if (isMCLSource && selectedChapter) {
+          // Use filtered documents API when MCL source with chapter filter
+          setIsSearching(false);
+          documentsData = await api.getFilteredDocuments(MCL_SOURCE_ID, {
+            chapters: [selectedChapter],
+            statutes: selectedStatute ? [selectedStatute] : undefined,
+            sections: selectedSection ? [selectedSection] : undefined,
             page: currentPage,
             page_size: itemsPerPage
           });
@@ -234,7 +322,7 @@ export default function HomePage() {
     };
 
     fetchRegulations();
-  }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau]);
+  }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau, isMCLSource, selectedChapter, selectedStatute, selectedSection]);
 
   // Filter sources for display (hide "Combined MCL and MAC")
   const displaySources = sources.filter(source => 
@@ -267,6 +355,24 @@ export default function HomePage() {
 
   const handleMACBureauChange = (bureau: string) => {
     setSelectedBureau(bureau);
+    setCurrentPage(1);
+  };
+
+  const handleMCLChapterChange = (chapter: string) => {
+    setSelectedChapter(chapter);
+    setSelectedStatute('');
+    setSelectedSection('');
+    setCurrentPage(1);
+  };
+
+  const handleMCLStatuteChange = (statute: string) => {
+    setSelectedStatute(statute);
+    setSelectedSection('');
+    setCurrentPage(1);
+  };
+
+  const handleMCLSectionChange = (section: string) => {
+    setSelectedSection(section);
     setCurrentPage(1);
   };
 
@@ -334,6 +440,25 @@ export default function HomePage() {
               selectedBureau={selectedBureau}
               onDepartmentChange={handleMACDepartmentChange}
               onBureauChange={handleMACBureauChange}
+              isLoading={dropdownLoading}
+              documentCount={totalCount}
+            />
+          </div>
+        )}
+        
+        {/* MCL Navigation Panel (left side, only for MCL source) */}
+        {isMCLSource && (
+          <div className="flex-shrink-0">
+            <MCLNavigation
+              chapters={mclChapters}
+              statutes={mclStatutes}
+              sections={mclSections}
+              selectedChapter={selectedChapter}
+              selectedStatute={selectedStatute}
+              selectedSection={selectedSection}
+              onChapterChange={handleMCLChapterChange}
+              onStatuteChange={handleMCLStatuteChange}
+              onSectionChange={handleMCLSectionChange}
               isLoading={dropdownLoading}
               documentCount={totalCount}
             />
