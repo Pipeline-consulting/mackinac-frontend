@@ -430,46 +430,47 @@ export default function HomePage() {
       
       {/* Main Content - Split View */}
       <div className="flex-1 flex min-h-0 px-6 pb-6 gap-4">
-        {/* MAC Navigation Panel (left side, only for MAC source) */}
-        {isMACSource && (
-          <div className="flex-shrink-0">
-            <MACNavigation
-              departments={macDepartments}
-              bureaus={macBureaus}
-              selectedDepartment={selectedDepartment}
-              selectedBureau={selectedBureau}
-              onDepartmentChange={handleMACDepartmentChange}
-              onBureauChange={handleMACBureauChange}
-              isLoading={dropdownLoading}
-              documentCount={totalCount}
-            />
-          </div>
-        )}
-        
-        {/* MCL Navigation Panel (left side, only for MCL source) */}
-        {isMCLSource && (
-          <div className="flex-shrink-0">
-            <MCLNavigation
-              chapters={mclChapters}
-              statutes={mclStatutes}
-              sections={mclSections}
-              selectedChapter={selectedChapter}
-              selectedStatute={selectedStatute}
-              selectedSection={selectedSection}
-              onChapterChange={handleMCLChapterChange}
-              onStatuteChange={handleMCLStatuteChange}
-              onSectionChange={handleMCLSectionChange}
-              isLoading={dropdownLoading}
-              documentCount={totalCount}
-            />
-          </div>
-        )}
-        
-        {/* Middle Panel - Document List */}
+        {/* Left Panel - Navigation + Document List (stacked when viewer open) */}
         <div className={cn(
-          "flex flex-col transition-all duration-300 ease-in-out flex-1 min-w-0",
-          hasOpenTabs && "max-w-[50%]"
+          "flex flex-col transition-all duration-300 ease-in-out min-w-0",
+          hasOpenTabs ? "w-[40%] flex-shrink-0" : "flex-1"
         )}>
+          {/* MAC Navigation (conditional) */}
+          {isMACSource && (
+            <div className="flex-shrink-0 mb-4">
+              <MACNavigation
+                departments={macDepartments}
+                bureaus={macBureaus}
+                selectedDepartment={selectedDepartment}
+                selectedBureau={selectedBureau}
+                onDepartmentChange={handleMACDepartmentChange}
+                onBureauChange={handleMACBureauChange}
+                isLoading={dropdownLoading}
+                documentCount={totalCount}
+              />
+            </div>
+          )}
+          
+          {/* MCL Navigation (conditional) */}
+          {isMCLSource && (
+            <div className="flex-shrink-0 mb-4">
+              <MCLNavigation
+                chapters={mclChapters}
+                statutes={mclStatutes}
+                sections={mclSections}
+                selectedChapter={selectedChapter}
+                selectedStatute={selectedStatute}
+                selectedSection={selectedSection}
+                onChapterChange={handleMCLChapterChange}
+                onStatuteChange={handleMCLStatuteChange}
+                onSectionChange={handleMCLSectionChange}
+                isLoading={dropdownLoading}
+                documentCount={totalCount}
+              />
+            </div>
+          )}
+          
+          {/* Document List (scrollable, takes remaining space) */}
           <div className="flex-1 min-h-0 overflow-auto">
             {loading ? (
               <div className="space-y-4">
@@ -573,9 +574,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Right Panel - Document Viewer */}
+        {/* Right Panel - Document Viewer (takes remaining space) */}
         {hasOpenTabs && (
-          <div className="flex-1 max-w-[50%] flex flex-col min-h-0 border-l border-border pl-4">
+          <div className="flex-1 flex flex-col min-h-0 border-l border-border pl-4">
             <div className="bg-card rounded-lg flex flex-col flex-1 min-h-0 overflow-hidden">
               <DocumentTabs
                 tabs={openTabs}
