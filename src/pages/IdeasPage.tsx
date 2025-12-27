@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, Lightbulb } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { IdeaCard } from '@/components/ideas/IdeaCard';
 import { IdeaDetailDialog } from '@/components/ideas/IdeaDetailDialog';
@@ -26,7 +27,10 @@ export default function IdeasPage() {
 
   return (
     <div className="flex-1 overflow-auto">
-      <div className="max-w-4xl mx-auto p-6">
+      <div className={cn(
+        "p-6",
+        filter === 'board' ? "w-full" : "max-w-4xl mx-auto"
+      )}>
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
