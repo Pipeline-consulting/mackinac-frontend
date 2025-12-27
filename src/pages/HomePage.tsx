@@ -253,14 +253,24 @@ export default function HomePage() {
               description = cleanContent.length > 200 ? cleanContent.substring(0, 200) + '...' : cleanContent;
             }
 
-            // Create a better title
-            let title = 'Untitled Regulation';
-            if (content.title && content.title !== 'undefined') {
+            // Create a better title (prefer explicit title, else construct from department + bureau)
+            let title = '';
+            if (content.title && content.title !== 'undefined' && content.title.trim()) {
               title = content.title;
+            } else if (content.department && content.bureau) {
+              title = `${content.department} - ${content.bureau}`;
+            } else if (content.department) {
+              title = content.department;
+            } else if (content.bureau) {
+              title = content.bureau;
+            } else if (content.start) {
+              title = `Rule ${content.start}`;
             } else if (content.section_number) {
               title = `Section ${content.section_number}`;
             } else if (content.chapter) {
               title = `Chapter ${content.chapter}`;
+            } else {
+              title = 'Untitled Regulation';
             }
 
             // Better department/classification handling
