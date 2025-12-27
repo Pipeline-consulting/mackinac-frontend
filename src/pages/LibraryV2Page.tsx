@@ -113,13 +113,24 @@ export default function LibraryV2Page() {
       }
     }
 
-    let title = 'Untitled Regulation';
-    if (content.title && content.title !== 'undefined') {
+    // Construct title like original MAC website: "Department - Bureau/Topic"
+    let title = '';
+    if (content.title && content.title !== 'undefined' && content.title.trim()) {
       title = content.title;
+    } else if (content.department && content.bureau) {
+      title = `${content.department} - ${content.bureau}`;
+    } else if (content.department) {
+      title = content.department;
+    } else if (content.bureau) {
+      title = content.bureau;
+    } else if (content.start) {
+      title = `Rule ${content.start}`;
     } else if (content.section_number) {
       title = `Section ${content.section_number}`;
     } else if (content.chapter) {
       title = `Chapter ${content.chapter}`;
+    } else {
+      title = 'Untitled Regulation';
     }
 
     let department = 'Unknown';
@@ -163,7 +174,7 @@ export default function LibraryV2Page() {
 
     return {
       id: content._id || doc.id || Math.random().toString(),
-      title: title + searchScore,
+      title,
       regulation_id,
       act_document,
       section_number,
