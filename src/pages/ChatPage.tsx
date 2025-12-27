@@ -1674,10 +1674,11 @@ export default function ChatPage() {
                               href={transformedHref} 
                               target="_blank" 
                               rel="noopener noreferrer"
-                              className="text-primary hover:text-primary/80 underline underline-offset-2"
+                              className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
                               {...props}
                             >
                               {children}
+                              <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
                             </a>
                           );
                         },
