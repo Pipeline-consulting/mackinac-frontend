@@ -84,7 +84,7 @@ export function FeedDocumentTable({
                   "text-primary hover:underline",
                   activeDocId === doc.id && "text-shakespeare-700"
                 )}>
-                  {highlightSearchTerm(doc.regulationId || doc.title, searchQuery)}
+                  {highlightSearchTerm(doc.title || doc.regulationId, searchQuery)}
                 </span>
               </TableCell>
               <TableCell className="text-muted-foreground">
