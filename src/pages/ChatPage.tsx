@@ -284,6 +284,13 @@ export default function ChatPage() {
         const response = await api.getUserConversations(user.id);
         console.log('[ChatPage] Conversation history response:', response);
         
+        // Also get all starred conversations from Supabase
+        const { data: starredFromDb } = await supabase
+          .from('agent_conversations')
+          .select('external_conversation_id, pinned, conversation_url, title, updated_at')
+          .eq('user_id', user.id)
+          .eq('pinned', true);
+        
         if (response.conversations && Array.isArray(response.conversations)) {
           const allConversations = response.conversations.map((conv: any) => ({
             id: conv.conversation_id,
@@ -294,34 +301,71 @@ export default function ChatPage() {
             pinned: false
           }));
 
-          // Get pinned status from Supabase
+          // Get pinned status from Supabase for API conversations
           const conversationIds = allConversations.map(c => c.id);
+          let updatedConversations = allConversations;
+          
           if (conversationIds.length > 0) {
-          const { data: chatHistoryData } = await supabase
-            .from('agent_conversations')
-            .select('external_conversation_id, pinned, conversation_url, title')
-            .in('external_conversation_id', conversationIds)
-            .eq('user_id', user.id);
+            const { data: chatHistoryData } = await supabase
+              .from('agent_conversations')
+              .select('external_conversation_id, pinned, conversation_url, title')
+              .in('external_conversation_id', conversationIds)
+              .eq('user_id', user.id);
 
-          const updatedConversations = allConversations.map(conv => {
-            const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
-            return {
-              ...conv,
-              external_conversation_id: conv.id, // The backend's ID
-              pinned: dbRecord?.pinned || false,
-              title: dbRecord?.title || conv.title // Use database title if available
-            };
-          });
-            
-            console.log('[ChatPage] Setting conversation history:', updatedConversations.length, 'conversations');
-            setConversationHistory(updatedConversations);
-          } else {
-            console.log('[ChatPage] Setting conversation history:', allConversations.length, 'conversations');
-            setConversationHistory(allConversations);
+            updatedConversations = allConversations.map(conv => {
+              const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
+              return {
+                ...conv,
+                external_conversation_id: conv.id,
+                pinned: dbRecord?.pinned || false,
+                title: dbRecord?.title || conv.title
+              };
+            });
           }
+          
+          // Merge starred conversations that aren't in the API response
+          if (starredFromDb && starredFromDb.length > 0) {
+            const existingIds = new Set(updatedConversations.map(c => c.id));
+            const missingStarred = starredFromDb
+              .filter(s => s.external_conversation_id && !existingIds.has(s.external_conversation_id))
+              .map(s => ({
+                id: s.external_conversation_id!,
+                title: s.title || 'Untitled Conversation',
+                date: s.updated_at || new Date().toISOString(),
+                templateName: undefined,
+                messages: [],
+                pinned: true,
+                external_conversation_id: s.external_conversation_id
+              }));
+            
+            if (missingStarred.length > 0) {
+              console.log('[ChatPage] Adding', missingStarred.length, 'starred conversations from Supabase');
+              updatedConversations = [...updatedConversations, ...missingStarred];
+            }
+          }
+            
+          console.log('[ChatPage] Setting conversation history:', updatedConversations.length, 'conversations');
+          setConversationHistory(updatedConversations);
         } else {
-          console.log('[ChatPage] No conversations found in response');
-          setConversationHistory([]);
+          // No API conversations, but might have starred ones in Supabase
+          if (starredFromDb && starredFromDb.length > 0) {
+            const starredConvs = starredFromDb
+              .filter(s => s.external_conversation_id)
+              .map(s => ({
+                id: s.external_conversation_id!,
+                title: s.title || 'Untitled Conversation',
+                date: s.updated_at || new Date().toISOString(),
+                templateName: undefined,
+                messages: [],
+                pinned: true,
+                external_conversation_id: s.external_conversation_id
+              }));
+            console.log('[ChatPage] Setting', starredConvs.length, 'starred conversations from Supabase only');
+            setConversationHistory(starredConvs);
+          } else {
+            console.log('[ChatPage] No conversations found in response');
+            setConversationHistory([]);
+          }
         }
       } catch (error) {
         console.error('[ChatPage] Error loading conversation history:', error);
