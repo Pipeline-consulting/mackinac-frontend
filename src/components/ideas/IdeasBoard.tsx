@@ -75,7 +75,7 @@ function BoardColumn({
   onIdeaClick: (idea: Idea) => void;
 }) {
   return (
-    <div className="flex-shrink-0 w-[280px] flex flex-col bg-muted/30 rounded-lg">
+    <div className="flex-1 min-w-[250px] flex flex-col bg-muted/30 rounded-lg">
       <div className="p-3 border-b border-border">
         <div className="flex items-center gap-2">
           <div className={`h-2.5 w-2.5 rounded-full ${color}`} />
