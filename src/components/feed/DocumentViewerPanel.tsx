@@ -253,9 +253,9 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col bg-background">
       {/* Header */}
-      <div className="p-4 bg-card shrink-0">
+      <div className="p-4 bg-background shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
@@ -304,7 +304,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Search */}
-      <div className="p-3 bg-muted/30 shrink-0">
+      <div className="p-3 bg-background shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
