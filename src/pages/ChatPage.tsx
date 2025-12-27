@@ -28,6 +28,10 @@ import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransf
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryPanel";
+import { useDocumentTabs } from "@/components/feed/useDocumentTabs";
+import { DocumentTabs } from "@/components/feed/DocumentTabs";
+import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
+import { cn } from "@/lib/utils";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -191,6 +195,25 @@ export default function ChatPage() {
   const {
     toast
   } = useToast();
+  
+  // Document tabs for side panel
+  const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
+  
+  // Helper to extract document ID from internal URLs
+  const extractDocIdFromUrl = (url: string): { docId: string; title: string } | null => {
+    try {
+      const urlObj = new URL(url, window.location.origin);
+      // Handle /library?doc_id=xxx
+      const docIdParam = urlObj.searchParams.get('doc_id');
+      if (docIdParam) return { docId: docIdParam, title: docIdParam };
+      // Handle /regulation/xxx or /document/xxx patterns
+      const match = url.match(/\/(regulation|document)\/([^/?]+)/);
+      if (match) return { docId: match[2], title: match[2] };
+    } catch (e) {
+      // Ignore parse errors
+    }
+    return null;
+  };
 
   // Scroll handling
   const scrollToBottom = useCallback(() => {
@@ -1519,8 +1542,13 @@ export default function ChatPage() {
         titleInputRef={titleInputRef}
       />
 
-      {/* Right: Chat Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Right: Chat Area + Document Panel */}
+      <div className="flex-1 flex min-h-0">
+        {/* Chat Area */}
+        <div className={cn(
+          "flex flex-col min-w-0 transition-all",
+          openTabs.length > 0 ? "w-[55%]" : "flex-1"
+        )}>
         {/* Document context banner - shows when chatting about a specific document */}
         {docId && showDocBanner && documentData && (
           <DocumentContextBanner
@@ -1610,17 +1638,28 @@ export default function ChatPage() {
                       components={{
                         a: ({node, href, children, ...props}) => {
                           const transformedHref = normalizeInternalLinks(href || '');
-                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document');
+                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
                           
                           if (isInternal) {
+                            const docInfo = extractDocIdFromUrl(transformedHref);
                             return (
                               <a 
                                 href={transformedHref} 
                                 onClick={(e) => {
                                   e.preventDefault();
-                                  const separator = transformedHref.includes('?') ? '&' : '?';
-                                  const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
-                                  navigate(returnUrl);
+                                  if (docInfo) {
+                                    // Open in side panel tab
+                                    openTab({
+                                      id: docInfo.docId,
+                                      title: String(children) || docInfo.title,
+                                      regulationId: String(children) || docInfo.title,
+                                    });
+                                  } else {
+                                    // Fallback to navigation for non-document internal links
+                                    const separator = transformedHref.includes('?') ? '&' : '?';
+                                    const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
+                                    navigate(returnUrl);
+                                  }
                                 }}
                                 className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
@@ -1701,8 +1740,18 @@ export default function ChatPage() {
                             const transformedUrl = normalizeInternalLinks(sourceUrl);
                             if (transformedUrl.startsWith('/')) {
                               e.preventDefault();
-                              const separator = transformedUrl.includes('?') ? '&' : '?';
-                              navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
+                              const docInfo = extractDocIdFromUrl(transformedUrl);
+                              if (docInfo) {
+                                // Open in side panel tab
+                                openTab({
+                                  id: docInfo.docId,
+                                  title: sourceTitle,
+                                  regulationId: sourceTitle,
+                                });
+                              } else {
+                                const separator = transformedUrl.includes('?') ? '&' : '?';
+                                navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
+                              }
                             }
                           }}>
                             {sourceTitle}
@@ -1886,6 +1935,24 @@ export default function ChatPage() {
           </div>
         </>
       )}
+        </div>
+        
+        {/* Document Viewer Panel - only when tabs are open */}
+        {openTabs.length > 0 && (
+          <div className="w-[45%] flex flex-col border-l border-border min-w-0">
+            <DocumentTabs
+              tabs={openTabs}
+              activeTabId={activeTabId}
+              onTabClick={setActiveTab}
+              onTabClose={closeTab}
+            />
+            {activeTabId && (
+              <div className="flex-1 overflow-hidden">
+                <DocumentViewerPanel docId={activeTabId} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Feedback Dialog */}
