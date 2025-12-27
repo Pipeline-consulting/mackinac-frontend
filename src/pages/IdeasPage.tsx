@@ -3,29 +3,21 @@ import { Plus, Search, X, Lightbulb } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { IdeaCard } from '@/components/ideas/IdeaCard';
 import { IdeaDetailDialog } from '@/components/ideas/IdeaDetailDialog';
 import { SubmitIdeaDialog } from '@/components/ideas/SubmitIdeaDialog';
 import { IdeasBoard } from '@/components/ideas/IdeasBoard';
-import { useIdeas, type Idea, type FilterType, type SortType } from '@/hooks/useIdeas';
+import { useIdeas, type Idea, type FilterType } from '@/hooks/useIdeas';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function IdeasPage() {
   const [filter, setFilter] = useState<FilterType>('all');
-  const [sort, setSort] = useState<SortType>('newest');
   const [search, setSearch] = useState('');
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
-  const { data: ideas, isLoading } = useIdeas(filter, sort, search);
+  const { data: ideas, isLoading } = useIdeas(filter, 'most_voted', search);
 
   const handleIdeaClick = (idea: Idea) => {
     setSelectedIdea(idea);
@@ -49,7 +41,7 @@ export default function IdeasPage() {
             </TabsList>
           </Tabs>
           
-          {/* Right: Search + Sort + Submit button */}
+          {/* Right: Search + Submit button */}
           <div className="flex items-center gap-3">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -70,18 +62,6 @@ export default function IdeasPage() {
                 </Button>
               )}
             </div>
-            {filter !== 'board' && (
-              <Select value={sort} onValueChange={(v) => setSort(v as SortType)}>
-                <SelectTrigger className="w-[130px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="newest">Newest</SelectItem>
-                  <SelectItem value="oldest">Oldest</SelectItem>
-                  <SelectItem value="most_voted">Most Voted</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
             <Button onClick={() => setSubmitDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Submit Idea
