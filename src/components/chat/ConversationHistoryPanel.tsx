@@ -14,7 +14,7 @@ import {
   Star,
   StarOff,
   Trash2,
-  FileText,
+  Pencil,
   MoreVertical,
   ChevronDown,
   Loader2,
@@ -50,6 +50,7 @@ interface ConversationHistoryPanelProps {
   onSaveTitle: () => void;
   onCancelEditTitle: () => void;
   onEditingTitleChange: (value: string) => void;
+  onRenameConversation: (id: string, newTitle: string) => void;
   titleInputRef: React.RefObject<HTMLInputElement>;
 }
 
@@ -119,10 +120,13 @@ export function ConversationHistoryPanel({
   onSaveTitle,
   onCancelEditTitle,
   onEditingTitleChange,
+  onRenameConversation,
   titleInputRef,
 }: ConversationHistoryPanelProps) {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [displayedConversations, setDisplayedConversations] = useState(50);
+  const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState("");
 
   const groupedConversations = groupConversationsByDate(sortedConversationHistory, isStarred);
 
@@ -185,7 +189,7 @@ export function ConversationHistoryPanel({
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onStartEditTitle}>
-                <FileText className="h-4 w-4 mr-2" />
+                <Pencil className="h-4 w-4 mr-2" />
                 Rename
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -240,10 +244,41 @@ export function ConversationHistoryPanel({
                             ? "bg-primary/10 text-primary"
                             : "hover:bg-muted"
                         }`}
-                        onClick={() => onLoadConversation(conversation)}
+                        onClick={() => {
+                          if (editingConversationId !== conversation.id) {
+                            onLoadConversation(conversation);
+                          }
+                        }}
                       >
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm truncate">{conversation.title}</p>
+                          {editingConversationId === conversation.id ? (
+                            <Input
+                              value={editingValue}
+                              onChange={(e) => setEditingValue(e.target.value)}
+                              onBlur={() => {
+                                if (editingValue.trim()) {
+                                  onRenameConversation(conversation.id, editingValue);
+                                }
+                                setEditingConversationId(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  if (editingValue.trim()) {
+                                    onRenameConversation(conversation.id, editingValue);
+                                  }
+                                  setEditingConversationId(null);
+                                }
+                                if (e.key === "Escape") {
+                                  setEditingConversationId(null);
+                                }
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="h-6 text-sm py-0"
+                              autoFocus
+                            />
+                          ) : (
+                            <p className="text-sm truncate">{conversation.title}</p>
+                          )}
                         </div>
                         <DropdownMenu
                           onOpenChange={(open) => {
@@ -276,6 +311,16 @@ export function ConversationHistoryPanel({
                                   Star
                                 </>
                               )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingValue(conversation.title);
+                                setEditingConversationId(conversation.id);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4 mr-2" />
+                              Rename
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive"
