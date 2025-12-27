@@ -21,27 +21,31 @@ interface IdeasFiltersProps {
 }
 
 export function IdeasFilters({ filter, sort, search, onFilterChange, onSortChange, onSearchChange }: IdeasFiltersProps) {
+  const showSort = filter !== 'board';
+
   return (
     <div className="flex items-center justify-between gap-4">
       <Tabs value={filter} onValueChange={(v) => onFilterChange(v as FilterType)}>
         <TabsList>
           <TabsTrigger value="all">All Ideas</TabsTrigger>
           <TabsTrigger value="my_ideas">My Ideas</TabsTrigger>
-          <TabsTrigger value="top_voted">Top Voted</TabsTrigger>
+          <TabsTrigger value="board">Board</TabsTrigger>
         </TabsList>
       </Tabs>
 
       <div className="flex items-center gap-2">
-        <Select value={sort} onValueChange={(v) => onSortChange(v as SortType)}>
-          <SelectTrigger className="w-[130px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newest">Newest</SelectItem>
-            <SelectItem value="oldest">Oldest</SelectItem>
-            <SelectItem value="most_voted">Most Voted</SelectItem>
-          </SelectContent>
-        </Select>
+        {showSort && (
+          <Select value={sort} onValueChange={(v) => onSortChange(v as SortType)}>
+            <SelectTrigger className="w-[130px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest</SelectItem>
+              <SelectItem value="oldest">Oldest</SelectItem>
+              <SelectItem value="most_voted">Most Voted</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
 
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

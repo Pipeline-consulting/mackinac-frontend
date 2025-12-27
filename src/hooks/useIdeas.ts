@@ -17,8 +17,11 @@ export interface Idea {
   author_avatar: string | null;
 }
 
-export type FilterType = 'all' | 'my_ideas' | 'top_voted';
+export type FilterType = 'all' | 'my_ideas' | 'board';
 export type SortType = 'newest' | 'oldest' | 'most_voted';
+
+// Statuses to show in the board view (excluding 'new' and 'declined')
+export const BOARD_STATUSES = ['under_review', 'planned', 'in_progress', 'completed'] as const;
 
 export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', search: string = '') {
   const { user } = useAuth();
@@ -84,9 +87,11 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         );
       }
 
-      // Filter for top voted (must have at least 1 vote)
-      if (filter === 'top_voted') {
-        enrichedIdeas = enrichedIdeas.filter(idea => idea.vote_count >= 1);
+      // Filter for board view (only show specific statuses)
+      if (filter === 'board') {
+        enrichedIdeas = enrichedIdeas.filter(idea => 
+          BOARD_STATUSES.includes(idea.status as typeof BOARD_STATUSES[number])
+        );
       }
 
       // Sort
@@ -94,7 +99,7 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         enrichedIdeas.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       } else if (sort === 'oldest') {
         enrichedIdeas.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      } else if (sort === 'most_voted' || filter === 'top_voted') {
+      } else if (sort === 'most_voted') {
         enrichedIdeas.sort((a, b) => b.vote_count - a.vote_count);
       }
 
