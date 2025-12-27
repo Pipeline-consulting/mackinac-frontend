@@ -144,6 +144,23 @@ export default function LibraryV2Page() {
     const effective = content.effective || '';
     const searchScore = content.search_score ? ` (${content.search_score.toFixed(2)})` : '';
 
+    // Extract MAC-specific fields for matching original website
+    const rule_start = content.start || '';
+    const rule_end = content.end || '';
+    const admin_code_file = content.filename || content.admin_code_file || '';
+    const last_updated = content.last_updated || content.scraped_at || '';
+    
+    // Construct PDF/HTML URLs based on filename or rule numbers
+    // Pattern: https://www.legislature.mi.gov/documents/admincodeformat/{filename}
+    let pdf_url = '';
+    let html_url = '';
+    if (admin_code_file || (rule_start && rule_end)) {
+      const baseFilename = admin_code_file || `R ${rule_start} to R ${rule_end}`;
+      // Note: These URLs may need adjustment based on actual Michigan legislature URL patterns
+      pdf_url = `https://www.legislature.mi.gov/documents/admincodeformat/${encodeURIComponent(baseFilename)}.pdf`;
+      html_url = `https://www.legislature.mi.gov/documents/admincodeformat/${encodeURIComponent(baseFilename)}.html`;
+    }
+
     return {
       id: content._id || doc.id || Math.random().toString(),
       title: title + searchScore,
@@ -156,7 +173,14 @@ export default function LibraryV2Page() {
       filed,
       effective,
       status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
-      source
+      source,
+      // New MAC fields
+      rule_start,
+      rule_end,
+      admin_code_file,
+      pdf_url,
+      html_url,
+      last_updated
     };
   }, []);
   

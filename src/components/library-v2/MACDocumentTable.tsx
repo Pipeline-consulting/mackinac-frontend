@@ -9,9 +9,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowUpDown, Bookmark, BookmarkCheck } from 'lucide-react';
+import { ArrowUpDown, Bookmark, BookmarkCheck, FileText, Code } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface MACDocument {
@@ -24,6 +23,13 @@ interface MACDocument {
   effective: string | Date;
   status: 'Active' | 'Under Review';
   description?: string;
+  // New fields for matching original MAC website
+  rule_start?: string;
+  rule_end?: string;
+  admin_code_file?: string;
+  pdf_url?: string;
+  html_url?: string;
+  last_updated?: string;
 }
 
 interface MACDocumentTableProps {
@@ -34,7 +40,7 @@ interface MACDocumentTableProps {
   onEntriesChange?: (entries: number) => void;
 }
 
-type SortField = 'section' | 'department' | 'title' | 'filed' | 'effective';
+type SortField = 'title' | 'start' | 'end' | 'admin_code_file' | 'last_updated';
 type SortDirection = 'asc' | 'desc';
 
 export function MACDocumentTable({ 
@@ -45,7 +51,7 @@ export function MACDocumentTable({
   onEntriesChange 
 }: MACDocumentTableProps) {
   const navigate = useNavigate();
-  const [sortField, setSortField] = useState<SortField>('section');
+  const [sortField, setSortField] = useState<SortField>('title');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
   const handleSort = (field: SortField) => {
@@ -57,12 +63,8 @@ export function MACDocumentTable({
     }
   };
 
-  // Extract section number for sorting
-  const getSectionNumber = (doc: MACDocument) => {
-    return doc.regulation_id || 'N/A';
-  };
-
-  const formatDate = (date: string | Date | undefined) => {
+  // Format date with time like original MAC website
+  const formatDateTime = (date: string | Date | undefined) => {
     if (!date || date === 'N/A' || (typeof date === 'string' && date.trim() === '')) return 'N/A';
     try {
       const d = typeof date === 'string' ? new Date(date) : date;
@@ -70,56 +72,70 @@ export function MACDocumentTable({
       return d.toLocaleDateString('en-US', { 
         year: 'numeric', 
         month: '2-digit', 
-        day: '2-digit' 
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
       });
     } catch {
       return 'N/A';
     }
   };
 
-  // Extract department-bureau for display
-  const getDepartmentBureau = (doc: MACDocument) => {
-    return `${doc.department}${doc.division && doc.division !== doc.department ? ` - ${doc.division}` : ''}`;
+  // Get rule start for display
+  const getRuleStart = (doc: MACDocument) => {
+    return doc.rule_start || doc.regulation_id || 'N/A';
+  };
+
+  // Get rule end for display
+  const getRuleEnd = (doc: MACDocument) => {
+    return doc.rule_end || 'N/A';
+  };
+
+  // Get admin code file name
+  const getAdminCodeFile = (doc: MACDocument) => {
+    if (doc.admin_code_file) return doc.admin_code_file;
+    // Construct from start/end if available
+    const start = doc.rule_start || doc.regulation_id;
+    const end = doc.rule_end;
+    if (start && end) {
+      return `R ${start} to R ${end}`;
+    } else if (start) {
+      return `R ${start}`;
+    }
+    return 'N/A';
   };
 
   // Sort documents
-  const sortedDocuments = documents
-    .sort((a, b) => {
-      let comparison = 0;
-      
-      switch (sortField) {
-        case 'section': {
-          const aNum = getSectionNumber(a);
-          const bNum = getSectionNumber(b);
-          const aParts = aNum.split('.').map(Number);
-          const bParts = bNum.split('.').map(Number);
-          
-          for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
-            const aPart = aParts[i] || 0;
-            const bPart = bParts[i] || 0;
-            if (aPart !== bPart) {
-              comparison = aPart - bPart;
-              break;
-            }
-          }
-          break;
-        }
-        case 'department':
-          comparison = getDepartmentBureau(a).localeCompare(getDepartmentBureau(b));
-          break;
-        case 'title':
-          comparison = (a.title || '').localeCompare(b.title || '');
-          break;
-        case 'filed':
-          comparison = (a.filed || '').toString().localeCompare((b.filed || '').toString());
-          break;
-        case 'effective':
-          comparison = (a.effective || '').toString().localeCompare((b.effective || '').toString());
-          break;
+  const sortedDocuments = [...documents].sort((a, b) => {
+    let comparison = 0;
+    
+    switch (sortField) {
+      case 'title':
+        comparison = (a.title || '').localeCompare(b.title || '');
+        break;
+      case 'start': {
+        const aStart = getRuleStart(a);
+        const bStart = getRuleStart(b);
+        comparison = aStart.localeCompare(bStart);
+        break;
       }
-      
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
+      case 'end': {
+        const aEnd = getRuleEnd(a);
+        const bEnd = getRuleEnd(b);
+        comparison = aEnd.localeCompare(bEnd);
+        break;
+      }
+      case 'admin_code_file':
+        comparison = getAdminCodeFile(a).localeCompare(getAdminCodeFile(b));
+        break;
+      case 'last_updated':
+        comparison = (a.last_updated || a.filed || '').toString().localeCompare((b.last_updated || b.filed || '').toString());
+        break;
+    }
+    
+    return sortDirection === 'asc' ? comparison : -comparison;
+  });
 
   const totalEntries = sortedDocuments.length;
   const displayCount = Math.min(entriesPerPage, totalEntries);
@@ -155,46 +171,46 @@ export function MACDocumentTable({
                 <TableHead className="w-12"></TableHead>
                 <TableHead 
                   className="cursor-pointer hover:bg-muted/50 font-semibold"
-                  onClick={() => handleSort('section')}
-                >
-                  <div className="flex items-center gap-1">
-                    Rule Set #
-                    <ArrowUpDown className="h-3 w-3" />
-                  </div>
-                </TableHead>
-                <TableHead 
-                  className="cursor-pointer hover:bg-muted/50 font-semibold"
-                  onClick={() => handleSort('department')}
-                >
-                  <div className="flex items-center gap-1">
-                    Department - Bureau
-                    <ArrowUpDown className="h-3 w-3" />
-                  </div>
-                </TableHead>
-                <TableHead 
-                  className="cursor-pointer hover:bg-muted/50 font-semibold"
                   onClick={() => handleSort('title')}
                 >
                   <div className="flex items-center gap-1">
-                    Rule Set Title
+                    Title
+                    <ArrowUpDown className="h-3 w-3" />
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50 font-semibold w-24"
+                  onClick={() => handleSort('start')}
+                >
+                  <div className="flex items-center gap-1">
+                    Start
+                    <ArrowUpDown className="h-3 w-3" />
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50 font-semibold w-24"
+                  onClick={() => handleSort('end')}
+                >
+                  <div className="flex items-center gap-1">
+                    End
                     <ArrowUpDown className="h-3 w-3" />
                   </div>
                 </TableHead>
                 <TableHead 
                   className="cursor-pointer hover:bg-muted/50 font-semibold"
-                  onClick={() => handleSort('filed')}
+                  onClick={() => handleSort('admin_code_file')}
                 >
                   <div className="flex items-center gap-1">
-                    Filing Date
+                    Admin Code File
                     <ArrowUpDown className="h-3 w-3" />
                   </div>
                 </TableHead>
                 <TableHead 
                   className="cursor-pointer hover:bg-muted/50 font-semibold"
-                  onClick={() => handleSort('effective')}
+                  onClick={() => handleSort('last_updated')}
                 >
                   <div className="flex items-center gap-1">
-                    Effective Date
+                    Last Updated On
                     <ArrowUpDown className="h-3 w-3" />
                   </div>
                 </TableHead>
@@ -210,8 +226,8 @@ export function MACDocumentTable({
                     key={doc.id}
                     className="cursor-pointer hover:bg-muted/30"
                     onClick={(e) => {
-                      // Don't navigate if clicking the bookmark button
-                      if ((e.target as HTMLElement).closest('button')) return;
+                      // Don't navigate if clicking buttons or links
+                      if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('a')) return;
                       navigate(`/regulation/${doc.id}`);
                     }}
                   >
@@ -232,17 +248,51 @@ export function MACDocumentTable({
                         )}
                       </Button>
                     </TableCell>
-                    <TableCell className="font-medium">
-                      {getSectionNumber(doc) || 'N/A'}
-                    </TableCell>
-                    <TableCell>{getDepartmentBureau(doc)}</TableCell>
                     <TableCell className="max-w-md">
-                      <div className="truncate" title={doc.title}>
+                      <div className="truncate font-medium" title={doc.title}>
                         {doc.title}
                       </div>
                     </TableCell>
-                    <TableCell>{formatDate(doc.filed)}</TableCell>
-                    <TableCell>{formatDate(doc.effective)}</TableCell>
+                    <TableCell className="font-mono text-sm">
+                      {getRuleStart(doc)}
+                    </TableCell>
+                    <TableCell className="font-mono text-sm">
+                      {getRuleEnd(doc)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">{getAdminCodeFile(doc)}</span>
+                        <div className="flex items-center gap-1">
+                          {doc.pdf_url && (
+                            <a
+                              href={doc.pdf_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-muted"
+                              title="View PDF"
+                            >
+                              <FileText className="h-4 w-4 text-red-600" />
+                            </a>
+                          )}
+                          {doc.html_url && (
+                            <a
+                              href={doc.html_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-muted"
+                              title="View HTML"
+                            >
+                              <Code className="h-4 w-4 text-blue-600" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {formatDateTime(doc.last_updated || doc.filed)}
+                    </TableCell>
                   </TableRow>
                 );
               })}
