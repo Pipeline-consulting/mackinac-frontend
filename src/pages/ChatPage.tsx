@@ -1558,6 +1558,42 @@ export default function ChatPage() {
     navigate('/chat', { replace: true });
   };
 
+  // Handle renaming any conversation
+  const handleRenameConversation = async (convId: string, newTitle: string) => {
+    if (!newTitle.trim()) return;
+    
+    const trimmedTitle = newTitle.trim();
+    
+    // Update in conversation history
+    setConversationHistory(prev => prev.map(conv => 
+      conv.id === convId ? { ...conv, title: trimmedTitle } : conv
+    ));
+    
+    // Update current title if it's the active conversation
+    if (convId === conversationId) {
+      setConversationTitle(trimmedTitle);
+    }
+    
+    // Save to database
+    try {
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+      if (userId) {
+        await supabase
+          .from('agent_conversations')
+          .upsert({
+            user_id: userId,
+            external_conversation_id: convId,
+            conversation_url: `/chat?conversation=${convId}`,
+            title: trimmedTitle,
+          }, {
+            onConflict: 'user_id,external_conversation_id'
+          });
+      }
+    } catch (error) {
+      console.error('Error saving renamed title to database:', error);
+    }
+  };
+
   return (
     <div className="h-screen flex bg-background">
       {/* Left: Conversation History Panel */}
@@ -1582,6 +1618,7 @@ export default function ChatPage() {
         onSaveTitle={handleSaveTitle}
         onCancelEditTitle={() => setIsEditingTitle(false)}
         onEditingTitleChange={setEditingTitleValue}
+        onRenameConversation={handleRenameConversation}
         titleInputRef={titleInputRef}
       />
 
