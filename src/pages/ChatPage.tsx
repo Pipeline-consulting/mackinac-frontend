@@ -3,12 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, History, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Send, Bot, User, Loader2, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -28,6 +27,7 @@ import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { useProfile } from "@/hooks/useProfile";
+import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryPanel";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -145,8 +145,7 @@ export default function ChatPage() {
     }
   }, [conversationId]);
 
-  // History drawer state
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // Conversation history state
   const [conversationHistory, setConversationHistory] = useState<Array<{
     id: string;
     title: string;
@@ -157,8 +156,7 @@ export default function ChatPage() {
     external_conversation_id?: string;
   }>>([]);
 
-  // Lazy loading state for conversation history
-  const [displayedConversations, setDisplayedConversations] = useState(20);
+  // Typing animation state
 
   // Typing animation state
 
@@ -698,7 +696,7 @@ export default function ChatPage() {
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
     navigate(`/chat?conversation=${conversationIdToLoad}`, { replace: true });
     
-    setHistoryOpen(false);
+    // History panel is always visible, no need to close it
     setIsLoadingConversation(true);
     setConversationFiles([]); // Clear files when loading different conversation
     
@@ -1483,196 +1481,56 @@ export default function ChatPage() {
     return title;
   };
 
-  return <div className="h-screen flex flex-col bg-background">
-      <div className="p-3 flex items-center justify-between bg-background">
-        <div className="flex items-center gap-2">
-          {isEditingTitle ? (
-            <Input
-              ref={titleInputRef}
-              value={editingTitleValue}
-              onChange={(e) => setEditingTitleValue(e.target.value)}
-              onBlur={handleSaveTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSaveTitle();
-                if (e.key === 'Escape') setIsEditingTitle(false);
-              }}
-              className="h-8 w-[300px] text-sm font-medium"
-            />
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-muted transition-colors text-sm font-medium">
-                  <span className="max-w-[300px] truncate">{conversationTitle}</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48 bg-popover">
-                <DropdownMenuItem onClick={() => {
-                  if (conversationId) {
-                    toggleStar(conversationId, conversationTitle || 'Untitled Conversation');
-                  }
-                }}>
-                  {isStarred(conversationId || '') ? (
-                    <>
-                      <PinOff className="h-4 w-4 mr-2" />
-                      Unstar
-                    </>
-                  ) : (
-                    <>
-                      <Pin className="h-4 w-4 mr-2" />
-                      Star
-                    </>
-                  )}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => {
-                  setEditingTitleValue(conversationTitle);
-                  setIsEditingTitle(true);
-                }}>
-                  <FileText className="h-4 w-4 mr-2" />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => {
-                    if (conversationId) {
-                      deleteConversation(conversationId);
-                    }
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-        
-        <div className="flex items-center gap-2">
-          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <TooltipProvider>
-              <Tooltip>
-                <SheetTrigger asChild>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      <History className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                </SheetTrigger>
-                <TooltipContent>
-                  <p>History</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <SheetContent id="history-section" side="right" className="w-[400px] sm:w-[500px] overflow-hidden flex flex-col">
-              <SheetHeader>
-                <SheetTitle>Conversation History</SheetTitle>
-                <SheetDescription>
-                  View and resume your previous conversations
-                </SheetDescription>
-              </SheetHeader>
-              
-              <ScrollArea className="mt-6 flex-1">
-                <div className="space-y-4 pr-4">
-                {isLoadingConversationHistory && <div className="flex items-center justify-center py-4">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <span className="ml-2 text-sm text-muted-foreground">Loading conversations...</span>
-                  </div>}
-                
-                {isLoadingConversation && <div className="flex items-center justify-center py-4">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <span className="ml-2 text-sm text-muted-foreground">Loading conversation...</span>
-                  </div>}
-                
-                 {!isLoadingConversationHistory && conversationHistory.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <Clock className="h-12 w-12 text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No conversation history yet</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Start chatting to see your conversations here
-                    </p>
-                  </div> : !isLoadingConversationHistory && sortedConversationHistory.slice(0, displayedConversations).map(conversation => <div key={conversation.id} className={`p-3 transition-colors rounded-lg border border-transparent ${conversation.pinned ? 'bg-yellow-50 hover:bg-yellow-200' : 'hover:bg-muted/50 hover:border-muted'}`}>
-                      <div className="flex items-center justify-between">
-                         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => loadConversation(conversation)}>
-                          <h3 className="font-medium text-sm truncate mb-1">
-                            {conversation.title}
-                          </h3>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs text-muted-foreground">
-                              {formatConversationTime(conversation.date)}
-                            </p>
-                            {conversation.templateName && (
-                              <span className="text-xs bg-muted px-1.5 py-0.5 rounded">
-                                {conversation.templateName}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <DropdownMenu onOpenChange={(open) => {
-                          if (!open) {
-                            setDeleteConfirmId(null);
-                          }
-                        }}>
-                          <DropdownMenuTrigger asChild>
-                            <button className="p-2 rounded-full hover:bg-muted text-muted-foreground transition-colors" onClick={e => e.stopPropagation()} aria-label="Conversation options">
-                              <MoreVertical className="h-4 w-4" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={(e) => {
-                              e.stopPropagation();
-                              toggleConversationPin(conversation.id);
-                            }}>
-                              {conversation.pinned ? (
-                                <>
-                                  <PinOff className="h-4 w-4 mr-2" />
-                                  Unpin from top
-                                </>
-                              ) : (
-                                <>
-                                  <Pin className="h-4 w-4 mr-2" />
-                                  Pin to top
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={(e) => {
-                              e.stopPropagation();
-                              if (deleteConfirmId === conversation.id) {
-                                // Second click - actually delete
-                                deleteConversation(conversation.id);
-                              } else {
-                                // First click - show confirmation
-                                setDeleteConfirmId(conversation.id);
-                              }
-                            }}>
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              {deleteConfirmId === conversation.id ? "Are you sure?" : "Delete conversation"}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>)}
-                    
-                {!isLoadingConversationHistory && sortedConversationHistory.length > displayedConversations && <div className="flex justify-center py-4">
-                    <Button variant="outline" size="sm" onClick={() => setDisplayedConversations(prev => Math.min(prev + 20, sortedConversationHistory.length))} className="text-xs">
-                      Load More ({sortedConversationHistory.length - displayedConversations} remaining)
-                    </Button>
-                   </div>}
-                </div>
-              </ScrollArea>
-            </SheetContent>
-          </Sheet>
-        </div>
-      </div>
-      
-      {/* Document context banner - shows when chatting about a specific document */}
-      {docId && showDocBanner && documentData && (
-        <DocumentContextBanner
-          docId={docId}
-          source={documentData.source}
-          sectionNumber={documentData.section_number}
-          title={documentData.raw_data?.title || documentData.title}
-          onDismiss={() => setShowDocBanner(false)}
-        />
-      )}
+  // Handle new chat button click
+  const handleNewChat = () => {
+    sessionStorage.removeItem('activeConversationId');
+    setMessages([]);
+    setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+    setConversationTitle("New conversation");
+    setConversationFiles([]);
+    navigate('/chat', { replace: true });
+  };
+
+  return (
+    <div className="h-screen flex bg-background">
+      {/* Left: Conversation History Panel */}
+      <ConversationHistoryPanel
+        conversationId={conversationId}
+        conversationTitle={conversationTitle}
+        conversationHistory={conversationHistory}
+        sortedConversationHistory={sortedConversationHistory}
+        isLoadingConversationHistory={isLoadingConversationHistory}
+        isLoadingConversation={isLoadingConversation}
+        isEditingTitle={isEditingTitle}
+        editingTitleValue={editingTitleValue}
+        isStarred={isStarred}
+        onNewChat={handleNewChat}
+        onLoadConversation={loadConversation}
+        onToggleStar={toggleStar}
+        onTogglePin={toggleConversationPin}
+        onDeleteConversation={deleteConversation}
+        onStartEditTitle={() => {
+          setEditingTitleValue(conversationTitle);
+          setIsEditingTitle(true);
+        }}
+        onSaveTitle={handleSaveTitle}
+        onCancelEditTitle={() => setIsEditingTitle(false)}
+        onEditingTitleChange={setEditingTitleValue}
+        titleInputRef={titleInputRef}
+      />
+
+      {/* Right: Chat Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Document context banner - shows when chatting about a specific document */}
+        {docId && showDocBanner && documentData && (
+          <DocumentContextBanner
+            docId={docId}
+            source={documentData.source}
+            sectionNumber={documentData.section_number}
+            title={documentData.raw_data?.title || documentData.title}
+            onDismiss={() => setShowDocBanner(false)}
+          />
+        )}
       
       {/* Welcome Screen or Chat Messages */}
       {isLoadingConversation && messages.length === 0 ? (
@@ -2028,6 +1886,7 @@ export default function ChatPage() {
           </div>
         </>
       )}
+      </div>
 
       {/* Feedback Dialog */}
       <Dialog open={feedbackDialog.open} onOpenChange={open => setFeedbackDialog({
@@ -2061,4 +1920,5 @@ export default function ChatPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
 }
