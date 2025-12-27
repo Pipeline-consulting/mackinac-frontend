@@ -64,7 +64,7 @@ export default function IdeasPage() {
             </div>
             <Button onClick={() => setSubmitDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
-              Submit Idea
+              Submit
             </Button>
           </div>
         </div>
