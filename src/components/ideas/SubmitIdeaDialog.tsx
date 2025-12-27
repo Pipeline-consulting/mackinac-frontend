@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { useCreateIdea } from '@/hooks/useIdeas';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface SubmitIdeaDialogProps {
   open: boolean;
@@ -23,6 +25,7 @@ interface SubmitIdeaDialogProps {
 type SubmitType = 'idea' | 'bug';
 
 export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) {
+  const { user } = useAuth();
   const [type, setType] = useState<SubmitType>('idea');
   const [title, setTitle] = useState('');
   
@@ -35,6 +38,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
   const [bugDescription, setBugDescription] = useState('');
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   
   const createIdea = useCreateIdea();
 
@@ -90,6 +94,31 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     }
 
     try {
+      setIsUploading(true);
+      
+      // Upload screenshot if provided
+      let screenshotUrl: string | null = null;
+      if (screenshotFile && user) {
+        const fileExt = screenshotFile.name.split('.').pop();
+        const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from('feedback-attachments')
+          .upload(fileName, screenshotFile);
+        
+        if (uploadError) {
+          console.error('Upload error:', uploadError);
+          toast.error('Failed to upload screenshot');
+          return;
+        }
+        
+        const { data: publicUrlData } = supabase.storage
+          .from('feedback-attachments')
+          .getPublicUrl(fileName);
+        
+        screenshotUrl = publicUrlData.publicUrl;
+      }
+      
       // For bugs, combine page name and description into description field
       // For ideas, use problem statement as description
       const description = type === 'bug' 
@@ -102,8 +131,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
         type,
         problemStatement: type === 'idea' ? problemStatement.trim() : null,
         desiredOutcome: type === 'idea' ? desiredOutcome.trim() || null : null,
-        // TODO: Upload screenshot to storage and save URL
-        screenshotUrl: null,
+        screenshotUrl,
       });
       
       toast.success(type === 'bug' ? 'Bug reported successfully' : 'Idea submitted successfully');
@@ -111,6 +139,8 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
       onOpenChange(false);
     } catch (error) {
       toast.error(type === 'bug' ? 'Failed to report bug' : 'Failed to submit idea');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -250,8 +280,8 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createIdea.isPending}>
-              {createIdea.isPending ? 'Submitting...' : 'Submit'}
+            <Button type="submit" disabled={createIdea.isPending || isUploading}>
+              {createIdea.isPending || isUploading ? 'Submitting...' : 'Submit'}
             </Button>
           </DialogFooter>
         </form>
