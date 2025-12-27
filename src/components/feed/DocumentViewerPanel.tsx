@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,6 +47,19 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const lastScrollTop = useRef(0);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  // Handle scroll to show/hide header
+  const handleScroll = useCallback((e: Event) => {
+    const target = e.target as HTMLElement;
+    const scrollTop = target.scrollTop;
+    const isScrollingDown = scrollTop > lastScrollTop.current && scrollTop > 50;
+    
+    setIsHeaderVisible(!isScrollingDown);
+    lastScrollTop.current = scrollTop;
+  }, []);
 
   // Sync initial search query
   useEffect(() => {
@@ -54,6 +67,19 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       setSearchQueryLocal(initialSearchQuery);
     }
   }, [initialSearchQuery]);
+
+  // Attach scroll listener to ScrollArea viewport
+  useEffect(() => {
+    const scrollArea = scrollAreaRef.current;
+    if (!scrollArea) return;
+    
+    // Find the viewport element within ScrollArea
+    const viewport = scrollArea.querySelector('[data-radix-scroll-area-viewport]');
+    if (!viewport) return;
+    
+    viewport.addEventListener('scroll', handleScroll);
+    return () => viewport.removeEventListener('scroll', handleScroll);
+  }, [handleScroll]);
 
   const isRegulationSaved = isSaved(docId);
   const currentFolderId = getRegulationFolder(docId)?.id;
@@ -254,8 +280,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
 
   return (
     <div className="h-full flex flex-col bg-background">
-      {/* Header */}
-      <div className="p-4 bg-background shrink-0">
+      {/* Header - slides up/down based on scroll */}
+      <div 
+        className={`p-4 bg-background shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+          isHeaderVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 py-0'
+        }`}
+      >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
@@ -332,7 +362,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Content */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <RegulationTabs
           tabs={tabs}
           defaultValue="original"
