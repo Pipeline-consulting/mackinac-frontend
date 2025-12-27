@@ -114,13 +114,31 @@ export function useCreateIdea() {
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async ({ title, description }: { title: string; description?: string }) => {
+    mutationFn: async ({ 
+      title, 
+      description,
+      type = 'idea',
+      problemStatement,
+      desiredOutcome,
+      screenshotUrl,
+    }: { 
+      title: string; 
+      description?: string;
+      type?: 'idea' | 'bug';
+      problemStatement?: string | null;
+      desiredOutcome?: string | null;
+      screenshotUrl?: string | null;
+    }) => {
       const { data, error } = await supabase
         .from('ideas')
         .insert({
           user_id: user!.id,
           title,
           description: description || null,
+          type,
+          problem_statement: problemStatement || null,
+          desired_outcome: desiredOutcome || null,
+          screenshot_url: screenshotUrl || null,
         })
         .select()
         .single();
