@@ -255,7 +255,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="p-4 border-b border-border bg-card shrink-0">
+      <div className="p-4 bg-card shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold truncate capitalize">
@@ -299,21 +299,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
               )}
               <span className="hidden sm:inline">{isRegulationSaved ? 'Saved' : 'Save'}</span>
             </Button>
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={handleChatClick}
-              className="flex items-center gap-1.5"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Chat</span>
-            </Button>
           </div>
         </div>
       </div>
 
       {/* Search */}
-      <div className="p-3 border-b border-border bg-muted/30 shrink-0">
+      <div className="p-3 bg-muted/30 shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
