@@ -11,8 +11,8 @@ import {
 import {
   Plus,
   Clock,
-  Pin,
-  PinOff,
+  Star,
+  StarOff,
   Trash2,
   FileText,
   MoreVertical,
@@ -45,7 +45,6 @@ interface ConversationHistoryPanelProps {
   onNewChat: () => void;
   onLoadConversation: (conversation: Conversation) => void;
   onToggleStar: (id: string, title: string) => void;
-  onTogglePin: (id: string) => void;
   onDeleteConversation: (id: string) => void;
   onStartEditTitle: () => void;
   onSaveTitle: () => void;
@@ -54,10 +53,10 @@ interface ConversationHistoryPanelProps {
   titleInputRef: React.RefObject<HTMLInputElement>;
 }
 
-// Group conversations by time period
-function groupConversationsByDate(conversations: Conversation[]) {
+// Group conversations by time period - now uses isStarred function
+function groupConversationsByDate(conversations: Conversation[], isStarred: (id: string) => boolean) {
   const groups: { [key: string]: Conversation[] } = {
-    Pinned: [],
+    Starred: [],
     Today: [],
     Yesterday: [],
     "Last 7 days": [],
@@ -66,8 +65,9 @@ function groupConversationsByDate(conversations: Conversation[]) {
   };
 
   conversations.forEach((conv) => {
-    if (conv.pinned) {
-      groups.Pinned.push(conv);
+    // Use isStarred function instead of pinned property
+    if (isStarred(conv.id)) {
+      groups.Starred.push(conv);
       return;
     }
 
@@ -114,7 +114,6 @@ export function ConversationHistoryPanel({
   onNewChat,
   onLoadConversation,
   onToggleStar,
-  onTogglePin,
   onDeleteConversation,
   onStartEditTitle,
   onSaveTitle,
@@ -125,7 +124,7 @@ export function ConversationHistoryPanel({
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [displayedConversations, setDisplayedConversations] = useState(50);
 
-  const groupedConversations = groupConversationsByDate(sortedConversationHistory);
+  const groupedConversations = groupConversationsByDate(sortedConversationHistory, isStarred);
 
   return (
     <div className="w-64 flex flex-col bg-muted/30 border-r border-border h-full">
@@ -175,12 +174,12 @@ export function ConversationHistoryPanel({
               >
                 {isStarred(conversationId || "") ? (
                   <>
-                    <PinOff className="h-4 w-4 mr-2" />
+                    <StarOff className="h-4 w-4 mr-2" />
                     Unstar
                   </>
                 ) : (
                   <>
-                    <Pin className="h-4 w-4 mr-2" />
+                    <Star className="h-4 w-4 mr-2" />
                     Star
                   </>
                 )}
@@ -263,18 +262,18 @@ export function ConversationHistoryPanel({
                             <DropdownMenuItem
                               onClick={(e) => {
                                 e.stopPropagation();
-                                onTogglePin(conversation.id);
+                                onToggleStar(conversation.id, conversation.title);
                               }}
                             >
-                              {conversation.pinned ? (
+                              {isStarred(conversation.id) ? (
                                 <>
-                                  <PinOff className="h-4 w-4 mr-2" />
-                                  Unpin
+                                  <StarOff className="h-4 w-4 mr-2" />
+                                  Unstar
                                 </>
                               ) : (
                                 <>
-                                  <Pin className="h-4 w-4 mr-2" />
-                                  Pin
+                                  <Star className="h-4 w-4 mr-2" />
+                                  Star
                                 </>
                               )}
                             </DropdownMenuItem>

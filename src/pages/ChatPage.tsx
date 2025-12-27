@@ -1530,7 +1530,6 @@ export default function ChatPage() {
         onNewChat={handleNewChat}
         onLoadConversation={loadConversation}
         onToggleStar={toggleStar}
-        onTogglePin={toggleConversationPin}
         onDeleteConversation={deleteConversation}
         onStartEditTitle={() => {
           setEditingTitleValue(conversationTitle);
