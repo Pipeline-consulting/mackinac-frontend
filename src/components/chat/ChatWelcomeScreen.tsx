@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Paperclip, Send, Loader2, X } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Paperclip, Send, Loader2, X, Globe } from "lucide-react";
 import { useRef, useEffect } from "react";
 
 interface PromptTemplate {
@@ -26,6 +27,9 @@ interface ChatWelcomeScreenProps {
   templates?: PromptTemplate[];
   selectedTemplateId?: string;
   onTemplateChange?: (templateId: string) => void;
+  // Web search toggle
+  webSearchEnabled?: boolean;
+  onWebSearchToggle?: () => void;
 }
 
 const SUGGESTIONS = [
@@ -75,6 +79,8 @@ export function ChatWelcomeScreen({
   templates = [],
   selectedTemplateId,
   onTemplateChange,
+  webSearchEnabled = false,
+  onWebSearchToggle,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -160,16 +166,48 @@ export function ChatWelcomeScreen({
             
             {/* Controls Row */}
             <div className="flex items-center justify-between px-3 py-2">
-              {/* Left: Attachment */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isLoading || uploadingFiles}
-                className="h-8 w-8 p-0 hover:bg-accent"
-              >
-                <Paperclip className="h-4 w-4" />
-              </Button>
+              {/* Left: Attachment + Web Search */}
+              <div className="flex items-center gap-1">
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isLoading || uploadingFiles}
+                        className="h-8 w-8 p-0 hover:bg-accent"
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Attach files</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                
+                {/* Web Search Toggle */}
+                {onWebSearchToggle && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button 
+                          variant={webSearchEnabled ? "default" : "ghost"}
+                          size="sm" 
+                          onClick={onWebSearchToggle} 
+                          disabled={isLoading || uploadingFiles}
+                          className={`h-8 px-2 gap-1 ${webSearchEnabled ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
+                        >
+                          <Globe className="h-4 w-4" />
+                          {webSearchEnabled && <span className="text-xs">Search</span>}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {webSearchEnabled ? 'Web search enabled' : 'Enable web search'}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
 
               {/* Right: Model Dropdown + Send */}
               <div className="flex items-center gap-2">

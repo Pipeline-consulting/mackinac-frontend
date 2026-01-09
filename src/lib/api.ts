@@ -19,9 +19,11 @@ import type {
   TemplateWithResultsResponse
 } from '../types';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
 // The dropdown/documents API uses the same base URL when running locally, or the research API in production
-const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+// const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
 
 // Source IDs for Michigan laws
 export const MCL_SOURCE_ID = '688a720bd2adcbdc6c76d1ee';
@@ -126,7 +128,8 @@ class WebSocketManager {
 
     this.isConnecting = true;
     // Use the research API URL for WebSocket
-    const wsUrl = 'wss://mackinac-research-api-production.up.railway.app';
+    // const wsUrl = 'wss://mackinac-research-api-production.up.railway.app';
+    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8001';
     
     try {
       this.ws = new WebSocket(`${wsUrl}/ws/chat`);
@@ -1126,7 +1129,7 @@ export const api = {
     }
   },
 
-  // Simple chat stream with file upload support
+  // Simple chat stream with file upload and web search support
   async simpleChatStream(
     user_id: string,
     query: string,
@@ -1135,6 +1138,7 @@ export const api = {
     doc_id?: string,
     files?: File[],
     conversation?: Array<{ role: string; content: string }>,
+    web_search?: boolean,  // Enable web search for this request
     onToken?: (data: any) => void,
     onStatus?: (message: string) => void,
     onFinal?: (data: any) => void,
@@ -1150,6 +1154,9 @@ export const api = {
       }
       if (source_id) formData.append('source_id', source_id);
       if (doc_id) formData.append('doc_id', doc_id);
+      
+      // Add web_search flag
+      formData.append('web_search', String(web_search || false));
       
       // Add conversation history if provided
       if (conversation && conversation.length > 0) {
