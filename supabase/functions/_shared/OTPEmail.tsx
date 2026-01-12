@@ -48,9 +48,16 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
           </Text>
 
           {type === "invite" && (
-            <Text style={text}>
-              Visit <a href={instructionUrl} style={linkStyle}>research.mackinac.org</a> and enter this code to set up your account.
-            </Text>
+            <>
+              <Section style={buttonContainer}>
+                <a href={instructionUrl} style={button}>
+                  Set Up Your Account
+                </a>
+              </Section>
+              <Text style={text}>
+                Click the button above or visit <a href={instructionUrl} style={linkStyle}>research.mackinac.org/verify-otp</a> and enter this code to complete your account setup.
+              </Text>
+            </>
           )}
           
           <Text style={footerText}>
@@ -131,6 +138,23 @@ const footer = {
   lineHeight: "16px",
   textAlign: "center" as const,
   marginTop: "48px",
+};
+
+const buttonContainer = {
+  textAlign: "center" as const,
+  margin: "32px 0",
+};
+
+const button = {
+  backgroundColor: "#0070f3",
+  borderRadius: "8px",
+  color: "#ffffff",
+  fontSize: "16px",
+  fontWeight: "bold",
+  textDecoration: "none",
+  textAlign: "center" as const,
+  display: "inline-block",
+  padding: "14px 32px",
 };
 
 const linkStyle = {
