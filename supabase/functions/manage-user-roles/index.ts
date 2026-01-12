@@ -165,7 +165,7 @@ serve(async (req) => {
       let userId: string;
       let isExistingUser = false;
 
-      // Create user without sending Supabase's default email
+      // Try to create user without sending Supabase's default email
       const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
         email: body.email,
         email_confirm: true, // Auto-confirm email
@@ -256,26 +256,10 @@ serve(async (req) => {
         }
       }
 
-      // Generate password reset link that redirects to setup-account page
-      const { data: resetData, error: resetError } = await supabaseClient.auth.admin.generateLink({
-        type: 'recovery',
-        email: body.email,
-        options: {
-          redirectTo: `${Deno.env.get('SUPABASE_URL')?.includes('jcfjsvbdugtabrvrbvgk') ? 'https://research.mackinac.org' : 'http://localhost:5173'}/setup-account`
-        }
-      });
-
-      if (resetError) {
-        console.error('Error generating reset link:', resetError);
-        throw resetError;
-      }
-
-      console.log('Generated reset link with redirect to setup-account');
-
-      // Send branded invite email via Resend
-      const inviteLink = resetData.properties.action_link;
+      // Send OTP code instead of magic link (to avoid Outlook Safe Links pre-clicking)
+      console.log('Sending OTP code for invite...');
       
-      const resendResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-invite-email`, {
+      const otpResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-otp`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -283,17 +267,17 @@ serve(async (req) => {
         },
         body: JSON.stringify({
           email: body.email,
-          name: body.name,
-          inviteLink: inviteLink
+          type: 'invite'
         })
       });
 
-      if (!resendResponse.ok) {
-        console.error('Error sending invite email');
-        throw new Error('Failed to send invite email');
+      if (!otpResponse.ok) {
+        const errorData = await otpResponse.json();
+        console.error('Error sending OTP:', errorData);
+        throw new Error('Failed to send verification code');
       }
 
-      console.log('Invite email sent successfully');
+      console.log('OTP code sent successfully for invite');
 
       return new Response(
         JSON.stringify({ 

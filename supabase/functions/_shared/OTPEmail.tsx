@@ -25,8 +25,10 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
   const message = type === "password_reset"
     ? "You requested to reset your password. Use the code below to continue:"
     : type === "invite"
-    ? "You've been invited to join Mackinac Center. Use the code below to get started:"
+    ? "You've been invited to join Mackinac Center Research. Use the code below to get started:"
     : "Use the code below to verify your identity:";
+
+  const instructionUrl = "https://research.mackinac.org/verify-otp";
 
   return (
     <Html>
@@ -44,6 +46,12 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
           <Text style={text}>
             This code will expire in <strong>15 minutes</strong>.
           </Text>
+
+          {type === "invite" && (
+            <Text style={text}>
+              Visit <a href={instructionUrl} style={linkStyle}>research.mackinac.org</a> and enter this code to set up your account.
+            </Text>
+          )}
           
           <Text style={footerText}>
             If you didn't request this code, you can safely ignore this email.
@@ -123,4 +131,9 @@ const footer = {
   lineHeight: "16px",
   textAlign: "center" as const,
   marginTop: "48px",
+};
+
+const linkStyle = {
+  color: "#0070f3",
+  textDecoration: "underline",
 };
