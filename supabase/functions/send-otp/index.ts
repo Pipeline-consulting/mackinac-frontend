@@ -78,6 +78,7 @@ const handler = async (req: Request): Promise<Response> => {
       React.createElement(OTPEmail, {
         code,
         type,
+        email,
       })
     );
 

@@ -13,9 +13,10 @@ import * as React from "npm:react@18.3.1";
 interface OTPEmailProps {
   code: string;
   type: "password_reset" | "invite" | "login";
+  email: string;
 }
 
-export const OTPEmail = ({ code, type }: OTPEmailProps) => {
+export const OTPEmail = ({ code, type, email }: OTPEmailProps) => {
   const title = type === "password_reset" 
     ? "Reset Your Password" 
     : type === "invite"
@@ -28,7 +29,8 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
     ? "You've been invited to join Mackinac Center Research. Use the code below to get started:"
     : "Use the code below to verify your identity:";
 
-  const instructionUrl = "https://research.mackinac.org/verify-otp";
+  // Build URL with proper query parameters
+  const instructionUrl = `https://research.mackinac.org/verify-otp?email=${encodeURIComponent(email)}&type=${type}`;
 
   return (
     <Html>
