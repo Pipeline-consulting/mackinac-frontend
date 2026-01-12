@@ -162,6 +162,9 @@ serve(async (req) => {
     if (body.action === 'create' && body.email && body.name && body.role) {
       console.log(`Creating new user ${body.email} with role ${body.role}`);
       
+      let userId: string;
+      let isExistingUser = false;
+
       // Create user without sending Supabase's default email
       const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
         email: body.email,
@@ -172,40 +175,85 @@ serve(async (req) => {
       });
 
       if (createError) {
-        console.error('Error creating user:', createError);
-        throw createError;
-      }
+        // Check if user already exists
+        if (createError.code === 'email_exists') {
+          console.log('User already exists, looking up existing user');
+          
+          // Find the existing user
+          const { data: existingUsers, error: listError } = await supabaseClient.auth.admin.listUsers();
+          
+          if (listError) {
+            console.error('Error listing users:', listError);
+            throw listError;
+          }
 
-      console.log('User created:', newUser.user.id);
+          const existingUser = existingUsers.users.find(u => u.email === body.email);
+          
+          if (!existingUser) {
+            throw new Error('User exists but could not be found');
+          }
 
-      // Create profile
-      const { error: profileError } = await supabaseClient
-        .from('profiles')
-        .insert({
-          id: newUser.user.id,
-          name: body.name,
-          email: body.email,
-          role: 'user',
-          avatar_url: '/default-avatar.jpg'
-        });
+          userId = existingUser.id;
+          isExistingUser = true;
+          console.log('Found existing user:', userId);
 
-      if (profileError) {
-        console.error('Error creating profile:', profileError);
-        // Don't throw - user is created, we can fix profile manually
-      }
+          // Check if user has completed setup
+          const { data: profile } = await supabaseClient
+            .from('profiles')
+            .select('setup_completed')
+            .eq('id', userId)
+            .single();
 
-      // Assign role in user_roles table
-      const { error: roleError } = await supabaseClient
-        .from('user_roles')
-        .insert({
-          user_id: newUser.user.id,
-          role: body.role,
-          assigned_by: user.id
-        });
+          if (profile?.setup_completed) {
+            throw new Error('This user has already completed their account setup. They can log in normally.');
+          }
 
-      if (roleError) {
-        console.error('Error assigning role:', roleError);
-        // Don't throw - user is created, we can assign role manually
+          // Update name if provided
+          const { error: updateError } = await supabaseClient
+            .from('profiles')
+            .update({ name: body.name })
+            .eq('id', userId);
+
+          if (updateError) {
+            console.error('Error updating profile name:', updateError);
+          }
+        } else {
+          console.error('Error creating user:', createError);
+          throw createError;
+        }
+      } else {
+        userId = newUser.user.id;
+        console.log('User created:', userId);
+
+        // Create profile for new user
+        const { error: profileError } = await supabaseClient
+          .from('profiles')
+          .insert({
+            id: userId,
+            name: body.name,
+            email: body.email,
+            role: 'user',
+            avatar_url: '/default-avatar.jpg'
+          });
+
+        if (profileError) {
+          console.error('Error creating profile:', profileError);
+          // Don't throw - user is created, we can fix profile manually
+        }
+
+        // Assign role in user_roles table
+        const { error: roleError } = await supabaseClient
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            role: body.role,
+            assigned_by: user.id
+          });
+
+        if (roleError) {
+          console.error('Error assigning role:', roleError);
+          // Don't throw - user is created, we can assign role manually
+        }
       }
 
       // Generate password reset link that redirects to setup-account page
@@ -250,8 +298,8 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ 
           success: true, 
-          message: 'User created and invite sent',
-          user_id: newUser.user.id
+          message: isExistingUser ? 'Invite resent to existing user' : 'User created and invite sent',
+          user_id: userId
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
