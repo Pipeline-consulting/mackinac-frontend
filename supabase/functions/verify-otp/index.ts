@@ -133,14 +133,14 @@ const handler = async (req: Request): Promise<Response> => {
       };
 
     } else if (type === "invite") {
-      // For invites, try to generate a magic link
-      // This will work for existing users
-      const { data: sessionData, error: sessionError } = await supabaseAdmin.auth.admin.generateLink({
+      // For invites, generate a magic link and verify it to get session tokens
+      const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
         type: 'magiclink',
         email: email,
       });
 
-      if (sessionError) {
+      if (linkError) {
+        console.error("Error generating magic link:", linkError);
         // User doesn't exist yet, they need to complete signup
         response = {
           success: true,
@@ -148,40 +148,41 @@ const handler = async (req: Request): Promise<Response> => {
           new_user: true,
           email: email,
         };
-      } else if (sessionData?.properties?.action_link) {
-        // Existing user, extract session token
-        const actionLink = sessionData.properties.action_link;
+      } else if (linkData?.properties?.action_link) {
+        // Extract the token from the magic link
+        const actionLink = linkData.properties.action_link;
         console.log("Invite action link:", actionLink);
         
-        let accessToken: string | undefined;
+        const verifyUrl = new URL(actionLink);
+        const token = verifyUrl.searchParams.get('token');
         
-        if (actionLink.includes('#')) {
-          const hashPart = actionLink.split('#')[1];
-          if (hashPart) {
-            const params = hashPart.split('&');
-            const tokenParam = params.find(p => p.startsWith('access_token='));
-            accessToken = tokenParam?.replace('access_token=', '');
-          }
-        }
-        
-        if (!accessToken && actionLink.includes('?')) {
-          const queryPart = actionLink.split('?')[1];
-          if (queryPart) {
-            const params = queryPart.split('&');
-            const tokenParam = params.find(p => p.startsWith('access_token=') || p.startsWith('token='));
-            accessToken = tokenParam?.replace('access_token=', '').replace('token=', '');
-          }
-        }
+        if (token) {
+          // Verify the magic link token to get a real session
+          const { data: sessionData, error: verifyError } = await supabaseAdmin.auth.verifyOtp({
+            token_hash: token,
+            type: 'magiclink',
+          });
 
-        if (accessToken) {
-          response = {
-            success: true,
-            type: "invite",
-            access_token: accessToken,
-          };
+          if (verifyError || !sessionData.session) {
+            console.error("Error verifying magic link token:", verifyError);
+            // Fall back to new user flow
+            response = {
+              success: true,
+              type: "invite",
+              new_user: true,
+              email: email,
+            };
+          } else {
+            console.log("Session created successfully for invite");
+            response = {
+              success: true,
+              type: "invite",
+              access_token: sessionData.session.access_token,
+              refresh_token: sessionData.session.refresh_token,
+            };
+          }
         } else {
-          // Fallback to new user flow if token extraction fails
-          console.log("Failed to extract token from invite link, treating as new user");
+          console.log("No token found in magic link, treating as new user");
           response = {
             success: true,
             type: "invite",
