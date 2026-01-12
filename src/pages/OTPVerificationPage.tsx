@@ -81,18 +81,34 @@ export default function OTPVerificationPage() {
           // New user needs to complete signup
           sessionStorage.setItem("invite_email", email);
           navigate("/setup-account");
-        } else {
-          // Existing user, set session
+        } else if (data.access_token && data.refresh_token) {
+          // Existing user with valid session tokens
           const { error: sessionError } = await supabase.auth.setSession({
             access_token: data.access_token,
-            refresh_token: data.access_token, // Using same token as placeholder
+            refresh_token: data.refresh_token,
           });
 
           if (sessionError) {
-            toast.error("Failed to create session");
+            console.error("Session error:", sessionError);
+            toast.error("Failed to create session. Please try again.");
             return;
           }
 
+          // Check if user needs to complete setup
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("setup_completed")
+            .eq("id", (await supabase.auth.getUser()).data.user?.id)
+            .single();
+
+          if (!profile?.setup_completed) {
+            navigate("/setup-account");
+          } else {
+            navigate("/");
+          }
+        } else {
+          // Fallback to setup for any edge case
+          sessionStorage.setItem("invite_email", email);
           navigate("/setup-account");
         }
       }
