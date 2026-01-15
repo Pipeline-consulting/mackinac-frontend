@@ -235,17 +235,15 @@ export default function ProjectDetailPage() {
         </TabsContent>
 
         <TabsContent value="highlights" className="mt-6">
-          {projectHighlights.length > 0 && (
-            <div className="relative mb-4 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search highlights..."
-                value={highlightSearch}
-                onChange={(e) => setHighlightSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          )}
+          <div className="relative mb-4 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search highlights..."
+              value={highlightSearch}
+              onChange={(e) => setHighlightSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
           {(() => {
             const filteredHighlights = projectHighlights.filter((h) =>
               h.text.toLowerCase().includes(highlightSearch.toLowerCase())
