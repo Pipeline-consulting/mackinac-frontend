@@ -106,8 +106,6 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
 
       {/* Document Info */}
       <div className="flex items-center gap-3 px-6 py-2 border-b border-border bg-muted/30">
-        <Badge variant="secondary">{document.documentType}</Badge>
-        <Separator orientation="vertical" className="h-4" />
         <span className="text-sm text-muted-foreground">
           {wordCount.toLocaleString()} words
         </span>

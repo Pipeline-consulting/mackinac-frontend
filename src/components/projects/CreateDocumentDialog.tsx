@@ -9,13 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useProjects } from "@/contexts/ProjectsContext";
 
 interface CreateDocumentDialogProps {
@@ -24,23 +18,13 @@ interface CreateDocumentDialogProps {
   projectId: string;
 }
 
-const DOCUMENT_TYPES = [
-  "Policy Brief",
-  "Report",
-  "Memo",
-  "Analysis",
-  "Research Paper",
-  "Summary",
-  "Other",
-];
-
 export function CreateDocumentDialog({
   open,
   onOpenChange,
   projectId,
 }: CreateDocumentDialogProps) {
   const [title, setTitle] = useState("");
-  const [documentType, setDocumentType] = useState("Policy Brief");
+  const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { createDocument } = useProjects();
@@ -53,9 +37,9 @@ export function CreateDocumentDialog({
     setIsSubmitting(true);
 
     try {
-      const documentId = createDocument(projectId, title.trim(), documentType);
+      const documentId = createDocument(projectId, title.trim(), description.trim());
       setTitle("");
-      setDocumentType("Policy Brief");
+      setDescription("");
       onOpenChange(false);
       navigate(`/projects/${projectId}/documents/${documentId}`);
     } finally {
@@ -66,7 +50,7 @@ export function CreateDocumentDialog({
   const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen) {
       setTitle("");
-      setDocumentType("Policy Brief");
+      setDescription("");
     }
     onOpenChange(newOpen);
   };
@@ -91,19 +75,14 @@ export function CreateDocumentDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="doc-type">Document Type</Label>
-            <Select value={documentType} onValueChange={setDocumentType}>
-              <SelectTrigger id="doc-type">
-                <SelectValue placeholder="Select document type" />
-              </SelectTrigger>
-              <SelectContent>
-                {DOCUMENT_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="doc-description">Description</Label>
+            <Textarea
+              id="doc-description"
+              placeholder="Describe what this document is about..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={4}
+            />
           </div>
 
           <Button
