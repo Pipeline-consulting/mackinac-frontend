@@ -55,6 +55,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [textToHighlight, setTextToHighlight] = useState(""); // Preserved text for drawer
   const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
+  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("original");
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -259,7 +260,13 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       value: 'original',
       label: 'Original',
       content: (
-        <HighlightedContent documentId={docId}>
+        <HighlightedContent 
+          documentId={docId}
+          onHighlightClick={(highlightId) => {
+            setEditingHighlightId(highlightId);
+            setIsHighlightDrawerOpen(true);
+          }}
+        >
           <div className="max-w-none">
             {formattedDocument ? (
               <div className="overflow-hidden">
@@ -461,10 +468,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
           setIsHighlightDrawerOpen(open);
           if (!open) {
             setTextToHighlight("");
+            setEditingHighlightId(null);
           }
         }}
         selectedText={textToHighlight}
         documentId={docId}
+        editingHighlightId={editingHighlightId}
       />
 
       {/* Save Dialog */}

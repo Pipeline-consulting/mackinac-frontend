@@ -1,68 +1,62 @@
-import { useMemo } from "react";
+import { useEffect, useCallback } from "react";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 
 interface HighlightedContentProps {
   children: React.ReactNode;
   documentId: string;
+  onHighlightClick?: (highlightId: string) => void;
 }
 
-const HIGHLIGHT_BG_COLORS: Record<Highlight['color'], string> = {
-  green: 'bg-emerald-200',
-  blue: 'bg-blue-200',
-  red: 'bg-red-200',
-  purple: 'bg-purple-200',
-};
-
-export function HighlightedContent({ children, documentId }: HighlightedContentProps) {
+export function HighlightedContent({ children, documentId, onHighlightClick }: HighlightedContentProps) {
   const { getHighlightsForDocument } = useHighlights();
   const highlights = getHighlightsForDocument(documentId);
 
-  // If no highlights, just render children as-is
-  if (highlights.length === 0) {
-    return <>{children}</>;
-  }
+  // Handle click events on highlights
+  const handleClick = useCallback((e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const highlightId = target.dataset.highlightId;
+    
+    if (highlightId && onHighlightClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      onHighlightClick(highlightId);
+    }
+  }, [onHighlightClick]);
+
+  useEffect(() => {
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [handleClick]);
+
+  // Apply highlights after render
+  useEffect(() => {
+    if (highlights.length === 0) return;
+
+    // Small delay to ensure content is rendered
+    const timer = setTimeout(() => {
+      // Remove existing highlights first to prevent duplicates
+      document.querySelectorAll('[data-highlight-id]').forEach(el => {
+        const parent = el.parentNode;
+        if (parent) {
+          while (el.firstChild) {
+            parent.insertBefore(el.firstChild, el);
+          }
+          parent.removeChild(el);
+        }
+      });
+
+      // Apply new highlights
+      highlights.forEach(highlight => {
+        applyHighlightToText(highlight);
+      });
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [highlights]);
 
   return (
-    <HighlightWrapper highlights={highlights}>
+    <div className="highlighted-content">
       {children}
-    </HighlightWrapper>
-  );
-}
-
-interface HighlightWrapperProps {
-  children: React.ReactNode;
-  highlights: Highlight[];
-}
-
-function HighlightWrapper({ children, highlights }: HighlightWrapperProps) {
-  // We need to apply highlights to the rendered content
-  // This is done via CSS and data attributes
-  return (
-    <div 
-      className="highlighted-content"
-      data-highlights={JSON.stringify(highlights.map(h => ({
-        text: h.text,
-        color: h.color,
-        id: h.id
-      })))}
-    >
-      <style>
-        {highlights.map(h => {
-          const bgClass = HIGHLIGHT_BG_COLORS[h.color];
-          // Use CSS to highlight matching text - this creates inline styles for the mark elements
-          return `
-            .highlight-${h.id} {
-              background-color: ${getColorValue(h.color)};
-              padding: 0.1em 0.2em;
-              border-radius: 0.2em;
-              cursor: pointer;
-            }
-          `;
-        }).join('\n')}
-      </style>
-      <HighlightApplier highlights={highlights}>
-        {children}
-      </HighlightApplier>
     </div>
   );
 }
@@ -77,45 +71,15 @@ function getColorValue(color: Highlight['color']): string {
   return colors[color];
 }
 
-interface HighlightApplierProps {
-  children: React.ReactNode;
-  highlights: Highlight[];
-}
-
-function HighlightApplier({ children, highlights }: HighlightApplierProps) {
-  // Use effect to apply highlights after render
-  // For now, we'll use a simpler approach with marks
-  return (
-    <div className="relative">
-      {children}
-      {/* Overlay to show highlights */}
-      <HighlightOverlay highlights={highlights} />
-    </div>
-  );
-}
-
-function HighlightOverlay({ highlights }: { highlights: Highlight[] }) {
-  // This component will find and highlight text in the document
-  // For MVP, we'll show a subtle indicator that highlights exist
-  
-  useMemo(() => {
-    // Apply highlights after a short delay to ensure content is rendered
-    const timer = setTimeout(() => {
-      highlights.forEach(highlight => {
-        applyHighlightToText(highlight);
-      });
-    }, 100);
-    
-    return () => clearTimeout(timer);
-  }, [highlights]);
-
-  return null;
-}
-
 function applyHighlightToText(highlight: Highlight) {
   // Find all text nodes in the document content
   const contentArea = document.querySelector('.highlighted-content');
   if (!contentArea) return;
+
+  // Check if this highlight is already applied
+  if (document.querySelector(`[data-highlight-id="${highlight.id}"]`)) {
+    return;
+  }
 
   const walker = document.createTreeWalker(
     contentArea,
@@ -134,7 +98,6 @@ function applyHighlightToText(highlight: Highlight) {
     const normalizedText = textContent.replace(/\s+/g, ' ');
     
     // Check if this text node contains part of the highlight
-    // We'll use a simple substring match for now
     const index = normalizedText.indexOf(normalizedHighlightText);
     if (index !== -1) {
       nodesToHighlight.push({
@@ -145,15 +108,16 @@ function applyHighlightToText(highlight: Highlight) {
     }
   }
 
-  // Apply highlighting to found nodes
-  nodesToHighlight.forEach(({ node, startIndex, endIndex }) => {
+  // Apply highlighting to found nodes (only first match)
+  if (nodesToHighlight.length > 0) {
+    const { node, startIndex, endIndex } = nodesToHighlight[0];
     try {
       const range = document.createRange();
       range.setStart(node, startIndex);
       range.setEnd(node, Math.min(endIndex, node.textContent?.length || 0));
       
       const highlightSpan = document.createElement('mark');
-      highlightSpan.className = `highlight-${highlight.id}`;
+      highlightSpan.className = `highlight-mark`;
       highlightSpan.style.backgroundColor = getColorValue(highlight.color);
       highlightSpan.style.padding = '0.1em 0.2em';
       highlightSpan.style.borderRadius = '0.2em';
@@ -165,5 +129,5 @@ function applyHighlightToText(highlight: Highlight) {
       // Range operations can fail with complex DOM structures
       console.debug('Could not apply highlight:', e);
     }
-  });
+  }
 }

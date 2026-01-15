@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Copy, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -26,6 +26,7 @@ interface HighlightDrawerProps {
   onOpenChange: (open: boolean) => void;
   selectedText: string;
   documentId: string;
+  editingHighlightId?: string | null;
 }
 
 const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
@@ -40,9 +41,10 @@ export function HighlightDrawer({
   onOpenChange,
   selectedText,
   documentId,
+  editingHighlightId,
 }: HighlightDrawerProps) {
   const { folders, createFolder } = useSavedFolders();
-  const { createHighlight } = useHighlights();
+  const { createHighlight, updateHighlight, deleteHighlight, highlights } = useHighlights();
 
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('green');
@@ -51,9 +53,26 @@ export function HighlightDrawer({
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
 
+  // Load existing highlight data when editing
+  const existingHighlight = editingHighlightId 
+    ? highlights.find(h => h.id === editingHighlightId)
+    : null;
+
+  const displayText = existingHighlight?.text || selectedText;
+  const isEditing = !!existingHighlight;
+
+  useEffect(() => {
+    if (existingHighlight && open) {
+      setNote(existingHighlight.note || "");
+      setColor(existingHighlight.color);
+      setTags(existingHighlight.tags?.join(", ") || "");
+      setSelectedProject(existingHighlight.projectId || "");
+    }
+  }, [existingHighlight, open]);
+
   const handleCopyText = async () => {
     try {
-      await navigator.clipboard.writeText(selectedText);
+      await navigator.clipboard.writeText(displayText);
       toast.success("Copied to clipboard");
     } catch (error) {
       toast.error("Failed to copy text");
@@ -61,16 +80,33 @@ export function HighlightDrawer({
   };
 
   const handleSave = () => {
-    createHighlight({
-      documentId,
-      text: selectedText,
-      note,
-      color,
-      tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-      projectId: selectedProject || null,
-    });
-    
-    toast.success("Highlight saved");
+    if (isEditing && editingHighlightId) {
+      updateHighlight(editingHighlightId, {
+        note,
+        color,
+        tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        projectId: selectedProject || null,
+      });
+      toast.success("Highlight updated");
+    } else {
+      createHighlight({
+        documentId,
+        text: selectedText,
+        note,
+        color,
+        tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        projectId: selectedProject || null,
+      });
+      toast.success("Highlight saved");
+    }
+    handleClose();
+  };
+
+  const handleDelete = () => {
+    if (isEditing && editingHighlightId) {
+      deleteHighlight(editingHighlightId);
+      toast.success("Highlight deleted");
+    }
     handleClose();
   };
 
@@ -107,7 +143,7 @@ export function HighlightDrawer({
       <SheetContent className="w-full sm:max-w-md flex flex-col">
         <SheetHeader className="pb-4 border-b border-border">
           <div className="flex items-center justify-between">
-            <SheetTitle>New Highlight</SheetTitle>
+            <SheetTitle>{isEditing ? "Edit Highlight" : "New Highlight"}</SheetTitle>
           </div>
         </SheetHeader>
 
@@ -126,7 +162,7 @@ export function HighlightDrawer({
               </Button>
             </div>
             <div className="p-3 bg-muted rounded-md border border-border text-sm max-h-32 overflow-y-auto">
-              {selectedText}
+              {displayText}
             </div>
           </div>
 
@@ -220,13 +256,13 @@ export function HighlightDrawer({
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleClose}
+            onClick={handleDelete}
             className="text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
           <Button onClick={handleSave}>
-            Save Highlight
+            {isEditing ? "Update Highlight" : "Save Highlight"}
           </Button>
         </div>
       </SheetContent>
