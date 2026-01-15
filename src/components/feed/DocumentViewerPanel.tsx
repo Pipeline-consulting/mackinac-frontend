@@ -19,6 +19,7 @@ import { ContentParser } from "@/components/ContentParser";
 import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -51,6 +52,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [selectedText, setSelectedText] = useState("");
+  const [textToHighlight, setTextToHighlight] = useState(""); // Preserved text for drawer
   const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("original");
@@ -139,6 +141,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   }, [handleTextSelection, handleClickOutside]);
 
   const handleHighlightClick = () => {
+    setTextToHighlight(selectedText); // Preserve the text before clearing selection
     setIsHighlightDrawerOpen(true);
   };
 
@@ -256,42 +259,44 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       value: 'original',
       label: 'Original',
       content: (
-        <div className="max-w-none">
-          {formattedDocument ? (
-            <div className="overflow-hidden">
-              {formattedDocument.source === 'Michigan Administrative Code' ? (
-                <MACDocumentFormatter 
-                  content={formattedDocument.content}
-                  title={formattedDocument.metadata?.title}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              ) : formattedDocument.source === 'Michigan Compiled Laws' || 
-                 formattedDocument.raw_data?.chapter || 
-                 formattedDocument.raw_data?.act_info ? (
-                <MCLDocumentFormatter 
-                  content={formattedDocument.raw_data || formattedDocument}
-                  title={formattedDocument.metadata?.title}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              ) : (
-                <ContentParser 
-                  content={formattedDocument.content}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <p className="text-sm text-muted-foreground">No original documentation available.</p>
-            </div>
-          )}
-        </div>
+        <HighlightedContent documentId={docId}>
+          <div className="max-w-none">
+            {formattedDocument ? (
+              <div className="overflow-hidden">
+                {formattedDocument.source === 'Michigan Administrative Code' ? (
+                  <MACDocumentFormatter 
+                    content={formattedDocument.content}
+                    title={formattedDocument.metadata?.title}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : formattedDocument.source === 'Michigan Compiled Laws' || 
+                   formattedDocument.raw_data?.chapter || 
+                   formattedDocument.raw_data?.act_info ? (
+                  <MCLDocumentFormatter 
+                    content={formattedDocument.raw_data || formattedDocument}
+                    title={formattedDocument.metadata?.title}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : (
+                  <ContentParser 
+                    content={formattedDocument.content}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No original documentation available.</p>
+              </div>
+            )}
+          </div>
+        </HighlightedContent>
       )
     },
     {
@@ -452,8 +457,13 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       {/* Highlight Drawer */}
       <HighlightDrawer
         open={isHighlightDrawerOpen}
-        onOpenChange={setIsHighlightDrawerOpen}
-        selectedText={selectedText}
+        onOpenChange={(open) => {
+          setIsHighlightDrawerOpen(open);
+          if (!open) {
+            setTextToHighlight("");
+          }
+        }}
+        selectedText={textToHighlight}
         documentId={docId}
       />
 
