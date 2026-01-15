@@ -121,9 +121,9 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
         </div>
       </div>
 
-      {/* Messages */}
+      {/* Messages - flex-col-reverse to align content at bottom */}
       <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
-        <div className="py-4 space-y-4">
+        <div className="min-h-full flex flex-col justify-end py-4 space-y-4">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -207,7 +207,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
       )}
 
       {/* Input */}
-      <div className="p-4 border-t border-border bg-background">
+      <div className="p-4 bg-background">
         <form onSubmit={handleSubmit} className="flex gap-2">
           <Textarea
             ref={textareaRef}
