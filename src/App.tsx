@@ -70,11 +70,7 @@ const App = () => (
                       <AgentDetailsPage />
                     </ProtectedRoute>
                   } />
-                  <Route path="projects" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <ProjectsPage />
-                    </ProtectedRoute>
-                  } />
+                  <Route path="projects" element={<ProjectsPage />} />
                   <Route path="history" element={<HistoryPage />} />
                   <Route path="regulation/:id" element={<RegulationDetailsPage />} />
                   <Route path="feedback" element={
