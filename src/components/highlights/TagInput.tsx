@@ -136,8 +136,8 @@ export function TagInput({ tags, onChange, existingTags, placeholder = "Add tags
               type="button"
               onClick={() => addTag(suggestion)}
               className={cn(
-                "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors",
-                index === selectedIndex && "bg-accent"
+                "w-full px-3 py-2 text-left text-sm hover:bg-primary/10 transition-colors",
+                index === selectedIndex && "bg-primary/10"
               )}
             >
               {suggestion}
