@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb } from "lucide-react";
+import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -72,6 +72,8 @@ export function Sidebar() {
           {user?.roles?.includes('admin') && (
             <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
           )}
+
+          <NavItem to="/projects" icon={<FolderOpen className="h-6 w-6" />} label="Projects" isActive={isActive("/projects")} />
 
           {/* Starred Conversations - Only show if there are starred items */}
           {starredConversations.length > 0 && (
