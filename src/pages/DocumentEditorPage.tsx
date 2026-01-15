@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ export default function DocumentEditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId: string }>();
   const navigate = useNavigate();
   const { getProject, getDocument, updateDocument, addChatMessage, addDocumentVersion } = useProjects();
+  const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
+  const [previewContent, setPreviewContent] = useState<string | null>(null);
 
   const project = projectId ? getProject(projectId) : undefined;
   const document = documentId ? getDocument(documentId) : undefined;
@@ -37,7 +40,13 @@ export default function DocumentEditorPage() {
 
   const hasContent = document.content && document.content.trim().length > 0;
 
+  // Get the content to display - either a version preview or the current document
+  const displayContent = previewContent !== null ? previewContent : document.content;
+
   const handleContentChange = (content: string) => {
+    // Clear version preview when user edits
+    setActiveVersionId(null);
+    setPreviewContent(null);
     updateDocument(document.id, { content, status: "complete" });
   };
 
@@ -55,6 +64,25 @@ export default function DocumentEditorPage() {
       // Save as new version
       addDocumentVersion(document.id, newContent, "AI-generated update");
       updateDocument(document.id, { content: newContent, status: "complete" });
+      // Clear any version preview
+      setActiveVersionId(null);
+      setPreviewContent(null);
+    }
+  };
+
+  const handleSelectVersion = (versionId: string) => {
+    // If clicking the same version, deselect it
+    if (activeVersionId === versionId) {
+      setActiveVersionId(null);
+      setPreviewContent(null);
+      return;
+    }
+    
+    // Find the version and preview its content
+    const version = document.versions.find(v => v.id === versionId);
+    if (version) {
+      setActiveVersionId(versionId);
+      setPreviewContent(version.content);
     }
   };
 
@@ -82,6 +110,8 @@ export default function DocumentEditorPage() {
               document={document}
               onSendMessage={handleSendMessage}
               onAIResponse={handleAIResponse}
+              onSelectVersion={handleSelectVersion}
+              activeVersionId={activeVersionId}
             />
           </ResizablePanel>
           
@@ -89,7 +119,7 @@ export default function DocumentEditorPage() {
           
           <ResizablePanel defaultSize={65} minSize={40}>
             <DocumentEditor
-              document={document}
+              document={{ ...document, content: displayContent || "" }}
               onContentChange={handleContentChange}
               onTitleChange={handleTitleChange}
             />
@@ -101,6 +131,8 @@ export default function DocumentEditorPage() {
             document={document}
             onSendMessage={handleSendMessage}
             onAIResponse={handleAIResponse}
+            onSelectVersion={handleSelectVersion}
+            activeVersionId={activeVersionId}
           />
         </div>
       )}

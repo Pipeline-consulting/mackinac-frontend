@@ -12,9 +12,11 @@ interface DocumentChatProps {
   document: ProjectDocument;
   onSendMessage: (message: string) => void;
   onAIResponse: (response: string, newContent?: string) => void;
+  onSelectVersion?: (versionId: string) => void;
+  activeVersionId?: string | null;
 }
 
-export function DocumentChat({ document, onSendMessage, onAIResponse }: DocumentChatProps) {
+export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVersion, activeVersionId }: DocumentChatProps) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
@@ -179,7 +181,12 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
           {showVersions && (
             <div className="px-4 pb-3 space-y-2 max-h-48 overflow-y-auto">
               {document.versions.map((version) => (
-                <VersionCard key={version.id} version={version} />
+                <VersionCard 
+                  key={version.id} 
+                  version={version}
+                  isActive={activeVersionId === version.id}
+                  onClick={() => onSelectVersion?.(version.id)}
+                />
               ))}
             </div>
           )}
