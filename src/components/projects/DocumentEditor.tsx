@@ -150,35 +150,14 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
       </div>
 
       {/* Editor Content */}
-      <ScrollArea className="flex-1">
-        <div className="p-6">
-          {document.content ? (
-            <Textarea
-              value={document.content}
-              onChange={(e) => onContentChange(e.target.value)}
-              className="min-h-[500px] resize-none border-0 shadow-none focus-visible:ring-0 p-0 text-base leading-relaxed"
-              placeholder="Start writing your document..."
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                <Quote className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-medium mb-2">No content yet</h3>
-              <p className="text-muted-foreground max-w-md">
-                Start a conversation with the AI assistant on the left to generate your document, 
-                or begin typing directly here.
-              </p>
-              <Textarea
-                value={document.content}
-                onChange={(e) => onContentChange(e.target.value)}
-                className="mt-6 min-h-[200px] max-w-2xl resize-none"
-                placeholder="Start writing your document..."
-              />
-            </div>
-          )}
-        </div>
-      </ScrollArea>
+      <div className="flex-1 overflow-auto p-6">
+        <Textarea
+          value={document.content || ""}
+          onChange={(e) => onContentChange(e.target.value)}
+          className="w-full h-full min-h-full resize-none border-0 shadow-none focus-visible:ring-0 p-0 text-base leading-relaxed bg-transparent"
+          placeholder="Start writing your document..."
+        />
+      </div>
     </div>
   );
 }
