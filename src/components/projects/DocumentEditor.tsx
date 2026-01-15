@@ -1,13 +1,10 @@
 import { useState, useCallback } from "react";
-import { Download, Share2, Bold, Italic, Underline, Heading1, List, ListOrdered, Quote, Link } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Toggle } from "@/components/ui/toggle";
 import { ProjectDocument } from "@/contexts/ProjectsContext";
+import { TipTapEditor } from "./TipTapEditor";
 import { toast } from "sonner";
 
 interface DocumentEditorProps {
@@ -47,7 +44,7 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
     // Create download link
     const a = window.document.createElement("a");
     a.href = url;
-    a.download = `${document.title.replace(/[^a-z0-9]/gi, "_")}.txt`;
+    a.download = `${document.title.replace(/[^a-z0-9]/gi, "_")}.md`;
     window.document.body.appendChild(a);
     a.click();
     window.document.body.removeChild(a);
@@ -119,42 +116,11 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
         )}
       </div>
 
-      {/* Toolbar */}
-      <div className="flex items-center gap-1 px-6 py-2 border-b border-border">
-        <Toggle size="sm" aria-label="Bold">
-          <Bold className="h-4 w-4" />
-        </Toggle>
-        <Toggle size="sm" aria-label="Italic">
-          <Italic className="h-4 w-4" />
-        </Toggle>
-        <Toggle size="sm" aria-label="Underline">
-          <Underline className="h-4 w-4" />
-        </Toggle>
-        <Separator orientation="vertical" className="h-6 mx-1" />
-        <Toggle size="sm" aria-label="Heading">
-          <Heading1 className="h-4 w-4" />
-        </Toggle>
-        <Toggle size="sm" aria-label="Bullet List">
-          <List className="h-4 w-4" />
-        </Toggle>
-        <Toggle size="sm" aria-label="Numbered List">
-          <ListOrdered className="h-4 w-4" />
-        </Toggle>
-        <Separator orientation="vertical" className="h-6 mx-1" />
-        <Toggle size="sm" aria-label="Quote">
-          <Quote className="h-4 w-4" />
-        </Toggle>
-        <Toggle size="sm" aria-label="Link">
-          <Link className="h-4 w-4" />
-        </Toggle>
-      </div>
-
-      {/* Editor Content */}
-      <div className="flex-1 overflow-auto p-6">
-        <Textarea
-          value={document.content || ""}
-          onChange={(e) => onContentChange(e.target.value)}
-          className="w-full h-full min-h-full resize-none border-0 shadow-none focus-visible:ring-0 p-0 text-base leading-relaxed bg-transparent"
+      {/* TipTap Editor */}
+      <div className="flex-1 overflow-hidden">
+        <TipTapEditor
+          content={document.content || ""}
+          onChange={onContentChange}
           placeholder="Start writing your document..."
         />
       </div>
