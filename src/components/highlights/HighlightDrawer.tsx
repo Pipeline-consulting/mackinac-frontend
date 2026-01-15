@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
+import { TagInput } from "./TagInput";
 
 interface HighlightDrawerProps {
   open: boolean;
@@ -45,11 +46,11 @@ export function HighlightDrawer({
   editingHighlightId,
 }: HighlightDrawerProps) {
   const { folders, createFolder } = useSavedFolders();
-  const { createHighlight, updateHighlight, deleteHighlight, highlights } = useHighlights();
+  const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
 
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('green');
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
@@ -67,7 +68,7 @@ export function HighlightDrawer({
     if (existingHighlight && open) {
       setNote(existingHighlight.note || "");
       setColor(existingHighlight.color);
-      setTags(existingHighlight.tags?.join(", ") || "");
+      setTags(existingHighlight.tags || []);
       setSelectedProject(existingHighlight.projectId || "");
     }
   }, [existingHighlight, open]);
@@ -86,7 +87,7 @@ export function HighlightDrawer({
       updateHighlight(editingHighlightId, {
         note,
         color,
-        tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        tags,
         projectId: selectedProject || null,
       });
       toast.success("Highlight updated");
@@ -96,7 +97,7 @@ export function HighlightDrawer({
         text: selectedText,
         note,
         color,
-        tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+        tags,
         projectId: selectedProject || null,
       });
       toast.success("Highlight saved");
@@ -115,7 +116,7 @@ export function HighlightDrawer({
   const handleClose = () => {
     setNote("");
     setColor('green');
-    setTags("");
+    setTags([]);
     setSelectedProject("");
     setIsCreatingProject(false);
     setNewProjectName("");
@@ -200,12 +201,12 @@ export function HighlightDrawer({
 
           {/* Tags Section */}
           <div className="space-y-2">
-            <Label htmlFor="tags" className="text-sm font-medium">Tags</Label>
-            <Input
-              id="tags"
-              placeholder="Add tags (comma separated)..."
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
+            <Label className="text-sm font-medium">Tags</Label>
+            <TagInput
+              tags={tags}
+              onChange={setTags}
+              existingTags={getAllTags()}
+              placeholder="Add tags..."
             />
           </div>
 
