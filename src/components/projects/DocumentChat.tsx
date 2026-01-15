@@ -58,13 +58,13 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
       
       if (isFirstMessage && !document.content) {
         // Generate initial outline
-        const outline = generateMockOutline(userMessage, document.documentType);
+        const outline = generateMockOutline(userMessage, document.title);
         onAIResponse(
-          `Great! Based on your request, here's a proposed outline for your ${document.documentType}:\n\n${outline}\n\nWould you like me to generate the full document based on this outline? Just say "Generate" or let me know if you'd like any changes to the structure.`,
+          `Great! Based on your request, here's a proposed outline for your document:\n\n${outline}\n\nWould you like me to generate the full document based on this outline? Just say "Generate" or let me know if you'd like any changes to the structure.`,
         );
       } else if (userMessage.toLowerCase().includes("generate")) {
         // Generate full document
-        const content = generateMockDocument(document.title, document.documentType);
+        const content = generateMockDocument(document.title);
         onAIResponse(
           "I've generated your document! You can see it in the editor on the right. Feel free to edit it directly or ask me to make specific changes.",
           content
@@ -73,9 +73,9 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
         // Refinement request
         const refinedContent = document.content 
           ? `${document.content}\n\n[Updated based on your request: "${userMessage}"]`
-          : generateMockDocument(document.title, document.documentType);
+          : generateMockDocument(document.title);
         onAIResponse(
-          `I've updated the document based on your feedback. The changes have been applied to the editor. Is there anything else you'd like me to adjust?`,
+          "I've updated the document based on your feedback. The changes have been applied to the editor. Is there anything else you'd like me to adjust?",
           refinedContent
         );
       }
@@ -198,15 +198,15 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
 }
 
 // Mock functions for generating content (replace with actual AI integration)
-function generateMockOutline(topic: string, docType: string): string {
-  return `**${docType}: ${topic}**
+function generateMockOutline(topic: string, title: string): string {
+  return `**${title}**
 
 1. **Executive Summary**
    - Key findings and recommendations
 
 2. **Introduction**
    - Background and context
-   - Purpose of this ${docType.toLowerCase()}
+   - Purpose of this document
 
 3. **Analysis**
    - Current state assessment
@@ -223,12 +223,12 @@ function generateMockOutline(topic: string, docType: string): string {
    - Call to action`;
 }
 
-function generateMockDocument(title: string, docType: string): string {
+function generateMockDocument(title: string): string {
   return `# ${title}
 
 ## Executive Summary
 
-This ${docType.toLowerCase()} presents a comprehensive analysis of the subject matter, outlining key findings and actionable recommendations for stakeholders.
+This document presents a comprehensive analysis of the subject matter, outlining key findings and actionable recommendations for stakeholders.
 
 ## Introduction
 
@@ -256,7 +256,7 @@ Based on the analysis presented above, we recommend the following course of acti
 
 ## Conclusion
 
-This ${docType.toLowerCase()} has outlined the key considerations and provided actionable recommendations. We encourage stakeholders to review these findings and engage in continued dialogue to ensure successful outcomes.
+This document has outlined the key considerations and provided actionable recommendations. We encourage stakeholders to review these findings and engage in continued dialogue to ensure successful outcomes.
 
 ---
 

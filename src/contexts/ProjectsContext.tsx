@@ -19,8 +19,8 @@ export interface ProjectDocument {
   id: string;
   projectId: string;
   title: string;
+  description: string;
   content: string;
-  documentType: string;
   status: "draft" | "generating" | "complete";
   wordCount: number;
   chatMessages: ChatMessage[];
@@ -46,8 +46,8 @@ interface ProjectsContextType {
   deleteProject: (id: string) => void;
   getProject: (id: string) => Project | undefined;
   getProjectDocuments: (projectId: string) => ProjectDocument[];
-  createDocument: (projectId: string, title: string, documentType: string) => string;
-  updateDocument: (id: string, updates: Partial<Pick<ProjectDocument, "title" | "content" | "status" | "wordCount">>) => void;
+  createDocument: (projectId: string, title: string, description: string) => string;
+  updateDocument: (id: string, updates: Partial<Pick<ProjectDocument, "title" | "description" | "content" | "status" | "wordCount">>) => void;
   deleteDocument: (id: string) => void;
   getDocument: (id: string) => ProjectDocument | undefined;
   addChatMessage: (documentId: string, role: "user" | "assistant", content: string) => void;
@@ -113,13 +113,13 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return documents.filter((doc) => doc.projectId === projectId);
   };
 
-  const createDocument = (projectId: string, title: string, documentType: string): string => {
+  const createDocument = (projectId: string, title: string, description: string): string => {
     const newDocument: ProjectDocument = {
       id: `doc-${Date.now()}`,
       projectId,
       title,
+      description,
       content: "",
-      documentType,
       status: "draft",
       wordCount: 0,
       chatMessages: [],

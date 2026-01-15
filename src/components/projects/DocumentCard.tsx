@@ -45,10 +45,13 @@ export function DocumentCard({ document, projectId }: DocumentCardProps) {
             </div>
           </div>
 
+          {document.description && (
+            <p className="text-sm text-muted-foreground line-clamp-2">
+              {document.description}
+            </p>
+          )}
+
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="secondary" className="text-xs">
-              {document.documentType}
-            </Badge>
             <Badge className={`text-xs ${getStatusColor(document.status)}`}>
               {document.status === "complete" ? "Complete" : document.status === "generating" ? "Generating..." : "Draft"}
             </Badge>
