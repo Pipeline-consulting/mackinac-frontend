@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { DocumentChat } from "@/components/projects/DocumentChat";
@@ -10,6 +10,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
+import { toast } from "sonner";
 
 export default function DocumentEditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId: string }>();
@@ -20,6 +21,29 @@ export default function DocumentEditorPage() {
 
   const project = projectId ? getProject(projectId) : undefined;
   const document = documentId ? getDocument(documentId) : undefined;
+
+  const handleExport = useCallback(() => {
+    if (!document) return;
+    const content = document.content || "No content yet";
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    
+    const a = window.document.createElement("a");
+    a.href = url;
+    a.download = `${document.title.replace(/[^a-z0-9]/gi, "_")}.md`;
+    window.document.body.appendChild(a);
+    a.click();
+    window.document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    toast.success("Document exported successfully");
+  }, [document]);
+
+  const handleShare = useCallback(() => {
+    if (!document) return;
+    navigator.clipboard.writeText(document.content || "");
+    toast.success("Document content copied to clipboard");
+  }, [document]);
 
   if (!project || !document) {
     return (
@@ -48,10 +72,6 @@ export default function DocumentEditorPage() {
     setActiveVersionId(null);
     setPreviewContent(null);
     updateDocument(document.id, { content, status: "complete" });
-  };
-
-  const handleTitleChange = (title: string) => {
-    updateDocument(document.id, { title });
   };
 
   const handleSendMessage = (message: string) => {
@@ -98,7 +118,17 @@ export default function DocumentEditorPage() {
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-muted-foreground truncate">{project.title}</p>
+          <p className="text-sm font-medium truncate">{document.title}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExport}>
+            <Download className="h-4 w-4 mr-2" />
+            Export
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Share2 className="h-4 w-4 mr-2" />
+            Share
+          </Button>
         </div>
       </div>
 
@@ -121,7 +151,6 @@ export default function DocumentEditorPage() {
             <DocumentEditor
               document={{ ...document, content: displayContent || "" }}
               onContentChange={handleContentChange}
-              onTitleChange={handleTitleChange}
             />
           </ResizablePanel>
         </ResizablePanelGroup>
