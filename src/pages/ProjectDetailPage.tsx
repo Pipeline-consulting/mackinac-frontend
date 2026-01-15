@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
+import { ProjectFilesTab, ProjectFile } from "@/components/projects/ProjectFilesTab";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -29,6 +32,8 @@ export default function ProjectDetailPage() {
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("documents");
+  const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
@@ -58,6 +63,23 @@ export default function ProjectDetailPage() {
   const handleDeleteProject = () => {
     deleteProject(project.id);
     navigate("/projects");
+  };
+
+  const handleFilesAdd = (files: File[]) => {
+    const newFiles: ProjectFile[] = files.map((file) => ({
+      id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      uploadedAt: new Date().toISOString(),
+    }));
+    setProjectFiles((prev) => [...prev, ...newFiles]);
+    toast.success(`${files.length} file${files.length !== 1 ? "s" : ""} uploaded`);
+  };
+
+  const handleFileRemove = (fileId: string) => {
+    setProjectFiles((prev) => prev.filter((f) => f.id !== fileId));
+    toast.success("File removed");
   };
 
   return (
@@ -105,38 +127,62 @@ export default function ProjectDetailPage() {
         </DropdownMenu>
       </div>
 
-      {/* Documents Section */}
-      <div className="space-y-4">
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Documents</h2>
-          <Button onClick={() => setIsCreateDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Document
-          </Button>
-        </div>
+          <TabsList>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="files">
+              Files
+              {projectFiles.length > 0 && (
+                <span className="ml-1.5 text-xs bg-muted-foreground/20 px-1.5 py-0.5 rounded-full">
+                  {projectFiles.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
 
-        {sortedDocuments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
-            <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium text-foreground mb-2">
-              No documents yet
-            </h3>
-            <p className="text-muted-foreground text-center mb-4 max-w-sm">
-              Create your first document to start generating content with AI assistance.
-            </p>
+          {activeTab === "documents" && (
             <Button onClick={() => setIsCreateDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
-              Create your first document
+              New Document
             </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sortedDocuments.map((doc) => (
-              <DocumentCard key={doc.id} document={doc} projectId={project.id} />
-            ))}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+
+        <TabsContent value="documents" className="mt-4">
+          {sortedDocuments.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
+              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-2">
+                No documents yet
+              </h3>
+              <p className="text-muted-foreground text-center mb-4 max-w-sm">
+                Create your first document to start generating content with AI assistance.
+              </p>
+              <Button onClick={() => setIsCreateDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Create your first document
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {sortedDocuments.map((doc) => (
+                <DocumentCard key={doc.id} document={doc} projectId={project.id} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="files" className="mt-4">
+          <ProjectFilesTab
+            projectId={project.id}
+            files={projectFiles}
+            onFilesAdd={handleFilesAdd}
+            onFileRemove={handleFileRemove}
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Create Document Dialog */}
       <CreateDocumentDialog
