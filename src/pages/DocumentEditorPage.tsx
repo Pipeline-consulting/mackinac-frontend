@@ -35,6 +35,8 @@ export default function DocumentEditorPage() {
     );
   }
 
+  const hasContent = document.content && document.content.trim().length > 0;
+
   const handleContentChange = (content: string) => {
     updateDocument(document.id, { content, status: "complete" });
   };
@@ -72,26 +74,36 @@ export default function DocumentEditorPage() {
         </div>
       </div>
 
-      {/* Split View */}
-      <ResizablePanelGroup direction="horizontal" className="flex-1">
-        <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
+      {/* Content Area - Chat only or Split View */}
+      {hasContent ? (
+        <ResizablePanelGroup direction="horizontal" className="flex-1">
+          <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
+            <DocumentChat
+              document={document}
+              onSendMessage={handleSendMessage}
+              onAIResponse={handleAIResponse}
+            />
+          </ResizablePanel>
+          
+          <ResizableHandle withHandle />
+          
+          <ResizablePanel defaultSize={65} minSize={40}>
+            <DocumentEditor
+              document={document}
+              onContentChange={handleContentChange}
+              onTitleChange={handleTitleChange}
+            />
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      ) : (
+        <div className="flex-1">
           <DocumentChat
             document={document}
             onSendMessage={handleSendMessage}
             onAIResponse={handleAIResponse}
           />
-        </ResizablePanel>
-        
-        <ResizableHandle withHandle />
-        
-        <ResizablePanel defaultSize={65} minSize={40}>
-          <DocumentEditor
-            document={document}
-            onContentChange={handleContentChange}
-            onTitleChange={handleTitleChange}
-          />
-        </ResizablePanel>
-      </ResizablePanelGroup>
+        </div>
+      )}
     </div>
   );
 }
