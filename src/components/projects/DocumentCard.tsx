@@ -34,43 +34,44 @@ export function DocumentCard({ document, projectId }: DocumentCardProps) {
       className="cursor-pointer transition-all hover:shadow-md hover:border-primary/20 group"
       onClick={handleClick}
     >
-      <CardContent className="p-5">
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-              <h3 className="font-semibold text-foreground line-clamp-1">
-                {document.title}
-              </h3>
-            </div>
-          </div>
-
-          {document.description && (
-            <p className="text-sm text-muted-foreground line-clamp-2">
-              {document.description}
-            </p>
-          )}
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={`text-xs ${getStatusColor(document.status)}`}>
-              {document.status === "complete" ? "Complete" : document.status === "generating" ? "Generating..." : "Draft"}
-            </Badge>
-          </div>
-
-          <div className="text-sm text-muted-foreground">
-            {document.wordCount > 0 ? (
-              <span>{document.wordCount.toLocaleString()} words</span>
-            ) : (
-              <span>No content yet</span>
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          {/* Icon */}
+          <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+          
+          {/* Title and description */}
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-foreground truncate">
+              {document.title}
+            </h3>
+            {document.description && (
+              <p className="text-sm text-muted-foreground truncate">
+                {document.description}
+              </p>
             )}
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-border">
-            <span className="text-xs text-muted-foreground">
-              Updated {formatDistanceToNow(new Date(document.updatedAt), { addSuffix: true })}
-            </span>
-            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+          {/* Status */}
+          <Badge className={`text-xs flex-shrink-0 ${getStatusColor(document.status)}`}>
+            {document.status === "complete" ? "Complete" : document.status === "generating" ? "Generating..." : "Draft"}
+          </Badge>
+
+          {/* Word count */}
+          <div className="text-sm text-muted-foreground flex-shrink-0 w-24 text-right">
+            {document.wordCount > 0 ? (
+              <span>{document.wordCount.toLocaleString()} words</span>
+            ) : (
+              <span>No content</span>
+            )}
           </div>
+
+          {/* Updated time */}
+          <span className="text-xs text-muted-foreground flex-shrink-0 w-32 text-right hidden sm:block">
+            Updated {formatDistanceToNow(new Date(document.updatedAt), { addSuffix: true })}
+          </span>
+
+          {/* Arrow */}
+          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
         </div>
       </CardContent>
     </Card>
