@@ -44,7 +44,53 @@ export default function ProjectDetailPage() {
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
-  const projectHighlights = projectId ? getHighlightsForProject(projectId) : [];
+  const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
+  
+  // Mock highlights for demo purposes - remove when connected to database
+  const mockHighlights = [
+    {
+      id: "mock-1",
+      documentId: "doc-1",
+      text: "The area of insurance law continues to evolve with new regulatory requirements that impact how insurers must disclose policy terms to consumers.",
+      note: "Important for compliance review",
+      color: "green" as const,
+      tags: ["insurance", "compliance"],
+      projectId: projectId || null,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+    },
+    {
+      id: "mock-2",
+      documentId: "doc-2",
+      text: "Section 4.2.1 requires all licensed entities to maintain adequate capital reserves as defined by the regulatory framework established in 2024.",
+      note: "",
+      color: "blue" as const,
+      tags: ["capital requirements", "licensing"],
+      projectId: projectId || null,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+    },
+    {
+      id: "mock-3",
+      documentId: "doc-3",
+      text: "Consumer protection measures must be prominently displayed in all marketing materials distributed within the state jurisdiction.",
+      note: "Need to verify with legal team",
+      color: "yellow" as const,
+      tags: ["consumer protection", "marketing"],
+      projectId: projectId || null,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
+    },
+    {
+      id: "mock-4",
+      documentId: "doc-4",
+      text: "Penalties for non-compliance may include fines up to $50,000 per violation and potential license revocation.",
+      note: "High priority - discuss with stakeholders",
+      color: "red" as const,
+      tags: ["penalties", "enforcement"],
+      projectId: projectId || null,
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(),
+    },
+  ];
+  
+  const projectHighlights = realHighlights.length > 0 ? realHighlights : mockHighlights;
 
   // Sort documents by most recently updated
   const sortedDocuments = [...documents].sort(
