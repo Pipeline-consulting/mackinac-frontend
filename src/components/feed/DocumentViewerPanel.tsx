@@ -17,6 +17,8 @@ import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { RegulationTabs } from "@/components/RegulationTabs";
+import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
+import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -48,8 +50,13 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [selectedText, setSelectedText] = useState("");
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("original");
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const originalContentRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -80,6 +87,66 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     viewport.addEventListener('scroll', handleScroll);
     return () => viewport.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
+
+  // Handle text selection in original tab
+  const handleTextSelection = useCallback(() => {
+    if (activeTab !== "original") return;
+    
+    const selection = window.getSelection();
+    const text = selection?.toString().trim();
+    
+    if (text && text.length > 0) {
+      const range = selection?.getRangeAt(0);
+      const rect = range?.getBoundingClientRect();
+      
+      if (rect) {
+        setSelectedText(text);
+        setSelectionPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top - 10,
+        });
+      }
+    } else {
+      setSelectedText("");
+      setSelectionPosition(null);
+    }
+  }, [activeTab]);
+
+  // Clear selection when clicking outside
+  const handleClickOutside = useCallback((e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    // Don't clear if clicking on the tooltip itself
+    if (target.closest('[data-selection-tooltip]')) return;
+    
+    // Small delay to allow tooltip clicks to register
+    setTimeout(() => {
+      const selection = window.getSelection();
+      if (!selection?.toString().trim()) {
+        setSelectedText("");
+        setSelectionPosition(null);
+      }
+    }, 100);
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('mouseup', handleTextSelection);
+    document.addEventListener('mousedown', handleClickOutside);
+    
+    return () => {
+      document.removeEventListener('mouseup', handleTextSelection);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [handleTextSelection, handleClickOutside]);
+
+  const handleHighlightClick = () => {
+    setIsHighlightDrawerOpen(true);
+  };
+
+  const handleDismissTooltip = () => {
+    setSelectedText("");
+    setSelectionPosition(null);
+    window.getSelection()?.removeAllRanges();
+  };
 
   const isRegulationSaved = isSaved(docId);
   const currentFolderId = getRegulationFolder(docId)?.id;
@@ -366,8 +433,29 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         <RegulationTabs
           tabs={tabs}
           defaultValue="original"
+          onValueChange={setActiveTab}
         />
       </ScrollArea>
+
+      {/* Text Selection Tooltip */}
+      {selectedText && selectionPosition && activeTab === "original" && (
+        <div data-selection-tooltip>
+          <TextSelectionTooltip
+            selectedText={selectedText}
+            position={selectionPosition}
+            onHighlight={handleHighlightClick}
+            onDismiss={handleDismissTooltip}
+          />
+        </div>
+      )}
+
+      {/* Highlight Drawer */}
+      <HighlightDrawer
+        open={isHighlightDrawerOpen}
+        onOpenChange={setIsHighlightDrawerOpen}
+        selectedText={selectedText}
+        documentId={docId}
+      />
 
       {/* Save Dialog */}
       <SaveToFolderDialog
