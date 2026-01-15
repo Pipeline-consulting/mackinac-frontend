@@ -34,6 +34,7 @@ const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string 
   { value: 'blue', bg: 'bg-blue-200', border: 'border-blue-500' },
   { value: 'red', bg: 'bg-red-200', border: 'border-red-500' },
   { value: 'purple', bg: 'bg-purple-200', border: 'border-purple-500' },
+  { value: 'yellow', bg: 'bg-yellow-200', border: 'border-yellow-500' },
 ];
 
 export function HighlightDrawer({

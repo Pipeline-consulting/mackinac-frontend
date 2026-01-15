@@ -5,7 +5,7 @@ export interface Highlight {
   documentId: string;
   text: string;
   note: string;
-  color: 'green' | 'blue' | 'red' | 'purple';
+  color: 'green' | 'blue' | 'red' | 'purple' | 'yellow';
   tags: string[];
   projectId: string | null;
   createdAt: string;
