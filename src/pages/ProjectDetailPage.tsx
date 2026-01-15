@@ -1,12 +1,13 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, Library } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
+import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ export default function ProjectDetailPage() {
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [highlightSearch, setHighlightSearch] = useState("");
   const [librarySearch, setLibrarySearch] = useState("");
+  const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
   const handleLibrarySearch = (e: React.FormEvent) => {
@@ -145,7 +147,13 @@ export default function ProjectDetailPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="flex h-[calc(100vh-4rem)]">
+      {/* Main Content Panel */}
+      <div className={cn(
+        "transition-all duration-300 overflow-auto",
+        openDocumentId ? "w-1/2" : "w-full"
+      )}>
+        <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div className="flex items-start gap-4">
@@ -342,43 +350,54 @@ export default function ProjectDetailPage() {
             return (
               <div className="space-y-3">
                 {filteredHighlights.map((highlight) => {
-                const colorClasses: Record<string, string> = {
-                  green: "border-l-green-400/60 bg-green-50/50",
-                  blue: "border-l-blue-400/60 bg-blue-50/50",
-                  red: "border-l-red-400/60 bg-red-50/50",
-                  purple: "border-l-purple-400/60 bg-purple-50/50",
-                  yellow: "border-l-yellow-400/60 bg-yellow-50/50",
+                const dotColors: Record<string, string> = {
+                  green: "bg-green-500",
+                  blue: "bg-blue-500",
+                  red: "bg-red-500",
+                  purple: "bg-purple-500",
+                  yellow: "bg-yellow-500",
                 };
                 return (
                   <div
                     key={highlight.id}
-                    className={cn(
-                      "p-4 rounded-lg border-l-4 border-y-0 border-r-0",
-                      colorClasses[highlight.color]
-                    )}
+                    className="p-4 rounded-lg bg-background border border-border/50 hover:border-border transition-colors"
                   >
-                    <p className="text-sm text-foreground mb-2 line-clamp-3">
-                      "{highlight.text}"
-                    </p>
-                    {highlight.note && (
-                      <p className="text-xs text-muted-foreground mb-2">
-                        {highlight.note}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <div className="flex flex-wrap gap-1">
-                        {highlight.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="text-xs bg-muted px-2 py-0.5 rounded-full"
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className={cn("w-2.5 h-2.5 rounded-full mt-1.5 shrink-0", dotColors[highlight.color])} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-foreground mb-2 line-clamp-3">
+                            "{highlight.text}"
+                          </p>
+                          {highlight.note && (
+                            <p className="text-xs text-muted-foreground mb-2">
+                              {highlight.note}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {highlight.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="text-xs bg-muted px-2 py-0.5 rounded-full"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                            <span className="text-xs text-muted-foreground">
+                              {formatDistanceToNow(new Date(highlight.createdAt), { addSuffix: true })}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(highlight.createdAt), { addSuffix: true })}
-                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0"
+                        onClick={() => setOpenDocumentId(highlight.documentId)}
+                        title="Open document"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
                 );
@@ -418,6 +437,28 @@ export default function ProjectDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </div>
+      </div>
+
+      {/* Document Viewer Panel */}
+      {openDocumentId && (
+        <div className="w-1/2 border-l border-border flex flex-col">
+          <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
+            <span className="text-sm font-medium">Document Preview</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => setOpenDocumentId(null)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <DocumentViewerPanel docId={openDocumentId} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
