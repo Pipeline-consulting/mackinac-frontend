@@ -1,0 +1,235 @@
+import { createContext, useContext, useState, ReactNode, useEffect } from "react";
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+}
+
+export interface DocumentVersion {
+  id: string;
+  versionNumber: number;
+  content: string;
+  changeDescription: string;
+  createdAt: string;
+}
+
+export interface ProjectDocument {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  documentType: string;
+  status: "draft" | "generating" | "complete";
+  wordCount: number;
+  chatMessages: ChatMessage[];
+  versions: DocumentVersion[];
+  currentVersionIndex: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ProjectsContextType {
+  projects: Project[];
+  documents: ProjectDocument[];
+  createProject: (title: string, description: string) => string;
+  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => void;
+  deleteProject: (id: string) => void;
+  getProject: (id: string) => Project | undefined;
+  getProjectDocuments: (projectId: string) => ProjectDocument[];
+  createDocument: (projectId: string, title: string, documentType: string) => string;
+  updateDocument: (id: string, updates: Partial<Pick<ProjectDocument, "title" | "content" | "status" | "wordCount">>) => void;
+  deleteDocument: (id: string) => void;
+  getDocument: (id: string) => ProjectDocument | undefined;
+  addChatMessage: (documentId: string, role: "user" | "assistant", content: string) => void;
+  addDocumentVersion: (documentId: string, content: string, changeDescription: string) => void;
+}
+
+const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
+
+const PROJECTS_STORAGE_KEY = "projects";
+const DOCUMENTS_STORAGE_KEY = "projectDocuments";
+
+export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
+  const [projects, setProjects] = useState<Project[]>(() => {
+    const stored = localStorage.getItem(PROJECTS_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  });
+
+  const [documents, setDocuments] = useState<ProjectDocument[]>(() => {
+    const stored = localStorage.getItem(DOCUMENTS_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
+  }, [projects]);
+
+  useEffect(() => {
+    localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(documents));
+  }, [documents]);
+
+  const createProject = (title: string, description: string): string => {
+    const newProject: Project = {
+      id: `project-${Date.now()}`,
+      title,
+      description,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setProjects((prev) => [...prev, newProject]);
+    return newProject.id;
+  };
+
+  const updateProject = (id: string, updates: Partial<Pick<Project, "title" | "description">>) => {
+    setProjects((prev) =>
+      prev.map((project) =>
+        project.id === id
+          ? { ...project, ...updates, updatedAt: new Date().toISOString() }
+          : project
+      )
+    );
+  };
+
+  const deleteProject = (id: string) => {
+    setProjects((prev) => prev.filter((project) => project.id !== id));
+    setDocuments((prev) => prev.filter((doc) => doc.projectId !== id));
+  };
+
+  const getProject = (id: string): Project | undefined => {
+    return projects.find((project) => project.id === id);
+  };
+
+  const getProjectDocuments = (projectId: string): ProjectDocument[] => {
+    return documents.filter((doc) => doc.projectId === projectId);
+  };
+
+  const createDocument = (projectId: string, title: string, documentType: string): string => {
+    const newDocument: ProjectDocument = {
+      id: `doc-${Date.now()}`,
+      projectId,
+      title,
+      content: "",
+      documentType,
+      status: "draft",
+      wordCount: 0,
+      chatMessages: [],
+      versions: [],
+      currentVersionIndex: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setDocuments((prev) => [...prev, newDocument]);
+    
+    // Update project's updatedAt
+    setProjects((prev) =>
+      prev.map((project) =>
+        project.id === projectId
+          ? { ...project, updatedAt: new Date().toISOString() }
+          : project
+      )
+    );
+    
+    return newDocument.id;
+  };
+
+  const updateDocument = (id: string, updates: Partial<Pick<ProjectDocument, "title" | "content" | "status" | "wordCount">>) => {
+    setDocuments((prev) =>
+      prev.map((doc) => {
+        if (doc.id === id) {
+          const wordCount = updates.content !== undefined 
+            ? updates.content.trim().split(/\s+/).filter(Boolean).length 
+            : doc.wordCount;
+          return { ...doc, ...updates, wordCount, updatedAt: new Date().toISOString() };
+        }
+        return doc;
+      })
+    );
+  };
+
+  const deleteDocument = (id: string) => {
+    setDocuments((prev) => prev.filter((doc) => doc.id !== id));
+  };
+
+  const getDocument = (id: string): ProjectDocument | undefined => {
+    return documents.find((doc) => doc.id === id);
+  };
+
+  const addChatMessage = (documentId: string, role: "user" | "assistant", content: string) => {
+    const newMessage: ChatMessage = {
+      id: `msg-${Date.now()}`,
+      role,
+      content,
+      timestamp: new Date().toISOString(),
+    };
+    setDocuments((prev) =>
+      prev.map((doc) =>
+        doc.id === documentId
+          ? { ...doc, chatMessages: [...doc.chatMessages, newMessage], updatedAt: new Date().toISOString() }
+          : doc
+      )
+    );
+  };
+
+  const addDocumentVersion = (documentId: string, content: string, changeDescription: string) => {
+    setDocuments((prev) =>
+      prev.map((doc) => {
+        if (doc.id === documentId) {
+          const newVersion: DocumentVersion = {
+            id: `version-${Date.now()}`,
+            versionNumber: doc.versions.length + 1,
+            content,
+            changeDescription,
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...doc,
+            versions: [...doc.versions, newVersion],
+            currentVersionIndex: doc.versions.length,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        return doc;
+      })
+    );
+  };
+
+  return (
+    <ProjectsContext.Provider
+      value={{
+        projects,
+        documents,
+        createProject,
+        updateProject,
+        deleteProject,
+        getProject,
+        getProjectDocuments,
+        createDocument,
+        updateDocument,
+        deleteDocument,
+        getDocument,
+        addChatMessage,
+        addDocumentVersion,
+      }}
+    >
+      {children}
+    </ProjectsContext.Provider>
+  );
+};
+
+export const useProjects = () => {
+  const context = useContext(ProjectsContext);
+  if (context === undefined) {
+    throw new Error("useProjects must be used within a ProjectsProvider");
+  }
+  return context;
+};
