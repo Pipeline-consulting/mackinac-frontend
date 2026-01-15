@@ -16,6 +16,7 @@ import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
+import DocumentEditorPage from "./pages/DocumentEditorPage";
 import LibraryV2Page from "./pages/LibraryV2Page";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
@@ -75,6 +76,7 @@ const App = () => (
                   } />
                   <Route path="projects" element={<ProjectsPage />} />
                   <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+                  <Route path="projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
                   <Route path="history" element={<HistoryPage />} />
                   <Route path="regulation/:id" element={<RegulationDetailsPage />} />
                   <Route path="feedback" element={
