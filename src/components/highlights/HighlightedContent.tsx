@@ -30,11 +30,9 @@ export function HighlightedContent({ children, documentId, onHighlightClick }: H
 
   // Apply highlights after render
   useEffect(() => {
-    if (highlights.length === 0) return;
-
     // Small delay to ensure content is rendered
     const timer = setTimeout(() => {
-      // Remove existing highlights first to prevent duplicates
+      // Remove all existing highlights first
       document.querySelectorAll('[data-highlight-id]').forEach(el => {
         const parent = el.parentNode;
         if (parent) {
@@ -45,7 +43,7 @@ export function HighlightedContent({ children, documentId, onHighlightClick }: H
         }
       });
 
-      // Apply new highlights
+      // Apply current highlights
       highlights.forEach(highlight => {
         applyHighlightToText(highlight);
       });
