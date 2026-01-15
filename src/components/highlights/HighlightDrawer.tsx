@@ -61,6 +61,7 @@ export function HighlightDrawer({
 
   const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
+  const canSave = isEditing || note.trim().length > 0;
 
   useEffect(() => {
     if (existingHighlight && open) {
@@ -169,7 +170,9 @@ export function HighlightDrawer({
 
           {/* Note Section */}
           <div className="space-y-2">
-            <Label htmlFor="note" className="text-sm font-medium">Note</Label>
+            <Label htmlFor="note" className="text-sm font-medium">
+              Note {!isEditing && <span className="text-destructive">*</span>}
+            </Label>
             <Textarea
               id="note"
               placeholder="Add your notes here..."
@@ -262,7 +265,7 @@ export function HighlightDrawer({
           >
             <Trash2 className="h-4 w-4" />
           </Button>
-          <Button onClick={handleSave}>
+          <Button onClick={handleSave} disabled={!canSave}>
             {isEditing ? "Update Highlight" : "Save Highlight"}
           </Button>
         </div>
