@@ -6,7 +6,8 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile } from "@/components/projects/ProjectFilesTab";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -129,28 +130,47 @@ export default function ProjectDetailPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="flex items-center justify-between">
-          <TabsList>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="files">
+        <div className="border-b border-border">
+          <div className="flex gap-6">
+            <button
+              onClick={() => setActiveTab("documents")}
+              className={cn(
+                "pb-3 text-lg font-medium transition-colors border-b-2 -mb-px",
+                activeTab === "documents"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Documents
+            </button>
+            <button
+              onClick={() => setActiveTab("files")}
+              className={cn(
+                "pb-3 text-lg font-medium transition-colors border-b-2 -mb-px flex items-center gap-2",
+                activeTab === "files"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
               Files
               {projectFiles.length > 0 && (
-                <span className="ml-1.5 text-xs bg-muted-foreground/20 px-1.5 py-0.5 rounded-full">
+                <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full">
                   {projectFiles.length}
                 </span>
               )}
-            </TabsTrigger>
-          </TabsList>
+            </button>
+          </div>
+        </div>
 
-          {activeTab === "documents" && (
+        <TabsContent value="documents" className="mt-6">
+          <div className="flex items-center justify-between mb-4">
+            <div /> {/* Spacer */}
             <Button onClick={() => setIsCreateDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               New Document
             </Button>
-          )}
-        </div>
+          </div>
 
-        <TabsContent value="documents" className="mt-4">
           {sortedDocuments.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
               <FileText className="h-12 w-12 text-muted-foreground mb-4" />
