@@ -67,6 +67,7 @@ function getColorValue(color: Highlight['color']): string {
     blue: 'rgb(191, 219, 254)', // blue-200
     red: 'rgb(254, 202, 202)', // red-200
     purple: 'rgb(221, 214, 254)', // purple-200
+    yellow: 'rgb(254, 240, 138)', // yellow-200
   };
   return colors[color];
 }
