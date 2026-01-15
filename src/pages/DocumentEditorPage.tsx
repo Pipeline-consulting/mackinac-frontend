@@ -11,6 +11,7 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 
 export default function DocumentEditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId: string }>();
@@ -18,6 +19,8 @@ export default function DocumentEditorPage() {
   const { getProject, getDocument, updateDocument, addChatMessage, addDocumentVersion } = useProjects();
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
   const [previewContent, setPreviewContent] = useState<string | null>(null);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleValue, setTitleValue] = useState("");
 
   const project = projectId ? getProject(projectId) : undefined;
   const document = documentId ? getDocument(documentId) : undefined;
@@ -74,6 +77,26 @@ export default function DocumentEditorPage() {
     updateDocument(document.id, { content, status: "complete" });
   };
 
+  const handleTitleClick = () => {
+    setTitleValue(document.title);
+    setIsEditingTitle(true);
+  };
+
+  const handleTitleSave = () => {
+    if (titleValue.trim() && titleValue !== document.title) {
+      updateDocument(document.id, { title: titleValue.trim() });
+    }
+    setIsEditingTitle(false);
+  };
+
+  const handleTitleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleTitleSave();
+    } else if (e.key === "Escape") {
+      setIsEditingTitle(false);
+    }
+  };
+
   const handleSendMessage = (message: string) => {
     addChatMessage(document.id, "user", message);
   };
@@ -118,7 +141,24 @@ export default function DocumentEditorPage() {
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">{document.title}</p>
+          {isEditingTitle ? (
+            <Input
+              value={titleValue}
+              onChange={(e) => setTitleValue(e.target.value)}
+              onBlur={handleTitleSave}
+              onKeyDown={handleTitleKeyDown}
+              className="text-base font-bold h-auto py-1 max-w-md"
+              autoFocus
+            />
+          ) : (
+            <p 
+              className="text-base font-bold truncate cursor-pointer hover:text-primary transition-colors"
+              onClick={handleTitleClick}
+              title="Click to edit title"
+            >
+              {document.title}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExport}>
