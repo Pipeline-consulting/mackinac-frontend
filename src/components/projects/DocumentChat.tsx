@@ -104,13 +104,6 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
 
   return (
     <div className="h-full flex flex-col bg-background">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-background">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
-          <span className="font-medium text-sm">AI Assistance</span>
-        </div>
-      </div>
 
       {/* Messages - scrollable area with messages flowing top to bottom */}
       <div 
