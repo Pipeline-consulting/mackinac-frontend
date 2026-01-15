@@ -327,17 +327,17 @@ export default function ProjectDetailPage() {
               <div className="space-y-3">
                 {filteredHighlights.map((highlight) => {
                 const colorClasses: Record<string, string> = {
-                  green: "border-l-green-500 bg-green-500/5",
-                  blue: "border-l-blue-500 bg-blue-500/5",
-                  red: "border-l-red-500 bg-red-500/5",
-                  purple: "border-l-purple-500 bg-purple-500/5",
-                  yellow: "border-l-yellow-500 bg-yellow-500/5",
+                  green: "border-l-green-400/60 bg-green-50/50",
+                  blue: "border-l-blue-400/60 bg-blue-50/50",
+                  red: "border-l-red-400/60 bg-red-50/50",
+                  purple: "border-l-purple-400/60 bg-purple-50/50",
+                  yellow: "border-l-yellow-400/60 bg-yellow-50/50",
                 };
                 return (
                   <div
                     key={highlight.id}
                     className={cn(
-                      "p-4 rounded-lg border border-border border-l-4",
+                      "p-4 rounded-lg border-l-4 border-y-0 border-r-0",
                       colorClasses[highlight.color]
                     )}
                   >
