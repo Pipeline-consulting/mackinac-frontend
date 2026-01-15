@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
-import { ProjectFilesTab, ProjectFile } from "@/components/projects/ProjectFilesTab";
+import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -35,6 +35,7 @@ export default function ProjectDetailPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
+  const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
@@ -194,8 +195,16 @@ export default function ProjectDetailPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="files" className="mt-4">
+        <TabsContent value="files" className="mt-6">
+          <div className="flex items-center justify-between mb-4">
+            <div /> {/* Spacer */}
+            <Button onClick={() => filesTabRef.current?.triggerFileInput()}>
+              <Upload className="h-4 w-4 mr-2" />
+              Add File
+            </Button>
+          </div>
           <ProjectFilesTab
+            ref={filesTabRef}
             projectId={project.id}
             files={projectFiles}
             onFilesAdd={handleFilesAdd}
