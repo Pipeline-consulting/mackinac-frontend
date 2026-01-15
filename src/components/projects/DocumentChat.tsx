@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, History, ChevronDown, ChevronUp } from "lucide-react";
+import { Send, Sparkles, History, ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -18,6 +18,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
+  const [outlineGenerated, setOutlineGenerated] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -30,6 +31,16 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
       }
     }
   }, [document.chatMessages]);
+
+  // Check if outline exists in chat history (for page refreshes)
+  useEffect(() => {
+    const hasOutlineInHistory = document.chatMessages.some(
+      (msg) => msg.role === "assistant" && msg.content.includes("proposed outline")
+    );
+    if (hasOutlineInHistory && !document.content) {
+      setOutlineGenerated(true);
+    }
+  }, [document.chatMessages, document.content]);
 
   // Show initial AI message if no messages exist
   const messages = document.chatMessages.length > 0 
@@ -59,15 +70,9 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
       if (isFirstMessage && !document.content) {
         // Generate initial outline
         const outline = generateMockOutline(userMessage, document.title);
+        setOutlineGenerated(true);
         onAIResponse(
-          `Great! Based on your request, here's a proposed outline for your document:\n\n${outline}\n\nWould you like me to generate the full document based on this outline? Just say "Generate" or let me know if you'd like any changes to the structure.`,
-        );
-      } else if (userMessage.toLowerCase().includes("generate")) {
-        // Generate full document
-        const content = generateMockDocument(document.title);
-        onAIResponse(
-          "I've generated your document! You can see it in the editor on the right. Feel free to edit it directly or ask me to make specific changes.",
-          content
+          `Great! Based on your request, here's a proposed outline for your document:\n\n${outline}\n\nWould you like any changes to the structure before I generate the full document?`,
         );
       } else {
         // Refinement request
@@ -83,12 +88,28 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
     }, 1500);
   };
 
+  const handleGenerateDocument = () => {
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      const content = generateMockDocument(document.title);
+      onAIResponse(
+        "I've generated your document! You can see it in the editor on the right. Feel free to edit it directly or ask me to make specific changes.",
+        content
+      );
+      setOutlineGenerated(false);
+      setIsLoading(false);
+    }, 1500);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
     }
   };
+
+  const showGenerateButton = outlineGenerated && !document.content && !isLoading;
 
   return (
     <div className="h-full flex flex-col bg-muted/30">
@@ -139,6 +160,20 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
           )}
         </div>
       </ScrollArea>
+
+      {/* Generate Document Button */}
+      {showGenerateButton && (
+        <div className="px-4 py-3 border-t border-border bg-background">
+          <Button 
+            onClick={handleGenerateDocument}
+            className="w-full"
+            size="lg"
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Generate Document
+          </Button>
+        </div>
+      )}
 
       {/* Version History */}
       {document.versions.length > 0 && (
