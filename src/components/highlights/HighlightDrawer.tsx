@@ -148,7 +148,7 @@ export function HighlightDrawer({
           </div>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto py-4 space-y-6">
+        <div className="flex-1 overflow-y-auto overflow-x-visible py-4 px-1 space-y-6">
           {/* Highlighted Text Section */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -187,8 +187,8 @@ export function HighlightDrawer({
                 <button
                   key={c.value}
                   onClick={() => setColor(c.value)}
-                  className={`w-8 h-8 rounded-full ${c.bg} border-2 transition-all ${
-                    color === c.value ? `${c.border} ring-2 ring-offset-2 ring-offset-background` : 'border-transparent'
+                  className={`w-8 h-8 rounded-full ${c.bg} border-2 transition-all focus:outline-none ${
+                    color === c.value ? c.border : 'border-transparent'
                   }`}
                 />
               ))}
