@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, History, ChevronDown, ChevronUp, FileText } from "lucide-react";
+import { Sparkles, History, ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ProjectDocument } from "@/contexts/ProjectsContext";
 import { VersionCard } from "./VersionCard";
-import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from "date-fns";
+import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
+import { ChatInputArea } from "@/components/chat/ChatInputArea";
+import { useAuth } from "@/contexts/AuthContext";
+import { useProfile } from "@/hooks/useProfile";
 
 interface DocumentChatProps {
   document: ProjectDocument;
@@ -19,18 +19,15 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
   const [isLoading, setIsLoading] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
   const [outlineGenerated, setOutlineGenerated] = useState(false);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+  const { data: profile } = useProfile(user?.id);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    if (scrollAreaRef.current) {
-      const scrollContainer = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]");
-      if (scrollContainer) {
-        scrollContainer.scrollTop = scrollContainer.scrollHeight;
-      }
-    }
-  }, [document.chatMessages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [document.chatMessages, isLoading]);
 
   // Check if outline exists in chat history (for page refreshes)
   useEffect(() => {
@@ -54,8 +51,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
         timestamp: document.createdAt,
       }];
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     if (!input.trim() || isLoading) return;
 
     const userMessage = input.trim();
@@ -102,17 +98,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
     }, 1500);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  };
-
   const showGenerateButton = outlineGenerated && !document.content && !isLoading;
 
   return (
-    <div className="h-full flex flex-col bg-muted/30">
+    <div className="h-full flex flex-col bg-background">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-background">
         <div className="flex items-center gap-2">
@@ -121,57 +110,48 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
         </div>
       </div>
 
-      {/* Messages - flex-col-reverse to align content at bottom */}
-      <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
-        <div className="min-h-full flex flex-col justify-end py-4 space-y-4">
+      {/* Messages - scrollable area with messages flowing top to bottom */}
+      <div 
+        ref={messagesContainerRef}
+        className="flex-1 overflow-y-auto"
+      >
+        <div className="max-w-3xl mx-auto p-4 space-y-4">
           {messages.map((msg) => (
-            <div
+            <ChatMessageBubble
               key={msg.id}
-              className={cn(
-                "rounded-lg p-3",
-                msg.role === "user"
-                  ? "bg-muted ml-4"
-                  : "bg-background border border-border mr-4"
-              )}
-            >
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-medium">
-                  {msg.role === "user" ? "You" : "AI Assistant"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(msg.timestamp), { addSuffix: true })}
-                </span>
-              </div>
-              <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-            </div>
+              role={msg.role}
+              content={msg.content}
+              avatarUrl={msg.role === "user" ? profile?.avatar_url || undefined : undefined}
+              userName={msg.role === "user" ? profile?.name || undefined : undefined}
+              isStreaming={false}
+            />
           ))}
 
           {isLoading && (
-            <div className="bg-background border border-border rounded-lg p-3 mr-4">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-medium">AI Assistant</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-              </div>
-            </div>
+            <ChatMessageBubble
+              role="assistant"
+              content=""
+              isStreaming={true}
+            />
           )}
+          
+          <div ref={messagesEndRef} />
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Generate Document Button */}
       {showGenerateButton && (
-        <div className="px-4 py-3 border-t border-border bg-background">
-          <Button 
-            onClick={handleGenerateDocument}
-            className="w-full"
-            size="lg"
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            Generate Document
-          </Button>
+        <div className="px-4 py-3 bg-background">
+          <div className="max-w-3xl mx-auto">
+            <Button 
+              onClick={handleGenerateDocument}
+              className="w-full"
+              size="lg"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              Generate Document
+            </Button>
+          </div>
         </div>
       )}
 
@@ -206,28 +186,14 @@ export function DocumentChat({ document, onSendMessage, onAIResponse }: Document
         </div>
       )}
 
-      {/* Input */}
-      <div className="p-4 bg-background">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <Textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask AI to refine your draft..."
-            className="min-h-[44px] max-h-32 resize-none"
-            rows={1}
-            disabled={isLoading}
-          />
-          <Button 
-            type="submit" 
-            size="icon"
-            disabled={!input.trim() || isLoading}
-          >
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
-      </div>
+      {/* Input - pinned at bottom */}
+      <ChatInputArea
+        value={input}
+        onChange={setInput}
+        onSubmit={handleSubmit}
+        placeholder="Ask AI to refine your draft..."
+        isLoading={isLoading}
+      />
     </div>
   );
 }
