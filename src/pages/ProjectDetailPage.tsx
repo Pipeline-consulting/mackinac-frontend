@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, Library } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useHighlights } from "@/contexts/HighlightsContext";
@@ -265,7 +265,10 @@ export default function ProjectDetailPage() {
 
         <TabsContent value="files" className="mt-6">
           <div className="flex items-center justify-between mb-4">
-            <div /> {/* Spacer */}
+            <Button variant="outline" onClick={() => navigate("/library")}>
+              <Library className="h-4 w-4 mr-2" />
+              Search in Library
+            </Button>
             <Button onClick={() => filesTabRef.current?.triggerFileInput()}>
               <Upload className="h-4 w-4 mr-2" />
               Add File
