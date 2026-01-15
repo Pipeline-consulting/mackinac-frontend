@@ -8,6 +8,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
+import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
@@ -42,6 +43,7 @@ const App = () => (
           <StarredConversationsProvider>
             <SavedFoldersProvider>
               <SavedRegulationsProvider>
+                <HighlightsProvider>
                 <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -85,6 +87,7 @@ const App = () => (
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>
+                </HighlightsProvider>
               </SavedRegulationsProvider>
             </SavedFoldersProvider>
           </StarredConversationsProvider>
