@@ -40,7 +40,15 @@ export default function ProjectDetailPage() {
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [highlightSearch, setHighlightSearch] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
+
+  const handleLibrarySearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (librarySearch.trim()) {
+      navigate(`/library?search=${encodeURIComponent(librarySearch.trim())}`);
+    }
+  };
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
@@ -265,10 +273,15 @@ export default function ProjectDetailPage() {
 
         <TabsContent value="files" className="mt-6">
           <div className="flex items-center justify-between mb-4">
-            <Button variant="outline" onClick={() => navigate("/library")}>
-              <Library className="h-4 w-4 mr-2" />
-              Search in Library
-            </Button>
+            <form onSubmit={handleLibrarySearch} className="relative max-w-sm flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search in Library..."
+                value={librarySearch}
+                onChange={(e) => setLibrarySearch(e.target.value)}
+                className="pl-9"
+              />
+            </form>
             <Button onClick={() => filesTabRef.current?.triggerFileInput()}>
               <Upload className="h-4 w-4 mr-2" />
               Add File
