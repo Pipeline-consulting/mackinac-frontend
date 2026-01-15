@@ -67,7 +67,7 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
   return (
     <div className="h-full flex flex-col bg-card">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-border">
+      <div className="flex items-center justify-between px-6 py-3 bg-card">
         <div className="flex-1 min-w-0 mr-4">
           {isEditingTitle ? (
             <Input
@@ -101,8 +101,17 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
         </div>
       </div>
 
-      {/* Document Info */}
-      <div className="flex items-center gap-3 px-6 py-2 border-b border-border bg-muted/30">
+      {/* TipTap Editor */}
+      <div className="flex-1 overflow-hidden">
+        <TipTapEditor
+          content={document.content || ""}
+          onChange={onContentChange}
+          placeholder="Start writing your document..."
+        />
+      </div>
+
+      {/* Document Info - moved to bottom */}
+      <div className="flex items-center gap-3 px-6 py-2 bg-card">
         <span className="text-sm text-muted-foreground">
           {wordCount.toLocaleString()} words
         </span>
@@ -114,15 +123,6 @@ export function DocumentEditor({ document, onContentChange, onTitleChange }: Doc
             </span>
           </>
         )}
-      </div>
-
-      {/* TipTap Editor */}
-      <div className="flex-1 overflow-hidden">
-        <TipTapEditor
-          content={document.content || ""}
-          onChange={onContentChange}
-          placeholder="Start writing your document..."
-        />
       </div>
     </div>
   );
