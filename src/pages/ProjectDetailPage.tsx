@@ -1,13 +1,15 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useHighlights } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { formatDistanceToNow } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +32,7 @@ export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { getProject, getProjectDocuments, deleteProject } = useProjects();
+  const { getHighlightsForProject } = useHighlights();
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -39,6 +42,7 @@ export default function ProjectDetailPage() {
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
+  const projectHighlights = projectId ? getHighlightsForProject(projectId) : [];
 
   // Sort documents by most recently updated
   const sortedDocuments = [...documents].sort(
@@ -160,6 +164,22 @@ export default function ProjectDetailPage() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setActiveTab("highlights")}
+              className={cn(
+                "pb-3 text-lg font-medium transition-colors border-b-2 -mb-px flex items-center gap-2",
+                activeTab === "highlights"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Highlights
+              {projectHighlights.length > 0 && (
+                <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full">
+                  {projectHighlights.length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
@@ -210,6 +230,65 @@ export default function ProjectDetailPage() {
             onFilesAdd={handleFilesAdd}
             onFileRemove={handleFileRemove}
           />
+        </TabsContent>
+
+        <TabsContent value="highlights" className="mt-6">
+          {projectHighlights.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Highlighter className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-1">
+                No highlights yet
+              </h3>
+              <p className="text-muted-foreground text-sm max-w-sm">
+                Highlights from regulations linked to this project will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {projectHighlights.map((highlight) => {
+                const colorClasses: Record<string, string> = {
+                  green: "border-l-green-500 bg-green-500/5",
+                  blue: "border-l-blue-500 bg-blue-500/5",
+                  red: "border-l-red-500 bg-red-500/5",
+                  purple: "border-l-purple-500 bg-purple-500/5",
+                  yellow: "border-l-yellow-500 bg-yellow-500/5",
+                };
+                return (
+                  <div
+                    key={highlight.id}
+                    className={cn(
+                      "p-4 rounded-lg border border-border border-l-4",
+                      colorClasses[highlight.color]
+                    )}
+                  >
+                    <p className="text-sm text-foreground mb-2 line-clamp-3">
+                      "{highlight.text}"
+                    </p>
+                    {highlight.note && (
+                      <p className="text-xs text-muted-foreground mb-2">
+                        {highlight.note}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap gap-1">
+                        {highlight.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-xs bg-muted px-2 py-0.5 rounded-full"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDistanceToNow(new Date(highlight.createdAt), { addSuffix: true })}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 

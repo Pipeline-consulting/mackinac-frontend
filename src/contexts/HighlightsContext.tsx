@@ -17,6 +17,7 @@ interface HighlightsContextType {
   updateHighlight: (id: string, updates: Partial<Highlight>) => void;
   deleteHighlight: (id: string) => void;
   getHighlightsForDocument: (documentId: string) => Highlight[];
+  getHighlightsForProject: (projectId: string) => Highlight[];
   getAllTags: () => string[];
 }
 
@@ -55,6 +56,10 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
     return highlights.filter(h => h.documentId === documentId);
   };
 
+  const getHighlightsForProject = (projectId: string): Highlight[] => {
+    return highlights.filter(h => h.projectId === projectId);
+  };
+
   const getAllTags = (): string[] => {
     const allTags = highlights.flatMap(h => h.tags);
     return [...new Set(allTags)].sort();
@@ -67,6 +72,7 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
       updateHighlight,
       deleteHighlight,
       getHighlightsForDocument,
+      getHighlightsForProject,
       getAllTags,
     }}>
       {children}
