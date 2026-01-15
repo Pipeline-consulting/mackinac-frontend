@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useHighlights } from "@/contexts/HighlightsContext";
@@ -8,6 +8,7 @@ import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -38,6 +39,7 @@ export default function ProjectDetailPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
+  const [highlightSearch, setHighlightSearch] = useState("");
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
   const project = projectId ? getProject(projectId) : undefined;
@@ -233,19 +235,53 @@ export default function ProjectDetailPage() {
         </TabsContent>
 
         <TabsContent value="highlights" className="mt-6">
-          {projectHighlights.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Highlighter className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-1">
-                No highlights yet
-              </h3>
-              <p className="text-muted-foreground text-sm max-w-sm">
-                Highlights from regulations linked to this project will appear here.
-              </p>
+          {projectHighlights.length > 0 && (
+            <div className="relative mb-4 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search highlights..."
+                value={highlightSearch}
+                onChange={(e) => setHighlightSearch(e.target.value)}
+                className="pl-9"
+              />
             </div>
-          ) : (
-            <div className="space-y-3">
-              {projectHighlights.map((highlight) => {
+          )}
+          {(() => {
+            const filteredHighlights = projectHighlights.filter((h) =>
+              h.text.toLowerCase().includes(highlightSearch.toLowerCase())
+            );
+            
+            if (projectHighlights.length === 0) {
+              return (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <Highlighter className="h-12 w-12 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium text-foreground mb-1">
+                    No highlights yet
+                  </h3>
+                  <p className="text-muted-foreground text-sm max-w-sm">
+                    Highlights from regulations linked to this project will appear here.
+                  </p>
+                </div>
+              );
+            }
+            
+            if (filteredHighlights.length === 0) {
+              return (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <Search className="h-12 w-12 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium text-foreground mb-1">
+                    No matches found
+                  </h3>
+                  <p className="text-muted-foreground text-sm max-w-sm">
+                    Try a different search term.
+                  </p>
+                </div>
+              );
+            }
+            
+            return (
+              <div className="space-y-3">
+                {filteredHighlights.map((highlight) => {
                 const colorClasses: Record<string, string> = {
                   green: "border-l-green-500 bg-green-500/5",
                   blue: "border-l-blue-500 bg-blue-500/5",
@@ -287,8 +323,9 @@ export default function ProjectDetailPage() {
                   </div>
                 );
               })}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </TabsContent>
       </Tabs>
 
