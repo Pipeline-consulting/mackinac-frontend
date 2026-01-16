@@ -334,9 +334,10 @@ export default function HomePage() {
     fetchRegulations();
   }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau, isMCLSource, selectedChapter, selectedStatute, selectedSection]);
 
-  // Filter sources for display (hide "Combined MCL and MAC")
+  // Filter sources for display (hide "Combined MCL and MAC" and "Mackinac Website")
   const displaySources = sources.filter(source => 
-    !source.name.toLowerCase().includes("combined mcl and mac")
+    !source.name.toLowerCase().includes("combined mcl and mac") &&
+    !source.name.toLowerCase().includes("mackinac website")
   );
 
   // Filter regulations based on active tab only (search is handled server-side)

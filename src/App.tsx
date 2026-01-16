@@ -8,11 +8,15 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
+import { HighlightsProvider } from "./contexts/HighlightsContext";
+import { ProjectsProvider } from "./contexts/ProjectsContext";
 import { MainLayout } from "./layouts/MainLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
 import ProjectsPage from "./pages/ProjectsPage";
+import ProjectDetailPage from "./pages/ProjectDetailPage";
+import DocumentEditorPage from "./pages/DocumentEditorPage";
 import LibraryV2Page from "./pages/LibraryV2Page";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
@@ -42,6 +46,8 @@ const App = () => (
           <StarredConversationsProvider>
             <SavedFoldersProvider>
               <SavedRegulationsProvider>
+                <HighlightsProvider>
+                  <ProjectsProvider>
                 <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -68,11 +74,9 @@ const App = () => (
                       <AgentDetailsPage />
                     </ProtectedRoute>
                   } />
-                  <Route path="projects" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <ProjectsPage />
-                    </ProtectedRoute>
-                  } />
+                  <Route path="projects" element={<ProjectsPage />} />
+                  <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+                  <Route path="projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
                   <Route path="history" element={<HistoryPage />} />
                   <Route path="regulation/:id" element={<RegulationDetailsPage />} />
                   <Route path="feedback" element={
@@ -85,6 +89,8 @@ const App = () => (
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>
+                  </ProjectsProvider>
+                </HighlightsProvider>
               </SavedRegulationsProvider>
             </SavedFoldersProvider>
           </StarredConversationsProvider>
