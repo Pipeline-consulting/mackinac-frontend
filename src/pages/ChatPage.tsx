@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Send, Bot, User, Loader2, Clock, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -169,6 +169,9 @@ export default function ChatPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [conversationFiles, setConversationFiles] = useState<FileAttachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Web search toggle state
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
@@ -557,6 +560,7 @@ export default function ChatPage() {
                 docIdParam || undefined,
                 undefined,
                 conversationHistory.length > 0 ? conversationHistory : undefined,
+                webSearchEnabled, // Pass web search toggle state
                 (data) => {
                   console.log('Auto-send token received:', data);
                   setMessages(prev => prev.map(msg => {
@@ -1002,6 +1006,7 @@ export default function ChatPage() {
           docId || undefined,
           selectedFiles.length > 0 ? selectedFiles : undefined,
           conversationHistory.length > 0 ? conversationHistory : undefined,
+          webSearchEnabled, // Pass web search toggle state
           // onToken
           (data) => {
             console.log('Token received:', data);
@@ -1323,6 +1328,7 @@ export default function ChatPage() {
           docId || undefined,
           undefined,
           undefined, // conversation history
+          webSearchEnabled, // Pass web search toggle state
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
@@ -1662,6 +1668,8 @@ export default function ChatPage() {
           templates={templates}
           selectedTemplateId={selectedTemplateId}
           onTemplateChange={handleTemplateChange}
+          webSearchEnabled={webSearchEnabled}
+          onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
         />
       ) : (
         <>
@@ -1968,16 +1976,46 @@ export default function ChatPage() {
                 
                 {/* Controls Row */}
                 <div className="flex items-center justify-between px-3 py-2">
-                  {/* Left: Attachment */}
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => fileInputRef.current?.click()} 
-                    disabled={isLoading || uploadingFiles} 
-                    className="h-8 w-8 p-0 hover:bg-accent"
-                  >
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
+                  {/* Left: Attachment + Web Search */}
+                  <div className="flex items-center gap-1">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => fileInputRef.current?.click()} 
+                            disabled={isLoading || uploadingFiles} 
+                            className="h-8 w-8 p-0 hover:bg-accent"
+                          >
+                            <Paperclip className="h-4 w-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Attach files</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                    
+                    {/* Web Search Toggle */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button 
+                            variant={webSearchEnabled ? "default" : "ghost"}
+                            size="sm" 
+                            onClick={() => setWebSearchEnabled(!webSearchEnabled)} 
+                            disabled={isLoading || uploadingFiles}
+                            className={`h-8 px-2 gap-1 ${webSearchEnabled ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
+                          >
+                            <Globe className="h-4 w-4" />
+                            {webSearchEnabled && <span className="text-xs">Search</span>}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {webSearchEnabled ? 'Web search enabled' : 'Enable web search'}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
                   
                   {/* Right: Model Dropdown + Send */}
                   <div className="flex items-center gap-2">
