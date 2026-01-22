@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
-import { useHighlights } from "@/contexts/HighlightsContext";
+import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
@@ -57,50 +57,55 @@ export default function ProjectDetailPage() {
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
   
   // Mock highlights for demo purposes - remove when connected to database
-  const mockHighlights = [
+  const mockHighlights: Highlight[] = [
     {
       id: "mock-1",
       documentId: "doc-1",
       text: "The area of insurance law continues to evolve with new regulatory requirements that impact how insurers must disclose policy terms to consumers.",
       note: "Important for compliance review",
-      color: "green" as const,
+      color: "green",
       tags: ["insurance", "compliance"],
       projectId: projectId || null,
       createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+      sourceType: 'document',
     },
     {
       id: "mock-2",
       documentId: "doc-2",
       text: "Section 4.2.1 requires all licensed entities to maintain adequate capital reserves as defined by the regulatory framework established in 2024.",
       note: "",
-      color: "blue" as const,
+      color: "blue",
       tags: ["capital requirements", "licensing"],
       projectId: projectId || null,
       createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+      sourceType: 'document',
     },
     {
       id: "mock-3",
-      documentId: "doc-3",
+      documentId: "conversation:conv_123456",
       text: "Consumer protection measures must be prominently displayed in all marketing materials distributed within the state jurisdiction.",
       note: "Need to verify with legal team",
-      color: "yellow" as const,
+      color: "yellow",
       tags: ["consumer protection", "marketing"],
       projectId: projectId || null,
       createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
+      sourceType: 'conversation',
+      conversationId: 'conv_123456',
     },
     {
       id: "mock-4",
       documentId: "doc-4",
       text: "Penalties for non-compliance may include fines up to $50,000 per violation and potential license revocation.",
       note: "High priority - discuss with stakeholders",
-      color: "red" as const,
+      color: "red",
       tags: ["penalties", "enforcement"],
       projectId: projectId || null,
       createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(),
+      sourceType: 'document',
     },
   ];
   
-  const projectHighlights = realHighlights.length > 0 ? realHighlights : mockHighlights;
+  const projectHighlights: Highlight[] = realHighlights.length > 0 ? realHighlights : mockHighlights;
 
   // Sort documents by most recently updated
   const sortedDocuments = [...documents].sort(
@@ -357,6 +362,25 @@ export default function ProjectDetailPage() {
                   purple: "bg-purple-500",
                   yellow: "bg-yellow-500",
                 };
+                
+                // Check if this is a conversation highlight
+                const isConversationHighlight = highlight.sourceType === 'conversation' || 
+                  highlight.documentId?.startsWith('conversation:') ||
+                  !!highlight.conversationId;
+                
+                const handleOpenSource = () => {
+                  if (isConversationHighlight) {
+                    // Navigate to the conversation
+                    const convId = highlight.conversationId || highlight.documentId?.replace('conversation:', '');
+                    if (convId) {
+                      navigate(`/chat?conversation=${convId}`);
+                    }
+                  } else {
+                    // Open document in split view
+                    setOpenDocumentId(highlight.documentId);
+                  }
+                };
+                
                 return (
                   <div
                     key={highlight.id}
@@ -375,6 +399,11 @@ export default function ProjectDetailPage() {
                             </p>
                           )}
                           <div className="flex items-center gap-2 flex-wrap">
+                            {isConversationHighlight && (
+                              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                                Chat
+                              </span>
+                            )}
                             {highlight.tags.map((tag) => (
                               <span
                                 key={tag}
@@ -393,8 +422,8 @@ export default function ProjectDetailPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 shrink-0"
-                        onClick={() => setOpenDocumentId(highlight.documentId)}
-                        title="Open document"
+                        onClick={handleOpenSource}
+                        title={isConversationHighlight ? "Open conversation" : "Open document"}
                       >
                         <ExternalLink className="h-4 w-4" />
                       </Button>

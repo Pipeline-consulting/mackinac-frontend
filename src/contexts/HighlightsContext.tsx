@@ -9,6 +9,10 @@ export interface Highlight {
   tags: string[];
   projectId: string | null;
   createdAt: string;
+  // New fields for conversation highlights
+  sourceType?: 'document' | 'conversation';
+  conversationId?: string;
+  messageId?: string;
 }
 
 interface HighlightsContextType {

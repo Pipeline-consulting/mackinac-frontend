@@ -28,6 +28,9 @@ interface HighlightDrawerProps {
   selectedText: string;
   documentId: string;
   editingHighlightId?: string | null;
+  // New props for conversation highlights
+  conversationId?: string;
+  messageId?: string;
 }
 
 const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
@@ -44,9 +47,13 @@ export function HighlightDrawer({
   selectedText,
   documentId,
   editingHighlightId,
+  conversationId,
+  messageId,
 }: HighlightDrawerProps) {
   const { folders, createFolder } = useSavedFolders();
   const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
+
+  const isConversationHighlight = !!conversationId;
 
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('green');
@@ -93,12 +100,15 @@ export function HighlightDrawer({
       toast.success("Highlight updated");
     } else {
       createHighlight({
-        documentId,
+        documentId: isConversationHighlight ? `conversation:${conversationId}` : documentId,
         text: selectedText,
         note,
         color,
         tags,
         projectId: selectedProject || null,
+        sourceType: isConversationHighlight ? 'conversation' : 'document',
+        conversationId: conversationId || undefined,
+        messageId: messageId || undefined,
       });
       toast.success("Highlight saved");
     }
