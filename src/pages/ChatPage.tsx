@@ -261,8 +261,10 @@ export default function ChatPage() {
   }, []);
 
   const handleOpenHighlightDrawer = useCallback(() => {
-    setIsHighlightDrawerOpen(true);
+    // Preserve the selected text before hiding the tooltip
+    // Don't clear selection ranges yet - let the drawer capture the text first
     setSelectionPosition(null); // Hide tooltip when drawer opens
+    setIsHighlightDrawerOpen(true);
   }, []);
 
   const handleScroll = useCallback(() => {
@@ -2167,7 +2169,10 @@ export default function ChatPage() {
         onOpenChange={(open) => {
           setIsHighlightDrawerOpen(open);
           if (!open) {
-            handleDismissTooltip();
+            // Only clear selection after drawer closes
+            setSelectedText("");
+            setHighlightMessageId(null);
+            window.getSelection()?.removeAllRanges();
           }
         }}
         selectedText={selectedText}
