@@ -1,4 +1,4 @@
-import * as React from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -24,21 +24,21 @@ interface UseVoiceRecordingReturn {
 export function useVoiceRecording({ 
   questions, 
 }: UseVoiceRecordingProps): UseVoiceRecordingReturn {
-  const [isRecording, setIsRecording] = React.useState(false);
-  const [isProcessing, setIsProcessing] = React.useState(false);
-  const [transcript, setTranscript] = React.useState('');
-  const [answeredQuestions, setAnsweredQuestions] = React.useState<Map<number, string>>(new Map());
-  const [recordingDuration, setRecordingDuration] = React.useState(0);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [answeredQuestions, setAnsweredQuestions] = useState<Map<number, string>>(new Map());
+  const [recordingDuration, setRecordingDuration] = useState(0);
 
-  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
-  const streamRef = React.useRef<MediaStream | null>(null);
-  const timerRef = React.useRef<number | null>(null);
-  const audioChunksRef = React.useRef<Blob[]>([]);
-  const transcriptRef = React.useRef<string>('');
-  const previouslyAnsweredRef = React.useRef<number[]>([]);
-  const isProcessingChunkRef = React.useRef<boolean>(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const transcriptRef = useRef<string>('');
+  const previouslyAnsweredRef = useRef<number[]>([]);
+  const isProcessingChunkRef = useRef<boolean>(false);
 
-  const transcribeAudio = React.useCallback(async (audioBlob: Blob): Promise<string> => {
+  const transcribeAudio = useCallback(async (audioBlob: Blob): Promise<string> => {
     const formData = new FormData();
     formData.append('audio', audioBlob, 'audio.webm');
 
@@ -64,7 +64,7 @@ export function useVoiceRecording({
     return result.text || '';
   }, []);
 
-  const analyzeAnswers = React.useCallback(async (
+  const analyzeAnswers = useCallback(async (
     fullTranscript: string, 
     previouslyAnswered: number[] = []
   ): Promise<AnsweredQuestion[]> => {
@@ -97,31 +97,25 @@ export function useVoiceRecording({
     return result.answered || [];
   }, [questions]);
 
-  // Process audio chunk in real-time (every 3 seconds)
-  const processAudioChunk = React.useCallback(async () => {
+  const processAudioChunk = useCallback(async () => {
     if (isProcessingChunkRef.current || audioChunksRef.current.length === 0) return;
     
     isProcessingChunkRef.current = true;
     
     try {
-      // Combine all chunks collected so far
       const fullBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
       
-      // Only process if we have enough audio (at least 1KB)
       if (fullBlob.size < 1000) {
         isProcessingChunkRef.current = false;
         return;
       }
 
-      // Transcribe the full audio so far
       const fullTranscript = await transcribeAudio(fullBlob);
       transcriptRef.current = fullTranscript;
       setTranscript(fullTranscript);
 
-      // Analyze for newly answered questions (excluding already answered)
       const newlyAnswered = await analyzeAnswers(fullTranscript, previouslyAnsweredRef.current);
 
-      // Update state with any new matches
       if (newlyAnswered.length > 0) {
         setAnsweredQuestions(prev => {
           const updated = new Map(prev);
@@ -136,13 +130,12 @@ export function useVoiceRecording({
       }
     } catch (error) {
       console.error('Chunk processing error:', error);
-      // Continue recording even if a chunk fails
     } finally {
       isProcessingChunkRef.current = false;
     }
   }, [transcribeAudio, analyzeAnswers]);
 
-  const startRecording = React.useCallback(async () => {
+  const startRecording = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
@@ -154,7 +147,6 @@ export function useVoiceRecording({
       
       streamRef.current = stream;
 
-      // Check for supported MIME types
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/webm')
@@ -164,7 +156,6 @@ export function useVoiceRecording({
       const mediaRecorder = new MediaRecorder(stream, { mimeType });
       mediaRecorderRef.current = mediaRecorder;
 
-      // Reset state
       setTranscript('');
       setAnsweredQuestions(new Map());
       setRecordingDuration(0);
@@ -173,11 +164,9 @@ export function useVoiceRecording({
       previouslyAnsweredRef.current = [];
       isProcessingChunkRef.current = false;
 
-      // Collect audio chunks and process every 3 seconds
-      mediaRecorder.ondataavailable = async (event) => {
+      mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
-          // Process in background (don't await - let it run async)
           processAudioChunk();
         }
       };
@@ -187,11 +176,9 @@ export function useVoiceRecording({
         toast.error('Recording error occurred');
       };
 
-      // Start recording - collect data every 3 seconds for real-time processing
       mediaRecorder.start(3000);
       setIsRecording(true);
 
-      // Start duration timer
       timerRef.current = window.setInterval(() => {
         setRecordingDuration(prev => prev + 1);
       }, 1000);
@@ -203,7 +190,7 @@ export function useVoiceRecording({
     }
   }, [processAudioChunk]);
 
-  const stopRecording = React.useCallback(async () => {
+  const stopRecording = useCallback(async () => {
     return new Promise<void>((resolve) => {
       if (!mediaRecorderRef.current) {
         resolve();
@@ -213,13 +200,11 @@ export function useVoiceRecording({
       const mediaRecorder = mediaRecorderRef.current;
 
       mediaRecorder.onstop = async () => {
-        // Stop the stream
         if (streamRef.current) {
           streamRef.current.getTracks().forEach(track => track.stop());
           streamRef.current = null;
         }
 
-        // Stop the timer
         if (timerRef.current) {
           clearInterval(timerRef.current);
           timerRef.current = null;
@@ -229,7 +214,6 @@ export function useVoiceRecording({
         setIsProcessing(true);
 
         try {
-          // Do one final processing pass with all audio
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           
           if (audioBlob.size > 0) {
@@ -237,10 +221,8 @@ export function useVoiceRecording({
             transcriptRef.current = fullTranscript;
             setTranscript(fullTranscript);
 
-            // Final analysis pass
             const answered = await analyzeAnswers(fullTranscript, []);
             
-            // Update with all answers (fresh pass to get accurate excerpts)
             const answeredMap = new Map<number, string>();
             answered.forEach(({ index, excerpt }) => {
               answeredMap.set(index, excerpt);
@@ -259,7 +241,6 @@ export function useVoiceRecording({
         }
       };
 
-      // Stop recording - this triggers onstop
       if (mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
       } else {
