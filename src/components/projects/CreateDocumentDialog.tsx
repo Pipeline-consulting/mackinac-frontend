@@ -30,18 +30,20 @@ export function CreateDocumentDialog({
   const { createDocument } = useProjects();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
     setIsSubmitting(true);
 
     try {
-      const documentId = createDocument(projectId, title.trim(), description.trim());
-      setTitle("");
-      setDescription("");
-      onOpenChange(false);
-      navigate(`/projects/${projectId}/documents/${documentId}`);
+      const documentId = await createDocument(projectId, title.trim(), description.trim());
+      if (documentId) {
+        setTitle("");
+        setDescription("");
+        onOpenChange(false);
+        navigate(`/projects/${projectId}/documents/${documentId}`);
+      }
     } finally {
       setIsSubmitting(false);
     }

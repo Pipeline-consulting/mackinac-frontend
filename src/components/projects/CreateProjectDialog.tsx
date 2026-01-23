@@ -25,18 +25,20 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
   const { createProject } = useProjects();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
     setIsSubmitting(true);
     
     try {
-      const projectId = createProject(title.trim(), description.trim());
-      setTitle("");
-      setDescription("");
-      onOpenChange(false);
-      navigate(`/projects/${projectId}`);
+      const projectId = await createProject(title.trim(), description.trim());
+      if (projectId) {
+        setTitle("");
+        setDescription("");
+        onOpenChange(false);
+        navigate(`/projects/${projectId}`);
+      }
     } finally {
       setIsSubmitting(false);
     }
