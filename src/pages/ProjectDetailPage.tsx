@@ -2,11 +2,12 @@ import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useProjects } from "@/contexts/ProjectsContext";
+import { useProjects, LinkedDocument } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
+import { LibrarySearchDropdown } from "@/components/projects/LibrarySearchDropdown";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,7 @@ import { toast } from "sonner";
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { getProject, getProjectDocuments, deleteProject } = useProjects();
+  const { getProject, getProjectDocuments, deleteProject, addLinkedDocument, removeLinkedDocument, getProjectLinkedDocuments } = useProjects();
   const { getHighlightsForProject } = useHighlights();
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -41,19 +42,12 @@ export default function ProjectDetailPage() {
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [highlightSearch, setHighlightSearch] = useState("");
-  const [librarySearch, setLibrarySearch] = useState("");
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
-  const handleLibrarySearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (librarySearch.trim()) {
-      navigate(`/library?search=${encodeURIComponent(librarySearch.trim())}`);
-    }
-  };
-
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
+  const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
   
   // Mock highlights for demo purposes - remove when connected to database
@@ -286,15 +280,11 @@ export default function ProjectDetailPage() {
 
         <TabsContent value="files" className="mt-6">
           <div className="flex items-center justify-between mb-4">
-            <form onSubmit={handleLibrarySearch} className="relative max-w-sm flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search in Library..."
-                value={librarySearch}
-                onChange={(e) => setLibrarySearch(e.target.value)}
-                className="pl-9"
-              />
-            </form>
+            <LibrarySearchDropdown
+              projectId={project.id}
+              existingDocIds={linkedDocuments.map(d => d.docId)}
+              onDocumentAdd={(doc) => addLinkedDocument(project.id, doc)}
+            />
             <Button onClick={() => filesTabRef.current?.triggerFileInput()}>
               <Upload className="h-4 w-4 mr-2" />
               Add File
@@ -304,8 +294,11 @@ export default function ProjectDetailPage() {
             ref={filesTabRef}
             projectId={project.id}
             files={projectFiles}
+            linkedDocuments={linkedDocuments}
             onFilesAdd={handleFilesAdd}
             onFileRemove={handleFileRemove}
+            onLinkedDocumentRemove={removeLinkedDocument}
+            onLinkedDocumentView={(docId) => setOpenDocumentId(docId)}
           />
         </TabsContent>
 
