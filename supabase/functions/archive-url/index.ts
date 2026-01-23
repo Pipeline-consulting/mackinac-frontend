@@ -56,6 +56,138 @@ function parseJinaResponse(text: string): { title: string; content: string; meta
   };
 }
 
+// Patterns that indicate navigation, footer, or sidebar content
+const SKIP_PATTERNS = [
+  /^Menu$/i,
+  /^Search Query/i,
+  /^\[Donor Portal\]/i,
+  /^\[Donate\]/i,
+  /^\[Newsletter/i,
+  /^\[(twitter|facebook|instagram|youtube|linkedin|bluesky)\]/i,
+  /^© \d{4}/,
+  /^Available On Air Stations/i,
+  /^On Air Now Playing/i,
+  /^All Streams$/i,
+  /^Latest Stories$/i,
+  /^Related Content$/i,
+  /^\d+\.\s+\[/,  // Numbered list of links like "1. [Article]"
+  /^\*$/,  // Single asterisks (menu separators)
+  /^Tags$/i,
+  /^Stay Connected$/i,
+  /^Show Search$/i,
+  /^Next Up:/i,
+  /^0:00$/,
+  /^Morning Edition$/i,
+  /^See stories by/i,
+];
+
+// Markers that indicate footer/end of article content
+const FOOTER_MARKERS = [
+  'Latest Stories',
+  'Related Content', 
+  'Stay Connected',
+  '© 20',
+  'Tags\n',
+  'See stories by',
+];
+
+function cleanContent(rawContent: string): string {
+  const lines = rawContent.split('\n');
+  const cleanedLines: string[] = [];
+  
+  let consecutiveLinkLines = 0;
+  let inNavigationBlock = false;
+  const seenLinks = new Set<string>();
+  
+  for (const line of lines) {
+    const trimmed = line.trim();
+    
+    // Skip empty lines in navigation blocks
+    if (!trimmed) {
+      if (!inNavigationBlock) {
+        cleanedLines.push(line);
+      }
+      consecutiveLinkLines = 0;
+      continue;
+    }
+    
+    // Check skip patterns
+    if (SKIP_PATTERNS.some(pattern => pattern.test(trimmed))) {
+      continue;
+    }
+    
+    // Detect link-only lines (navigation) - matches [text](url) format
+    const linkMatch = trimmed.match(/^\[(.*?)\]\((.*?)\)$/);
+    if (linkMatch) {
+      const linkText = linkMatch[1];
+      
+      // Skip duplicate links (common in navigation)
+      if (seenLinks.has(linkText)) {
+        continue;
+      }
+      seenLinks.add(linkText);
+      
+      consecutiveLinkLines++;
+      if (consecutiveLinkLines >= 4) {
+        inNavigationBlock = true;
+      }
+      if (inNavigationBlock) continue;
+    } else {
+      // Reset navigation detection for non-link content
+      if (trimmed.length > 50) {
+        consecutiveLinkLines = 0;
+        inNavigationBlock = false;
+        seenLinks.clear();
+      }
+    }
+    
+    // Skip image-only lines with no alt text or generic alt
+    if (/^!\[Image \d+\]/.test(trimmed) || /^!\[Image \d+:.*?\]\(.*?\)$/.test(trimmed)) {
+      continue;
+    }
+    
+    cleanedLines.push(line);
+  }
+  
+  return findArticleContent(cleanedLines.join('\n'));
+}
+
+function findArticleContent(content: string): string {
+  const paragraphs = content.split('\n\n').filter(p => p.trim());
+  if (paragraphs.length === 0) return content;
+  
+  let startIndex = 0;
+  let endIndex = paragraphs.length;
+  
+  // Find first substantial paragraph (likely start of article)
+  for (let i = 0; i < paragraphs.length; i++) {
+    const p = paragraphs[i].trim();
+    // Look for substantial text that's not a link or simple header
+    if (p.length > 100 && !p.startsWith('[') && !/^#+\s/.test(p)) {
+      // Include up to 3 lines before (title, author, date)
+      startIndex = Math.max(0, i - 3);
+      break;
+    }
+  }
+  
+  // Find end before footer patterns
+  for (let i = paragraphs.length - 1; i >= startIndex; i--) {
+    const hasFooter = FOOTER_MARKERS.some(marker => 
+      paragraphs[i].includes(marker)
+    );
+    if (hasFooter) {
+      endIndex = i;
+    }
+  }
+  
+  // If we cut too much, restore some content
+  if (endIndex - startIndex < 2) {
+    endIndex = paragraphs.length;
+  }
+  
+  return paragraphs.slice(startIndex, endIndex).join('\n\n').trim();
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -121,8 +253,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    const rawContent = await jinaResponse.text();
-    const { title: extractedTitle, content, metadata } = parseJinaResponse(rawContent);
+    const rawText = await jinaResponse.text();
+    const { title: extractedTitle, content: rawContent, metadata } = parseJinaResponse(rawText);
+    
+    // Clean the content to remove navigation, sidebars, footers
+    const content = cleanContent(rawContent);
     
     const finalTitle = providedTitle || extractedTitle;
     const wordCount = content.split(/\s+/).filter(Boolean).length;
