@@ -1,27 +1,37 @@
 import { useState, useEffect } from "react";
-import { X, Save, Highlighter, Trash2, ExternalLink, MessageSquare, FileText } from "lucide-react";
+import { X, Save, Highlighter, Trash2, ExternalLink, MessageSquare, FileText, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { TagInput } from "@/components/highlights/TagInput";
+import { useSavedFolders } from "@/contexts/SavedFoldersContext";
+import { toast } from "sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Highlight } from "@/contexts/HighlightsContext";
 
 interface HighlightEditorPanelProps {
   highlight: Highlight | null;
   existingTags: string[];
-  onSave: (updates: { note: string; color: Highlight['color']; tags: string[] }) => void;
+  onSave: (updates: { note: string; color: Highlight['color']; tags: string[]; projectId: string | null }) => void;
   onDelete: () => void;
   onOpenSource: () => void;
   onClose: () => void;
 }
 
-const colorOptions: { value: Highlight['color']; label: string; className: string }[] = [
-  { value: 'green', label: 'Green', className: 'bg-green-500' },
-  { value: 'blue', label: 'Blue', className: 'bg-blue-500' },
-  { value: 'red', label: 'Red', className: 'bg-red-500' },
-  { value: 'purple', label: 'Purple', className: 'bg-purple-500' },
-  { value: 'yellow', label: 'Yellow', className: 'bg-yellow-500' },
+const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
+  { value: 'green', bg: 'bg-emerald-200', border: 'border-emerald-500' },
+  { value: 'blue', bg: 'bg-blue-200', border: 'border-blue-500' },
+  { value: 'red', bg: 'bg-red-200', border: 'border-red-500' },
+  { value: 'purple', bg: 'bg-purple-200', border: 'border-purple-500' },
+  { value: 'yellow', bg: 'bg-yellow-200', border: 'border-yellow-500' },
 ];
 
 export function HighlightEditorPanel({ 
@@ -32,9 +42,14 @@ export function HighlightEditorPanel({
   onOpenSource,
   onClose 
 }: HighlightEditorPanelProps) {
+  const { folders, createFolder } = useSavedFolders();
+  
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('yellow');
   const [tags, setTags] = useState<string[]>([]);
+  const [selectedProject, setSelectedProject] = useState<string>("");
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
 
   // Reset form when highlight changes
@@ -43,12 +58,16 @@ export function HighlightEditorPanel({
       setNote(highlight.note);
       setColor(highlight.color);
       setTags(highlight.tags);
+      setSelectedProject(highlight.projectId || "");
     } else {
       setNote("");
       setColor('yellow');
       setTags([]);
+      setSelectedProject("");
     }
     setHasChanges(false);
+    setIsCreatingProject(false);
+    setNewProjectName("");
   }, [highlight]);
 
   const handleNoteChange = (value: string) => {
@@ -66,8 +85,39 @@ export function HighlightEditorPanel({
     setHasChanges(true);
   };
 
+  const handleProjectChange = (value: string) => {
+    if (value === "create-new") {
+      setIsCreatingProject(true);
+    } else {
+      setSelectedProject(value);
+      setHasChanges(true);
+    }
+  };
+
+  const handleCreateProject = () => {
+    if (newProjectName.trim()) {
+      const newFolderId = createFolder(newProjectName.trim());
+      setSelectedProject(newFolderId);
+      setIsCreatingProject(false);
+      setNewProjectName("");
+      setHasChanges(true);
+      toast.success("Project created");
+    }
+  };
+
+  const handleCopyText = async () => {
+    if (highlight) {
+      try {
+        await navigator.clipboard.writeText(highlight.text);
+        toast.success("Copied to clipboard");
+      } catch (error) {
+        toast.error("Failed to copy text");
+      }
+    }
+  };
+
   const handleSave = () => {
-    onSave({ note, color, tags });
+    onSave({ note, color, tags, projectId: selectedProject || null });
     setHasChanges(false);
   };
 
@@ -115,13 +165,13 @@ export function HighlightEditorPanel({
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex flex-col p-4 gap-5 overflow-auto">
+      <div className="flex-1 flex flex-col py-4 px-4 gap-5 overflow-auto">
         {/* Source Badge & Open Link */}
         <div className="flex items-center justify-between">
           {isConversationHighlight ? (
-            <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full flex items-center gap-1">
+            <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full flex items-center gap-1">
               <MessageSquare className="h-3 w-3" />
-              From Chat Conversation
+              From Chat
             </span>
           ) : (
             <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full flex items-center gap-1">
@@ -142,41 +192,41 @@ export function HighlightEditorPanel({
 
         {/* Highlighted Text */}
         <div className="space-y-2">
-          <Label className="text-sm font-medium">Highlighted Text</Label>
-          <div className={cn(
-            "p-3 rounded-md border-l-4 bg-muted/50 text-sm italic",
-            color === 'green' && "border-l-green-500",
-            color === 'blue' && "border-l-blue-500",
-            color === 'red' && "border-l-red-500",
-            color === 'purple' && "border-l-purple-500",
-            color === 'yellow' && "border-l-yellow-500"
-          )}>
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-medium">Highlighted Text</Label>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCopyText}
+              className="h-7 px-2"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <div className="p-3 bg-muted rounded-md border border-border text-sm max-h-32 overflow-y-auto italic">
             "{highlight.text}"
           </div>
         </div>
 
-        {/* Color Picker */}
+        {/* Color Section */}
         <div className="space-y-2">
           <Label className="text-sm font-medium">Color</Label>
-          <div className="flex gap-2">
-            {colorOptions.map((option) => (
+          <div className="flex items-center gap-3">
+            {HIGHLIGHT_COLORS.map((c) => (
               <button
-                key={option.value}
-                onClick={() => handleColorChange(option.value)}
+                key={c.value}
+                onClick={() => handleColorChange(c.value)}
                 className={cn(
-                  "w-8 h-8 rounded-full transition-all",
-                  option.className,
-                  color === option.value 
-                    ? "ring-2 ring-offset-2 ring-primary" 
-                    : "opacity-60 hover:opacity-100"
+                  "w-8 h-8 rounded-full border-2 transition-all focus:outline-none",
+                  c.bg,
+                  color === c.value ? c.border : "border-transparent"
                 )}
-                title={option.label}
               />
             ))}
           </div>
         </div>
 
-        {/* Note */}
+        {/* Note Section */}
         <div className="space-y-2">
           <Label htmlFor="highlight-note" className="text-sm font-medium">Note</Label>
           <Textarea
@@ -184,11 +234,11 @@ export function HighlightEditorPanel({
             placeholder="Add a note about this highlight..."
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
-            className="min-h-[100px] resize-none"
+            className="min-h-24 resize-none"
           />
         </div>
 
-        {/* Tags */}
+        {/* Tags Section */}
         <div className="space-y-2">
           <Label className="text-sm font-medium">Tags</Label>
           <TagInput
@@ -199,28 +249,66 @@ export function HighlightEditorPanel({
           />
         </div>
 
-        {/* Delete Button */}
-        <div className="mt-auto pt-4 border-t border-border">
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={onDelete}
-            className="w-full"
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            Delete Highlight
-          </Button>
+        {/* Project Section */}
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Project</Label>
+          {isCreatingProject ? (
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Project name..."
+                value={newProjectName}
+                onChange={(e) => setNewProjectName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreateProject();
+                  if (e.key === 'Escape') setIsCreatingProject(false);
+                }}
+                autoFocus
+              />
+              <Button size="sm" onClick={handleCreateProject}>
+                Add
+              </Button>
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                onClick={() => setIsCreatingProject(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <Select value={selectedProject} onValueChange={handleProjectChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a project..." />
+              </SelectTrigger>
+              <SelectContent>
+                {folders.map((folder) => (
+                  <SelectItem key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value="create-new" className="text-shakespeare-600">
+                  + Create new project
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </div>
 
-      {/* Footer with status */}
-      {hasChanges && (
-        <div className="px-4 py-2 border-t border-border bg-muted/30">
-          <p className="text-xs text-muted-foreground">
-            Unsaved changes
-          </p>
-        </div>
-      )}
+      {/* Footer */}
+      <div className="flex items-center justify-between p-4 border-t border-border">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onDelete}
+          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+        <Button onClick={handleSave} disabled={!hasChanges}>
+          Update Highlight
+        </Button>
+      </div>
     </div>
   );
 }

@@ -123,7 +123,7 @@ export default function ProjectDetailPage() {
     setOpenHighlight(highlight);
   };
 
-  const handleSaveHighlight = async (updates: { note: string; color: Highlight['color']; tags: string[] }) => {
+  const handleSaveHighlight = async (updates: { note: string; color: Highlight['color']; tags: string[]; projectId: string | null }) => {
     if (openHighlight) {
       await updateHighlight(openHighlight.id, updates);
       // Update local state to reflect changes
