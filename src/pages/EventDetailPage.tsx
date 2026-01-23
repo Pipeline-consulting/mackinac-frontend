@@ -96,31 +96,24 @@ export default function EventDetailPage() {
   const event = eventId ? mockEvents[eventId] : null;
   const questions = event ? (meetingQuestions[event.meetingType] || meetingQuestions["default"]) : [];
 
-  const handleQuestionAnswered = useCallback((index: number, excerpt: string) => {
-    console.log(`Question ${index + 1} answered:`, excerpt);
-  }, []);
-
   const {
     isRecording,
+    isProcessing,
     transcript,
     answeredQuestions,
     recordingDuration,
     startRecording,
     stopRecording,
-    isProcessing,
   } = useVoiceRecording({
     questions,
-    onQuestionAnswered: handleQuestionAnswered,
   });
 
-  const handleStopRecording = async () => {
-    stopRecording();
-    
-    if (!user || !eventId || !transcript) return;
+  // Save notes after processing is complete and we have results
+  const handleSaveNotes = useCallback(async () => {
+    if (!user || !eventId || !transcript || answeredQuestions.size === 0) return;
 
     setIsSaving(true);
     try {
-      // Convert Map to array for storage
       const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
         index,
         excerpt,
@@ -141,15 +134,17 @@ export default function EventDetailPage() {
         });
 
       if (error) throw error;
-
-      toast.success(`Notes saved - ${answeredQuestions.size} of ${questions.length} questions answered`);
+      toast.success('Notes saved successfully');
     } catch (error) {
       console.error('Failed to save notes:', error);
       toast.error('Failed to save notes');
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [user, eventId, transcript, answeredQuestions, questions, recordingDuration]);
+
+  // Show results state (after processing is complete and we have data)
+  const showResults = !isRecording && !isProcessing && answeredQuestions.size > 0;
   
   if (!event) {
     return (
@@ -196,12 +191,12 @@ export default function EventDetailPage() {
         </div>
       </Card>
 
-      {/* Progress indicator when recording */}
-      {(isRecording || answeredQuestions.size > 0) && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Questions answered</span>
-          <span className="font-medium text-primary">
-            {answeredQuestions.size} / {questions.length}
+      {/* Results summary when processing complete */}
+      {showResults && (
+        <div className="flex items-center justify-between text-sm p-3 bg-primary/5 rounded-lg border border-primary/20">
+          <span className="text-foreground font-medium">Questions answered</span>
+          <span className="font-semibold text-primary">
+            {answeredQuestions.size} of {questions.length}
           </span>
         </div>
       )}
@@ -215,21 +210,21 @@ export default function EventDetailPage() {
               key={index}
               question={question}
               index={index}
-              isAnswered={answeredQuestions.has(index)}
-              excerpt={answeredQuestions.get(index)}
+              isAnswered={showResults && answeredQuestions.has(index)}
+              excerpt={showResults ? answeredQuestions.get(index) : undefined}
             />
           ))}
         </div>
       </div>
 
-      {/* Live Transcript (collapsible) */}
-      {transcript && (
+      {/* Full Transcript (only show after results) */}
+      {showResults && transcript && (
         <Collapsible open={isTranscriptOpen} onOpenChange={setIsTranscriptOpen}>
           <CollapsibleTrigger asChild>
             <Button variant="outline" className="w-full justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
-                <span>Live Transcript</span>
+                <span>Full Transcript</span>
               </div>
               {isTranscriptOpen ? (
                 <ChevronUp className="h-4 w-4" />
@@ -241,21 +236,35 @@ export default function EventDetailPage() {
           <CollapsibleContent className="mt-2">
             <Card className="p-4 bg-muted/50">
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                {transcript || "Transcript will appear here as you speak..."}
+                {transcript}
               </p>
             </Card>
           </CollapsibleContent>
         </Collapsible>
       )}
 
-      {/* Recording Bar */}
-      <RecordingBar
-        isRecording={isRecording}
-        isProcessing={isProcessing || isSaving}
-        duration={recordingDuration}
-        onStartRecording={startRecording}
-        onStopRecording={handleStopRecording}
-      />
+      {/* Save button when results are ready */}
+      {showResults && (
+        <Button 
+          onClick={handleSaveNotes} 
+          disabled={isSaving}
+          className="w-full"
+          size="lg"
+        >
+          {isSaving ? 'Saving...' : 'Save Meeting Notes'}
+        </Button>
+      )}
+
+      {/* Recording Bar - only show when not in results state */}
+      {!showResults && (
+        <RecordingBar
+          isRecording={isRecording}
+          isProcessing={isProcessing}
+          duration={recordingDuration}
+          onStartRecording={startRecording}
+          onStopRecording={stopRecording}
+        />
+      )}
     </div>
   );
 }
