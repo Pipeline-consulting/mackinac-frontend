@@ -27,9 +27,19 @@ serve(async (req) => {
 
     console.log('Received audio file:', audioFile.name, 'Size:', audioFile.size, 'Type:', audioFile.type);
 
+    // Read the file as ArrayBuffer to get raw bytes
+    const arrayBuffer = await audioFile.arrayBuffer();
+    const audioBytes = new Uint8Array(arrayBuffer);
+    
+    console.log('Audio bytes length:', audioBytes.length);
+
+    // Create a proper Blob with the correct MIME type for Groq
+    // Groq supports: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, webm
+    const audioBlob = new Blob([audioBytes], { type: 'audio/webm' });
+
     // Create FormData for Groq API
     const groqFormData = new FormData();
-    groqFormData.append('file', audioFile, 'audio.webm');
+    groqFormData.append('file', audioBlob, 'recording.webm');
     groqFormData.append('model', 'whisper-large-v3-turbo');
     groqFormData.append('response_format', 'json');
     groqFormData.append('language', 'en');
