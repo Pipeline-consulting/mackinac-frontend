@@ -185,6 +185,8 @@ export default function ChatPage() {
   // Stable payload states for the drawer (prevents race condition)
   const [textToHighlight, setTextToHighlight] = useState("");
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
+  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
+  const { highlights, getHighlightsForConversation } = useHighlights();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!isLoadingTemplates && !uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -1775,6 +1777,16 @@ export default function ChatPage() {
                 </div> : <ChatHighlightedContent
                   conversationId={conversationId}
                   messageId={message.id}
+                  onHighlightClick={(highlightId) => {
+                    // Find the highlight and open drawer for editing
+                    const highlight = highlights.find(h => h.id === highlightId);
+                    if (highlight) {
+                      setTextToHighlight(highlight.text);
+                      setMessageIdToHighlight(highlight.messageId || null);
+                      setEditingHighlightId(highlightId);
+                      setIsHighlightDrawerOpen(true);
+                    }
+                  }}
                 >
                   <div 
                     className="prose prose-sm max-w-none dark:prose-invert"
@@ -2187,12 +2199,14 @@ export default function ChatPage() {
             // Clear stable payload states when drawer closes
             setTextToHighlight("");
             setMessageIdToHighlight(null);
+            setEditingHighlightId(null);
           }
         }}
         selectedText={textToHighlight}
         documentId={`conversation:${conversationId}`}
         conversationId={conversationId}
         messageId={messageIdToHighlight || undefined}
+        editingHighlightId={editingHighlightId}
       />
     </div>
   );
