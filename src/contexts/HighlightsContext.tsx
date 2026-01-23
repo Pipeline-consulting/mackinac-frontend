@@ -25,6 +25,7 @@ interface HighlightsContextType {
   updateHighlight: (id: string, updates: Partial<Highlight>) => Promise<void>;
   deleteHighlight: (id: string) => Promise<void>;
   getHighlightsForDocument: (documentId: string) => Highlight[];
+  getHighlightsForConversation: (conversationId: string) => Highlight[];
   getHighlightsForProject: (projectId: string) => Highlight[];
   getAllTags: () => string[];
   refreshHighlights: () => Promise<void>;
@@ -227,6 +228,10 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
     return highlights.filter(h => h.documentId === documentId);
   };
 
+  const getHighlightsForConversation = (conversationId: string): Highlight[] => {
+    return highlights.filter(h => h.sourceType === 'conversation' && h.conversationId === conversationId);
+  };
+
   const getHighlightsForProject = (projectId: string): Highlight[] => {
     return highlights.filter(h => h.projectId === projectId);
   };
@@ -248,6 +253,7 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
       updateHighlight,
       deleteHighlight,
       getHighlightsForDocument,
+      getHighlightsForConversation,
       getHighlightsForProject,
       getAllTags,
       refreshHighlights,

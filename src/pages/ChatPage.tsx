@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
+import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1771,94 +1772,99 @@ export default function ChatPage() {
                 {message.isStreaming && !message.content && !message.streamingAnswer ? <div className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-muted-foreground text-sm">Thinking...</span>
-                </div> : <div 
-                  className="prose prose-sm max-w-none dark:prose-invert"
-                  onMouseUp={(e) => handleTextSelection(e, message.id)}
+                </div> : <ChatHighlightedContent
+                  conversationId={conversationId}
+                  messageId={message.id}
                 >
-                  <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
-                    <ReactMarkdown 
-                      remarkPlugins={[remarkGfm]} 
-                      rehypePlugins={[rehypeRaw]}
-                      components={{
-                        a: ({node, href, children, ...props}) => {
-                          const transformedHref = normalizeInternalLinks(href || '');
-                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
-                          
-                          if (isInternal) {
-                            const docInfo = extractDocIdFromUrl(transformedHref);
+                  <div 
+                    className="prose prose-sm max-w-none dark:prose-invert"
+                    onMouseUp={(e) => handleTextSelection(e, message.id)}
+                  >
+                    <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
+                      <ReactMarkdown 
+                        remarkPlugins={[remarkGfm]} 
+                        rehypePlugins={[rehypeRaw]}
+                        components={{
+                          a: ({node, href, children, ...props}) => {
+                            const transformedHref = normalizeInternalLinks(href || '');
+                            const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
+                            
+                            if (isInternal) {
+                              const docInfo = extractDocIdFromUrl(transformedHref);
+                              return (
+                                <a 
+                                  href={transformedHref} 
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    if (docInfo) {
+                                      // Open in side panel tab
+                                      openTab({
+                                        id: docInfo.docId,
+                                        title: String(children) || docInfo.title,
+                                        regulationId: String(children) || docInfo.title,
+                                      });
+                                    } else {
+                                      // Fallback to navigation for non-document internal links
+                                      const separator = transformedHref.includes('?') ? '&' : '?';
+                                      const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
+                                      navigate(returnUrl);
+                                    }
+                                  }}
+                                  className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                  {...props}
+                                >
+                                  {children}
+                                </a>
+                              );
+                            }
+                            
                             return (
                               <a 
                                 href={transformedHref} 
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  if (docInfo) {
-                                    // Open in side panel tab
-                                    openTab({
-                                      id: docInfo.docId,
-                                      title: String(children) || docInfo.title,
-                                      regulationId: String(children) || docInfo.title,
-                                    });
-                                  } else {
-                                    // Fallback to navigation for non-document internal links
-                                    const separator = transformedHref.includes('?') ? '&' : '?';
-                                    const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
-                                    navigate(returnUrl);
-                                  }
-                                }}
-                                className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
                                 {...props}
                               >
                                 {children}
+                                <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
                               </a>
                             );
+                          },
+                          table: ({node, ...props}) => (
+                            <div className="overflow-x-auto my-4">
+                              <table className="min-w-full border-collapse border border-border" {...props} />
+                            </div>
+                          ),
+                          thead: ({node, ...props}) => (
+                            <thead className="bg-muted" {...props} />
+                          ),
+                          th: ({node, ...props}) => (
+                            <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
+                          ),
+                          td: ({node, ...props}) => (
+                            <td className="border border-border px-3 py-2" {...props} />
+                          ),
+                          code: ({node, className, children, ...props}) => {
+                            const match = /language-(\w+)/.exec(className || '');
+                            const isInline = !match;
+                            return isInline ? (
+                              <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
+                                {children}
+                              </code>
+                            ) : (
+                              <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
+                                {children}
+                              </code>
+                            );
                           }
-                          
-                          return (
-                            <a 
-                              href={transformedHref} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
-                              {...props}
-                            >
-                              {children}
-                              <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
-                            </a>
-                          );
-                        },
-                        table: ({node, ...props}) => (
-                          <div className="overflow-x-auto my-4">
-                            <table className="min-w-full border-collapse border border-border" {...props} />
-                          </div>
-                        ),
-                        thead: ({node, ...props}) => (
-                          <thead className="bg-muted" {...props} />
-                        ),
-                        th: ({node, ...props}) => (
-                          <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
-                        ),
-                        td: ({node, ...props}) => (
-                          <td className="border border-border px-3 py-2" {...props} />
-                        ),
-                        code: ({node, className, children, ...props}) => {
-                          const match = /language-(\w+)/.exec(className || '');
-                          const isInline = !match;
-                          return isInline ? (
-                            <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
-                              {children}
-                            </code>
-                          ) : (
-                            <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
-                              {children}
-                            </code>
-                          );
-                        }
-                      }}
-                    >
-                      {message.streamingAnswer || message.content}
-                    </ReactMarkdown>
+                        }}
+                      >
+                        {message.streamingAnswer || message.content}
+                      </ReactMarkdown>
+                    </div>
                   </div>
-                </div>}
+                </ChatHighlightedContent>}
                 
                 {(message.references || message.streamingReferences) && <details className="mt-3 group">
                   <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
