@@ -62,11 +62,21 @@ export interface ProjectLink {
   addedAt: string;
 }
 
+export interface ProjectNote {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface ProjectsContextType {
   projects: Project[];
   documents: ProjectDocument[];
   linkedDocuments: LinkedDocument[];
   projectLinks: ProjectLink[];
+  projectNotes: ProjectNote[];
   createProject: (title: string, description: string) => string;
   updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => void;
   deleteProject: (id: string) => void;
@@ -85,6 +95,10 @@ interface ProjectsContextType {
   updateProjectLink: (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => void;
   removeProjectLink: (id: string) => void;
   getProjectLinks: (projectId: string) => ProjectLink[];
+  createNote: (projectId: string, title: string, content: string) => string;
+  updateNote: (id: string, updates: Partial<Pick<ProjectNote, "title" | "content">>) => void;
+  deleteNote: (id: string) => void;
+  getProjectNotes: (projectId: string) => ProjectNote[];
 }
 
 const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
@@ -93,6 +107,7 @@ const PROJECTS_STORAGE_KEY = "projects";
 const DOCUMENTS_STORAGE_KEY = "projectDocuments";
 const LINKED_DOCUMENTS_STORAGE_KEY = "projectLinkedDocuments";
 const PROJECT_LINKS_STORAGE_KEY = "projectLinks";
+const PROJECT_NOTES_STORAGE_KEY = "projectNotes";
 
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projects, setProjects] = useState<Project[]>(() => {
@@ -115,6 +130,11 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return stored ? JSON.parse(stored) : [];
   });
 
+  const [projectNotes, setProjectNotes] = useState<ProjectNote[]>(() => {
+    const stored = localStorage.getItem(PROJECT_NOTES_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  });
+
   useEffect(() => {
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
   }, [projects]);
@@ -130,6 +150,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     localStorage.setItem(PROJECT_LINKS_STORAGE_KEY, JSON.stringify(projectLinks));
   }, [projectLinks]);
+
+  useEffect(() => {
+    localStorage.setItem(PROJECT_NOTES_STORAGE_KEY, JSON.stringify(projectNotes));
+  }, [projectNotes]);
 
   const createProject = (title: string, description: string): string => {
     const newProject: Project = {
@@ -305,6 +329,38 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return projectLinks.filter((link) => link.projectId === projectId);
   };
 
+  const createNote = (projectId: string, title: string, content: string): string => {
+    const noteId = `note-${Date.now()}`;
+    const newNote: ProjectNote = {
+      id: noteId,
+      projectId,
+      title,
+      content,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setProjectNotes((prev) => [...prev, newNote]);
+    return noteId;
+  };
+
+  const updateNote = (id: string, updates: Partial<Pick<ProjectNote, "title" | "content">>) => {
+    setProjectNotes((prev) =>
+      prev.map((note) =>
+        note.id === id
+          ? { ...note, ...updates, updatedAt: new Date().toISOString() }
+          : note
+      )
+    );
+  };
+
+  const deleteNote = (id: string) => {
+    setProjectNotes((prev) => prev.filter((note) => note.id !== id));
+  };
+
+  const getProjectNotes = (projectId: string): ProjectNote[] => {
+    return projectNotes.filter((note) => note.projectId === projectId);
+  };
+
   return (
     <ProjectsContext.Provider
       value={{
@@ -312,6 +368,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         documents,
         linkedDocuments,
         projectLinks,
+        projectNotes,
         createProject,
         updateProject,
         deleteProject,
@@ -330,6 +387,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         updateProjectLink,
         removeProjectLink,
         getProjectLinks,
+        createNote,
+        updateNote,
+        deleteNote,
+        getProjectNotes,
       }}
     >
       {children}

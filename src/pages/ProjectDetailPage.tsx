@@ -1,15 +1,17 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X, Archive } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X, Archive, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useProjects, LinkedDocument } from "@/contexts/ProjectsContext";
+import { useProjects, LinkedDocument, ProjectNote } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
+import { ProjectNotesTab } from "@/components/projects/ProjectNotesTab";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
+import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -45,7 +47,11 @@ export default function ProjectDetailPage() {
     addProjectLink,
     updateProjectLink,
     removeProjectLink,
-    getProjectLinks
+    getProjectLinks,
+    createNote,
+    updateNote,
+    deleteNote,
+    getProjectNotes,
   } = useProjects();
   const { getHighlightsForProject } = useHighlights();
   
@@ -56,32 +62,77 @@ export default function ProjectDetailPage() {
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [fileSearch, setFileSearch] = useState("");
   const [highlightSearch, setHighlightSearch] = useState("");
+  const [noteSearch, setNoteSearch] = useState("");
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [openArchiveId, setOpenArchiveId] = useState<string | null>(null);
+  const [openNote, setOpenNote] = useState<ProjectNote | null>(null);
+  const [isCreatingNote, setIsCreatingNote] = useState(false);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
   // Determine if any panel is open
-  const isPanelOpen = openDocumentId || openArchiveId;
+  const isPanelOpen = openDocumentId || openArchiveId || openNote || isCreatingNote;
   
   const closePanels = () => {
     setOpenDocumentId(null);
     setOpenArchiveId(null);
+    setOpenNote(null);
+    setIsCreatingNote(false);
   };
   
   const handleOpenDocument = (docId: string) => {
     setOpenArchiveId(null);
+    setOpenNote(null);
+    setIsCreatingNote(false);
     setOpenDocumentId(docId);
   };
   
   const handleOpenArchive = (archiveId: string) => {
     setOpenDocumentId(null);
+    setOpenNote(null);
+    setIsCreatingNote(false);
     setOpenArchiveId(archiveId);
+  };
+
+  const handleOpenNote = (note: ProjectNote) => {
+    setOpenDocumentId(null);
+    setOpenArchiveId(null);
+    setIsCreatingNote(false);
+    setOpenNote(note);
+  };
+
+  const handleCreateNewNote = () => {
+    setOpenDocumentId(null);
+    setOpenArchiveId(null);
+    setOpenNote(null);
+    setIsCreatingNote(true);
+  };
+
+  const handleSaveNote = (title: string, content: string) => {
+    if (!projectId) return;
+    
+    if (isCreatingNote) {
+      createNote(projectId, title, content);
+      toast.success("Note created");
+    } else if (openNote) {
+      updateNote(openNote.id, { title, content });
+      toast.success("Note saved");
+    }
+    closePanels();
+  };
+
+  const handleDeleteNote = (noteId: string) => {
+    deleteNote(noteId);
+    if (openNote?.id === noteId) {
+      closePanels();
+    }
+    toast.success("Note deleted");
   };
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
   const projectLinks = projectId ? getProjectLinks(projectId) : [];
+  const projectNotes = projectId ? getProjectNotes(projectId) : [];
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
   
   // Mock highlights for demo purposes - remove when connected to database
@@ -300,6 +351,22 @@ export default function ProjectDetailPage() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setActiveTab("notes")}
+              className={cn(
+                "pb-3 text-lg font-medium transition-colors border-b-2 -mb-px flex items-center gap-2",
+                activeTab === "notes"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Notes
+              {projectNotes.length > 0 && (
+                <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full">
+                  {projectNotes.length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
@@ -493,6 +560,32 @@ export default function ProjectDetailPage() {
             );
           })()}
         </TabsContent>
+
+        <TabsContent value="notes" className="mt-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search notes..."
+                value={noteSearch}
+                onChange={(e) => setNoteSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Button onClick={handleCreateNewNote}>
+              <Plus className="h-4 w-4 mr-2" />
+              New Note
+            </Button>
+          </div>
+          <ProjectNotesTab
+            notes={projectNotes}
+            searchQuery={noteSearch}
+            onNoteClick={handleOpenNote}
+            onNoteEdit={handleOpenNote}
+            onNoteDelete={handleDeleteNote}
+            onCreateNew={handleCreateNewNote}
+          />
+        </TabsContent>
       </Tabs>
 
       {/* Create Document Dialog */}
@@ -540,33 +633,45 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Viewer Panel - for both documents and archives */}
+      {/* Viewer Panel - for documents, archives, and notes */}
       {isPanelOpen && (
         <div className="w-1/2 border-l border-border flex flex-col">
-          <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-            <div className="flex items-center gap-2">
-              {openArchiveId ? (
-                <Archive className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <FileText className="h-4 w-4 text-muted-foreground" />
-              )}
-              <span className="text-sm font-medium">
-                {openArchiveId ? "Archived Content" : "Document Preview"}
-              </span>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              onClick={closePanels}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="flex-1 overflow-hidden">
-            {openDocumentId && <DocumentViewerPanel docId={openDocumentId} />}
-            {openArchiveId && <ArchiveViewerPanel archiveId={openArchiveId} />}
-          </div>
+          {/* Note Editor has its own header */}
+          {(openNote || isCreatingNote) ? (
+            <NoteEditorPanel
+              note={openNote}
+              isNew={isCreatingNote}
+              onSave={handleSaveNote}
+              onClose={closePanels}
+            />
+          ) : (
+            <>
+              <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
+                <div className="flex items-center gap-2">
+                  {openArchiveId ? (
+                    <Archive className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {openArchiveId ? "Archived Content" : "Document Preview"}
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={closePanels}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex-1 overflow-hidden">
+                {openDocumentId && <DocumentViewerPanel docId={openDocumentId} />}
+                {openArchiveId && <ArchiveViewerPanel archiveId={openArchiveId} />}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
