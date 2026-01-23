@@ -273,6 +273,7 @@ export type Database = {
           message_id: string | null
           note: string | null
           project_id: string | null
+          project_uuid: string | null
           source_type: Database["public"]["Enums"]["highlight_source_type"]
           tags: string[] | null
           text: string
@@ -288,6 +289,7 @@ export type Database = {
           message_id?: string | null
           note?: string | null
           project_id?: string | null
+          project_uuid?: string | null
           source_type?: Database["public"]["Enums"]["highlight_source_type"]
           tags?: string[] | null
           text: string
@@ -303,13 +305,22 @@ export type Database = {
           message_id?: string | null
           note?: string | null
           project_id?: string | null
+          project_uuid?: string | null
           source_type?: Database["public"]["Enums"]["highlight_source_type"]
           tags?: string[] | null
           text?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "highlights_project_uuid_fkey"
+            columns: ["project_uuid"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       idea_comments: {
         Row: {
@@ -529,6 +540,289 @@ export type Database = {
           role?: string | null
           setup_completed?: boolean | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      project_document_messages: {
+        Row: {
+          content: string
+          created_at: string
+          document_id: string
+          id: string
+          role: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          document_id: string
+          id?: string
+          role: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          document_id?: string
+          id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_document_messages_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "project_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_document_versions: {
+        Row: {
+          change_description: string | null
+          content: string
+          created_at: string
+          document_id: string
+          id: string
+          version_number: number
+        }
+        Insert: {
+          change_description?: string | null
+          content: string
+          created_at?: string
+          document_id: string
+          id?: string
+          version_number: number
+        }
+        Update: {
+          change_description?: string | null
+          content?: string
+          created_at?: string
+          document_id?: string
+          id?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_document_versions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "project_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_documents: {
+        Row: {
+          content: string | null
+          created_at: string
+          current_version_index: number | null
+          description: string | null
+          id: string
+          project_id: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+          word_count: number | null
+        }
+        Insert: {
+          content?: string | null
+          created_at?: string
+          current_version_index?: number | null
+          description?: string | null
+          id?: string
+          project_id: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+          word_count?: number | null
+        }
+        Update: {
+          content?: string | null
+          created_at?: string
+          current_version_index?: number | null
+          description?: string | null
+          id?: string
+          project_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          word_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_documents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_linked_documents: {
+        Row: {
+          description: string | null
+          doc_id: string
+          id: string
+          linked_at: string
+          project_id: string
+          rule_end: string | null
+          rule_start: string | null
+          section_number: string | null
+          source_id: string
+          source_type: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          description?: string | null
+          doc_id: string
+          id?: string
+          linked_at?: string
+          project_id: string
+          rule_end?: string | null
+          rule_start?: string | null
+          section_number?: string | null
+          source_id: string
+          source_type: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          description?: string | null
+          doc_id?: string
+          id?: string
+          linked_at?: string
+          project_id?: string
+          rule_end?: string | null
+          rule_start?: string | null
+          section_number?: string | null
+          source_id?: string
+          source_type?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_linked_documents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_links: {
+        Row: {
+          added_at: string
+          archive_id: string | null
+          archive_status: string | null
+          id: string
+          project_id: string
+          title: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          added_at?: string
+          archive_id?: string | null
+          archive_status?: string | null
+          id?: string
+          project_id: string
+          title: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          archive_id?: string | null
+          archive_status?: string | null
+          id?: string
+          project_id?: string
+          title?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_links_archive_id_fkey"
+            columns: ["archive_id"]
+            isOneToOne: false
+            referencedRelation: "url_archives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_links_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_notes: {
+        Row: {
+          content: string | null
+          created_at: string
+          id: string
+          project_id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          project_id: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          project_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_notes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
