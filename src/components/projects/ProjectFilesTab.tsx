@@ -25,6 +25,7 @@ interface ProjectFilesTabProps {
   files: ProjectFile[];
   linkedDocuments: LinkedDocument[];
   projectLinks: ProjectLink[];
+  searchQuery?: string;
   onFilesAdd: (files: File[]) => void;
   onFileRemove: (fileId: string) => void;
   onLinkedDocumentRemove: (id: string) => void;
@@ -84,6 +85,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
     files, 
     linkedDocuments, 
     projectLinks,
+    searchQuery = "",
     onFilesAdd, 
     onFileRemove, 
     onLinkedDocumentRemove, 
@@ -145,11 +147,25 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
       e.target.value = "";
     }, [onFilesAdd]);
 
+    // Filter items based on search query
+    const searchLower = searchQuery.toLowerCase();
+    const filteredLinkedDocs = linkedDocuments.filter(d => 
+      d.title.toLowerCase().includes(searchLower) || 
+      d.description?.toLowerCase().includes(searchLower)
+    );
+    const filteredLinks = projectLinks.filter(l => 
+      l.title.toLowerCase().includes(searchLower) || 
+      l.url.toLowerCase().includes(searchLower)
+    );
+    const filteredFiles = files.filter(f => 
+      f.name.toLowerCase().includes(searchLower)
+    );
+
     // Combine all items into a unified list sorted by date
     const allItems: FileItem[] = [
-      ...linkedDocuments.map(d => ({ type: 'library' as const, data: d })),
-      ...projectLinks.map(l => ({ type: 'link' as const, data: l })),
-      ...files.map(f => ({ type: 'file' as const, data: f })),
+      ...filteredLinkedDocs.map(d => ({ type: 'library' as const, data: d })),
+      ...filteredLinks.map(l => ({ type: 'link' as const, data: l })),
+      ...filteredFiles.map(f => ({ type: 'file' as const, data: f })),
     ].sort((a, b) => {
       const dateA = a.type === 'library' ? a.data.linkedAt 
                   : a.type === 'link' ? a.data.addedAt 

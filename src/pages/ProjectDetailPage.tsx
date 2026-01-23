@@ -54,6 +54,7 @@ export default function ProjectDetailPage() {
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
+  const [fileSearch, setFileSearch] = useState("");
   const [highlightSearch, setHighlightSearch] = useState("");
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [openArchiveId, setOpenArchiveId] = useState<string | null>(null);
@@ -277,9 +278,9 @@ export default function ProjectDetailPage() {
               )}
             >
               Files
-              {projectFiles.length > 0 && (
+              {(projectFiles.length + linkedDocuments.length + projectLinks.length) > 0 && (
                 <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full">
-                  {projectFiles.length}
+                  {projectFiles.length + linkedDocuments.length + projectLinks.length}
                 </span>
               )}
             </button>
@@ -335,7 +336,16 @@ export default function ProjectDetailPage() {
         </TabsContent>
 
         <TabsContent value="files" className="mt-6">
-          <div className="flex items-center justify-end mb-4">
+          <div className="flex items-center justify-between mb-4">
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search files..."
+                value={fileSearch}
+                onChange={(e) => setFileSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
             <Button onClick={() => setIsAddFileDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add File
@@ -347,6 +357,7 @@ export default function ProjectDetailPage() {
             files={projectFiles}
             linkedDocuments={linkedDocuments}
             projectLinks={projectLinks}
+            searchQuery={fileSearch}
             onFilesAdd={handleFilesAdd}
             onFileRemove={handleFileRemove}
             onLinkedDocumentRemove={removeLinkedDocument}
