@@ -267,7 +267,7 @@ export function AddFileDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl overflow-hidden">
         <DialogHeader>
           <DialogTitle>Add File</DialogTitle>
         </DialogHeader>
@@ -292,10 +292,10 @@ export function AddFileDialog({
         </div>
 
         {/* Tab Content */}
-        <div className="flex flex-col h-[400px]">
+        <div className="flex flex-col h-[400px] w-full">
           {/* Search Library Tab */}
           {activeTab === 'library' && (
-            <div className="flex flex-col h-full gap-3">
+            <div className="flex flex-col h-full gap-3 w-full overflow-hidden">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -310,7 +310,7 @@ export function AddFileDialog({
                 )}
               </div>
 
-              <div className="border rounded-lg flex-1 overflow-y-auto min-h-0">
+              <div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
                 {results.length === 0 && hasSearched && !isLoading ? (
                   <div className="p-4 text-center text-muted-foreground text-sm">
                     No documents found for "{query}"
@@ -321,14 +321,14 @@ export function AddFileDialog({
                     Start typing to search Michigan Compiled Laws (MCL) and Michigan Administrative Code (MAC)
                   </div>
                 ) : (
-                  <div className="divide-y">
+                  <div className="divide-y w-full">
                     {results.map((result) => {
                       const alreadyLinked = isAlreadyLinked(result.docId);
                       return (
                         <div
                           key={result.docId}
                           className={cn(
-                            "flex items-start gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors overflow-hidden",
+                            "flex items-start gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors w-full max-w-full overflow-hidden",
                             alreadyLinked && "opacity-50"
                           )}
                         >
