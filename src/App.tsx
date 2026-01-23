@@ -12,6 +12,7 @@ import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { ProjectsProvider } from "./contexts/ProjectsContext";
 import { ViewHistoryProvider } from "./contexts/ViewHistoryContext";
 import { MainLayout } from "./layouts/MainLayout";
+import AINotesLayout from "./layouts/AINotesLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
@@ -96,9 +97,12 @@ const App = () => (
                           } />
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
-                          <Route path="ai-notes" element={<AINotesPage />} />
-                          <Route path="ai-notes/:eventId" element={<EventDetailPage />} />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
+                        </Route>
+                        {/* AI Notes with standalone mobile layout */}
+                        <Route path="/ai-notes" element={<AINotesLayout />}>
+                          <Route index element={<AINotesPage />} />
+                          <Route path=":eventId" element={<EventDetailPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />
                       </Routes>

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Calendar, StickyNote } from "lucide-react";
+import { Calendar, StickyNote, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -36,28 +36,30 @@ function EventCard({ event }: { event: CalendarEvent }) {
 
   return (
     <Card 
-      className="p-4 hover:bg-muted/50 transition-colors cursor-pointer"
+      className="p-4 hover:bg-muted/50 transition-colors cursor-pointer active:scale-[0.98] touch-manipulation"
       onClick={handleClick}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="p-2 bg-primary/10 rounded-lg">
-            <Calendar className="h-4 w-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="font-medium text-foreground">{event.title}</h3>
-            <p className="text-sm text-muted-foreground">{event.time} · {event.duration}</p>
-          </div>
+      <div className="flex items-center gap-3">
+        <div className="p-2.5 bg-primary/10 rounded-xl shrink-0">
+          <Calendar className="h-5 w-5 text-primary" />
         </div>
-        {event.hasNotes ? (
-          <div className="flex items-center gap-1.5 text-primary">
-            <StickyNote className="h-4 w-4" />
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-muted-foreground/40">
-            <StickyNote className="h-4 w-4" />
-          </div>
-        )}
+        <div className="flex-1 min-w-0">
+          <h3 className="font-medium text-foreground text-sm leading-tight line-clamp-2">
+            {event.title}
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            {event.time} · {event.duration}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {event.hasNotes ? (
+            <div className="p-1.5 bg-primary/10 rounded-full">
+              <StickyNote className="h-4 w-4 text-primary" />
+            </div>
+          ) : (
+            <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+          )}
+        </div>
       </div>
     </Card>
   );
@@ -65,13 +67,19 @@ function EventCard({ event }: { event: CalendarEvent }) {
 
 export default function AINotesPage() {
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-8">
+    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-6">
+      {/* Header */}
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold text-foreground">Meeting Notes</h1>
+        <p className="text-sm text-muted-foreground">Record and transcribe your donor meetings</p>
+      </header>
+
       {/* Today's Events */}
       <section>
-        <div className="flex items-center gap-2 mb-4">
-          <h2 className="text-lg font-semibold text-foreground">Today</h2>
-          <Badge variant="secondary" className="text-xs">
-            {todaysEvents.length} events
+        <div className="flex items-center gap-2 mb-3">
+          <h2 className="text-base font-semibold text-foreground">Today</h2>
+          <Badge variant="secondary" className="text-xs px-2 py-0.5">
+            {todaysEvents.length}
           </Badge>
         </div>
         <div className="space-y-2">
@@ -83,8 +91,8 @@ export default function AINotesPage() {
 
       {/* Past Events */}
       <section>
-        <div className="flex items-center gap-2 mb-4">
-          <h2 className="text-lg font-semibold text-muted-foreground">Past Events</h2>
+        <div className="flex items-center gap-2 mb-3">
+          <h2 className="text-base font-semibold text-muted-foreground">Past Events</h2>
         </div>
         <div className="space-y-2">
           {pastEvents.map((event) => (
