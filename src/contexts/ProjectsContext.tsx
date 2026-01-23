@@ -52,10 +52,19 @@ export interface LinkedDocument {
   linkedAt: string;
 }
 
+export interface ProjectLink {
+  id: string;
+  projectId: string;
+  url: string;
+  title: string;
+  addedAt: string;
+}
+
 interface ProjectsContextType {
   projects: Project[];
   documents: ProjectDocument[];
   linkedDocuments: LinkedDocument[];
+  projectLinks: ProjectLink[];
   createProject: (title: string, description: string) => string;
   updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => void;
   deleteProject: (id: string) => void;
@@ -70,6 +79,9 @@ interface ProjectsContextType {
   addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
   removeLinkedDocument: (id: string) => void;
   getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
+  addProjectLink: (projectId: string, url: string, title: string) => void;
+  removeProjectLink: (id: string) => void;
+  getProjectLinks: (projectId: string) => ProjectLink[];
 }
 
 const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
@@ -77,6 +89,7 @@ const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined
 const PROJECTS_STORAGE_KEY = "projects";
 const DOCUMENTS_STORAGE_KEY = "projectDocuments";
 const LINKED_DOCUMENTS_STORAGE_KEY = "projectLinkedDocuments";
+const PROJECT_LINKS_STORAGE_KEY = "projectLinks";
 
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projects, setProjects] = useState<Project[]>(() => {
@@ -94,6 +107,11 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return stored ? JSON.parse(stored) : [];
   });
 
+  const [projectLinks, setProjectLinks] = useState<ProjectLink[]>(() => {
+    const stored = localStorage.getItem(PROJECT_LINKS_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  });
+
   useEffect(() => {
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
   }, [projects]);
@@ -105,6 +123,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     localStorage.setItem(LINKED_DOCUMENTS_STORAGE_KEY, JSON.stringify(linkedDocuments));
   }, [linkedDocuments]);
+
+  useEffect(() => {
+    localStorage.setItem(PROJECT_LINKS_STORAGE_KEY, JSON.stringify(projectLinks));
+  }, [projectLinks]);
 
   const createProject = (title: string, description: string): string => {
     const newProject: Project = {
@@ -249,12 +271,32 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return linkedDocuments.filter((doc) => doc.projectId === projectId);
   };
 
+  const addProjectLink = (projectId: string, url: string, title: string) => {
+    const newLink: ProjectLink = {
+      id: `link-${Date.now()}`,
+      projectId,
+      url,
+      title,
+      addedAt: new Date().toISOString(),
+    };
+    setProjectLinks((prev) => [...prev, newLink]);
+  };
+
+  const removeProjectLink = (id: string) => {
+    setProjectLinks((prev) => prev.filter((link) => link.id !== id));
+  };
+
+  const getProjectLinks = (projectId: string): ProjectLink[] => {
+    return projectLinks.filter((link) => link.projectId === projectId);
+  };
+
   return (
     <ProjectsContext.Provider
       value={{
         projects,
         documents,
         linkedDocuments,
+        projectLinks,
         createProject,
         updateProject,
         deleteProject,
@@ -269,6 +311,9 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         addLinkedDocument,
         removeLinkedDocument,
         getProjectLinkedDocuments,
+        addProjectLink,
+        removeProjectLink,
+        getProjectLinks,
       }}
     >
       {children}

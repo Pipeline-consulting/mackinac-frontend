@@ -1,13 +1,13 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Upload, Highlighter, Search, ExternalLink, X } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
-import { LibrarySearchDropdown } from "@/components/projects/LibrarySearchDropdown";
+import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -34,11 +34,22 @@ import { toast } from "sonner";
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { getProject, getProjectDocuments, deleteProject, addLinkedDocument, removeLinkedDocument, getProjectLinkedDocuments } = useProjects();
+  const { 
+    getProject, 
+    getProjectDocuments, 
+    deleteProject, 
+    addLinkedDocument, 
+    removeLinkedDocument, 
+    getProjectLinkedDocuments,
+    addProjectLink,
+    removeProjectLink,
+    getProjectLinks
+  } = useProjects();
   const { getHighlightsForProject } = useHighlights();
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [highlightSearch, setHighlightSearch] = useState("");
@@ -48,6 +59,7 @@ export default function ProjectDetailPage() {
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
+  const projectLinks = projectId ? getProjectLinks(projectId) : [];
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
   
   // Mock highlights for demo purposes - remove when connected to database
@@ -143,6 +155,20 @@ export default function ProjectDetailPage() {
   const handleFileRemove = (fileId: string) => {
     setProjectFiles((prev) => prev.filter((f) => f.id !== fileId));
     toast.success("File removed");
+  };
+
+  const handleUrlAdd = (url: string, title: string) => {
+    if (projectId) {
+      addProjectLink(projectId, url, title);
+      toast.success("Link added");
+    }
+  };
+
+  const handleLibraryDocumentAdd = (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => {
+    if (projectId) {
+      addLinkedDocument(projectId, doc);
+      toast.success("Document linked");
+    }
   };
 
   return (
@@ -279,14 +305,9 @@ export default function ProjectDetailPage() {
         </TabsContent>
 
         <TabsContent value="files" className="mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <LibrarySearchDropdown
-              projectId={project.id}
-              existingDocIds={linkedDocuments.map(d => d.docId)}
-              onDocumentAdd={(doc) => addLinkedDocument(project.id, doc)}
-            />
-            <Button onClick={() => filesTabRef.current?.triggerFileInput()}>
-              <Upload className="h-4 w-4 mr-2" />
+          <div className="flex items-center justify-end mb-4">
+            <Button onClick={() => setIsAddFileDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
               Add File
             </Button>
           </div>
@@ -295,10 +316,12 @@ export default function ProjectDetailPage() {
             projectId={project.id}
             files={projectFiles}
             linkedDocuments={linkedDocuments}
+            projectLinks={projectLinks}
             onFilesAdd={handleFilesAdd}
             onFileRemove={handleFileRemove}
             onLinkedDocumentRemove={removeLinkedDocument}
             onLinkedDocumentView={(docId) => setOpenDocumentId(docId)}
+            onProjectLinkRemove={removeProjectLink}
           />
         </TabsContent>
 
@@ -435,6 +458,17 @@ export default function ProjectDetailPage() {
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
         projectId={project.id}
+      />
+
+      {/* Add File Dialog */}
+      <AddFileDialog
+        open={isAddFileDialogOpen}
+        onOpenChange={setIsAddFileDialogOpen}
+        projectId={project.id}
+        existingDocIds={linkedDocuments.map(d => d.docId)}
+        onLibraryDocumentAdd={handleLibraryDocumentAdd}
+        onUrlAdd={handleUrlAdd}
+        onFilesAdd={handleFilesAdd}
       />
 
       {/* Delete Confirmation Dialog */}

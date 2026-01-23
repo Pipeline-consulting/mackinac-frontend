@@ -1,9 +1,11 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye, Link2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
-import { LinkedDocument } from "@/contexts/ProjectsContext";
+import { LinkedDocument, ProjectLink } from "@/contexts/ProjectsContext";
 
 export interface ProjectFile {
   id: string;
@@ -21,11 +23,18 @@ interface ProjectFilesTabProps {
   projectId: string;
   files: ProjectFile[];
   linkedDocuments: LinkedDocument[];
+  projectLinks: ProjectLink[];
   onFilesAdd: (files: File[]) => void;
   onFileRemove: (fileId: string) => void;
   onLinkedDocumentRemove: (id: string) => void;
   onLinkedDocumentView: (docId: string) => void;
+  onProjectLinkRemove: (id: string) => void;
 }
+
+type FileItem = 
+  | { type: 'library'; data: LinkedDocument }
+  | { type: 'link'; data: ProjectLink }
+  | { type: 'file'; data: ProjectFile };
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 Bytes";
@@ -42,8 +51,29 @@ function getFileIcon(type: string) {
   return File;
 }
 
+function getFileTypeLabel(type: string): string {
+  if (type.includes("pdf")) return "PDF";
+  if (type.includes("word") || type.includes("document")) return "DOC";
+  if (type.includes("spreadsheet") || type.includes("excel")) return "XLS";
+  if (type.includes("csv")) return "CSV";
+  if (type.includes("text") || type.includes("plain")) return "TXT";
+  if (type.includes("markdown")) return "MD";
+  if (type.includes("image")) return "IMG";
+  return "FILE";
+}
+
 export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabProps>(
-  function ProjectFilesTab({ projectId, files, linkedDocuments, onFilesAdd, onFileRemove, onLinkedDocumentRemove, onLinkedDocumentView }, ref) {
+  function ProjectFilesTab({ 
+    projectId, 
+    files, 
+    linkedDocuments, 
+    projectLinks,
+    onFilesAdd, 
+    onFileRemove, 
+    onLinkedDocumentRemove, 
+    onLinkedDocumentView,
+    onProjectLinkRemove 
+  }, ref) {
     const [isDragging, setIsDragging] = useState(false);
     const dragCounter = useRef(0);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -97,7 +127,22 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
       e.target.value = "";
     }, [onFilesAdd]);
 
-    const hasContent = linkedDocuments.length > 0 || files.length > 0;
+    // Combine all items into a unified list sorted by date
+    const allItems: FileItem[] = [
+      ...linkedDocuments.map(d => ({ type: 'library' as const, data: d })),
+      ...projectLinks.map(l => ({ type: 'link' as const, data: l })),
+      ...files.map(f => ({ type: 'file' as const, data: f })),
+    ].sort((a, b) => {
+      const dateA = a.type === 'library' ? a.data.linkedAt 
+                  : a.type === 'link' ? a.data.addedAt 
+                  : a.data.uploadedAt;
+      const dateB = b.type === 'library' ? b.data.linkedAt 
+                  : b.type === 'link' ? b.data.addedAt 
+                  : b.data.uploadedAt;
+      return new Date(dateB).getTime() - new Date(dateA).getTime();
+    });
+
+    const hasContent = allItems.length > 0;
 
     return (
       <div
@@ -133,119 +178,173 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
         )}
 
         {hasContent ? (
-          <div className="space-y-6">
-            {/* Linked Library Documents Section */}
-            {linkedDocuments.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <Scale className="h-4 w-4" />
-                  {linkedDocuments.length} linked document{linkedDocuments.length !== 1 ? "s" : ""}
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {linkedDocuments.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="flex items-center gap-3 p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className={cn(
-                        "w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0",
-                        doc.sourceType === 'mcl' ? "bg-primary/10" : "bg-secondary"
-                      )}>
-                        {doc.sourceType === 'mcl' ? (
-                          <Scale className="h-5 w-5 text-primary" />
-                        ) : (
-                          <FileText className="h-5 w-5 text-secondary-foreground" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className={cn(
-                            "text-xs font-medium px-1.5 py-0.5 rounded",
-                            doc.sourceType === 'mcl' 
-                              ? "bg-primary/10 text-primary" 
-                              : "bg-secondary text-secondary-foreground"
-                          )}>
-                            {doc.sourceType === 'mcl' ? 'Law' : 'Code'}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {doc.sourceType === 'mcl' ? doc.sectionNumber : doc.ruleStart}
-                          </span>
-                        </div>
-                        <p className="text-sm font-medium truncate mt-0.5">{doc.title}</p>
-                      </div>
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => onLinkedDocumentView(doc.docId)}
-                          title="View document"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => onLinkedDocumentRemove(doc.id)}
-                          title="Remove link"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Uploaded Files Section */}
-            {files.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <Upload className="h-4 w-4" />
-                  {files.length} uploaded file{files.length !== 1 ? "s" : ""}
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {files.map((file) => {
-                    const FileIcon = getFileIcon(file.type);
+          <div className="rounded-lg border border-border overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead className="w-[100px]">Type</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="w-[120px]">Added</TableHead>
+                  <TableHead className="w-[100px] text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {allItems.map((item) => {
+                  if (item.type === 'library') {
+                    const doc = item.data;
                     return (
-                      <div
-                        key={file.id}
-                        className="flex items-center gap-3 p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors group"
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                          <FileIcon className="h-5 w-5 text-muted-foreground" />
+                      <TableRow key={doc.id}>
+                        <TableCell>
+                          <Badge 
+                            variant="secondary" 
+                            className={cn(
+                              "font-medium",
+                              doc.sourceType === 'mcl' 
+                                ? "bg-primary/10 text-primary hover:bg-primary/20" 
+                                : "bg-secondary text-secondary-foreground"
+                            )}
+                          >
+                            {doc.sourceType === 'mcl' ? 'Law' : 'Code'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {doc.sourceType === 'mcl' ? (
+                              <Scale className="h-4 w-4 text-primary shrink-0" />
+                            ) : (
+                              <FileText className="h-4 w-4 text-secondary-foreground shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-medium truncate">{doc.title}</p>
+                              {doc.description && (
+                                <p className="text-xs text-muted-foreground truncate">{doc.description}</p>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatDistanceToNow(new Date(doc.linkedAt), { addSuffix: true })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => onLinkedDocumentView(doc.docId)}
+                              title="View document"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => onLinkedDocumentRemove(doc.id)}
+                              title="Remove"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+                  
+                  if (item.type === 'link') {
+                    const link = item.data;
+                    return (
+                      <TableRow key={link.id}>
+                        <TableCell>
+                          <Badge variant="outline" className="font-medium">
+                            Link
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <div className="min-w-0">
+                              <p className="font-medium truncate">{link.title}</p>
+                              <p className="text-xs text-muted-foreground truncate">{link.url}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatDistanceToNow(new Date(link.addedAt), { addSuffix: true })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => window.open(link.url, '_blank')}
+                              title="Open link"
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => onProjectLinkRemove(link.id)}
+                              title="Remove"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+                  
+                  // File type
+                  const file = item.data;
+                  const FileIcon = getFileIcon(file.type);
+                  return (
+                    <TableRow key={file.id}>
+                      <TableCell>
+                        <Badge variant="secondary" className="font-medium">
+                          {getFileTypeLabel(file.type)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <FileIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{file.name}</p>
+                            <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{file.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatFileSize(file.size)} • {formatDistanceToNow(new Date(file.uploadedAt), { addSuffix: true })}
-                          </p>
-                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {formatDistanceToNow(new Date(file.uploadedAt), { addSuffix: true })}
+                      </TableCell>
+                      <TableCell className="text-right">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="h-8 w-8"
                           onClick={() => onFileRemove(file.id)}
+                          title="Remove"
                         >
                           <X className="h-4 w-4" />
                         </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-border rounded-lg">
             <Upload className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium text-foreground mb-1">
-              No files or documents
+              No files yet
             </h3>
-            <p className="text-muted-foreground text-sm max-w-sm mb-4">
-              Search the library to link MCL or MAC documents, or drag and drop files to upload.
+            <p className="text-muted-foreground text-sm max-w-sm">
+              Click "Add File" to link documents from the library, add URLs, or upload files from your computer.
             </p>
           </div>
         )}
