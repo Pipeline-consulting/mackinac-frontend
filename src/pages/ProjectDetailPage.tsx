@@ -8,10 +8,12 @@ import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { ProjectNotesTab } from "@/components/projects/ProjectNotesTab";
+import { ProjectHighlightsTab } from "@/components/projects/ProjectHighlightsTab";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
+import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -53,7 +55,7 @@ export default function ProjectDetailPage() {
     deleteNote,
     getProjectNotes,
   } = useProjects();
-  const { getHighlightsForProject } = useHighlights();
+  const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -66,22 +68,25 @@ export default function ProjectDetailPage() {
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [openArchiveId, setOpenArchiveId] = useState<string | null>(null);
   const [openNote, setOpenNote] = useState<ProjectNote | null>(null);
+  const [openHighlight, setOpenHighlight] = useState<Highlight | null>(null);
   const [isCreatingNote, setIsCreatingNote] = useState(false);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
   // Determine if any panel is open
-  const isPanelOpen = openDocumentId || openArchiveId || openNote || isCreatingNote;
+  const isPanelOpen = openDocumentId || openArchiveId || openNote || isCreatingNote || openHighlight;
   
   const closePanels = () => {
     setOpenDocumentId(null);
     setOpenArchiveId(null);
     setOpenNote(null);
+    setOpenHighlight(null);
     setIsCreatingNote(false);
   };
   
   const handleOpenDocument = (docId: string) => {
     setOpenArchiveId(null);
     setOpenNote(null);
+    setOpenHighlight(null);
     setIsCreatingNote(false);
     setOpenDocumentId(docId);
   };
@@ -89,6 +94,7 @@ export default function ProjectDetailPage() {
   const handleOpenArchive = (archiveId: string) => {
     setOpenDocumentId(null);
     setOpenNote(null);
+    setOpenHighlight(null);
     setIsCreatingNote(false);
     setOpenArchiveId(archiveId);
   };
@@ -96,6 +102,7 @@ export default function ProjectDetailPage() {
   const handleOpenNote = (note: ProjectNote) => {
     setOpenDocumentId(null);
     setOpenArchiveId(null);
+    setOpenHighlight(null);
     setIsCreatingNote(false);
     setOpenNote(note);
   };
@@ -104,7 +111,48 @@ export default function ProjectDetailPage() {
     setOpenDocumentId(null);
     setOpenArchiveId(null);
     setOpenNote(null);
+    setOpenHighlight(null);
     setIsCreatingNote(true);
+  };
+
+  const handleOpenHighlight = (highlight: Highlight) => {
+    setOpenDocumentId(null);
+    setOpenArchiveId(null);
+    setOpenNote(null);
+    setIsCreatingNote(false);
+    setOpenHighlight(highlight);
+  };
+
+  const handleSaveHighlight = async (updates: { note: string; color: Highlight['color']; tags: string[] }) => {
+    if (openHighlight) {
+      await updateHighlight(openHighlight.id, updates);
+      // Update local state to reflect changes
+      setOpenHighlight({ ...openHighlight, ...updates });
+    }
+  };
+
+  const handleDeleteHighlight = async (highlightId: string) => {
+    await deleteHighlight(highlightId);
+    if (openHighlight?.id === highlightId) {
+      closePanels();
+    }
+  };
+
+  const handleOpenHighlightSource = () => {
+    if (!openHighlight) return;
+    
+    const isConversationHighlight = openHighlight.sourceType === 'conversation' || 
+      openHighlight.documentId?.startsWith('conversation:') ||
+      !!openHighlight.conversationId;
+    
+    if (isConversationHighlight) {
+      const convId = openHighlight.conversationId || openHighlight.documentId?.replace('conversation:', '');
+      if (convId) {
+        navigate(`/chat?conversation=${convId}`);
+      }
+    } else {
+      handleOpenDocument(openHighlight.documentId);
+    }
   };
 
   const handleSaveNote = (title: string, content: string) => {
@@ -444,121 +492,13 @@ export default function ProjectDetailPage() {
               className="pl-9"
             />
           </div>
-          {(() => {
-            const filteredHighlights = projectHighlights.filter((h) =>
-              h.text.toLowerCase().includes(highlightSearch.toLowerCase())
-            );
-            
-            if (projectHighlights.length === 0) {
-              return (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Highlighter className="h-12 w-12 text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium text-foreground mb-1">
-                    No highlights yet
-                  </h3>
-                  <p className="text-muted-foreground text-sm max-w-sm">
-                    Highlights from regulations linked to this project will appear here.
-                  </p>
-                </div>
-              );
-            }
-            
-            if (filteredHighlights.length === 0) {
-              return (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Search className="h-12 w-12 text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium text-foreground mb-1">
-                    No matches found
-                  </h3>
-                  <p className="text-muted-foreground text-sm max-w-sm">
-                    Try a different search term.
-                  </p>
-                </div>
-              );
-            }
-            
-            return (
-              <div className="space-y-3">
-                {filteredHighlights.map((highlight) => {
-                const dotColors: Record<string, string> = {
-                  green: "bg-green-500",
-                  blue: "bg-blue-500",
-                  red: "bg-red-500",
-                  purple: "bg-purple-500",
-                  yellow: "bg-yellow-500",
-                };
-                
-                // Check if this is a conversation highlight
-                const isConversationHighlight = highlight.sourceType === 'conversation' || 
-                  highlight.documentId?.startsWith('conversation:') ||
-                  !!highlight.conversationId;
-                
-                const handleOpenSource = () => {
-                  if (isConversationHighlight) {
-                    // Navigate to the conversation
-                    const convId = highlight.conversationId || highlight.documentId?.replace('conversation:', '');
-                    if (convId) {
-                      navigate(`/chat?conversation=${convId}`);
-                    }
-                  } else {
-                    // Open document in split view
-                    handleOpenDocument(highlight.documentId);
-                  }
-                };
-                
-                return (
-                  <div
-                    key={highlight.id}
-                    className="p-4 rounded-lg bg-background border border-border/50 hover:border-border transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
-                        <div className={cn("w-2.5 h-2.5 rounded-full mt-1.5 shrink-0", dotColors[highlight.color])} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-foreground mb-2 line-clamp-3">
-                            "{highlight.text}"
-                          </p>
-                          {highlight.note && (
-                            <p className="text-xs text-muted-foreground mb-2">
-                              {highlight.note}
-                            </p>
-                          )}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {isConversationHighlight && (
-                              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-                                Chat
-                              </span>
-                            )}
-                            {highlight.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="text-xs bg-muted px-2 py-0.5 rounded-full"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                            <span className="text-xs text-muted-foreground">
-                              {formatDistanceToNow(new Date(highlight.createdAt), { addSuffix: true })}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        onClick={handleOpenSource}
-                        title={isConversationHighlight ? "Open conversation" : "Open document"}
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-              </div>
-            );
-          })()}
+          <ProjectHighlightsTab
+            highlights={projectHighlights}
+            searchQuery={highlightSearch}
+            onHighlightClick={handleOpenHighlight}
+            onHighlightEdit={handleOpenHighlight}
+            onHighlightDelete={handleDeleteHighlight}
+          />
         </TabsContent>
 
         <TabsContent value="notes" className="mt-6">
@@ -636,7 +576,7 @@ export default function ProjectDetailPage() {
       {/* Viewer Panel - for documents, archives, and notes */}
       {isPanelOpen && (
         <div className="w-1/2 border-l border-border flex flex-col">
-          {/* Note Editor has its own header */}
+          {/* Note Editor */}
           {(openNote || isCreatingNote) ? (
             <NoteEditorPanel
               note={openNote}
@@ -644,7 +584,18 @@ export default function ProjectDetailPage() {
               onSave={handleSaveNote}
               onClose={closePanels}
             />
+          ) : openHighlight ? (
+            /* Highlight Editor */
+            <HighlightEditorPanel
+              highlight={openHighlight}
+              existingTags={getAllTags()}
+              onSave={handleSaveHighlight}
+              onDelete={() => handleDeleteHighlight(openHighlight.id)}
+              onOpenSource={handleOpenHighlightSource}
+              onClose={closePanels}
+            />
           ) : (
+            /* Document/Archive Viewer */
             <>
               <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
                 <div className="flex items-center gap-2">
