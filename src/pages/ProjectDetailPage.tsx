@@ -155,21 +155,21 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleSaveNote = (title: string, content: string) => {
+  const handleSaveNote = async (title: string, content: string) => {
     if (!projectId) return;
     
     if (isCreatingNote) {
-      createNote(projectId, title, content);
+      await createNote(projectId, title, content);
       toast.success("Note created");
     } else if (openNote) {
-      updateNote(openNote.id, { title, content });
+      await updateNote(openNote.id, { title, content });
       toast.success("Note saved");
     }
     closePanels();
   };
 
-  const handleDeleteNote = (noteId: string) => {
-    deleteNote(noteId);
+  const handleDeleteNote = async (noteId: string) => {
+    await deleteNote(noteId);
     if (openNote?.id === noteId) {
       closePanels();
     }
@@ -209,8 +209,8 @@ export default function ProjectDetailPage() {
     );
   }
 
-  const handleDeleteProject = () => {
-    deleteProject(project.id);
+  const handleDeleteProject = async () => {
+    await deleteProject(project.id);
     navigate("/projects");
   };
 
@@ -231,20 +231,20 @@ export default function ProjectDetailPage() {
     toast.success("File removed");
   };
 
-  const handleUrlAdd = (url: string, title: string): string => {
+  const handleUrlAdd = async (url: string, title: string): Promise<string> => {
     if (projectId) {
-      const linkId = addProjectLink(projectId, url, title); // Added without archiveId, status is 'pending'
-      return linkId;
+      const linkId = await addProjectLink(projectId, url, title);
+      return linkId || '';
     }
     return '';
   };
 
-  const handleUrlArchiveComplete = (linkId: string, archiveId: string, title?: string) => {
-    updateProjectLink(linkId, { archiveId, archiveStatus: 'success' });
+  const handleUrlArchiveComplete = async (linkId: string, archiveId: string, title?: string) => {
+    await updateProjectLink(linkId, { archiveId, archiveStatus: 'success' });
   };
 
-  const handleUrlArchiveFailed = (linkId: string) => {
-    updateProjectLink(linkId, { archiveStatus: 'failed' });
+  const handleUrlArchiveFailed = async (linkId: string) => {
+    await updateProjectLink(linkId, { archiveStatus: 'failed' });
   };
 
   const handleLibraryDocumentAdd = (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => {

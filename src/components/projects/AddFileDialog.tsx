@@ -34,7 +34,7 @@ interface AddFileDialogProps {
   projectId: string;
   existingDocIds: string[];
   onLibraryDocumentAdd: (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
-  onUrlAdd: (url: string, title: string, archiveId?: string) => string; // Returns the link ID
+  onUrlAdd: (url: string, title: string, archiveId?: string) => Promise<string>; // Returns the link ID
   onUrlArchiveComplete: (linkId: string, archiveId: string, title?: string) => void;
   onUrlArchiveFailed: (linkId: string) => void;
   onFilesAdd: (files: File[]) => void;
@@ -177,7 +177,7 @@ export function AddFileDialog({
     const title = urlTitle.trim() || url;
     
     // Immediately add the link with pending status and close the modal
-    const linkId = onUrlAdd(url, title);
+    const linkId = await onUrlAdd(url, title);
     setUrlInput("");
     setUrlTitle("");
     handleOpenChange(false);
