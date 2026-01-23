@@ -55,7 +55,7 @@ const App = () => (
                 <Route path="/verify-otp" element={<OTPVerificationPage />} />
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<ChatPage />} />
-                  <Route path="feed" element={<HomePage />} />
+                  <Route path="library" element={<HomePage />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="library-v2" element={<LibraryV2Page />} />
                   <Route path="sources/:id" element={<SourceDetailsPage />} />

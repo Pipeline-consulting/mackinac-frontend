@@ -333,10 +333,10 @@ export default function RegulationDetailsPage() {
                   navigate(`/chat?conversation=${conversationId}`);
       } else if (from === 'history') {
         navigate('/history');
-      } else if (from === 'feed') {
-        navigate('/feed');
+      } else if (from === 'library') {
+        navigate('/library');
       } else {
-        navigate('/feed');
+        navigate('/library');
       }
     };
     
@@ -373,8 +373,8 @@ export default function RegulationDetailsPage() {
                   navigate(`/chat?conversation=${conversationId}`);
                 } else if (from === 'history') {
                   navigate('/history');
-                } else if (from === 'feed') {
-                  navigate('/feed');
+                } else if (from === 'library') {
+                  navigate('/library');
                 } else {
                   navigate(-1);
                 }
