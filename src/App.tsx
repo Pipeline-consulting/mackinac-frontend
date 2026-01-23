@@ -21,6 +21,7 @@ import ProjectDetailPage from "./pages/ProjectDetailPage";
 import DocumentEditorPage from "./pages/DocumentEditorPage";
 import AINotesPage from "./pages/AINotesPage";
 import EventDetailPage from "./pages/EventDetailPage";
+import AINotesManagementPage from "./pages/AINotesManagementPage";
 
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
@@ -98,6 +99,7 @@ const App = () => (
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
+                          <Route path="ai-notes-management" element={<AINotesManagementPage />} />
                         </Route>
                         {/* AI Notes with standalone mobile layout */}
                         <Route path="/ai-notes" element={<AINotesLayout />}>
