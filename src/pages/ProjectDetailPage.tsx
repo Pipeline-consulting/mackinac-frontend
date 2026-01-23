@@ -302,7 +302,7 @@ export default function ProjectDetailPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)]">
+    <div className="flex h-full">
       {/* Main Content Panel */}
       <div className={cn(
         "transition-all duration-300 overflow-auto",
