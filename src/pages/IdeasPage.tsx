@@ -30,7 +30,7 @@ export default function IdeasPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           {/* Left: Title */}
-          <h1 className="text-2xl font-semibold">Ideas</h1>
+          <h1 className="text-2xl font-semibold">Feedback</h1>
           
           {/* Center: Filter tabs */}
           <Tabs value={filter} onValueChange={(v) => setFilter(v as FilterType)}>
