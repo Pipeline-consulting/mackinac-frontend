@@ -62,31 +62,41 @@ export function LibrarySearchDropdown({ projectId, existingDocIds, onDocumentAdd
 
       const transformedResults: SearchResult[] = [];
 
-      // Transform MCL results
+      // Transform MCL results - data is nested in content object
       if (mclResults.documents) {
         mclResults.documents.forEach((doc: any) => {
+          const content = doc.content || doc;
+          const docId = content._id || doc.id;
+          const title = content.title || content.section_title || 'Untitled';
+          const sectionNumber = title.split(' ')[0]; // Extract "286.705" from "286.705 Vegetable seed..."
+          const actDescription = content.act_info?.act_description || '';
+          
           transformedResults.push({
-            docId: doc._id || doc.id,
+            docId,
             sourceId: MCL_SOURCE_ID,
             sourceType: 'mcl',
-            title: doc.title || doc.section_title || 'Untitled',
-            sectionNumber: doc.section_number,
-            description: doc.description || doc.section_text?.substring(0, 150) || '',
+            title,
+            sectionNumber,
+            description: actDescription,
           });
         });
       }
 
-      // Transform MAC results
+      // Transform MAC results - data is nested in content object
       if (macResults.documents) {
         macResults.documents.forEach((doc: any) => {
+          const content = doc.content || doc;
+          const docId = content._id || doc.id;
+          const title = content.title || content.rule_title || `${content.department || ''} - ${content.bureau || ''}`.trim() || 'Untitled';
+          
           transformedResults.push({
-            docId: doc._id || doc.id,
+            docId,
             sourceId: MAC_SOURCE_ID,
             sourceType: 'mac',
-            title: doc.title || doc.rule_title || 'Untitled',
-            ruleStart: doc.rule_start,
-            ruleEnd: doc.rule_end,
-            description: doc.description || doc.rule_text?.substring(0, 150) || '',
+            title,
+            ruleStart: content.rule_start,
+            ruleEnd: content.rule_end,
+            description: content.department || '',
           });
         });
       }
