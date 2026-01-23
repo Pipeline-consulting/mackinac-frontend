@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 
 export interface ViewHistoryItem {
   id: string;
@@ -11,10 +11,19 @@ export interface ViewHistoryItem {
   viewedAt: string;
 }
 
+interface ViewHistoryContextType {
+  history: ViewHistoryItem[];
+  addToHistory: (item: Omit<ViewHistoryItem, 'viewedAt'>) => void;
+  clearHistory: () => void;
+  removeFromHistory: (id: string) => void;
+}
+
 const STORAGE_KEY = 'document-view-history';
 const MAX_ITEMS = 50;
 
-export function useViewHistory() {
+const ViewHistoryContext = createContext<ViewHistoryContextType | undefined>(undefined);
+
+export function ViewHistoryProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<ViewHistoryItem[]>([]);
 
   // Load history from localStorage on mount
@@ -74,10 +83,17 @@ export function useViewHistory() {
     });
   }, []);
 
-  return {
-    history,
-    addToHistory,
-    clearHistory,
-    removeFromHistory
-  };
+  return (
+    <ViewHistoryContext.Provider value={{ history, addToHistory, clearHistory, removeFromHistory }}>
+      {children}
+    </ViewHistoryContext.Provider>
+  );
+}
+
+export function useViewHistory() {
+  const context = useContext(ViewHistoryContext);
+  if (context === undefined) {
+    throw new Error('useViewHistory must be used within a ViewHistoryProvider');
+  }
+  return context;
 }

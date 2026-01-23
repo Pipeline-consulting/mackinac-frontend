@@ -41,7 +41,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
-import { useViewHistory } from "@/hooks/useViewHistory";
+import { useViewHistory } from "@/contexts/ViewHistoryContext";
 
 interface Regulation {
   id: string;

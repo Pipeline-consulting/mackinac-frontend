@@ -6,10 +6,9 @@ import {
   Clock, 
   FileText, 
   Scale, 
-  Trash2,
-  BookOpen
+  Trash2
 } from "lucide-react";
-import { useViewHistory, ViewHistoryItem } from "@/hooks/useViewHistory";
+import { useViewHistory, ViewHistoryItem } from "@/contexts/ViewHistoryContext";
 import { formatRelativeTime } from "@/utils/dateUtils";
 
 interface RecentlyViewedTabProps {
