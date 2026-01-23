@@ -441,6 +441,39 @@ export type Database = {
         }
         Relationships: []
       }
+      meeting_notes: {
+        Row: {
+          answered_questions: Json | null
+          created_at: string
+          event_id: string
+          id: string
+          recording_duration: number | null
+          transcript: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answered_questions?: Json | null
+          created_at?: string
+          event_id: string
+          id?: string
+          recording_duration?: number | null
+          transcript?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answered_questions?: Json | null
+          created_at?: string
+          event_id?: string
+          id?: string
+          recording_duration?: number | null
+          transcript?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       message_feedback: {
         Row: {
           agent_response: string

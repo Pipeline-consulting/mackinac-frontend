@@ -1,7 +1,19 @@
+import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Calendar, Clock, User } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RecordingBar } from "@/components/ai-notes/RecordingBar";
+import { QuestionCard } from "@/components/ai-notes/QuestionCard";
+import { useVoiceRecording } from "@/hooks/useVoiceRecording";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 interface CalendarEvent {
   id: string;
@@ -77,8 +89,67 @@ const meetingQuestions: Record<string, string[]> = {
 export default function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
   const event = eventId ? mockEvents[eventId] : null;
+  const questions = event ? (meetingQuestions[event.meetingType] || meetingQuestions["default"]) : [];
+
+  const handleQuestionAnswered = useCallback((index: number, excerpt: string) => {
+    console.log(`Question ${index + 1} answered:`, excerpt);
+  }, []);
+
+  const {
+    isRecording,
+    transcript,
+    answeredQuestions,
+    recordingDuration,
+    startRecording,
+    stopRecording,
+    isProcessing,
+  } = useVoiceRecording({
+    questions,
+    onQuestionAnswered: handleQuestionAnswered,
+  });
+
+  const handleStopRecording = async () => {
+    stopRecording();
+    
+    if (!user || !eventId || !transcript) return;
+
+    setIsSaving(true);
+    try {
+      // Convert Map to array for storage
+      const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
+        index,
+        excerpt,
+        question: questions[index],
+      }));
+
+      const { error } = await supabase
+        .from('meeting_notes')
+        .upsert({
+          user_id: user.id,
+          event_id: eventId,
+          transcript,
+          answered_questions: answeredArray,
+          recording_duration: recordingDuration,
+          updated_at: new Date().toISOString(),
+        }, {
+          onConflict: 'user_id,event_id',
+        });
+
+      if (error) throw error;
+
+      toast.success(`Notes saved - ${answeredQuestions.size} of ${questions.length} questions answered`);
+    } catch (error) {
+      console.error('Failed to save notes:', error);
+      toast.error('Failed to save notes');
+    } finally {
+      setIsSaving(false);
+    }
+  };
   
   if (!event) {
     return (
@@ -92,10 +163,8 @@ export default function EventDetailPage() {
     );
   }
 
-  const questions = meetingQuestions[event.meetingType] || meetingQuestions["default"];
-
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
+    <div className="p-6 max-w-3xl mx-auto space-y-6 pb-28">
       {/* Back Button */}
       <Button variant="ghost" onClick={() => navigate("/ai-notes")} className="mb-2">
         <ArrowLeft className="h-4 w-4 mr-2" />
@@ -127,17 +196,66 @@ export default function EventDetailPage() {
         </div>
       </Card>
 
+      {/* Progress indicator when recording */}
+      {(isRecording || answeredQuestions.size > 0) && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Questions answered</span>
+          <span className="font-medium text-primary">
+            {answeredQuestions.size} / {questions.length}
+          </span>
+        </div>
+      )}
+
       {/* Questions Section */}
       <div className="space-y-4">
         <h2 className="text-lg font-semibold text-foreground">Meeting Questions</h2>
         <div className="space-y-3">
           {questions.map((question, index) => (
-            <Card key={index} className="p-4">
-              <p className="text-foreground">{question}</p>
-            </Card>
+            <QuestionCard
+              key={index}
+              question={question}
+              index={index}
+              isAnswered={answeredQuestions.has(index)}
+              excerpt={answeredQuestions.get(index)}
+            />
           ))}
         </div>
       </div>
+
+      {/* Live Transcript (collapsible) */}
+      {transcript && (
+        <Collapsible open={isTranscriptOpen} onOpenChange={setIsTranscriptOpen}>
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" className="w-full justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                <span>Live Transcript</span>
+              </div>
+              {isTranscriptOpen ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2">
+            <Card className="p-4 bg-muted/50">
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                {transcript || "Transcript will appear here as you speak..."}
+              </p>
+            </Card>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+
+      {/* Recording Bar */}
+      <RecordingBar
+        isRecording={isRecording}
+        isProcessing={isProcessing || isSaving}
+        duration={recordingDuration}
+        onStartRecording={startRecording}
+        onStopRecording={handleStopRecording}
+      />
     </div>
   );
 }
