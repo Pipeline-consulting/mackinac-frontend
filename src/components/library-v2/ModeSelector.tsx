@@ -1,5 +1,4 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Clock, FileText, Scale } from "lucide-react";
 
 export type LibraryMode = 'recent' | 'mac' | 'mcl';
 
@@ -14,26 +13,23 @@ export function ModeSelector({ selectedMode, onChange }: ModeSelectorProps) {
       value={selectedMode} 
       onValueChange={(value) => onChange(value as LibraryMode)}
     >
-      <TabsList className="h-12 bg-transparent border-b-0 w-auto p-0 rounded-none">
+      <TabsList className="h-10 bg-transparent border-b-0 w-auto p-0 rounded-none gap-1">
         <TabsTrigger 
           value="recent"
-          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12 gap-2"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
         >
-          <Clock className="h-4 w-4" />
           Recently Viewed
         </TabsTrigger>
         <TabsTrigger 
           value="mac"
-          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12 gap-2"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
         >
-          <FileText className="h-4 w-4" />
           Admin Code
         </TabsTrigger>
         <TabsTrigger 
           value="mcl"
-          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12 gap-2"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
         >
-          <Scale className="h-4 w-4" />
           Compiled Laws
         </TabsTrigger>
       </TabsList>
