@@ -30,6 +30,21 @@ interface ProjectFilesTabProps {
   onLinkedDocumentRemove: (id: string) => void;
   onLinkedDocumentView: (docId: string) => void;
   onProjectLinkRemove: (id: string) => void;
+  onArchiveView?: (archiveId: string) => void;
+}
+
+function truncateUrl(url: string, maxLength: number = 50): string {
+  try {
+    const parsed = new URL(url);
+    const domain = parsed.hostname.replace('www.', '');
+    const path = parsed.pathname;
+    const display = domain + path;
+    if (display.length <= maxLength) return display;
+    return display.substring(0, maxLength - 3) + '...';
+  } catch {
+    if (url.length <= maxLength) return url;
+    return url.substring(0, maxLength - 3) + '...';
+  }
 }
 
 type FileItem = 
@@ -73,7 +88,8 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
     onFileRemove, 
     onLinkedDocumentRemove, 
     onLinkedDocumentView,
-    onProjectLinkRemove 
+    onProjectLinkRemove,
+    onArchiveView
   }, ref) {
     const [isDragging, setIsDragging] = useState(false);
     const dragCounter = useRef(0);
@@ -195,7 +211,11 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   if (item.type === 'library') {
                     const doc = item.data;
                     return (
-                      <TableRow key={doc.id}>
+                      <TableRow 
+                        key={doc.id} 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => onLinkedDocumentView(doc.docId)}
+                      >
                         <TableCell>
                           <Badge 
                             variant="secondary" 
@@ -233,16 +253,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => onLinkedDocumentView(doc.docId)}
-                              title="View document"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={() => onLinkedDocumentRemove(doc.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onLinkedDocumentRemove(doc.id);
+                              }}
                               title="Remove"
                             >
                               <X className="h-4 w-4" />
@@ -256,8 +270,21 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   if (item.type === 'link') {
                     const link = item.data;
                     const hasArchive = !!link.archiveId;
+                    
+                    const handleRowClick = () => {
+                      if (hasArchive && onArchiveView) {
+                        onArchiveView(link.archiveId!);
+                      } else {
+                        window.open(link.url, '_blank');
+                      }
+                    };
+                    
                     return (
-                      <TableRow key={link.id}>
+                      <TableRow 
+                        key={link.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={handleRowClick}
+                      >
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <Badge variant="outline" className="font-medium">
@@ -282,7 +309,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                             <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
                             <div className="min-w-0">
                               <p className="font-medium truncate">{link.title}</p>
-                              <p className="text-xs text-muted-foreground truncate">{link.url}</p>
+                              <p className="text-xs text-muted-foreground truncate">{truncateUrl(link.url)}</p>
                             </div>
                           </div>
                         </TableCell>
@@ -291,22 +318,14 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            {hasArchive && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => navigate(`/archive/${link.archiveId}`)}
-                                title="View archived version"
-                              >
-                                <Archive className="h-4 w-4" />
-                              </Button>
-                            )}
                             <Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => window.open(link.url, '_blank')}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                window.open(link.url, '_blank');
+                              }}
                               title="Open original link"
                             >
                               <ExternalLink className="h-4 w-4" />
@@ -315,7 +334,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => onProjectLinkRemove(link.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onProjectLinkRemove(link.id);
+                              }}
                               title="Remove"
                             >
                               <X className="h-4 w-4" />
