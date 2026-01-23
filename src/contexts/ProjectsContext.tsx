@@ -81,7 +81,7 @@ interface ProjectsContextType {
   addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
   removeLinkedDocument: (id: string) => void;
   getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
-  addProjectLink: (projectId: string, url: string, title: string, archiveId?: string) => void;
+  addProjectLink: (projectId: string, url: string, title: string, archiveId?: string) => string;
   updateProjectLink: (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => void;
   removeProjectLink: (id: string) => void;
   getProjectLinks: (projectId: string) => ProjectLink[];
@@ -274,9 +274,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return linkedDocuments.filter((doc) => doc.projectId === projectId);
   };
 
-  const addProjectLink = (projectId: string, url: string, title: string, archiveId?: string) => {
+  const addProjectLink = (projectId: string, url: string, title: string, archiveId?: string): string => {
+    const linkId = `link-${Date.now()}`;
     const newLink: ProjectLink = {
-      id: `link-${Date.now()}`,
+      id: linkId,
       projectId,
       url,
       title,
@@ -285,6 +286,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       addedAt: new Date().toISOString(),
     };
     setProjectLinks((prev) => [...prev, newLink]);
+    return linkId;
   };
 
   const updateProjectLink = (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => {

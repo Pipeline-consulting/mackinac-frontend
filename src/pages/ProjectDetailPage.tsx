@@ -43,6 +43,7 @@ export default function ProjectDetailPage() {
     removeLinkedDocument, 
     getProjectLinkedDocuments,
     addProjectLink,
+    updateProjectLink,
     removeProjectLink,
     getProjectLinks
   } = useProjects();
@@ -177,11 +178,20 @@ export default function ProjectDetailPage() {
     toast.success("File removed");
   };
 
-  const handleUrlAdd = (url: string, title: string, archiveId?: string) => {
+  const handleUrlAdd = (url: string, title: string): string => {
     if (projectId) {
-      addProjectLink(projectId, url, title, archiveId);
-      // Toast is now handled in AddFileDialog
+      const linkId = addProjectLink(projectId, url, title); // Added without archiveId, status is 'pending'
+      return linkId;
     }
+    return '';
+  };
+
+  const handleUrlArchiveComplete = (linkId: string, archiveId: string, title?: string) => {
+    updateProjectLink(linkId, { archiveId, archiveStatus: 'success' });
+  };
+
+  const handleUrlArchiveFailed = (linkId: string) => {
+    updateProjectLink(linkId, { archiveStatus: 'failed' });
   };
 
   const handleLibraryDocumentAdd = (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => {
@@ -489,6 +499,8 @@ export default function ProjectDetailPage() {
         existingDocIds={linkedDocuments.map(d => d.docId)}
         onLibraryDocumentAdd={handleLibraryDocumentAdd}
         onUrlAdd={handleUrlAdd}
+        onUrlArchiveComplete={handleUrlArchiveComplete}
+        onUrlArchiveFailed={handleUrlArchiveFailed}
         onFilesAdd={handleFilesAdd}
       />
 

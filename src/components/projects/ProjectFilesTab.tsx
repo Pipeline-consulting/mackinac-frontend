@@ -270,8 +270,13 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   if (item.type === 'link') {
                     const link = item.data;
                     const hasArchive = !!link.archiveId;
+                    const isPending = link.archiveStatus === 'pending';
+                    const isFailed = link.archiveStatus === 'failed';
                     
                     const handleRowClick = () => {
+                      // Don't allow clicking while processing
+                      if (isPending) return;
+                      
                       if (hasArchive && onArchiveView) {
                         onArchiveView(link.archiveId!);
                       } else {
@@ -282,7 +287,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                     return (
                       <TableRow 
                         key={link.id}
-                        className="cursor-pointer hover:bg-muted/50"
+                        className={cn(
+                          "hover:bg-muted/50",
+                          isPending ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                        )}
                         onClick={handleRowClick}
                       >
                         <TableCell>
@@ -290,16 +298,21 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                             <Badge variant="outline" className="font-medium">
                               Link
                             </Badge>
-                            {hasArchive && (
+                            {isPending && (
+                              <Badge variant="secondary" className="font-medium text-xs bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Processing
+                              </Badge>
+                            )}
+                            {hasArchive && !isPending && (
                               <Badge variant="secondary" className="font-medium text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
                                 <Archive className="h-3 w-3 mr-1" />
                                 Archived
                               </Badge>
                             )}
-                            {link.archiveStatus === 'pending' && !hasArchive && (
-                              <Badge variant="secondary" className="font-medium text-xs">
-                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                Pending
+                            {isFailed && !hasArchive && (
+                              <Badge variant="secondary" className="font-medium text-xs bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                                Failed
                               </Badge>
                             )}
                           </div>
