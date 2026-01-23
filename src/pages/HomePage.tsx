@@ -526,38 +526,16 @@ export default function HomePage() {
     </>
   );
 
-  // Header controls component for reuse
+  // Header controls component for reuse - search only
   const HeaderControls = ({ vertical = false }: { vertical?: boolean }) => (
-    <div className={cn("flex items-center", vertical ? "flex-col gap-3 w-full" : "space-x-3")}>
-      <div className={cn("relative", vertical ? "w-full" : "w-64")}>
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input 
-          placeholder="Search regulations..." 
-          className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
-          value={search} 
-          onChange={e => setSearch(e.target.value)} 
-        />
-      </div>
-      
-      <Select value={selectedSource} onValueChange={handleSourceChange}>
-        <SelectTrigger className={cn("bg-white", vertical ? "w-full" : "w-[200px]")}>
-          <SelectValue placeholder="Select a source" />
-        </SelectTrigger>
-        <SelectContent>
-          {displaySources.map((source) => (
-            <SelectItem key={source.id} value={source.id}>
-              {source.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className={vertical ? "w-full" : ""}>
-        <TabsList className={cn("bg-mine-shaft-100", vertical && "w-full")}>
-          <TabsTrigger value="all" className={cn("data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white", vertical && "flex-1")}>All</TabsTrigger>
-          <TabsTrigger value="saved" className={cn("data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white", vertical && "flex-1")}>Saved</TabsTrigger>
-        </TabsList>
-      </Tabs>
+    <div className={cn("relative", vertical ? "w-full" : "w-64")}>
+      <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <Input 
+        placeholder="Search regulations..." 
+        className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
+        value={search} 
+        onChange={e => setSearch(e.target.value)} 
+      />
     </div>
   );
 
