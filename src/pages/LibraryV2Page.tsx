@@ -22,20 +22,21 @@ import { toast } from "sonner";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
-import { ModeSelector } from "@/components/library-v2/ModeSelector";
+import { ModeSelector, LibraryMode } from "@/components/library-v2/ModeSelector";
 import { MACNavigation } from "@/components/library-v2/MACNavigation";
 import { MCLNavigation } from "@/components/library-v2/MCLNavigation";
 import { SearchResultsTable } from "@/components/library-v2/SearchResultsTable";
 import { MACDocumentTable } from "@/components/library-v2/MACDocumentTable";
 import { MCLDocumentTable } from "@/components/library-v2/MCLDocumentTable";
 import { PaginationControls } from "@/components/library-v2/PaginationControls";
+import { RecentlyViewedTab } from "@/components/library-v2/RecentlyViewedTab";
 
 export default function LibraryV2Page() {
   // URL state management
   const [searchParams, setSearchParams] = useSearchParams();
   
-  // Mode state
-  const [searchMode, setSearchMode] = useState<'mac' | 'mcl'>('mac');
+  // Mode state - default to 'recent' for Recently Viewed
+  const [searchMode, setSearchMode] = useState<LibraryMode>('recent');
   
   // Search & pagination
   const [searchQuery, setSearchQuery] = useState('');
@@ -319,7 +320,7 @@ export default function LibraryV2Page() {
   }, [pendingRegulationId, addRegulationToFolder]);
   
   // Mode switching handler
-  const handleModeChange = useCallback((newMode: 'mac' | 'mcl') => {
+  const handleModeChange = useCallback((newMode: LibraryMode) => {
     setSearchMode(newMode);
     setSearchQuery('');
     setDebouncedSearch('');
@@ -414,14 +415,22 @@ export default function LibraryV2Page() {
   
   // Load state from URL on mount
   useEffect(() => {
-    const mode = searchParams.get('mode') as 'mac' | 'mcl' || 'mac';
+    const mode = searchParams.get('mode') as LibraryMode || 'recent';
     const query = searchParams.get('q') || '';
     const page = parseInt(searchParams.get('page') || '1');
     
-    // Check user preference for search mode
-    const preferredMode = localStorage.getItem('library-preferred-mode') as 'mac' | 'mcl' | null;
+    // Check user preference for search mode - default to 'recent' if no preference
+    const preferredMode = localStorage.getItem('library-preferred-mode') as LibraryMode | null;
     
-    setSearchMode(preferredMode || mode);
+    // Use URL mode if specified, otherwise use preference, otherwise default to 'recent'
+    const urlMode = searchParams.get('mode');
+    if (urlMode) {
+      setSearchMode(urlMode as LibraryMode);
+    } else if (preferredMode) {
+      setSearchMode(preferredMode);
+    } else {
+      setSearchMode('recent');
+    }
     setSearchQuery(query);
     setCurrentPage(page);
   }, []);
@@ -528,22 +537,24 @@ export default function LibraryV2Page() {
               onChange={handleModeChange} 
             />
             
-            {/* Search on the right */}
-            <div className="md:w-96 pb-3 md:pb-0">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <Input
-                  placeholder={
-                    searchMode === 'mac'
-                      ? "Search Admin Code..."
-                      : "Search Compiled Laws..."
-                  }
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
+            {/* Search on the right - hide on recent mode */}
+            {searchMode !== 'recent' && (
+              <div className="md:w-96 pb-3 md:pb-0">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                  <Input
+                    placeholder={
+                      searchMode === 'mac'
+                        ? "Search Admin Code..."
+                        : "Search Compiled Laws..."
+                    }
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
@@ -684,7 +695,10 @@ export default function LibraryV2Page() {
               </div>
             )}
             
-            {loading ? (
+            {/* Recently Viewed Mode */}
+            {searchMode === 'recent' ? (
+              <RecentlyViewedTab onBrowseClick={handleModeChange} />
+            ) : loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Card key={i} className="p-6">

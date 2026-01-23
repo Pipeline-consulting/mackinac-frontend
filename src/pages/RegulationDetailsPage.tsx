@@ -41,6 +41,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
+import { useViewHistory } from "@/hooks/useViewHistory";
 
 interface Regulation {
   id: string;
@@ -76,6 +77,7 @@ export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { folders, addRegulationToFolder } = useSavedFolders();
+  const { addToHistory } = useViewHistory();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
@@ -137,6 +139,25 @@ export default function RegulationDetailsPage() {
   const { isSaved } = useSavedRegulations();
   const { getRegulationFolder } = useSavedFolders();
   const isRegulationSaved = id ? isSaved(id) : false;
+
+  // Track document view when document loads successfully
+  useEffect(() => {
+    if (documentData && id) {
+      const content = documentData.raw_data || documentData;
+      const sourceName = documentData.source || content.source || '';
+      const sourceType: 'mac' | 'mcl' = sourceName.toLowerCase().includes('mcl') || sourceName.toLowerCase().includes('compiled') ? 'mcl' : 'mac';
+      
+      addToHistory({
+        id,
+        title: content.title || content.section_number || documentData.title || 'Untitled Document',
+        source: sourceType,
+        section_number: documentData.section_number || content.section_number,
+        department: documentData.source || content.source,
+        bureau: documentData.bureau || content.bureau,
+        chapter: content.chapter
+      });
+    }
+  }, [documentData, id, addToHistory]);
 
   // Transform TanStack Query data to legacy format
   const transformedRegulation = useMemo(() => {

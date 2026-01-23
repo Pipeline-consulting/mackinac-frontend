@@ -16,7 +16,7 @@ interface SearchResultsTableProps {
   searchQuery: string;
   savedRegulations: string[];
   onSave: (id: string) => void;
-  mode?: 'combined' | 'mac' | 'mcl';
+  mode?: 'combined' | 'mac' | 'mcl' | 'recent';
   hasSearch?: boolean;
 }
 
