@@ -1,11 +1,13 @@
 import { useState, useRef, useCallback } from "react";
-import { Search, Plus, Loader2, FileText, Scale, Link2, Upload, X } from "lucide-react";
+import { Search, Plus, Loader2, FileText, Scale, Link2, Upload, Archive } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api, MCL_SOURCE_ID, MAC_SOURCE_ID } from "@/lib/api";
 import { LinkedDocument } from "@/contexts/ProjectsContext";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -32,7 +34,7 @@ interface AddFileDialogProps {
   projectId: string;
   existingDocIds: string[];
   onLibraryDocumentAdd: (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
-  onUrlAdd: (url: string, title: string) => void;
+  onUrlAdd: (url: string, title: string, archiveId?: string) => void;
   onFilesAdd: (files: File[]) => void;
 }
 
@@ -52,6 +54,7 @@ export function AddFileDialog({
   const [hasSearched, setHasSearched] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [urlTitle, setUrlTitle] = useState("");
+  const [isArchiving, setIsArchiving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -164,12 +167,48 @@ export function AddFileDialog({
     setHasSearched(false);
   };
 
-  const handleAddUrl = () => {
-    if (urlInput.trim()) {
-      onUrlAdd(urlInput.trim(), urlTitle.trim() || urlInput.trim());
+  const handleAddUrl = async () => {
+    if (!urlInput.trim()) return;
+    
+    setIsArchiving(true);
+    try {
+      // Call the archive-url edge function
+      const { data, error } = await supabase.functions.invoke('archive-url', {
+        body: { 
+          url: urlInput.trim(), 
+          projectId,
+          title: urlTitle.trim() || undefined
+        }
+      });
+
+      if (error) {
+        console.error('Archive error:', error);
+        // Still add the link, but without archive
+        onUrlAdd(urlInput.trim(), urlTitle.trim() || urlInput.trim());
+        toast.warning("Link added but archiving failed", {
+          description: "The original link was saved. You can try archiving again later."
+        });
+      } else {
+        // Success - add with archive ID
+        onUrlAdd(urlInput.trim(), data.title || urlTitle.trim() || urlInput.trim(), data.archiveId);
+        toast.success("Link archived successfully", {
+          description: `Permalink: /archive/${data.archiveId}`
+        });
+      }
+      
       setUrlInput("");
       setUrlTitle("");
       handleOpenChange(false);
+    } catch (err) {
+      console.error('Archive request error:', err);
+      // Add link without archive on error
+      onUrlAdd(urlInput.trim(), urlTitle.trim() || urlInput.trim());
+      toast.warning("Link added but archiving failed");
+      setUrlInput("");
+      setUrlTitle("");
+      handleOpenChange(false);
+    } finally {
+      setIsArchiving(false);
     }
   };
 
@@ -370,13 +409,26 @@ export function AddFileDialog({
                   onChange={(e) => setUrlTitle(e.target.value)}
                 />
               </div>
+              <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5 justify-center">
+                <Archive className="h-3.5 w-3.5" />
+                Links are automatically archived for permanent access
+              </p>
               <Button
                 onClick={handleAddUrl}
-                disabled={!urlInput.trim()}
+                disabled={!urlInput.trim() || isArchiving}
                 className="w-full"
               >
-                <Link2 className="h-4 w-4 mr-2" />
-                Add Link
+                {isArchiving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Archiving...
+                  </>
+                ) : (
+                  <>
+                    <Archive className="h-4 w-4 mr-2" />
+                    Add & Archive Link
+                  </>
+                )}
               </Button>
             </div>
           )}

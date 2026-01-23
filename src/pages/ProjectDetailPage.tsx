@@ -157,10 +157,10 @@ export default function ProjectDetailPage() {
     toast.success("File removed");
   };
 
-  const handleUrlAdd = (url: string, title: string) => {
+  const handleUrlAdd = (url: string, title: string, archiveId?: string) => {
     if (projectId) {
-      addProjectLink(projectId, url, title);
-      toast.success("Link added");
+      addProjectLink(projectId, url, title, archiveId);
+      // Toast is now handled in AddFileDialog
     }
   };
 

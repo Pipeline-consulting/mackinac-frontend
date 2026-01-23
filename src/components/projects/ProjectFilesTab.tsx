@@ -1,11 +1,12 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye, Link2, ExternalLink } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye, Link2, ExternalLink, Archive, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { LinkedDocument, ProjectLink } from "@/contexts/ProjectsContext";
+import { useNavigate } from "react-router-dom";
 
 export interface ProjectFile {
   id: string;
@@ -77,6 +78,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
     const [isDragging, setIsDragging] = useState(false);
     const dragCounter = useRef(0);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const navigate = useNavigate();
 
     useImperativeHandle(ref, () => ({
       triggerFileInput: () => {
@@ -253,12 +255,27 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   
                   if (item.type === 'link') {
                     const link = item.data;
+                    const hasArchive = !!link.archiveId;
                     return (
                       <TableRow key={link.id}>
                         <TableCell>
-                          <Badge variant="outline" className="font-medium">
-                            Link
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="font-medium">
+                              Link
+                            </Badge>
+                            {hasArchive && (
+                              <Badge variant="secondary" className="font-medium text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                                <Archive className="h-3 w-3 mr-1" />
+                                Archived
+                              </Badge>
+                            )}
+                            {link.archiveStatus === 'pending' && !hasArchive && (
+                              <Badge variant="secondary" className="font-medium text-xs">
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Pending
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
@@ -274,12 +291,23 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                            {hasArchive && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => navigate(`/archive/${link.archiveId}`)}
+                                title="View archived version"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
                               onClick={() => window.open(link.url, '_blank')}
-                              title="Open link"
+                              title="Open original link"
                             >
                               <ExternalLink className="h-4 w-4" />
                             </Button>
