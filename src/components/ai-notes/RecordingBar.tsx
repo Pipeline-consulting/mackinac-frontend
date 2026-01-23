@@ -30,7 +30,12 @@ export function RecordingBar({
   return (
     <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-40 pointer-events-none">
       <div className="max-w-3xl mx-auto px-4 pb-4 md:pb-6">
-        <div className="bg-background/95 backdrop-blur-lg supports-[backdrop-filter]:bg-background/80 border rounded-2xl shadow-lg pointer-events-auto">
+        <div className={cn(
+          "rounded-2xl shadow-lg pointer-events-auto transition-colors",
+          isProcessing 
+            ? "bg-background/95 backdrop-blur-lg supports-[backdrop-filter]:bg-background/80 border"
+            : "bg-destructive"
+        )}>
           <div className="p-4 flex items-center justify-center gap-4">
             {isProcessing ? (
               <div className="flex items-center gap-3">
@@ -44,15 +49,15 @@ export function RecordingBar({
                 {/* Recording status */}
                 <div className="flex items-center gap-3">
                   <span className="relative flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-destructive"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
                   </span>
                   <div className="flex flex-col">
-                    <span className="font-mono text-lg font-semibold tabular-nums">
+                    <span className="font-mono text-lg font-semibold tabular-nums text-white">
                       {formatDuration(duration)}
                     </span>
                     {answeredCount > 0 && (
-                      <span className="text-xs text-primary">
+                      <span className="text-xs text-white/80">
                         {answeredCount} of {totalQuestions} answered
                       </span>
                     )}
@@ -61,7 +66,7 @@ export function RecordingBar({
 
                 {/* Done button */}
                 <Button
-                  variant="default"
+                  variant="secondary"
                   size="lg"
                   onClick={onStopRecording}
                   className="rounded-full px-6 h-12"
@@ -71,22 +76,17 @@ export function RecordingBar({
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-muted-foreground">
+              <button
+                onClick={onStartRecording}
+                className="flex items-center gap-4 w-full justify-center py-2 active:scale-95 transition-transform"
+              >
+                <span className="text-sm font-medium text-white">
                   Tap to record
                 </span>
-                <Button
-                  variant="default"
-                  size="lg"
-                  onClick={onStartRecording}
-                  className={cn(
-                    "rounded-full w-14 h-14 bg-destructive hover:bg-destructive/90",
-                    "transition-transform hover:scale-105 active:scale-95"
-                  )}
-                >
-                  <Mic className="h-6 w-6" />
-                </Button>
-              </div>
+                <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                  <Mic className="h-6 w-6 text-white" />
+                </div>
+              </button>
             )}
           </div>
         </div>
