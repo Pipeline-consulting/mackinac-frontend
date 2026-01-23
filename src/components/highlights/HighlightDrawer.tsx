@@ -61,22 +61,14 @@ export function HighlightDrawer({
   const [selectedProject, setSelectedProject] = useState<string>("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
-  // Capture selected text when drawer opens to prevent it from being cleared
-  const [capturedText, setCapturedText] = useState("");
 
   // Load existing highlight data when editing
   const existingHighlight = editingHighlightId 
     ? highlights.find(h => h.id === editingHighlightId)
     : null;
 
-  // Capture the selected text when the drawer opens
-  useEffect(() => {
-    if (open && selectedText && !editingHighlightId) {
-      setCapturedText(selectedText);
-    }
-  }, [open, selectedText, editingHighlightId]);
-
-  const displayText = existingHighlight?.text || capturedText || selectedText;
+  // Use selectedText directly since parent now provides stable payload
+  const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
   const canSave = isEditing || note.trim().length > 0;
 
@@ -110,7 +102,7 @@ export function HighlightDrawer({
     } else {
       createHighlight({
         documentId: isConversationHighlight ? `conversation:${conversationId}` : documentId,
-        text: capturedText || selectedText,
+        text: selectedText,
         note,
         color,
         tags,
@@ -139,7 +131,6 @@ export function HighlightDrawer({
     setSelectedProject("");
     setIsCreatingProject(false);
     setNewProjectName("");
-    setCapturedText("");
     onOpenChange(false);
   };
 
