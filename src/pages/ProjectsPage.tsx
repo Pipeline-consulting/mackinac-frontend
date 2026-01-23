@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, FolderOpen } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { ProjectCard } from "@/components/projects/ProjectCard";
@@ -8,7 +9,16 @@ import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
 export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { projects, getProjectDocuments } = useProjects();
+  const location = useLocation();
 
+  // Auto-open create dialog when navigated with openCreateDialog state
+  useEffect(() => {
+    if (location.state?.openCreateDialog) {
+      setIsCreateDialogOpen(true);
+      // Clear the state to prevent re-opening on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
   // Sort projects by most recently updated
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()

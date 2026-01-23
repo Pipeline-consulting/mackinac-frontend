@@ -49,13 +49,37 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* New Chat Button */}
+      {/* New Button with Popout Menu */}
       <div className="w-full flex justify-center py-2">
-        <button onClick={handleNewChat}>
-          <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
-            <Plus className="text-white h-6 w-6" />
-          </div>
-        </button>
+        <HoverCard openDelay={100} closeDelay={200}>
+          <HoverCardTrigger asChild>
+            <button className="group">
+              <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
+                <Plus className="text-white h-6 w-6 transition-transform duration-200 group-hover:rotate-90" />
+              </div>
+            </button>
+          </HoverCardTrigger>
+          <HoverCardContent 
+            side="right" 
+            align="start"
+            className="w-44 bg-mine-shaft-800 border-mine-shaft-700 p-2"
+          >
+            <button
+              onClick={handleNewChat}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+            >
+              <MessageSquare className="h-4 w-4" />
+              New Chat
+            </button>
+            <button
+              onClick={() => navigate('/projects', { state: { openCreateDialog: true } })}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+            >
+              <FolderOpen className="h-4 w-4" />
+              New Project
+            </button>
+          </HoverCardContent>
+        </HoverCard>
       </div>
 
       {/* Navigation */}
