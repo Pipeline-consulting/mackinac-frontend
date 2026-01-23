@@ -107,9 +107,9 @@ export function Sidebar() {
           )}
         </div>
 
-        {/* Ideas - positioned at bottom of nav, above user section */}
+        {/* Feedback - positioned at bottom of nav, above user section */}
         <div className="mt-auto flex flex-col items-center">
-          <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Ideas" isActive={isActive("/ideas")} />
+          <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Feedback" isActive={isActive("/ideas")} />
         </div>
       </nav>
 
