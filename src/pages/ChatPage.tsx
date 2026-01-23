@@ -181,6 +181,9 @@ export default function ChatPage() {
   const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null);
+  // Stable payload states for the drawer (prevents race condition)
+  const [textToHighlight, setTextToHighlight] = useState("");
+  const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!isLoadingTemplates && !uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -261,11 +264,17 @@ export default function ChatPage() {
   }, []);
 
   const handleOpenHighlightDrawer = useCallback(() => {
-    // Preserve the selected text before hiding the tooltip
-    // Don't clear selection ranges yet - let the drawer capture the text first
-    setSelectionPosition(null); // Hide tooltip when drawer opens
+    // Snapshot the selection into stable states BEFORE anything clears
+    setTextToHighlight(selectedText);
+    setMessageIdToHighlight(highlightMessageId);
+    // Hide tooltip and open drawer
+    setSelectionPosition(null);
     setIsHighlightDrawerOpen(true);
-  }, []);
+    // Clear transient tooltip states (drawer uses the snapshot)
+    setSelectedText("");
+    setHighlightMessageId(null);
+    window.getSelection()?.removeAllRanges();
+  }, [selectedText, highlightMessageId]);
 
   const handleScroll = useCallback(() => {
     if (chatContainerRef.current) {
@@ -2169,16 +2178,15 @@ export default function ChatPage() {
         onOpenChange={(open) => {
           setIsHighlightDrawerOpen(open);
           if (!open) {
-            // Only clear selection after drawer closes
-            setSelectedText("");
-            setHighlightMessageId(null);
-            window.getSelection()?.removeAllRanges();
+            // Clear stable payload states when drawer closes
+            setTextToHighlight("");
+            setMessageIdToHighlight(null);
           }
         }}
-        selectedText={selectedText}
+        selectedText={textToHighlight}
         documentId={`conversation:${conversationId}`}
         conversationId={conversationId}
-        messageId={highlightMessageId || undefined}
+        messageId={messageIdToHighlight || undefined}
       />
     </div>
   );

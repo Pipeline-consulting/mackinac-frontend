@@ -25,8 +25,9 @@ export function TextSelectionTooltip({
   };
 
   const handleHighlight = () => {
+    // Only call onHighlight - it handles snapshotting and cleanup
+    // Do NOT call onDismiss here, as that clears the text before drawer can use it
     onHighlight();
-    onDismiss();
   };
 
   return (
