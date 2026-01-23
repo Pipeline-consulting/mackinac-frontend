@@ -143,11 +143,12 @@ export default function RegulationDetailsPage() {
   // Track document view when document loads successfully
   useEffect(() => {
     if (documentData && id) {
+      console.log('[RegulationDetailsPage] Document loaded, adding to view history:', id);
       const content = documentData.raw_data || documentData;
       const sourceName = documentData.source || content.source || '';
       const sourceType: 'mac' | 'mcl' = sourceName.toLowerCase().includes('mcl') || sourceName.toLowerCase().includes('compiled') ? 'mcl' : 'mac';
       
-      addToHistory({
+      const historyItem = {
         id,
         title: content.title || content.section_number || documentData.title || 'Untitled Document',
         source: sourceType,
@@ -155,7 +156,9 @@ export default function RegulationDetailsPage() {
         department: documentData.source || content.source,
         bureau: documentData.bureau || content.bureau,
         chapter: content.chapter
-      });
+      };
+      console.log('[RegulationDetailsPage] History item:', historyItem);
+      addToHistory(historyItem);
     }
   }, [documentData, id, addToHistory]);
 
