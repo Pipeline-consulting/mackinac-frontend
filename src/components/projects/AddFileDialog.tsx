@@ -327,9 +327,12 @@ export function AddFileDialog({
                       return (
                         <div
                           key={result.docId}
+                          onClick={() => !alreadyLinked && handleAddLibraryDoc(result)}
                           className={cn(
-                            "flex items-start gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors w-full max-w-full overflow-hidden",
-                            alreadyLinked && "opacity-50"
+                            "flex items-start gap-3 px-3 py-2.5 transition-colors w-full max-w-full overflow-hidden",
+                            alreadyLinked 
+                              ? "opacity-50 cursor-not-allowed" 
+                              : "cursor-pointer hover:bg-muted/50"
                           )}
                         >
                           <div className="mt-0.5 shrink-0">
@@ -362,22 +365,13 @@ export function AddFileDialog({
                               </p>
                             )}
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 shrink-0"
-                            onClick={() => handleAddLibraryDoc(result)}
-                            disabled={alreadyLinked}
-                          >
+                          <div className="shrink-0 flex items-center h-7">
                             {alreadyLinked ? (
                               <span className="text-xs text-muted-foreground">Added</span>
                             ) : (
-                              <>
-                                <Plus className="h-3.5 w-3.5 mr-1" />
-                                <span className="text-xs">Add</span>
-                              </>
+                              <Plus className="h-4 w-4 text-muted-foreground" />
                             )}
-                          </Button>
+                          </div>
                         </div>
                       );
                     })}
