@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { Calendar, StickyNote } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +26,19 @@ const pastEvents: CalendarEvent[] = [
 ];
 
 function EventCard({ event }: { event: CalendarEvent }) {
+  const navigate = useNavigate();
+
+  const handleClick = () => {
+    if (!event.hasNotes) {
+      navigate(`/ai-notes/${event.id}`);
+    }
+  };
+
   return (
-    <Card className="p-4 hover:bg-muted/50 transition-colors cursor-pointer">
+    <Card 
+      className="p-4 hover:bg-muted/50 transition-colors cursor-pointer"
+      onClick={handleClick}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="p-2 bg-primary/10 rounded-lg">
