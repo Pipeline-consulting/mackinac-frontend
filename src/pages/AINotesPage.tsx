@@ -11,16 +11,17 @@ interface CalendarEvent {
 }
 
 const todaysEvents: CalendarEvent[] = [
-  { id: "1", title: "Team Standup", time: "9:00 AM", duration: "30 min", hasNotes: true },
-  { id: "2", title: "Product Review", time: "2:00 PM", duration: "1 hr", hasNotes: false },
-  { id: "3", title: "Client Call", time: "4:30 PM", duration: "45 min", hasNotes: false },
+  { id: "1", title: "Coffee with Margaret Chen - Annual Fund Discussion", time: "10:00 AM", duration: "1 hr", hasNotes: true },
+  { id: "2", title: "Call: James & Patricia Miller - Capital Campaign Update", time: "2:00 PM", duration: "30 min", hasNotes: false },
+  { id: "3", title: "Lunch: Dr. Robert Thompson - Endowed Chair Proposal", time: "12:00 PM", duration: "1.5 hr", hasNotes: false },
 ];
 
 const pastEvents: CalendarEvent[] = [
-  { id: "4", title: "Sprint Planning", time: "Yesterday, 10:00 AM", duration: "2 hr", hasNotes: true },
-  { id: "5", title: "Design Review", time: "Yesterday, 3:00 PM", duration: "1 hr", hasNotes: true },
-  { id: "6", title: "Weekly Sync", time: "Jan 20, 11:00 AM", duration: "30 min", hasNotes: false },
-  { id: "7", title: "Quarterly Planning", time: "Jan 18, 9:00 AM", duration: "3 hr", hasNotes: true },
+  { id: "4", title: "Estate Planning Conversation - The Williams Family", time: "Yesterday, 10:00 AM", duration: "1 hr", hasNotes: true },
+  { id: "5", title: "Site Visit: David & Susan Park - New Building Naming", time: "Yesterday, 2:00 PM", duration: "2 hr", hasNotes: true },
+  { id: "6", title: "Thank You Call - Michael O'Brien (Scholarship Gift)", time: "Jan 20, 11:00 AM", duration: "20 min", hasNotes: false },
+  { id: "7", title: "Cultivation Dinner: The Anderson Foundation", time: "Jan 18, 6:30 PM", duration: "2.5 hr", hasNotes: true },
+  { id: "8", title: "Stewardship Meeting - Helen Matthews", time: "Jan 15, 3:00 PM", duration: "45 min", hasNotes: true },
 ];
 
 function EventCard({ event }: { event: CalendarEvent }) {
