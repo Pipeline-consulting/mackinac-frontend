@@ -1729,8 +1729,9 @@ export default function ChatPage() {
         />
       ) : (
         <>
-          <div ref={chatContainerRef} className="flex-1 overflow-y-auto bg-background scroll-smooth">
-            <div className="relative max-w-3xl mx-auto p-4 space-y-4">
+          <div className="flex-1 relative">
+            <div ref={chatContainerRef} className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
+              <div className="max-w-3xl mx-auto p-4 space-y-4">
             {messages.map(message => <div
               key={message.id} 
               data-message-id={message.id}
@@ -1988,21 +1989,22 @@ export default function ChatPage() {
               </div>}
             </div>)}
             <div ref={messagesEndRef} />
+              </div>
+            </div>
 
-            {/* Scroll to Bottom Button - positioned within content area */}
+            {/* Scroll to Bottom Button - positioned outside scroll container */}
             {showScrollButton && (
-              <div className="sticky bottom-6 z-10 flex justify-center">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
                 <Button
                   onClick={scrollToBottom}
                   size="sm"
-                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-gray-200"
+                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-border"
                   title="Scroll to bottom"
                 >
                   <ChevronDown className="h-4 w-4 text-shakespeare-600" />
                 </Button>
               </div>
             )}
-            </div>
           </div>
 
           <div className="p-4 bg-background">
