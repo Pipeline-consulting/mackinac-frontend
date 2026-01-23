@@ -30,8 +30,11 @@ export function ViewHistoryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
+      console.log('[ViewHistory] Loading from localStorage:', stored);
       if (stored) {
-        setHistory(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        console.log('[ViewHistory] Parsed history items:', parsed.length);
+        setHistory(parsed);
       }
     } catch (error) {
       console.error('Failed to load view history:', error);
@@ -40,6 +43,7 @@ export function ViewHistoryProvider({ children }: { children: ReactNode }) {
 
   // Add a document to view history
   const addToHistory = useCallback((item: Omit<ViewHistoryItem, 'viewedAt'>) => {
+    console.log('[ViewHistory] addToHistory called with:', item);
     setHistory(prev => {
       // Remove if already exists (to move to top)
       const filtered = prev.filter(h => h.id !== item.id);
@@ -49,9 +53,12 @@ export function ViewHistoryProvider({ children }: { children: ReactNode }) {
         ...filtered
       ].slice(0, MAX_ITEMS);
       
+      console.log('[ViewHistory] New history length:', newHistory.length);
+      
       // Persist to localStorage
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(newHistory));
+        console.log('[ViewHistory] Saved to localStorage');
       } catch (error) {
         console.error('Failed to save view history:', error);
       }

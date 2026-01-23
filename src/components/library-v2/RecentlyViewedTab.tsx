@@ -18,6 +18,8 @@ interface RecentlyViewedTabProps {
 export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
   const navigate = useNavigate();
   const { history, clearHistory, removeFromHistory } = useViewHistory();
+  
+  console.log('[RecentlyViewedTab] Current history:', history);
 
   const handleDocumentClick = (item: ViewHistoryItem) => {
     navigate(`/regulation/${item.id}`);
