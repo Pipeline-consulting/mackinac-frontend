@@ -210,7 +210,7 @@ export default function EventDetailPage() {
               key={index}
               question={question}
               index={index}
-              isAnswered={showResults && answeredQuestions.has(index)}
+              isAnswered={answeredQuestions.has(index)}
               excerpt={showResults ? answeredQuestions.get(index) : undefined}
             />
           ))}
