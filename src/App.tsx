@@ -45,65 +45,65 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <StarredConversationsProvider>
-            <SavedFoldersProvider>
-              <SavedRegulationsProvider>
-                <HighlightsProvider>
-                  <ProjectsProvider>
-                    <ViewHistoryProvider>
-                <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/setup-account" element={<SetupAccountPage />} />
-                <Route path="/verify-otp" element={<OTPVerificationPage />} />
-                <Route path="/" element={<MainLayout />}>
-                  <Route index element={<ChatPage />} />
-                  <Route path="library" element={<HomePage />} />
-                  <Route path="chat" element={<ChatPage />} />
-                  <Route path="library-v2" element={<LibraryV2Page />} />
-                  <Route path="sources/:id" element={<SourceDetailsPage />} />
-                  <Route path="agents" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <AgentsPage />
-                    </ProtectedRoute>
-                  } />
-                  <Route path="agents/chat-agent" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <ChatAgentDetailsPage />
-                    </ProtectedRoute>
-                  } />
-                  <Route path="agents/document-agent" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <DocumentAgentDetailsPage />
-                    </ProtectedRoute>
-                  } />
-                  <Route path="agents/:id" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <AgentDetailsPage />
-                    </ProtectedRoute>
-                  } />
-                  <Route path="projects" element={<ProjectsPage />} />
-                  <Route path="projects/:projectId" element={<ProjectDetailPage />} />
-                  <Route path="projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
-                  <Route path="history" element={<HistoryPage />} />
-                  <Route path="regulation/:id" element={<RegulationDetailsPage />} />
-                  <Route path="feedback" element={
-                    <ProtectedRoute requiredRole="Admin">
-                      <FeedbackPage />
-                    </ProtectedRoute>
-                  } />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="ideas" element={<IdeasPage />} />
-                  <Route path="archive/:archiveId" element={<ArchivePage />} />
-                </Route>
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-                    </ViewHistoryProvider>
-                  </ProjectsProvider>
-                </HighlightsProvider>
-              </SavedRegulationsProvider>
-            </SavedFoldersProvider>
-          </StarredConversationsProvider>
+          <ViewHistoryProvider>
+            <StarredConversationsProvider>
+              <SavedFoldersProvider>
+                <SavedRegulationsProvider>
+                  <HighlightsProvider>
+                    <ProjectsProvider>
+                      <Routes>
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/reset-password" element={<ResetPasswordPage />} />
+                        <Route path="/setup-account" element={<SetupAccountPage />} />
+                        <Route path="/verify-otp" element={<OTPVerificationPage />} />
+                        <Route path="/" element={<MainLayout />}>
+                          <Route index element={<ChatPage />} />
+                          <Route path="library" element={<HomePage />} />
+                          <Route path="chat" element={<ChatPage />} />
+                          <Route path="library-v2" element={<LibraryV2Page />} />
+                          <Route path="sources/:id" element={<SourceDetailsPage />} />
+                          <Route path="agents" element={
+                            <ProtectedRoute requiredRole="Admin">
+                              <AgentsPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="agents/chat-agent" element={
+                            <ProtectedRoute requiredRole="Admin">
+                              <ChatAgentDetailsPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="agents/document-agent" element={
+                            <ProtectedRoute requiredRole="Admin">
+                              <DocumentAgentDetailsPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="agents/:id" element={
+                            <ProtectedRoute requiredRole="Admin">
+                              <AgentDetailsPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="projects" element={<ProjectsPage />} />
+                          <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+                          <Route path="projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
+                          <Route path="history" element={<HistoryPage />} />
+                          <Route path="regulation/:id" element={<RegulationDetailsPage />} />
+                          <Route path="feedback" element={
+                            <ProtectedRoute requiredRole="Admin">
+                              <FeedbackPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="settings" element={<SettingsPage />} />
+                          <Route path="ideas" element={<IdeasPage />} />
+                          <Route path="archive/:archiveId" element={<ArchivePage />} />
+                        </Route>
+                        <Route path="*" element={<NotFound />} />
+                      </Routes>
+                    </ProjectsProvider>
+                  </HighlightsProvider>
+                </SavedRegulationsProvider>
+              </SavedFoldersProvider>
+            </StarredConversationsProvider>
+          </ViewHistoryProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
