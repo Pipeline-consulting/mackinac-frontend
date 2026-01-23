@@ -1,10 +1,11 @@
 import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RecordingBar } from "@/components/ai-notes/RecordingBar";
 import { QuestionCarousel } from "@/components/ai-notes/QuestionCarousel";
+import { ResultsList } from "@/components/ai-notes/ResultsList";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,6 +93,7 @@ export default function EventDetailPage() {
   const { user } = useAuth();
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [recordingQuestionIndex, setRecordingQuestionIndex] = useState<number | null>(null);
   
   const event = eventId ? mockEvents[eventId] : null;
   const questions = event ? (meetingQuestions[event.meetingType] || meetingQuestions["default"]) : [];
@@ -104,6 +106,7 @@ export default function EventDetailPage() {
     recordingDuration,
     startRecording,
     stopRecording,
+    addSingleQuestionAnswer,
   } = useVoiceRecording({
     questions,
   });
@@ -142,7 +145,20 @@ export default function EventDetailPage() {
     }
   }, [user, eventId, transcript, answeredQuestions, questions, recordingDuration]);
 
-  const showResults = !isRecording && !isProcessing && answeredQuestions.size > 0;
+  // Handle recording for a single question
+  const handleRecordQuestion = useCallback(async (index: number) => {
+    if (recordingQuestionIndex === index) {
+      // Stop recording for this question
+      setRecordingQuestionIndex(null);
+      await addSingleQuestionAnswer(index);
+    } else {
+      // Start recording for this question
+      setRecordingQuestionIndex(index);
+    }
+  }, [recordingQuestionIndex, addSingleQuestionAnswer]);
+
+  const showResults = !isRecording && !isProcessing && (answeredQuestions.size > 0 || recordingQuestionIndex !== null);
+  const hasStartedRecording = transcript.length > 0 || answeredQuestions.size > 0;
   
   if (!event) {
     return (
@@ -191,8 +207,8 @@ export default function EventDetailPage() {
         </div>
       </Card>
 
-      {/* Results summary when processing complete */}
-      {showResults && (
+      {/* Results summary when we have answers */}
+      {hasStartedRecording && !isRecording && !isProcessing && (
         <div className="flex items-center justify-between text-sm p-3 bg-primary/5 rounded-xl border border-primary/20">
           <span className="text-foreground font-medium">Questions answered</span>
           <span className="font-semibold text-primary">
@@ -201,18 +217,61 @@ export default function EventDetailPage() {
         </div>
       )}
 
-      {/* Questions Carousel */}
+      {/* Questions Section */}
       <div>
-        <h2 className="text-base font-semibold text-foreground mb-4">Meeting Questions</h2>
-        <QuestionCarousel
-          questions={questions}
-          answeredQuestions={answeredQuestions}
-          showExcerpts={showResults}
-        />
+        <h2 className="text-base font-semibold text-foreground mb-4">
+          {showResults ? "Your Answers" : "Meeting Questions"}
+        </h2>
+        
+        {/* Show carousel during initial recording, list view after */}
+        {!hasStartedRecording || isRecording ? (
+          <QuestionCarousel
+            questions={questions}
+            answeredQuestions={answeredQuestions}
+            showExcerpts={false}
+          />
+        ) : (
+          <ResultsList
+            questions={questions}
+            answeredQuestions={answeredQuestions}
+            onRecordQuestion={handleRecordQuestion}
+            isRecordingQuestion={recordingQuestionIndex}
+          />
+        )}
       </div>
 
+      {/* Single question recording indicator */}
+      {recordingQuestionIndex !== null && (
+        <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-40">
+          <div className="max-w-3xl mx-auto px-4 pb-4 md:pb-6">
+            <div className="bg-destructive/95 backdrop-blur-lg rounded-2xl shadow-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="relative flex h-3 w-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+                  </span>
+                  <span className="text-sm font-medium text-white">
+                    Recording answer for question {recordingQuestionIndex + 1}...
+                  </span>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleRecordQuestion(recordingQuestionIndex)}
+                  className="rounded-full"
+                >
+                  <Square className="h-3 w-3 mr-1.5 fill-current" />
+                  Done
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Full Transcript (only show after results) */}
-      {showResults && transcript && (
+      {hasStartedRecording && !isRecording && !isProcessing && transcript && (
         <Collapsible open={isTranscriptOpen} onOpenChange={setIsTranscriptOpen}>
           <CollapsibleTrigger asChild>
             <Button variant="outline" size="sm" className="w-full justify-between h-10">
@@ -238,24 +297,48 @@ export default function EventDetailPage() {
       )}
 
       {/* Save button when results are ready */}
-      {showResults && (
+      {hasStartedRecording && !isRecording && !isProcessing && recordingQuestionIndex === null && (
         <Button 
           onClick={handleSaveNotes} 
-          disabled={isSaving}
+          disabled={isSaving || answeredQuestions.size === 0}
           className="w-full h-12 text-base font-medium"
         >
           {isSaving ? 'Saving...' : 'Save Meeting Notes'}
         </Button>
       )}
 
-      {/* Recording Bar - Sticky above bottom nav */}
-      {!showResults && (
+      {/* Recording Bar - Only show when not in results and not recording single question */}
+      {!hasStartedRecording && recordingQuestionIndex === null && (
         <RecordingBar
           isRecording={isRecording}
           isProcessing={isProcessing}
           duration={recordingDuration}
           answeredCount={answeredQuestions.size}
           totalQuestions={questions.length}
+          onStartRecording={startRecording}
+          onStopRecording={stopRecording}
+        />
+      )}
+
+      {/* Show recording bar during main recording */}
+      {isRecording && (
+        <RecordingBar
+          isRecording={isRecording}
+          isProcessing={isProcessing}
+          duration={recordingDuration}
+          answeredCount={answeredQuestions.size}
+          totalQuestions={questions.length}
+          onStartRecording={startRecording}
+          onStopRecording={stopRecording}
+        />
+      )}
+
+      {/* Processing indicator */}
+      {isProcessing && (
+        <RecordingBar
+          isRecording={false}
+          isProcessing={true}
+          duration={0}
           onStartRecording={startRecording}
           onStopRecording={stopRecording}
         />

@@ -19,6 +19,7 @@ interface UseVoiceRecordingReturn {
   recordingDuration: number;
   startRecording: () => Promise<void>;
   stopRecording: () => Promise<void>;
+  addSingleQuestionAnswer: (questionIndex: number) => Promise<void>;
 }
 
 export function useVoiceRecording({ 
@@ -37,6 +38,11 @@ export function useVoiceRecording({
   const transcriptRef = useRef<string>('');
   const previouslyAnsweredRef = useRef<number[]>([]);
   const isProcessingChunkRef = useRef<boolean>(false);
+  
+  // For single question recording
+  const singleQuestionRecorderRef = useRef<MediaRecorder | null>(null);
+  const singleQuestionStreamRef = useRef<MediaStream | null>(null);
+  const singleQuestionChunksRef = useRef<Blob[]>([]);
 
   const transcribeAudio = useCallback(async (audioBlob: Blob): Promise<string> => {
     const formData = new FormData();
@@ -249,6 +255,97 @@ export function useVoiceRecording({
     });
   }, [transcribeAudio, analyzeAnswers]);
 
+  // Add answer for a single specific question
+  const addSingleQuestionAnswer = useCallback(async (questionIndex: number) => {
+    // Stop the single question recorder if it's running
+    if (singleQuestionRecorderRef.current && singleQuestionRecorderRef.current.state !== 'inactive') {
+      return new Promise<void>((resolve) => {
+        const recorder = singleQuestionRecorderRef.current!;
+        
+        recorder.onstop = async () => {
+          if (singleQuestionStreamRef.current) {
+            singleQuestionStreamRef.current.getTracks().forEach(track => track.stop());
+            singleQuestionStreamRef.current = null;
+          }
+
+          setIsProcessing(true);
+          
+          try {
+            const audioBlob = new Blob(singleQuestionChunksRef.current, { type: 'audio/webm' });
+            
+            if (audioBlob.size > 0) {
+              const questionTranscript = await transcribeAudio(audioBlob);
+              
+              // Add to main transcript
+              const newTranscript = transcript 
+                ? `${transcript}\n\n[Question ${questionIndex + 1}]: ${questionTranscript}`
+                : `[Question ${questionIndex + 1}]: ${questionTranscript}`;
+              setTranscript(newTranscript);
+              
+              // Add this question as answered with the transcript as excerpt
+              setAnsweredQuestions(prev => {
+                const updated = new Map(prev);
+                // Use a summary of the transcript as excerpt
+                const excerpt = questionTranscript.length > 150 
+                  ? questionTranscript.substring(0, 147) + '...'
+                  : questionTranscript;
+                updated.set(questionIndex, excerpt);
+                return updated;
+              });
+              
+              toast.success('Answer recorded');
+            }
+          } catch (error) {
+            console.error('Failed to process single question:', error);
+            toast.error('Failed to process recording');
+          } finally {
+            setIsProcessing(false);
+            singleQuestionRecorderRef.current = null;
+            singleQuestionChunksRef.current = [];
+            resolve();
+          }
+        };
+
+        recorder.stop();
+      });
+    } else {
+      // Start recording for single question
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            sampleRate: 16000,
+          } 
+        });
+        
+        singleQuestionStreamRef.current = stream;
+        singleQuestionChunksRef.current = [];
+
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : 'audio/mp4';
+
+        const recorder = new MediaRecorder(stream, { mimeType });
+        singleQuestionRecorderRef.current = recorder;
+
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            singleQuestionChunksRef.current.push(event.data);
+          }
+        };
+
+        recorder.start(1000);
+        toast.success('Recording for this question...');
+      } catch (error) {
+        console.error('Failed to start single question recording:', error);
+        toast.error('Failed to access microphone');
+      }
+    }
+  }, [transcript, transcribeAudio]);
+
   return {
     isRecording,
     isProcessing,
@@ -257,5 +354,6 @@ export function useVoiceRecording({
     recordingDuration,
     startRecording,
     stopRecording,
+    addSingleQuestionAnswer,
   };
 }
