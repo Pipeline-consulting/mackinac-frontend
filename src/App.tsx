@@ -11,6 +11,7 @@ import { StarredConversationsProvider } from "./contexts/StarredConversationsCon
 import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { ProjectsProvider } from "./contexts/ProjectsContext";
 import { ViewHistoryProvider } from "./contexts/ViewHistoryContext";
+import { WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { MainLayout } from "./layouts/MainLayout";
 import AINotesLayout from "./layouts/AINotesLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -49,8 +50,9 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <ViewHistoryProvider>
-            <StarredConversationsProvider>
+          <WorkspaceProvider>
+            <ViewHistoryProvider>
+              <StarredConversationsProvider>
               <SavedFoldersProvider>
                 <SavedRegulationsProvider>
                   <HighlightsProvider>
@@ -112,8 +114,9 @@ const App = () => (
                   </HighlightsProvider>
                 </SavedRegulationsProvider>
               </SavedFoldersProvider>
-            </StarredConversationsProvider>
-          </ViewHistoryProvider>
+              </StarredConversationsProvider>
+            </ViewHistoryProvider>
+          </WorkspaceProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
