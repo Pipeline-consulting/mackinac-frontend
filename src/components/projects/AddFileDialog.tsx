@@ -267,7 +267,7 @@ export function AddFileDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add File</DialogTitle>
         </DialogHeader>
@@ -292,10 +292,10 @@ export function AddFileDialog({
         </div>
 
         {/* Tab Content */}
-        <div className="min-h-[300px]">
+        <div className="flex flex-col h-[400px]">
           {/* Search Library Tab */}
           {activeTab === 'library' && (
-            <div className="space-y-3">
+            <div className="flex flex-col h-full gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -310,7 +310,7 @@ export function AddFileDialog({
                 )}
               </div>
 
-              <div className="border rounded-lg max-h-60 overflow-y-auto">
+              <div className="border rounded-lg flex-1 overflow-y-auto min-h-0">
                 {results.length === 0 && hasSearched && !isLoading ? (
                   <div className="p-4 text-center text-muted-foreground text-sm">
                     No documents found for "{query}"
