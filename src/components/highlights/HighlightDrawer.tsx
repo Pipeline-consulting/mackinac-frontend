@@ -18,8 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
+import { useSupabaseProjects } from "@/hooks/useProjects";
 import { TagInput } from "./TagInput";
 
 interface HighlightDrawerProps {
@@ -50,7 +50,7 @@ export function HighlightDrawer({
   conversationId,
   messageId,
 }: HighlightDrawerProps) {
-  const { folders, createFolder } = useSavedFolders();
+  const { projects, createProject } = useSupabaseProjects();
   const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
 
   const isConversationHighlight = !!conversationId;
@@ -134,13 +134,17 @@ export function HighlightDrawer({
     onOpenChange(false);
   };
 
-  const handleCreateProject = () => {
+  const handleCreateProject = async () => {
     if (newProjectName.trim()) {
-      const newFolderId = createFolder(newProjectName.trim());
-      setSelectedProject(newFolderId);
-      setIsCreatingProject(false);
-      setNewProjectName("");
-      toast.success("Project created");
+      const newProjectId = await createProject(newProjectName.trim());
+      if (newProjectId) {
+        setSelectedProject(newProjectId);
+        setIsCreatingProject(false);
+        setNewProjectName("");
+        toast.success("Project created");
+      } else {
+        toast.error("Failed to create project");
+      }
     }
   };
 
@@ -253,9 +257,9 @@ export function HighlightDrawer({
                   <SelectValue placeholder="Select a project..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {folders.map((folder) => (
-                    <SelectItem key={folder.id} value={folder.id}>
-                      {folder.name}
+                  {projects.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.title}
                     </SelectItem>
                   ))}
                   <SelectItem value="create-new" className="text-shakespeare-600">
