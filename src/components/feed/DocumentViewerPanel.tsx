@@ -28,6 +28,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
+import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -39,6 +40,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const navigate = useNavigate();
   const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
+  const { addToHistory } = useViewHistory();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -77,6 +79,32 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       setSearchQueryLocal(initialSearchQuery);
     }
   }, [initialSearchQuery]);
+
+  // Track document view in history
+  useEffect(() => {
+    if (documentData && docId) {
+      const content = documentData.raw_data || documentData;
+      const source = documentData.source || content.source;
+      
+      // Determine if MAC or MCL based on source
+      const sourceType: 'mac' | 'mcl' = 
+        source?.toLowerCase().includes('administrative') || source === 'Michigan Administrative Code'
+          ? 'mac' 
+          : 'mcl';
+      
+      const historyItem = {
+        id: docId,
+        title: content.title || content.section_number || 'Untitled Document',
+        source: sourceType,
+        section_number: content.section_number,
+        department: content.department,
+        bureau: content.bureau,
+        chapter: content.chapter,
+      };
+      
+      addToHistory(historyItem);
+    }
+  }, [documentData, docId, addToHistory]);
 
   // Attach scroll listener to ScrollArea viewport
   useEffect(() => {
