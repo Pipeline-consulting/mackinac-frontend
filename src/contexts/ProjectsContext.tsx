@@ -38,9 +38,24 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface LinkedDocument {
+  id: string;
+  projectId: string;
+  docId: string;
+  sourceId: string;
+  sourceType: 'mcl' | 'mac';
+  title: string;
+  sectionNumber?: string;
+  ruleStart?: string;
+  ruleEnd?: string;
+  description: string;
+  linkedAt: string;
+}
+
 interface ProjectsContextType {
   projects: Project[];
   documents: ProjectDocument[];
+  linkedDocuments: LinkedDocument[];
   createProject: (title: string, description: string) => string;
   updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => void;
   deleteProject: (id: string) => void;
@@ -52,12 +67,16 @@ interface ProjectsContextType {
   getDocument: (id: string) => ProjectDocument | undefined;
   addChatMessage: (documentId: string, role: "user" | "assistant", content: string) => void;
   addDocumentVersion: (documentId: string, content: string, changeDescription: string) => void;
+  addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
+  removeLinkedDocument: (id: string) => void;
+  getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
 }
 
 const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
 
 const PROJECTS_STORAGE_KEY = "projects";
 const DOCUMENTS_STORAGE_KEY = "projectDocuments";
+const LINKED_DOCUMENTS_STORAGE_KEY = "projectLinkedDocuments";
 
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projects, setProjects] = useState<Project[]>(() => {
@@ -70,6 +89,11 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return stored ? JSON.parse(stored) : [];
   });
 
+  const [linkedDocuments, setLinkedDocuments] = useState<LinkedDocument[]>(() => {
+    const stored = localStorage.getItem(LINKED_DOCUMENTS_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  });
+
   useEffect(() => {
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
   }, [projects]);
@@ -77,6 +101,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(documents));
   }, [documents]);
+
+  useEffect(() => {
+    localStorage.setItem(LINKED_DOCUMENTS_STORAGE_KEY, JSON.stringify(linkedDocuments));
+  }, [linkedDocuments]);
 
   const createProject = (title: string, description: string): string => {
     const newProject: Project = {
@@ -203,11 +231,30 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     );
   };
 
+  const addLinkedDocument = (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => {
+    const newLinkedDoc: LinkedDocument = {
+      ...doc,
+      id: `linked-${Date.now()}`,
+      projectId,
+      linkedAt: new Date().toISOString(),
+    };
+    setLinkedDocuments((prev) => [...prev, newLinkedDoc]);
+  };
+
+  const removeLinkedDocument = (id: string) => {
+    setLinkedDocuments((prev) => prev.filter((doc) => doc.id !== id));
+  };
+
+  const getProjectLinkedDocuments = (projectId: string): LinkedDocument[] => {
+    return linkedDocuments.filter((doc) => doc.projectId === projectId);
+  };
+
   return (
     <ProjectsContext.Provider
       value={{
         projects,
         documents,
+        linkedDocuments,
         createProject,
         updateProject,
         deleteProject,
@@ -219,6 +266,9 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         getDocument,
         addChatMessage,
         addDocumentVersion,
+        addLinkedDocument,
+        removeLinkedDocument,
+        getProjectLinkedDocuments,
       }}
     >
       {children}
