@@ -67,13 +67,12 @@ export function Sidebar() {
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
           />
+          <NavItem to="/projects" icon={<FolderOpen className="h-6 w-6" />} label="Projects" isActive={isActive("/projects")} />
           <NavItem to="/library" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/library")} />
           
           {user?.roles?.includes('admin') && (
             <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
           )}
-
-          <NavItem to="/projects" icon={<FolderOpen className="h-6 w-6" />} label="Projects" isActive={isActive("/projects")} />
 
           {/* Starred Conversations - Only show if there are starred items */}
           {starredConversations.length > 0 && (
