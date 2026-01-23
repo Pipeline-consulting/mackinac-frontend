@@ -247,8 +247,21 @@ Deno.serve(async (req) => {
 
     if (!jinaResponse.ok) {
       console.error(`Jina API error: ${jinaResponse.status}`);
+      
+      // Provide specific error messages based on status code
+      let errorMessage = 'Failed to fetch page content';
+      if (jinaResponse.status === 451) {
+        errorMessage = 'This website blocks content extraction. Try a different source.';
+      } else if (jinaResponse.status === 403) {
+        errorMessage = 'Access denied by the website. The page may require login.';
+      } else if (jinaResponse.status === 404) {
+        errorMessage = 'Page not found. Please check the URL.';
+      } else if (jinaResponse.status === 429) {
+        errorMessage = 'Too many requests. Please wait a moment and try again.';
+      }
+      
       return new Response(
-        JSON.stringify({ error: 'Failed to fetch page content' }),
+        JSON.stringify({ error: errorMessage }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
