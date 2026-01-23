@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X, Archive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
@@ -9,6 +9,7 @@ import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
+import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,26 @@ export default function ProjectDetailPage() {
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [highlightSearch, setHighlightSearch] = useState("");
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
+  const [openArchiveId, setOpenArchiveId] = useState<string | null>(null);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
+
+  // Determine if any panel is open
+  const isPanelOpen = openDocumentId || openArchiveId;
+  
+  const closePanels = () => {
+    setOpenDocumentId(null);
+    setOpenArchiveId(null);
+  };
+  
+  const handleOpenDocument = (docId: string) => {
+    setOpenArchiveId(null);
+    setOpenDocumentId(docId);
+  };
+  
+  const handleOpenArchive = (archiveId: string) => {
+    setOpenDocumentId(null);
+    setOpenArchiveId(archiveId);
+  };
 
   const project = projectId ? getProject(projectId) : undefined;
   const documents = projectId ? getProjectDocuments(projectId) : [];
@@ -176,7 +196,7 @@ export default function ProjectDetailPage() {
       {/* Main Content Panel */}
       <div className={cn(
         "transition-all duration-300 overflow-auto",
-        openDocumentId ? "w-1/2" : "w-full"
+        isPanelOpen ? "w-1/2" : "w-full"
       )}>
         <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
@@ -320,8 +340,9 @@ export default function ProjectDetailPage() {
             onFilesAdd={handleFilesAdd}
             onFileRemove={handleFileRemove}
             onLinkedDocumentRemove={removeLinkedDocument}
-            onLinkedDocumentView={(docId) => setOpenDocumentId(docId)}
+            onLinkedDocumentView={handleOpenDocument}
             onProjectLinkRemove={removeProjectLink}
+            onArchiveView={handleOpenArchive}
           />
         </TabsContent>
 
@@ -393,7 +414,7 @@ export default function ProjectDetailPage() {
                     }
                   } else {
                     // Open document in split view
-                    setOpenDocumentId(highlight.documentId);
+                    handleOpenDocument(highlight.documentId);
                   }
                 };
                 
@@ -496,22 +517,32 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Document Viewer Panel */}
-      {openDocumentId && (
+      {/* Viewer Panel - for both documents and archives */}
+      {isPanelOpen && (
         <div className="w-1/2 border-l border-border flex flex-col">
           <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-            <span className="text-sm font-medium">Document Preview</span>
+            <div className="flex items-center gap-2">
+              {openArchiveId ? (
+                <Archive className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <FileText className="h-4 w-4 text-muted-foreground" />
+              )}
+              <span className="text-sm font-medium">
+                {openArchiveId ? "Archived Content" : "Document Preview"}
+              </span>
+            </div>
             <Button
               variant="ghost"
               size="icon"
               className="h-7 w-7"
-              onClick={() => setOpenDocumentId(null)}
+              onClick={closePanels}
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
           <div className="flex-1 overflow-hidden">
-            <DocumentViewerPanel docId={openDocumentId} />
+            {openDocumentId && <DocumentViewerPanel docId={openDocumentId} />}
+            {openArchiveId && <ArchiveViewerPanel archiveId={openArchiveId} />}
           </div>
         </div>
       )}
