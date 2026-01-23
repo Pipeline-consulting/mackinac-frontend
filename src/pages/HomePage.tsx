@@ -657,23 +657,23 @@ export default function HomePage() {
   // Layout when no document is open - full width header with 30/70 split below
   return (
     <div className="h-screen flex flex-col bg-mine-shaft-50">
-      {/* Full-width Header */}
+      {/* Full-width Header - Single row with title, tabs, and search */}
       <div className="border-b bg-card">
-        <div className="p-6 pb-0">
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center gap-4">
-              <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
-            </div>
-            {libraryMode !== 'recent' && <HeaderControls />}
-          </div>
+        <div className="px-6 py-4 flex items-center justify-between">
+          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
           
-          {/* Mode Selector Tabs */}
-          <div className="border-b pb-0">
-            <ModeSelector 
-              selectedMode={libraryMode} 
-              onChange={handleLibraryModeChange} 
-            />
-          </div>
+          {/* Center - Mode Selector Tabs */}
+          <ModeSelector 
+            selectedMode={libraryMode} 
+            onChange={handleLibraryModeChange} 
+          />
+          
+          {/* Right - Search (only show when not in recent mode) */}
+          {libraryMode !== 'recent' ? (
+            <HeaderControls />
+          ) : (
+            <div className="w-64" />
+          )}
         </div>
       </div>
       
