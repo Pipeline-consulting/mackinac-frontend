@@ -328,28 +328,28 @@ export function AddFileDialog({
                         <div
                           key={result.docId}
                           className={cn(
-                            "flex items-start gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors",
+                            "flex items-start gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors overflow-hidden",
                             alreadyLinked && "opacity-50"
                           )}
                         >
-                          <div className="mt-0.5">
+                          <div className="mt-0.5 shrink-0">
                             {result.sourceType === 'mcl' ? (
                               <Scale className="h-4 w-4 text-primary" />
                             ) : (
                               <FileText className="h-4 w-4 text-secondary-foreground" />
                             )}
                           </div>
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 min-w-0 overflow-hidden">
                             <div className="flex items-center gap-2">
                               <span className={cn(
-                                "text-xs font-medium px-1.5 py-0.5 rounded",
+                                "text-xs font-medium px-1.5 py-0.5 rounded shrink-0",
                                 result.sourceType === 'mcl' 
                                   ? "bg-primary/10 text-primary" 
                                   : "bg-secondary text-secondary-foreground"
                               )}>
                                 {result.sourceType === 'mcl' ? 'Law' : 'Code'}
                               </span>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-xs text-muted-foreground shrink-0">
                                 {result.sourceType === 'mcl' 
                                   ? result.sectionNumber 
                                   : result.ruleStart}
@@ -357,7 +357,7 @@ export function AddFileDialog({
                             </div>
                             <p className="text-sm font-medium truncate mt-0.5">{result.title}</p>
                             {result.description && (
-                              <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                              <p className="text-xs text-muted-foreground truncate mt-0.5">
                                 {result.description}
                               </p>
                             )}
