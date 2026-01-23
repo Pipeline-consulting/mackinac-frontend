@@ -441,12 +441,52 @@ export type Database = {
         }
         Relationships: []
       }
+      meeting_events: {
+        Row: {
+          created_at: string
+          donor_name: string | null
+          duration_minutes: number
+          id: string
+          meeting_type: string | null
+          scheduled_at: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          donor_name?: string | null
+          duration_minutes?: number
+          id?: string
+          meeting_type?: string | null
+          scheduled_at: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          donor_name?: string | null
+          duration_minutes?: number
+          id?: string
+          meeting_type?: string | null
+          scheduled_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meeting_notes: {
         Row: {
           answered_questions: Json | null
           created_at: string
           event_id: string
           id: string
+          meeting_event_id: string | null
           recording_duration: number | null
           transcript: string | null
           updated_at: string
@@ -457,6 +497,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          meeting_event_id?: string | null
           recording_duration?: number | null
           transcript?: string | null
           updated_at?: string
@@ -467,10 +508,46 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          meeting_event_id?: string | null
           recording_duration?: number | null
           transcript?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_notes_meeting_event_id_fkey"
+            columns: ["meeting_event_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_question_templates: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean | null
+          meeting_type: string
+          questions: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean | null
+          meeting_type: string
+          questions?: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean | null
+          meeting_type?: string
+          questions?: Json
+          updated_at?: string
         }
         Relationships: []
       }
