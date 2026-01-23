@@ -26,7 +26,14 @@ export function RecordingBar({
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t">
       <div className="max-w-3xl mx-auto p-4 flex items-center justify-center gap-4">
-        {isRecording ? (
+        {isProcessing ? (
+          <>
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <span className="text-sm font-medium text-muted-foreground">
+              Processing your recording...
+            </span>
+          </>
+        ) : isRecording ? (
           <>
             {/* Recording indicator */}
             <div className="flex items-center gap-2">
@@ -44,22 +51,15 @@ export function RecordingBar({
               {formatDuration(duration)}
             </span>
 
-            {/* Processing indicator */}
-            {isProcessing && (
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-xs">Processing...</span>
-              </div>
-            )}
-
-            {/* Stop button */}
+            {/* Done button */}
             <Button
-              variant="destructive"
+              variant="default"
               size="lg"
               onClick={onStopRecording}
-              className="rounded-full w-14 h-14"
+              className="rounded-full px-6"
             >
-              <Square className="h-6 w-6 fill-current" />
+              <Square className="h-4 w-4 mr-2 fill-current" />
+              Done
             </Button>
           </>
         ) : (

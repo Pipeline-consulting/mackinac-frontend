@@ -9,22 +9,20 @@ interface AnsweredQuestion {
 
 interface UseVoiceRecordingProps {
   questions: string[];
-  onQuestionAnswered?: (index: number, excerpt: string) => void;
 }
 
 interface UseVoiceRecordingReturn {
   isRecording: boolean;
+  isProcessing: boolean;
   transcript: string;
   answeredQuestions: Map<number, string>;
   recordingDuration: number;
   startRecording: () => Promise<void>;
-  stopRecording: () => void;
-  isProcessing: boolean;
+  stopRecording: () => Promise<void>;
 }
 
 export function useVoiceRecording({ 
   questions, 
-  onQuestionAnswered 
 }: UseVoiceRecordingProps): UseVoiceRecordingReturn {
   const [isRecording, setIsRecording] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -35,106 +33,63 @@ export function useVoiceRecording({
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const timerRef = React.useRef<number | null>(null);
-  const transcriptRef = React.useRef('');
-  const answeredRef = React.useRef<number[]>([]);
+  const audioChunksRef = React.useRef<Blob[]>([]);
 
   const transcribeAudio = React.useCallback(async (audioBlob: Blob): Promise<string> => {
-    try {
-      const formData = new FormData();
-      formData.append('audio', audioBlob, 'audio.webm');
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'audio.webm');
 
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(
-        `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-transcribe`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${session?.access_token || ''}`,
-          },
-          body: formData,
-        }
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Transcription failed');
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    const response = await fetch(
+      `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-transcribe`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session?.access_token || ''}`,
+        },
+        body: formData,
       }
+    );
 
-      const result = await response.json();
-      return result.text || '';
-    } catch (error) {
-      console.error('Transcription error:', error);
-      return '';
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Transcription failed');
     }
+
+    const result = await response.json();
+    return result.text || '';
   }, []);
 
-  const analyzeAnswers = React.useCallback(async (currentTranscript: string) => {
-    if (!currentTranscript.trim() || questions.length === 0) return;
+  const analyzeAnswers = React.useCallback(async (fullTranscript: string): Promise<AnsweredQuestion[]> => {
+    if (!fullTranscript.trim() || questions.length === 0) return [];
 
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(
-        `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-analyze-answers`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${session?.access_token || ''}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            transcript: currentTranscript,
-            questions,
-            previouslyAnswered: answeredRef.current,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        console.error('Analysis failed:', response.status);
-        return;
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    const response = await fetch(
+      `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-analyze-answers`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session?.access_token || ''}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          transcript: fullTranscript,
+          questions,
+          previouslyAnswered: [],
+        }),
       }
+    );
 
-      const result = await response.json();
-      const newlyAnswered: AnsweredQuestion[] = result.answered || [];
-
-      if (newlyAnswered.length > 0) {
-        setAnsweredQuestions(prev => {
-          const updated = new Map(prev);
-          newlyAnswered.forEach(({ index, excerpt }) => {
-            if (!updated.has(index)) {
-              updated.set(index, excerpt);
-              answeredRef.current.push(index);
-              onQuestionAnswered?.(index, excerpt);
-            }
-          });
-          return updated;
-        });
-      }
-    } catch (error) {
-      console.error('Analysis error:', error);
-    }
-  }, [questions, onQuestionAnswered]);
-
-  const stopRecordingInternal = React.useCallback(() => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+    if (!response.ok) {
+      console.error('Analysis failed:', response.status);
+      return [];
     }
 
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-
-    setIsRecording(false);
-    mediaRecorderRef.current = null;
-  }, []);
+    const result = await response.json();
+    return result.answered || [];
+  }, [questions]);
 
   const startRecording = React.useCallback(async () => {
     try {
@@ -162,30 +117,22 @@ export function useVoiceRecording({
       setTranscript('');
       setAnsweredQuestions(new Map());
       setRecordingDuration(0);
-      transcriptRef.current = '';
-      answeredRef.current = [];
+      audioChunksRef.current = [];
 
-      mediaRecorder.ondataavailable = async (event) => {
+      // Collect audio chunks (don't process yet)
+      mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
-          setIsProcessing(true);
-          const text = await transcribeAudio(event.data);
-          if (text) {
-            transcriptRef.current += ' ' + text;
-            setTranscript(transcriptRef.current.trim());
-            await analyzeAnswers(transcriptRef.current);
-          }
-          setIsProcessing(false);
+          audioChunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onerror = (event) => {
         console.error('MediaRecorder error:', event);
         toast.error('Recording error occurred');
-        stopRecordingInternal();
       };
 
-      // Start recording with 3-second chunks
-      mediaRecorder.start(3000);
+      // Start recording - collect data every second
+      mediaRecorder.start(1000);
       setIsRecording(true);
 
       // Start duration timer
@@ -198,15 +145,81 @@ export function useVoiceRecording({
       console.error('Failed to start recording:', error);
       toast.error('Failed to access microphone. Please check permissions.');
     }
-  }, [transcribeAudio, analyzeAnswers, stopRecordingInternal]);
+  }, []);
+
+  const stopRecording = React.useCallback(async () => {
+    return new Promise<void>((resolve) => {
+      if (!mediaRecorderRef.current) {
+        resolve();
+        return;
+      }
+
+      const mediaRecorder = mediaRecorderRef.current;
+
+      mediaRecorder.onstop = async () => {
+        // Stop the stream
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = null;
+        }
+
+        // Stop the timer
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+
+        setIsRecording(false);
+        setIsProcessing(true);
+
+        try {
+          // Combine all audio chunks into one blob
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          console.log('Combined audio size:', audioBlob.size);
+
+          // Transcribe the full recording
+          const fullTranscript = await transcribeAudio(audioBlob);
+          console.log('Full transcript:', fullTranscript);
+          setTranscript(fullTranscript);
+
+          // Analyze for answered questions
+          const answered = await analyzeAnswers(fullTranscript);
+          console.log('Answered questions:', answered);
+
+          // Update state with results
+          const answeredMap = new Map<number, string>();
+          answered.forEach(({ index, excerpt }) => {
+            answeredMap.set(index, excerpt);
+          });
+          setAnsweredQuestions(answeredMap);
+
+          toast.success(`Processing complete - ${answered.length} of ${questions.length} questions answered`);
+        } catch (error) {
+          console.error('Processing error:', error);
+          toast.error('Failed to process recording');
+        } finally {
+          setIsProcessing(false);
+          mediaRecorderRef.current = null;
+          resolve();
+        }
+      };
+
+      // Stop recording - this triggers onstop
+      if (mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      } else {
+        resolve();
+      }
+    });
+  }, [transcribeAudio, analyzeAnswers, questions.length]);
 
   return {
     isRecording,
+    isProcessing,
     transcript,
     answeredQuestions,
     recordingDuration,
     startRecording,
-    stopRecording: stopRecordingInternal,
-    isProcessing,
+    stopRecording,
   };
 }
