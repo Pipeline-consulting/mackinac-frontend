@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { X, Save, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { TipTapEditor } from "./TipTapEditor";
 import type { ProjectNote } from "@/contexts/ProjectsContext";
 
 interface NoteEditorPanelProps {
@@ -46,12 +45,7 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
   };
 
   const handleClose = () => {
-    if (hasChanges) {
-      // Could add a confirmation dialog here if desired
-      onClose();
-    } else {
-      onClose();
-    }
+    onClose();
   };
 
   return (
@@ -86,37 +80,24 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
         </div>
       </div>
 
-      {/* Editor Content */}
-      <div className="flex-1 flex flex-col p-4 gap-4 overflow-auto">
-        <div className="space-y-2">
-          <label htmlFor="note-title" className="text-sm font-medium">
-            Title
-          </label>
-          <Input
-            id="note-title"
-            placeholder="Enter note title..."
-            value={title}
-            onChange={(e) => handleTitleChange(e.target.value)}
-            className="text-lg font-medium"
-            autoFocus={isNew}
-          />
-        </div>
+      {/* Title Input */}
+      <div className="p-4 pb-0">
+        <Input
+          placeholder="Note title..."
+          value={title}
+          onChange={(e) => handleTitleChange(e.target.value)}
+          className="text-lg font-medium border-0 px-0 focus-visible:ring-0 shadow-none"
+          autoFocus={isNew}
+        />
+      </div>
 
-        <div className="flex-1 flex flex-col space-y-2 min-h-0">
-          <label htmlFor="note-content" className="text-sm font-medium">
-            Content
-          </label>
-          <Textarea
-            id="note-content"
-            placeholder="Write your note here..."
-            value={content}
-            onChange={(e) => handleContentChange(e.target.value)}
-            className={cn(
-              "flex-1 resize-none min-h-[200px]",
-              "focus-visible:ring-primary"
-            )}
-          />
-        </div>
+      {/* TipTap Editor */}
+      <div className="flex-1 min-h-0 border-t border-border mt-2">
+        <TipTapEditor
+          content={content}
+          onChange={handleContentChange}
+          placeholder="Write your note..."
+        />
       </div>
 
       {/* Footer with status */}
