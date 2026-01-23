@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import * as React from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -26,19 +26,19 @@ export function useVoiceRecording({
   questions, 
   onQuestionAnswered 
 }: UseVoiceRecordingProps): UseVoiceRecordingReturn {
-  const [isRecording, setIsRecording] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [answeredQuestions, setAnsweredQuestions] = useState<Map<number, string>>(new Map());
-  const [recordingDuration, setRecordingDuration] = useState(0);
+  const [isRecording, setIsRecording] = React.useState(false);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  const [transcript, setTranscript] = React.useState('');
+  const [answeredQuestions, setAnsweredQuestions] = React.useState<Map<number, string>>(new Map());
+  const [recordingDuration, setRecordingDuration] = React.useState(0);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const transcriptRef = useRef('');
-  const answeredRef = useRef<number[]>([]);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
+  const timerRef = React.useRef<number | null>(null);
+  const transcriptRef = React.useRef('');
+  const answeredRef = React.useRef<number[]>([]);
 
-  const transcribeAudio = useCallback(async (audioBlob: Blob): Promise<string> => {
+  const transcribeAudio = React.useCallback(async (audioBlob: Blob): Promise<string> => {
     try {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'audio.webm');
@@ -69,7 +69,7 @@ export function useVoiceRecording({
     }
   }, []);
 
-  const analyzeAnswers = useCallback(async (currentTranscript: string) => {
+  const analyzeAnswers = React.useCallback(async (currentTranscript: string) => {
     if (!currentTranscript.trim() || questions.length === 0) return;
 
     try {
@@ -117,7 +117,26 @@ export function useVoiceRecording({
     }
   }, [questions, onQuestionAnswered]);
 
-  const startRecording = useCallback(async () => {
+  const stopRecordingInternal = React.useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    setIsRecording(false);
+    mediaRecorderRef.current = null;
+  }, []);
+
+  const startRecording = React.useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
@@ -162,7 +181,7 @@ export function useVoiceRecording({
       mediaRecorder.onerror = (event) => {
         console.error('MediaRecorder error:', event);
         toast.error('Recording error occurred');
-        stopRecording();
+        stopRecordingInternal();
       };
 
       // Start recording with 3-second chunks
@@ -179,26 +198,7 @@ export function useVoiceRecording({
       console.error('Failed to start recording:', error);
       toast.error('Failed to access microphone. Please check permissions.');
     }
-  }, [transcribeAudio, analyzeAnswers]);
-
-  const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-
-    setIsRecording(false);
-    mediaRecorderRef.current = null;
-  }, []);
+  }, [transcribeAudio, analyzeAnswers, stopRecordingInternal]);
 
   return {
     isRecording,
@@ -206,7 +206,7 @@ export function useVoiceRecording({
     answeredQuestions,
     recordingDuration,
     startRecording,
-    stopRecording,
+    stopRecording: stopRecordingInternal,
     isProcessing,
   };
 }
