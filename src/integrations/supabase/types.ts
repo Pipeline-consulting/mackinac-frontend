@@ -263,6 +263,54 @@ export type Database = {
         }
         Relationships: []
       }
+      highlights: {
+        Row: {
+          color: Database["public"]["Enums"]["highlight_color"]
+          conversation_id: string | null
+          created_at: string
+          document_id: string | null
+          id: string
+          message_id: string | null
+          note: string | null
+          project_id: string | null
+          source_type: Database["public"]["Enums"]["highlight_source_type"]
+          tags: string[] | null
+          text: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: Database["public"]["Enums"]["highlight_color"]
+          conversation_id?: string | null
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          message_id?: string | null
+          note?: string | null
+          project_id?: string | null
+          source_type?: Database["public"]["Enums"]["highlight_source_type"]
+          tags?: string[] | null
+          text: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: Database["public"]["Enums"]["highlight_color"]
+          conversation_id?: string | null
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          message_id?: string | null
+          note?: string | null
+          project_id?: string | null
+          source_type?: Database["public"]["Enums"]["highlight_source_type"]
+          tags?: string[] | null
+          text?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       idea_comments: {
         Row: {
           content: string
@@ -687,6 +735,8 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      highlight_color: "green" | "blue" | "red" | "purple" | "yellow"
+      highlight_source_type: "document" | "conversation"
       idea_status:
         | "new"
         | "under_review"
@@ -822,6 +872,8 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      highlight_color: ["green", "blue", "red", "purple", "yellow"],
+      highlight_source_type: ["document", "conversation"],
       idea_status: [
         "new",
         "under_review",
