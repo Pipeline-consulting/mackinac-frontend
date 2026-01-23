@@ -31,7 +31,7 @@ import LoginPage from "./pages/LoginPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
-
+import ArchivePage from "./pages/ArchivePage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 
 const queryClient = new QueryClient();
@@ -86,6 +86,7 @@ const App = () => (
                   } />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="ideas" element={<IdeasPage />} />
+                  <Route path="archive/:archiveId" element={<ArchivePage />} />
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>

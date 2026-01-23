@@ -642,6 +642,48 @@ export type Database = {
         }
         Relationships: []
       }
+      url_archives: {
+        Row: {
+          archived_at: string
+          author: string | null
+          created_at: string
+          description: string | null
+          id: string
+          original_url: string
+          project_id: string | null
+          published_date: string | null
+          storage_path: string
+          title: string | null
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string
+          author?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          original_url: string
+          project_id?: string | null
+          published_date?: string | null
+          storage_path: string
+          title?: string | null
+          user_id: string
+        }
+        Update: {
+          archived_at?: string
+          author?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          original_url?: string
+          project_id?: string | null
+          published_date?: string | null
+          storage_path?: string
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_agents: {
         Row: {
           based_on_agent_id: string | null

@@ -57,6 +57,8 @@ export interface ProjectLink {
   projectId: string;
   url: string;
   title: string;
+  archiveId?: string;
+  archiveStatus?: 'pending' | 'success' | 'failed';
   addedAt: string;
 }
 
@@ -79,7 +81,8 @@ interface ProjectsContextType {
   addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
   removeLinkedDocument: (id: string) => void;
   getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
-  addProjectLink: (projectId: string, url: string, title: string) => void;
+  addProjectLink: (projectId: string, url: string, title: string, archiveId?: string) => void;
+  updateProjectLink: (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => void;
   removeProjectLink: (id: string) => void;
   getProjectLinks: (projectId: string) => ProjectLink[];
 }
@@ -271,15 +274,25 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return linkedDocuments.filter((doc) => doc.projectId === projectId);
   };
 
-  const addProjectLink = (projectId: string, url: string, title: string) => {
+  const addProjectLink = (projectId: string, url: string, title: string, archiveId?: string) => {
     const newLink: ProjectLink = {
       id: `link-${Date.now()}`,
       projectId,
       url,
       title,
+      archiveId,
+      archiveStatus: archiveId ? 'success' : 'pending',
       addedAt: new Date().toISOString(),
     };
     setProjectLinks((prev) => [...prev, newLink]);
+  };
+
+  const updateProjectLink = (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => {
+    setProjectLinks((prev) =>
+      prev.map((link) =>
+        link.id === id ? { ...link, ...updates } : link
+      )
+    );
   };
 
   const removeProjectLink = (id: string) => {
@@ -312,6 +325,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         removeLinkedDocument,
         getProjectLinkedDocuments,
         addProjectLink,
+        updateProjectLink,
         removeProjectLink,
         getProjectLinks,
       }}
