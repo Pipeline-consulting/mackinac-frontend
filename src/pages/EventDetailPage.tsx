@@ -108,7 +108,6 @@ export default function EventDetailPage() {
     questions,
   });
 
-  // Save notes after processing is complete and we have results
   const handleSaveNotes = useCallback(async () => {
     if (!user || !eventId || !transcript || answeredQuestions.size === 0) return;
 
@@ -143,15 +142,14 @@ export default function EventDetailPage() {
     }
   }, [user, eventId, transcript, answeredQuestions, questions, recordingDuration]);
 
-  // Show results state (after processing is complete and we have data)
   const showResults = !isRecording && !isProcessing && answeredQuestions.size > 0;
   
   if (!event) {
     return (
-      <div className="p-6 max-w-3xl mx-auto">
-        <Button variant="ghost" onClick={() => navigate("/ai-notes")} className="mb-4">
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Events
+      <div className="px-4 py-6 max-w-3xl mx-auto">
+        <Button variant="ghost" size="sm" onClick={() => navigate("/ai-notes")} className="mb-4 -ml-2">
+          <ArrowLeft className="h-4 w-4 mr-1.5" />
+          Back
         </Button>
         <p className="text-muted-foreground">Event not found.</p>
       </div>
@@ -159,32 +157,34 @@ export default function EventDetailPage() {
   }
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6 pb-28">
+    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-5">
       {/* Back Button */}
-      <Button variant="ghost" onClick={() => navigate("/ai-notes")} className="mb-2">
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        Back to Events
+      <Button variant="ghost" size="sm" onClick={() => navigate("/ai-notes")} className="-ml-2">
+        <ArrowLeft className="h-4 w-4 mr-1.5" />
+        Back
       </Button>
 
-      {/* Event Header */}
-      <Card className="p-6">
-        <div className="space-y-4">
+      {/* Event Header - Compact for mobile */}
+      <Card className="p-4">
+        <div className="space-y-3">
           <div className="flex items-start gap-3">
-            <div className="p-3 bg-primary/10 rounded-lg">
+            <div className="p-2.5 bg-primary/10 rounded-xl shrink-0">
               <User className="h-5 w-5 text-primary" />
             </div>
-            <div>
-              <h1 className="text-xl font-semibold text-foreground">{event.donorName}</h1>
-              <p className="text-muted-foreground">{event.meetingType}</p>
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-foreground leading-tight">
+                {event.donorName}
+              </h1>
+              <p className="text-sm text-muted-foreground mt-0.5">{event.meetingType}</p>
             </div>
           </div>
-          <div className="flex items-center gap-6 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5" />
               <span>{event.time}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4" />
+            <div className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
               <span>{event.duration}</span>
             </div>
           </div>
@@ -193,7 +193,7 @@ export default function EventDetailPage() {
 
       {/* Results summary when processing complete */}
       {showResults && (
-        <div className="flex items-center justify-between text-sm p-3 bg-primary/5 rounded-lg border border-primary/20">
+        <div className="flex items-center justify-between text-sm p-3 bg-primary/5 rounded-xl border border-primary/20">
           <span className="text-foreground font-medium">Questions answered</span>
           <span className="font-semibold text-primary">
             {answeredQuestions.size} of {questions.length}
@@ -202,9 +202,9 @@ export default function EventDetailPage() {
       )}
 
       {/* Questions Section */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-foreground">Meeting Questions</h2>
-        <div className="space-y-3">
+      <div className="space-y-3">
+        <h2 className="text-base font-semibold text-foreground">Meeting Questions</h2>
+        <div className="space-y-2">
           {questions.map((question, index) => (
             <QuestionCard
               key={index}
@@ -221,10 +221,10 @@ export default function EventDetailPage() {
       {showResults && transcript && (
         <Collapsible open={isTranscriptOpen} onOpenChange={setIsTranscriptOpen}>
           <CollapsibleTrigger asChild>
-            <Button variant="outline" className="w-full justify-between">
+            <Button variant="outline" size="sm" className="w-full justify-between h-10">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
-                <span>Full Transcript</span>
+                <span className="text-sm">Full Transcript</span>
               </div>
               {isTranscriptOpen ? (
                 <ChevronUp className="h-4 w-4" />
@@ -235,7 +235,7 @@ export default function EventDetailPage() {
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2">
             <Card className="p-4 bg-muted/50">
-              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                 {transcript}
               </p>
             </Card>
@@ -248,8 +248,7 @@ export default function EventDetailPage() {
         <Button 
           onClick={handleSaveNotes} 
           disabled={isSaving}
-          className="w-full"
-          size="lg"
+          className="w-full h-12 text-base font-medium"
         >
           {isSaving ? 'Saving...' : 'Save Meeting Notes'}
         </Button>
