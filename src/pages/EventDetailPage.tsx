@@ -4,7 +4,7 @@ import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp } fr
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RecordingBar } from "@/components/ai-notes/RecordingBar";
-import { QuestionCard } from "@/components/ai-notes/QuestionCard";
+import { QuestionCarousel } from "@/components/ai-notes/QuestionCarousel";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,7 +157,7 @@ export default function EventDetailPage() {
   }
 
   return (
-    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-5">
+    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-5 pb-40">
       {/* Back Button */}
       <Button variant="ghost" size="sm" onClick={() => navigate("/ai-notes")} className="-ml-2">
         <ArrowLeft className="h-4 w-4 mr-1.5" />
@@ -201,20 +201,14 @@ export default function EventDetailPage() {
         </div>
       )}
 
-      {/* Questions Section */}
-      <div className="space-y-3">
-        <h2 className="text-base font-semibold text-foreground">Meeting Questions</h2>
-        <div className="space-y-2">
-          {questions.map((question, index) => (
-            <QuestionCard
-              key={index}
-              question={question}
-              index={index}
-              isAnswered={answeredQuestions.has(index)}
-              excerpt={showResults ? answeredQuestions.get(index) : undefined}
-            />
-          ))}
-        </div>
+      {/* Questions Carousel */}
+      <div>
+        <h2 className="text-base font-semibold text-foreground mb-4">Meeting Questions</h2>
+        <QuestionCarousel
+          questions={questions}
+          answeredQuestions={answeredQuestions}
+          showExcerpts={showResults}
+        />
       </div>
 
       {/* Full Transcript (only show after results) */}
@@ -254,12 +248,14 @@ export default function EventDetailPage() {
         </Button>
       )}
 
-      {/* Recording Bar - only show when not in results state */}
+      {/* Recording Bar - Sticky above bottom nav */}
       {!showResults && (
         <RecordingBar
           isRecording={isRecording}
           isProcessing={isProcessing}
           duration={recordingDuration}
+          answeredCount={answeredQuestions.size}
+          totalQuestions={questions.length}
           onStartRecording={startRecording}
           onStopRecording={stopRecording}
         />
