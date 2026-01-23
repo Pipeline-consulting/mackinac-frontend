@@ -41,9 +41,9 @@ export function CommandBar() {
           <CommandEmpty>No results found.</CommandEmpty>
           
           <CommandGroup heading="Navigation">
-            <CommandItem onSelect={() => runCommand(() => navigate("/"))}>
+            <CommandItem onSelect={() => runCommand(() => navigate("/library"))}>
               <Search className="mr-2 h-4 w-4" />
-              <span>Feed</span>
+              <span>Library</span>
             </CommandItem>
             <CommandItem onSelect={() => runCommand(() => navigate("/agents"))}>
               <Search className="mr-2 h-4 w-4" />

@@ -543,7 +543,7 @@ export default function HomePage() {
         {/* Left Column - 30% - Header controls + Navigation + Document List */}
         <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 p-6 overflow-hidden">
           {/* Header */}
-          <h1 className="text-2xl font-bold mb-4">{isSearching ? `Search Results` : 'Feed'}</h1>
+          <h1 className="text-2xl font-bold mb-4">{isSearching ? `Search Results` : 'Library'}</h1>
           
           {/* Search and filters - vertical layout */}
           <div className="flex-shrink-0 mb-4">
@@ -620,7 +620,7 @@ export default function HomePage() {
       <div className="p-6 pb-0 shrink-0">
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Feed'}</h1>
+            <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
           </div>
           <HeaderControls />
         </div>

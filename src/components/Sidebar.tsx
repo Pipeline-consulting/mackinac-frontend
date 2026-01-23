@@ -67,7 +67,7 @@ export function Sidebar() {
             label="Chat" 
             isActive={isActive("/") || isActive("/chat")} 
           />
-          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
+          <NavItem to="/library" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/library")} />
           
           {user?.roles?.includes('admin') && (
             <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />

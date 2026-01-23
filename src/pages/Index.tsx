@@ -13,7 +13,7 @@ const Index = () => {
             Login
           </a>
           <a 
-            href="/feed" 
+            href="/library" 
             className="px-6 py-3 rounded-md border border-input bg-background text-foreground font-medium hover:bg-secondary transition-colors"
           >
             Browse Regulations
