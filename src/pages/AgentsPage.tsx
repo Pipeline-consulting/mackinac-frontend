@@ -81,16 +81,23 @@ export default function AgentsPage() {
       .toUpperCase();
   };
 
-  // Static chat agent definition
+  // Static agent definitions
   const chatAgent = {
     id: "chat-agent",
     name: "Chat Agent",
     description: "General-purpose conversational AI assistant for open-ended discussions and questions",
-    date_created: "2024-01-01T00:00:00Z" // Static date for consistency
+    date_created: "2024-01-01T00:00:00Z"
   };
 
-  // Combine system agents with chat agent
-  const allAgents = [chatAgent, ...systemAgents];
+  const documentAgent = {
+    id: "document-agent",
+    name: "Document Generation Agent",
+    description: "AI assistant for creating professional documents from outlines and notes",
+    date_created: "2024-01-01T00:00:00Z"
+  };
+
+  // Combine system agents with static agents
+  const allAgents = [chatAgent, documentAgent, ...systemAgents];
   
   const filteredAgents = allAgents.filter(agent => 
     agent.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -205,19 +212,31 @@ export default function AgentsPage() {
             </div>
           ) : (
             filteredAgents.map(agent => {
-              // Special handling for chat agent route
-              const linkPath = agent.id === "chat-agent" ? "/agents/chat-agent" : `/agents/${agent.id}`;
+              // Special handling for static agent routes
+              const linkPath = agent.id === "chat-agent" 
+                ? "/agents/chat-agent" 
+                : agent.id === "document-agent"
+                  ? "/agents/document-agent"
+                  : `/agents/${agent.id}`;
+              
+              const getAgentStyle = (agentId: string) => {
+                if (agentId === "chat-agent") return "bg-primary text-primary-foreground";
+                if (agentId === "document-agent") return "bg-emerald-100 text-emerald-600";
+                return "bg-rose-100 text-rose-600";
+              };
+
+              const getAgentInitialsDisplay = (agentId: string, agentName: string) => {
+                if (agentId === "chat-agent") return "CHT";
+                if (agentId === "document-agent") return "DOC";
+                return getAgentInitials(agentName);
+              };
               
               return (
                 <Link to={linkPath} key={agent.id}>
                   <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
                     <div className="flex items-start">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 ${
-                        agent.id === "chat-agent" 
-                          ? "bg-primary text-primary-foreground" 
-                          : "bg-rose-100 text-rose-600"
-                      }`}>
-                        {agent.id === "chat-agent" ? "CHT" : getAgentInitials(agent.name)}
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 ${getAgentStyle(agent.id)}`}>
+                        {getAgentInitialsDisplay(agent.id, agent.name)}
                       </div>
                       
                       <div className="flex-1">
