@@ -32,6 +32,10 @@ import { useDocumentTabs } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { cn } from "@/lib/utils";
+import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
+import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+import { useHighlights } from "@/contexts/HighlightsContext";
+import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -173,6 +177,16 @@ export default function ChatPage() {
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
+  // Text selection highlighting state
+  const [selectedText, setSelectedText] = useState("");
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
+  const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null);
+  // Stable payload states for the drawer (prevents race condition)
+  const [textToHighlight, setTextToHighlight] = useState("");
+  const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
+  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
+  const { highlights, getHighlightsForConversation } = useHighlights();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!isLoadingTemplates && !uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -222,6 +236,48 @@ export default function ChatPage() {
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, []);
+
+  // Handle text selection in AI messages for highlighting
+  const handleTextSelection = useCallback((e: React.MouseEvent, messageId: string) => {
+    // Small delay to let the selection finalize
+    setTimeout(() => {
+      const selection = window.getSelection();
+      const text = selection?.toString().trim();
+      
+      if (text && text.length > 0) {
+        const range = selection?.getRangeAt(0);
+        if (range) {
+          const rect = range.getBoundingClientRect();
+          setSelectedText(text);
+          setHighlightMessageId(messageId);
+          setSelectionPosition({
+            x: rect.left + rect.width / 2,
+            y: rect.top - 10, // Position above the selection
+          });
+        }
+      }
+    }, 10);
+  }, []);
+
+  const handleDismissTooltip = useCallback(() => {
+    setSelectionPosition(null);
+    setSelectedText("");
+    setHighlightMessageId(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
+  const handleOpenHighlightDrawer = useCallback(() => {
+    // Snapshot the selection into stable states BEFORE anything clears
+    setTextToHighlight(selectedText);
+    setMessageIdToHighlight(highlightMessageId);
+    // Hide tooltip and open drawer
+    setSelectionPosition(null);
+    setIsHighlightDrawerOpen(true);
+    // Clear transient tooltip states (drawer uses the snapshot)
+    setSelectedText("");
+    setHighlightMessageId(null);
+    window.getSelection()?.removeAllRanges();
+  }, [selectedText, highlightMessageId]);
 
   const handleScroll = useCallback(() => {
     if (chatContainerRef.current) {
@@ -1673,8 +1729,9 @@ export default function ChatPage() {
         />
       ) : (
         <>
-          <div ref={chatContainerRef} className="flex-1 overflow-y-auto bg-background scroll-smooth">
-            <div className="relative max-w-3xl mx-auto p-4 space-y-4">
+          <div className="flex-1 relative">
+            <div ref={chatContainerRef} className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
+              <div className="max-w-3xl mx-auto p-4 space-y-4">
             {messages.map(message => <div
               key={message.id} 
               data-message-id={message.id}
@@ -1718,91 +1775,109 @@ export default function ChatPage() {
                 {message.isStreaming && !message.content && !message.streamingAnswer ? <div className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-muted-foreground text-sm">Thinking...</span>
-                </div> : <div className="prose prose-sm max-w-none dark:prose-invert">
-                  <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
-                    <ReactMarkdown 
-                      remarkPlugins={[remarkGfm]} 
-                      rehypePlugins={[rehypeRaw]}
-                      components={{
-                        a: ({node, href, children, ...props}) => {
-                          const transformedHref = normalizeInternalLinks(href || '');
-                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
-                          
-                          if (isInternal) {
-                            const docInfo = extractDocIdFromUrl(transformedHref);
+                </div> : <ChatHighlightedContent
+                  conversationId={conversationId}
+                  messageId={message.id}
+                  onHighlightClick={(highlightId) => {
+                    // Find the highlight and open drawer for editing
+                    const highlight = highlights.find(h => h.id === highlightId);
+                    if (highlight) {
+                      setTextToHighlight(highlight.text);
+                      setMessageIdToHighlight(highlight.messageId || null);
+                      setEditingHighlightId(highlightId);
+                      setIsHighlightDrawerOpen(true);
+                    }
+                  }}
+                >
+                  <div 
+                    className="prose prose-sm max-w-none dark:prose-invert"
+                    onMouseUp={(e) => handleTextSelection(e, message.id)}
+                  >
+                    <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
+                      <ReactMarkdown 
+                        remarkPlugins={[remarkGfm]} 
+                        rehypePlugins={[rehypeRaw]}
+                        components={{
+                          a: ({node, href, children, ...props}) => {
+                            const transformedHref = normalizeInternalLinks(href || '');
+                            const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
+                            
+                            if (isInternal) {
+                              const docInfo = extractDocIdFromUrl(transformedHref);
+                              return (
+                                <a 
+                                  href={transformedHref} 
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    if (docInfo) {
+                                      // Open in side panel tab
+                                      openTab({
+                                        id: docInfo.docId,
+                                        title: String(children) || docInfo.title,
+                                        regulationId: String(children) || docInfo.title,
+                                      });
+                                    } else {
+                                      // Fallback to navigation for non-document internal links
+                                      const separator = transformedHref.includes('?') ? '&' : '?';
+                                      const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
+                                      navigate(returnUrl);
+                                    }
+                                  }}
+                                  className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                  {...props}
+                                >
+                                  {children}
+                                </a>
+                              );
+                            }
+                            
                             return (
                               <a 
                                 href={transformedHref} 
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  if (docInfo) {
-                                    // Open in side panel tab
-                                    openTab({
-                                      id: docInfo.docId,
-                                      title: String(children) || docInfo.title,
-                                      regulationId: String(children) || docInfo.title,
-                                    });
-                                  } else {
-                                    // Fallback to navigation for non-document internal links
-                                    const separator = transformedHref.includes('?') ? '&' : '?';
-                                    const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
-                                    navigate(returnUrl);
-                                  }
-                                }}
-                                className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
                                 {...props}
                               >
                                 {children}
+                                <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
                               </a>
                             );
+                          },
+                          table: ({node, ...props}) => (
+                            <div className="overflow-x-auto my-4">
+                              <table className="min-w-full border-collapse border border-border" {...props} />
+                            </div>
+                          ),
+                          thead: ({node, ...props}) => (
+                            <thead className="bg-muted" {...props} />
+                          ),
+                          th: ({node, ...props}) => (
+                            <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
+                          ),
+                          td: ({node, ...props}) => (
+                            <td className="border border-border px-3 py-2" {...props} />
+                          ),
+                          code: ({node, className, children, ...props}) => {
+                            const match = /language-(\w+)/.exec(className || '');
+                            const isInline = !match;
+                            return isInline ? (
+                              <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
+                                {children}
+                              </code>
+                            ) : (
+                              <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
+                                {children}
+                              </code>
+                            );
                           }
-                          
-                          return (
-                            <a 
-                              href={transformedHref} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
-                              {...props}
-                            >
-                              {children}
-                              <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
-                            </a>
-                          );
-                        },
-                        table: ({node, ...props}) => (
-                          <div className="overflow-x-auto my-4">
-                            <table className="min-w-full border-collapse border border-border" {...props} />
-                          </div>
-                        ),
-                        thead: ({node, ...props}) => (
-                          <thead className="bg-muted" {...props} />
-                        ),
-                        th: ({node, ...props}) => (
-                          <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
-                        ),
-                        td: ({node, ...props}) => (
-                          <td className="border border-border px-3 py-2" {...props} />
-                        ),
-                        code: ({node, className, children, ...props}) => {
-                          const match = /language-(\w+)/.exec(className || '');
-                          const isInline = !match;
-                          return isInline ? (
-                            <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
-                              {children}
-                            </code>
-                          ) : (
-                            <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
-                              {children}
-                            </code>
-                          );
-                        }
-                      }}
-                    >
-                      {message.streamingAnswer || message.content}
-                    </ReactMarkdown>
+                        }}
+                      >
+                        {message.streamingAnswer || message.content}
+                      </ReactMarkdown>
+                    </div>
                   </div>
-                </div>}
+                </ChatHighlightedContent>}
                 
                 {(message.references || message.streamingReferences) && <details className="mt-3 group">
                   <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
@@ -1914,21 +1989,22 @@ export default function ChatPage() {
               </div>}
             </div>)}
             <div ref={messagesEndRef} />
+              </div>
+            </div>
 
-            {/* Scroll to Bottom Button - positioned within content area */}
+            {/* Scroll to Bottom Button - positioned outside scroll container */}
             {showScrollButton && (
-              <div className="sticky bottom-6 z-10 flex justify-center">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
                 <Button
                   onClick={scrollToBottom}
                   size="sm"
-                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-gray-200"
+                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-border"
                   title="Scroll to bottom"
                 >
                   <ChevronDown className="h-4 w-4 text-shakespeare-600" />
                 </Button>
               </div>
             )}
-            </div>
           </div>
 
           <div className="p-4 bg-background">
@@ -2105,6 +2181,35 @@ export default function ChatPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Text Selection Tooltip for Highlighting */}
+      {selectionPosition && selectedText && (
+        <TextSelectionTooltip
+          selectedText={selectedText}
+          position={selectionPosition}
+          onHighlight={handleOpenHighlightDrawer}
+          onDismiss={handleDismissTooltip}
+        />
+      )}
+
+      {/* Highlight Drawer */}
+      <HighlightDrawer
+        open={isHighlightDrawerOpen}
+        onOpenChange={(open) => {
+          setIsHighlightDrawerOpen(open);
+          if (!open) {
+            // Clear stable payload states when drawer closes
+            setTextToHighlight("");
+            setMessageIdToHighlight(null);
+            setEditingHighlightId(null);
+          }
+        }}
+        selectedText={textToHighlight}
+        documentId={`conversation:${conversationId}`}
+        conversationId={conversationId}
+        messageId={messageIdToHighlight || undefined}
+        editingHighlightId={editingHighlightId}
+      />
     </div>
   );
 }

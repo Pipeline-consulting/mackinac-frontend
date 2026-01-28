@@ -17,6 +17,9 @@ import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { RegulationTabs } from "@/components/RegulationTabs";
+import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
+import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -25,6 +28,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
+import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -36,6 +40,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const navigate = useNavigate();
   const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
+  const { addToHistory } = useViewHistory();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -48,8 +53,15 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [selectedText, setSelectedText] = useState("");
+  const [textToHighlight, setTextToHighlight] = useState(""); // Preserved text for drawer
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
+  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("original");
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const originalContentRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -68,6 +80,32 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     }
   }, [initialSearchQuery]);
 
+  // Track document view in history
+  useEffect(() => {
+    if (documentData && docId) {
+      const content = documentData.raw_data || documentData;
+      const source = documentData.source || content.source;
+      
+      // Determine if MAC or MCL based on source
+      const sourceType: 'mac' | 'mcl' = 
+        source?.toLowerCase().includes('administrative') || source === 'Michigan Administrative Code'
+          ? 'mac' 
+          : 'mcl';
+      
+      const historyItem = {
+        id: docId,
+        title: content.title || content.section_number || 'Untitled Document',
+        source: sourceType,
+        section_number: content.section_number,
+        department: content.department,
+        bureau: content.bureau,
+        chapter: content.chapter,
+      };
+      
+      addToHistory(historyItem);
+    }
+  }, [documentData, docId, addToHistory]);
+
   // Attach scroll listener to ScrollArea viewport
   useEffect(() => {
     const scrollArea = scrollAreaRef.current;
@@ -80,6 +118,67 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     viewport.addEventListener('scroll', handleScroll);
     return () => viewport.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
+
+  // Handle text selection in original tab
+  const handleTextSelection = useCallback(() => {
+    if (activeTab !== "original") return;
+    
+    const selection = window.getSelection();
+    const text = selection?.toString().trim();
+    
+    if (text && text.length > 0) {
+      const range = selection?.getRangeAt(0);
+      const rect = range?.getBoundingClientRect();
+      
+      if (rect) {
+        setSelectedText(text);
+        setSelectionPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top - 10,
+        });
+      }
+    } else {
+      setSelectedText("");
+      setSelectionPosition(null);
+    }
+  }, [activeTab]);
+
+  // Clear selection when clicking outside
+  const handleClickOutside = useCallback((e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    // Don't clear if clicking on the tooltip itself
+    if (target.closest('[data-selection-tooltip]')) return;
+    
+    // Small delay to allow tooltip clicks to register
+    setTimeout(() => {
+      const selection = window.getSelection();
+      if (!selection?.toString().trim()) {
+        setSelectedText("");
+        setSelectionPosition(null);
+      }
+    }, 100);
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('mouseup', handleTextSelection);
+    document.addEventListener('mousedown', handleClickOutside);
+    
+    return () => {
+      document.removeEventListener('mouseup', handleTextSelection);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [handleTextSelection, handleClickOutside]);
+
+  const handleHighlightClick = () => {
+    setTextToHighlight(selectedText); // Preserve the text before clearing selection
+    setIsHighlightDrawerOpen(true);
+  };
+
+  const handleDismissTooltip = () => {
+    setSelectedText("");
+    setSelectionPosition(null);
+    window.getSelection()?.removeAllRanges();
+  };
 
   const isRegulationSaved = isSaved(docId);
   const currentFolderId = getRegulationFolder(docId)?.id;
@@ -189,42 +288,50 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       value: 'original',
       label: 'Original',
       content: (
-        <div className="max-w-none">
-          {formattedDocument ? (
-            <div className="overflow-hidden">
-              {formattedDocument.source === 'Michigan Administrative Code' ? (
-                <MACDocumentFormatter 
-                  content={formattedDocument.content}
-                  title={formattedDocument.metadata?.title}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              ) : formattedDocument.source === 'Michigan Compiled Laws' || 
-                 formattedDocument.raw_data?.chapter || 
-                 formattedDocument.raw_data?.act_info ? (
-                <MCLDocumentFormatter 
-                  content={formattedDocument.raw_data || formattedDocument}
-                  title={formattedDocument.metadata?.title}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              ) : (
-                <ContentParser 
-                  content={formattedDocument.content}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <p className="text-sm text-muted-foreground">No original documentation available.</p>
-            </div>
-          )}
-        </div>
+        <HighlightedContent 
+          documentId={docId}
+          onHighlightClick={(highlightId) => {
+            setEditingHighlightId(highlightId);
+            setIsHighlightDrawerOpen(true);
+          }}
+        >
+          <div className="max-w-none">
+            {formattedDocument ? (
+              <div className="overflow-hidden">
+                {formattedDocument.source === 'Michigan Administrative Code' ? (
+                  <MACDocumentFormatter 
+                    content={formattedDocument.content}
+                    title={formattedDocument.metadata?.title}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : formattedDocument.source === 'Michigan Compiled Laws' || 
+                   formattedDocument.raw_data?.chapter || 
+                   formattedDocument.raw_data?.act_info ? (
+                  <MCLDocumentFormatter 
+                    content={formattedDocument.raw_data || formattedDocument}
+                    title={formattedDocument.metadata?.title}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : (
+                  <ContentParser 
+                    content={formattedDocument.content}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No original documentation available.</p>
+              </div>
+            )}
+          </div>
+        </HighlightedContent>
       )
     },
     {
@@ -366,8 +473,36 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         <RegulationTabs
           tabs={tabs}
           defaultValue="original"
+          onValueChange={setActiveTab}
         />
       </ScrollArea>
+
+      {/* Text Selection Tooltip */}
+      {selectedText && selectionPosition && activeTab === "original" && (
+        <div data-selection-tooltip>
+          <TextSelectionTooltip
+            selectedText={selectedText}
+            position={selectionPosition}
+            onHighlight={handleHighlightClick}
+            onDismiss={handleDismissTooltip}
+          />
+        </div>
+      )}
+
+      {/* Highlight Drawer */}
+      <HighlightDrawer
+        open={isHighlightDrawerOpen}
+        onOpenChange={(open) => {
+          setIsHighlightDrawerOpen(open);
+          if (!open) {
+            setTextToHighlight("");
+            setEditingHighlightId(null);
+          }
+        }}
+        selectedText={textToHighlight}
+        documentId={docId}
+        editingHighlightId={editingHighlightId}
+      />
 
       {/* Save Dialog */}
       <SaveToFolderDialog

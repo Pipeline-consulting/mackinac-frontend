@@ -41,6 +41,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
+import { useViewHistory } from "@/contexts/ViewHistoryContext";
 
 interface Regulation {
   id: string;
@@ -76,6 +77,7 @@ export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { folders, addRegulationToFolder } = useSavedFolders();
+  const { addToHistory } = useViewHistory();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
@@ -137,6 +139,28 @@ export default function RegulationDetailsPage() {
   const { isSaved } = useSavedRegulations();
   const { getRegulationFolder } = useSavedFolders();
   const isRegulationSaved = id ? isSaved(id) : false;
+
+  // Track document view when document loads successfully
+  useEffect(() => {
+    if (documentData && id) {
+      console.log('[RegulationDetailsPage] Document loaded, adding to view history:', id);
+      const content = documentData.raw_data || documentData;
+      const sourceName = documentData.source || content.source || '';
+      const sourceType: 'mac' | 'mcl' = sourceName.toLowerCase().includes('mcl') || sourceName.toLowerCase().includes('compiled') ? 'mcl' : 'mac';
+      
+      const historyItem = {
+        id,
+        title: content.title || content.section_number || documentData.title || 'Untitled Document',
+        source: sourceType,
+        section_number: documentData.section_number || content.section_number,
+        department: documentData.source || content.source,
+        bureau: documentData.bureau || content.bureau,
+        chapter: content.chapter
+      };
+      console.log('[RegulationDetailsPage] History item:', historyItem);
+      addToHistory(historyItem);
+    }
+  }, [documentData, id, addToHistory]);
 
   // Transform TanStack Query data to legacy format
   const transformedRegulation = useMemo(() => {
@@ -333,10 +357,10 @@ export default function RegulationDetailsPage() {
                   navigate(`/chat?conversation=${conversationId}`);
       } else if (from === 'history') {
         navigate('/history');
-      } else if (from === 'feed') {
-        navigate('/feed');
+      } else if (from === 'library') {
+        navigate('/library');
       } else {
-        navigate('/feed');
+        navigate('/library');
       }
     };
     
@@ -373,8 +397,8 @@ export default function RegulationDetailsPage() {
                   navigate(`/chat?conversation=${conversationId}`);
                 } else if (from === 'history') {
                   navigate('/history');
-                } else if (from === 'feed') {
-                  navigate('/feed');
+                } else if (from === 'library') {
+                  navigate('/library');
                 } else {
                   navigate(-1);
                 }

@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb } from "lucide-react";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb, FolderOpen, Calendar, Settings } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -14,12 +15,15 @@ import {
 } from "./ui/hover-card";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
+import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 
 export function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { workspace } = useWorkspace();
   const { starredConversations, toggleStar } = useStarredConversations();
+  const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -34,65 +38,133 @@ export function Sidebar() {
   const chatUrl = activeConversationId ? `/chat?conversation=${activeConversationId}` : '/';
   
   return (
-    <div className="w-16 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
-      {/* Logo */}
-      <div className="p-3 flex justify-center">
-        <div className="group cursor-pointer">
-          <img 
-            src={MackniacLogo} 
-            alt="Mackinac Logo" 
-            className="h-10 w-10 object-contain transition-all duration-200 
-              brightness-0 invert 
-              group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
-              group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
-          />
-        </div>
-      </div>
-
-      {/* New Chat Button */}
-      <div className="w-full flex justify-center py-2">
-        <button onClick={handleNewChat}>
-          <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
-            <Plus className="text-white h-6 w-6" />
-          </div>
-        </button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
-        <div className="flex flex-col items-center">
-          <NavItem 
-            to={chatUrl}
-            icon={<MessageSquare className="h-6 w-6" />} 
-            label="Chat" 
-            isActive={isActive("/") || isActive("/chat")} 
-          />
-          <NavItem to="/feed" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/feed")} />
-          
-          {user?.roles?.includes('admin') && (
-            <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agent" isActive={isActive("/agents")} />
-          )}
-
-          {/* Starred Conversations - Only show if there are starred items */}
-          {starredConversations.length > 0 && (
-            <StarredNavItem 
-              starredConversations={starredConversations} 
-              toggleStar={toggleStar} 
+    <>
+      <div className="w-16 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
+        {/* Logo - now clickable to open workspace switcher */}
+        <div className="p-3 flex justify-center">
+          <button 
+            onClick={() => setWorkspaceSwitcherOpen(true)}
+            className="group cursor-pointer"
+          >
+            <img 
+              src={MackniacLogo} 
+              alt="Mackinac Logo" 
+              className="h-10 w-10 object-contain transition-all duration-200 
+                brightness-0 invert 
+                group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
+                group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
             />
-          )}
+          </button>
         </div>
 
-        {/* Ideas - positioned at bottom of nav, above user section */}
-        <div className="mt-auto flex flex-col items-center">
-          <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Ideas" isActive={isActive("/ideas")} />
+        {/* New Button with Popout Menu - context-aware */}
+        <div className="w-full flex justify-center py-2">
+          <HoverCard openDelay={100} closeDelay={200}>
+            <HoverCardTrigger asChild>
+              <button className="group">
+                <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
+                  <Plus className="text-white h-6 w-6 transition-transform duration-200 group-hover:rotate-90" />
+                </div>
+              </button>
+            </HoverCardTrigger>
+            <HoverCardContent 
+              side="right" 
+              align="start"
+              className="w-44 bg-mine-shaft-800 border-mine-shaft-700 p-2"
+            >
+              {workspace === 'research' ? (
+                <>
+                  <button
+                    onClick={handleNewChat}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    New Chat
+                  </button>
+                  <button
+                    onClick={() => navigate('/projects', { state: { openCreateDialog: true } })}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    New Project
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => navigate('/ai-notes')}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                >
+                  <Calendar className="h-4 w-4" />
+                  New Meeting
+                </button>
+              )}
+            </HoverCardContent>
+          </HoverCard>
         </div>
-      </nav>
 
-      {/* User Section */}
-      <div className="p-3 flex justify-center">
-        <UserProfileSection user={user} logout={logout} />
+        {/* Navigation - workspace-aware */}
+        <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
+          <div className="flex flex-col items-center">
+            {workspace === 'research' ? (
+              <>
+                <NavItem 
+                  to={chatUrl}
+                  icon={<MessageSquare className="h-6 w-6" />} 
+                  label="Chat" 
+                  isActive={isActive("/") || isActive("/chat")} 
+                />
+                <NavItem to="/projects" icon={<FolderOpen className="h-6 w-6" />} label="Projects" isActive={isActive("/projects")} />
+                <NavItem to="/library" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/library")} />
+                
+                {user?.roles?.includes('admin') && (
+                  <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agents" isActive={isActive("/agents")} />
+                )}
+
+                {/* Starred Conversations - Only show if there are starred items */}
+                {starredConversations.length > 0 && (
+                  <StarredNavItem 
+                    starredConversations={starredConversations} 
+                    toggleStar={toggleStar} 
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <NavItem 
+                  to="/ai-notes"
+                  icon={<Calendar className="h-6 w-6" />} 
+                  label="Meetings" 
+                  isActive={isActive("/ai-notes")} 
+                />
+                {user?.roles?.includes('admin') && (
+                  <NavItem 
+                    to="/ai-notes-management"
+                    icon={<Settings className="h-6 w-6" />} 
+                    label="Manage" 
+                    isActive={isActive("/ai-notes-management")} 
+                  />
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Feedback - positioned at bottom of nav, above user section */}
+          <div className="mt-auto flex flex-col items-center">
+            <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Feedback" isActive={isActive("/ideas")} />
+          </div>
+        </nav>
+
+        {/* User Section */}
+        <div className="p-3 flex justify-center">
+          <UserProfileSection user={user} logout={logout} />
+        </div>
       </div>
-    </div>
+
+      <WorkspaceSwitcherDialog 
+        open={workspaceSwitcherOpen} 
+        onOpenChange={setWorkspaceSwitcherOpen} 
+      />
+    </>
   );
 }
 

@@ -15,6 +15,8 @@ import { DocumentTabs } from "../components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
 import { MACNavigation } from "../components/library-v2/MACNavigation";
 import { MCLNavigation } from "../components/library-v2/MCLNavigation";
+import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
+import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
@@ -29,6 +31,9 @@ export default function HomePage() {
   const [selectedSource, setSelectedSource] = useState<string>("");
   const [totalCount, setTotalCount] = useState<number>(0);
   const [isSearching, setIsSearching] = useState(false);
+  
+  // Library mode state (Recently Viewed, Admin Code, Compiled Laws)
+  const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
   
   // Document tabs state
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
@@ -49,8 +54,8 @@ export default function HomePage() {
   const [selectedSection, setSelectedSection] = useState<string>('');
   
   const itemsPerPage = 10;
-  const isMACSource = selectedSource === MAC_SOURCE_ID;
-  const isMCLSource = selectedSource === MCL_SOURCE_ID;
+  const isMACSource = libraryMode === 'mac' || selectedSource === MAC_SOURCE_ID;
+  const isMCLSource = libraryMode === 'mcl' || selectedSource === MCL_SOURCE_ID;
 
   // Fetch sources on component mount
   useEffect(() => {
@@ -334,9 +339,10 @@ export default function HomePage() {
     fetchRegulations();
   }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau, isMCLSource, selectedChapter, selectedStatute, selectedSection]);
 
-  // Filter sources for display (hide "Combined MCL and MAC")
+  // Filter sources for display (hide "Combined MCL and MAC" and "Mackinac Website")
   const displaySources = sources.filter(source => 
-    !source.name.toLowerCase().includes("combined mcl and mac")
+    !source.name.toLowerCase().includes("combined mcl and mac") &&
+    !source.name.toLowerCase().includes("mackinac website")
   );
 
   // Filter regulations based on active tab only (search is handled server-side)
@@ -355,6 +361,26 @@ export default function HomePage() {
     setSelectedSource(sourceId);
     setCurrentPage(1); // Reset to first page when source changes
     setSearch(""); // Clear search when changing sources
+  };
+
+  const handleLibraryModeChange = (mode: LibraryMode) => {
+    setLibraryMode(mode);
+    setSearch('');
+    setSearchQuery('');
+    setCurrentPage(1);
+    // Auto-select appropriate source based on mode
+    if (mode === 'mac') {
+      setSelectedSource(MAC_SOURCE_ID);
+      // Reset MCL state
+      setSelectedChapter('');
+      setSelectedStatute('');
+      setSelectedSection('');
+    } else if (mode === 'mcl') {
+      setSelectedSource(MCL_SOURCE_ID);
+      // Reset MAC state
+      setSelectedDepartment('');
+      setSelectedBureau('');
+    }
   };
 
   const handleMACDepartmentChange = (department: string) => {
@@ -500,38 +526,16 @@ export default function HomePage() {
     </>
   );
 
-  // Header controls component for reuse
+  // Header controls component for reuse - search only
   const HeaderControls = ({ vertical = false }: { vertical?: boolean }) => (
-    <div className={cn("flex items-center", vertical ? "flex-col gap-3 w-full" : "space-x-3")}>
-      <div className={cn("relative", vertical ? "w-full" : "w-64")}>
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input 
-          placeholder="Search regulations..." 
-          className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
-          value={search} 
-          onChange={e => setSearch(e.target.value)} 
-        />
-      </div>
-      
-      <Select value={selectedSource} onValueChange={handleSourceChange}>
-        <SelectTrigger className={cn("bg-white", vertical ? "w-full" : "w-[200px]")}>
-          <SelectValue placeholder="Select a source" />
-        </SelectTrigger>
-        <SelectContent>
-          {displaySources.map((source) => (
-            <SelectItem key={source.id} value={source.id}>
-              {source.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className={vertical ? "w-full" : ""}>
-        <TabsList className={cn("bg-mine-shaft-100", vertical && "w-full")}>
-          <TabsTrigger value="all" className={cn("data-[state=active]:bg-mine-shaft-900 data-[state=active]:text-white", vertical && "flex-1")}>All</TabsTrigger>
-          <TabsTrigger value="saved" className={cn("data-[state=active]:bg-mine-shaft-600 data-[state=active]:text-white", vertical && "flex-1")}>Saved</TabsTrigger>
-        </TabsList>
-      </Tabs>
+    <div className={cn("relative", vertical ? "w-full" : "w-64")}>
+      <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <Input 
+        placeholder="Search regulations..." 
+        className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
+        value={search} 
+        onChange={e => setSearch(e.target.value)} 
+      />
     </div>
   );
 
@@ -540,52 +544,68 @@ export default function HomePage() {
     return (
       <div className="h-screen flex bg-mine-shaft-50 overflow-hidden">
         {/* Left Column - 30% - Header controls + Navigation + Document List */}
-        <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 p-6 overflow-hidden">
-          {/* Header */}
-          <h1 className="text-2xl font-bold mb-4">{isSearching ? `Search Results` : 'Feed'}</h1>
-          
-          {/* Search and filters - vertical layout */}
-          <div className="flex-shrink-0 mb-4">
-            <HeaderControls vertical />
+        <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
+          {/* Header with Mode Selector */}
+          <div className="border-b bg-card p-4">
+            <h1 className="text-xl font-bold mb-3">{isSearching ? `Search Results` : 'Library'}</h1>
+            <ModeSelector 
+              selectedMode={libraryMode} 
+              onChange={handleLibraryModeChange} 
+            />
           </div>
           
-          {/* Browse by Structure Navigation */}
-          {isMACSource && (
-            <div className="flex-shrink-0 mb-4">
-              <MACNavigation
-                departments={macDepartments}
-                bureaus={macBureaus}
-                selectedDepartment={selectedDepartment}
-                selectedBureau={selectedBureau}
-                onDepartmentChange={handleMACDepartmentChange}
-                onBureauChange={handleMACBureauChange}
-                isLoading={dropdownLoading}
-                documentCount={totalCount}
-              />
-            </div>
-          )}
-          
-          {isMCLSource && (
-            <div className="flex-shrink-0 mb-4">
-              <MCLNavigation
-                chapters={mclChapters}
-                statutes={mclStatutes}
-                sections={mclSections}
-                selectedChapter={selectedChapter}
-                selectedStatute={selectedStatute}
-                selectedSection={selectedSection}
-                onChapterChange={handleMCLChapterChange}
-                onStatuteChange={handleMCLStatuteChange}
-                onSectionChange={handleMCLSectionChange}
-                isLoading={dropdownLoading}
-                documentCount={totalCount}
-              />
-            </div>
-          )}
-          
-          {/* Document List (scrollable) */}
-          <div className="flex-1 min-h-0 overflow-auto">
-            {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+          <div className="flex-1 flex flex-col min-h-0 p-4 overflow-hidden">
+            {libraryMode === 'recent' ? (
+              <div className="flex-1 min-h-0 overflow-auto">
+                <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
+              </div>
+            ) : (
+              <>
+                {/* Search and filters - vertical layout */}
+                <div className="flex-shrink-0 mb-4">
+                  <HeaderControls vertical />
+                </div>
+                
+                {/* Browse by Structure Navigation */}
+                {isMACSource && (
+                  <div className="flex-shrink-0 mb-4">
+                    <MACNavigation
+                      departments={macDepartments}
+                      bureaus={macBureaus}
+                      selectedDepartment={selectedDepartment}
+                      selectedBureau={selectedBureau}
+                      onDepartmentChange={handleMACDepartmentChange}
+                      onBureauChange={handleMACBureauChange}
+                      isLoading={dropdownLoading}
+                      documentCount={totalCount}
+                    />
+                  </div>
+                )}
+                
+                {isMCLSource && (
+                  <div className="flex-shrink-0 mb-4">
+                    <MCLNavigation
+                      chapters={mclChapters}
+                      statutes={mclStatutes}
+                      sections={mclSections}
+                      selectedChapter={selectedChapter}
+                      selectedStatute={selectedStatute}
+                      selectedSection={selectedSection}
+                      onChapterChange={handleMCLChapterChange}
+                      onStatuteChange={handleMCLStatuteChange}
+                      onSectionChange={handleMCLSectionChange}
+                      isLoading={dropdownLoading}
+                      documentCount={totalCount}
+                    />
+                  </div>
+                )}
+                
+                {/* Document List (scrollable) */}
+                <div className="flex-1 min-h-0 overflow-auto">
+                  {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+                </div>
+              </>
+            )}
           </div>
         </div>
         
@@ -615,62 +635,81 @@ export default function HomePage() {
   // Layout when no document is open - full width header with 30/70 split below
   return (
     <div className="h-screen flex flex-col bg-mine-shaft-50">
-      {/* Full-width Header */}
-      <div className="p-6 pb-0 shrink-0">
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Feed'}</h1>
-          </div>
-          <HeaderControls />
+      {/* Full-width Header - Single row with title, tabs, and search */}
+      <div className="border-b bg-card">
+        <div className="px-6 py-4 flex items-center justify-between">
+          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
+          
+          {/* Center - Mode Selector Tabs */}
+          <ModeSelector 
+            selectedMode={libraryMode} 
+            onChange={handleLibraryModeChange} 
+          />
+          
+          {/* Right - Search (only show when not in recent mode) */}
+          {libraryMode !== 'recent' ? (
+            <HeaderControls />
+          ) : (
+            <div className="w-64" />
+          )}
         </div>
       </div>
       
-      {/* Main Content - 30/70 Split */}
-      <div className="flex-1 flex min-h-0 px-6 pb-6 gap-4 overflow-hidden">
-        {/* Left Panel - Navigation (30% when MAC/MCL) */}
-        {(isMACSource || isMCLSource) && (
-          <div className="w-[30%] flex-shrink-0 flex flex-col min-w-0">
-            {/* MAC Navigation */}
-            {isMACSource && (
-              <div className="flex-shrink-0">
-                <MACNavigation
-                  departments={macDepartments}
-                  bureaus={macBureaus}
-                  selectedDepartment={selectedDepartment}
-                  selectedBureau={selectedBureau}
-                  onDepartmentChange={handleMACDepartmentChange}
-                  onBureauChange={handleMACBureauChange}
-                  isLoading={dropdownLoading}
-                  documentCount={totalCount}
-                />
-              </div>
-            )}
-            
-            {/* MCL Navigation */}
-            {isMCLSource && (
-              <div className="flex-shrink-0">
-                <MCLNavigation
-                  chapters={mclChapters}
-                  statutes={mclStatutes}
-                  sections={mclSections}
-                  selectedChapter={selectedChapter}
-                  selectedStatute={selectedStatute}
-                  selectedSection={selectedSection}
-                  onChapterChange={handleMCLChapterChange}
-                  onStatuteChange={handleMCLStatuteChange}
-                  onSectionChange={handleMCLSectionChange}
-                  isLoading={dropdownLoading}
-                  documentCount={totalCount}
-                />
-              </div>
-            )}
+      {/* Main Content */}
+      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden">
+        {/* Recently Viewed Mode */}
+        {libraryMode === 'recent' ? (
+          <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+            <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
           </div>
-        )}
+        ) : (
+          <>
+            {/* Left Panel - Navigation (30% when MAC/MCL) */}
+            {(isMACSource || isMCLSource) && (
+              <div className="w-[30%] flex-shrink-0 flex flex-col min-w-0">
+                {/* MAC Navigation */}
+                {isMACSource && (
+                  <div className="flex-shrink-0">
+                    <MACNavigation
+                      departments={macDepartments}
+                      bureaus={macBureaus}
+                      selectedDepartment={selectedDepartment}
+                      selectedBureau={selectedBureau}
+                      onDepartmentChange={handleMACDepartmentChange}
+                      onBureauChange={handleMACBureauChange}
+                      isLoading={dropdownLoading}
+                      documentCount={totalCount}
+                    />
+                  </div>
+                )}
+                
+                {/* MCL Navigation */}
+                {isMCLSource && (
+                  <div className="flex-shrink-0">
+                    <MCLNavigation
+                      chapters={mclChapters}
+                      statutes={mclStatutes}
+                      sections={mclSections}
+                      selectedChapter={selectedChapter}
+                      selectedStatute={selectedStatute}
+                      selectedSection={selectedSection}
+                      onChapterChange={handleMCLChapterChange}
+                      onStatuteChange={handleMCLStatuteChange}
+                      onSectionChange={handleMCLSectionChange}
+                      isLoading={dropdownLoading}
+                      documentCount={totalCount}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
-        {/* Right Panel - Document List (70%) */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-          {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
-        </div>
+            {/* Right Panel - Document List (70%) */}
+            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+              {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

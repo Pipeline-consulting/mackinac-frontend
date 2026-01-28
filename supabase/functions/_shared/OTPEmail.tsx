@@ -13,9 +13,10 @@ import * as React from "npm:react@18.3.1";
 interface OTPEmailProps {
   code: string;
   type: "password_reset" | "invite" | "login";
+  email: string;
 }
 
-export const OTPEmail = ({ code, type }: OTPEmailProps) => {
+export const OTPEmail = ({ code, type, email }: OTPEmailProps) => {
   const title = type === "password_reset" 
     ? "Reset Your Password" 
     : type === "invite"
@@ -25,8 +26,11 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
   const message = type === "password_reset"
     ? "You requested to reset your password. Use the code below to continue:"
     : type === "invite"
-    ? "You've been invited to join Mackinac Center. Use the code below to get started:"
+    ? "You've been invited to join Mackinac Center Research. Use the code below to get started:"
     : "Use the code below to verify your identity:";
+
+  // Build URL with proper query parameters
+  const instructionUrl = `https://research.mackinac.org/verify-otp?email=${encodeURIComponent(email)}&type=${type}`;
 
   return (
     <Html>
@@ -44,6 +48,19 @@ export const OTPEmail = ({ code, type }: OTPEmailProps) => {
           <Text style={text}>
             This code will expire in <strong>15 minutes</strong>.
           </Text>
+
+          {type === "invite" && (
+            <>
+              <Section style={buttonContainer}>
+                <a href={instructionUrl} style={button}>
+                  Set Up Your Account
+                </a>
+              </Section>
+              <Text style={text}>
+                Click the button above or visit <a href={instructionUrl} style={linkStyle}>research.mackinac.org/verify-otp</a> and enter this code to complete your account setup.
+              </Text>
+            </>
+          )}
           
           <Text style={footerText}>
             If you didn't request this code, you can safely ignore this email.
@@ -123,4 +140,26 @@ const footer = {
   lineHeight: "16px",
   textAlign: "center" as const,
   marginTop: "48px",
+};
+
+const buttonContainer = {
+  textAlign: "center" as const,
+  margin: "32px 0",
+};
+
+const button = {
+  backgroundColor: "#0070f3",
+  borderRadius: "8px",
+  color: "#ffffff",
+  fontSize: "16px",
+  fontWeight: "bold",
+  textDecoration: "none",
+  textAlign: "center" as const,
+  display: "inline-block",
+  padding: "14px 32px",
+};
+
+const linkStyle = {
+  color: "#0070f3",
+  textDecoration: "underline",
 };

@@ -1,26 +1,34 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+export type LibraryMode = 'recent' | 'mac' | 'mcl';
+
 interface ModeSelectorProps {
-  selectedMode: 'mac' | 'mcl';
-  onChange: (mode: 'mac' | 'mcl') => void;
+  selectedMode: LibraryMode;
+  onChange: (mode: LibraryMode) => void;
 }
 
 export function ModeSelector({ selectedMode, onChange }: ModeSelectorProps) {
   return (
     <Tabs 
       value={selectedMode} 
-      onValueChange={(value) => onChange(value as 'mac' | 'mcl')}
+      onValueChange={(value) => onChange(value as LibraryMode)}
     >
-      <TabsList className="h-12 bg-transparent border-b-0 w-auto p-0 rounded-none">
+      <TabsList className="h-10 bg-transparent border-b-0 w-auto p-0 rounded-none gap-1">
+        <TabsTrigger 
+          value="recent"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
+        >
+          Recently Viewed
+        </TabsTrigger>
         <TabsTrigger 
           value="mac"
-          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
         >
           Admin Code
         </TabsTrigger>
         <TabsTrigger 
           value="mcl"
-          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-4 py-3 h-12"
+          className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 data-[state=active]:border-b-2 data-[state=active]:border-shakespeare-500 rounded-none px-3 py-2 h-10 text-sm font-medium"
         >
           Compiled Laws
         </TabsTrigger>

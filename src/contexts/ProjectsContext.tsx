@@ -1,0 +1,931 @@
+import { createContext, useContext, useState, ReactNode, useEffect, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "./AuthContext";
+import { toast } from "sonner";
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+}
+
+export interface DocumentVersion {
+  id: string;
+  versionNumber: number;
+  content: string;
+  changeDescription: string;
+  createdAt: string;
+}
+
+export interface ProjectDocument {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  content: string;
+  status: "draft" | "generating" | "complete";
+  wordCount: number;
+  chatMessages: ChatMessage[];
+  versions: DocumentVersion[];
+  currentVersionIndex: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LinkedDocument {
+  id: string;
+  projectId: string;
+  docId: string;
+  sourceId: string;
+  sourceType: 'mcl' | 'mac';
+  title: string;
+  sectionNumber?: string;
+  ruleStart?: string;
+  ruleEnd?: string;
+  description: string;
+  linkedAt: string;
+}
+
+export interface ProjectLink {
+  id: string;
+  projectId: string;
+  url: string;
+  title: string;
+  archiveId?: string;
+  archiveStatus?: 'pending' | 'success' | 'failed';
+  addedAt: string;
+}
+
+export interface ProjectNote {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ProjectsContextType {
+  projects: Project[];
+  documents: ProjectDocument[];
+  linkedDocuments: LinkedDocument[];
+  projectLinks: ProjectLink[];
+  projectNotes: ProjectNote[];
+  isLoading: boolean;
+  createProject: (title: string, description: string) => Promise<string | null>;
+  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  getProject: (id: string) => Project | undefined;
+  getProjectDocuments: (projectId: string) => ProjectDocument[];
+  createDocument: (projectId: string, title: string, description: string) => Promise<string | null>;
+  updateDocument: (id: string, updates: Partial<Pick<ProjectDocument, "title" | "description" | "content" | "status" | "wordCount">>) => Promise<void>;
+  deleteDocument: (id: string) => Promise<void>;
+  getDocument: (id: string) => ProjectDocument | undefined;
+  addChatMessage: (documentId: string, role: "user" | "assistant", content: string) => Promise<void>;
+  addDocumentVersion: (documentId: string, content: string, changeDescription: string) => Promise<void>;
+  addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => Promise<void>;
+  removeLinkedDocument: (id: string) => Promise<void>;
+  getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
+  addProjectLink: (projectId: string, url: string, title: string, archiveId?: string) => Promise<string | null>;
+  updateProjectLink: (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => Promise<void>;
+  removeProjectLink: (id: string) => Promise<void>;
+  getProjectLinks: (projectId: string) => ProjectLink[];
+  createNote: (projectId: string, title: string, content: string) => Promise<string | null>;
+  updateNote: (id: string, updates: Partial<Pick<ProjectNote, "title" | "content">>) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
+  getProjectNotes: (projectId: string) => ProjectNote[];
+  refreshProjects: () => Promise<void>;
+}
+
+const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
+
+// localStorage keys for migration
+const PROJECTS_STORAGE_KEY = "projects";
+const DOCUMENTS_STORAGE_KEY = "projectDocuments";
+const LINKED_DOCUMENTS_STORAGE_KEY = "projectLinkedDocuments";
+const PROJECT_LINKS_STORAGE_KEY = "projectLinks";
+const PROJECT_NOTES_STORAGE_KEY = "projectNotes";
+
+// Helper to convert DB rows to interfaces
+const dbProjectToProject = (row: any): Project => ({
+  id: row.id,
+  title: row.title,
+  description: row.description || '',
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const dbDocumentToDocument = (row: any, messages: ChatMessage[], versions: DocumentVersion[]): ProjectDocument => ({
+  id: row.id,
+  projectId: row.project_id,
+  title: row.title,
+  description: row.description || '',
+  content: row.content || '',
+  status: row.status as "draft" | "generating" | "complete",
+  wordCount: row.word_count || 0,
+  currentVersionIndex: row.current_version_index || 0,
+  chatMessages: messages,
+  versions: versions,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const dbNoteToNote = (row: any): ProjectNote => ({
+  id: row.id,
+  projectId: row.project_id,
+  title: row.title,
+  content: row.content || '',
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const dbLinkedDocToLinkedDoc = (row: any): LinkedDocument => ({
+  id: row.id,
+  projectId: row.project_id,
+  docId: row.doc_id,
+  sourceId: row.source_id,
+  sourceType: row.source_type as 'mcl' | 'mac',
+  title: row.title,
+  sectionNumber: row.section_number,
+  ruleStart: row.rule_start,
+  ruleEnd: row.rule_end,
+  description: row.description || '',
+  linkedAt: row.linked_at,
+});
+
+const dbLinkToLink = (row: any): ProjectLink => ({
+  id: row.id,
+  projectId: row.project_id,
+  url: row.url,
+  title: row.title,
+  archiveId: row.archive_id,
+  archiveStatus: row.archive_status as 'pending' | 'success' | 'failed' | undefined,
+  addedAt: row.added_at,
+});
+
+export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [documents, setDocuments] = useState<ProjectDocument[]>([]);
+  const [linkedDocuments, setLinkedDocuments] = useState<LinkedDocument[]>([]);
+  const [projectLinks, setProjectLinks] = useState<ProjectLink[]>([]);
+  const [projectNotes, setProjectNotes] = useState<ProjectNote[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { user, isAuthenticated } = useAuth();
+
+  // Fetch all project data from Supabase
+  const fetchProjectData = useCallback(async () => {
+    if (!isAuthenticated || !user) {
+      setProjects([]);
+      setDocuments([]);
+      setLinkedDocuments([]);
+      setProjectLinks([]);
+      setProjectNotes([]);
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      // Fetch all data in parallel
+      const [projectsRes, docsRes, versionsRes, messagesRes, notesRes, linkedRes, linksRes] = await Promise.all([
+        supabase.from('projects').select('*').order('updated_at', { ascending: false }),
+        supabase.from('project_documents').select('*').order('updated_at', { ascending: false }),
+        supabase.from('project_document_versions').select('*').order('version_number', { ascending: true }),
+        supabase.from('project_document_messages').select('*').order('created_at', { ascending: true }),
+        supabase.from('project_notes').select('*').order('updated_at', { ascending: false }),
+        supabase.from('project_linked_documents').select('*').order('linked_at', { ascending: false }),
+        supabase.from('project_links').select('*').order('added_at', { ascending: false }),
+      ]);
+
+      if (projectsRes.error) throw projectsRes.error;
+      if (docsRes.error) throw docsRes.error;
+      if (versionsRes.error) throw versionsRes.error;
+      if (messagesRes.error) throw messagesRes.error;
+      if (notesRes.error) throw notesRes.error;
+      if (linkedRes.error) throw linkedRes.error;
+      if (linksRes.error) throw linksRes.error;
+
+      // Group versions and messages by document ID
+      const versionsByDoc: Record<string, DocumentVersion[]> = {};
+      const messagesByDoc: Record<string, ChatMessage[]> = {};
+
+      (versionsRes.data || []).forEach((v: any) => {
+        if (!versionsByDoc[v.document_id]) versionsByDoc[v.document_id] = [];
+        versionsByDoc[v.document_id].push({
+          id: v.id,
+          versionNumber: v.version_number,
+          content: v.content,
+          changeDescription: v.change_description || '',
+          createdAt: v.created_at,
+        });
+      });
+
+      (messagesRes.data || []).forEach((m: any) => {
+        if (!messagesByDoc[m.document_id]) messagesByDoc[m.document_id] = [];
+        messagesByDoc[m.document_id].push({
+          id: m.id,
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          timestamp: m.created_at,
+        });
+      });
+
+      setProjects((projectsRes.data || []).map(dbProjectToProject));
+      setDocuments((docsRes.data || []).map((d: any) => 
+        dbDocumentToDocument(d, messagesByDoc[d.id] || [], versionsByDoc[d.id] || [])
+      ));
+      setProjectNotes((notesRes.data || []).map(dbNoteToNote));
+      setLinkedDocuments((linkedRes.data || []).map(dbLinkedDocToLinkedDoc));
+      setProjectLinks((linksRes.data || []).map(dbLinkToLink));
+    } catch (error) {
+      console.error('Error fetching project data:', error);
+      toast.error('Failed to load projects');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated, user]);
+
+  // Migrate localStorage data to Supabase
+  const migrateLocalStorageData = useCallback(async () => {
+    if (!user) return;
+
+    const storedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (!storedProjects) return;
+
+    try {
+      const localProjects = JSON.parse(storedProjects) as any[];
+      if (localProjects.length === 0) {
+        localStorage.removeItem(PROJECTS_STORAGE_KEY);
+        return;
+      }
+
+      // Create a mapping from old IDs to new UUIDs
+      const idMapping: Record<string, string> = {};
+
+      // Insert projects
+      for (const p of localProjects) {
+        const { data, error } = await supabase
+          .from('projects')
+          .insert({
+            user_id: user.id,
+            title: p.title,
+            description: p.description || '',
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        idMapping[p.id] = data.id;
+      }
+
+      // Migrate documents
+      const storedDocs = localStorage.getItem(DOCUMENTS_STORAGE_KEY);
+      if (storedDocs) {
+        const localDocs = JSON.parse(storedDocs) as any[];
+        for (const doc of localDocs) {
+          const newProjectId = idMapping[doc.projectId];
+          if (!newProjectId) continue;
+
+          const { data: docData, error: docError } = await supabase
+            .from('project_documents')
+            .insert({
+              project_id: newProjectId,
+              user_id: user.id,
+              title: doc.title,
+              description: doc.description || '',
+              content: doc.content || '',
+              status: doc.status || 'draft',
+              word_count: doc.wordCount || 0,
+              current_version_index: doc.currentVersionIndex || 0,
+            })
+            .select()
+            .single();
+
+          if (docError) continue;
+
+          // Migrate versions
+          if (doc.versions?.length > 0) {
+            await supabase.from('project_document_versions').insert(
+              doc.versions.map((v: any) => ({
+                document_id: docData.id,
+                version_number: v.versionNumber,
+                content: v.content,
+                change_description: v.changeDescription || '',
+              }))
+            );
+          }
+
+          // Migrate chat messages
+          if (doc.chatMessages?.length > 0) {
+            await supabase.from('project_document_messages').insert(
+              doc.chatMessages.map((m: any) => ({
+                document_id: docData.id,
+                role: m.role,
+                content: m.content,
+              }))
+            );
+          }
+        }
+        localStorage.removeItem(DOCUMENTS_STORAGE_KEY);
+      }
+
+      // Migrate notes
+      const storedNotes = localStorage.getItem(PROJECT_NOTES_STORAGE_KEY);
+      if (storedNotes) {
+        const localNotes = JSON.parse(storedNotes) as any[];
+        for (const note of localNotes) {
+          const newProjectId = idMapping[note.projectId];
+          if (!newProjectId) continue;
+
+          await supabase.from('project_notes').insert({
+            project_id: newProjectId,
+            user_id: user.id,
+            title: note.title,
+            content: note.content || '',
+          });
+        }
+        localStorage.removeItem(PROJECT_NOTES_STORAGE_KEY);
+      }
+
+      // Migrate linked documents
+      const storedLinked = localStorage.getItem(LINKED_DOCUMENTS_STORAGE_KEY);
+      if (storedLinked) {
+        const localLinked = JSON.parse(storedLinked) as any[];
+        for (const linked of localLinked) {
+          const newProjectId = idMapping[linked.projectId];
+          if (!newProjectId) continue;
+
+          await supabase.from('project_linked_documents').insert({
+            project_id: newProjectId,
+            user_id: user.id,
+            doc_id: linked.docId,
+            source_id: linked.sourceId,
+            source_type: linked.sourceType,
+            title: linked.title,
+            section_number: linked.sectionNumber,
+            rule_start: linked.ruleStart,
+            rule_end: linked.ruleEnd,
+            description: linked.description || '',
+          });
+        }
+        localStorage.removeItem(LINKED_DOCUMENTS_STORAGE_KEY);
+      }
+
+      // Migrate project links
+      const storedLinks = localStorage.getItem(PROJECT_LINKS_STORAGE_KEY);
+      if (storedLinks) {
+        const localLinks = JSON.parse(storedLinks) as any[];
+        for (const link of localLinks) {
+          const newProjectId = idMapping[link.projectId];
+          if (!newProjectId) continue;
+
+          await supabase.from('project_links').insert({
+            project_id: newProjectId,
+            user_id: user.id,
+            url: link.url,
+            title: link.title,
+            archive_id: link.archiveId || null,
+            archive_status: link.archiveStatus || 'pending',
+          });
+        }
+        localStorage.removeItem(PROJECT_LINKS_STORAGE_KEY);
+      }
+
+      localStorage.removeItem(PROJECTS_STORAGE_KEY);
+      toast.success(`Migrated ${localProjects.length} project(s) to the cloud`);
+      await fetchProjectData();
+    } catch (error) {
+      console.error('Error migrating projects:', error);
+    }
+  }, [user, fetchProjectData]);
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      fetchProjectData().then(() => {
+        migrateLocalStorageData();
+      });
+    } else {
+      setProjects([]);
+      setDocuments([]);
+      setLinkedDocuments([]);
+      setProjectLinks([]);
+      setProjectNotes([]);
+      setIsLoading(false);
+    }
+  }, [isAuthenticated, user, fetchProjectData, migrateLocalStorageData]);
+
+  // ====== PROJECT CRUD ======
+  const createProject = async (title: string, description: string): Promise<string | null> => {
+    if (!user) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .insert({
+          user_id: user.id,
+          title,
+          description,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setProjects(prev => [dbProjectToProject(data), ...prev]);
+      return data.id;
+    } catch (error) {
+      console.error('Error creating project:', error);
+      toast.error('Failed to create project');
+      return null;
+    }
+  };
+
+  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description">>) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjects(prev =>
+        prev.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p)
+      );
+    } catch (error) {
+      console.error('Error updating project:', error);
+      toast.error('Failed to update project');
+    }
+  };
+
+  const deleteProject = async (id: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjects(prev => prev.filter(p => p.id !== id));
+      setDocuments(prev => prev.filter(d => d.projectId !== id));
+      setProjectNotes(prev => prev.filter(n => n.projectId !== id));
+      setLinkedDocuments(prev => prev.filter(l => l.projectId !== id));
+      setProjectLinks(prev => prev.filter(l => l.projectId !== id));
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      toast.error('Failed to delete project');
+    }
+  };
+
+  const getProject = (id: string): Project | undefined => {
+    return projects.find(p => p.id === id);
+  };
+
+  // ====== DOCUMENT CRUD ======
+  const getProjectDocuments = (projectId: string): ProjectDocument[] => {
+    return documents.filter(d => d.projectId === projectId);
+  };
+
+  const createDocument = async (projectId: string, title: string, description: string): Promise<string | null> => {
+    if (!user) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_documents')
+        .insert({
+          project_id: projectId,
+          user_id: user.id,
+          title,
+          description,
+          content: '',
+          status: 'draft',
+          word_count: 0,
+          current_version_index: 0,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setDocuments(prev => [dbDocumentToDocument(data, [], []), ...prev]);
+      
+      // Update project's updated_at
+      await supabase.from('projects').update({}).eq('id', projectId);
+      setProjects(prev =>
+        prev.map(p => p.id === projectId ? { ...p, updatedAt: new Date().toISOString() } : p)
+      );
+
+      return data.id;
+    } catch (error) {
+      console.error('Error creating document:', error);
+      toast.error('Failed to create document');
+      return null;
+    }
+  };
+
+  const updateDocument = async (id: string, updates: Partial<Pick<ProjectDocument, "title" | "description" | "content" | "status" | "wordCount">>) => {
+    if (!user) return;
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.title !== undefined) dbUpdates.title = updates.title;
+    if (updates.description !== undefined) dbUpdates.description = updates.description;
+    if (updates.content !== undefined) {
+      dbUpdates.content = updates.content;
+      dbUpdates.word_count = updates.content.trim().split(/\s+/).filter(Boolean).length;
+    }
+    if (updates.status !== undefined) dbUpdates.status = updates.status;
+    if (updates.wordCount !== undefined) dbUpdates.word_count = updates.wordCount;
+
+    try {
+      const { error } = await supabase
+        .from('project_documents')
+        .update(dbUpdates)
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setDocuments(prev =>
+        prev.map(d => {
+          if (d.id === id) {
+            const wordCount = updates.content !== undefined
+              ? updates.content.trim().split(/\s+/).filter(Boolean).length
+              : d.wordCount;
+            return { ...d, ...updates, wordCount, updatedAt: new Date().toISOString() };
+          }
+          return d;
+        })
+      );
+    } catch (error) {
+      console.error('Error updating document:', error);
+      toast.error('Failed to update document');
+    }
+  };
+
+  const deleteDocument = async (id: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('project_documents')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setDocuments(prev => prev.filter(d => d.id !== id));
+    } catch (error) {
+      console.error('Error deleting document:', error);
+      toast.error('Failed to delete document');
+    }
+  };
+
+  const getDocument = (id: string): ProjectDocument | undefined => {
+    return documents.find(d => d.id === id);
+  };
+
+  const addChatMessage = async (documentId: string, role: "user" | "assistant", content: string) => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_document_messages')
+        .insert({
+          document_id: documentId,
+          role,
+          content,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const newMessage: ChatMessage = {
+        id: data.id,
+        role,
+        content,
+        timestamp: data.created_at,
+      };
+
+      setDocuments(prev =>
+        prev.map(d =>
+          d.id === documentId
+            ? { ...d, chatMessages: [...d.chatMessages, newMessage], updatedAt: new Date().toISOString() }
+            : d
+        )
+      );
+    } catch (error) {
+      console.error('Error adding chat message:', error);
+    }
+  };
+
+  const addDocumentVersion = async (documentId: string, content: string, changeDescription: string) => {
+    if (!user) return;
+
+    const doc = documents.find(d => d.id === documentId);
+    if (!doc) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_document_versions')
+        .insert({
+          document_id: documentId,
+          version_number: doc.versions.length + 1,
+          content,
+          change_description: changeDescription,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const newVersion: DocumentVersion = {
+        id: data.id,
+        versionNumber: data.version_number,
+        content: data.content,
+        changeDescription: data.change_description || '',
+        createdAt: data.created_at,
+      };
+
+      // Update the document's current_version_index
+      await supabase
+        .from('project_documents')
+        .update({ current_version_index: doc.versions.length })
+        .eq('id', documentId);
+
+      setDocuments(prev =>
+        prev.map(d => {
+          if (d.id === documentId) {
+            return {
+              ...d,
+              versions: [...d.versions, newVersion],
+              currentVersionIndex: d.versions.length,
+              updatedAt: new Date().toISOString(),
+            };
+          }
+          return d;
+        })
+      );
+    } catch (error) {
+      console.error('Error adding document version:', error);
+    }
+  };
+
+  // ====== LINKED DOCUMENTS ======
+  const addLinkedDocument = async (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_linked_documents')
+        .insert({
+          project_id: projectId,
+          user_id: user.id,
+          doc_id: doc.docId,
+          source_id: doc.sourceId,
+          source_type: doc.sourceType,
+          title: doc.title,
+          section_number: doc.sectionNumber,
+          rule_start: doc.ruleStart,
+          rule_end: doc.ruleEnd,
+          description: doc.description,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setLinkedDocuments(prev => [dbLinkedDocToLinkedDoc(data), ...prev]);
+    } catch (error) {
+      console.error('Error adding linked document:', error);
+      toast.error('Failed to link document');
+    }
+  };
+
+  const removeLinkedDocument = async (id: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('project_linked_documents')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setLinkedDocuments(prev => prev.filter(l => l.id !== id));
+    } catch (error) {
+      console.error('Error removing linked document:', error);
+      toast.error('Failed to remove linked document');
+    }
+  };
+
+  const getProjectLinkedDocuments = (projectId: string): LinkedDocument[] => {
+    return linkedDocuments.filter(l => l.projectId === projectId);
+  };
+
+  // ====== PROJECT LINKS ======
+  const addProjectLink = async (projectId: string, url: string, title: string, archiveId?: string): Promise<string | null> => {
+    if (!user) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_links')
+        .insert({
+          project_id: projectId,
+          user_id: user.id,
+          url,
+          title,
+          archive_id: archiveId || null,
+          archive_status: archiveId ? 'success' : 'pending',
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setProjectLinks(prev => [dbLinkToLink(data), ...prev]);
+      return data.id;
+    } catch (error) {
+      console.error('Error adding project link:', error);
+      toast.error('Failed to add link');
+      return null;
+    }
+  };
+
+  const updateProjectLink = async (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => {
+    if (!user) return;
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.archiveId !== undefined) dbUpdates.archive_id = updates.archiveId;
+    if (updates.archiveStatus !== undefined) dbUpdates.archive_status = updates.archiveStatus;
+
+    try {
+      const { error } = await supabase
+        .from('project_links')
+        .update(dbUpdates)
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjectLinks(prev =>
+        prev.map(l => l.id === id ? { ...l, ...updates } : l)
+      );
+    } catch (error) {
+      console.error('Error updating project link:', error);
+    }
+  };
+
+  const removeProjectLink = async (id: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('project_links')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjectLinks(prev => prev.filter(l => l.id !== id));
+    } catch (error) {
+      console.error('Error removing project link:', error);
+      toast.error('Failed to remove link');
+    }
+  };
+
+  const getProjectLinks = (projectId: string): ProjectLink[] => {
+    return projectLinks.filter(l => l.projectId === projectId);
+  };
+
+  // ====== NOTES ======
+  const createNote = async (projectId: string, title: string, content: string): Promise<string | null> => {
+    if (!user) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('project_notes')
+        .insert({
+          project_id: projectId,
+          user_id: user.id,
+          title,
+          content,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setProjectNotes(prev => [dbNoteToNote(data), ...prev]);
+      return data.id;
+    } catch (error) {
+      console.error('Error creating note:', error);
+      toast.error('Failed to create note');
+      return null;
+    }
+  };
+
+  const updateNote = async (id: string, updates: Partial<Pick<ProjectNote, "title" | "content">>) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('project_notes')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjectNotes(prev =>
+        prev.map(n => n.id === id ? { ...n, ...updates, updatedAt: new Date().toISOString() } : n)
+      );
+    } catch (error) {
+      console.error('Error updating note:', error);
+      toast.error('Failed to update note');
+    }
+  };
+
+  const deleteNote = async (id: string) => {
+    if (!user) return;
+
+    try {
+      const { error } = await supabase
+        .from('project_notes')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setProjectNotes(prev => prev.filter(n => n.id !== id));
+    } catch (error) {
+      console.error('Error deleting note:', error);
+      toast.error('Failed to delete note');
+    }
+  };
+
+  const getProjectNotes = (projectId: string): ProjectNote[] => {
+    return projectNotes.filter(n => n.projectId === projectId);
+  };
+
+  const refreshProjects = async () => {
+    await fetchProjectData();
+  };
+
+  return (
+    <ProjectsContext.Provider
+      value={{
+        projects,
+        documents,
+        linkedDocuments,
+        projectLinks,
+        projectNotes,
+        isLoading,
+        createProject,
+        updateProject,
+        deleteProject,
+        getProject,
+        getProjectDocuments,
+        createDocument,
+        updateDocument,
+        deleteDocument,
+        getDocument,
+        addChatMessage,
+        addDocumentVersion,
+        addLinkedDocument,
+        removeLinkedDocument,
+        getProjectLinkedDocuments,
+        addProjectLink,
+        updateProjectLink,
+        removeProjectLink,
+        getProjectLinks,
+        createNote,
+        updateNote,
+        deleteNote,
+        getProjectNotes,
+        refreshProjects,
+      }}
+    >
+      {children}
+    </ProjectsContext.Provider>
+  );
+};
+
+export const useProjects = () => {
+  const context = useContext(ProjectsContext);
+  if (context === undefined) {
+    throw new Error("useProjects must be used within a ProjectsProvider");
+  }
+  return context;
+};

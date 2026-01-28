@@ -162,7 +162,10 @@ serve(async (req) => {
     if (body.action === 'create' && body.email && body.name && body.role) {
       console.log(`Creating new user ${body.email} with role ${body.role}`);
       
-      // Create user without sending Supabase's default email
+      let userId: string;
+      let isExistingUser = false;
+
+      // Try to create user without sending Supabase's default email
       const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
         email: body.email,
         email_confirm: true, // Auto-confirm email
@@ -172,62 +175,91 @@ serve(async (req) => {
       });
 
       if (createError) {
-        console.error('Error creating user:', createError);
-        throw createError;
-      }
+        // Check if user already exists
+        if (createError.code === 'email_exists') {
+          console.log('User already exists, looking up existing user');
+          
+          // Find the existing user
+          const { data: existingUsers, error: listError } = await supabaseClient.auth.admin.listUsers();
+          
+          if (listError) {
+            console.error('Error listing users:', listError);
+            throw listError;
+          }
 
-      console.log('User created:', newUser.user.id);
+          const existingUser = existingUsers.users.find(u => u.email === body.email);
+          
+          if (!existingUser) {
+            throw new Error('User exists but could not be found');
+          }
 
-      // Create profile
-      const { error: profileError } = await supabaseClient
-        .from('profiles')
-        .insert({
-          id: newUser.user.id,
-          name: body.name,
-          email: body.email,
-          role: 'user',
-          avatar_url: '/default-avatar.jpg'
-        });
+          userId = existingUser.id;
+          isExistingUser = true;
+          console.log('Found existing user:', userId);
 
-      if (profileError) {
-        console.error('Error creating profile:', profileError);
-        // Don't throw - user is created, we can fix profile manually
-      }
+          // Check if user has completed setup
+          const { data: profile } = await supabaseClient
+            .from('profiles')
+            .select('setup_completed')
+            .eq('id', userId)
+            .single();
 
-      // Assign role in user_roles table
-      const { error: roleError } = await supabaseClient
-        .from('user_roles')
-        .insert({
-          user_id: newUser.user.id,
-          role: body.role,
-          assigned_by: user.id
-        });
+          if (profile?.setup_completed) {
+            throw new Error('This user has already completed their account setup. They can log in normally.');
+          }
 
-      if (roleError) {
-        console.error('Error assigning role:', roleError);
-        // Don't throw - user is created, we can assign role manually
-      }
+          // Update name if provided
+          const { error: updateError } = await supabaseClient
+            .from('profiles')
+            .update({ name: body.name })
+            .eq('id', userId);
 
-      // Generate password reset link that redirects to setup-account page
-      const { data: resetData, error: resetError } = await supabaseClient.auth.admin.generateLink({
-        type: 'recovery',
-        email: body.email,
-        options: {
-          redirectTo: `${Deno.env.get('SUPABASE_URL')?.includes('jcfjsvbdugtabrvrbvgk') ? 'https://research.mackinac.org' : 'http://localhost:5173'}/setup-account`
+          if (updateError) {
+            console.error('Error updating profile name:', updateError);
+          }
+        } else {
+          console.error('Error creating user:', createError);
+          throw createError;
         }
-      });
+      } else {
+        userId = newUser.user.id;
+        console.log('User created:', userId);
 
-      if (resetError) {
-        console.error('Error generating reset link:', resetError);
-        throw resetError;
+        // Create profile for new user
+        const { error: profileError } = await supabaseClient
+          .from('profiles')
+          .insert({
+            id: userId,
+            name: body.name,
+            email: body.email,
+            role: 'user',
+            avatar_url: '/default-avatar.jpg'
+          });
+
+        if (profileError) {
+          console.error('Error creating profile:', profileError);
+          // Don't throw - user is created, we can fix profile manually
+        }
+
+        // Assign role in user_roles table
+        const { error: roleError } = await supabaseClient
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            role: body.role,
+            assigned_by: user.id
+          });
+
+        if (roleError) {
+          console.error('Error assigning role:', roleError);
+          // Don't throw - user is created, we can assign role manually
+        }
       }
 
-      console.log('Generated reset link with redirect to setup-account');
-
-      // Send branded invite email via Resend
-      const inviteLink = resetData.properties.action_link;
+      // Send OTP code instead of magic link (to avoid Outlook Safe Links pre-clicking)
+      console.log('Sending OTP code for invite...');
       
-      const resendResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-invite-email`, {
+      const otpResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-otp`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -235,23 +267,23 @@ serve(async (req) => {
         },
         body: JSON.stringify({
           email: body.email,
-          name: body.name,
-          inviteLink: inviteLink
+          type: 'invite'
         })
       });
 
-      if (!resendResponse.ok) {
-        console.error('Error sending invite email');
-        throw new Error('Failed to send invite email');
+      if (!otpResponse.ok) {
+        const errorData = await otpResponse.json();
+        console.error('Error sending OTP:', errorData);
+        throw new Error('Failed to send verification code');
       }
 
-      console.log('Invite email sent successfully');
+      console.log('OTP code sent successfully for invite');
 
       return new Response(
         JSON.stringify({ 
           success: true, 
-          message: 'User created and invite sent',
-          user_id: newUser.user.id
+          message: isExistingUser ? 'Invite resent to existing user' : 'User created and invite sent',
+          user_id: userId
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
