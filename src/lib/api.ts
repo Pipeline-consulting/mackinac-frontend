@@ -554,7 +554,8 @@ export const api = {
   // Create agent
   async createAgent(agentData: {
     user_id: string;
-    source_id: string;
+    user_email?: string;
+    source_id?: string; // Optional - not needed for document generation agents
     name: string;
     instructions: string;
     description?: string;
@@ -570,7 +571,8 @@ export const api = {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        const errorData = await response.json().catch(() => ({ detail: `HTTP error! status: ${response.status}` }));
+        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
       }
 
       return await response.json();
