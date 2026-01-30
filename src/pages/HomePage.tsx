@@ -636,7 +636,7 @@ export default function HomePage() {
   return (
     <div className="h-screen flex flex-col bg-mine-shaft-50">
       {/* Full-width Header - Single row with title, tabs, and search */}
-      <div className="border-b border-border">
+      <div className="">
         <div className="px-6 py-4 flex items-center justify-between">
           <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
           
