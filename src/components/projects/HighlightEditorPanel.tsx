@@ -244,16 +244,6 @@ export function HighlightEditorPanel({
           />
         </div>
 
-        {/* Tags Section */}
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Tags</Label>
-          <TagInput
-            tags={tags}
-            onChange={handleTagsChange}
-            existingTags={existingTags}
-            placeholder="Add tags..."
-          />
-        </div>
 
         {/* Project Section - hidden when in project context */}
         {!hideProjectSelector && (

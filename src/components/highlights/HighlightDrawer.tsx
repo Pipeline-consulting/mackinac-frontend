@@ -223,16 +223,6 @@ export function HighlightDrawer({
             </div>
           </div>
 
-          {/* Tags Section */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Tags</Label>
-            <TagInput
-              tags={tags}
-              onChange={setTags}
-              existingTags={getAllTags()}
-              placeholder="Add tags..."
-            />
-          </div>
 
           {/* Project Section - hidden when already in a project context */}
           {!hideProjectSelector && (
