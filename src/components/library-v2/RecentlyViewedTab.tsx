@@ -99,11 +99,10 @@ export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <Badge 
-                      variant="outline" 
-                      className={`text-xs ${
+                      className={`text-xs border-0 ${
                         item.source === 'mac' 
-                          ? 'border-shakespeare-300 text-shakespeare-700' 
-                          : 'border-amber-300 text-amber-700'
+                          ? 'bg-shakespeare-100 text-shakespeare-700' 
+                          : 'bg-amber-100 text-amber-700'
                       }`}
                     >
                       {item.source === 'mac' ? 'Admin Code' : 'Compiled Law'}
