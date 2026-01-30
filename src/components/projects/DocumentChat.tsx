@@ -103,7 +103,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   const showGenerateButton = outlineGenerated && !document.content && !isLoading;
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full flex flex-col bg-white">
 
       {/* Messages - scrollable area with messages flowing top to bottom */}
       <div 
@@ -136,7 +136,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
 
       {/* Generate Document Button */}
       {showGenerateButton && (
-        <div className="px-4 py-3 bg-background">
+        <div className="px-4 py-3 bg-white">
           <div className="max-w-3xl mx-auto">
             <Button 
               onClick={handleGenerateDocument}

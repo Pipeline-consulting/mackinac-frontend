@@ -49,9 +49,9 @@ export const ChatInputArea = forwardRef<ChatInputAreaRef, ChatInputAreaProps>(
     };
 
     return (
-      <div className={cn("p-4 bg-background", className)}>
+      <div className={cn("p-4 bg-white", className)}>
         <div className="max-w-3xl mx-auto">
-          <div className="border border-input rounded-lg bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+          <div className="border border-input rounded-lg bg-white focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
             <Textarea
               ref={textareaRef}
               value={value}
