@@ -1,15 +1,14 @@
 import { Outlet } from "react-router-dom";
-import { MobileBottomNav } from "@/components/ai-notes/MobileBottomNav";
+import { Sidebar } from "@/components/Sidebar";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 
 export default function AINotesLayout() {
   return (
-    <div className="min-h-screen bg-background">
-      {/* Main content area with padding for bottom nav on mobile */}
-      <main className="pb-20 md:pb-0">
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar />
+      <div className="flex-1 overflow-auto pb-16 md:pb-0">
         <Outlet />
-      </main>
-      
-      {/* Mobile bottom navigation */}
+      </div>
       <MobileBottomNav />
     </div>
   );
