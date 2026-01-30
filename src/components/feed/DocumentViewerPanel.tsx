@@ -389,7 +389,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     <div className="h-full flex flex-col bg-white">
       {/* Header - slides up/down based on scroll */}
       <div 
-        className={`p-4 bg-background shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+        className={`p-4 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
           isHeaderVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 py-0'
         }`}
       >
@@ -441,7 +441,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Search */}
-      <div className="p-3 bg-background shrink-0">
+      <div className="p-3 bg-white shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
