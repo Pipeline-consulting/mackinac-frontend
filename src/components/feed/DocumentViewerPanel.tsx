@@ -20,6 +20,7 @@ import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -59,6 +60,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("original");
+  
+  // Text settings state
+  const [fontSize, setFontSize] = useState(16);
+  const [fontFamily, setFontFamily] = useState("Georgia, serif");
+  const [lineHeight, setLineHeight] = useState(1.6);
+  
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const originalContentRef = useRef<HTMLDivElement>(null);
@@ -440,41 +447,59 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         </div>
       </div>
 
-      {/* Search */}
-      <div className="p-3 bg-white shrink-0">
-        <DocumentSearch
-          searchQuery={searchQueryLocal}
-          onSearchChange={(query) => {
-            setSearchQueryLocal(query);
-            setCurrentMatchIndex(0);
-          }}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={() => {
-            setCurrentMatchIndex((prev) => 
-              prev > 0 ? prev - 1 : matchCount - 1
-            );
-          }}
-          onNext={() => {
-            setCurrentMatchIndex((prev) => 
-              prev < matchCount - 1 ? prev + 1 : 0
-            );
-          }}
-          onClear={() => {
-            setSearchQueryLocal("");
-            setCurrentMatchIndex(0);
-            setMatchCount(0);
-          }}
+      {/* Search and Text Settings */}
+      <div className="p-3 bg-white shrink-0 flex items-center gap-2">
+        <div className="flex-1">
+          <DocumentSearch
+            searchQuery={searchQueryLocal}
+            onSearchChange={(query) => {
+              setSearchQueryLocal(query);
+              setCurrentMatchIndex(0);
+            }}
+            matchCount={matchCount}
+            currentMatch={currentMatchIndex}
+            onPrevious={() => {
+              setCurrentMatchIndex((prev) => 
+                prev > 0 ? prev - 1 : matchCount - 1
+              );
+            }}
+            onNext={() => {
+              setCurrentMatchIndex((prev) => 
+                prev < matchCount - 1 ? prev + 1 : 0
+              );
+            }}
+            onClear={() => {
+              setSearchQueryLocal("");
+              setCurrentMatchIndex(0);
+              setMatchCount(0);
+            }}
+          />
+        </div>
+        <TextSettingsPopover
+          fontSize={fontSize}
+          fontFamily={fontFamily}
+          lineHeight={lineHeight}
+          onFontSizeChange={setFontSize}
+          onFontFamilyChange={setFontFamily}
+          onLineHeightChange={setLineHeight}
         />
       </div>
 
       {/* Content */}
       <ScrollArea className="flex-1" ref={scrollAreaRef}>
-        <RegulationTabs
-          tabs={tabs}
-          defaultValue="original"
-          onValueChange={setActiveTab}
-        />
+        <div
+          style={{
+            '--doc-font-size': `${fontSize}px`,
+            '--doc-font-family': fontFamily,
+            '--doc-line-height': lineHeight,
+          } as React.CSSProperties}
+        >
+          <RegulationTabs
+            tabs={tabs}
+            defaultValue="original"
+            onValueChange={setActiveTab}
+          />
+        </div>
       </ScrollArea>
 
       {/* Text Selection Tooltip */}
