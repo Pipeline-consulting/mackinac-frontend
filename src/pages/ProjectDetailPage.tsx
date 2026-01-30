@@ -637,6 +637,7 @@ export default function ProjectDetailPage() {
               onDelete={() => handleDeleteHighlight(openHighlight.id)}
               onOpenSource={handleOpenHighlightSource}
               onClose={closePanels}
+              hideProjectSelector={true}
             />
           ) : (
             /* Document/Archive Viewer */
