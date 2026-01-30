@@ -55,7 +55,7 @@ export default function EventDetailPage() {
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [recordingQuestionIndex, setRecordingQuestionIndex] = useState<number | null>(null);
-  const [viewState, setViewState] = useState<ViewState>('recording');
+  const [viewState, setViewState] = useState<ViewState | null>(null); // Start as null until we know if notes exist
   
   // Get template ID and custom questions from navigation state (passed when creating a new meeting)
   const templateIdFromState = location.state?.templateId as string | undefined;
@@ -78,6 +78,35 @@ export default function EventDetailPage() {
     },
     enabled: !!eventId
   });
+
+  // Fetch existing meeting notes to determine initial view state
+  const { data: existingNotes, isLoading: isLoadingNotes } = useQuery({
+    queryKey: ["meeting-notes", eventId, user?.id],
+    queryFn: async () => {
+      if (!eventId || !user?.id) return null;
+      
+      const { data, error } = await supabase
+        .from("meeting_notes")
+        .select("transcript, answered_questions, recording_duration")
+        .eq("meeting_event_id", eventId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!eventId && !!user?.id
+  });
+
+  // Convert existing notes to initial values for the hook
+  const initialAnsweredQuestions = existingNotes?.answered_questions 
+    ? new Map(
+        (existingNotes.answered_questions as Array<{ index: number; excerpt: string }>)
+          .map(q => [q.index, q.excerpt])
+      )
+    : undefined;
+  const initialTranscript = existingNotes?.transcript || '';
+  const initialRecordingDuration = existingNotes?.recording_duration || 0;
 
   // Fetch question template based on meeting type or template ID from state
   // Priority: customQuestions from state > template by ID > template by meeting_type > defaults
@@ -131,7 +160,22 @@ export default function EventDetailPage() {
     addSingleQuestionAnswer,
   } = useVoiceRecording({
     questions,
+    initialTranscript,
+    initialAnsweredQuestions,
+    initialRecordingDuration,
   });
+
+  // Set initial view state based on existing notes
+  useEffect(() => {
+    if (isLoadingNotes) return;
+    
+    // If notes exist with a transcript, go directly to results
+    if (existingNotes?.transcript && existingNotes.transcript.trim().length > 0) {
+      setViewState('results');
+    } else {
+      setViewState('recording');
+    }
+  }, [isLoadingNotes, existingNotes]);
 
   // Handle transition from processing to reveal
   useEffect(() => {
@@ -241,8 +285,8 @@ export default function EventDetailPage() {
 
   const hasStartedRecording = transcript.length > 0 || answeredQuestions.size > 0;
 
-  // Loading state
-  if (isLoadingEvent) {
+  // Loading state - wait for both event and notes to load
+  if (isLoadingEvent || isLoadingNotes || viewState === null) {
     return (
       <div className="px-4 py-6 max-w-3xl mx-auto flex items-center justify-center min-h-[50vh]">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
