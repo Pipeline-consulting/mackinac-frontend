@@ -386,7 +386,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full flex flex-col bg-white">
       {/* Header - slides up/down based on scroll */}
       <div 
         className={`p-4 bg-background shrink-0 transition-all duration-300 ease-out overflow-hidden ${
