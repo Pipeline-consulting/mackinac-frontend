@@ -21,8 +21,17 @@ export function MobileBottomNav() {
       sessionStorage.removeItem('activeConversationId');
       navigate('/chat');
     } else {
+      // Always go to Meeting Notes for Advancement workspace
       navigate('/ai-notes');
     }
+  };
+
+  const isHomeActive = () => {
+    if (workspace === 'research') {
+      return location.pathname === "/" || location.pathname === "/chat" || location.pathname.startsWith("/chat");
+    }
+    // For Advancement, Home is active on /ai-notes and its sub-routes
+    return location.pathname === "/ai-notes" || location.pathname.startsWith("/ai-notes/");
   };
 
   return (
@@ -32,7 +41,7 @@ export function MobileBottomNav() {
         <button
           onClick={handleHomeClick}
           className={`flex flex-col items-center justify-center flex-1 py-2 transition-opacity ${
-            (workspace === 'research' && isActive("/chat")) || (workspace === 'advancement' && isActive("/ai-notes"))
+            isHomeActive()
               ? 'text-sidebar-foreground'
               : 'text-sidebar-foreground/60'
           }`}
