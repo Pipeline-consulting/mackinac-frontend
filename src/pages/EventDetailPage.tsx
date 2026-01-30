@@ -57,8 +57,9 @@ export default function EventDetailPage() {
   const [recordingQuestionIndex, setRecordingQuestionIndex] = useState<number | null>(null);
   const [viewState, setViewState] = useState<ViewState>('recording');
   
-  // Get template ID from navigation state (passed when creating a new meeting)
+  // Get template ID and custom questions from navigation state (passed when creating a new meeting)
   const templateIdFromState = location.state?.templateId as string | undefined;
+  const customQuestionsFromState = location.state?.customQuestions as string[] | undefined;
 
   // Fetch the meeting event
   const { data: event, isLoading: isLoadingEvent } = useQuery({
@@ -79,10 +80,16 @@ export default function EventDetailPage() {
   });
 
   // Fetch question template based on meeting type or template ID from state
+  // Priority: customQuestions from state > template by ID > template by meeting_type > defaults
   const { data: questions = defaultQuestions } = useQuery({
-    queryKey: ["meeting-questions", event?.meeting_type, templateIdFromState],
+    queryKey: ["meeting-questions", event?.meeting_type, templateIdFromState, customQuestionsFromState],
     queryFn: async () => {
-      // First try to use template ID from navigation state
+      // First priority: use custom questions from navigation state
+      if (customQuestionsFromState && customQuestionsFromState.length > 0) {
+        return customQuestionsFromState;
+      }
+      
+      // Second: try to use template ID from navigation state
       if (templateIdFromState) {
         const { data, error } = await supabase
           .from("meeting_question_templates")
@@ -95,7 +102,7 @@ export default function EventDetailPage() {
         }
       }
       
-      // Then try to match by meeting type
+      // Third: try to match by meeting type
       if (event?.meeting_type) {
         const { data, error } = await supabase
           .from("meeting_question_templates")
@@ -110,7 +117,7 @@ export default function EventDetailPage() {
       
       return defaultQuestions;
     },
-    enabled: !!event || !!templateIdFromState
+    enabled: !!event || !!templateIdFromState || !!customQuestionsFromState
   });
 
   const {
