@@ -177,7 +177,7 @@ export default function EventDetailPage() {
     }
   }, [isLoadingNotes, existingNotes]);
 
-  // Handle transition from processing to reveal
+  // Handle transition from processing to reveal, then auto-save
   useEffect(() => {
     if (isProcessing) {
       setViewState('processing-reveal');
@@ -188,6 +188,49 @@ export default function EventDetailPage() {
       return () => clearTimeout(timer);
     }
   }, [isProcessing, answeredQuestions.size, viewState]);
+
+  // Auto-save notes to database when recording completes (transcript available)
+  useEffect(() => {
+    const saveNotes = async () => {
+      if (!user?.id || !eventId || !transcript || transcript.trim().length === 0) return;
+      
+      // Only save if we have new data to save
+      const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
+        index,
+        excerpt,
+        question: questions[index],
+      }));
+
+      try {
+        const { error } = await supabase
+          .from('meeting_notes')
+          .upsert({
+            user_id: user.id,
+            event_id: eventId,
+            meeting_event_id: eventId,
+            transcript,
+            answered_questions: answeredArray,
+            recording_duration: recordingDuration,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: 'user_id,event_id',
+          });
+
+        if (error) {
+          console.error('Auto-save error:', error);
+        } else {
+          console.log('Meeting notes auto-saved');
+        }
+      } catch (err) {
+        console.error('Failed to auto-save notes:', err);
+      }
+    };
+
+    // Save when we transition to results view and have a transcript
+    if (viewState === 'results' && transcript && transcript.trim().length > 0) {
+      saveNotes();
+    }
+  }, [viewState, transcript, answeredQuestions, recordingDuration, user?.id, eventId, questions]);
 
   const handleSendNotes = useCallback(async (contactIds: string[]) => {
     if (!user || !eventId || !event) return;
