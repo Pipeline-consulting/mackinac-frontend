@@ -4,6 +4,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 
+const MOBILE_BREAKPOINT = 768;
+
 interface User {
   id: string;
   name: string;
@@ -57,9 +59,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           console.log('User found, handling session...');
           await handleUserSession(session.user);
           
-          // If user has a valid session and is on login page, redirect to chat
+          // If user has a valid session and is on login page, redirect appropriately
           if (location.pathname === "/login") {
-            navigate("/chat");
+            const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+            navigate(isMobile ? "/ai-notes" : "/chat");
           }
         } else {
           console.log('No session found, setting unauthenticated state');
@@ -126,9 +129,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         await handleUserSession(session.user);
 
-        // Only navigate to chat if we're currently on login page
+        // Only navigate if we're currently on login page
         if (location.pathname === "/login") {
-          navigate("/chat");
+          const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+          navigate(isMobile ? "/ai-notes" : "/chat");
         }
       } else {
         setUser(null);
