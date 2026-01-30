@@ -146,18 +146,60 @@ export default function EventDetailPage() {
   }, [isProcessing, answeredQuestions.size, viewState]);
 
   const handleSendNotes = useCallback(async (contactIds: string[]) => {
-    if (!user || !eventId || answeredQuestions.size === 0) return;
+    if (!user || !eventId || !event) return;
 
     setIsSending(true);
     try {
+      // Prepare Q&A data for email
+      const questionsWithAnswers = questions.map((question, index) => ({
+        question,
+        answer: answeredQuestions.get(index) || "",
+      }));
+
+      // Prepare data for saving to database
       const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
         index,
         excerpt,
         question: questions[index],
       }));
 
+      // Format meeting date
+      const meetingDate = format(parseISO(event.scheduled_at), "MMMM d, yyyy 'at' h:mm a");
+
+      // Get sender name from profile
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('name')
+        .eq('id', user.id)
+        .single();
+      
+      const senderName = profile?.name || user.email || 'Team Member';
+
+      // Send emails via edge function
+      const { data: emailResult, error: emailError } = await supabase.functions.invoke(
+        'send-meeting-notes',
+        {
+          body: {
+            recipientIds: contactIds,
+            donorName: event.donor_name || 'Unknown Donor',
+            meetingType: event.meeting_type || event.title,
+            meetingDate,
+            questions: questionsWithAnswers,
+            transcript,
+            senderName,
+          },
+        }
+      );
+
+      if (emailError) {
+        console.error('Email sending error:', emailError);
+        throw new Error('Failed to send emails');
+      }
+
+      console.log('Email result:', emailResult);
+
       // Save to database
-      const { error } = await supabase
+      const { error: dbError } = await supabase
         .from('meeting_notes')
         .upsert({
           user_id: user.id,
@@ -171,9 +213,13 @@ export default function EventDetailPage() {
           onConflict: 'user_id,event_id',
         });
 
-      if (error) throw error;
+      if (dbError) {
+        console.error('Database save error:', dbError);
+        // Don't throw - emails were sent successfully
+        toast.warning('Notes sent but failed to save locally');
+      }
 
-      toast.success(`Notes sent to ${contactIds.length} team member${contactIds.length === 1 ? '' : 's'}`);
+      toast.success(`Notes sent to ${emailResult?.sent || contactIds.length} team member${contactIds.length === 1 ? '' : 's'}`);
       navigate('/ai-notes');
     } catch (error) {
       console.error('Failed to send notes:', error);
@@ -181,7 +227,7 @@ export default function EventDetailPage() {
     } finally {
       setIsSending(false);
     }
-  }, [user, eventId, transcript, answeredQuestions, questions, recordingDuration, navigate]);
+  }, [user, eventId, event, transcript, answeredQuestions, questions, recordingDuration, navigate]);
 
   // Handle recording for a single question
   const handleRecordQuestion = useCallback(async (index: number) => {
