@@ -264,63 +264,110 @@ export default function ProjectDetailPage() {
         isPanelOpen ? "w-1/2" : "w-full"
       )}>
         {/* Cover Image Banner */}
-        {project.coverImageUrl && (
+        {project.coverImageUrl ? (
           <div className="relative w-full h-48 bg-muted">
             <img 
               src={project.coverImageUrl} 
               alt={`${project.title} cover`}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/20" />
+            
+            {/* Overlay Controls */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/projects")}
+              className="absolute top-4 left-4 bg-black/40 hover:bg-black/60 text-white"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  size="icon"
+                  className="absolute top-4 right-4 bg-black/40 hover:bg-black/60 text-white"
+                >
+                  <MoreHorizontal className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Edit Project
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => setIsDeleteDialogOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            {/* Title at bottom of image */}
+            <div className="absolute bottom-4 left-6 right-6">
+              <h1 className="text-2xl font-bold text-white">{project.title}</h1>
+              {project.description && (
+                <p className="text-white/80 mt-1 max-w-2xl">
+                  {project.description}
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Header without cover image */
+          <div className="p-6 pb-0 max-w-7xl mx-auto">
+            <div className="flex items-start justify-between">
+              <div className="flex items-start gap-4">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => navigate("/projects")}
+                  className="mt-1"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div>
+                  <h1 className="text-2xl font-bold">{project.title}</h1>
+                  {project.description && (
+                    <p className="text-muted-foreground mt-1 max-w-2xl">
+                      {project.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Edit Project
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => setIsDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Project
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         )}
 
         <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div className="flex items-start gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/projects")}
-            className="mt-1"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold">{project.title}</h1>
-            {project.description && (
-              <p className="text-muted-foreground mt-1 max-w-2xl">
-                {project.description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <MoreHorizontal className="h-5 w-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
-              <Pencil className="h-4 w-4 mr-2" />
-              Edit Project
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() => setIsDeleteDialogOpen(true)}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete Project
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+          {/* Tabs */}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="border-b border-border">
           <div className="flex gap-6">
             <button
