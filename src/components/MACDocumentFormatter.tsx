@@ -30,6 +30,19 @@ export function MACDocumentFormatter({
     onMatchesFound?.(matches?.length || 0);
   }, [searchQuery, content, title, onMatchesFound]);
 
+  // Helper to parse inline markdown (bold)
+  const parseInlineMarkdown = (text: string, searchQuery?: string): React.ReactNode => {
+    // Parse **bold** syntax
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const boldText = part.slice(2, -2);
+        return <strong key={i}>{searchQuery ? highlightSearchTerm(boldText, searchQuery) : boldText}</strong>;
+      }
+      return searchQuery ? highlightSearchTerm(part, searchQuery) : part;
+    });
+  };
+
   const formattedContent = useMemo(() => {
     if (!content) return null;
 
@@ -49,7 +62,7 @@ export function MACDocumentFormatter({
             <span className="legal-section-number">
               {searchQuery ? highlightSearchTerm(ruleNum, searchQuery) : ruleNum}
             </span>
-            {rest && <span className="ml-2">{searchQuery ? highlightSearchTerm(rest, searchQuery) : rest}</span>}
+            {rest && <span className="ml-2">{parseInlineMarkdown(rest, searchQuery)}</span>}
           </p>
         );
       }
@@ -63,7 +76,7 @@ export function MACDocumentFormatter({
         return (
           <p key={index} className={`legal-paragraph ${indent}`}>
             <span className="legal-section-number">{number}</span>
-            <span className="ml-2">{searchQuery ? highlightSearchTerm(text, searchQuery) : text}</span>
+            <span className="ml-2">{parseInlineMarkdown(text, searchQuery)}</span>
           </p>
         );
       }
@@ -77,10 +90,10 @@ export function MACDocumentFormatter({
         );
       }
 
-      // Regular paragraph
+      // Regular paragraph - parse markdown
       return (
         <p key={index} className="legal-paragraph">
-          {searchQuery ? highlightSearchTerm(trimmed, searchQuery) : trimmed}
+          {parseInlineMarkdown(trimmed, searchQuery)}
         </p>
       );
     });

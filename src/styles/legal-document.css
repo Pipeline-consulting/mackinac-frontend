@@ -13,6 +13,9 @@
   margin-bottom: 2rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .legal-heading-section {
