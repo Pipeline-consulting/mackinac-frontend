@@ -13,7 +13,7 @@ import { ProjectHighlightsTab } from "@/components/projects/ProjectHighlightsTab
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
-import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
+import { FullscreenNoteEditor } from "@/components/projects/FullscreenNoteEditor";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -75,8 +75,9 @@ export default function ProjectDetailPage() {
   const [isCreatingNote, setIsCreatingNote] = useState(false);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
-  // Determine if any panel is open
-  const isPanelOpen = openDocumentId || openArchiveId || openNote || isCreatingNote || openHighlight;
+  // Determine if any panel is open (notes use fullscreen overlay)
+  const isPanelOpen = openDocumentId || openArchiveId || openHighlight;
+  const isNoteEditorOpen = openNote || isCreatingNote;
   
   const closePanels = () => {
     setOpenDocumentId(null);
@@ -617,18 +618,20 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Viewer Panel - for documents, archives, and notes */}
+      {/* Fullscreen Note Editor */}
+      {isNoteEditorOpen && (
+        <FullscreenNoteEditor
+          note={openNote}
+          isNew={isCreatingNote}
+          onSave={handleSaveNote}
+          onClose={closePanels}
+        />
+      )}
+
+      {/* Viewer Panel - for documents, archives, and highlights */}
       {isPanelOpen && (
         <div className="w-1/2 border-l border-border flex flex-col">
-          {/* Note Editor */}
-          {(openNote || isCreatingNote) ? (
-            <NoteEditorPanel
-              note={openNote}
-              isNew={isCreatingNote}
-              onSave={handleSaveNote}
-              onClose={closePanels}
-            />
-          ) : openHighlight ? (
+          {openHighlight ? (
             /* Highlight Editor */
             <HighlightEditorPanel
               highlight={openHighlight}
