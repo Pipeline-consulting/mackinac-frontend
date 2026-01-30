@@ -546,7 +546,7 @@ export default function HomePage() {
         {/* Left Column - 30% - Header controls + Navigation + Document List */}
         <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
           {/* Header with Mode Selector */}
-          <div className="border-b border-border bg-white p-4">
+          <div className="border-b border-border p-4">
             <h1 className="text-xl font-bold mb-3">{isSearching ? `Search Results` : 'Library'}</h1>
             <ModeSelector 
               selectedMode={libraryMode} 
@@ -636,7 +636,7 @@ export default function HomePage() {
   return (
     <div className="h-screen flex flex-col bg-mine-shaft-50">
       {/* Full-width Header - Single row with title, tabs, and search */}
-      <div className="border-b border-border bg-white">
+      <div className="border-b border-border">
         <div className="px-6 py-4 flex items-center justify-between">
           <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
           
