@@ -38,6 +38,7 @@ export interface Project {
   title: string;
   description: string;
   coverImageUrl: string | null;
+  starred: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,7 +84,9 @@ interface ProjectsContextType {
   projectNotes: ProjectNote[];
   isLoading: boolean;
   createProject: (title: string, description: string, coverImageUrl?: string | null) => Promise<string | null>;
-  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl">>) => Promise<void>;
+  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl" | "starred">>) => Promise<void>;
+  toggleProjectStar: (id: string) => Promise<void>;
+  getStarredProjects: () => Project[];
   deleteProject: (id: string) => Promise<void>;
   getProject: (id: string) => Project | undefined;
   getProjectDocuments: (projectId: string) => ProjectDocument[];
@@ -122,6 +125,7 @@ const dbProjectToProject = (row: any): Project => ({
   title: row.title,
   description: row.description || '',
   coverImageUrl: row.cover_image_url || null,
+  starred: row.starred || false,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -451,7 +455,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl">>) => {
+  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl" | "starred">>) => {
     if (!user) return;
 
     try {
@@ -460,6 +464,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       if (updates.title !== undefined) dbUpdates.title = updates.title;
       if (updates.description !== undefined) dbUpdates.description = updates.description;
       if (updates.coverImageUrl !== undefined) dbUpdates.cover_image_url = updates.coverImageUrl;
+      if (updates.starred !== undefined) dbUpdates.starred = updates.starred;
 
       const { error } = await supabase
         .from('projects')
@@ -475,6 +480,16 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       console.error('Error updating project:', error);
       toast.error('Failed to update project');
     }
+  };
+
+  const toggleProjectStar = async (id: string) => {
+    const project = projects.find(p => p.id === id);
+    if (!project) return;
+    await updateProject(id, { starred: !project.starred });
+  };
+
+  const getStarredProjects = (): Project[] => {
+    return projects.filter(p => p.starred);
   };
 
   const deleteProject = async (id: string) => {
@@ -903,6 +918,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         isLoading,
         createProject,
         updateProject,
+        toggleProjectStar,
+        getStarredProjects,
         deleteProject,
         getProject,
         getProjectDocuments,
