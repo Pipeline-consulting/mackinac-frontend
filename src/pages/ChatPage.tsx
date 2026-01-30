@@ -1992,16 +1992,17 @@ export default function ChatPage() {
               </div>
             </div>
 
-            {/* Scroll to Bottom Button - positioned outside scroll container */}
+            {/* Scroll to Bottom Button - positioned above input area */}
             {showScrollButton && (
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20">
                 <Button
                   onClick={scrollToBottom}
                   size="sm"
-                  className="rounded-full shadow-md hover:shadow-lg transition-all bg-white hover:bg-gray-50 border border-border"
+                  variant="secondary"
+                  className="rounded-full shadow-lg hover:shadow-xl transition-all border border-border"
                   title="Scroll to bottom"
                 >
-                  <ChevronDown className="h-4 w-4 text-shakespeare-600" />
+                  <ChevronDown className="h-4 w-4" />
                 </Button>
               </div>
             )}
