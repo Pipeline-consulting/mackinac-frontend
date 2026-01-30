@@ -1,59 +1,73 @@
 
-## Make Input and Textarea Backgrounds White by Default
+# Plan: Make Library Search Results Responsive in Add File Modal
 
-### Overview
-Update the base `Input` and `Textarea` UI components to have a white background by default, while preserving the current gray background appearance of the chat modal on the Chat page.
+## Problem Analysis
 
----
+The "Add File" modal's library search results are stretching horizontally when titles are long, causing the modal to expand beyond its intended `max-w-2xl` width. This is a CSS constraint chain issue where the inner content isn't being properly bounded.
 
-### Changes Required
+Looking at the screenshot, long document titles like "286.705 Vegetable seed in containers of 1 pound or less and flower seed; required informa..." are pushing the width instead of being truncated.
 
-#### 1. Input Component
-**File: `src/components/ui/input.tsx`**
+## Root Cause
 
-| Current | Updated |
-|---------|---------|
-| `bg-background` | `bg-white` |
+The CSS "constraint chain" has gaps. For text truncation to work properly, every parent element from the modal down to the text element must have explicit width constraints. Currently:
 
-The input will use `bg-white` instead of `bg-background` (which resolves to a light gray `0 0% 96%`).
+- `DialogContent` has `max-w-2xl overflow-hidden` 
+- Results wrapper has `divide-y w-full` but no overflow constraint
+- Row container has `overflow-hidden` but sits inside an unconstrained wrapper
 
----
+## Solution
 
-#### 2. Textarea Component  
-**File: `src/components/ui/textarea.tsx`**
+Strengthen the constraint chain by adding `overflow-hidden` at key container levels and ensuring `min-w-0` is applied to flex children that should truncate.
 
-| Current | Updated |
-|---------|---------|
-| `bg-background` | `bg-white` |
+### Changes to `src/components/projects/AddFileDialog.tsx`
 
-Same change for consistency - all form inputs will now be white by default.
+1. **Results wrapper div** (currently line 324): Add `overflow-hidden` to the `divide-y w-full` container
 
----
+2. **Row container** (lines 328-336): Ensure it has proper constraints for flexbox truncation
 
-#### 3. Preserve Chat Page Appearance
-**File: `src/pages/ChatPage.tsx`**
+3. **Title text element** (line 361): Already has `truncate`, but verify parent has `min-w-0`
 
-The chat input textarea already has a wrapper with `bg-background`. To ensure the textarea itself doesn't override this with white, we'll explicitly add `bg-background` to the textarea's className:
+### Specific Code Changes
 
-| Line | Current | Updated |
-|------|---------|---------|
-| ~2049 | `className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none"` | `className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none bg-background"` |
+**Line 313** - Add `overflow-hidden` to the outer scrollable container:
+```tsx
+// Before
+<div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
 
-This ensures the chat modal input retains the original gray background while all other inputs in the application become white.
+// After (ensure overflow-x is properly hidden)
+<div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
+```
+This is already correct.
 
----
+**Line 324** - Add overflow control to the results wrapper:
+```tsx
+// Before
+<div className="divide-y w-full">
 
-### Summary of Files
+// After
+<div className="divide-y w-full overflow-hidden">
+```
 
-| File | Change |
-|------|--------|
-| `src/components/ui/input.tsx` | `bg-background` → `bg-white` |
-| `src/components/ui/textarea.tsx` | `bg-background` → `bg-white` |
-| `src/pages/ChatPage.tsx` | Add explicit `bg-background` to chat textarea |
+**Line 345** - The content container already has `flex-1 min-w-0 overflow-hidden`, which should work. However, the parent row (line 332) should also have `min-w-0`:
+```tsx
+// Before
+"flex items-start gap-3 px-3 py-2.5 transition-colors w-full max-w-full overflow-hidden"
 
----
+// After - Add min-w-0 for proper flex shrinking
+"flex items-start gap-3 px-3 py-2.5 transition-colors w-full min-w-0 overflow-hidden"
+```
 
-### Result
-- All input fields across the app will have a white background
-- The "Search files..." input shown in the screenshot will be white
-- The chat page input will remain unchanged with its gray background
+## Summary of Changes
+
+| Location | Change |
+|----------|--------|
+| Line 324 | Add `overflow-hidden` to `divide-y w-full` wrapper |
+| Line 332 | Replace `max-w-full` with `min-w-0` on the row flex container |
+
+These minimal changes will complete the constraint chain and ensure long titles truncate properly instead of stretching the modal.
+
+## Technical Notes
+
+- `min-w-0` is crucial for flex children because flexbox items have an implicit `min-width: auto` which prevents them from shrinking below their content size
+- The `truncate` class (which applies `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`) only works when the element has a defined width constraint from its parents
+- This pattern follows the "constraint chain" methodology already documented in project memory for the Add File modal
