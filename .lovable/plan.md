@@ -1,101 +1,157 @@
 
-# Text Formatting Controls for Legal Documents
+# Meeting Notes Email Implementation
 
 ## Overview
-Add a text formatting button to the document viewer that opens a popover with controls to customize the reading experience. This will make legal documents easier to read by allowing users to adjust font size, font family, and line spacing.
+Create a new email template for sending meeting notes (with answered questions and transcript) to selected team members, then integrate it with the existing SendNotesView component to actually send the emails.
 
-## UI Design
+## Components to Create/Modify
 
-The new text formatting button will appear to the right of the search bar, showing a text/font icon. When clicked, it opens a popover with three control sections:
+### 1. New Email Template: `MeetingNotesEmail`
+**Files:**
+- `src/emails/templates/MeetingNotesEmail.tsx` (frontend preview)
+- `supabase/functions/_shared/MeetingNotesEmail.tsx` (edge function version)
 
-```text
-+-------------------------------------------+
-| Search document...          [Aa] [Text]   |
-+-------------------------------------------+
-                                   |
-                                   v
-                        +-------------------+
-                        | Text Settings     |
-                        +-------------------+
-                        | Font Size         |
-                        | [-] 16px [+]      |
-                        +-------------------+
-                        | Font              |
-                        | [v Georgia      ] |
-                        +-------------------+
-                        | Line Spacing      |
-                        | [-] 1.6 [+]       |
-                        +-------------------+
-```
+**Template Design:**
+- Header with Mackinac Center branding (consistent with other emails)
+- Meeting details section: donor name, meeting type, date/time
+- Questions & Answers section: each question with its corresponding answer/excerpt
+- Full Transcript section: collapsible or full display of the transcript
+- Footer with sender info (who sent the notes)
 
-## User Experience
-
-- Default values match current legal document styling (Georgia, 16px, 1.6 line-height)
-- Changes apply instantly to the document content
-- Settings persist during the session (could be extended to localStorage later)
-- Controls are intuitive with increment/decrement buttons for size and spacing
-- Font selection uses a dropdown with common readable fonts
-
-## Technical Implementation
-
-### 1. Create TextSettingsPopover Component
-**New file:** `src/components/feed/TextSettingsPopover.tsx`
-
-A new component containing:
-- Popover trigger button with a text/font icon (Type icon from lucide-react)
-- Font size controls: decrease/increase buttons with current value display
-- Font family dropdown: Georgia, Times New Roman, Merriweather, Lora, System UI
-- Line spacing controls: decrease/increase buttons with current value display
-
-### 2. Add Text Settings State to DocumentViewerPanel
-**Modify:** `src/components/feed/DocumentViewerPanel.tsx`
-
-- Add state for text settings: `fontSize`, `fontFamily`, `lineHeight`
-- Import and render the new TextSettingsPopover component next to DocumentSearch
-- Pass settings to RegulationTabs or wrap content in a styled container
-
-### 3. Update Legal Document CSS with CSS Variables
-**Modify:** `src/styles/legal-document.css`
-
-- Add CSS custom properties for dynamic styling
-- Update `.legal-document` and `.mcl-document` to use CSS variables
-- Variables: `--doc-font-size`, `--doc-font-family`, `--doc-line-height`
-
-### 4. Apply Dynamic Styles
-**Modify:** `src/components/feed/DocumentViewerPanel.tsx`
-
-- Apply inline CSS variables to the document container
-- The legal document CSS will pick up these variables automatically
-
-## Component Details
-
-### TextSettingsPopover Props
+**Props:**
 ```typescript
-interface TextSettingsPopoverProps {
-  fontSize: number;
-  fontFamily: string;
-  lineHeight: number;
-  onFontSizeChange: (size: number) => void;
-  onFontFamilyChange: (family: string) => void;
-  onLineHeightChange: (height: number) => void;
+interface MeetingNotesEmailProps {
+  recipientName: string;
+  senderName: string;
+  donorName: string;
+  meetingType: string;
+  meetingDate: string;
+  questions: Array<{ question: string; answer: string }>;
+  transcript: string;
 }
 ```
 
-### Available Font Options
-- Georgia (default, serif)
-- Times New Roman (serif)
-- Merriweather (Google serif)
-- System UI (sans-serif)
-- Inter (modern sans-serif)
+### 2. New Edge Function: `send-meeting-notes`
+**File:** `supabase/functions/send-meeting-notes/index.ts`
 
-### Control Ranges
-- Font size: 12px to 24px (step: 1px)
-- Line height: 1.2 to 2.4 (step: 0.2)
+**Functionality:**
+- Accept array of recipient IDs, meeting data, Q&A pairs, and transcript
+- Fetch recipient emails from profiles table
+- Render the MeetingNotesEmail template for each recipient
+- Send via Resend API
+- Return success/failure status
 
-## Files to Create/Modify
+**Request payload:**
+```typescript
+interface SendMeetingNotesRequest {
+  recipientIds: string[];
+  donorName: string;
+  meetingType: string;
+  meetingDate: string;
+  questions: Array<{ question: string; answer: string }>;
+  transcript: string;
+  senderName: string;
+}
+```
 
-| File | Action |
-|------|--------|
-| `src/components/feed/TextSettingsPopover.tsx` | Create |
-| `src/components/feed/DocumentViewerPanel.tsx` | Modify |
-| `src/styles/legal-document.css` | Modify |
+### 3. Update SendNotesView Component
+**File:** `src/components/ai-notes/SendNotesView.tsx`
+
+**Changes:**
+- Update `onSend` prop interface to include meeting details
+- Pass all required data (questions, answers, transcript) to the edge function call
+
+### 4. Update EventDetailPage
+**File:** `src/pages/EventDetailPage.tsx`
+
+**Changes:**
+- Modify `handleSendNotes` to:
+  1. Prepare the questions/answers data in the correct format
+  2. Call the `send-meeting-notes` edge function with all data
+  3. Handle success (save to database + navigate) and error states
+
+### 5. Register Template in Email Preview
+**File:** `src/components/EmailTemplatePreview.tsx`
+
+**Changes:**
+- Import and add MeetingNotesEmail to the emailTemplates array
+- Include sample props for preview
+
+---
+
+## Technical Details
+
+### Email Template Structure (HTML)
+```text
++----------------------------------+
+|  [Mackinac Center Logo]          |
++----------------------------------+
+|  Meeting Notes                   |
+|  from [Sender Name]              |
++----------------------------------+
+|  Donor: [Donor Name]             |
+|  Meeting: [Meeting Type]         |
+|  Date: [Meeting Date]            |
++----------------------------------+
+|  QUESTIONS & ANSWERS             |
+|  --------------------------------|
+|  Q1: [Question text]             |
+|  A: [Answer excerpt]             |
+|  --------------------------------|
+|  Q2: [Question text]             |
+|  A: [Answer excerpt]             |
+|  ... (repeat for each)           |
++----------------------------------+
+|  FULL TRANSCRIPT                 |
+|  [Transcript text...]            |
++----------------------------------+
+|  Footer / Copyright              |
++----------------------------------+
+```
+
+### Edge Function Flow
+1. Validate request payload
+2. Create Supabase client with service role key
+3. Fetch recipient profile data (name, email) for all recipientIds
+4. Loop through recipients and send personalized emails
+5. Return consolidated result
+
+### SendNotesView Data Flow
+```text
+EventDetailPage
+  |
+  |-- questions[] (from template/custom)
+  |-- answeredQuestions (Map<index, excerpt>)
+  |-- transcript (string)
+  |-- event (donor_name, meeting_type, scheduled_at)
+  |
+  v
+SendNotesView
+  |
+  |-- selectedContacts (user IDs)
+  |-- onSend() triggers...
+  |
+  v
+Edge Function: send-meeting-notes
+  |
+  |-- Fetches recipient emails
+  |-- Renders MeetingNotesEmail
+  |-- Sends via Resend
+```
+
+### Update to supabase/config.toml
+Add the new function configuration:
+```toml
+[functions.send-meeting-notes]
+verify_jwt = false
+```
+
+---
+
+## Implementation Order
+1. Create `MeetingNotesEmail` template (both versions)
+2. Create `send-meeting-notes` edge function
+3. Update config.toml for the new function
+4. Update `SendNotesView` props and interface
+5. Update `EventDetailPage` to call the edge function
+6. Add template to EmailTemplatePreview for admin visibility
