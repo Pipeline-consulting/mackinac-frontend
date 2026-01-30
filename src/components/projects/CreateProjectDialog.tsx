@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ImagePlus, X, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,7 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { CoverImagePicker } from "./CoverImagePicker";
 
 interface CreateProjectDialogProps {
   open: boolean;
@@ -26,39 +27,39 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
   const [description, setDescription] = useState("");
   const [coverImage, setCoverImage] = useState<File | null>(null);
   const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const [isCustomUpload, setIsCustomUpload] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { createProject } = useProjects();
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select an image file');
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image must be less than 5MB');
-        return;
-      }
-      setCoverImage(file);
-      setCoverImagePreview(URL.createObjectURL(file));
+  const handleSelectDefault = (url: string) => {
+    if (coverImagePreview && isCustomUpload) {
+      URL.revokeObjectURL(coverImagePreview);
     }
+    setCoverImage(null);
+    setCoverImagePreview(url);
+    setIsCustomUpload(false);
   };
 
-  const removeCoverImage = () => {
-    setCoverImage(null);
-    if (coverImagePreview) {
+  const handleSelectCustom = (file: File, previewUrl: string) => {
+    if (coverImagePreview && isCustomUpload) {
       URL.revokeObjectURL(coverImagePreview);
-      setCoverImagePreview(null);
     }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    setCoverImage(file);
+    setCoverImagePreview(previewUrl);
+    setIsCustomUpload(true);
+  };
+
+  const handleRemoveCover = () => {
+    if (coverImagePreview && isCustomUpload) {
+      URL.revokeObjectURL(coverImagePreview);
     }
+    setCoverImage(null);
+    setCoverImagePreview(null);
+    setIsCustomUpload(false);
   };
 
   const uploadCoverImage = async (): Promise<string | null> => {
@@ -96,12 +97,16 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
     setIsSubmitting(true);
     
     try {
-      let coverImageUrl: string | null = null;
-      if (coverImage) {
-        coverImageUrl = await uploadCoverImage();
+      let finalCoverUrl: string | null = null;
+      
+      if (isCustomUpload && coverImage) {
+        finalCoverUrl = await uploadCoverImage();
+      } else if (coverImagePreview) {
+        // Using a default cover - use the URL directly
+        finalCoverUrl = coverImagePreview;
       }
 
-      const projectId = await createProject(title.trim(), description.trim(), coverImageUrl);
+      const projectId = await createProject(title.trim(), description.trim(), finalCoverUrl);
       if (projectId) {
         resetForm();
         onOpenChange(false);
@@ -115,7 +120,7 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
   const resetForm = () => {
     setTitle("");
     setDescription("");
-    removeCoverImage();
+    handleRemoveCover();
   };
 
   const handleOpenChange = (newOpen: boolean) => {
@@ -136,39 +141,12 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
           {/* Cover Image */}
           <div className="space-y-2">
             <Label>Cover Image (Optional)</Label>
-            {coverImagePreview ? (
-              <div className="relative">
-                <img 
-                  src={coverImagePreview} 
-                  alt="Cover preview" 
-                  className="w-full h-32 object-cover rounded-lg"
-                />
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="icon"
-                  className="absolute top-2 right-2 h-7 w-7"
-                  onClick={removeCoverImage}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full h-32 border-2 border-dashed border-border rounded-lg flex flex-col items-center justify-center gap-2 hover:bg-muted/50 transition-colors"
-              >
-                <ImagePlus className="h-8 w-8 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">Add cover image</span>
-              </button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageSelect}
-              className="hidden"
+            <CoverImagePicker
+              selectedPreview={coverImagePreview}
+              onSelectDefault={handleSelectDefault}
+              onSelectCustom={handleSelectCustom}
+              onRemove={handleRemoveCover}
+              isCustomUpload={isCustomUpload}
             />
           </div>
 
