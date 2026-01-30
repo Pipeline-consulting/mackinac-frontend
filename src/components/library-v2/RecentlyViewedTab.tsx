@@ -80,7 +80,7 @@ export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
         {history.map((item) => (
           <Card 
             key={item.id}
-            className="p-4 hover:bg-accent/50 transition-colors cursor-pointer group"
+            className="p-4 hover:bg-muted/50 transition-colors cursor-pointer group"
             onClick={() => handleDocumentClick(item)}
           >
             <div className="flex items-start justify-between gap-4">
