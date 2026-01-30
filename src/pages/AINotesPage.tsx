@@ -388,7 +388,7 @@ function CreateMeetingScreen({ onClose, onCreated }: { onClose: () => void; onCr
             <X className="h-5 w-5" />
           </Button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-8">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-24">
           <CreateMeetingForm onClose={onClose} onSuccess={onCreated} />
         </div>
       </div>
