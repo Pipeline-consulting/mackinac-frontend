@@ -58,16 +58,10 @@ export function MobileBottomNav() {
           </>
         ) : (
           <>
-            <NavItem
-              to="/ai-notes"
-              icon={<Calendar className="h-5 w-5" />}
-              label="Meetings"
-              isActive={isActive("/ai-notes")}
-            />
             {user?.roles?.includes('admin') && (
               <NavItem
                 to="/ai-notes-management"
-                icon={<Settings className="h-5 w-5" />}
+                icon={<Calendar className="h-5 w-5" />}
                 label="Manage"
                 isActive={isActive("/ai-notes-management")}
               />
