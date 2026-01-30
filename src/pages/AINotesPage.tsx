@@ -381,14 +381,14 @@ function CreateMeetingScreen({ onClose, onCreated }: { onClose: () => void; onCr
   if (isMobile) {
     // Fullscreen on mobile
     return (
-      <div className="fixed inset-0 z-50 bg-background flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border">
+      <div className="fixed inset-0 z-50 bg-background flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
           <h1 className="text-lg font-semibold">New Meeting</h1>
           <Button variant="ghost" size="icon" onClick={onClose}>
             <X className="h-5 w-5" />
           </Button>
         </div>
-        <div className="flex-1 overflow-auto p-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-8">
           <CreateMeetingForm onClose={onClose} onSuccess={onCreated} />
         </div>
       </div>
