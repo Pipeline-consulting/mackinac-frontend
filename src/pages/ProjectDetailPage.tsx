@@ -262,8 +262,8 @@ export default function ProjectDetailPage() {
     <div className="flex h-full">
       {/* Main Content Panel */}
       <div className={cn(
-        "transition-all duration-300 overflow-auto",
-        isPanelOpen ? "w-1/2" : "w-full"
+        "transition-all duration-300 overflow-auto w-full",
+        isPanelOpen && "md:w-1/2"
       )}>
         {/* Cover Image Banner */}
         {project.coverImageUrl ? (
@@ -628,9 +628,9 @@ export default function ProjectDetailPage() {
         />
       )}
 
-      {/* Viewer Panel - for documents, archives, and highlights */}
+      {/* Viewer Panel - for documents, archives, and highlights (hidden on mobile) */}
       {isPanelOpen && (
-        <div className="w-1/2 border-l border-border flex flex-col">
+        <div className="hidden md:flex w-1/2 border-l border-border flex-col">
           {openHighlight ? (
             /* Highlight Editor */
             <HighlightEditorPanel
