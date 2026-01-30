@@ -425,6 +425,14 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <TextSettingsPopover
+              fontSize={fontSize}
+              fontFamily={fontFamily}
+              lineHeight={lineHeight}
+              onFontSizeChange={setFontSize}
+              onFontFamilyChange={setFontFamily}
+              onLineHeightChange={setLineHeight}
+            />
             <Button 
               variant="outline"
               size="sm"
@@ -442,41 +450,31 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         </div>
       </div>
 
-      {/* Search and Text Settings */}
-      <div className="p-3 bg-white shrink-0 flex items-center gap-2">
-        <div className="flex-1">
-          <DocumentSearch
-            searchQuery={searchQueryLocal}
-            onSearchChange={(query) => {
-              setSearchQueryLocal(query);
-              setCurrentMatchIndex(0);
-            }}
-            matchCount={matchCount}
-            currentMatch={currentMatchIndex}
-            onPrevious={() => {
-              setCurrentMatchIndex((prev) => 
-                prev > 0 ? prev - 1 : matchCount - 1
-              );
-            }}
-            onNext={() => {
-              setCurrentMatchIndex((prev) => 
-                prev < matchCount - 1 ? prev + 1 : 0
-              );
-            }}
-            onClear={() => {
-              setSearchQueryLocal("");
-              setCurrentMatchIndex(0);
-              setMatchCount(0);
-            }}
-          />
-        </div>
-        <TextSettingsPopover
-          fontSize={fontSize}
-          fontFamily={fontFamily}
-          lineHeight={lineHeight}
-          onFontSizeChange={setFontSize}
-          onFontFamilyChange={setFontFamily}
-          onLineHeightChange={setLineHeight}
+      {/* Search */}
+      <div className="p-3 bg-white shrink-0">
+        <DocumentSearch
+          searchQuery={searchQueryLocal}
+          onSearchChange={(query) => {
+            setSearchQueryLocal(query);
+            setCurrentMatchIndex(0);
+          }}
+          matchCount={matchCount}
+          currentMatch={currentMatchIndex}
+          onPrevious={() => {
+            setCurrentMatchIndex((prev) => 
+              prev > 0 ? prev - 1 : matchCount - 1
+            );
+          }}
+          onNext={() => {
+            setCurrentMatchIndex((prev) => 
+              prev < matchCount - 1 ? prev + 1 : 0
+            );
+          }}
+          onClear={() => {
+            setSearchQueryLocal("");
+            setCurrentMatchIndex(0);
+            setMatchCount(0);
+          }}
         />
       </div>
 
