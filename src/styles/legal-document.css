@@ -36,8 +36,7 @@
 
 .legal-paragraph {
   margin-bottom: 1rem;
-  text-align: justify;
-  hyphens: auto;
+  text-align: left;
 }
 
 .legal-rule-number {
@@ -135,9 +134,8 @@
 
 /* Section content paragraph */
 .mcl-section-content {
-  text-align: justify;
+  text-align: left;
   margin-bottom: 1rem;
-  hyphens: auto;
 }
 
 /* Sec. prefix */
