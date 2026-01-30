@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { Library, MessageSquare, FolderOpen, Calendar, Settings, Home } from "lucide-react";
+import { Calendar, Settings, Home } from "lucide-react";
 
 export function MobileBottomNav() {
   const location = useLocation();
@@ -9,28 +9,20 @@ export function MobileBottomNav() {
   const { user } = useAuth();
   const { workspace } = useWorkspace();
 
+  // Only show mobile nav for Advancement workspace
+  if (workspace !== 'advancement') {
+    return null;
+  }
+
   const isActive = (path: string) => {
-    if (path === "/chat" || path === "/") {
-      return location.pathname === "/" || location.pathname === "/chat" || location.pathname.startsWith("/chat");
-    }
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
 
   const handleHomeClick = () => {
-    if (workspace === 'research') {
-      sessionStorage.removeItem('activeConversationId');
-      navigate('/chat');
-    } else {
-      // Always go to Meeting Notes for Advancement workspace
-      navigate('/ai-notes');
-    }
+    navigate('/ai-notes');
   };
 
   const isHomeActive = () => {
-    if (workspace === 'research') {
-      return location.pathname === "/" || location.pathname === "/chat" || location.pathname.startsWith("/chat");
-    }
-    // For Advancement, Home is active on /ai-notes and its sub-routes
     return location.pathname === "/ai-notes" || location.pathname.startsWith("/ai-notes/");
   };
 
@@ -50,32 +42,14 @@ export function MobileBottomNav() {
           <span className="text-[10px] mt-1 font-medium">Home</span>
         </button>
 
-        {workspace === 'research' ? (
-          <>
-            <NavItem
-              to="/projects"
-              icon={<FolderOpen className="h-5 w-5" />}
-              label="Projects"
-              isActive={isActive("/projects")}
-            />
-            <NavItem
-              to="/library"
-              icon={<Library className="h-5 w-5" />}
-              label="Library"
-              isActive={isActive("/library")}
-            />
-          </>
-        ) : (
-          <>
-            {user?.roles?.includes('admin') && (
-              <NavItem
-                to="/ai-notes-management"
-                icon={<Calendar className="h-5 w-5" />}
-                label="Manage"
-                isActive={isActive("/ai-notes-management")}
-              />
-            )}
-          </>
+        {/* Manage - Admin only */}
+        {user?.roles?.includes('admin') && (
+          <NavItem
+            to="/ai-notes-management"
+            icon={<Calendar className="h-5 w-5" />}
+            label="Manage"
+            isActive={isActive("/ai-notes-management")}
+          />
         )}
 
         {/* Settings */}
