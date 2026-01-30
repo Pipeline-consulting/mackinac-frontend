@@ -2046,7 +2046,7 @@ export default function ChatPage() {
                     }
                   }}
                   placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."} 
-                  className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none" 
+                  className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none bg-background" 
                   disabled={uploadingFiles || isLoadingTemplates}
                 />
                 
