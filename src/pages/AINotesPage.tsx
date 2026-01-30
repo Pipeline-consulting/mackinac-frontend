@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar, StickyNote, ChevronRight, Plus } from "lucide-react";
+import { Calendar, StickyNote, ChevronRight, Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { format, isToday, isPast, parseISO } from "date-fns";
 import { toast } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface MeetingEvent {
   id: string;
@@ -23,6 +23,12 @@ interface MeetingEvent {
   donor_name: string | null;
   status: string;
   hasNotes?: boolean;
+}
+
+interface QuestionTemplate {
+  id: string;
+  meeting_type: string;
+  questions: any[];
 }
 
 function EventCard({ event }: { event: MeetingEvent }) {
@@ -71,26 +77,45 @@ function EventCard({ event }: { event: MeetingEvent }) {
   );
 }
 
-function CreateMeetingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [donorName, setDonorName] = useState("");
-  const [meetingType, setMeetingType] = useState("general");
-  const [scheduledAt, setScheduledAt] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
+  const [questionTemplateId, setQuestionTemplateId] = useState("");
+  const [scheduledDate, setScheduledDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [scheduledTime, setScheduledTime] = useState(format(new Date(), "HH:mm"));
   const [duration, setDuration] = useState("60");
+
+  // Fetch question templates
+  const { data: templates = [] } = useQuery({
+    queryKey: ["question-templates"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("meeting_question_templates")
+        .select("*")
+        .order("meeting_type");
+      
+      if (error) throw error;
+      return data as QuestionTemplate[];
+    }
+  });
 
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id) throw new Error("Not authenticated");
+      if (!donorName.trim()) throw new Error("Donor name is required");
+      
+      const scheduledAt = new Date(`${scheduledDate}T${scheduledTime}`);
+      const selectedTemplate = templates.find(t => t.id === questionTemplateId);
       
       const { data, error } = await supabase
         .from("meeting_events")
         .insert({
           title: title || `Meeting with ${donorName}`,
-          donor_name: donorName || null,
-          meeting_type: meetingType,
-          scheduled_at: new Date(scheduledAt).toISOString(),
+          donor_name: donorName.trim(),
+          meeting_type: selectedTemplate?.meeting_type || null,
+          scheduled_at: scheduledAt.toISOString(),
           duration_minutes: parseInt(duration),
           user_id: user.id,
           status: "scheduled"
@@ -104,109 +129,158 @@ function CreateMeetingDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["meeting-events"] });
       toast.success("Meeting created");
-      onOpenChange(false);
-      resetForm();
+      onSuccess();
     },
-    onError: (error) => {
-      toast.error("Failed to create meeting");
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to create meeting");
       console.error(error);
     }
   });
 
-  const resetForm = () => {
-    setTitle("");
-    setDonorName("");
-    setMeetingType("general");
-    setScheduledAt(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
-    setDuration("60");
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!donorName.trim()) {
+      toast.error("Donor name is required");
+      return;
+    }
     createMutation.mutate();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>New Meeting</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="title">Meeting Title</Label>
-            <Input
-              id="title"
-              placeholder="e.g., Coffee with Margaret Chen"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="donor">Donor Name (optional)</Label>
-            <Input
-              id="donor"
-              placeholder="e.g., Margaret Chen"
-              value={donorName}
-              onChange={(e) => setDonorName(e.target.value)}
-            />
-          </div>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="space-y-2">
+        <Label htmlFor="donor">Donor Name</Label>
+        <Input
+          id="donor"
+          placeholder="e.g., Margaret Chen"
+          value={donorName}
+          onChange={(e) => setDonorName(e.target.value)}
+          required
+          autoFocus
+        />
+      </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="type">Meeting Type</Label>
-            <Select value={meetingType} onValueChange={setMeetingType}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="general">General</SelectItem>
-                <SelectItem value="capital_campaign">Capital Campaign</SelectItem>
-                <SelectItem value="annual_fund">Annual Fund</SelectItem>
-                <SelectItem value="stewardship">Stewardship</SelectItem>
-                <SelectItem value="cultivation">Cultivation</SelectItem>
-                <SelectItem value="estate_planning">Estate Planning</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="space-y-2">
+        <Label htmlFor="title">Meeting Title</Label>
+        <Input
+          id="title"
+          placeholder="e.g., Coffee Meeting - Annual Fund Discussion"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">
+          Optional. Defaults to "Meeting with [Donor Name]"
+        </p>
+      </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="datetime">Date & Time</Label>
-              <Input
-                id="datetime"
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-                required
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="duration">Duration</Label>
-              <Select value={duration} onValueChange={setDuration}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="15">15 min</SelectItem>
-                  <SelectItem value="30">30 min</SelectItem>
-                  <SelectItem value="45">45 min</SelectItem>
-                  <SelectItem value="60">1 hour</SelectItem>
-                  <SelectItem value="90">1.5 hours</SelectItem>
-                  <SelectItem value="120">2 hours</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+      <div className="space-y-2">
+        <Label htmlFor="questions">Questions Template</Label>
+        <Select value={questionTemplateId} onValueChange={setQuestionTemplateId}>
+          <SelectTrigger>
+            <SelectValue placeholder="Select a question set..." />
+          </SelectTrigger>
+          <SelectContent>
+            {templates.length === 0 ? (
+              <SelectItem value="none" disabled>No templates available</SelectItem>
+            ) : (
+              templates.map((template) => (
+                <SelectItem key={template.id} value={template.id}>
+                  {template.meeting_type} ({template.questions.length} questions)
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
 
-          <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating..." : "Create Meeting"}
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="date">Date</Label>
+          <Input
+            id="date"
+            type="date"
+            value={scheduledDate}
+            onChange={(e) => setScheduledDate(e.target.value)}
+            required
+            className="text-base"
+          />
+        </div>
+        
+        <div className="space-y-2">
+          <Label htmlFor="time">Time</Label>
+          <Input
+            id="time"
+            type="time"
+            value={scheduledTime}
+            onChange={(e) => setScheduledTime(e.target.value)}
+            required
+            className="text-base"
+          />
+        </div>
+        
+        <div className="space-y-2">
+          <Label htmlFor="duration">Duration</Label>
+          <Select value={duration} onValueChange={setDuration}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="15">15 minutes</SelectItem>
+              <SelectItem value="30">30 minutes</SelectItem>
+              <SelectItem value="45">45 minutes</SelectItem>
+              <SelectItem value="60">1 hour</SelectItem>
+              <SelectItem value="90">1.5 hours</SelectItem>
+              <SelectItem value="120">2 hours</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="pt-2">
+        <Button type="submit" className="w-full" disabled={createMutation.isPending}>
+          {createMutation.isPending ? "Creating..." : "Create Meeting"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function CreateMeetingScreen({ onClose }: { onClose: () => void }) {
+  const isMobile = useIsMobile();
+
+  if (isMobile) {
+    // Fullscreen on mobile
+    return (
+      <div className="fixed inset-0 z-50 bg-background flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h1 className="text-lg font-semibold">New Meeting</h1>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="h-5 w-5" />
           </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </div>
+        <div className="flex-1 overflow-auto p-4">
+          <CreateMeetingForm onClose={onClose} onSuccess={onClose} />
+        </div>
+      </div>
+    );
+  }
+
+  // Modal on desktop
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative z-50 bg-background rounded-lg shadow-lg w-full max-w-md mx-4 max-h-[90vh] overflow-auto">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-lg font-semibold">New Meeting</h2>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+        <div className="p-4">
+          <CreateMeetingForm onClose={onClose} onSuccess={onClose} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -329,7 +403,7 @@ export default function AINotesPage() {
         </>
       )}
 
-      <CreateMeetingDialog open={isCreateOpen} onOpenChange={setIsCreateOpen} />
+      {isCreateOpen && <CreateMeetingScreen onClose={() => setIsCreateOpen(false)} />}
     </div>
   );
 }
