@@ -1,8 +1,9 @@
 /* Legal Document Styling - Michigan Administrative Code Format */
 
 .legal-document {
-  font-family: Georgia, 'Times New Roman', Times, serif;
-  line-height: 1.6;
+  font-family: var(--doc-font-family, Georgia, 'Times New Roman', Times, serif);
+  font-size: var(--doc-font-size, 1rem);
+  line-height: var(--doc-line-height, 1.6);
   color: hsl(var(--foreground));
 }
 
@@ -92,8 +93,9 @@
 
 /* MCL Document Formatting */
 .mcl-document {
-  font-family: Georgia, 'Times New Roman', serif;
-  line-height: 1.8;
+  font-family: var(--doc-font-family, Georgia, 'Times New Roman', serif);
+  font-size: var(--doc-font-size, 1rem);
+  line-height: var(--doc-line-height, 1.8);
   color: hsl(var(--foreground));
   max-width: 900px;
   margin: 0 auto;
