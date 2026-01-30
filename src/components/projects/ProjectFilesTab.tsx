@@ -215,7 +215,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
+                <TableRow className="bg-white">
                   <TableHead className="w-[100px]">Type</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead className="w-[120px]">Added</TableHead>
@@ -229,7 +229,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                     return (
                       <TableRow 
                         key={doc.id} 
-                        className="cursor-pointer hover:bg-muted/50"
+                        className="cursor-pointer bg-white hover:bg-muted/50"
                         onClick={() => onLinkedDocumentView(doc.docId)}
                       >
                         <TableCell>
@@ -304,7 +304,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                       <TableRow 
                         key={link.id}
                         className={cn(
-                          "hover:bg-muted/50",
+                          "bg-white hover:bg-muted/50",
                           isPending ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                         )}
                         onClick={handleRowClick}
@@ -381,7 +381,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   const file = item.data;
                   const FileIcon = getFileIcon(file.type);
                   return (
-                    <TableRow key={file.id}>
+                    <TableRow key={file.id} className="bg-white hover:bg-muted/50">
                       <TableCell>
                         <Badge variant="secondary" className="font-medium">
                           {getFileTypeLabel(file.type)}
