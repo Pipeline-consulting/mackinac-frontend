@@ -770,6 +770,53 @@ export type Database = {
           },
         ]
       }
+      project_files: {
+        Row: {
+          ai_text: string | null
+          created_at: string
+          id: string
+          name: string
+          project_id: string
+          size: number
+          storage_path: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_text?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          project_id: string
+          size: number
+          storage_path: string
+          type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_text?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          project_id?: string
+          size?: number
+          storage_path?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_files_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_linked_documents: {
         Row: {
           description: string | null

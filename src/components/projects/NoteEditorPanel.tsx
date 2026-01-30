@@ -49,9 +49,9 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-white">
       {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
+      <div className="flex items-center justify-between p-3 border-b border-border bg-white">
         <div className="flex items-center gap-2">
           <StickyNote className="h-4 w-4 text-primary" />
           <span className="text-sm font-medium">
@@ -102,7 +102,7 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
 
       {/* Footer with status */}
       {hasChanges && (
-        <div className="px-4 py-2 border-t border-border bg-muted/30">
+        <div className="px-4 py-2 border-t border-border bg-white">
           <p className="text-xs text-muted-foreground">
             Unsaved changes
           </p>
