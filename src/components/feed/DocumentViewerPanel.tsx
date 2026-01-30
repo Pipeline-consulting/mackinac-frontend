@@ -12,7 +12,7 @@ import {
   Loader2
 } from "lucide-react";
 import { DocumentSearch } from "@/components/DocumentSearch";
-import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
+import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ContentParser } from "@/components/ContentParser";
@@ -30,6 +30,7 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
+import { useProjects } from "@/contexts/ProjectsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -39,9 +40,9 @@ interface DocumentViewerPanelProps {
 
 export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '' }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
-  const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
   const { addToHistory } = useViewHistory();
+  const { linkedDocuments } = useProjects();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -187,8 +188,8 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     window.getSelection()?.removeAllRanges();
   };
 
-  const isRegulationSaved = isSaved(docId);
-  const currentFolderId = getRegulationFolder(docId)?.id;
+  // Check if document is saved to any project
+  const isDocumentSavedToProject = linkedDocuments.some(doc => doc.docId === docId);
 
   // Transform document data
   const transformedRegulation = useMemo(() => {
@@ -253,12 +254,6 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     }
   };
 
-  const handleSaveToFolder = (folderId: string) => {
-    if (transformedRegulation) {
-      addRegulationToFolder(transformedRegulation.id, folderId);
-      setSaveDialogOpen(false);
-    }
-  };
 
   const handleChatClick = () => {
     const message = `I have a question about this regulation: ${transformedRegulation?.title || 'Unknown Regulation'}`;
@@ -436,12 +431,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
               onClick={() => setSaveDialogOpen(true)}
               className="flex items-center gap-1.5"
             >
-              {isRegulationSaved ? (
+              {isDocumentSavedToProject ? (
                 <BookmarkCheck className="h-4 w-4" />
               ) : (
                 <Bookmark className="h-4 w-4" />
               )}
-              <span className="hidden sm:inline">{isRegulationSaved ? 'Saved' : 'Save'}</span>
+              <span className="hidden sm:inline">{isDocumentSavedToProject ? 'Saved' : 'Save'}</span>
             </Button>
           </div>
         </div>
@@ -529,13 +524,19 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         editingHighlightId={editingHighlightId}
       />
 
-      {/* Save Dialog */}
-      <SaveToFolderDialog
+      {/* Save to Project Dialog */}
+      <SaveToProjectDialog
         open={saveDialogOpen}
         onOpenChange={setSaveDialogOpen}
-        regulationId={docId}
-        currentFolderId={currentFolderId}
-        onSave={handleSaveToFolder}
+        documentId={docId}
+        documentTitle={transformedRegulation.title}
+        documentSource={
+          transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
+          transformedRegulation.sourceName === 'Michigan Administrative Code'
+            ? 'mac'
+            : 'mcl'
+        }
+        sectionNumber={transformedRegulation.section_number}
       />
     </div>
   );
