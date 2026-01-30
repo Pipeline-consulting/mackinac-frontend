@@ -1,73 +1,66 @@
 
-# Plan: Make Library Search Results Responsive in Add File Modal
 
-## Problem Analysis
+## Overview
 
-The "Add File" modal's library search results are stretching horizontally when titles are long, causing the modal to expand beyond its intended `max-w-2xl` width. This is a CSS constraint chain issue where the inner content isn't being properly bounded.
+Implement a double-tap delete confirmation with animated feedback for the X (remove) buttons in the Files tab of project details. The X button will have a light red hover state, and require two clicks to confirm deletion - with the icon rotating 90 degrees after the first click.
 
-Looking at the screenshot, long document titles like "286.705 Vegetable seed in containers of 1 pound or less and flower seed; required informa..." are pushing the width instead of being truncated.
+## Changes
 
-## Root Cause
+### 1. Create a Reusable Delete Button Component
 
-The CSS "constraint chain" has gaps. For text truncation to work properly, every parent element from the modal down to the text element must have explicit width constraints. Currently:
+Create a new component `src/components/projects/DeleteButton.tsx` that encapsulates the double-tap delete logic:
 
-- `DialogContent` has `max-w-2xl overflow-hidden` 
-- Results wrapper has `divide-y w-full` but no overflow constraint
-- Row container has `overflow-hidden` but sits inside an unconstrained wrapper
+- **Initial state**: X icon with light red background on hover (`hover:bg-red-100 hover:text-red-600`)
+- **First click (armed state)**:
+  - X icon rotates 90 degrees with smooth animation
+  - Background stays light red fill (`bg-red-100 text-red-600`)
+  - Start a 3-second auto-reset timer
+- **Second click**: Execute the actual delete callback
+- **Auto-reset**: After 3 seconds, if no second click, reset to initial state (rotate back, remove red background)
 
-## Solution
+### 2. Update ProjectFilesTab.tsx
 
-Strengthen the constraint chain by adding `overflow-hidden` at key container levels and ensuring `min-w-0` is applied to flex children that should truncate.
+Replace the three existing simple X button instances with the new `DeleteButton` component:
 
-### Changes to `src/components/projects/AddFileDialog.tsx`
+- **Line 267-280**: Remove button for library/linked documents
+- **Line 362-373**: Remove button for URL links
+- **Line 402-411**: Remove button for uploaded files
 
-1. **Results wrapper div** (currently line 324): Add `overflow-hidden` to the `divide-y w-full` container
+Each will use the new component, passing the appropriate `onDelete` callback.
 
-2. **Row container** (lines 328-336): Ensure it has proper constraints for flexbox truncation
+### 3. Component Implementation Details
 
-3. **Title text element** (line 361): Already has `truncate`, but verify parent has `min-w-0`
-
-### Specific Code Changes
-
-**Line 313** - Add `overflow-hidden` to the outer scrollable container:
-```tsx
-// Before
-<div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
-
-// After (ensure overflow-x is properly hidden)
-<div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
-```
-This is already correct.
-
-**Line 324** - Add overflow control to the results wrapper:
-```tsx
-// Before
-<div className="divide-y w-full">
-
-// After
-<div className="divide-y w-full overflow-hidden">
-```
-
-**Line 345** - The content container already has `flex-1 min-w-0 overflow-hidden`, which should work. However, the parent row (line 332) should also have `min-w-0`:
-```tsx
-// Before
-"flex items-start gap-3 px-3 py-2.5 transition-colors w-full max-w-full overflow-hidden"
-
-// After - Add min-w-0 for proper flex shrinking
-"flex items-start gap-3 px-3 py-2.5 transition-colors w-full min-w-0 overflow-hidden"
+```text
+DeleteButton Component Structure:
++----------------------------------+
+| Props:                           |
+|   - onDelete: () => void         |
+|   - title?: string               |
++----------------------------------+
+| State:                           |
+|   - isArmed: boolean             |
+|   - timeoutRef: for auto-reset   |
++----------------------------------+
+| Behavior:                        |
+|   Click 1 -> arm (rotate, red)   |
+|   Click 2 -> execute delete      |
+|   3s timeout -> reset to normal  |
++----------------------------------+
 ```
 
-## Summary of Changes
+### 4. Styling Specifications
 
-| Location | Change |
-|----------|--------|
-| Line 324 | Add `overflow-hidden` to `divide-y w-full` wrapper |
-| Line 332 | Replace `max-w-full` with `min-w-0` on the row flex container |
+- **Default**: Ghost button, no background
+- **Hover (not armed)**: `bg-red-100 text-red-600` (light red fill with dark red icon)
+- **Armed state**: `bg-red-100 text-red-600` persists, X icon has `rotate-90` transform
+- **Transition**: `transition-all duration-300` for smooth rotation
 
-These minimal changes will complete the constraint chain and ensure long titles truncate properly instead of stretching the modal.
+---
 
 ## Technical Notes
 
-- `min-w-0` is crucial for flex children because flexbox items have an implicit `min-width: auto` which prevents them from shrinking below their content size
-- The `truncate` class (which applies `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`) only works when the element has a defined width constraint from its parents
-- This pattern follows the "constraint chain" methodology already documented in project memory for the Add File modal
+- The timeout cleanup will happen in a `useEffect` return function to prevent memory leaks
+- The component will stop event propagation on click to prevent row click handlers from firing
+- Uses the existing `X` icon from lucide-react
+- Follows existing patterns in `NoteCard` and `HighlightCard` but adapted for inline button usage rather than dropdown menu items
+
