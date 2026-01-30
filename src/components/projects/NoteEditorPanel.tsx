@@ -86,7 +86,7 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
           placeholder="Note title..."
           value={title}
           onChange={(e) => handleTitleChange(e.target.value)}
-          className="text-lg font-medium border-0 px-0 focus-visible:ring-0 shadow-none"
+          className="text-lg font-medium border-0 pl-3 pr-0 focus-visible:ring-0 shadow-none"
           autoFocus={isNew}
         />
       </div>
