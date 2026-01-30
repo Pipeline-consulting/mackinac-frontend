@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar as CalendarIcon, StickyNote, ChevronRight, Plus, X } from "lucide-react";
+import { Calendar as CalendarIcon, StickyNote, ChevronRight, Plus, X, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,12 +94,14 @@ function formatTimeOption(time: string) {
   return format(date, "h:mm a");
 }
 
-function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: (eventId: string, templateId: string | null) => void }) {
+function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: (eventId: string, templateId: string | null, customQuestions: string[]) => void }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [donorName, setDonorName] = useState("");
   const [questionTemplateId, setQuestionTemplateId] = useState("");
+  const [customQuestions, setCustomQuestions] = useState<string[]>([]);
+  const [newQuestion, setNewQuestion] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedTime, setSelectedTime] = useState("10:00");
   const [duration, setDuration] = useState("60");
@@ -118,6 +120,41 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
       return data as QuestionTemplate[];
     }
   });
+
+  // When template is selected, populate customQuestions
+  const handleTemplateChange = (templateId: string) => {
+    setQuestionTemplateId(templateId);
+    const template = templates.find(t => t.id === templateId);
+    if (template) {
+      setCustomQuestions([...template.questions]);
+    } else {
+      setCustomQuestions([]);
+    }
+  };
+
+  const handleQuestionChange = (index: number, value: string) => {
+    const updated = [...customQuestions];
+    updated[index] = value;
+    setCustomQuestions(updated);
+  };
+
+  const handleDeleteQuestion = (index: number) => {
+    setCustomQuestions(customQuestions.filter((_, i) => i !== index));
+  };
+
+  const handleAddQuestion = () => {
+    if (newQuestion.trim()) {
+      setCustomQuestions([...customQuestions, newQuestion.trim()]);
+      setNewQuestion("");
+    }
+  };
+
+  const handleAddQuestionKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAddQuestion();
+    }
+  };
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -143,12 +180,12 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
         .single();
       
       if (error) throw error;
-      return { event: data, templateId: questionTemplateId || null };
+      return { event: data, templateId: questionTemplateId || null, customQuestions };
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["meeting-events"] });
       toast.success("Meeting created");
-      onSuccess(result.event.id, result.templateId);
+      onSuccess(result.event.id, result.templateId, result.customQuestions);
     },
     onError: (error: any) => {
       toast.error(error.message || "Failed to create meeting");
@@ -194,7 +231,7 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
 
       <div className="space-y-2">
         <Label htmlFor="questions">Questions Template</Label>
-        <Select value={questionTemplateId} onValueChange={setQuestionTemplateId}>
+        <Select value={questionTemplateId} onValueChange={handleTemplateChange}>
           <SelectTrigger>
             <SelectValue placeholder="Select a question set..." />
           </SelectTrigger>
@@ -211,6 +248,56 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
           </SelectContent>
         </Select>
       </div>
+
+      {/* Editable Questions List */}
+      {customQuestions.length > 0 && (
+        <div className="space-y-3">
+          <Label>Questions</Label>
+          <div className="space-y-2">
+            {customQuestions.map((question, index) => (
+              <div key={index} className="flex items-start gap-2">
+                <Input
+                  value={question}
+                  onChange={(e) => handleQuestionChange(index, e.target.value)}
+                  className="flex-1 text-sm"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 h-10 w-10 text-muted-foreground hover:text-destructive"
+                  onClick={() => handleDeleteQuestion(index)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Add New Question */}
+      {questionTemplateId && (
+        <div className="flex items-center gap-2">
+          <Input
+            placeholder="Add a question..."
+            value={newQuestion}
+            onChange={(e) => setNewQuestion(e.target.value)}
+            onKeyDown={handleAddQuestionKeyDown}
+            className="flex-1 text-sm"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="shrink-0 h-10 w-10"
+            onClick={handleAddQuestion}
+            disabled={!newQuestion.trim()}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
 
       <div className="space-y-4">
         <div className="space-y-2">
@@ -288,7 +375,7 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
   );
 }
 
-function CreateMeetingScreen({ onClose, onCreated }: { onClose: () => void; onCreated: (eventId: string, templateId: string | null) => void }) {
+function CreateMeetingScreen({ onClose, onCreated }: { onClose: () => void; onCreated: (eventId: string, templateId: string | null, customQuestions: string[]) => void }) {
   const isMobile = useIsMobile();
 
   if (isMobile) {
@@ -332,10 +419,10 @@ export default function AINotesPage() {
   const navigate = useNavigate();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const handleMeetingCreated = (eventId: string, templateId: string | null) => {
+  const handleMeetingCreated = (eventId: string, templateId: string | null, customQuestions: string[]) => {
     setIsCreateOpen(false);
-    // Navigate to the event detail page with the template ID so questions load
-    navigate(`/ai-notes/${eventId}`, { state: { templateId } });
+    // Navigate to the event detail page with the template ID and custom questions
+    navigate(`/ai-notes/${eventId}`, { state: { templateId, customQuestions } });
   };
 
   // Fetch meetings from database
