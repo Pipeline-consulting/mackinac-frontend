@@ -1,157 +1,88 @@
 
-# Meeting Notes Email Implementation
+# Skip to Results View for Already-Recorded Meetings
 
 ## Overview
-Create a new email template for sending meeting notes (with answered questions and transcript) to selected team members, then integrate it with the existing SendNotesView component to actually send the emails.
+When navigating to a meeting that already has a recorded transcript, the user should be taken directly to the results view (showing questions, answers, and transcript) instead of the recording view. This avoids confusion and prevents users from accidentally re-recording over existing notes.
 
-## Components to Create/Modify
+## Current Behavior
+- `EventDetailPage` always starts with `viewState = 'recording'`
+- Users see the recording interface even if they've already completed the recording
+- No existing notes data is loaded from the database on page load
 
-### 1. New Email Template: `MeetingNotesEmail`
-**Files:**
-- `src/emails/templates/MeetingNotesEmail.tsx` (frontend preview)
-- `supabase/functions/_shared/MeetingNotesEmail.tsx` (edge function version)
+## Proposed Changes
 
-**Template Design:**
-- Header with Mackinac Center branding (consistent with other emails)
-- Meeting details section: donor name, meeting type, date/time
-- Questions & Answers section: each question with its corresponding answer/excerpt
-- Full Transcript section: collapsible or full display of the transcript
-- Footer with sender info (who sent the notes)
+### File: `src/pages/EventDetailPage.tsx`
 
-**Props:**
+**1. Add a query to fetch existing meeting notes:**
 ```typescript
-interface MeetingNotesEmailProps {
-  recipientName: string;
-  senderName: string;
-  donorName: string;
-  meetingType: string;
-  meetingDate: string;
-  questions: Array<{ question: string; answer: string }>;
-  transcript: string;
-}
+const { data: existingNotes, isLoading: isLoadingNotes } = useQuery({
+  queryKey: ["meeting-notes", eventId, user?.id],
+  queryFn: async () => {
+    if (!eventId || !user?.id) return null;
+    
+    const { data, error } = await supabase
+      .from("meeting_notes")
+      .select("transcript, answered_questions, recording_duration")
+      .eq("meeting_event_id", eventId)
+      .eq("user_id", user.id)
+      .single();
+    
+    if (error && error.code !== 'PGRST116') throw error; // PGRST116 = not found
+    return data;
+  },
+  enabled: !!eventId && !!user?.id
+});
 ```
 
-### 2. New Edge Function: `send-meeting-notes`
-**File:** `supabase/functions/send-meeting-notes/index.ts`
+**2. Initialize state from existing notes:**
+Add a `useEffect` that runs after notes are loaded to:
+- Set the transcript from `existingNotes.transcript`
+- Populate the `answeredQuestions` Map from `existingNotes.answered_questions`
+- Set `recordingDuration` from `existingNotes.recording_duration`
+- Switch `viewState` to `'results'` if transcript exists
 
-**Functionality:**
-- Accept array of recipient IDs, meeting data, Q&A pairs, and transcript
-- Fetch recipient emails from profiles table
-- Render the MeetingNotesEmail template for each recipient
-- Send via Resend API
-- Return success/failure status
+**3. Update the `useVoiceRecording` hook usage:**
+The hook may need to accept initial values for `transcript` and `answeredQuestions`, or we manage these separately in the page component.
 
-**Request payload:**
-```typescript
-interface SendMeetingNotesRequest {
-  recipientIds: string[];
-  donorName: string;
-  meetingType: string;
-  meetingDate: string;
-  questions: Array<{ question: string; answer: string }>;
-  transcript: string;
-  senderName: string;
-}
+**4. Update loading state:**
+Combine `isLoadingEvent` and `isLoadingNotes` to show the loader until both are complete.
+
+## Data Flow
+
+```text
+User clicks on meeting card
+        |
+        v
+EventDetailPage loads
+        |
+        +--> Fetch meeting event
+        +--> Fetch existing meeting_notes
+        |
+        v
+Notes exist?
+    |
+    +-- YES --> Pre-populate transcript & answeredQuestions
+    |           Set viewState = 'results'
+    |           Show Q&A and transcript
+    |
+    +-- NO --> viewState = 'recording'
+               Show recording interface
 ```
-
-### 3. Update SendNotesView Component
-**File:** `src/components/ai-notes/SendNotesView.tsx`
-
-**Changes:**
-- Update `onSend` prop interface to include meeting details
-- Pass all required data (questions, answers, transcript) to the edge function call
-
-### 4. Update EventDetailPage
-**File:** `src/pages/EventDetailPage.tsx`
-
-**Changes:**
-- Modify `handleSendNotes` to:
-  1. Prepare the questions/answers data in the correct format
-  2. Call the `send-meeting-notes` edge function with all data
-  3. Handle success (save to database + navigate) and error states
-
-### 5. Register Template in Email Preview
-**File:** `src/components/EmailTemplatePreview.tsx`
-
-**Changes:**
-- Import and add MeetingNotesEmail to the emailTemplates array
-- Include sample props for preview
-
----
 
 ## Technical Details
 
-### Email Template Structure (HTML)
-```text
-+----------------------------------+
-|  [Mackinac Center Logo]          |
-+----------------------------------+
-|  Meeting Notes                   |
-|  from [Sender Name]              |
-+----------------------------------+
-|  Donor: [Donor Name]             |
-|  Meeting: [Meeting Type]         |
-|  Date: [Meeting Date]            |
-+----------------------------------+
-|  QUESTIONS & ANSWERS             |
-|  --------------------------------|
-|  Q1: [Question text]             |
-|  A: [Answer excerpt]             |
-|  --------------------------------|
-|  Q2: [Question text]             |
-|  A: [Answer excerpt]             |
-|  ... (repeat for each)           |
-+----------------------------------+
-|  FULL TRANSCRIPT                 |
-|  [Transcript text...]            |
-+----------------------------------+
-|  Footer / Copyright              |
-+----------------------------------+
+The `answered_questions` field in the database is stored as JSONB with this structure:
+```typescript
+interface AnsweredQuestion {
+  index: number;
+  excerpt: string;
+  question: string;
+}
 ```
 
-### Edge Function Flow
-1. Validate request payload
-2. Create Supabase client with service role key
-3. Fetch recipient profile data (name, email) for all recipientIds
-4. Loop through recipients and send personalized emails
-5. Return consolidated result
+This needs to be converted back into a `Map<number, string>` (mapping index to excerpt) to match the current component state.
 
-### SendNotesView Data Flow
-```text
-EventDetailPage
-  |
-  |-- questions[] (from template/custom)
-  |-- answeredQuestions (Map<index, excerpt>)
-  |-- transcript (string)
-  |-- event (donor_name, meeting_type, scheduled_at)
-  |
-  v
-SendNotesView
-  |
-  |-- selectedContacts (user IDs)
-  |-- onSend() triggers...
-  |
-  v
-Edge Function: send-meeting-notes
-  |
-  |-- Fetches recipient emails
-  |-- Renders MeetingNotesEmail
-  |-- Sends via Resend
-```
-
-### Update to supabase/config.toml
-Add the new function configuration:
-```toml
-[functions.send-meeting-notes]
-verify_jwt = false
-```
-
----
-
-## Implementation Order
-1. Create `MeetingNotesEmail` template (both versions)
-2. Create `send-meeting-notes` edge function
-3. Update config.toml for the new function
-4. Update `SendNotesView` props and interface
-5. Update `EventDetailPage` to call the edge function
-6. Add template to EmailTemplatePreview for admin visibility
+## Edge Cases
+- If notes exist but transcript is empty, still show recording view
+- If user navigates directly via URL (no state), check database for existing notes
+- Combine loading states to prevent flashing between views
