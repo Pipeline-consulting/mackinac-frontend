@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar, StickyNote, ChevronRight, Plus, X } from "lucide-react";
+import { Calendar as CalendarIcon, StickyNote, ChevronRight, Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { format, isToday, isPast, parseISO } from "date-fns";
+import { format, isToday, isPast, parseISO, setHours, setMinutes } from "date-fns";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 interface MeetingEvent {
   id: string;
@@ -53,7 +56,7 @@ function EventCard({ event }: { event: MeetingEvent }) {
     >
       <div className="flex items-center gap-3">
         <div className="p-2.5 bg-primary/10 rounded-xl shrink-0">
-          <Calendar className="h-5 w-5 text-primary" />
+          <CalendarIcon className="h-5 w-5 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="font-medium text-foreground text-sm leading-tight line-clamp-2">
@@ -77,15 +80,30 @@ function EventCard({ event }: { event: MeetingEvent }) {
   );
 }
 
+// Time options for the time picker
+const timeOptions = [
+  "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30",
+  "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30",
+  "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30",
+  "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00"
+];
+
+function formatTimeOption(time: string) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const date = setMinutes(setHours(new Date(), hours), minutes);
+  return format(date, "h:mm a");
+}
+
 function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [donorName, setDonorName] = useState("");
   const [questionTemplateId, setQuestionTemplateId] = useState("");
-  const [scheduledDate, setScheduledDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [scheduledTime, setScheduledTime] = useState(format(new Date(), "HH:mm"));
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedTime, setSelectedTime] = useState("10:00");
   const [duration, setDuration] = useState("60");
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   // Fetch question templates
   const { data: templates = [] } = useQuery({
@@ -106,7 +124,8 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
       if (!user?.id) throw new Error("Not authenticated");
       if (!donorName.trim()) throw new Error("Donor name is required");
       
-      const scheduledAt = new Date(`${scheduledDate}T${scheduledTime}`);
+      const [hours, minutes] = selectedTime.split(":").map(Number);
+      const scheduledAt = setMinutes(setHours(selectedDate, hours), minutes);
       const selectedTemplate = templates.find(t => t.id === questionTemplateId);
       
       const { data, error } = await supabase
@@ -195,27 +214,51 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="date">Date</Label>
-          <Input
-            id="date"
-            type="date"
-            value={scheduledDate}
-            onChange={(e) => setScheduledDate(e.target.value)}
-            required
-            className="text-base"
-          />
+          <Label>Date</Label>
+          <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  !selectedDate && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {selectedDate ? format(selectedDate, "EEEE, MMMM d, yyyy") : <span>Pick a date</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) => {
+                  if (date) {
+                    setSelectedDate(date);
+                    setIsDatePickerOpen(false);
+                  }
+                }}
+                initialFocus
+                className={cn("p-3 pointer-events-auto")}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
         
         <div className="space-y-2">
           <Label htmlFor="time">Time</Label>
-          <Input
-            id="time"
-            type="time"
-            value={scheduledTime}
-            onChange={(e) => setScheduledTime(e.target.value)}
-            required
-            className="text-base"
-          />
+          <Select value={selectedTime} onValueChange={setSelectedTime}>
+            <SelectTrigger>
+              <SelectValue>{formatTimeOption(selectedTime)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent className="max-h-60">
+              {timeOptions.map((time) => (
+                <SelectItem key={time} value={time}>
+                  {formatTimeOption(time)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         
         <div className="space-y-2">
@@ -341,7 +384,7 @@ export default function AINotesPage() {
         <div className="text-center py-12 text-muted-foreground">Loading meetings...</div>
       ) : meetings.length === 0 ? (
         <Card className="p-8 text-center">
-          <Calendar className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
+          <CalendarIcon className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
           <h3 className="font-medium text-foreground mb-2">No meetings yet</h3>
           <p className="text-sm text-muted-foreground mb-4">
             Create your first meeting to start taking notes
