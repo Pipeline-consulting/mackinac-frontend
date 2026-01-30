@@ -15,6 +15,7 @@ import { WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { MainLayout } from "./layouts/MainLayout";
 import AINotesLayout from "./layouts/AINotesLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { MobileAdvancementRedirect } from "./components/MobileAdvancementRedirect";
 import HomePage from "./pages/HomePage";
 import ChatPage from "./pages/ChatPage";
 import ProjectsPage from "./pages/ProjectsPage";
@@ -63,7 +64,7 @@ const App = () => (
                         <Route path="/setup-account" element={<SetupAccountPage />} />
                         <Route path="/verify-otp" element={<OTPVerificationPage />} />
                         <Route path="/" element={<MainLayout />}>
-                          <Route index element={<ChatPage />} />
+                          <Route index element={<MobileAdvancementRedirect><ChatPage /></MobileAdvancementRedirect>} />
                           <Route path="library" element={<HomePage />} />
                           <Route path="chat" element={<ChatPage />} />
                           
