@@ -1,52 +1,59 @@
 
-
-## White Background for Note Editor Panel
+## Make Input and Textarea Backgrounds White by Default
 
 ### Overview
-Update the NoteEditorPanel component so the entire right panel has a consistent white background from the header all the way down to the footer.
+Update the base `Input` and `Textarea` UI components to have a white background by default, while preserving the current gray background appearance of the chat modal on the Chat page.
 
 ---
 
 ### Changes Required
 
-**File: `src/components/projects/NoteEditorPanel.tsx`**
+#### 1. Input Component
+**File: `src/components/ui/input.tsx`**
 
-| Element | Current | Updated |
-|---------|---------|---------|
-| Main container | No background | `bg-white` |
-| Header | `bg-muted/30` | `bg-white` |
-| Footer (Unsaved changes) | `bg-muted/30` | `bg-white` |
+| Current | Updated |
+|---------|---------|
+| `bg-background` | `bg-white` |
+
+The input will use `bg-white` instead of `bg-background` (which resolves to a light gray `0 0% 96%`).
 
 ---
 
-### Technical Details
+#### 2. Textarea Component  
+**File: `src/components/ui/textarea.tsx`**
 
-The main container wrapper at line 52 will receive a `bg-white` class:
-```tsx
-<div className="flex flex-col h-full bg-white">
-```
+| Current | Updated |
+|---------|---------|
+| `bg-background` | `bg-white` |
 
-The header section at line 54 will change from:
-```tsx
-<div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-```
-To:
-```tsx
-<div className="flex items-center justify-between p-3 border-b border-border bg-white">
-```
+Same change for consistency - all form inputs will now be white by default.
 
-The footer section at line 105 will change from:
-```tsx
-<div className="px-4 py-2 border-t border-border bg-muted/30">
-```
-To:
-```tsx
-<div className="px-4 py-2 border-t border-border bg-white">
-```
+---
+
+#### 3. Preserve Chat Page Appearance
+**File: `src/pages/ChatPage.tsx`**
+
+The chat input textarea already has a wrapper with `bg-background`. To ensure the textarea itself doesn't override this with white, we'll explicitly add `bg-background` to the textarea's className:
+
+| Line | Current | Updated |
+|------|---------|---------|
+| ~2049 | `className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none"` | `className="min-h-[60px] max-h-[200px] resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-b-none bg-background"` |
+
+This ensures the chat modal input retains the original gray background while all other inputs in the application become white.
+
+---
+
+### Summary of Files
+
+| File | Change |
+|------|--------|
+| `src/components/ui/input.tsx` | `bg-background` → `bg-white` |
+| `src/components/ui/textarea.tsx` | `bg-background` → `bg-white` |
+| `src/pages/ChatPage.tsx` | Add explicit `bg-background` to chat textarea |
 
 ---
 
 ### Result
-
-The entire note editor panel will have a clean, consistent white background throughout - header, content area, and footer - matching the design shown in the screenshot.
-
+- All input fields across the app will have a white background
+- The "Search files..." input shown in the screenshot will be white
+- The chat page input will remain unchanged with its gray background
