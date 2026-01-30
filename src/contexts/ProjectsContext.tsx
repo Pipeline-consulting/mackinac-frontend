@@ -37,6 +37,7 @@ export interface Project {
   id: string;
   title: string;
   description: string;
+  coverImageUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -81,8 +82,8 @@ interface ProjectsContextType {
   projectLinks: ProjectLink[];
   projectNotes: ProjectNote[];
   isLoading: boolean;
-  createProject: (title: string, description: string) => Promise<string | null>;
-  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => Promise<void>;
+  createProject: (title: string, description: string, coverImageUrl?: string | null) => Promise<string | null>;
+  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl">>) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   getProject: (id: string) => Project | undefined;
   getProjectDocuments: (projectId: string) => ProjectDocument[];
@@ -120,6 +121,7 @@ const dbProjectToProject = (row: any): Project => ({
   id: row.id,
   title: row.title,
   description: row.description || '',
+  coverImageUrl: row.cover_image_url || null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -423,7 +425,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   }, [isAuthenticated, user, fetchProjectData, migrateLocalStorageData]);
 
   // ====== PROJECT CRUD ======
-  const createProject = async (title: string, description: string): Promise<string | null> => {
+  const createProject = async (title: string, description: string, coverImageUrl?: string | null): Promise<string | null> => {
     if (!user) return null;
 
     try {
@@ -433,6 +435,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
           user_id: user.id,
           title,
           description,
+          cover_image_url: coverImageUrl || null,
         })
         .select()
         .single();
@@ -448,13 +451,19 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description">>) => {
+  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl">>) => {
     if (!user) return;
 
     try {
+      // Convert to DB column names
+      const dbUpdates: Record<string, any> = {};
+      if (updates.title !== undefined) dbUpdates.title = updates.title;
+      if (updates.description !== undefined) dbUpdates.description = updates.description;
+      if (updates.coverImageUrl !== undefined) dbUpdates.cover_image_url = updates.coverImageUrl;
+
       const { error } = await supabase
         .from('projects')
-        .update(updates)
+        .update(dbUpdates)
         .eq('id', id);
 
       if (error) throw error;

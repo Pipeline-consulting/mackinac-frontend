@@ -263,6 +263,18 @@ export default function ProjectDetailPage() {
         "transition-all duration-300 overflow-auto",
         isPanelOpen ? "w-1/2" : "w-full"
       )}>
+        {/* Cover Image Banner */}
+        {project.coverImageUrl && (
+          <div className="relative w-full h-48 bg-muted">
+            <img 
+              src={project.coverImageUrl} 
+              alt={`${project.title} cover`}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+          </div>
+        )}
+
         <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between">
