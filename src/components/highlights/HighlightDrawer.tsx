@@ -193,8 +193,8 @@ export function HighlightDrawer({
             </div>
           </div>
 
-          {/* Note Section */}
-          <div className="space-y-2">
+          {/* Note Section - fills remaining space */}
+          <div className="flex-1 flex flex-col space-y-2 min-h-0">
             <Label htmlFor="note" className="text-sm font-medium">
               Note {!isEditing && <span className="text-destructive">*</span>}
             </Label>
@@ -203,7 +203,7 @@ export function HighlightDrawer({
               placeholder="Add your notes here..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="min-h-24 resize-none"
+              className="flex-1 resize-none min-h-24"
             />
           </div>
 
