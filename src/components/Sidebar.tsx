@@ -43,7 +43,7 @@ export function Sidebar() {
   
   return (
     <>
-      <div className="w-16 h-screen flex flex-col text-sidebar-foreground bg-mine-shaft-900 overflow-hidden">
+      <div className="hidden md:flex w-16 h-screen flex-col text-sidebar-foreground bg-mine-shaft-900 overflow-hidden">
         {/* Logo - now clickable to open workspace switcher */}
         <div className="p-3 flex justify-center">
           <button 
