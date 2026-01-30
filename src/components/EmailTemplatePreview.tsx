@@ -8,6 +8,7 @@ import { PasswordResetEmail } from "@/emails/templates/PasswordResetEmail";
 import { ContactConfirmationEmail } from "@/emails/templates/ContactConfirmationEmail";
 import { ContactNotificationEmail } from "@/emails/templates/ContactNotificationEmail";
 import { InviteEmail } from "@/emails/templates/InviteEmail";
+import { MeetingNotesEmail } from "@/emails/templates/MeetingNotesEmail";
 import { renderEmailToHtml, EmailTemplate } from "@/emails/emailRenderer";
 
 const emailTemplates: EmailTemplate[] = [
@@ -62,6 +63,25 @@ const emailTemplates: EmailTemplate[] = [
       email: "john.doe@example.com",
       subject: "General Inquiry",
       message: "I have a question about your services...",
+    },
+  },
+  {
+    id: "meeting-notes",
+    name: "Meeting Notes",
+    description: "Sent to team members with meeting notes, Q&A, and transcript",
+    component: MeetingNotesEmail,
+    sampleProps: {
+      recipientName: "Jane Smith",
+      senderName: "John Doe",
+      donorName: "Robert Johnson",
+      meetingType: "Capital Campaign",
+      meetingDate: "January 30, 2025 at 2:00 PM",
+      questions: [
+        { question: "What were the donor's primary interests discussed?", answer: "The donor expressed strong interest in education reform and workforce development programs." },
+        { question: "What is their current capacity and inclination to give?", answer: "They mentioned a potential gift range of $50,000-$100,000 for the right initiative." },
+        { question: "What are the agreed-upon next steps?", answer: "Schedule a facility tour and follow up with impact report from last year's programs." },
+      ],
+      transcript: "This is a sample transcript of the meeting conversation. The donor discussed their family's history of philanthropy and their desire to make a meaningful impact in the community...",
     },
   },
 ];

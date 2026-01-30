@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.groq-analyze-answers]
 verify_jwt = false
+
+[functions.send-meeting-notes]
+verify_jwt = false
