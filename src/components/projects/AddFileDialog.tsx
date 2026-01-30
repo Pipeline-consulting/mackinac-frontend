@@ -321,7 +321,7 @@ export function AddFileDialog({
                     Start typing to search Michigan Compiled Laws (MCL) and Michigan Administrative Code (MAC)
                   </div>
                 ) : (
-                  <div className="divide-y w-full">
+                  <div className="divide-y w-full overflow-hidden">
                     {results.map((result) => {
                       const alreadyLinked = isAlreadyLinked(result.docId);
                       return (
@@ -329,7 +329,7 @@ export function AddFileDialog({
                           key={result.docId}
                           onClick={() => !alreadyLinked && handleAddLibraryDoc(result)}
                           className={cn(
-                            "flex items-start gap-3 px-3 py-2.5 transition-colors w-full max-w-full overflow-hidden",
+                            "flex items-start gap-3 px-3 py-2.5 transition-colors w-full min-w-0 overflow-hidden",
                             alreadyLinked 
                               ? "opacity-50 cursor-not-allowed" 
                               : "cursor-pointer hover:bg-muted/50"
