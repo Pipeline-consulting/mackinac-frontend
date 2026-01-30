@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye, Link2, ExternalLink, Archive, Loader2 } from "lucide-react";
+import { Upload, FileText, File, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { LinkedDocument, ProjectLink } from "@/contexts/ProjectsContext";
 import { useNavigate } from "react-router-dom";
+import { DeleteButton } from "./DeleteButton";
 
 export interface ProjectFile {
   id: string;
@@ -265,18 +266,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onLinkedDocumentRemove(doc.id);
-                              }}
+                            <DeleteButton
+                              onDelete={() => onLinkedDocumentRemove(doc.id)}
                               title="Remove"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
+                            />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -359,18 +352,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                             >
                               <ExternalLink className="h-4 w-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onProjectLinkRemove(link.id);
-                              }}
+                            <DeleteButton
+                              onDelete={() => onProjectLinkRemove(link.id)}
                               title="Remove"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
+                            />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -400,15 +385,10 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                         {formatDistanceToNow(new Date(file.uploadedAt), { addSuffix: true })}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => onFileRemove(file.id)}
+                        <DeleteButton
+                          onDelete={() => onFileRemove(file.id)}
                           title="Remove"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
+                        />
                       </TableCell>
                     </TableRow>
                   );
