@@ -741,7 +741,7 @@ export default function ChatPage() {
           timestamp: new Date(msg.timestamp),
           // Map additional fields that might be present in stored conversations
           references: msg.references || null,
-          sources: undefined, // Hide sources for past conversations
+          sources: msg.sources || [], // Preserve sources from stored conversation
           metadata: msg.metadata || undefined,
           // Parse references for past conversations to ensure proper display
           ...(msg.role === 'assistant' && msg.content ? (() => {
