@@ -95,7 +95,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen">
       {/* Form side - now on the left */}
-      <div className="w-3/5 flex items-center justify-center p-12">
+      <div className="w-full lg:w-3/5 flex items-center justify-center p-6 md:p-12">
         <div className="w-full max-w-md">
           <div className="flex justify-center mb-8">
             <img 
@@ -214,8 +214,8 @@ export default function LoginPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Image side - now on the right */}
-      <div className="w-2/5 flex flex-col justify-start bg-mine-shaft-800 relative">
+      {/* Image side - now on the right (hidden on mobile/tablet) */}
+      <div className="hidden lg:flex w-2/5 flex-col justify-start bg-mine-shaft-800 relative">
         {/* Full background image with transparency */}
         <img 
           src="/lovable-uploads/04e7d99e-a53b-455d-9775-4f174826582d.png" 
