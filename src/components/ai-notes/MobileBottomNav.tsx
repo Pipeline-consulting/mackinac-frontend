@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom";
-import { Calendar, StickyNote, Settings } from "lucide-react";
+import { Home, CalendarDays, CalendarCog, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -11,16 +11,21 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { 
-    label: "Events", 
-    icon: Calendar, 
+    label: "Home", 
+    icon: Home, 
     path: "/ai-notes",
     matchPattern: /^\/ai-notes$/
   },
   { 
-    label: "Notes", 
-    icon: StickyNote, 
+    label: "Meetings", 
+    icon: CalendarDays, 
     path: "/ai-notes",
-    matchPattern: /^\/ai-notes\/\d+$/
+    matchPattern: /^\/ai-notes\/[a-zA-Z0-9-]+$/
+  },
+  { 
+    label: "Manage", 
+    icon: CalendarCog, 
+    path: "/ai-notes-management"
   },
   { 
     label: "Settings", 
