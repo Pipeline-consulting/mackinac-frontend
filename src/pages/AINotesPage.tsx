@@ -94,7 +94,7 @@ function formatTimeOption(time: string) {
   return format(date, "h:mm a");
 }
 
-function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSuccess: (eventId: string, templateId: string | null) => void }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
@@ -143,12 +143,12 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
         .single();
       
       if (error) throw error;
-      return data;
+      return { event: data, templateId: questionTemplateId || null };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["meeting-events"] });
       toast.success("Meeting created");
-      onSuccess();
+      onSuccess(result.event.id, result.templateId);
     },
     onError: (error: any) => {
       toast.error(error.message || "Failed to create meeting");
@@ -288,7 +288,7 @@ function CreateMeetingForm({ onClose, onSuccess }: { onClose: () => void; onSucc
   );
 }
 
-function CreateMeetingScreen({ onClose }: { onClose: () => void }) {
+function CreateMeetingScreen({ onClose, onCreated }: { onClose: () => void; onCreated: (eventId: string, templateId: string | null) => void }) {
   const isMobile = useIsMobile();
 
   if (isMobile) {
@@ -302,7 +302,7 @@ function CreateMeetingScreen({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
         <div className="flex-1 overflow-auto p-4">
-          <CreateMeetingForm onClose={onClose} onSuccess={onClose} />
+          <CreateMeetingForm onClose={onClose} onSuccess={onCreated} />
         </div>
       </div>
     );
@@ -320,7 +320,7 @@ function CreateMeetingScreen({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
         <div className="p-4">
-          <CreateMeetingForm onClose={onClose} onSuccess={onClose} />
+          <CreateMeetingForm onClose={onClose} onSuccess={onCreated} />
         </div>
       </div>
     </div>
@@ -329,7 +329,14 @@ function CreateMeetingScreen({ onClose }: { onClose: () => void }) {
 
 export default function AINotesPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  const handleMeetingCreated = (eventId: string, templateId: string | null) => {
+    setIsCreateOpen(false);
+    // Navigate to the event detail page with the template ID so questions load
+    navigate(`/ai-notes/${eventId}`, { state: { templateId } });
+  };
 
   // Fetch meetings from database
   const { data: meetings = [], isLoading } = useQuery({
@@ -446,7 +453,12 @@ export default function AINotesPage() {
         </>
       )}
 
-      {isCreateOpen && <CreateMeetingScreen onClose={() => setIsCreateOpen(false)} />}
+      {isCreateOpen && (
+        <CreateMeetingScreen 
+          onClose={() => setIsCreateOpen(false)} 
+          onCreated={handleMeetingCreated}
+        />
+      )}
     </div>
   );
 }
