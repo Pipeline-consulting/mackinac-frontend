@@ -1,18 +1,11 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { useWorkspace } from "../contexts/WorkspaceContext";
 import { Calendar, Settings, Home } from "lucide-react";
 
 export function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { workspace } = useWorkspace();
-
-  // Only show mobile nav for Advancement workspace
-  if (workspace !== 'advancement') {
-    return null;
-  }
 
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
