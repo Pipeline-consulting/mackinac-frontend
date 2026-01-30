@@ -91,13 +91,19 @@ const handler = async (req: Request): Promise<Response> => {
         );
 
         const emailResponse = await resend.emails.send({
-          from: "Mackinac Center <noreply@mackinac.org>",
+          from: "Mackinac Center <noreply@research.mackinac.org>",
           to: [recipient.email],
           subject: `Meeting Notes: ${donorName} - ${meetingType}`,
           html: emailHtml,
         });
 
-        console.log(`Email sent to ${recipient.email}:`, emailResponse);
+        console.log(`Email response for ${recipient.email}:`, emailResponse);
+
+        if (emailResponse.error) {
+          console.error(`Email failed for ${recipient.email}:`, emailResponse.error);
+          return { success: false, recipientId: recipient.id, error: emailResponse.error.message };
+        }
+
         return { success: true, recipientId: recipient.id, email: recipient.email };
       })
     );
