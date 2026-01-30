@@ -29,6 +29,9 @@ const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mack
 export const MCL_SOURCE_ID = '688a720bd2adcbdc6c76d1ee';
 export const MAC_SOURCE_ID = '688a720cd2adcbdc6c76d1ef';
 
+/** Always use this agent for document generation. */
+export const DOCUMENT_GENERATION_AGENT_ID = '697bec1ac376b7041fd474d3';
+
 // Types for dropdown API
 export interface DropdownChapter {
   chapter: string;
@@ -1231,5 +1234,217 @@ export const api = {
       console.error('Streaming error:', error);
       onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
     }
+  },
+
+  // ============================================
+  // Document Generation API
+  // ============================================
+
+  /**
+   * Generate or update document content using AI
+   */
+  async generateDocumentContent(
+    documentId: string,
+    userMessage: string,
+    agentId?: string
+  ): Promise<{
+    document_id: string;
+    project_id: string;
+    content: string;
+    title: string;
+    status: string;
+    word_count: number;
+    is_update: boolean;
+    timestamp: string;
+  }> {
+    console.log('🚀 [API] Generating document content...');
+    console.log('📄 Document ID:', documentId);
+    console.log('💬 User message:', userMessage.substring(0, 100) + (userMessage.length > 100 ? '...' : ''));
+    
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        user_message: userMessage,
+        agent_id: agentId || null,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      console.error('❌ [API] Document generation failed:', errorData);
+      throw new Error(errorData.detail || `Failed to generate document: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ [API] Document generated successfully');
+    console.log('📊 Word count:', data.word_count);
+    console.log('📝 Is update:', data.is_update);
+    return data;
+  },
+
+  /**
+   * Stream document content (SSE). Call onChunk for each token; then call saveDocumentAfterStream when done.
+   * Optional agent_instructions: when provided, backend uses it instead of fetching by agent_id.
+   */
+  async streamDocumentContent(
+    documentId: string,
+    userMessage: string,
+    onChunk: (chunk: string) => void,
+    agentId?: string,
+    agentInstructions?: string
+  ): Promise<void> {
+    const body: { user_message: string; agent_id: string; agent_instructions?: string } = {
+      user_message: userMessage,
+      agent_id: agentId ?? DOCUMENT_GENERATION_AGENT_ID,
+    };
+    if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(`Stream failed: ${response.status}`);
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    if (!reader) throw new Error('No reader');
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.error) throw new Error(data.error);
+            if (data.content) onChunk(data.content);
+            if (data.done) return;
+          } catch (e) {
+            if (e instanceof Error && e.message !== 'Unexpected end of JSON input') throw e;
+          }
+        }
+      }
+    }
+  },
+
+  /**
+   * Save document content and messages after stream (separate service). Call after stream completes.
+   */
+  async saveDocumentAfterStream(
+    documentId: string,
+    content: string,
+    userMessage: string
+  ): Promise<{ status: string; document_id: string }> {
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, user_message: userMessage }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Save failed: ${response.status}`);
+    }
+    return response.json();
+  },
+
+  /**
+   * Get document message history
+   */
+  async getDocumentMessages(documentId: string): Promise<{
+    document_id: string;
+    project_id: string;
+    title: string;
+    messages: Array<{
+      id: string;
+      role: string;
+      content: string;
+      created_at: string;
+    }>;
+    message_count: number;
+  }> {
+    console.log('📜 [API] Fetching document messages for:', documentId);
+    
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/messages`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to fetch messages: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ [API] Messages fetched:', data.message_count);
+    return data;
+  },
+
+  /**
+   * Get project context for a document (files, linked docs, links, highlights, notes)
+   */
+  async getDocumentContext(documentId: string): Promise<{
+    document_id: string;
+    project_id: string;
+    context: {
+      files_count: number;
+      linked_documents_count: number;
+      links_count: number;
+      highlights_count: number;
+      notes_count: number;
+      files: Array<{ id: string; name: string; type: string; ai_text_preview: string }>;
+      linked_documents: Array<{ id: string; title: string; source_type: string; section_number: string; description_preview: string }>;
+      links: Array<{ id: string; title: string; url: string; archive_title?: string; archive_description_preview?: string }>;
+      highlights: Array<{ id: string; text: string; note: string; color: string; tags: string[] }>;
+      notes: Array<{ id: string; title: string; content_preview: string }>;
+    };
+  }> {
+    console.log('📚 [API] Fetching document context for:', documentId);
+    
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/context`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to fetch context: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ [API] Context fetched - Files:', data.context.files_count,
+                'Linked (Law):', data.context.linked_documents_count,
+                'Links:', data.context.links_count,
+                'Highlights:', data.context.highlights_count,
+                'Notes:', data.context.notes_count);
+    return data;
+  },
+
+  /**
+   * Export document to PDF
+   */
+  async exportDocumentToPdf(documentId: string): Promise<Blob> {
+    console.log('📄 [API] Exporting document to PDF:', documentId);
+    
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/export/pdf`, {
+      method: 'GET',
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to export PDF: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    console.log('✅ [API] PDF exported, size:', blob.size, 'bytes');
+    return blob;
   },
 }; 

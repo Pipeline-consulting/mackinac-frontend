@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, History, ChevronDown, ChevronUp, FileText } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { History, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 import { ProjectDocument } from "@/contexts/ProjectsContext";
 import { VersionCard } from "./VersionCard";
 import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
 import { ChatInputArea } from "@/components/chat/ChatInputArea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
 
 interface DocumentChatProps {
   document: ProjectDocument;
@@ -16,139 +17,165 @@ interface DocumentChatProps {
   activeVersionId?: string | null;
 }
 
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+  isStreaming?: boolean;
+}
+
 export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVersion, activeVersionId }: DocumentChatProps) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
-  const [outlineGenerated, setOutlineGenerated] = useState(false);
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const [localMessages, setLocalMessages] = useState<ChatMessage[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const { data: profile } = useProfile(user?.id);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Load message history when opening the document
+  useEffect(() => {
+    const loadMessages = async () => {
+      try {
+        const data = await api.getDocumentMessages(document.id);
+        if (data.messages && data.messages.length > 0) {
+          setLocalMessages(
+            data.messages.map((msg) => ({
+              id: msg.id,
+              role: msg.role as "user" | "assistant",
+              content: msg.content,
+              timestamp: msg.created_at,
+            }))
+          );
+        }
+      } catch (err) {
+        console.error("Failed to load document messages:", err);
+      }
+    };
+    loadMessages();
+  }, [document.id]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [document.chatMessages, isLoading]);
+  }, [localMessages, isLoading]);
 
-  // Check if outline exists in chat history (for page refreshes)
-  useEffect(() => {
-    const hasOutlineInHistory = document.chatMessages.some(
-      (msg) => msg.role === "assistant" && msg.content.includes("proposed outline")
-    );
-    if (hasOutlineInHistory && !document.content) {
-      setOutlineGenerated(true);
-    }
-  }, [document.chatMessages, document.content]);
+  // Show short placeholder in left panel for assistant messages that are generated documents
+  const displayContent = (msg: ChatMessage): string => {
+    if (msg.role !== "assistant") return msg.content;
+    const c = msg.content;
+    if (!c) return c;
+    const isDocumentLike = c.length > 400 || /^\s*#\s/m.test(c);
+    if (isDocumentLike) return "Generated document. View in editor on the right.";
+    return c;
+  };
 
-  // Show initial AI message if no messages exist
-  const messages = document.chatMessages.length > 0 
-    ? document.chatMessages 
-    : [{
-        id: "initial",
-        role: "assistant" as const,
-        content: document.content 
-          ? "I've loaded your document. How can I help you refine it? You can ask me to expand sections, change the tone, add citations, or restructure the content."
-          : "Let's create your document! Tell me what you'd like to write about, and I'll help you draft an outline first. What's the main topic or goal of this document?",
-        timestamp: document.createdAt,
-      }];
-
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!input.trim() || isLoading) return;
 
     const userMessage = input.trim();
     setInput("");
+    setError(null);
+    const userMsgId = `user-${Date.now()}`;
+    const aiMsgId = `ai-${Date.now()}`;
+    const generatingPlaceholder = "Generating your document...";
+    const donePlaceholder = "Document generated. View it in the editor on the right.";
+    setLocalMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: "user", content: userMessage, timestamp: new Date().toISOString() },
+      { id: aiMsgId, role: "assistant", content: generatingPlaceholder, timestamp: new Date().toISOString(), isStreaming: true },
+    ]);
     onSendMessage(userMessage);
     setIsLoading(true);
 
-    // Simulate AI response (replace with actual API call later)
-    setTimeout(() => {
-      const isFirstMessage = document.chatMessages.length === 0;
-      
-      if (isFirstMessage && !document.content) {
-        // Generate initial outline
-        const outline = generateMockOutline(userMessage, document.title);
-        setOutlineGenerated(true);
-        onAIResponse(
-          `Great! Based on your request, here's a proposed outline for your document:\n\n${outline}\n\nWould you like any changes to the structure before I generate the full document?`,
+    let fullContent = "";
+
+    try {
+      console.log('🚀 Streaming document generation...');
+      await api.streamDocumentContent(document.id, userMessage, (chunk) => {
+        fullContent += chunk;
+        // Keep short placeholder on left; full document is shown only on the right
+        setLocalMessages((prev) =>
+          prev.map((msg) => (msg.id === aiMsgId ? { ...msg, content: generatingPlaceholder } : msg))
         );
-      } else {
-        // Refinement request
-        const refinedContent = document.content 
-          ? `${document.content}\n\n[Updated based on your request: "${userMessage}"]`
-          : generateMockDocument(document.title);
-        onAIResponse(
-          "I've updated the document based on your feedback. The changes have been applied to the editor. Is there anything else you'd like me to adjust?",
-          refinedContent
-        );
+      });
+
+      if (!fullContent) {
+        throw new Error('No content received from stream');
       }
-      setIsLoading(false);
-    }, 1500);
-  };
 
-  const handleGenerateDocument = () => {
-    setIsLoading(true);
-    
-    setTimeout(() => {
-      const content = generateMockDocument(document.title);
-      onAIResponse(
-        "I've generated your document! You can see it in the editor on the right. Feel free to edit it directly or ask me to make specific changes.",
-        content
+      setLocalMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === aiMsgId ? { ...msg, content: donePlaceholder, isStreaming: false } : msg
+        )
       );
-      setOutlineGenerated(false);
-      setIsLoading(false);
-    }, 1500);
-  };
 
-  const showGenerateButton = outlineGenerated && !document.content && !isLoading;
+      api.saveDocumentAfterStream(document.id, fullContent, userMessage).then(() => {
+        console.log('💾 Document saved');
+        toast.success('Document saved');
+      }).catch((saveErr) => {
+        console.error('Save failed:', saveErr);
+        toast.error('Document generated but save failed', { description: String(saveErr) });
+      });
+
+      onAIResponse("Document generated.", fullContent);
+      toast.success("Document generated!");
+    } catch (err) {
+      console.error('❌ Generation failed:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to generate document';
+      setError(errorMessage);
+      setLocalMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === aiMsgId
+            ? { ...msg, content: `Error: ${errorMessage}`, isStreaming: false }
+            : msg
+        )
+      );
+      toast.error("Generation failed", { description: errorMessage });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="h-full flex flex-col bg-background">
-
-      {/* Messages - scrollable area with messages flowing top to bottom */}
-      <div 
-        ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto"
-      >
-        <div className="max-w-3xl mx-auto p-4 space-y-4">
-          {messages.map((msg) => (
-            <ChatMessageBubble
-              key={msg.id}
-              role={msg.role}
-              content={msg.content}
-              avatarUrl={msg.role === "user" ? profile?.avatar_url || undefined : undefined}
-              userName={msg.role === "user" ? profile?.name || undefined : undefined}
-              isStreaming={false}
-            />
-          ))}
-
-          {isLoading && (
-            <ChatMessageBubble
-              role="assistant"
-              content=""
-              isStreaming={true}
-            />
-          )}
-          
-          <div ref={messagesEndRef} />
-        </div>
-      </div>
-
-      {/* Generate Document Button */}
-      {showGenerateButton && (
-        <div className="px-4 py-3 bg-background">
-          <div className="max-w-3xl mx-auto">
-            <Button 
-              onClick={handleGenerateDocument}
-              className="w-full"
-              size="lg"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              Generate Document
-            </Button>
+      {/* Error Banner */}
+      {error && (
+        <div className="px-4 py-2 bg-destructive/10 border-b border-destructive/20">
+          <div className="max-w-3xl mx-auto flex items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4" />
+            {error}
           </div>
         </div>
       )}
+
+      {/* Message history (loaded via getDocumentMessages on mount) */}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="max-w-3xl mx-auto p-4 space-y-4">
+          {localMessages.length === 0 && !isLoading && (
+            <div className="text-center text-muted-foreground text-sm py-4">
+              {document.content
+                ? "Describe how you want to refine the document. The updated content will appear in the editor on the right."
+                : "Describe what document you want to create. Your project's files, linked laws, links, highlights, and notes will be used. The generated document will appear on the right."}
+            </div>
+          )}
+          {localMessages.map((msg) => (
+            <ChatMessageBubble
+              key={msg.id}
+              role={msg.role}
+              content={displayContent(msg)}
+              avatarUrl={msg.role === "user" ? profile?.avatar_url : undefined}
+              userName={msg.role === "user" ? profile?.name : undefined}
+              isStreaming={msg.isStreaming ?? false}
+            />
+          ))}
+          {isLoading && !localMessages.some((m) => m.isStreaming) && (
+            <ChatMessageBubble role="assistant" content="" isStreaming />
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
 
       {/* Version History */}
       {document.versions.length > 0 && (
@@ -191,75 +218,9 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         value={input}
         onChange={setInput}
         onSubmit={handleSubmit}
-        placeholder="Ask AI to refine your draft..."
+        placeholder={document.content ? "Ask AI to refine your document..." : "Describe what document you want to create..."}
         isLoading={isLoading}
       />
     </div>
   );
-}
-
-// Mock functions for generating content (replace with actual AI integration)
-function generateMockOutline(topic: string, title: string): string {
-  return `**${title}**
-
-1. **Executive Summary**
-   - Key findings and recommendations
-
-2. **Introduction**
-   - Background and context
-   - Purpose of this document
-
-3. **Analysis**
-   - Current state assessment
-   - Key challenges identified
-   - Stakeholder perspectives
-
-4. **Recommendations**
-   - Primary recommendation
-   - Supporting actions
-   - Implementation timeline
-
-5. **Conclusion**
-   - Summary of key points
-   - Call to action`;
-}
-
-function generateMockDocument(title: string): string {
-  return `# ${title}
-
-## Executive Summary
-
-This document presents a comprehensive analysis of the subject matter, outlining key findings and actionable recommendations for stakeholders.
-
-## Introduction
-
-The purpose of this document is to provide a thorough examination of the topic at hand. This analysis draws from multiple sources and perspectives to offer a balanced and well-researched perspective.
-
-### Background
-
-Understanding the historical context is essential for grasping the current landscape and future implications of this subject.
-
-## Key Findings
-
-1. **Finding One**: Initial analysis reveals significant patterns that warrant further investigation.
-
-2. **Finding Two**: Stakeholder feedback indicates strong interest in pursuing alternative approaches.
-
-3. **Finding Three**: Comparative analysis with similar cases provides valuable insights for decision-making.
-
-## Recommendations
-
-Based on the analysis presented above, we recommend the following course of action:
-
-- **Primary Recommendation**: Implement a phased approach to address the identified challenges.
-- **Supporting Action 1**: Establish a working group to oversee implementation.
-- **Supporting Action 2**: Develop metrics to measure progress and outcomes.
-
-## Conclusion
-
-This document has outlined the key considerations and provided actionable recommendations. We encourage stakeholders to review these findings and engage in continued dialogue to ensure successful outcomes.
-
----
-
-*Document generated with AI assistance. Please review and edit as needed.*`;
 }

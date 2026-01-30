@@ -190,59 +190,98 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-// Convert Markdown to HTML for TipTap
+// Convert Markdown to HTML for TipTap (improved: code blocks, inline code, list wrapping)
 function markdownToHtml(markdown: string): string {
   if (!markdown) return "";
-  
-  let html = markdown;
-  
-  // Headings (must be done before other patterns)
+
+  const codeBlocks: string[] = [];
+  const CODE_PLACEHOLDER = "\x00CODEBLOCK\x00";
+
+  // 1. Protect fenced code blocks so they are not mangled by bold/italic
+  let html = markdown.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(code.replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+    return `${CODE_PLACEHOLDER}${idx}`;
+  });
+
+  // 2. Inline code (before bold/italic so * inside code is preserved)
+  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  // 3. Headings
   html = html.replace(/^### (.+)$/gm, "<h3>$1</h3>");
   html = html.replace(/^## (.+)$/gm, "<h2>$1</h2>");
   html = html.replace(/^# (.+)$/gm, "<h1>$1</h1>");
-  
-  // Horizontal rules
+
+  // 4. Horizontal rules (line that is only --- or ***)
   html = html.replace(/^---$/gm, "<hr>");
   html = html.replace(/^\*\*\*$/gm, "<hr>");
-  
-  // Bold and Italic
+
+  // 5. Bold and Italic
   html = html.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
   html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/\*(.+?)\*/g, "<em>$1</em>");
   html = html.replace(/__(.+?)__/g, "<strong>$1</strong>");
   html = html.replace(/_(.+?)_/g, "<em>$1</em>");
-  
-  // Links
-  html = html.replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
-  
-  // Blockquotes
+
+  // 6. Links
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+
+  // 7. Blockquotes
   html = html.replace(/^> (.+)$/gm, "<blockquote><p>$1</p></blockquote>");
-  
-  // Ordered lists
+
+  // 8. Ordered and unordered lists -> <li>, then wrap consecutive <li> in <ul>/<ol>
   html = html.replace(/^(\d+)\. (.+)$/gm, "<li>$2</li>");
-  
-  // Unordered lists
-  html = html.replace(/^- (.+)$/gm, "<li>$1</li>");
-  html = html.replace(/^\* (.+)$/gm, "<li>$1</li>");
-  
-  // Wrap consecutive <li> elements in <ul> or <ol>
-  // This is a simplified approach - TipTap will handle proper list formatting
-  
-  // Paragraphs - wrap plain text lines
-  html = html.split("\n").map(line => {
+  html = html.replace(/^[-*] (.+)$/gm, "<li>$1</li>");
+
+  // Wrap consecutive <li> lines in <ul>
+  const lines = html.split("\n");
+  const out: string[] = [];
+  let listBuffer: string[] = [];
+  const flushList = (wrapTag: "ul" | "ol" = "ul") => {
+    if (listBuffer.length > 0) {
+      out.push(`<${wrapTag}>${listBuffer.join("")}</${wrapTag}>`);
+      listBuffer = [];
+    }
+  };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^<li>/.test(trimmed) && trimmed.endsWith("</li>")) {
+      listBuffer.push(trimmed);
+    } else {
+      flushList();
+      if (trimmed) out.push(line);
+      else out.push("");
+    }
+  }
+  flushList();
+  html = out.join("\n");
+
+  // 9. Restore fenced code blocks
+  html = html.replace(new RegExp(`${CODE_PLACEHOLDER}(\\d+)`, "g"), (_, idx) => {
+    const code = codeBlocks[parseInt(idx, 10)];
+    return code != null ? `<pre><code>${code}</code></pre>` : "";
+  });
+
+  // 10. Paragraphs - wrap plain text lines that are not already block elements
+  html = html.split("\n").map((line) => {
     const trimmed = line.trim();
     if (!trimmed) return "";
-    if (trimmed.startsWith("<h") || 
-        trimmed.startsWith("<hr") || 
-        trimmed.startsWith("<blockquote") || 
-        trimmed.startsWith("<li") ||
-        trimmed.startsWith("<ul") ||
-        trimmed.startsWith("<ol")) {
+    if (
+      trimmed.startsWith("<h") ||
+      trimmed.startsWith("<hr") ||
+      trimmed.startsWith("<blockquote") ||
+      trimmed.startsWith("<li") ||
+      trimmed.startsWith("<ul") ||
+      trimmed.startsWith("<ol") ||
+      trimmed.startsWith("<pre") ||
+      trimmed.startsWith("<code") ||
+      trimmed.startsWith("</")
+    ) {
       return line;
     }
     return `<p>${trimmed}</p>`;
-  }).join("");
-  
+  }).join("\n");
+
   return html;
 }
 
@@ -300,6 +339,13 @@ function htmlToMarkdown(html: string): string {
         return "---\n\n";
       case "br":
         return "\n";
+      case "pre":
+        return "```\n" + children.trim() + "\n```\n\n";
+      case "code": {
+        const parentTag = element.parentElement?.tagName.toLowerCase();
+        if (parentTag === "pre") return children; // pre will wrap with ```
+        return "`" + children.replace(/`/g, "\\`") + "`";
+      }
       default:
         return children;
     }
