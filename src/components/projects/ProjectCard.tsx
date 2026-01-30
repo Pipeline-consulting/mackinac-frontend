@@ -18,9 +18,20 @@ export function ProjectCard({ project, documentCount }: ProjectCardProps) {
 
   return (
     <Card
-      className="cursor-pointer transition-all hover:shadow-md hover:border-primary/20 group"
+      className="cursor-pointer transition-all hover:shadow-md hover:border-primary/20 group overflow-hidden"
       onClick={handleClick}
     >
+      {/* Cover image header */}
+      {project.coverImageUrl && (
+        <div className="h-24 w-full overflow-hidden">
+          <img
+            src={project.coverImageUrl}
+            alt={`${project.title} cover`}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
+      
       <CardContent className="p-5">
         <div className="space-y-3">
           <h3 className="font-semibold text-lg text-foreground line-clamp-1">
