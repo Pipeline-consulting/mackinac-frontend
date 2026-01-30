@@ -6,6 +6,7 @@ import { useProjects, LinkedDocument, ProjectNote } from "@/contexts/ProjectsCon
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
+import { EditProjectDialog } from "@/components/projects/EditProjectDialog";
 import { ProjectFilesTab, ProjectFile, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { ProjectNotesTab } from "@/components/projects/ProjectNotesTab";
 import { ProjectHighlightsTab } from "@/components/projects/ProjectHighlightsTab";
@@ -58,6 +59,7 @@ export default function ProjectDetailPage() {
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
@@ -290,7 +292,7 @@ export default function ProjectDetailPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}/edit`)}>
+            <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
               <Pencil className="h-4 w-4 mr-2" />
               Edit Project
             </DropdownMenuItem>
@@ -486,6 +488,13 @@ export default function ProjectDetailPage() {
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
         projectId={project.id}
+      />
+
+      {/* Edit Project Dialog */}
+      <EditProjectDialog
+        open={isEditDialogOpen}
+        onOpenChange={setIsEditDialogOpen}
+        project={project}
       />
 
       {/* Add File Dialog */}
