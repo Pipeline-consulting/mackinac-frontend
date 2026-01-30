@@ -1,88 +1,58 @@
 
-# Skip to Results View for Already-Recorded Meetings
 
-## Overview
-When navigating to a meeting that already has a recorded transcript, the user should be taken directly to the results view (showing questions, answers, and transcript) instead of the recording view. This avoids confusion and prevents users from accidentally re-recording over existing notes.
+# Fix Email Sending - Domain Mismatch
 
-## Current Behavior
-- `EventDetailPage` always starts with `viewState = 'recording'`
-- Users see the recording interface even if they've already completed the recording
-- No existing notes data is loaded from the database on page load
+## Problem Identified
 
-## Proposed Changes
+Your verified domain in Resend is `research.mackinac.org`, but the edge function is trying to send from `noreply@mackinac.org` (root domain). These are treated as separate domains by Resend.
 
-### File: `src/pages/EventDetailPage.tsx`
-
-**1. Add a query to fetch existing meeting notes:**
-```typescript
-const { data: existingNotes, isLoading: isLoadingNotes } = useQuery({
-  queryKey: ["meeting-notes", eventId, user?.id],
-  queryFn: async () => {
-    if (!eventId || !user?.id) return null;
-    
-    const { data, error } = await supabase
-      .from("meeting_notes")
-      .select("transcript, answered_questions, recording_duration")
-      .eq("meeting_event_id", eventId)
-      .eq("user_id", user.id)
-      .single();
-    
-    if (error && error.code !== 'PGRST116') throw error; // PGRST116 = not found
-    return data;
-  },
-  enabled: !!eventId && !!user?.id
-});
+**From the logs:**
+```
+"The mackinac.org domain is not verified"
 ```
 
-**2. Initialize state from existing notes:**
-Add a `useEffect` that runs after notes are loaded to:
-- Set the transcript from `existingNotes.transcript`
-- Populate the `answeredQuestions` Map from `existingNotes.answered_questions`
-- Set `recordingDuration` from `existingNotes.recording_duration`
-- Switch `viewState` to `'results'` if transcript exists
+## Solution
 
-**3. Update the `useVoiceRecording` hook usage:**
-The hook may need to accept initial values for `transcript` and `answeredQuestions`, or we manage these separately in the page component.
+### File: `supabase/functions/send-meeting-notes/index.ts`
 
-**4. Update loading state:**
-Combine `isLoadingEvent` and `isLoadingNotes` to show the loader until both are complete.
+**Change 1: Update the "from" address (line 94)**
+```typescript
+// Current (fails)
+from: "Mackinac Center <noreply@mackinac.org>",
 
-## Data Flow
-
-```text
-User clicks on meeting card
-        |
-        v
-EventDetailPage loads
-        |
-        +--> Fetch meeting event
-        +--> Fetch existing meeting_notes
-        |
-        v
-Notes exist?
-    |
-    +-- YES --> Pre-populate transcript & answeredQuestions
-    |           Set viewState = 'results'
-    |           Show Q&A and transcript
-    |
-    +-- NO --> viewState = 'recording'
-               Show recording interface
+// Fixed (uses your verified subdomain)
+from: "Mackinac Center <noreply@research.mackinac.org>",
 ```
 
-## Technical Details
+**Change 2: Fix the success/failure tracking bug (lines 100-101)**
+The current code always returns `success: true` even when Resend returns an error. We need to check for errors:
 
-The `answered_questions` field in the database is stored as JSONB with this structure:
 ```typescript
-interface AnsweredQuestion {
-  index: number;
-  excerpt: string;
-  question: string;
+// Current (buggy - always reports success)
+console.log(`Email sent to ${recipient.email}:`, emailResponse);
+return { success: true, recipientId: recipient.id, email: recipient.email };
+
+// Fixed (properly checks for errors)
+console.log(`Email response for ${recipient.email}:`, emailResponse);
+
+if (emailResponse.error) {
+  console.error(`Email failed for ${recipient.email}:`, emailResponse.error);
+  return { success: false, recipientId: recipient.id, error: emailResponse.error.message };
 }
+
+return { success: true, recipientId: recipient.id, email: recipient.email };
 ```
 
-This needs to be converted back into a `Map<number, string>` (mapping index to excerpt) to match the current component state.
+## Summary of Changes
 
-## Edge Cases
-- If notes exist but transcript is empty, still show recording view
-- If user navigates directly via URL (no state), check database for existing notes
-- Combine loading states to prevent flashing between views
+| Line | Current | Fixed |
+|------|---------|-------|
+| 94 | `noreply@mackinac.org` | `noreply@research.mackinac.org` |
+| 100-101 | Always returns success | Checks `emailResponse.error` first |
+
+## Why This Will Work
+
+1. **Domain match**: Emails will now be sent from your verified `research.mackinac.org` subdomain
+2. **Proper error handling**: Failed emails will be correctly counted and reported
+3. **Better debugging**: Error messages will be logged when emails fail
+
