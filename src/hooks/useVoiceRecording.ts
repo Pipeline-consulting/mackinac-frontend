@@ -9,6 +9,9 @@ interface AnsweredQuestion {
 
 interface UseVoiceRecordingProps {
   questions: string[];
+  initialTranscript?: string;
+  initialAnsweredQuestions?: Map<number, string>;
+  initialRecordingDuration?: number;
 }
 
 interface UseVoiceRecordingReturn {
@@ -23,13 +26,18 @@ interface UseVoiceRecordingReturn {
 }
 
 export function useVoiceRecording({ 
-  questions, 
+  questions,
+  initialTranscript = '',
+  initialAnsweredQuestions,
+  initialRecordingDuration = 0,
 }: UseVoiceRecordingProps): UseVoiceRecordingReturn {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [answeredQuestions, setAnsweredQuestions] = useState<Map<number, string>>(new Map());
-  const [recordingDuration, setRecordingDuration] = useState(0);
+  const [transcript, setTranscript] = useState(initialTranscript);
+  const [answeredQuestions, setAnsweredQuestions] = useState<Map<number, string>>(
+    initialAnsweredQuestions ?? new Map()
+  );
+  const [recordingDuration, setRecordingDuration] = useState(initialRecordingDuration);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
