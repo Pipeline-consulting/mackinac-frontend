@@ -460,18 +460,23 @@ export default function AINotesPage() {
   const upcomingEvents = meetings.filter(e => !isToday(parseISO(e.scheduled_at)) && !isPast(parseISO(e.scheduled_at)));
   const pastEvents = meetings.filter(e => isPast(parseISO(e.scheduled_at)) && !isToday(parseISO(e.scheduled_at)));
 
+  const isMobile = useIsMobile();
+
   return (
-    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-6">
+    <div className="px-4 py-6 md:px-6 max-w-3xl mx-auto space-y-6 pb-32 md:pb-6">
       {/* Header */}
       <header className="flex items-start justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-foreground">Meeting Notes</h1>
           <p className="text-sm text-muted-foreground">Record and transcribe your donor meetings</p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} size="sm">
-          <Plus className="h-4 w-4 mr-2" />
-          New Meeting
-        </Button>
+        {/* Only show header button on desktop */}
+        {!isMobile && (
+          <Button onClick={() => setIsCreateOpen(true)} size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            New Meeting
+          </Button>
+        )}
       </header>
 
       {isLoading ? (
@@ -538,6 +543,19 @@ export default function AINotesPage() {
             </section>
           )}
         </>
+      )}
+
+      {/* Floating New Meeting button on mobile - positioned above bottom nav */}
+      {isMobile && (
+        <div className="fixed bottom-20 left-0 right-0 z-40 px-4 safe-area-inset-bottom">
+          <Button 
+            onClick={() => setIsCreateOpen(true)} 
+            className="w-full h-12 text-base font-medium shadow-lg"
+          >
+            <Plus className="h-5 w-5 mr-2" />
+            New Meeting
+          </Button>
+        </div>
       )}
 
       {isCreateOpen && (
