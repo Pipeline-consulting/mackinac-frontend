@@ -40,6 +40,14 @@ export default function AgentsPage() {
       .substring(0, 3)
       .toUpperCase();
   };
+
+  /** Route to the correct detail page: Chat and Document agents use fixed paths. */
+  const getAgentDetailPath = (agent: SystemAgent) => {
+    const name = agent.name.toLowerCase();
+    if (name.includes('chat')) return '/agents/chat-agent';
+    if (name.includes('document')) return '/agents/document-agent';
+    return `/agents/${agent.id}`;
+  };
   
   const filteredAgents = systemAgents.filter(agent => 
     agent.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -93,7 +101,7 @@ export default function AgentsPage() {
           ) : (
             filteredAgents.map(agent => {
               return (
-                <Link to={`/agents/${agent.id}`} key={agent.id}>
+                <Link to={getAgentDetailPath(agent)} key={agent.id}>
                   <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
                     <div className="flex items-start">
                       <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 bg-rose-100 text-rose-600">

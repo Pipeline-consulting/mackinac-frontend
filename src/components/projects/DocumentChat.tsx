@@ -61,6 +61,24 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [localMessages, isLoading]);
 
+  // Show initial greeting only when there are no messages from API; otherwise just show messages.
+  const NEW_DOCUMENT_GREETING =
+    "Let's create your document! Tell me what you'd like to write about, and I'll help you draft an outline first. What's the main topic or goal of this document?";
+  const initialAssistantMessage = (content: string): ChatMessage => ({
+    id: "initial",
+    role: "assistant",
+    content,
+    timestamp: document.createdAt ?? new Date().toISOString(),
+  });
+  const displayMessages: ChatMessage[] =
+    localMessages.length > 0
+      ? localMessages
+      : [
+          initialAssistantMessage(
+            document.content ? "Chat history is loading, please wait...": NEW_DOCUMENT_GREETING
+          ),
+        ];
+
   // Show short placeholder in left panel for assistant messages that are generated documents
   const displayContent = (msg: ChatMessage): string => {
     if (msg.role !== "assistant") return msg.content;
@@ -150,17 +168,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         </div>
       )}
 
-      {/* Message history (loaded via getDocumentMessages on mount) */}
+      {/* Message history: initial greeting (bot icon) when no messages, then user/assistant bubbles */}
       <div className="flex-1 overflow-y-auto min-h-0">
         <div className="max-w-3xl mx-auto p-4 space-y-4">
-          {localMessages.length === 0 && !isLoading && (
-            <div className="text-center text-muted-foreground text-sm py-4">
-              {document.content
-                ? "Describe how you want to refine the document. The updated content will appear in the editor on the right."
-                : "Describe what document you want to create. Your project's files, linked laws, links, highlights, and notes will be used. The generated document will appear on the right."}
-            </div>
-          )}
-          {localMessages.map((msg) => (
+          {displayMessages.map((msg) => (
             <ChatMessageBubble
               key={msg.id}
               role={msg.role}
@@ -170,7 +181,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
               isStreaming={msg.isStreaming ?? false}
             />
           ))}
-          {isLoading && !localMessages.some((m) => m.isStreaming) && (
+          {isLoading && !displayMessages.some((m) => m.isStreaming) && (
             <ChatMessageBubble role="assistant" content="" isStreaming />
           )}
           <div ref={messagesEndRef} />

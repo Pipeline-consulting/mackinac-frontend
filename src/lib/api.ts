@@ -910,6 +910,129 @@ export const api = {
     }
   },
 
+  // Document prompt templates API (separate collection for document-generation agent)
+  async getDocumentPromptTemplates(page: number = 1, pageSize: number = 20): Promise<PromptTemplatesResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates?page=${page}&page_size=${pageSize}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching document prompt templates:', error);
+      throw error;
+    }
+  },
+
+  async getDocumentPromptTemplate(templateId: string): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching document prompt template:', error);
+      throw error;
+    }
+  },
+
+  async createDocumentPromptTemplate(templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(templateData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error creating document prompt template:', error);
+      throw error;
+    }
+  },
+
+  async updateDocumentPromptTemplate(templateId: string, templateData: UpdatePromptTemplateRequest): Promise<PromptTemplate> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+        method: 'PUT',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(templateData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error updating document prompt template:', error);
+      throw error;
+    }
+  },
+
+  async deleteDocumentPromptTemplate(templateId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+        method: 'DELETE',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('Error deleting document prompt template:', error);
+      throw error;
+    }
+  },
+
+  async activateDocumentPromptTemplate(templateId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}/activate`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error activating document prompt template:', error);
+      throw error;
+    }
+  },
+
   // Q&A Questions API
   async getQAQuestions(page: number = 1, pageSize: number = 20): Promise<QAQuestionsResponse> {
     try {
