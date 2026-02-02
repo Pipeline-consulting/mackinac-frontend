@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { ArrowLeft, Save, Plus, Trash2, Edit } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "../hooks/use-toast";
+import { api } from "../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Label } from "../components/ui/label";
@@ -13,15 +14,8 @@ import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-
-interface PromptTemplate {
-  id: string;
-  name: string;
-  description: string;
-  instructions: string;
-  is_active: boolean;
-  created_at: string;
-}
+import { PromptTemplate } from "../types";
+import { formatLocalDate, formatLocalDateTime } from "../utils/dateUtils";
 
 export default function DocumentAgentDetailsPage() {
   const { user } = useAuth();
@@ -43,20 +37,12 @@ Guidelines:
 - Format documents with appropriate headings, lists, and paragraphs
 - Ask for clarification when the requirements are ambiguous`;
 
-  // Prompt Templates State
-  const [templates, setTemplates] = useState<PromptTemplate[]>([
-    {
-      id: "1",
-      name: "Default Document Template",
-      description: "Standard template for document generation",
-      instructions: defaultSystemPrompt,
-      is_active: true,
-      created_at: new Date().toISOString()
-    }
-  ]);
-  const [activeTemplate, setActiveTemplate] = useState<PromptTemplate | null>(templates[0]);
-  const [editableSystemPrompt, setEditableSystemPrompt] = useState(templates[0]?.instructions || '');
+  // Prompt Templates State (from document-prompt-templates API)
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [activeTemplate, setActiveTemplate] = useState<PromptTemplate | null>(null);
+  const [editableSystemPrompt, setEditableSystemPrompt] = useState(defaultSystemPrompt);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // New Template Modal State
   const [isNewTemplateModalOpen, setIsNewTemplateModalOpen] = useState(false);
@@ -72,43 +58,90 @@ Guidelines:
   const [editTemplateDescription, setEditTemplateDescription] = useState('');
   const [editTemplateInstructions, setEditTemplateInstructions] = useState('');
 
-  const handleSystemPromptChange = (value: string) => {
-    setEditableSystemPrompt(value);
-    setHasUnsavedChanges(value !== (activeTemplate?.instructions || defaultSystemPrompt));
+  const getCurrentSystemPrompt = () => activeTemplate ? activeTemplate.instructions : defaultSystemPrompt;
+
+  useEffect(() => {
+    loadTemplates();
+  }, []);
+
+  const loadTemplates = async () => {
+    try {
+      setIsLoading(true);
+      const response = await api.getDocumentPromptTemplates();
+      setTemplates(response.templates);
+      const active = response.templates.find(t => t.is_active);
+      if (active) {
+        setActiveTemplate(active);
+        setEditableSystemPrompt(active.instructions);
+      } else {
+        setActiveTemplate(null);
+        setEditableSystemPrompt(defaultSystemPrompt);
+      }
+      setHasUnsavedChanges(false);
+    } catch (error) {
+      console.error("Error loading document prompt templates:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load document prompt templates",
+        variant: "destructive",
+      });
+      setActiveTemplate(null);
+      setEditableSystemPrompt(defaultSystemPrompt);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleSaveSystemPrompt = () => {
-    if (!hasUnsavedChanges || !activeTemplate) return;
+  const handleSystemPromptChange = (value: string) => {
+    setEditableSystemPrompt(value);
+    setHasUnsavedChanges(value !== getCurrentSystemPrompt());
+  };
 
-    setTemplates(prev => prev.map(t => 
-      t.id === activeTemplate.id 
-        ? { ...t, instructions: editableSystemPrompt }
-        : t
-    ));
-    setActiveTemplate(prev => prev ? { ...prev, instructions: editableSystemPrompt } : null);
-    setHasUnsavedChanges(false);
-    
-    toast({
-      title: "Success",
-      description: `Template "${activeTemplate.name}" updated successfully`,
-    });
+  const handleSaveSystemPrompt = async () => {
+    if (!hasUnsavedChanges || !activeTemplate) return;
+    try {
+      await api.updateDocumentPromptTemplate(activeTemplate.id, {
+        name: activeTemplate.name,
+        description: activeTemplate.description,
+        instructions: editableSystemPrompt,
+      });
+      await loadTemplates();
+      setHasUnsavedChanges(false);
+      toast({
+        title: "Success",
+        description: `Template "${activeTemplate.name}" updated successfully`,
+      });
+    } catch (error) {
+      console.error("Error updating template:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update template",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCancelChanges = () => {
-    setEditableSystemPrompt(activeTemplate?.instructions || defaultSystemPrompt);
+    setEditableSystemPrompt(getCurrentSystemPrompt());
     setHasUnsavedChanges(false);
   };
 
-  const handleActivateTemplate = (template: PromptTemplate) => {
-    setTemplates(prev => prev.map(t => ({ ...t, is_active: t.id === template.id })));
-    setActiveTemplate(template);
-    setEditableSystemPrompt(template.instructions);
-    setHasUnsavedChanges(false);
-    
-    toast({
-      title: "Template Activated",
-      description: `${template.name} is now active`,
-    });
+  const handleActivateTemplate = async (template: PromptTemplate) => {
+    try {
+      await api.activateDocumentPromptTemplate(template.id);
+      await loadTemplates();
+      toast({
+        title: "Template Activated",
+        description: `${template.name} is now active`,
+      });
+    } catch (error) {
+      console.error("Error activating template:", error);
+      toast({
+        title: "Error",
+        description: "Failed to activate template",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleOpenNewTemplateModal = () => {
@@ -127,8 +160,8 @@ Guidelines:
     setActivateImmediately(true);
   };
 
-  const handleCreateNewTemplate = () => {
-    if (!newTemplateName.trim() || !newTemplateInstructions.trim()) {
+  const handleCreateNewTemplate = async () => {
+    if (!newTemplateName.trim() || !newTemplateInstructions.trim() || !user?.id) {
       toast({
         title: "Validation Error",
         description: "Please fill in all required fields",
@@ -136,30 +169,36 @@ Guidelines:
       });
       return;
     }
-
-    const newTemplate: PromptTemplate = {
-      id: Date.now().toString(),
-      name: newTemplateName.trim(),
-      description: newTemplateDescription.trim() || `Template created on ${new Date().toLocaleDateString()}`,
-      instructions: newTemplateInstructions.trim(),
-      is_active: activateImmediately,
-      created_at: new Date().toISOString()
-    };
-
-    if (activateImmediately) {
-      setTemplates(prev => prev.map(t => ({ ...t, is_active: false })).concat(newTemplate));
-      setActiveTemplate(newTemplate);
-      setEditableSystemPrompt(newTemplate.instructions);
-    } else {
-      setTemplates(prev => [...prev, newTemplate]);
+    try {
+      const templateData = {
+        name: newTemplateName.trim(),
+        description: newTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
+        instructions: newTemplateInstructions.trim(),
+        created_by: user.id,
+      };
+      const newTemplate = await api.createDocumentPromptTemplate(templateData);
+      if (activateImmediately) {
+        await api.activateDocumentPromptTemplate(newTemplate.id);
+      }
+      await loadTemplates();
+      if (activateImmediately) {
+        setActiveTemplate(newTemplate);
+        setEditableSystemPrompt(newTemplate.instructions);
+        setHasUnsavedChanges(false);
+      }
+      handleCloseNewTemplateModal();
+      toast({
+        title: "Success",
+        description: `Template "${newTemplateName}" ${activateImmediately ? "created and activated" : "created"} successfully`,
+      });
+    } catch (error) {
+      console.error("Error creating template:", error);
+      toast({
+        title: "Error",
+        description: "Failed to create template",
+        variant: "destructive",
+      });
     }
-
-    handleCloseNewTemplateModal();
-    
-    toast({
-      title: "Success",
-      description: `Template "${newTemplateName}" ${activateImmediately ? 'created and activated' : 'created'} successfully`,
-    });
   };
 
   const handleOpenEditTemplateModal = (template: PromptTemplate) => {
@@ -178,7 +217,7 @@ Guidelines:
     setEditTemplateInstructions('');
   };
 
-  const handleUpdateTemplate = () => {
+  const handleUpdateTemplate = async () => {
     if (!editTemplateName.trim() || !editTemplateInstructions.trim() || !editingTemplate) {
       toast({
         title: "Validation Error",
@@ -187,57 +226,49 @@ Guidelines:
       });
       return;
     }
-
-    const updatedTemplate = {
-      ...editingTemplate,
-      name: editTemplateName.trim(),
-      description: editTemplateDescription.trim(),
-      instructions: editTemplateInstructions.trim()
-    };
-
-    setTemplates(prev => prev.map(t => t.id === editingTemplate.id ? updatedTemplate : t));
-    
-    if (activeTemplate?.id === editingTemplate.id) {
-      setActiveTemplate(updatedTemplate);
-      setEditableSystemPrompt(updatedTemplate.instructions);
-      setHasUnsavedChanges(false);
+    try {
+      await api.updateDocumentPromptTemplate(editingTemplate.id, {
+        name: editTemplateName.trim(),
+        description: editTemplateDescription.trim(),
+        instructions: editTemplateInstructions.trim(),
+      });
+      await loadTemplates();
+      handleCloseEditTemplateModal();
+      toast({
+        title: "Success",
+        description: `Template "${editTemplateName}" updated successfully`,
+      });
+    } catch (error) {
+      console.error("Error updating template:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update template",
+        variant: "destructive",
+      });
     }
-    
-    handleCloseEditTemplateModal();
-    
-    toast({
-      title: "Success",
-      description: `Template "${editTemplateName}" updated successfully`,
-    });
   };
 
-  const handleDeleteTemplate = () => {
+  const handleDeleteTemplate = async () => {
     if (!editingTemplate) return;
-    
     if (!confirm(`Are you sure you want to delete the template "${editingTemplate.name}"? This action cannot be undone.`)) {
       return;
     }
-    
-    setTemplates(prev => prev.filter(t => t.id !== editingTemplate.id));
-    
-    if (activeTemplate?.id === editingTemplate.id) {
-      const remaining = templates.filter(t => t.id !== editingTemplate.id);
-      if (remaining.length > 0) {
-        setActiveTemplate(remaining[0]);
-        setEditableSystemPrompt(remaining[0].instructions);
-      } else {
-        setActiveTemplate(null);
-        setEditableSystemPrompt(defaultSystemPrompt);
-      }
-      setHasUnsavedChanges(false);
+    try {
+      await api.deleteDocumentPromptTemplate(editingTemplate.id);
+      await loadTemplates();
+      handleCloseEditTemplateModal();
+      toast({
+        title: "Template Deleted",
+        description: `"${editingTemplate.name}" has been deleted successfully`,
+      });
+    } catch (error) {
+      console.error("Error deleting template:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete template",
+        variant: "destructive",
+      });
     }
-    
-    handleCloseEditTemplateModal();
-    
-    toast({
-      title: "Template Deleted",
-      description: `"${editingTemplate.name}" has been deleted successfully`,
-    });
   };
 
   return (
@@ -282,51 +313,81 @@ Guidelines:
           
           <div className="flex-1 overflow-auto">
             <TabsContent value="system-prompt" className="p-3 space-y-4 h-full m-0">
+              {isLoading ? (
+                <Card>
+                  <CardContent className="flex items-center justify-center min-h-[400px]">
+                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                      <div className="animate-spin h-8 w-8 border-2 border-current border-t-transparent rounded-full" />
+                      <p>Loading document prompt templates...</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <span>Active System Prompt</span>
-                    {activeTemplate && (
-                      <Badge variant="outline" className="ml-2">
-                        {activeTemplate.name}
-                      </Badge>
+                    <span>Active instruction</span>
+                    {activeTemplate ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-normal text-muted-foreground">{activeTemplate.name}</span>
+                        <Badge variant="secondary" className="text-xs">Active</Badge>
+                      </div>
+                    ) : (
+                      <span className="text-sm font-normal text-muted-foreground">No active template</span>
                     )}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Textarea
-                    value={editableSystemPrompt}
-                    onChange={(e) => handleSystemPromptChange(e.target.value)}
-                    className="min-h-[400px] font-mono text-sm"
-                    placeholder="Enter system prompt instructions..."
-                  />
-                  
-                  {hasUnsavedChanges && (
-                    <Alert>
-                      <AlertDescription className="flex items-center justify-between">
-                        <span>You have unsaved changes to the system prompt.</span>
-                        <div className="flex gap-2">
-                          <Button variant="outline" size="sm" onClick={handleCancelChanges}>
+                  {activeTemplate ? (
+                    <>
+                      <Textarea
+                        value={editableSystemPrompt}
+                        onChange={(e) => handleSystemPromptChange(e.target.value)}
+                        className="min-h-[400px] font-mono text-sm"
+                        placeholder="Enter system prompt instructions..."
+                      />
+                      <div className="flex items-center gap-2 justify-end">
+                        {hasUnsavedChanges && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleCancelChanges}
+                          >
                             Cancel
                           </Button>
-                          <Button size="sm" onClick={handleSaveSystemPrompt}>
-                            <Save className="h-4 w-4 mr-2" />
-                            Save Changes
-                          </Button>
-                        </div>
-                      </AlertDescription>
-                    </Alert>
+                        )}
+                        <Button
+                          size="sm"
+                          onClick={handleSaveSystemPrompt}
+                          disabled={!hasUnsavedChanges}
+                        >
+                          <Save className="h-4 w-4 mr-2" />
+                          Save
+                        </Button>
+                      </div>
+                      {hasUnsavedChanges && (
+                        <Alert>
+                          <AlertDescription>You have unsaved changes.</AlertDescription>
+                        </Alert>
+                      )}
+                    </>
+                  ) : (
+                    <div className="min-h-[200px] flex flex-col items-center justify-center text-center text-muted-foreground p-6">
+                      <p className="font-medium">No active template</p>
+                      <p className="text-sm mt-1">Create a template or activate one from the <strong>Templates</strong> tab to display and edit instructions here.</p>
+                    </div>
                   )}
                 </CardContent>
               </Card>
+              )}
             </TabsContent>
 
             <TabsContent value="templates" className="p-3 space-y-4 h-full m-0">
               <div className="space-y-6">
                 <div className="flex justify-between items-center">
                   <div>
-                    <h2 className="text-lg font-semibold">Prompt Templates</h2>
-                    <p className="text-sm text-muted-foreground">Manage different versions of your system prompt</p>
+                    <h2 className="text-lg font-semibold">Document Prompt Templates</h2>
+                    <p className="text-sm text-muted-foreground">Manage different versions of the document generation system prompt</p>
                   </div>
                   <Button onClick={handleOpenNewTemplateModal}>
                     <Plus className="h-4 w-4 mr-2" />
@@ -334,6 +395,11 @@ Guidelines:
                   </Button>
                 </div>
 
+                {isLoading ? (
+                  <div className="flex items-center justify-center h-32">
+                    <div className="animate-spin h-8 w-8 border border-current border-t-transparent rounded-full" />
+                  </div>
+                ) : (
                 <div className="grid gap-4">
                   {templates.map((template) => (
                     <Card key={template.id} className={template.is_active ? "border-primary" : ""}>
@@ -348,7 +414,7 @@ Guidelines:
                             </div>
                             <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
                             <p className="text-xs text-muted-foreground mt-2">
-                              Created: {new Date(template.created_at).toLocaleDateString()}
+                              Created: {formatLocalDate(template.date_created)}
                             </p>
                           </div>
                           <div className="flex gap-2">
@@ -374,6 +440,7 @@ Guidelines:
                     </Card>
                   ))}
                 </div>
+                )}
               </div>
             </TabsContent>
           </div>

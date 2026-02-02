@@ -74,12 +74,27 @@ export interface ProjectNote {
   updatedAt: string;
 }
 
+export interface ProjectFile {
+  id: string;
+  projectId: string;
+  userId: string;
+  name: string;
+  type: string;
+  size: number;
+  storagePath: string;
+  aiText?: string;
+  aiStatus?: 'pending' | 'processing' | 'success' | 'failed';
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface ProjectsContextType {
   projects: Project[];
   documents: ProjectDocument[];
   linkedDocuments: LinkedDocument[];
   projectLinks: ProjectLink[];
   projectNotes: ProjectNote[];
+  projectFiles: ProjectFile[];
   isLoading: boolean;
   createProject: (title: string, description: string) => Promise<string | null>;
   updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => Promise<void>;
@@ -103,6 +118,10 @@ interface ProjectsContextType {
   updateNote: (id: string, updates: Partial<Pick<ProjectNote, "title" | "content">>) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
   getProjectNotes: (projectId: string) => ProjectNote[];
+  uploadProjectFile: (projectId: string, file: File) => Promise<void>;
+  deleteProjectFile: (fileId: string) => Promise<void>;
+  getProjectFiles: (projectId: string) => ProjectFile[];
+  downloadProjectFile: (fileId: string) => Promise<void>;
   refreshProjects: () => Promise<void>;
 }
 
@@ -114,9 +133,11 @@ const DOCUMENTS_STORAGE_KEY = "projectDocuments";
 const LINKED_DOCUMENTS_STORAGE_KEY = "projectLinkedDocuments";
 const PROJECT_LINKS_STORAGE_KEY = "projectLinks";
 const PROJECT_NOTES_STORAGE_KEY = "projectNotes";
+const PROJECT_FILES_DB_TABLE = "project_files";
+const PROJECT_FILES_STORAGE_BUCKET = "project-files";
 
 // Helper to convert DB rows to interfaces
-const dbProjectToProject = (row: any): Project => ({
+const dbProjectToProject = (row: { id: string; title: string; description?: string; created_at: string; updated_at: string }): Project => ({
   id: row.id,
   title: row.title,
   description: row.description || '',
@@ -124,7 +145,7 @@ const dbProjectToProject = (row: any): Project => ({
   updatedAt: row.updated_at,
 });
 
-const dbDocumentToDocument = (row: any, messages: ChatMessage[], versions: DocumentVersion[]): ProjectDocument => ({
+const dbDocumentToDocument = (row: { id: string; project_id: string; title: string; description?: string; content?: string; status: string; word_count: number; current_version_index: number; created_at: string; updated_at: string }, messages: ChatMessage[], versions: DocumentVersion[]): ProjectDocument => ({
   id: row.id,
   projectId: row.project_id,
   title: row.title,
@@ -172,12 +193,27 @@ const dbLinkToLink = (row: any): ProjectLink => ({
   addedAt: row.added_at,
 });
 
+const dbFileToFile = (row: any): ProjectFile => ({
+  id: row.id,
+  projectId: row.project_id,
+  userId: row.user_id,
+  name: row.name,
+  type: row.type,
+  size: row.size,
+  storagePath: row.storage_path,
+  aiText: row.ai_text,
+  aiStatus: row.ai_text ? 'success' : 'pending',
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [linkedDocuments, setLinkedDocuments] = useState<LinkedDocument[]>([]);
   const [projectLinks, setProjectLinks] = useState<ProjectLink[]>([]);
   const [projectNotes, setProjectNotes] = useState<ProjectNote[]>([]);
+  const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isAuthenticated } = useAuth();
 
@@ -195,7 +231,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
 
     try {
       // Fetch all data in parallel
-      const [projectsRes, docsRes, versionsRes, messagesRes, notesRes, linkedRes, linksRes] = await Promise.all([
+      const results = await Promise.all([
         supabase.from('projects').select('*').order('updated_at', { ascending: false }),
         supabase.from('project_documents').select('*').order('updated_at', { ascending: false }),
         supabase.from('project_document_versions').select('*').order('version_number', { ascending: true }),
@@ -203,7 +239,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         supabase.from('project_notes').select('*').order('updated_at', { ascending: false }),
         supabase.from('project_linked_documents').select('*').order('linked_at', { ascending: false }),
         supabase.from('project_links').select('*').order('added_at', { ascending: false }),
+        supabase.from(PROJECT_FILES_DB_TABLE as any).select('*').order('created_at', { ascending: false }),
       ]);
+
+      const [projectsRes, docsRes, versionsRes, messagesRes, notesRes, linkedRes, linksRes, filesRes] = results as any[];
 
       if (projectsRes.error) throw projectsRes.error;
       if (docsRes.error) throw docsRes.error;
@@ -212,6 +251,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       if (notesRes.error) throw notesRes.error;
       if (linkedRes.error) throw linkedRes.error;
       if (linksRes.error) throw linksRes.error;
+      if (filesRes.error) throw filesRes.error;
 
       // Group versions and messages by document ID
       const versionsByDoc: Record<string, DocumentVersion[]> = {};
@@ -239,12 +279,13 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       });
 
       setProjects((projectsRes.data || []).map(dbProjectToProject));
-      setDocuments((docsRes.data || []).map((d: any) => 
+      setDocuments((docsRes.data || []).map((d: any) =>
         dbDocumentToDocument(d, messagesByDoc[d.id] || [], versionsByDoc[d.id] || [])
       ));
       setProjectNotes((notesRes.data || []).map(dbNoteToNote));
       setLinkedDocuments((linkedRes.data || []).map(dbLinkedDocToLinkedDoc));
       setProjectLinks((linksRes.data || []).map(dbLinkToLink));
+      setProjectFiles((filesRes.data || []).map(dbFileToFile));
     } catch (error) {
       console.error('Error fetching project data:', error);
       toast.error('Failed to load projects');
@@ -521,7 +562,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       if (error) throw error;
 
       setDocuments(prev => [dbDocumentToDocument(data, [], []), ...prev]);
-      
+
       // Update project's updated_at
       await supabase.from('projects').update({}).eq('id', projectId);
       setProjects(prev =>
@@ -879,6 +920,151 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return projectNotes.filter(n => n.projectId === projectId);
   };
 
+  // ====== FILES ======
+  const uploadProjectFile = async (projectId: string, file: File) => {
+    if (!user) return;
+
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
+      const filePath = `${user.id}/${projectId}/${fileName}`;
+
+      // 1. Upload to Storage
+      const { error: uploadError } = await supabase.storage
+        .from(PROJECT_FILES_STORAGE_BUCKET)
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      // 2. Insert into DB
+      const { data, error: dbError } = await supabase
+        .from(PROJECT_FILES_DB_TABLE as any)
+        .insert({
+          project_id: projectId,
+          user_id: user.id,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          storage_path: filePath,
+        })
+        .select()
+        .single();
+
+      if (dbError) throw dbError;
+
+      const newFile = dbFileToFile(data);
+      setProjectFiles(prev => [newFile, ...prev]);
+
+      // Update project's updated_at
+      await supabase.from('projects').update({}).eq('id', projectId);
+      setProjects(prev =>
+        prev.map(p => p.id === projectId ? { ...p, updatedAt: new Date().toISOString() } : p)
+      );
+
+      toast.success(`Uploaded ${file.name}`);
+
+      // 3. Trigger AI Processing
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const fileId = (data as any).id;
+      try {
+        // Set to processing immediately
+        setProjectFiles(prev => prev.map(f => f.id === fileId ? { ...f, aiStatus: 'processing' } : f));
+        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/projects/${projectId}/files/process`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            storage_path: filePath,
+            file_type: file.type || (file.name.endsWith('.md') ? 'text/markdown' : 'application/octet-stream'),
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.detail || 'Failed to process file with AI');
+        }
+
+        toast.success(`AI text generated for ${file.name}`);
+
+        // Refresh project data to get the new ai_text
+        await refreshProjects();
+
+      } catch (aiError: unknown) {
+        const errorMessage = aiError instanceof Error ? aiError.message : String(aiError);
+        console.error('AI Processing error:', aiError);
+        setProjectFiles(prev => prev.map(f => f.id === fileId ? { ...f, aiStatus: 'failed' } : f));
+        toast.error(`AI processing failed for ${file.name}: ${errorMessage}`);
+      }
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      toast.error(`Failed to upload ${file.name}`);
+    }
+  };
+
+  const getProjectFiles = (projectId: string): ProjectFile[] => {
+    return projectFiles.filter(f => f.projectId === projectId);
+  };
+
+  const deleteProjectFile = async (fileId: string) => {
+    if (!user) return;
+
+    try {
+      const fileToDelete = projectFiles.find(f => f.id === fileId);
+      if (!fileToDelete) return;
+
+      // 1. Delete from Storage
+      const { error: storageError } = await supabase.storage
+        .from(PROJECT_FILES_STORAGE_BUCKET)
+        .remove([fileToDelete.storagePath]);
+
+      if (storageError) throw storageError;
+
+      // 2. Delete from DB
+      const { error: dbError } = await supabase
+        .from(PROJECT_FILES_DB_TABLE as any)
+        .delete()
+        .eq('id', fileId);
+
+      if (dbError) throw dbError;
+
+      setProjectFiles(prev => prev.filter(f => f.id !== fileId));
+      toast.success("File deleted");
+    } catch (error) {
+      console.error('Error deleting file:', error);
+      toast.error("Failed to delete file");
+    }
+  };
+
+  const downloadProjectFile = async (fileId: string) => {
+    try {
+      const file = projectFiles.find(f => f.id === fileId);
+      if (!file) {
+        toast.error("File not found");
+        return;
+      }
+
+      const { data, error } = await supabase.storage
+        .from(PROJECT_FILES_STORAGE_BUCKET)
+        .download(file.storagePath);
+
+      if (error) throw error;
+
+      // Create a link to trigger download
+      const url = window.URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', file.name);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading file:', error);
+      toast.error("Failed to download file");
+    }
+  };
+
   const refreshProjects = async () => {
     await fetchProjectData();
   };
@@ -891,6 +1077,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         linkedDocuments,
         projectLinks,
         projectNotes,
+        projectFiles,
         isLoading,
         createProject,
         updateProject,
@@ -914,6 +1101,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         updateNote,
         deleteNote,
         getProjectNotes,
+        uploadProjectFile,
+        deleteProjectFile,
+        getProjectFiles,
+        downloadProjectFile,
         refreshProjects,
       }}
     >
