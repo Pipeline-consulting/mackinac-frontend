@@ -1,21 +1,30 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2 } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
-import { LinkedDocument, ProjectLink } from "@/contexts/ProjectsContext";
+import { ProjectFile, LinkedDocument, ProjectLink, useProjects } from "@/contexts/ProjectsContext";
 import { useNavigate } from "react-router-dom";
-import { DeleteButton } from "./DeleteButton";
-
-export interface ProjectFile {
-  id: string;
-  name: string;
-  type: string;
-  size: number;
-  uploadedAt: string;
-}
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export interface ProjectFilesTabRef {
   triggerFileInput: () => void;
@@ -49,7 +58,7 @@ function truncateUrl(url: string, maxLength: number = 50): string {
   }
 }
 
-type FileItem = 
+type FileItem =
   | { type: 'library'; data: LinkedDocument }
   | { type: 'link'; data: ProjectLink }
   | { type: 'file'; data: ProjectFile };
@@ -81,23 +90,30 @@ function getFileTypeLabel(type: string): string {
 }
 
 export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabProps>(
-  function ProjectFilesTab({ 
-    projectId, 
-    files, 
-    linkedDocuments, 
+  function ProjectFilesTab({
+    projectId,
+    files,
+    linkedDocuments,
     projectLinks,
     searchQuery = "",
-    onFilesAdd, 
-    onFileRemove, 
-    onLinkedDocumentRemove, 
+    onFilesAdd,
+    onFileRemove,
+    onLinkedDocumentRemove,
     onLinkedDocumentView,
     onProjectLinkRemove,
     onArchiveView
   }, ref) {
     const [isDragging, setIsDragging] = useState(false);
+    const [viewingAiFile, setViewingAiFile] = useState<ProjectFile | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState<{
+      type: 'file' | 'link' | 'library';
+      id: string;
+      name: string;
+    } | null>(null);
     const dragCounter = useRef(0);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const navigate = useNavigate();
+    const { downloadProjectFile } = useProjects();
 
     useImperativeHandle(ref, () => ({
       triggerFileInput: () => {
@@ -133,7 +149,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
       e.stopPropagation();
       dragCounter.current = 0;
       setIsDragging(false);
-      
+
       const droppedFiles = Array.from(e.dataTransfer.files);
       if (droppedFiles.length > 0) {
         onFilesAdd(droppedFiles);
@@ -150,15 +166,15 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
 
     // Filter items based on search query
     const searchLower = searchQuery.toLowerCase();
-    const filteredLinkedDocs = linkedDocuments.filter(d => 
-      d.title.toLowerCase().includes(searchLower) || 
+    const filteredLinkedDocs = linkedDocuments.filter(d =>
+      d.title.toLowerCase().includes(searchLower) ||
       d.description?.toLowerCase().includes(searchLower)
     );
-    const filteredLinks = projectLinks.filter(l => 
-      l.title.toLowerCase().includes(searchLower) || 
+    const filteredLinks = projectLinks.filter(l =>
+      l.title.toLowerCase().includes(searchLower) ||
       l.url.toLowerCase().includes(searchLower)
     );
-    const filteredFiles = files.filter(f => 
+    const filteredFiles = files.filter(f =>
       f.name.toLowerCase().includes(searchLower)
     );
 
@@ -168,12 +184,12 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
       ...filteredLinks.map(l => ({ type: 'link' as const, data: l })),
       ...filteredFiles.map(f => ({ type: 'file' as const, data: f })),
     ].sort((a, b) => {
-      const dateA = a.type === 'library' ? a.data.linkedAt 
-                  : a.type === 'link' ? a.data.addedAt 
-                  : a.data.uploadedAt;
-      const dateB = b.type === 'library' ? b.data.linkedAt 
-                  : b.type === 'link' ? b.data.addedAt 
-                  : b.data.uploadedAt;
+      const dateA = a.type === 'library' ? a.data.linkedAt
+        : a.type === 'link' ? a.data.addedAt
+          : a.data.createdAt;
+      const dateB = b.type === 'library' ? b.data.linkedAt
+        : b.type === 'link' ? b.data.addedAt
+          : b.data.createdAt;
       return new Date(dateB).getTime() - new Date(dateA).getTime();
     });
 
@@ -228,18 +244,18 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   if (item.type === 'library') {
                     const doc = item.data;
                     return (
-                      <TableRow 
-                        key={doc.id} 
+                      <TableRow
+                        key={doc.id}
                         className="cursor-pointer bg-white hover:bg-muted/50"
                         onClick={() => onLinkedDocumentView(doc.docId)}
                       >
                         <TableCell>
-                          <Badge 
-                            variant="secondary" 
+                          <Badge
+                            variant="secondary"
                             className={cn(
                               "font-medium",
-                              doc.sourceType === 'mcl' 
-                                ? "bg-primary/10 text-primary hover:bg-primary/20" 
+                              doc.sourceType === 'mcl'
+                                ? "bg-primary/10 text-primary hover:bg-primary/20"
                                 : "bg-secondary text-secondary-foreground"
                             )}
                           >
@@ -266,35 +282,43 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <DeleteButton
-                              onDelete={() => onLinkedDocumentRemove(doc.id)}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDelete({ type: 'library', id: doc.id, name: doc.title });
+                              }}
                               title="Remove"
-                            />
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
                     );
                   }
-                  
+
                   if (item.type === 'link') {
                     const link = item.data;
                     const hasArchive = !!link.archiveId;
                     const isPending = link.archiveStatus === 'pending';
                     const isFailed = link.archiveStatus === 'failed';
-                    
+
                     const handleRowClick = () => {
                       // Don't allow clicking while processing
                       if (isPending) return;
-                      
+
                       if (hasArchive && onArchiveView) {
                         onArchiveView(link.archiveId!);
                       } else {
                         window.open(link.url, '_blank');
                       }
                     };
-                    
+
                     return (
-                      <TableRow 
+                      <TableRow
                         key={link.id}
                         className={cn(
                           "bg-white hover:bg-muted/50",
@@ -352,43 +376,92 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                             >
                               <ExternalLink className="h-4 w-4" />
                             </Button>
-                            <DeleteButton
-                              onDelete={() => onProjectLinkRemove(link.id)}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDelete({ type: 'link', id: link.id, name: link.title });
+                              }}
                               title="Remove"
-                            />
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
                     );
                   }
-                  
+
                   // File type
                   const file = item.data;
                   const FileIcon = getFileIcon(file.type);
                   return (
                     <TableRow key={file.id} className="bg-white hover:bg-muted/50">
                       <TableCell>
-                        <Badge variant="secondary" className="font-medium">
-                          {getFileTypeLabel(file.type)}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="secondary" className="font-medium w-fit">
+                            {getFileTypeLabel(file.type)}
+                          </Badge>
+                          {file.aiStatus === 'processing' && (
+                            <Badge
+                              variant="secondary"
+                              className="font-medium text-xs bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 w-fit flex items-center gap-1"
+                            >
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              Processing AI
+                            </Badge>
+                          )}
+                          {file.aiStatus === 'failed' && (
+                            <Badge
+                              variant="secondary"
+                              className="font-medium text-xs bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 w-fit"
+                            >
+                              AI Failed
+                            </Badge>
+                          )}
+                          {file.aiText && (
+                            <Badge
+                              variant="outline"
+                              className="font-medium bg-primary/5 text-primary border-primary/20 cursor-pointer hover:bg-primary/10 transition-colors w-fit flex items-center gap-1"
+                              onClick={() => setViewingAiFile(file)}
+                            >
+                              <Sparkles className="h-3 w-3" />
+                              AI Text
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <FileIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <div
+                          className="flex items-center gap-2 cursor-pointer group"
+                          onClick={() => downloadProjectFile(file.id)}
+                          title={`Download ${file.name}`}
+                        >
+                          <FileIcon className="h-4 w-4 text-muted-foreground shrink-0 group-hover:text-primary transition-colors" />
                           <div className="min-w-0">
-                            <p className="font-medium truncate">{file.name}</p>
+                            <p className="font-medium truncate group-hover:text-primary transition-colors">{file.name}</p>
                             <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {formatDistanceToNow(new Date(file.uploadedAt), { addSuffix: true })}
+                        {formatDistanceToNow(new Date(file.createdAt), { addSuffix: true })}
                       </TableCell>
                       <TableCell className="text-right">
-                        <DeleteButton
-                          onDelete={() => onFileRemove(file.id)}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDelete({ type: 'file', id: file.id, name: file.name });
+                          }}
                           title="Remove"
-                        />
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   );
@@ -407,6 +480,57 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
             </p>
           </div>
         )}
+
+        {/* AI Text Viewer Dialog */}
+        <Dialog open={!!viewingAiFile} onOpenChange={() => setViewingAiFile(null)}>
+          <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                AI Generated Extract
+              </DialogTitle>
+              <DialogDescription>
+                Cleaned text extract for {viewingAiFile?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="flex-1 mt-4 rounded-md border p-4 bg-muted/30 max-h-[500px] overflow-y-auto">
+              <div className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">
+                {viewingAiFile?.aiText || "No text generated yet."}
+              </div>
+            </ScrollArea>
+            <div className="flex justify-end mt-4">
+              <Button onClick={() => setViewingAiFile(null)}>Close</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Alert */}
+        <AlertDialog open={!!confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will remove <strong>{confirmDelete?.name}</strong> from this project.
+                {confirmDelete?.type === 'file' && " This action cannot be undone and will permanently delete the file from storage."}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!confirmDelete) return;
+                  if (confirmDelete.type === 'file') onFileRemove(confirmDelete.id);
+                  if (confirmDelete.type === 'link') onProjectLinkRemove(confirmDelete.id);
+                  if (confirmDelete.type === 'library') onLinkedDocumentRemove(confirmDelete.id);
+                  setConfirmDelete(null);
+                }}
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     );
   }

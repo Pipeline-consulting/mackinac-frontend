@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Download, Share2 } from "lucide-react";
+import { ArrowLeft, Download, Share2, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { DocumentChat } from "@/components/projects/DocumentChat";
@@ -12,6 +12,13 @@ import {
 } from "@/components/ui/resizable";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function DocumentEditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId: string }>();
@@ -21,14 +28,16 @@ export default function DocumentEditorPage() {
   const [previewContent, setPreviewContent] = useState<string | null>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   const project = projectId ? getProject(projectId) : undefined;
   const document = documentId ? getDocument(documentId) : undefined;
 
-  const handleExport = useCallback(() => {
+  // Export as Markdown
+  const handleExportMarkdown = useCallback(() => {
     if (!document) return;
     const content = document.content || "No content yet";
-    const blob = new Blob([content], { type: "text/plain" });
+    const blob = new Blob([content], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     
     const a = window.document.createElement("a");
@@ -39,8 +48,47 @@ export default function DocumentEditorPage() {
     window.document.body.removeChild(a);
     URL.revokeObjectURL(url);
     
-    toast.success("Document exported successfully");
+    toast.success("Document exported as Markdown");
   }, [document]);
+
+  // Export as PDF
+  const handleExportPdf = useCallback(async () => {
+    if (!document || !documentId) return;
+    
+    if (!document.content || !document.content.trim()) {
+      toast.error("Cannot export empty document", { 
+        description: "Generate some content first before exporting." 
+      });
+      return;
+    }
+    
+    setIsExporting(true);
+    try {
+      console.log('📄 Exporting document to PDF...');
+      const blob = await api.exportDocumentToPdf(documentId);
+      
+      const url = URL.createObjectURL(blob);
+      const a = window.document.createElement("a");
+      a.href = url;
+      a.download = `${document.title.replace(/[^a-z0-9]/gi, "_")}.pdf`;
+      window.document.body.appendChild(a);
+      a.click();
+      window.document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
+      toast.success("Document exported as PDF");
+    } catch (err) {
+      console.error('PDF export failed:', err);
+      toast.error("PDF export failed", {
+        description: err instanceof Error ? err.message : "Unknown error"
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }, [document, documentId]);
+
+  // Legacy export handler (now shows dropdown)
+  const handleExport = handleExportMarkdown;
 
   const handleShare = useCallback(() => {
     if (!document) return;
@@ -161,10 +209,28 @@ export default function DocumentEditorPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="h-4 w-4 mr-2" />
-            Export
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={isExporting}>
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleExportPdf} disabled={isExporting}>
+                <FileText className="h-4 w-4 mr-2" />
+                Export as PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportMarkdown}>
+                <Download className="h-4 w-4 mr-2" />
+                Export as Markdown
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="outline" size="sm" onClick={handleShare}>
             <Share2 className="h-4 w-4 mr-2" />
             Share

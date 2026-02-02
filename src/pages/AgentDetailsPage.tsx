@@ -1,8 +1,8 @@
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit, ArrowLeft } from "lucide-react";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../hooks/use-toast";
@@ -23,6 +23,7 @@ import { api } from "../lib/api";
 export default function AgentDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Array<{
     id: string;
@@ -683,12 +684,152 @@ export default function AgentDetailsPage() {
     }
   };
 
+  // Check if this is a document generation agent (no source_id)
+  const isDocumentGenerationAgent = !agent.source_id;
+
+  // Render simplified layout for document generation agents
+  if (isDocumentGenerationAgent) {
+    return (
+      <div className="p-6 h-screen flex flex-col max-h-screen">
+        <div className="flex justify-between items-center mb-6 flex-shrink-0">
+          <div className="flex items-center gap-4 flex-1">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => navigate('/agents')}
+              className="hover:bg-muted"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              Back
+            </Button>
+            <div>
+              <h1 className="text-2xl text-mine-shaft-800 mb-1">AI Agent: {agentName}</h1>
+              <p className="text-sm text-muted-foreground">Document Generation Agent - No source required</p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            {/* Last saved indicator */}
+            {lastSavedAt && (
+              <span className="text-sm text-muted-foreground">
+                Last saved: {lastSavedAt.toLocaleDateString('en-US', { 
+                  month: 'short', 
+                  day: 'numeric',
+                  ...(lastSavedAt.toDateString() !== new Date().toDateString() && { year: 'numeric' })
+                })} at {lastSavedAt.toLocaleTimeString('en-US', { 
+                  hour: 'numeric', 
+                  minute: '2-digit',
+                  hour12: true 
+                })}
+              </span>
+            )}
+            
+            {/* Save button with enhanced states */}
+            <Button 
+              variant={hasChanges ? "default" : "secondary"}
+              size="sm" 
+              onClick={handleSaveChanges}
+              disabled={!hasChanges || isSaving}
+              className={cn(
+                "transition-all duration-200",
+                !hasChanges && "opacity-60",
+                recentlySaved && "bg-green-600 hover:bg-green-700"
+              )}
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  Saving...
+                </>
+              ) : recentlySaved ? (
+                <>
+                  <Check className="h-4 w-4 mr-1" />
+                  Saved!
+                </>
+              ) : hasChanges ? (
+                <>
+                  <Save className="h-4 w-4 mr-1" />
+                  Save Changes
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4 mr-1" />
+                  No changes
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+        
+        {/* Single column layout for document generation agents */}
+        <div className="flex-1 min-h-0 max-w-4xl">
+          <div className="border rounded-lg bg-card p-6 space-y-6 h-full overflow-y-auto">
+            {/* Agent Name */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Agent Name</label>
+              <Input 
+                value={agentName}
+                onChange={(e) => setAgentName(e.target.value)}
+                placeholder="Enter agent name..."
+                className="w-full"
+              />
+            </div>
+            
+            {/* Description */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Description</label>
+              <Textarea 
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Enter agent description..."
+                className="min-h-[100px] resize-none"
+              />
+            </div>
+            
+            {/* Instructions */}
+            <div className="space-y-2 flex-1">
+              <label className="text-sm font-medium">Instructions</label>
+              <Textarea 
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                placeholder="Enter detailed instructions for the AI agent..."
+                className="min-h-[300px] resize-y"
+              />
+            </div>
+            
+            {/* Version Control */}
+            <div className="border-t pt-6">
+              <h3 className="text-sm font-medium mb-4">Version History</h3>
+              <VersionControl
+                agentId={agent.id}
+                currentName={agentName}
+                currentDescription={description}
+                currentInstructions={instructions}
+                onRevert={handleVersionRevert}
+                hasUnsavedChanges={hasChanges}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Full layout for agents with source_id (chat-enabled agents)
   return (
     <div className="p-6 h-screen flex flex-col max-h-screen">
       <div className="flex justify-between items-center mb-6 flex-shrink-0">
-        <div className="flex-1">
-          <h1 className="text-2xl text-mine-shaft-800 mb-2">AI Agent: {agentName}</h1>
-          
+        <div className="flex items-center gap-4 flex-1">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => navigate('/agents')}
+            className="hover:bg-muted"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Back
+          </Button>
+          <h1 className="text-2xl text-mine-shaft-800">AI Agent: {agentName}</h1>
         </div>
         
         <div className="flex items-center gap-4">

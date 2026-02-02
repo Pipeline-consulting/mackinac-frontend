@@ -1,12 +1,7 @@
-
 import { useState, useEffect } from "react";
-import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Link } from "react-router-dom";
-import { Search, Plus } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
-import { Textarea } from "../components/ui/textarea";
-import { useAuth } from "../contexts/AuthContext";
+import { Search } from "lucide-react";
 import { SystemAgent } from "../types";
 import { toast } from "sonner";
 import { api } from "../lib/api";
@@ -16,13 +11,6 @@ export default function AgentsPage() {
   const [search, setSearch] = useState("");
   const [systemAgents, setSystemAgents] = useState<SystemAgent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newAgentName, setNewAgentName] = useState("");
-  const [newAgentDescription, setNewAgentDescription] = useState("");
-  const [newAgentInstructions, setNewAgentInstructions] = useState("");
-  const [newAgentSourceId, setNewAgentSourceId] = useState("");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const { user } = useAuth();
-  const isSystemAdmin = user?.email === 'system_admin@mackinac.org' || user?.role === 'system_admin';
 
   useEffect(() => {
     fetchSystemAgents();
@@ -40,34 +28,6 @@ export default function AgentsPage() {
     }
   };
 
-  const createAgent = async () => {
-    if (!newAgentName.trim() || !newAgentInstructions.trim() || !newAgentSourceId.trim()) {
-      toast.error('Please fill in all required fields');
-      return;
-    }
-
-    try {
-      await api.createAgent({
-        user_id: 'system_admin',
-        source_id: newAgentSourceId,
-        name: newAgentName,
-        instructions: newAgentInstructions,
-        description: newAgentDescription
-      });
-
-      toast.success('Agent created successfully');
-      setIsCreateDialogOpen(false);
-      setNewAgentName("");
-      setNewAgentDescription("");
-      setNewAgentInstructions("");
-      setNewAgentSourceId("");
-      fetchSystemAgents(); // Refresh the list
-    } catch (error) {
-      console.error('Error creating agent:', error);
-      toast.error('Failed to create agent');
-    }
-  };
-
   const getAgentInitials = (agentName: string) => {
     if (agentName.toLowerCase().includes('mackinac')) {
       return 'MAC';
@@ -81,27 +41,17 @@ export default function AgentsPage() {
       .toUpperCase();
   };
 
-  // Static agent definitions
-  const chatAgent = {
-    id: "chat-agent",
-    name: "Chat Agent",
-    description: "General-purpose conversational AI assistant for open-ended discussions and questions",
-    date_created: "2024-01-01T00:00:00Z"
+  /** Route to the correct detail page: Chat and Document agents use fixed paths. */
+  const getAgentDetailPath = (agent: SystemAgent) => {
+    const name = agent.name.toLowerCase();
+    if (name.includes('chat')) return '/agents/chat-agent';
+    if (name.includes('document')) return '/agents/document-agent';
+    return `/agents/${agent.id}`;
   };
-
-  const documentAgent = {
-    id: "document-agent",
-    name: "Document Generation Agent",
-    description: "AI assistant for creating professional documents from outlines and notes",
-    date_created: "2024-01-01T00:00:00Z"
-  };
-
-  // Combine system agents with static agents
-  const allAgents = [chatAgent, documentAgent, ...systemAgents];
   
-  const filteredAgents = allAgents.filter(agent => 
+  const filteredAgents = systemAgents.filter(agent => 
     agent.name.toLowerCase().includes(search.toLowerCase()) ||
-    agent.description.toLowerCase().includes(search.toLowerCase())
+    (agent.description && agent.description.toLowerCase().includes(search.toLowerCase()))
   );
   
   return <div className="p-6">
@@ -113,68 +63,6 @@ export default function AgentsPage() {
             <Input placeholder="Search AI agents..." className="pl-9 bg-white" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           
-          {isSystemAdmin && (
-            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Add AI agent
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px]">
-              <DialogHeader>
-                <DialogTitle>Create New AI Agent</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-5 py-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Agent Name *</label>
-                  <Input 
-                    placeholder="Enter agent name" 
-                    value={newAgentName}
-                    onChange={(e) => setNewAgentName(e.target.value)}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Description</label>
-                  <Input 
-                    placeholder="Enter agent description" 
-                    value={newAgentDescription}
-                    onChange={(e) => setNewAgentDescription(e.target.value)}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Instructions *</label>
-                  <Textarea 
-                    placeholder="Enter instructions for the AI agent..." 
-                    className="min-h-[120px]"
-                    value={newAgentInstructions}
-                    onChange={(e) => setNewAgentInstructions(e.target.value)}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Source ID *</label>
-                  <Input 
-                    placeholder="Enter source ID" 
-                    value={newAgentSourceId}
-                    onChange={(e) => setNewAgentSourceId(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setIsCreateDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button onClick={createAgent}>Create Agent</Button>
-              </div>
-            </DialogContent>
-            </Dialog>
-          )}
         </div>
       </div>
 
@@ -212,31 +100,12 @@ export default function AgentsPage() {
             </div>
           ) : (
             filteredAgents.map(agent => {
-              // Special handling for static agent routes
-              const linkPath = agent.id === "chat-agent" 
-                ? "/agents/chat-agent" 
-                : agent.id === "document-agent"
-                  ? "/agents/document-agent"
-                  : `/agents/${agent.id}`;
-              
-              const getAgentStyle = (agentId: string) => {
-                if (agentId === "chat-agent") return "bg-primary text-primary-foreground";
-                if (agentId === "document-agent") return "bg-emerald-100 text-emerald-600";
-                return "bg-rose-100 text-rose-600";
-              };
-
-              const getAgentInitialsDisplay = (agentId: string, agentName: string) => {
-                if (agentId === "chat-agent") return "CHT";
-                if (agentId === "document-agent") return "DOC";
-                return getAgentInitials(agentName);
-              };
-              
               return (
-                <Link to={linkPath} key={agent.id}>
+                <Link to={getAgentDetailPath(agent)} key={agent.id}>
                   <div className="border rounded-lg p-5 transition-shadow bg-card my-[14px] hover:shadow-md">
                     <div className="flex items-start">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 ${getAgentStyle(agent.id)}`}>
-                        {getAgentInitialsDisplay(agent.id, agent.name)}
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold mr-4 flex-shrink-0 bg-rose-100 text-rose-600">
+                        {getAgentInitials(agent.name)}
                       </div>
                       
                       <div className="flex-1">
