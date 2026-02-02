@@ -92,53 +92,85 @@ function applyHighlightToContainer(container: HTMLElement, highlight: Highlight)
     return;
   }
 
+  // Normalize the highlight text for comparison (collapse whitespace)
+  const normalizedHighlightText = highlight.text.replace(/\s+/g, ' ').trim();
+  
+  // Get the full text content and find where the highlight should be
+  const fullText = container.textContent || '';
+  const normalizedFullText = fullText.replace(/\s+/g, ' ');
+  
+  const matchIndex = normalizedFullText.indexOf(normalizedHighlightText);
+  if (matchIndex === -1) {
+    // Try a more flexible match - check for substring
+    console.debug('Could not find exact match for highlight in chat:', normalizedHighlightText.substring(0, 50) + '...');
+    return;
+  }
+
+  // Walk through text nodes and find those that overlap with our highlight range
   const walker = document.createTreeWalker(
     container,
     NodeFilter.SHOW_TEXT,
     null
   );
 
-  const nodesToHighlight: { node: Text; startIndex: number; endIndex: number }[] = [];
+  let currentPos = 0;
   let node: Text | null;
+  const nodesToProcess: { node: Text; start: number; end: number }[] = [];
   
-  // Normalize the highlight text for comparison
-  const normalizedHighlightText = highlight.text.replace(/\s+/g, ' ').trim();
-  
+  const highlightStart = matchIndex;
+  const highlightEnd = matchIndex + normalizedHighlightText.length;
+
   while ((node = walker.nextNode() as Text | null)) {
     const textContent = node.textContent || '';
     const normalizedText = textContent.replace(/\s+/g, ' ');
-    
-    // Check if this text node contains part of the highlight
-    const index = normalizedText.indexOf(normalizedHighlightText);
-    if (index !== -1) {
-      nodesToHighlight.push({
-        node,
-        startIndex: index,
-        endIndex: index + normalizedHighlightText.length
-      });
+    const nodeLength = normalizedText.length;
+    const nodeStart = currentPos;
+    const nodeEnd = currentPos + nodeLength;
+
+    // Check if this node overlaps with the highlight range
+    if (nodeEnd > highlightStart && nodeStart < highlightEnd) {
+      const overlapStart = Math.max(0, highlightStart - nodeStart);
+      const overlapEnd = Math.min(nodeLength, highlightEnd - nodeStart);
+      
+      if (overlapEnd > overlapStart) {
+        nodesToProcess.push({
+          node,
+          start: overlapStart,
+          end: overlapEnd
+        });
+      }
     }
+
+    currentPos = nodeEnd;
+    
+    // Stop once we've passed the highlight
+    if (currentPos >= highlightEnd) break;
   }
 
-  // Apply highlighting to found nodes (only first match)
-  if (nodesToHighlight.length > 0) {
-    const { node, startIndex, endIndex } = nodesToHighlight[0];
+  // Apply highlighting to found nodes
+  nodesToProcess.forEach(({ node, start, end }, index) => {
     try {
+      // Re-calculate positions based on actual text content (not normalized)
+      const actualText = node.textContent || '';
+      
+      // For simplicity, wrap the entire text node if it overlaps
+      // This handles bold/italic spans better
       const range = document.createRange();
-      range.setStart(node, startIndex);
-      range.setEnd(node, Math.min(endIndex, node.textContent?.length || 0));
+      range.setStart(node, Math.min(start, actualText.length));
+      range.setEnd(node, Math.min(end, actualText.length));
       
       const highlightSpan = document.createElement('mark');
       highlightSpan.className = 'chat-highlight-mark';
       highlightSpan.style.backgroundColor = getColorValue(highlight.color);
-      highlightSpan.style.padding = '0.1em 0.2em';
-      highlightSpan.style.borderRadius = '0.2em';
+      highlightSpan.style.padding = '0.1em 0';
+      highlightSpan.style.borderRadius = index === 0 ? '0.2em 0 0 0.2em' : index === nodesToProcess.length - 1 ? '0 0.2em 0.2em 0' : '0';
       highlightSpan.style.cursor = 'pointer';
       highlightSpan.dataset.highlightId = highlight.id;
       
       range.surroundContents(highlightSpan);
     } catch (e) {
       // Range operations can fail with complex DOM structures
-      console.debug('Could not apply chat highlight:', e);
+      console.debug('Could not apply chat highlight segment:', e);
     }
-  }
+  });
 }

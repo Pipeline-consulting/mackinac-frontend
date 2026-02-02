@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Highlighter, MoreHorizontal, Pencil, Trash2, MessageSquare, FileText } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, MessageSquare, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -17,14 +18,6 @@ interface HighlightCardProps {
   onDelete: () => void;
 }
 
-const colorClasses: Record<string, string> = {
-  green: "bg-green-500",
-  blue: "bg-blue-500",
-  red: "bg-red-500",
-  purple: "bg-purple-500",
-  yellow: "bg-yellow-500",
-};
-
 const colorBorderClasses: Record<string, string> = {
   green: "border-l-green-500",
   blue: "border-l-blue-500",
@@ -34,6 +27,8 @@ const colorBorderClasses: Record<string, string> = {
 };
 
 export function HighlightCard({ highlight, onClick, onEdit, onDelete }: HighlightCardProps) {
+  const [deleteConfirmPending, setDeleteConfirmPending] = useState(false);
+
   const isConversationHighlight = highlight.sourceType === 'conversation' || 
     highlight.documentId?.startsWith('conversation:') ||
     !!highlight.conversationId;
@@ -42,6 +37,23 @@ export function HighlightCard({ highlight, onClick, onEdit, onDelete }: Highligh
   const textPreview = highlight.text.length > 120 
     ? highlight.text.substring(0, 120) + "..." 
     : highlight.text;
+
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (deleteConfirmPending) {
+      // Second click - actually delete
+      onDelete();
+      setDeleteConfirmPending(false);
+    } else {
+      // First click - prime for deletion
+      setDeleteConfirmPending(true);
+    }
+  };
+
+  const handleDropdownClose = () => {
+    // Reset the delete confirmation state when dropdown closes
+    setDeleteConfirmPending(false);
+  };
 
   return (
     <div
@@ -55,7 +67,7 @@ export function HighlightCard({ highlight, onClick, onEdit, onDelete }: Highligh
     >
       {/* Actions Menu */}
       <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => !open && handleDropdownClose()}>
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
             <Button variant="ghost" size="icon" className="h-7 w-7">
               <MoreHorizontal className="h-4 w-4" />
@@ -67,11 +79,21 @@ export function HighlightCard({ highlight, onClick, onEdit, onDelete }: Highligh
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem 
-              className="text-destructive"
-              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+              className={cn(
+                "transition-colors duration-200",
+                deleteConfirmPending 
+                  ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" 
+                  : "hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+              )}
+              onClick={handleDeleteClick}
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete
+              <Trash2 
+                className={cn(
+                  "h-4 w-4 mr-2 transition-transform duration-300",
+                  deleteConfirmPending && "rotate-90"
+                )} 
+              />
+              {deleteConfirmPending ? "Click to confirm" : "Delete"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

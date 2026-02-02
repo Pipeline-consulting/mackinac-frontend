@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { X, Save, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TipTapEditor } from "./TipTapEditor";
 import type { ProjectNote } from "@/contexts/ProjectsContext";
 
@@ -49,16 +48,21 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-        <div className="flex items-center gap-2">
-          <StickyNote className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">
-            {isNew ? "New Note" : "Edit Note"}
-          </span>
+    <div className="flex flex-col h-full bg-white">
+      {/* Header with inline title editing */}
+      <div className="flex items-center justify-between p-3 border-b border-border bg-white">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <StickyNote className="h-4 w-4 text-primary flex-shrink-0" />
+          <input
+            type="text"
+            placeholder={isNew ? "New Note" : "Note title..."}
+            value={title}
+            onChange={(e) => handleTitleChange(e.target.value)}
+            className="text-sm font-medium bg-transparent border-0 outline-none flex-1 min-w-0 placeholder:text-muted-foreground"
+            autoFocus={isNew}
+          />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <Button
             variant="default"
             size="sm"
@@ -80,19 +84,8 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
         </div>
       </div>
 
-      {/* Title Input */}
-      <div className="p-4 pb-0">
-        <Input
-          placeholder="Note title..."
-          value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
-          className="text-lg font-medium border-0 px-0 focus-visible:ring-0 shadow-none"
-          autoFocus={isNew}
-        />
-      </div>
-
       {/* TipTap Editor */}
-      <div className="flex-1 min-h-0 border-t border-border mt-2">
+      <div className="flex-1 min-h-0">
         <TipTapEditor
           content={content}
           onChange={handleContentChange}
@@ -102,7 +95,7 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
 
       {/* Footer with status */}
       {hasChanges && (
-        <div className="px-4 py-2 border-t border-border bg-muted/30">
+        <div className="px-4 py-2 border-t border-border bg-white">
           <p className="text-xs text-muted-foreground">
             Unsaved changes
           </p>

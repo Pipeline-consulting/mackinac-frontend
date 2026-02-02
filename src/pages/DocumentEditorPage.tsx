@@ -180,7 +180,7 @@ export default function DocumentEditorPage() {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-background">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-white">
         <Button
           variant="ghost"
           size="icon"

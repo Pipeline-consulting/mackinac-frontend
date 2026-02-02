@@ -37,6 +37,8 @@ export interface Project {
   id: string;
   title: string;
   description: string;
+  coverImageUrl: string | null;
+  starred: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -96,8 +98,10 @@ interface ProjectsContextType {
   projectNotes: ProjectNote[];
   projectFiles: ProjectFile[];
   isLoading: boolean;
-  createProject: (title: string, description: string) => Promise<string | null>;
-  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description">>) => Promise<void>;
+  createProject: (title: string, description: string, coverImageUrl?: string | null) => Promise<string | null>;
+  updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl" | "starred">>) => Promise<void>;
+  toggleProjectStar: (id: string) => Promise<void>;
+  getStarredProjects: () => Project[];
   deleteProject: (id: string) => Promise<void>;
   getProject: (id: string) => Project | undefined;
   getProjectDocuments: (projectId: string) => ProjectDocument[];
@@ -141,6 +145,8 @@ const dbProjectToProject = (row: { id: string; title: string; description?: stri
   id: row.id,
   title: row.title,
   description: row.description || '',
+  coverImageUrl: row.cover_image_url || null,
+  starred: row.starred || false,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -464,7 +470,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   }, [isAuthenticated, user, fetchProjectData, migrateLocalStorageData]);
 
   // ====== PROJECT CRUD ======
-  const createProject = async (title: string, description: string): Promise<string | null> => {
+  const createProject = async (title: string, description: string, coverImageUrl?: string | null): Promise<string | null> => {
     if (!user) return null;
 
     try {
@@ -474,6 +480,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
           user_id: user.id,
           title,
           description,
+          cover_image_url: coverImageUrl || null,
         })
         .select()
         .single();
@@ -489,13 +496,20 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description">>) => {
+  const updateProject = async (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl" | "starred">>) => {
     if (!user) return;
 
     try {
+      // Convert to DB column names
+      const dbUpdates: Record<string, any> = {};
+      if (updates.title !== undefined) dbUpdates.title = updates.title;
+      if (updates.description !== undefined) dbUpdates.description = updates.description;
+      if (updates.coverImageUrl !== undefined) dbUpdates.cover_image_url = updates.coverImageUrl;
+      if (updates.starred !== undefined) dbUpdates.starred = updates.starred;
+
       const { error } = await supabase
         .from('projects')
-        .update(updates)
+        .update(dbUpdates)
         .eq('id', id);
 
       if (error) throw error;
@@ -507,6 +521,16 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       console.error('Error updating project:', error);
       toast.error('Failed to update project');
     }
+  };
+
+  const toggleProjectStar = async (id: string) => {
+    const project = projects.find(p => p.id === id);
+    if (!project) return;
+    await updateProject(id, { starred: !project.starred });
+  };
+
+  const getStarredProjects = (): Project[] => {
+    return projects.filter(p => p.starred);
   };
 
   const deleteProject = async (id: string) => {
@@ -1081,6 +1105,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         isLoading,
         createProject,
         updateProject,
+        toggleProjectStar,
+        getStarredProjects,
         deleteProject,
         getProject,
         getProjectDocuments,

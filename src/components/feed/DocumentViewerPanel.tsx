@@ -12,7 +12,7 @@ import {
   Loader2
 } from "lucide-react";
 import { DocumentSearch } from "@/components/DocumentSearch";
-import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
+import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ContentParser } from "@/components/ContentParser";
@@ -20,6 +20,7 @@ import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -29,6 +30,7 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
+import { useProjects } from "@/contexts/ProjectsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -38,9 +40,9 @@ interface DocumentViewerPanelProps {
 
 export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '' }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
-  const { addRegulationToFolder, getRegulationFolder } = useSavedFolders();
   const { isSaved } = useSavedRegulations();
   const { addToHistory } = useViewHistory();
+  const { linkedDocuments } = useProjects();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -59,6 +61,12 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("original");
+  
+  // Text settings state
+  const [fontSize, setFontSize] = useState(16);
+  const [fontFamily, setFontFamily] = useState("Georgia, serif");
+  const [lineHeight, setLineHeight] = useState(1.6);
+  
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const originalContentRef = useRef<HTMLDivElement>(null);
@@ -180,8 +188,8 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     window.getSelection()?.removeAllRanges();
   };
 
-  const isRegulationSaved = isSaved(docId);
-  const currentFolderId = getRegulationFolder(docId)?.id;
+  // Check if document is saved to any project
+  const isDocumentSavedToProject = linkedDocuments.some(doc => doc.docId === docId);
 
   // Transform document data
   const transformedRegulation = useMemo(() => {
@@ -246,12 +254,6 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     }
   };
 
-  const handleSaveToFolder = (folderId: string) => {
-    if (transformedRegulation) {
-      addRegulationToFolder(transformedRegulation.id, folderId);
-      setSaveDialogOpen(false);
-    }
-  };
 
   const handleChatClick = () => {
     const message = `I have a question about this regulation: ${transformedRegulation?.title || 'Unknown Regulation'}`;
@@ -386,10 +388,10 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full flex flex-col bg-white">
       {/* Header - slides up/down based on scroll */}
       <div 
-        className={`p-4 bg-background shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+        className={`p-4 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
           isHeaderVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 py-0'
         }`}
       >
@@ -423,25 +425,33 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <TextSettingsPopover
+              fontSize={fontSize}
+              fontFamily={fontFamily}
+              lineHeight={lineHeight}
+              onFontSizeChange={setFontSize}
+              onFontFamilyChange={setFontFamily}
+              onLineHeightChange={setLineHeight}
+            />
             <Button 
               variant="outline"
               size="sm"
               onClick={() => setSaveDialogOpen(true)}
               className="flex items-center gap-1.5"
             >
-              {isRegulationSaved ? (
+              {isDocumentSavedToProject ? (
                 <BookmarkCheck className="h-4 w-4" />
               ) : (
                 <Bookmark className="h-4 w-4" />
               )}
-              <span className="hidden sm:inline">{isRegulationSaved ? 'Saved' : 'Save'}</span>
+              <span className="hidden sm:inline">{isDocumentSavedToProject ? 'Saved' : 'Save'}</span>
             </Button>
           </div>
         </div>
       </div>
 
       {/* Search */}
-      <div className="p-3 bg-background shrink-0">
+      <div className="p-3 bg-white shrink-0">
         <DocumentSearch
           searchQuery={searchQueryLocal}
           onSearchChange={(query) => {
@@ -470,11 +480,19 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
 
       {/* Content */}
       <ScrollArea className="flex-1" ref={scrollAreaRef}>
-        <RegulationTabs
-          tabs={tabs}
-          defaultValue="original"
-          onValueChange={setActiveTab}
-        />
+        <div
+          style={{
+            '--doc-font-size': `${fontSize}px`,
+            '--doc-font-family': fontFamily,
+            '--doc-line-height': lineHeight,
+          } as React.CSSProperties}
+        >
+          <RegulationTabs
+            tabs={tabs}
+            defaultValue="original"
+            onValueChange={setActiveTab}
+          />
+        </div>
       </ScrollArea>
 
       {/* Text Selection Tooltip */}
@@ -504,13 +522,19 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         editingHighlightId={editingHighlightId}
       />
 
-      {/* Save Dialog */}
-      <SaveToFolderDialog
+      {/* Save to Project Dialog */}
+      <SaveToProjectDialog
         open={saveDialogOpen}
         onOpenChange={setSaveDialogOpen}
-        regulationId={docId}
-        currentFolderId={currentFolderId}
-        onSave={handleSaveToFolder}
+        documentId={docId}
+        documentTitle={transformedRegulation.title}
+        documentSource={
+          transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
+          transformedRegulation.sourceName === 'Michigan Administrative Code'
+            ? 'mac'
+            : 'mcl'
+        }
+        sectionNumber={transformedRegulation.section_number}
       />
     </div>
   );

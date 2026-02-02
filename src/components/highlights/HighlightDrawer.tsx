@@ -31,6 +31,10 @@ interface HighlightDrawerProps {
   // New props for conversation highlights
   conversationId?: string;
   messageId?: string;
+  // Hide the project selector when already in a project context
+  hideProjectSelector?: boolean;
+  // Pre-select a project (used when highlighting from within a project)
+  defaultProjectId?: string;
 }
 
 const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
@@ -49,6 +53,8 @@ export function HighlightDrawer({
   editingHighlightId,
   conversationId,
   messageId,
+  hideProjectSelector = false,
+  defaultProjectId,
 }: HighlightDrawerProps) {
   const { projects, createProject } = useSupabaseProjects();
   const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
@@ -58,7 +64,7 @@ export function HighlightDrawer({
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('green');
   const [tags, setTags] = useState<string[]>([]);
-  const [selectedProject, setSelectedProject] = useState<string>("");
+  const [selectedProject, setSelectedProject] = useState<string>(defaultProjectId || "");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
 
@@ -77,9 +83,12 @@ export function HighlightDrawer({
       setNote(existingHighlight.note || "");
       setColor(existingHighlight.color);
       setTags(existingHighlight.tags || []);
-      setSelectedProject(existingHighlight.projectId || "");
+      setSelectedProject(existingHighlight.projectId || defaultProjectId || "");
+    } else if (open && !existingHighlight) {
+      // Reset to default when opening for a new highlight
+      setSelectedProject(defaultProjectId || "");
     }
-  }, [existingHighlight, open]);
+  }, [existingHighlight, open, defaultProjectId]);
 
   const handleCopyText = async () => {
     try {
@@ -158,7 +167,7 @@ export function HighlightDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md flex flex-col">
+      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white">
         <SheetHeader className="pb-4 border-b border-border">
           <div className="flex items-center justify-between">
             <SheetTitle>{isEditing ? "Edit Highlight" : "New Highlight"}</SheetTitle>
@@ -184,8 +193,8 @@ export function HighlightDrawer({
             </div>
           </div>
 
-          {/* Note Section */}
-          <div className="space-y-2">
+          {/* Note Section - fills remaining space */}
+          <div className="flex-1 flex flex-col space-y-2 min-h-0">
             <Label htmlFor="note" className="text-sm font-medium">
               Note {!isEditing && <span className="text-destructive">*</span>}
             </Label>
@@ -194,7 +203,7 @@ export function HighlightDrawer({
               placeholder="Add your notes here..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="min-h-24 resize-none"
+              className="flex-1 resize-none min-h-24"
             />
           </div>
 
@@ -214,61 +223,53 @@ export function HighlightDrawer({
             </div>
           </div>
 
-          {/* Tags Section */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Tags</Label>
-            <TagInput
-              tags={tags}
-              onChange={setTags}
-              existingTags={getAllTags()}
-              placeholder="Add tags..."
-            />
-          </div>
 
-          {/* Project Section */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Project</Label>
-            {isCreatingProject ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  placeholder="Project name..."
-                  value={newProjectName}
-                  onChange={(e) => setNewProjectName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleCreateProject();
-                    if (e.key === 'Escape') setIsCreatingProject(false);
-                  }}
-                  autoFocus
-                />
-                <Button size="sm" onClick={handleCreateProject}>
-                  Add
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
-                  onClick={() => setIsCreatingProject(false)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : (
-              <Select value={selectedProject} onValueChange={handleProjectChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a project..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.title}
+          {/* Project Section - hidden when already in a project context */}
+          {!hideProjectSelector && (
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Project</Label>
+              {isCreatingProject ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    placeholder="Project name..."
+                    value={newProjectName}
+                    onChange={(e) => setNewProjectName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleCreateProject();
+                      if (e.key === 'Escape') setIsCreatingProject(false);
+                    }}
+                    autoFocus
+                  />
+                  <Button size="sm" onClick={handleCreateProject}>
+                    Add
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={() => setIsCreatingProject(false)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <Select value={selectedProject} onValueChange={handleProjectChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a project..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.title}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="create-new" className="text-shakespeare-600">
+                      + Create new project
                     </SelectItem>
-                  ))}
-                  <SelectItem value="create-new" className="text-shakespeare-600">
-                    + Create new project
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          </div>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Footer */}

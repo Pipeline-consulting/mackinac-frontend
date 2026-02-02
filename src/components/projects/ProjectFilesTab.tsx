@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Eye, Link2, ExternalLink, Archive, Loader2, Sparkles } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -232,7 +232,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
+                <TableRow className="bg-white">
                   <TableHead className="w-[100px]">Type</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead className="w-[120px]">Added</TableHead>
@@ -246,7 +246,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                     return (
                       <TableRow
                         key={doc.id}
-                        className="cursor-pointer hover:bg-muted/50"
+                        className="cursor-pointer bg-white hover:bg-muted/50"
                         onClick={() => onLinkedDocumentView(doc.docId)}
                       >
                         <TableCell>
@@ -321,7 +321,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                       <TableRow
                         key={link.id}
                         className={cn(
-                          "hover:bg-muted/50",
+                          "bg-white hover:bg-muted/50",
                           isPending ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                         )}
                         onClick={handleRowClick}
@@ -398,7 +398,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                   const file = item.data;
                   const FileIcon = getFileIcon(file.type);
                   return (
-                    <TableRow key={file.id}>
+                    <TableRow key={file.id} className="bg-white hover:bg-muted/50">
                       <TableCell>
                         <div className="flex flex-col gap-1">
                           <Badge variant="secondary" className="font-medium w-fit">

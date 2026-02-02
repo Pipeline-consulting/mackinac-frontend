@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { StickyNote, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,10 +19,29 @@ interface NoteCardProps {
 }
 
 export function NoteCard({ note, onClick, onEdit, onDelete }: NoteCardProps) {
+  const [deleteConfirmPending, setDeleteConfirmPending] = useState(false);
+
   // Get a preview of the content (first 100 characters)
   const contentPreview = note.content.length > 100 
     ? note.content.substring(0, 100) + "..." 
     : note.content;
+
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (deleteConfirmPending) {
+      // Second click - actually delete
+      onDelete();
+      setDeleteConfirmPending(false);
+    } else {
+      // First click - prime for deletion
+      setDeleteConfirmPending(true);
+    }
+  };
+
+  const handleDropdownClose = () => {
+    // Reset the delete confirmation state when dropdown closes
+    setDeleteConfirmPending(false);
+  };
 
   return (
     <div
@@ -34,7 +54,7 @@ export function NoteCard({ note, onClick, onEdit, onDelete }: NoteCardProps) {
     >
       {/* Actions Menu */}
       <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => !open && handleDropdownClose()}>
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
             <Button variant="ghost" size="icon" className="h-7 w-7">
               <MoreHorizontal className="h-4 w-4" />
@@ -46,11 +66,21 @@ export function NoteCard({ note, onClick, onEdit, onDelete }: NoteCardProps) {
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem 
-              className="text-destructive"
-              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+              className={cn(
+                "transition-colors duration-200",
+                deleteConfirmPending 
+                  ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" 
+                  : "hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+              )}
+              onClick={handleDeleteClick}
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete
+              <Trash2 
+                className={cn(
+                  "h-4 w-4 mr-2 transition-transform duration-300",
+                  deleteConfirmPending && "rotate-90"
+                )} 
+              />
+              {deleteConfirmPending ? "Click to confirm" : "Delete"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

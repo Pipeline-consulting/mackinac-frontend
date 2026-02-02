@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,6 @@ import {
   Loader2, 
   ThumbsUp, 
   ThumbsDown,
-  MessageCircle,
   BookOpen,
   Calendar,
   Building,
@@ -28,7 +27,11 @@ import {
 } from "lucide-react";
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
-import { SaveToFolderDialog } from "@/components/SaveToFolderDialog";
+import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
+import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
+import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
+import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import "@/styles/legal-document.css";
@@ -39,9 +42,9 @@ import { useRegenerateSummary } from "@/hooks/useSummary";
 import { api } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
-import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
+import { useProjects } from "@/contexts/ProjectsContext";
 
 interface Regulation {
   id: string;
@@ -76,8 +79,8 @@ interface AICommentary {
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { folders, addRegulationToFolder } = useSavedFolders();
   const { addToHistory } = useViewHistory();
+  const { linkedDocuments } = useProjects();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
@@ -131,14 +134,23 @@ export default function RegulationDetailsPage() {
     }
   }, [activeTab, prevTab]);
 
-  // Save to folder state
+  // Save to project state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  const [currentFolder, setCurrentFolder] = useState<any>(null);
   
-  // Check if regulation is saved
-  const { isSaved } = useSavedRegulations();
-  const { getRegulationFolder } = useSavedFolders();
-  const isRegulationSaved = id ? isSaved(id) : false;
+  // Text settings state
+  const [fontSize, setFontSize] = useState(16);
+  const [fontFamily, setFontFamily] = useState("Georgia, serif");
+  const [lineHeight, setLineHeight] = useState(1.6);
+  
+  // Highlighting state
+  const [selectedText, setSelectedText] = useState("");
+  const [textToHighlight, setTextToHighlight] = useState("");
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
+  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
+  
+  // Check if document is saved to any project
+  const isDocumentSavedToProject = id ? linkedDocuments.some(doc => doc.docId === id) : false;
 
   // Track document view when document loads successfully
   useEffect(() => {
@@ -298,31 +310,68 @@ export default function RegulationDetailsPage() {
     }
   };
 
-  const handleFeedbackSubmit = () => {
-    // Handle feedback submission
-    console.log("Feedback submitted:", { type: feedbackType, text: feedbackText });
-      setFeedbackOpen(false);
-      setFeedbackText("");
+  // Handle text selection for highlighting
+  const handleTextSelection = useCallback(() => {
+    if (activeTab !== "original") return;
+    
+    const selection = window.getSelection();
+    const text = selection?.toString().trim();
+    
+    if (text && text.length > 0) {
+      const range = selection?.getRangeAt(0);
+      const rect = range?.getBoundingClientRect();
+      
+      if (rect) {
+        setSelectedText(text);
+        setSelectionPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top - 10,
+        });
+      }
+    } else {
+      setSelectedText("");
+      setSelectionPosition(null);
+    }
+  }, [activeTab]);
+
+  // Clear selection when clicking outside
+  const handleClickOutside = useCallback((e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-selection-tooltip]')) return;
+    
+    setTimeout(() => {
+      const selection = window.getSelection();
+      if (!selection?.toString().trim()) {
+        setSelectedText("");
+        setSelectionPosition(null);
+      }
+    }, 100);
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('mouseup', handleTextSelection);
+    document.addEventListener('mousedown', handleClickOutside);
+    
+    return () => {
+      document.removeEventListener('mouseup', handleTextSelection);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [handleTextSelection, handleClickOutside]);
+
+  const handleHighlightClick = () => {
+    setTextToHighlight(selectedText);
+    setIsHighlightDrawerOpen(true);
   };
 
-  const handleSaveToFolder = (folderId: string) => {
-    if (finalRegulation) {
-      addRegulationToFolder(finalRegulation.id, folderId);
-      setSaveDialogOpen(false);
-    }
+  const handleDismissTooltip = () => {
+    setSelectedText("");
+    setSelectionPosition(null);
+    window.getSelection()?.removeAllRanges();
   };
 
   const handleSaveClick = () => {
     if (!id) return;
-    
-    const currentFolder = getRegulationFolder(id);
-    setCurrentFolder(currentFolder);
     setSaveDialogOpen(true);
-  };
-
-  const handleChatClick = () => {
-    const message = `I have a question about this regulation: ${finalRegulation?.title || 'Unknown Regulation'}`;
-    navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${id}&from=regulation`);
   };
 
   if (isLoadingRegulationFinal) {
@@ -462,13 +511,21 @@ export default function RegulationDetailsPage() {
 
             {/* Right: Save and Chat buttons */}
             <div className="flex items-center gap-2">
+              <TextSettingsPopover
+                fontSize={fontSize}
+                fontFamily={fontFamily}
+                lineHeight={lineHeight}
+                onFontSizeChange={setFontSize}
+                onFontFamilyChange={setFontFamily}
+                onLineHeightChange={setLineHeight}
+              />
               <Button 
                 variant="outline"
                 size="sm"
                 onClick={handleSaveClick}
                 className="flex items-center gap-2"
               >
-                {isRegulationSaved ? (
+                {isDocumentSavedToProject ? (
                   <>
                     <BookmarkCheck className="h-4 w-4" />
                     Saved
@@ -479,16 +536,6 @@ export default function RegulationDetailsPage() {
                     Save
                   </>
                 )}
-              </Button>
-
-              <Button 
-                variant="outline"
-                size="sm"
-                onClick={handleChatClick}
-                className="flex items-center gap-2"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Chat
               </Button>
             </div>
           </div>
@@ -524,63 +571,78 @@ export default function RegulationDetailsPage() {
               />
             </div>
           
-          <RegulationTabs
-            tabs={[
-              {
-                value: 'original',
-                label: 'Original',
-                content: (
-                  <div className="max-w-7xl mx-auto p-6">
-                    {isLoadingRegulationFinal ? (
-                      <div className="space-y-3">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-4 w-3/4" />
-                        <Skeleton className="h-4 w-5/6" />
-                        <Skeleton className="h-4 w-4/5" />
-                      </div>
-                    ) : formattedDocument ? (
-                      <div className="overflow-hidden">
-                        {formattedDocument.source === 'Michigan Administrative Code' ? (
-                          <MACDocumentFormatter 
-                            content={formattedDocument.content}
-                            title={formattedDocument.metadata?.title}
-                            searchQuery={searchQuery}
-                            currentMatchIndex={currentMatchIndex}
-                            onMatchesFound={setMatchCount}
-                          />
-                        ) : formattedDocument.source === 'Michigan Compiled Laws' || 
-                           formattedDocument.raw_data?.chapter || 
-                           formattedDocument.raw_data?.act_info ? (
-                          <MCLDocumentFormatter 
-                            content={formattedDocument.raw_data || formattedDocument}
-                            title={formattedDocument.metadata?.title}
-                            searchQuery={searchQuery}
-                            currentMatchIndex={currentMatchIndex}
-                            onMatchesFound={setMatchCount}
-                          />
+          <div
+            style={{
+              '--doc-font-size': `${fontSize}px`,
+              '--doc-font-family': fontFamily,
+              '--doc-line-height': lineHeight,
+            } as React.CSSProperties}
+          >
+            <RegulationTabs
+              tabs={[
+                {
+                  value: 'original',
+                  label: 'Original',
+                  content: (
+                    <HighlightedContent 
+                      documentId={id || ""}
+                      onHighlightClick={(highlightId) => {
+                        setEditingHighlightId(highlightId);
+                        setIsHighlightDrawerOpen(true);
+                      }}
+                    >
+                      <div className="max-w-7xl mx-auto p-6">
+                        {isLoadingRegulationFinal ? (
+                          <div className="space-y-3">
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-4 w-5/6" />
+                            <Skeleton className="h-4 w-4/5" />
+                          </div>
+                        ) : formattedDocument ? (
+                          <div className="overflow-hidden">
+                            {formattedDocument.source === 'Michigan Administrative Code' ? (
+                              <MACDocumentFormatter 
+                                content={formattedDocument.content}
+                                title={formattedDocument.metadata?.title}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : formattedDocument.source === 'Michigan Compiled Laws' || 
+                               formattedDocument.raw_data?.chapter || 
+                               formattedDocument.raw_data?.act_info ? (
+                              <MCLDocumentFormatter 
+                                content={formattedDocument.raw_data || formattedDocument}
+                                title={formattedDocument.metadata?.title}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : (
+                              <ContentParser 
+                                content={formattedDocument.content}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            )}
+                          </div>
                         ) : (
-                          <ContentParser 
-                            content={formattedDocument.content}
-                            searchQuery={searchQuery}
-                            currentMatchIndex={currentMatchIndex}
-                            onMatchesFound={setMatchCount}
-                          />
+                          <div className="text-center py-8">
+                            <div className="text-muted-foreground mb-4">
+                              <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
+                                <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
+                              </div>
+                              <p className="text-sm">No original documentation available for this regulation.</p>
+                            </div>
+                          </div>
                         )}
                       </div>
-                    ) : (
-                      <div className="text-center py-8">
-                        <div className="text-muted-foreground mb-4">
-                          <div className="h-12 w-12 mx-auto mb-3 bg-muted rounded-lg flex items-center justify-center">
-                            <div className="h-6 w-6 bg-muted-foreground rounded-sm"></div>
-                          </div>
-                          <p className="text-sm">No original documentation available for this regulation.</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
-              },
+                    </HighlightedContent>
+                  )
+                },
               {
                 value: 'summary',
                 label: 'Summary',
@@ -732,6 +794,7 @@ export default function RegulationDetailsPage() {
             defaultValue={activeTab}
             onValueChange={setActiveTab}
           />
+          </div>
         </div>
       </div>
 
@@ -756,17 +819,55 @@ export default function RegulationDetailsPage() {
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setFeedbackOpen(false)}>Cancel</Button>
-            <Button onClick={handleFeedbackSubmit}>Submit Feedback</Button>
+            <Button onClick={() => {
+              console.log("Feedback submitted:", { type: feedbackType, text: feedbackText });
+              setFeedbackOpen(false);
+              setFeedbackText("");
+            }}>Submit Feedback</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <SaveToFolderDialog 
-        open={saveDialogOpen} 
-        onOpenChange={setSaveDialogOpen} 
-        regulationId={id || ""} 
-        currentFolderId={currentFolder?.id} 
-        onSave={handleSaveToFolder} 
+      {/* Save to Project Dialog */}
+      <SaveToProjectDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        documentId={id || ""}
+        documentTitle={finalRegulation?.title || "Unknown Document"}
+        documentSource={
+          finalRegulation?.sourceName?.toLowerCase().includes('administrative') ||
+          finalRegulation?.sourceName === 'Michigan Administrative Code'
+            ? 'mac'
+            : 'mcl'
+        }
+        sectionNumber={finalRegulation?.section_number}
+      />
+
+      {/* Text Selection Tooltip */}
+      {selectedText && selectionPosition && activeTab === "original" && (
+        <div data-selection-tooltip>
+          <TextSelectionTooltip
+            selectedText={selectedText}
+            position={selectionPosition}
+            onHighlight={handleHighlightClick}
+            onDismiss={handleDismissTooltip}
+          />
+        </div>
+      )}
+
+      {/* Highlight Drawer */}
+      <HighlightDrawer
+        open={isHighlightDrawerOpen}
+        onOpenChange={(open) => {
+          setIsHighlightDrawerOpen(open);
+          if (!open) {
+            setTextToHighlight("");
+            setEditingHighlightId(null);
+          }
+        }}
+        selectedText={textToHighlight}
+        documentId={id || ""}
+        editingHighlightId={editingHighlightId}
       />
     </div>
   );

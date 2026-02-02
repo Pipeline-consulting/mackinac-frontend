@@ -1,8 +1,9 @@
 /* Legal Document Styling - Michigan Administrative Code Format */
 
 .legal-document {
-  font-family: Georgia, 'Times New Roman', Times, serif;
-  line-height: 1.6;
+  font-family: var(--doc-font-family, Georgia, 'Times New Roman', Times, serif);
+  font-size: var(--doc-font-size, 1rem);
+  line-height: var(--doc-line-height, 1.6);
   color: hsl(var(--foreground));
 }
 
@@ -13,6 +14,9 @@
   margin-bottom: 2rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .legal-heading-section {
@@ -32,8 +36,7 @@
 
 .legal-paragraph {
   margin-bottom: 1rem;
-  text-align: justify;
-  hyphens: auto;
+  text-align: left;
 }
 
 .legal-rule-number {
@@ -89,8 +92,9 @@
 
 /* MCL Document Formatting */
 .mcl-document {
-  font-family: Georgia, 'Times New Roman', serif;
-  line-height: 1.8;
+  font-family: var(--doc-font-family, Georgia, 'Times New Roman', serif);
+  font-size: var(--doc-font-size, 1rem);
+  line-height: var(--doc-line-height, 1.8);
   color: hsl(var(--foreground));
   max-width: 900px;
   margin: 0 auto;
@@ -130,9 +134,8 @@
 
 /* Section content paragraph */
 .mcl-section-content {
-  text-align: justify;
+  text-align: left;
   margin-bottom: 1rem;
-  hyphens: auto;
 }
 
 /* Sec. prefix */

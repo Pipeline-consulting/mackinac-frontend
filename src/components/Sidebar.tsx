@@ -15,6 +15,7 @@ import {
 } from "./ui/hover-card";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
+import { useProjects, Project } from "@/contexts/ProjectsContext";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 
 export function Sidebar() {
@@ -23,7 +24,10 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const { workspace } = useWorkspace();
   const { starredConversations, toggleStar } = useStarredConversations();
+  const { getStarredProjects, toggleProjectStar } = useProjects();
   const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
+  
+  const starredProjects = getStarredProjects();
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -39,7 +43,7 @@ export function Sidebar() {
   
   return (
     <>
-      <div className="w-16 h-screen flex flex-col text-sidebar-foreground border-r bg-mine-shaft-900 overflow-hidden">
+      <div className="hidden md:flex w-16 h-screen flex-col text-sidebar-foreground bg-mine-shaft-900 overflow-hidden">
         {/* Logo - now clickable to open workspace switcher */}
         <div className="p-3 flex justify-center">
           <button 
@@ -120,11 +124,13 @@ export function Sidebar() {
                   <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agents" isActive={isActive("/agents")} />
                 )}
 
-                {/* Starred Conversations - Only show if there are starred items */}
-                {starredConversations.length > 0 && (
+                {/* Starred - Only show if there are starred conversations or projects */}
+                {(starredConversations.length > 0 || starredProjects.length > 0) && (
                   <StarredNavItem 
                     starredConversations={starredConversations} 
-                    toggleStar={toggleStar} 
+                    starredProjects={starredProjects}
+                    toggleConversationStar={toggleStar}
+                    toggleProjectStar={toggleProjectStar}
                   />
                 )}
               </>
@@ -194,10 +200,12 @@ function NavItem({ to, icon, label, isActive }: NavItemProps) {
 
 interface StarredNavItemProps {
   starredConversations: Array<{ external_conversation_id: string; title: string }>;
-  toggleStar: (id: string, title: string) => void;
+  starredProjects: Project[];
+  toggleConversationStar: (id: string, title: string) => void;
+  toggleProjectStar: (id: string) => void;
 }
 
-function StarredNavItem({ starredConversations, toggleStar }: StarredNavItemProps) {
+function StarredNavItem({ starredConversations, starredProjects, toggleConversationStar, toggleProjectStar }: StarredNavItemProps) {
   return (
     <HoverCard openDelay={100} closeDelay={200}>
       <HoverCardTrigger asChild>
@@ -215,35 +223,75 @@ function StarredNavItem({ starredConversations, toggleStar }: StarredNavItemProp
         align="start"
         className="w-56 bg-mine-shaft-800 border-mine-shaft-700 p-2"
       >
-        <div className="text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider mb-2 px-2">
-          Starred Conversations
-        </div>
-        <div className="max-h-64 overflow-y-auto">
-          {starredConversations.map((conv) => (
-            <div
-              key={conv.external_conversation_id}
-              className="group relative flex items-center"
-            >
-              <Link
-                to={`/chat?conversation=${conv.external_conversation_id}`}
-                className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
-              >
-                {conv.title || 'Untitled'}
-              </Link>
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  toggleStar(conv.external_conversation_id, conv.title || 'Untitled');
-                }}
-                className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
-                title="Unstar conversation"
-              >
-                <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
-              </button>
+        {/* Starred Projects */}
+        {starredProjects.length > 0 && (
+          <>
+            <div className="text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider mb-2 px-2">
+              Projects
             </div>
-          ))}
-        </div>
+            <div className="max-h-32 overflow-y-auto mb-2">
+              {starredProjects.map((project) => (
+                <div
+                  key={project.id}
+                  className="group relative flex items-center"
+                >
+                  <Link
+                    to={`/projects/${project.id}`}
+                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
+                  >
+                    {project.title}
+                  </Link>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toggleProjectStar(project.id);
+                    }}
+                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
+                    title="Unstar project"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        
+        {/* Starred Conversations */}
+        {starredConversations.length > 0 && (
+          <>
+            <div className="text-xs font-medium text-sidebar-foreground/60 uppercase tracking-wider mb-2 px-2">
+              Conversations
+            </div>
+            <div className="max-h-32 overflow-y-auto">
+              {starredConversations.map((conv) => (
+                <div
+                  key={conv.external_conversation_id}
+                  className="group relative flex items-center"
+                >
+                  <Link
+                    to={`/chat?conversation=${conv.external_conversation_id}`}
+                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
+                  >
+                    {conv.title || 'Untitled'}
+                  </Link>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toggleConversationStar(conv.external_conversation_id, conv.title || 'Untitled');
+                    }}
+                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
+                    title="Unstar conversation"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </HoverCardContent>
     </HoverCard>
   );

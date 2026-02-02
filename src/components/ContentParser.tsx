@@ -72,9 +72,9 @@ function JSONHighlighter({
   useEffect(() => {
     if (searchQuery && currentMatchIndex >= 0) {
       setTimeout(() => {
-        const currentEl = document.querySelector('[data-current-match="true"]');
+        const currentEl = document.querySelector(`[data-search-match="${currentMatchIndex}"]`);
         currentEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
+      }, 50);
     }
   }, [currentMatchIndex, searchQuery]);
   
@@ -84,17 +84,17 @@ function JSONHighlighter({
         if (!part.isMatch) return <React.Fragment key={idx}>{part.text}</React.Fragment>;
         
         return (
-          <span
+          <mark
             key={idx}
-            data-current-match={part.isCurrent}
+            data-search-match={idx}
             className={`${
               part.isCurrent 
-                ? 'bg-yellow-400 dark:bg-yellow-600' 
-                : 'bg-yellow-200 dark:bg-yellow-800'
+                ? 'bg-amber-400 dark:bg-amber-600' 
+                : 'bg-yellow-200 dark:bg-yellow-900'
             } px-0.5 rounded`}
           >
             {part.text}
-          </span>
+          </mark>
         );
       })}
     </pre>
@@ -164,11 +164,11 @@ export function ContentParser({
   React.useEffect(() => {
     if (searchQuery && currentMatchIndex >= 0) {
       setTimeout(() => {
-        const currentMatch = document.getElementById('current-search-match');
+        const currentMatch = document.querySelector(`[data-search-match="${currentMatchIndex}"]`);
         if (currentMatch) {
           currentMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-      }, 100);
+      }, 50);
     }
   }, [currentMatchIndex, searchQuery]);
 
@@ -249,13 +249,8 @@ export function ContentParser({
           return (
             <mark
               key={i}
-              data-match-index={matchIdx}
-              style={{
-                backgroundColor: isCurrent ? 'rgb(250 204 21)' : 'rgb(254 240 138)',
-                padding: '0 0.125rem',
-                borderRadius: '0.125rem'
-              }}
-              id={isCurrent ? 'current-search-match' : undefined}
+              data-search-match={matchIdx}
+              className={isCurrent ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}
             >
               {part.text}
             </mark>
@@ -298,18 +293,6 @@ export function ContentParser({
       blockquote: ({ children, ...props }: any) => <blockquote {...props}>{textWrapper(children)}</blockquote>,
     };
   }, [searchQuery, currentMatchIndex]);
-
-  // Auto-scroll to current match
-  React.useEffect(() => {
-    if (searchQuery && currentMatchIndex >= 0) {
-      setTimeout(() => {
-        const currentMatch = document.getElementById('current-search-match');
-        if (currentMatch) {
-          currentMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
-    }
-  }, [currentMatchIndex, searchQuery]);
 
   return (
     <div ref={contentRef}>

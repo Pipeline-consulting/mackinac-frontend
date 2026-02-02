@@ -1,23 +1,23 @@
 import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Highlighter, Search, ExternalLink, X, Archive, StickyNote } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument, ProjectNote } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
+import { EditProjectDialog } from "@/components/projects/EditProjectDialog";
 import { ProjectFilesTab, ProjectFilesTabRef } from "@/components/projects/ProjectFilesTab";
 import { ProjectNotesTab } from "@/components/projects/ProjectNotesTab";
 import { ProjectHighlightsTab } from "@/components/projects/ProjectHighlightsTab";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
-import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
+import { FullscreenNoteEditor } from "@/components/projects/FullscreenNoteEditor";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,10 +57,12 @@ export default function ProjectDetailPage() {
     uploadProjectFile,
     deleteProjectFile,
     getProjectFiles,
+    toggleProjectStar,
   } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("documents");
@@ -74,8 +76,9 @@ export default function ProjectDetailPage() {
   const [isCreatingNote, setIsCreatingNote] = useState(false);
   const filesTabRef = useRef<ProjectFilesTabRef>(null);
 
-  // Determine if any panel is open
-  const isPanelOpen = openDocumentId || openArchiveId || openNote || isCreatingNote || openHighlight;
+  // Determine if any panel is open (notes use fullscreen overlay)
+  const isPanelOpen = openDocumentId || openArchiveId || openHighlight;
+  const isNoteEditorOpen = openNote || isCreatingNote;
 
   const closePanels = () => {
     setOpenDocumentId(null);
@@ -186,7 +189,6 @@ export default function ProjectDetailPage() {
   const projectFiles = projectId ? getProjectFiles(projectId) : [];
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
 
-  // Mock highlights for demo purposes - remove when connected to database
   // Use only real highlights from the database
   const projectHighlights: Highlight[] = realHighlights;
 
@@ -256,53 +258,134 @@ export default function ProjectDetailPage() {
     <div className="flex h-full">
       {/* Main Content Panel */}
       <div className={cn(
-        "transition-all duration-300 overflow-auto",
-        isPanelOpen ? "w-1/2" : "w-full"
+        "transition-all duration-300 overflow-auto w-full",
+        isPanelOpen && "md:w-1/2"
       )}>
-        <div className="p-6 max-w-7xl mx-auto space-y-6">
-          {/* Header */}
-          <div className="flex items-start justify-between">
-            <div className="flex items-start gap-4">
-              <Button
-                variant="ghost"
+        {/* Cover Image Banner */}
+        {project.coverImageUrl ? (
+          <div className="relative w-full h-48 bg-muted">
+            <img 
+              src={project.coverImageUrl} 
+              alt={`${project.title} cover`}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/20" />
+            
+            {/* Overlay Controls */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/projects")}
+              className="absolute top-4 left-4 bg-black/40 hover:bg-black/60 text-white"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            
+            {/* Star and Menu buttons */}
+            <div className="absolute top-4 right-4 flex items-center gap-2">
+              <Button 
+                variant="ghost" 
                 size="icon"
-                onClick={() => navigate("/projects")}
-                className="mt-1"
+                onClick={() => toggleProjectStar(project.id)}
+                className="bg-black/40 hover:bg-black/60 text-white"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <Star className={cn("h-5 w-5", project.starred && "fill-yellow-400 text-yellow-400")} />
               </Button>
-              <div>
-                <h1 className="text-2xl font-bold">{project.title}</h1>
-                {project.description && (
-                  <p className="text-muted-foreground mt-1 max-w-2xl">
-                    {project.description}
-                  </p>
-                )}
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    className="bg-black/40 hover:bg-black/60 text-white"
+                  >
+                    <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Edit Project
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => setIsDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Project
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            
+            {/* Title at bottom of image */}
+            <div className="absolute bottom-4 left-6 right-6">
+              <h1 className="text-2xl font-bold text-white">{project.title}</h1>
+              {project.description && (
+                <p className="text-white/80 mt-1 max-w-2xl">
+                  {project.description}
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Header without cover image */
+          <div className="p-6 pb-0 max-w-7xl mx-auto">
+            <div className="flex items-start justify-between">
+              <div className="flex items-start gap-4">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => navigate("/projects")}
+                  className="mt-1"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div>
+                  <h1 className="text-2xl font-bold">{project.title}</h1>
+                  {project.description && (
+                    <p className="text-muted-foreground mt-1 max-w-2xl">
+                      {project.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button 
+                  variant="ghost" 
+                  size="icon"
+                  onClick={() => toggleProjectStar(project.id)}
+                >
+                  <Star className={cn("h-5 w-5", project.starred && "fill-yellow-400 text-yellow-400")} />
+                </Button>
+                
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon">
+                      <MoreHorizontal className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                      <Pencil className="h-4 w-4 mr-2" />
+                      Edit Project
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={() => setIsDeleteDialogOpen(true)}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Project
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}/edit`)}>
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit Project
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Project
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
+        )}
 
+        <div className="p-6 max-w-7xl mx-auto space-y-6">
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <div className="border-b border-border">
@@ -486,6 +569,13 @@ export default function ProjectDetailPage() {
             projectId={project.id}
           />
 
+          {/* Edit Project Dialog */}
+          <EditProjectDialog
+            open={isEditDialogOpen}
+            onOpenChange={setIsEditDialogOpen}
+            project={project}
+          />
+
           {/* Add File Dialog */}
           <AddFileDialog
             open={isAddFileDialogOpen}
@@ -524,18 +614,20 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Viewer Panel - for documents, archives, and notes */}
+      {/* Fullscreen Note Editor */}
+      {isNoteEditorOpen && (
+        <FullscreenNoteEditor
+          note={openNote}
+          isNew={isCreatingNote}
+          onSave={handleSaveNote}
+          onClose={closePanels}
+        />
+      )}
+
+      {/* Viewer Panel - for documents, archives, and highlights (hidden on mobile) */}
       {isPanelOpen && (
-        <div className="w-1/2 border-l border-border flex flex-col">
-          {/* Note Editor */}
-          {(openNote || isCreatingNote) ? (
-            <NoteEditorPanel
-              note={openNote}
-              isNew={isCreatingNote}
-              onSave={handleSaveNote}
-              onClose={closePanels}
-            />
-          ) : openHighlight ? (
+        <div className="hidden md:flex w-1/2 border-l border-border flex-col">
+          {openHighlight ? (
             /* Highlight Editor */
             <HighlightEditorPanel
               highlight={openHighlight}
@@ -544,6 +636,7 @@ export default function ProjectDetailPage() {
               onDelete={() => handleDeleteHighlight(openHighlight.id)}
               onOpenSource={handleOpenHighlightSource}
               onClose={closePanels}
+              hideProjectSelector={true}
             />
           ) : (
             /* Document/Archive Viewer */

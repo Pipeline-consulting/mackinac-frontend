@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp, Square, Send } from "lucide-react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { ArrowLeft, Calendar, Clock, User, FileText, ChevronDown, ChevronUp, Square, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RecordingBar } from "@/components/ai-notes/RecordingBar";
@@ -11,97 +11,143 @@ import { SendNotesView } from "@/components/ai-notes/SendNotesView";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { format, parseISO } from "date-fns";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-interface CalendarEvent {
+interface MeetingEvent {
   id: string;
   title: string;
-  time: string;
-  duration: string;
-  donorName: string;
-  meetingType: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  meeting_type: string | null;
+  donor_name: string | null;
+  status: string;
 }
 
-const mockEvents: Record<string, CalendarEvent> = {
-  "2": { 
-    id: "2", 
-    title: "Call: James & Patricia Miller - Capital Campaign Update", 
-    time: "2:00 PM", 
-    duration: "30 min",
-    donorName: "James & Patricia Miller",
-    meetingType: "Capital Campaign Update"
-  },
-  "3": { 
-    id: "3", 
-    title: "Lunch: Dr. Robert Thompson - Endowed Chair Proposal", 
-    time: "12:00 PM", 
-    duration: "1.5 hr",
-    donorName: "Dr. Robert Thompson",
-    meetingType: "Endowed Chair Proposal"
-  },
-  "6": { 
-    id: "6", 
-    title: "Thank You Call - Michael O'Brien (Scholarship Gift)", 
-    time: "Jan 20, 11:00 AM", 
-    duration: "20 min",
-    donorName: "Michael O'Brien",
-    meetingType: "Stewardship"
-  },
-};
+interface QuestionTemplate {
+  id: string;
+  meeting_type: string;
+  questions: string[];
+}
 
-const meetingQuestions: Record<string, string[]> = {
-  "Capital Campaign Update": [
-    "What was the donor's reaction to the campaign progress and timeline?",
-    "Did they express interest in increasing their current commitment?",
-    "What naming opportunities or recognition did we discuss?",
-    "Are there family members or colleagues they'd like to involve?",
-    "What concerns or questions did they raise about the project?",
-    "What is the best time for a follow-up conversation or site visit?",
-  ],
-  "Endowed Chair Proposal": [
-    "How did the donor respond to the endowed chair concept?",
-    "What academic areas or departments interest them most?",
-    "Did we discuss the minimum funding level required?",
-    "What legacy or naming considerations are important to them?",
-    "Are they interested in meeting the potential chair holder?",
-    "What is their timeline for making a decision?",
-  ],
-  "Stewardship": [
-    "How did the donor feel about the impact of their previous gift?",
-    "Did they express satisfaction with our communication and recognition?",
-    "Are there specific outcomes or stories we should share with them?",
-    "Did they mention any changes in their philanthropic interests?",
-    "Is there an opportunity to deepen their engagement?",
-    "What follow-up materials or reports should we send?",
-  ],
-  "default": [
-    "What were the donor's primary interests discussed in this meeting?",
-    "What is their current capacity and inclination to give?",
-    "What personal connections or motivations drive their philanthropy?",
-    "Are there specific programs or initiatives that excite them?",
-    "What are the agreed-upon next steps?",
-    "When should we schedule the next touchpoint?",
-  ],
-};
+const defaultQuestions = [
+  "What were the donor's primary interests discussed in this meeting?",
+  "What is their current capacity and inclination to give?",
+  "What personal connections or motivations drive their philanthropy?",
+  "Are there specific programs or initiatives that excite them?",
+  "What are the agreed-upon next steps?",
+  "When should we schedule the next touchpoint?",
+];
 
 type ViewState = 'recording' | 'processing-reveal' | 'results' | 'send';
 
 export default function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [recordingQuestionIndex, setRecordingQuestionIndex] = useState<number | null>(null);
-  const [viewState, setViewState] = useState<ViewState>('recording');
+  const [viewState, setViewState] = useState<ViewState | null>(null); // Start as null until we know if notes exist
   
-  const event = eventId ? mockEvents[eventId] : null;
-  const questions = event ? (meetingQuestions[event.meetingType] || meetingQuestions["default"]) : [];
+  // Get template ID and custom questions from navigation state (passed when creating a new meeting)
+  const templateIdFromState = location.state?.templateId as string | undefined;
+  const customQuestionsFromState = location.state?.customQuestions as string[] | undefined;
+
+  // Fetch the meeting event
+  const { data: event, isLoading: isLoadingEvent } = useQuery({
+    queryKey: ["meeting-event", eventId],
+    queryFn: async () => {
+      if (!eventId) return null;
+      
+      const { data, error } = await supabase
+        .from("meeting_events")
+        .select("*")
+        .eq("id", eventId)
+        .single();
+      
+      if (error) throw error;
+      return data as MeetingEvent;
+    },
+    enabled: !!eventId
+  });
+
+  // Fetch existing meeting notes to determine initial view state
+  const { data: existingNotes, isLoading: isLoadingNotes } = useQuery({
+    queryKey: ["meeting-notes", eventId, user?.id],
+    queryFn: async () => {
+      if (!eventId || !user?.id) return null;
+      
+      const { data, error } = await supabase
+        .from("meeting_notes")
+        .select("transcript, answered_questions, recording_duration")
+        .eq("meeting_event_id", eventId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!eventId && !!user?.id
+  });
+
+  // Convert existing notes to initial values for the hook
+  const initialAnsweredQuestions = existingNotes?.answered_questions 
+    ? new Map(
+        (existingNotes.answered_questions as Array<{ index: number; excerpt: string }>)
+          .map(q => [q.index, q.excerpt])
+      )
+    : undefined;
+  const initialTranscript = existingNotes?.transcript || '';
+  const initialRecordingDuration = existingNotes?.recording_duration || 0;
+
+  // Fetch question template based on meeting type or template ID from state
+  // Priority: customQuestions from state > template by ID > template by meeting_type > defaults
+  const { data: questions = defaultQuestions } = useQuery({
+    queryKey: ["meeting-questions", event?.meeting_type, templateIdFromState, customQuestionsFromState],
+    queryFn: async () => {
+      // First priority: use custom questions from navigation state
+      if (customQuestionsFromState && customQuestionsFromState.length > 0) {
+        return customQuestionsFromState;
+      }
+      
+      // Second: try to use template ID from navigation state
+      if (templateIdFromState) {
+        const { data, error } = await supabase
+          .from("meeting_question_templates")
+          .select("*")
+          .eq("id", templateIdFromState)
+          .single();
+        
+        if (!error && data) {
+          return (data as QuestionTemplate).questions;
+        }
+      }
+      
+      // Third: try to match by meeting type
+      if (event?.meeting_type) {
+        const { data, error } = await supabase
+          .from("meeting_question_templates")
+          .select("*")
+          .eq("meeting_type", event.meeting_type)
+          .single();
+        
+        if (!error && data) {
+          return (data as QuestionTemplate).questions;
+        }
+      }
+      
+      return defaultQuestions;
+    },
+    enabled: !!event || !!templateIdFromState || !!customQuestionsFromState
+  });
 
   const {
     isRecording,
@@ -114,14 +160,28 @@ export default function EventDetailPage() {
     addSingleQuestionAnswer,
   } = useVoiceRecording({
     questions,
+    initialTranscript,
+    initialAnsweredQuestions,
+    initialRecordingDuration,
   });
 
-  // Handle transition from processing to reveal
+  // Set initial view state based on existing notes
+  useEffect(() => {
+    if (isLoadingNotes) return;
+    
+    // If notes exist with a transcript, go directly to results
+    if (existingNotes?.transcript && existingNotes.transcript.trim().length > 0) {
+      setViewState('results');
+    } else {
+      setViewState('recording');
+    }
+  }, [isLoadingNotes, existingNotes]);
+
+  // Handle transition from processing to reveal, then auto-save
   useEffect(() => {
     if (isProcessing) {
       setViewState('processing-reveal');
     } else if (viewState === 'processing-reveal' && answeredQuestions.size > 0) {
-      // Add a small delay for the reveal animation
       const timer = setTimeout(() => {
         setViewState('results');
       }, 1500);
@@ -129,23 +189,109 @@ export default function EventDetailPage() {
     }
   }, [isProcessing, answeredQuestions.size, viewState]);
 
-  const handleSendNotes = useCallback(async (contactIds: string[]) => {
-    if (!user || !eventId || answeredQuestions.size === 0) return;
-
-    setIsSending(true);
-    try {
+  // Auto-save notes to database when recording completes (transcript available)
+  useEffect(() => {
+    const saveNotes = async () => {
+      if (!user?.id || !eventId || !transcript || transcript.trim().length === 0) return;
+      
+      // Only save if we have new data to save
       const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
         index,
         excerpt,
         question: questions[index],
       }));
 
+      try {
+        const { error } = await supabase
+          .from('meeting_notes')
+          .upsert({
+            user_id: user.id,
+            event_id: eventId,
+            meeting_event_id: eventId,
+            transcript,
+            answered_questions: answeredArray,
+            recording_duration: recordingDuration,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: 'user_id,event_id',
+          });
+
+        if (error) {
+          console.error('Auto-save error:', error);
+        } else {
+          console.log('Meeting notes auto-saved');
+        }
+      } catch (err) {
+        console.error('Failed to auto-save notes:', err);
+      }
+    };
+
+    // Save when we transition to results view and have a transcript
+    if (viewState === 'results' && transcript && transcript.trim().length > 0) {
+      saveNotes();
+    }
+  }, [viewState, transcript, answeredQuestions, recordingDuration, user?.id, eventId, questions]);
+
+  const handleSendNotes = useCallback(async (contactIds: string[]) => {
+    if (!user || !eventId || !event) return;
+
+    setIsSending(true);
+    try {
+      // Prepare Q&A data for email
+      const questionsWithAnswers = questions.map((question, index) => ({
+        question,
+        answer: answeredQuestions.get(index) || "",
+      }));
+
+      // Prepare data for saving to database
+      const answeredArray = Array.from(answeredQuestions.entries()).map(([index, excerpt]) => ({
+        index,
+        excerpt,
+        question: questions[index],
+      }));
+
+      // Format meeting date
+      const meetingDate = format(parseISO(event.scheduled_at), "MMMM d, yyyy 'at' h:mm a");
+
+      // Get sender name from profile
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('name')
+        .eq('id', user.id)
+        .single();
+      
+      const senderName = profile?.name || user.email || 'Team Member';
+
+      // Send emails via edge function
+      const { data: emailResult, error: emailError } = await supabase.functions.invoke(
+        'send-meeting-notes',
+        {
+          body: {
+            recipientIds: contactIds,
+            donorName: event.donor_name || 'Unknown Donor',
+            meetingType: event.meeting_type || event.title,
+            meetingDate,
+            questions: questionsWithAnswers,
+            transcript,
+            senderName,
+          },
+        }
+      );
+
+      if (emailError) {
+        console.error('Email sending error:', emailError);
+        throw new Error('Failed to send emails');
+      }
+
+      console.log('Email result:', emailResult);
+
       // Save to database
-      const { error } = await supabase
+      const { error: dbError } = await supabase
         .from('meeting_notes')
         .upsert({
           user_id: user.id,
           event_id: eventId,
+          meeting_event_id: eventId,
           transcript,
           answered_questions: answeredArray,
           recording_duration: recordingDuration,
@@ -154,12 +300,13 @@ export default function EventDetailPage() {
           onConflict: 'user_id,event_id',
         });
 
-      if (error) throw error;
+      if (dbError) {
+        console.error('Database save error:', dbError);
+        // Don't throw - emails were sent successfully
+        toast.warning('Notes sent but failed to save locally');
+      }
 
-      // TODO: Actually send emails to contacts
-      console.log('Sending to contacts:', contactIds);
-      
-      toast.success(`Notes sent to ${contactIds.length} team member${contactIds.length === 1 ? '' : 's'}`);
+      toast.success(`Notes sent to ${emailResult?.sent || contactIds.length} team member${contactIds.length === 1 ? '' : 's'}`);
       navigate('/ai-notes');
     } catch (error) {
       console.error('Failed to send notes:', error);
@@ -167,7 +314,7 @@ export default function EventDetailPage() {
     } finally {
       setIsSending(false);
     }
-  }, [user, eventId, transcript, answeredQuestions, questions, recordingDuration, navigate]);
+  }, [user, eventId, event, transcript, answeredQuestions, questions, recordingDuration, navigate]);
 
   // Handle recording for a single question
   const handleRecordQuestion = useCallback(async (index: number) => {
@@ -180,6 +327,15 @@ export default function EventDetailPage() {
   }, [recordingQuestionIndex, addSingleQuestionAnswer]);
 
   const hasStartedRecording = transcript.length > 0 || answeredQuestions.size > 0;
+
+  // Loading state - wait for both event and notes to load
+  if (isLoadingEvent || isLoadingNotes || viewState === null) {
+    return (
+      <div className="px-4 py-6 max-w-3xl mx-auto flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
   
   if (!event) {
     return (
@@ -188,10 +344,16 @@ export default function EventDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1.5" />
           Back
         </Button>
-        <p className="text-muted-foreground">Event not found.</p>
+        <p className="text-muted-foreground">Meeting not found.</p>
       </div>
     );
   }
+
+  const scheduledDate = parseISO(event.scheduled_at);
+  const timeStr = format(scheduledDate, "MMM d, h:mm a");
+  const durationStr = event.duration_minutes >= 60 
+    ? `${(event.duration_minutes / 60).toFixed(event.duration_minutes % 60 === 0 ? 0 : 1)} hr`
+    : `${event.duration_minutes} min`;
 
   // Render send view
   if (viewState === 'send') {
@@ -203,7 +365,7 @@ export default function EventDetailPage() {
         </Button>
         
         <SendNotesView
-          donorName={event.donorName}
+          donorName={event.donor_name || "Unknown"}
           answeredCount={answeredQuestions.size}
           totalQuestions={questions.length}
           onSend={handleSendNotes}
@@ -231,19 +393,19 @@ export default function EventDetailPage() {
             </div>
             <div className="min-w-0">
               <h1 className="text-lg font-semibold text-foreground leading-tight">
-                {event.donorName}
+                {event.donor_name || "Unknown Donor"}
               </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">{event.meetingType}</p>
+              <p className="text-sm text-muted-foreground mt-0.5">{event.meeting_type || event.title}</p>
             </div>
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5" />
-              <span>{event.time}</span>
+              <span>{timeStr}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              <span>{event.duration}</span>
+              <span>{durationStr}</span>
             </div>
           </div>
         </div>

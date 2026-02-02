@@ -24,6 +24,7 @@ interface HighlightEditorPanelProps {
   onDelete: () => void;
   onOpenSource: () => void;
   onClose: () => void;
+  hideProjectSelector?: boolean;
 }
 
 const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
@@ -40,7 +41,8 @@ export function HighlightEditorPanel({
   onSave, 
   onDelete,
   onOpenSource,
-  onClose 
+  onClose,
+  hideProjectSelector = false,
 }: HighlightEditorPanelProps) {
   const { projects, createProject } = useSupabaseProjects();
   
@@ -230,73 +232,65 @@ export function HighlightEditorPanel({
           </div>
         </div>
 
-        {/* Note Section */}
-        <div className="space-y-2">
+        {/* Note Section - fills remaining space */}
+        <div className="flex-1 flex flex-col space-y-2 min-h-0">
           <Label htmlFor="highlight-note" className="text-sm font-medium">Note</Label>
           <Textarea
             id="highlight-note"
             placeholder="Add a note about this highlight..."
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
-            className="min-h-24 resize-none"
+            className="flex-1 resize-none min-h-24"
           />
         </div>
 
-        {/* Tags Section */}
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Tags</Label>
-          <TagInput
-            tags={tags}
-            onChange={handleTagsChange}
-            existingTags={existingTags}
-            placeholder="Add tags..."
-          />
-        </div>
 
-        {/* Project Section */}
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Project</Label>
-          {isCreatingProject ? (
-            <div className="flex items-center gap-2">
-              <Input
-                placeholder="Project name..."
-                value={newProjectName}
-                onChange={(e) => setNewProjectName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleCreateProject();
-                  if (e.key === 'Escape') setIsCreatingProject(false);
-                }}
-                autoFocus
-              />
-              <Button size="sm" onClick={handleCreateProject}>
-                Add
-              </Button>
-              <Button 
-                size="sm" 
-                variant="ghost" 
-                onClick={() => setIsCreatingProject(false)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : (
-            <Select value={selectedProject} onValueChange={handleProjectChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a project..." />
-              </SelectTrigger>
-              <SelectContent>
-                {projects.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.title}
+        {/* Project Section - hidden when in project context */}
+        {!hideProjectSelector && (
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">Project</Label>
+            {isCreatingProject ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder="Project name..."
+                  value={newProjectName}
+                  onChange={(e) => setNewProjectName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleCreateProject();
+                    if (e.key === 'Escape') setIsCreatingProject(false);
+                  }}
+                  autoFocus
+                />
+                <Button size="sm" onClick={handleCreateProject}>
+                  Add
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  onClick={() => setIsCreatingProject(false)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <Select value={selectedProject} onValueChange={handleProjectChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a project..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.title}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="create-new" className="text-shakespeare-600">
+                    + Create new project
                   </SelectItem>
-                ))}
-                <SelectItem value="create-new" className="text-shakespeare-600">
-                  + Create new project
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-        </div>
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Footer */}
