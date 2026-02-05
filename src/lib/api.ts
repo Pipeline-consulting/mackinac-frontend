@@ -1369,7 +1369,10 @@ export const api = {
   async generateDocumentContent(
     documentId: string,
     userMessage: string,
-    agentId?: string
+    agentId?: string,
+    agentInstructions?: string,
+    summary?: string,
+    sessionId?: string
   ): Promise<{
     document_id: string;
     project_id: string;
@@ -1383,16 +1386,30 @@ export const api = {
     console.log('🚀 [API] Generating document content...');
     console.log('📄 Document ID:', documentId);
     console.log('💬 User message:', userMessage.substring(0, 100) + (userMessage.length > 100 ? '...' : ''));
+    if (summary) console.log('📋 Using summary for generation');
+    if (sessionId) console.log('🔑 Session ID:', sessionId);
+    
+    const body: {
+      user_message: string;
+      agent_id?: string;
+      agent_instructions?: string;
+      summary?: string;
+      session_id?: string;
+    } = {
+      user_message: userMessage,
+    };
+    
+    if (agentId) body.agent_id = agentId;
+    if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
+    if (summary?.trim()) body.summary = summary.trim();
+    if (sessionId) body.session_id = sessionId;
     
     const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        user_message: userMessage,
-        agent_id: agentId || null,
-      }),
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {
@@ -1473,6 +1490,59 @@ export const api = {
       throw new Error(err.detail || `Save failed: ${response.status}`);
     }
     return response.json();
+  },
+
+  /**
+   * Chat with document (question collection flow)
+   */
+  async chatDocumentContent(
+    documentId: string,
+    userMessage: string,
+    sessionId: string,
+    agentId?: string,
+    agentInstructions?: string
+  ): Promise<{
+    document_id: string;
+    project_id: string;
+    session_id: string;
+    message: string;
+    summary_generated: boolean;
+    summary: string | null;
+    timestamp: string;
+  }> {
+    console.log('💬 [API] Chatting with document:', documentId, 'session:', sessionId);
+    
+    const body: {
+      user_message: string;
+      session_id: string;
+      agent_id?: string;
+      agent_instructions?: string;
+    } = {
+      user_message: userMessage,
+      session_id: sessionId,
+    };
+    
+    if (agentId) body.agent_id = agentId;
+    if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
+    
+    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      console.error('❌ [API] Document chat failed:', errorData);
+      throw new Error(errorData.detail || `Failed to chat with document: ${response.status}`);
+    }
+    
+    const data = await response.json();
+    console.log('✅ [API] Document chat successful');
+    console.log('📋 Summary generated:', data.summary_generated);
+    return data;
   },
 
   /**
