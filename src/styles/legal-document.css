@@ -9,7 +9,7 @@
 
 .legal-heading-main {
   text-align: center;
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   font-weight: 700;
   margin-bottom: 2rem;
   text-transform: uppercase;
@@ -17,6 +17,14 @@
   max-width: 800px;
   margin-left: auto;
   margin-right: auto;
+}
+
+.legal-heading-stack .legal-heading-main {
+  margin-bottom: 0.75rem;
+}
+
+.legal-heading-stack .legal-heading-main:last-child {
+  margin-bottom: 2rem;
 }
 
 .legal-heading-section {
@@ -49,6 +57,39 @@
   display: inline-block;
 }
 
+/* Inline legal lists for Admin Code */
+.legal-list {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+}
+
+.legal-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+}
+
+.legal-list-marker {
+  font-weight: 600;
+  min-width: 2.5rem;
+  text-align: right;
+}
+
+.legal-list-text {
+  flex: 1;
+  text-align: left;
+}
+
+.legal-history {
+  margin: 0.75rem 0 1.5rem;
+  font-size: 0.875rem;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+}
+
+
 /* Hanging indents for numbered items */
 .legal-indent-1 {
   padding-left: 2.5rem;
@@ -67,7 +108,7 @@
   }
   
   .legal-heading-main {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
   }
   
   .legal-heading-section {
@@ -88,6 +129,15 @@
     padding-left: 2.5rem;
     text-indent: -1.5rem;
   }
+
+  .legal-list-marker {
+    min-width: 1.75rem;
+  }
+
+  .legal-history {
+    font-size: 0.8rem;
+  }
+
 }
 
 /* MCL Document Formatting */
@@ -135,7 +185,25 @@
 /* Section content paragraph */
 .mcl-section-content {
   text-align: left;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Regular legal paragraph with first-line indent */
+.mcl-paragraph {
+  text-align: justify;
+  margin-bottom: 0;
+  text-indent: 2.5rem;
+  line-height: 1.6;
+}
+
+/* History section displayed inline */
+.mcl-history-inline {
+  text-align: left;
+  margin-top: 1rem;
+  margin-bottom: 0;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  text-indent: 2.5rem;
 }
 
 /* Sec. prefix */
@@ -207,6 +275,14 @@
   .mcl-section-content {
     text-align: left;
     hyphens: none;
+  }
+
+  .mcl-paragraph {
+    text-indent: 1.5rem;
+  }
+
+  .mcl-history-inline {
+    text-indent: 1.5rem;
   }
   
   .mcl-indent-1 {

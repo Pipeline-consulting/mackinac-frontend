@@ -16,6 +16,40 @@ export function MACDocumentFormatter({
   currentMatchIndex = 0,
   onMatchesFound 
 }: MACDocumentFormatterProps) {
+  const parsedContent = useMemo(() => {
+    if (!content) {
+      return { headerLines: [] as string[], body: '' };
+    }
+
+    const rawLines = content.split(/\r?\n/);
+    let index = 0;
+    while (index < rawLines.length && !rawLines[index].trim()) {
+      index += 1;
+    }
+
+    const headerLines: string[] = [];
+    const isAllCaps = (line: string) =>
+      line === line.toUpperCase() && /[A-Z]/.test(line) && line.length <= 120;
+
+    let cursor = index;
+    while (cursor < rawLines.length) {
+      const trimmed = rawLines[cursor].trim();
+      if (!trimmed) {
+        cursor += 1;
+        break;
+      }
+      if (!isAllCaps(trimmed)) {
+        break;
+      }
+      headerLines.push(trimmed);
+      cursor += 1;
+    }
+
+    const bodyStart = headerLines.length ? cursor : index;
+    const body = rawLines.slice(bodyStart).join('\n').trim();
+
+    return { headerLines, body };
+  }, [content]);
   
   // Count matches when search query changes
   useEffect(() => {
@@ -24,10 +58,14 @@ export function MACDocumentFormatter({
       return;
     }
     
-    const titleMatches = countSearchMatches(title || '', searchQuery);
-    const contentMatches = countSearchMatches(content, searchQuery);
-    onMatchesFound?.(titleMatches + contentMatches);
-  }, [searchQuery, content, title, onMatchesFound]);
+    const headerMatches = parsedContent.headerLines.reduce(
+      (total, line) => total + countSearchMatches(line, searchQuery),
+      0
+    );
+    const titleMatches = parsedContent.headerLines.length ? 0 : countSearchMatches(title || '', searchQuery);
+    const contentMatches = countSearchMatches(parsedContent.body, searchQuery);
+    onMatchesFound?.(headerMatches + titleMatches + contentMatches);
+  }, [searchQuery, content, title, onMatchesFound, parsedContent]);
 
   // Scroll to current match when it changes
   useEffect(() => {
@@ -42,101 +80,309 @@ export function MACDocumentFormatter({
 
   // Track match offset for each element
   const formattedContent = useMemo(() => {
-    if (!content) return null;
+    if (!parsedContent.body && !parsedContent.headerLines.length) return null;
 
-    // Calculate title matches to offset content matches
-    const titleMatchCount = countSearchMatches(title || '', searchQuery);
-    let runningMatchOffset = titleMatchCount;
+    const headerMatchCount = parsedContent.headerLines.reduce(
+      (total, line) => total + countSearchMatches(line, searchQuery),
+      0
+    );
+    const titleMatchCount = parsedContent.headerLines.length ? 0 : countSearchMatches(title || '', searchQuery);
+    let runningMatchOffset = headerMatchCount + titleMatchCount;
 
     // Split content into paragraphs
-    const paragraphs = content.split(/\n\n+/).filter(p => p.trim());
+    const paragraphs = parsedContent.body.split(/\n\n+/).filter(p => p.trim());
 
-    return paragraphs.map((paragraph, index) => {
-      const trimmed = paragraph.trim();
-      const paragraphMatchCount = countSearchMatches(trimmed, searchQuery);
-      const currentOffset = runningMatchOffset;
-      runningMatchOffset += paragraphMatchCount;
-      
-      // Helper to parse inline markdown (bold) with search highlighting
-      const parseInlineMarkdown = (text: string, offset: number): React.ReactNode => {
-        const parts = text.split(/(\*\*[^*]+\*\*)/g);
-        let internalOffset = offset;
-        
-        return parts.map((part, i) => {
-          if (part.startsWith('**') && part.endsWith('**')) {
-            const boldText = part.slice(2, -2);
-            const boldMatchCount = countSearchMatches(boldText, searchQuery);
-            const boldOffset = internalOffset;
-            internalOffset += boldMatchCount;
-            return <strong key={i}>{searchQuery ? highlightSearchTerm(boldText, searchQuery, boldOffset, currentMatchIndex) : boldText}</strong>;
+    // Helper to parse inline markdown (bold) with search highlighting
+    const parseInlineMarkdown = (text: string, offset: number): React.ReactNode => {
+      const parts = text.split(/(\*\*[^*]+\*\*)/g);
+      let internalOffset = offset;
+
+      return parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          const boldText = part.slice(2, -2);
+          const boldMatchCount = countSearchMatches(boldText, searchQuery);
+          const boldOffset = internalOffset;
+          internalOffset += boldMatchCount;
+          return (
+            <strong key={i}>
+              {searchQuery ? highlightSearchTerm(boldText, searchQuery, boldOffset, currentMatchIndex) : boldText}
+            </strong>
+          );
+        }
+        const partMatchCount = countSearchMatches(part, searchQuery);
+        const partOffset = internalOffset;
+        internalOffset += partMatchCount;
+        return searchQuery ? highlightSearchTerm(part, searchQuery, partOffset, currentMatchIndex) : part;
+      });
+    };
+
+    const normalizeWhitespace = (text: string) =>
+      text.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+
+    const splitInlineMarkers = (text: string) => {
+      const markerRegex = /(History:|\bR\s+\d+(?:\.\d+)*\b)/i;
+      const match = text.match(markerRegex);
+      if (!match || match.index === undefined) {
+        return { mainText: text, blocks: [] as Array<{ type: 'history' | 'rule' | 'page' | 'text'; text: string }> };
+      }
+
+      const mainText = text.slice(0, match.index).trim();
+      let remainder = text.slice(match.index).trim();
+      const blocks: Array<{ type: 'history' | 'rule' | 'page' | 'text'; text: string }> = [];
+
+      while (remainder) {
+        if (/^History:/i.test(remainder)) {
+          const historyMatch = remainder.match(/^History:\s*([\s\S]*?)(?=\bR\s+\d+(?:\.\d+)*\b|\bPage\s+\d+\b|$)/i);
+          if (historyMatch) {
+            const fullText = `History: ${historyMatch[1].trim()}`.trim();
+            blocks.push({ type: 'history', text: fullText });
+            remainder = remainder.slice(historyMatch[0].length).trim();
+            continue;
           }
-          const partMatchCount = countSearchMatches(part, searchQuery);
-          const partOffset = internalOffset;
-          internalOffset += partMatchCount;
-          return searchQuery ? highlightSearchTerm(part, searchQuery, partOffset, currentMatchIndex) : part;
-        });
+        }
+
+        const ruleMatch = remainder.match(/^(R\s+\d+(?:\.\d+)*\b[\s\S]*?)(?=\bHistory:|$)/i);
+        if (ruleMatch) {
+          blocks.push({ type: 'rule', text: ruleMatch[1].trim() });
+          remainder = remainder.slice(ruleMatch[0].length).trim();
+          continue;
+        }
+
+        blocks.push({ type: 'text', text: remainder });
+        break;
+      }
+
+      return { mainText, blocks };
+    };
+
+    const splitInlineList = (text: string) => {
+      const markerRegex = /\([0-9a-z]+\)/gi;
+      const matches = Array.from(text.matchAll(markerRegex));
+      if (matches.length < 2) return null;
+
+      const isValidMarker = (marker: string) => {
+        const value = marker.slice(1, -1).toLowerCase();
+        if (/^[a-z]$/.test(value)) return true;
+        if (/^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx)$/.test(value)) return true;
+        return /^\d{1,2}$/.test(value);
       };
-      
+
+      const validMarkers = matches
+        .map(match => ({ marker: match[0], index: match.index ?? 0 }))
+        .filter(match => isValidMarker(match.marker));
+
+      if (validMarkers.length < 2) return null;
+
+      const firstMarker = validMarkers[0];
+      const leadIn = text.slice(0, firstMarker.index).trim();
+
+      const listRegex = /\((?:[a-z]|\d{1,2}|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx)\)/gi;
+
+      const listText = text.slice(firstMarker.index);
+      const listMatches = Array.from(listText.matchAll(listRegex));
+
+      const items = listMatches
+        .map((match, i) => {
+          const marker = match[0];
+          const start = (match.index ?? 0) + marker.length;
+          const end = i + 1 < listMatches.length ? (listMatches[i + 1].index ?? listText.length) : listText.length;
+          const itemText = listText.slice(start, end).trim();
+          return { marker, text: itemText };
+        })
+        .filter(item => item.text);
+
+      if (items.length < 2) return null;
+
+      return { leadIn, items };
+    };
+
+    const splitRuleHeader = (text: string) => {
+      const ruleMatch = text.match(/^(R\s+\d+(?:\.\d+)*\b[^.]*\.)\s*(.+)?/i);
+      if (!ruleMatch) return null;
+      return {
+        header: ruleMatch[1].trim(),
+        rest: (ruleMatch[2] || '').trim()
+      };
+    };
+
+    const renderStandardParagraph = (text: string, offset: number, key: string) => {
       // Detect rule numbers at start of line (e.g., "R 338.1234")
-      const ruleNumberMatch = trimmed.match(/^(R\s+\d+(?:\.\d+)*)/);
+      const ruleNumberMatch = text.match(/^(R\s+\d+(?:\.\d+)*)/);
       if (ruleNumberMatch) {
         const ruleNum = ruleNumberMatch[1];
-        const rest = trimmed.substring(ruleNum.length).trim();
+        const rest = text.substring(ruleNum.length).trim();
         const ruleNumMatchCount = countSearchMatches(ruleNum, searchQuery);
-        
+
         return (
-          <p key={index} className="legal-paragraph legal-rule-number">
+          <p key={key} className="legal-paragraph legal-rule-number">
             <span className="legal-section-number">
-              {searchQuery ? highlightSearchTerm(ruleNum, searchQuery, currentOffset, currentMatchIndex) : ruleNum}
+              {searchQuery ? highlightSearchTerm(ruleNum, searchQuery, offset, currentMatchIndex) : ruleNum}
             </span>
-            {rest && <span className="ml-2">{parseInlineMarkdown(rest, currentOffset + ruleNumMatchCount)}</span>}
+            {rest && <span className="ml-2">{parseInlineMarkdown(rest, offset + ruleNumMatchCount)}</span>}
           </p>
         );
       }
 
       // Detect numbered items like "(1)", "(a)", "(i)"
-      const numberedMatch = trimmed.match(/^(\([0-9a-z]+\))\s*(.+)/i);
+      const numberedMatch = text.match(/^(\([0-9a-z]+\))\s*(.+)/i);
       if (numberedMatch) {
         const number = numberedMatch[1];
-        const text = numberedMatch[2];
+        const itemText = numberedMatch[2];
         const indent = number.match(/\([0-9]+\)/) ? 'legal-indent-1' : 'legal-indent-2';
         const numberMatchCount = countSearchMatches(number, searchQuery);
-        
+
         return (
-          <p key={index} className={`legal-paragraph ${indent}`}>
+          <p key={key} className={`legal-paragraph ${indent}`}>
             <span className="legal-section-number">{number}</span>
-            <span className="ml-2">{parseInlineMarkdown(text, currentOffset + numberMatchCount)}</span>
+            <span className="ml-2">{parseInlineMarkdown(itemText, offset + numberMatchCount)}</span>
           </p>
         );
       }
 
       // Detect section headings (ALL CAPS lines)
-      if (trimmed === trimmed.toUpperCase() && trimmed.length < 100 && /[A-Z]/.test(trimmed)) {
+      if (text === text.toUpperCase() && text.length < 100 && /[A-Z]/.test(text)) {
         return (
-          <h3 key={index} className="legal-heading-section">
-            {searchQuery ? highlightSearchTerm(trimmed, searchQuery, currentOffset, currentMatchIndex) : trimmed}
+          <h3 key={key} className="legal-heading-section">
+            {searchQuery ? highlightSearchTerm(text, searchQuery, offset, currentMatchIndex) : text}
           </h3>
         );
       }
 
       // Regular paragraph - parse markdown
       return (
-        <p key={index} className="legal-paragraph">
-          {parseInlineMarkdown(trimmed, currentOffset)}
+        <p key={key} className="legal-paragraph">
+          {parseInlineMarkdown(text, offset)}
         </p>
       );
+    };
+
+    const stripPageMarkers = (text: string) => text.replace(/\bPage\s+\d+\b/gi, '').trim();
+
+    return paragraphs.flatMap((paragraph, index) => {
+      const trimmedParagraph = paragraph.trim();
+      if (!trimmedParagraph) return [];
+
+      const normalized = stripPageMarkers(normalizeWhitespace(trimmedParagraph));
+      if (!normalized) return [];
+
+      const { mainText, blocks } = splitInlineMarkers(normalized);
+      const nodes: React.ReactNode[] = [];
+
+      const renderInlineListBlock = (text: string, keyPrefix: string) => {
+        const ruleHeader = splitRuleHeader(text);
+        if (ruleHeader) {
+          const headerMatchCount = countSearchMatches(ruleHeader.header, searchQuery);
+          const headerOffset = runningMatchOffset;
+          runningMatchOffset += headerMatchCount;
+
+          const headerNode = renderStandardParagraph(ruleHeader.header, headerOffset, `${keyPrefix}-rule-header`);
+          if (!ruleHeader.rest) {
+            return [headerNode];
+          }
+
+          const restNodes = renderInlineListBlock(ruleHeader.rest, `${keyPrefix}-rule-rest`);
+          return [headerNode, ...restNodes];
+        }
+
+        const inlineList = splitInlineList(text);
+        if (!inlineList) {
+          const paragraphMatchCount = countSearchMatches(text, searchQuery);
+          const currentOffset = runningMatchOffset;
+          runningMatchOffset += paragraphMatchCount;
+          return [renderStandardParagraph(text, currentOffset, keyPrefix)];
+        }
+
+        const listNodes: React.ReactNode[] = [];
+
+        if (inlineList.leadIn) {
+          const leadInOffset = runningMatchOffset;
+          const leadInMatchCount = countSearchMatches(inlineList.leadIn, searchQuery);
+          runningMatchOffset += leadInMatchCount;
+          listNodes.push(renderStandardParagraph(inlineList.leadIn, leadInOffset, `${keyPrefix}-lead`));
+        }
+
+        if (inlineList.items.length) {
+          listNodes.push(
+            <ul key={`${keyPrefix}-list`} className="legal-list">
+              {inlineList.items.map((item, itemIndex) => {
+                const markerMatchCount = countSearchMatches(item.marker, searchQuery);
+                const itemTextMatchCount = countSearchMatches(item.text, searchQuery);
+                const itemOffset = runningMatchOffset;
+                runningMatchOffset += markerMatchCount + itemTextMatchCount;
+
+                return (
+                  <li key={`${keyPrefix}-item-${itemIndex}`} className="legal-list-item">
+                    <span className="legal-list-marker">
+                      {searchQuery ? highlightSearchTerm(item.marker, searchQuery, itemOffset, currentMatchIndex) : item.marker}
+                    </span>
+                    <span className="legal-list-text">
+                      {parseInlineMarkdown(item.text, itemOffset + markerMatchCount)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        }
+
+        return listNodes;
+      };
+
+      if (mainText) {
+        nodes.push(...renderInlineListBlock(mainText, `${index}`));
+      }
+
+      blocks.forEach((block, blockIndex) => {
+        if (block.type === 'history') {
+          const blockMatchCount = countSearchMatches(block.text, searchQuery);
+          const blockOffset = runningMatchOffset;
+          runningMatchOffset += blockMatchCount;
+          nodes.push(
+            <p key={`${index}-history-${blockIndex}`} className="legal-history">
+              {searchQuery ? highlightSearchTerm(block.text, searchQuery, blockOffset, currentMatchIndex) : block.text}
+            </p>
+          );
+          return;
+        }
+
+        if (block.type === 'rule') {
+          nodes.push(...renderInlineListBlock(block.text, `${index}-rule-${blockIndex}`));
+          return;
+        }
+
+        nodes.push(...renderInlineListBlock(block.text, `${index}-text-${blockIndex}`));
+      });
+
+      return nodes;
     });
-  }, [content, searchQuery, currentMatchIndex, title]);
+  }, [parsedContent, searchQuery, currentMatchIndex, title]);
 
   // Calculate title offset (always 0 for title)
   const titleElement = useMemo(() => {
+    if (parsedContent.headerLines.length > 0) {
+      let headerOffset = 0;
+      return (
+        <div className="legal-heading-stack">
+          {parsedContent.headerLines.map((line, index) => {
+            const lineOffset = headerOffset;
+            headerOffset += countSearchMatches(line, searchQuery);
+            return (
+              <h2 key={index} className="legal-heading-main">
+                {searchQuery ? highlightSearchTerm(line, searchQuery, lineOffset, currentMatchIndex) : line}
+              </h2>
+            );
+          })}
+        </div>
+      );
+    }
+
     if (!title) return null;
     return (
       <h2 className="legal-heading-main">
         {searchQuery ? highlightSearchTerm(title, searchQuery, 0, currentMatchIndex) : title}
       </h2>
     );
-  }, [title, searchQuery, currentMatchIndex]);
+  }, [parsedContent, title, searchQuery, currentMatchIndex]);
 
   return (
     <div className="legal-document">

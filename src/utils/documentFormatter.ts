@@ -39,13 +39,28 @@ interface FormattedDocument {
   };
 }
 
-function addParagraphBreaks(text: string): string {
+export function addParagraphBreaks(text: string, sourceType?: string): string {
   if (!text || text === 'No content available') {
     return text;
   }
 
   let formatted = text;
 
+  // For MCL documents, preserve original paragraph structure with minimal changes
+  if (sourceType === 'Michigan Compiled Laws') {
+    // Only add paragraph breaks before key legal markers
+    formatted = formatted.replace(/;\s+and\s+Whereas,/gi, '; and\n\nWhereas,');
+    formatted = formatted.replace(/;\s+Whereas,/gi, ';\n\nWhereas,');
+    formatted = formatted.replace(/([^\n])\s+(Whereas,)/gi, '$1\n\n$2');
+    formatted = formatted.replace(/([^\n])\s+(Resolved by the Senate)/gi, '$1\n\n$2');
+    
+    // Clean up multiple consecutive line breaks (more than 2)
+    formatted = formatted.replace(/\n{3,}/g, '\n\n');
+    
+    return formatted.trim();
+  }
+
+  // For other document types, apply original aggressive formatting
   // 0. Normalize whitespace - remove leading spaces from each line while preserving structure
   formatted = formatted.split('\n').map(line => line.trimStart()).join('\n');
 
@@ -88,8 +103,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
   let metadata: FormattedDocument['metadata'];
 
   if (doc_data.source === "Michigan Compiled Laws") {
-    // Michigan Compiled Laws format
-    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
+    // Michigan Compiled Laws format - preserve original paragraph structure
+    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available', doc_data.source);
     
     content = formattedContent;
 
@@ -105,23 +120,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     // Michigan Administrative Code format
     const htmlContent = doc_data.html_content || {};
     const rawContent = htmlContent.text_content || doc_data.content || 'No content available';
-    const formattedContent = addParagraphBreaks(rawContent);
     
-    content = `
-**Department:** ${doc_data.department || 'N/A'}
-
-**Bureau:** ${doc_data.bureau || 'N/A'}
-
-**Title:** ${doc_data.title || 'N/A'}
-
-**Content:**
-${formattedContent}
-
-**Effective Period:**
-- Start: ${doc_data.start || 'N/A'}
-- End: ${doc_data.end || 'N/A'}
-
-**Last Updated:** ${doc_data.last_updated || 'N/A'}`.trim();
+    content = rawContent.trim();
 
     metadata = {
       title: baseTitle,

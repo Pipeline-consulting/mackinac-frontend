@@ -467,35 +467,33 @@ export default function RegulationDetailsPage() {
                 </div>
               ) : finalRegulation ? (
                 <>
-                  <h1 className="text-2xl font-semibold capitalize">
-                    {(finalRegulation as any).division?.toLowerCase() || 'Regulatory Affairs'}
+                  <h1 className="text-2xl font-semibold">
+                    {(finalRegulation as any).title || finalRegulation.title || 'Untitled Document'}
                   </h1>
-                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <div className="flex items-center justify-center gap-2 flex-wrap text-xs text-muted-foreground">
                     {(finalRegulation as any).section_number && (
                       <>
-                        <span className="text-sm text-muted-foreground">Section {(finalRegulation as any).section_number}</span>
-                        <span className="text-muted-foreground">•</span>
+                        <span>Section {(finalRegulation as any).section_number}</span>
+                        <span>•</span>
                       </>
                     )}
-                    <h2 className="text-sm text-muted-foreground">
-                      {(finalRegulation as any).title || finalRegulation.title}
-                    </h2>
+                    <span>{(finalRegulation as any).division || 'Regulatory Affairs'}</span>
                     {(finalRegulation as any).last_updated && (
                       <>
-                        <span className="text-muted-foreground">•</span>
-                        <span className="text-xs text-muted-foreground">
+                        <span>•</span>
+                        <span>
                           Last Updated: {(finalRegulation as any).last_updated}
                         </span>
                       </>
                     )}
                     {(finalRegulation as any).sourceUrl && (
                       <>
-                        <span className="text-muted-foreground">•</span>
+                        <span>•</span>
                         <a 
                           href={(finalRegulation as any).sourceUrl} 
                           target="_blank" 
                           rel="noopener noreferrer"
-                          className="text-xs text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
+                          className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
                         >
                           View {(finalRegulation as any).section_number || 'Source Document'}
                           <ExternalLink className="h-3 w-3" />

@@ -28,8 +28,8 @@ export function DocumentTabs({ tabs, activeTabId, onTabClick, onTabClose }: Docu
               )}
               onClick={() => onTabClick(tab.id)}
             >
-              <span className="text-sm truncate flex-1" title={tab.regulationId || tab.title}>
-                {tab.regulationId || tab.title}
+              <span className="text-sm truncate flex-1" title={tab.title || tab.regulationId}>
+                {tab.title || tab.regulationId}
               </span>
               <button
                 onClick={(e) => {

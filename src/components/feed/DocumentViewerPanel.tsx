@@ -397,17 +397,17 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold truncate capitalize">
-              {transformedRegulation.division?.toLowerCase() || 'Regulatory Affairs'}
+            <h2 className="text-xl font-semibold truncate">
+              {transformedRegulation.title || 'Untitled Document'}
             </h2>
-            <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
               {transformedRegulation.section_number && (
                 <>
                   <span>Section {transformedRegulation.section_number}</span>
                   <span>•</span>
                 </>
               )}
-              <span className="truncate">{transformedRegulation.title}</span>
+              <span className="truncate">{transformedRegulation.division || 'Regulatory Affairs'}</span>
               {transformedRegulation.sourceUrl && (
                 <>
                   <span>•</span>
