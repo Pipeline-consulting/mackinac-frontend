@@ -72,20 +72,23 @@ function formatFileSize(bytes: number): string {
 }
 
 function getFileIcon(type: string) {
-  if (type.includes("pdf")) return FileText;
-  if (type.includes("image")) return FileImage;
-  if (type.includes("spreadsheet") || type.includes("excel") || type.includes("csv")) return FileSpreadsheet;
+  const t = type.toLowerCase();
+  if (t.includes("pdf")) return FileText;
+  if (t.includes("image")) return FileImage;
+  if (t.includes("spreadsheet") || t.includes("excel") || t.includes("xls") || t.includes("csv")) return FileSpreadsheet;
+  if (t.includes("word") || t.includes("document") || t.includes("docx")) return FileText;
   return File;
 }
 
 function getFileTypeLabel(type: string): string {
-  if (type.includes("pdf")) return "PDF";
-  if (type.includes("word") || type.includes("document")) return "DOC";
-  if (type.includes("spreadsheet") || type.includes("excel")) return "XLS";
-  if (type.includes("csv")) return "CSV";
-  if (type.includes("text") || type.includes("plain")) return "TXT";
-  if (type.includes("markdown")) return "MD";
-  if (type.includes("image")) return "IMG";
+  const t = type.toLowerCase();
+  if (t.includes("pdf")) return "PDF";
+  if (t.includes("spreadsheet") || t.includes("excel") || t.includes("xls")) return "XLS";
+  if (t.includes("csv")) return "CSV";
+  if (t.includes("word") || t.includes("docx") || (t.includes("document") && !t.includes("spreadsheet"))) return "DOC";
+  if (t.includes("text") || t.includes("plain")) return "TXT";
+  if (t.includes("markdown") || t.includes("md")) return "MD";
+  if (t.includes("image")) return "IMG";
   return "FILE";
 }
 
