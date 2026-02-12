@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,29 @@ export function ChatMessageBubble({
   className,
 }: ChatMessageBubbleProps) {
   const isUser = role === "user";
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const startRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isStreaming && !content) {
+      if (!startRef.current) {
+        startRef.current = Date.now();
+        setElapsedSeconds(0);
+      }
+
+      const timer = window.setInterval(() => {
+        if (!startRef.current) return;
+        const next = Math.floor((Date.now() - startRef.current) / 1000);
+        setElapsedSeconds(next);
+      }, 1000);
+
+      return () => window.clearInterval(timer);
+    }
+
+    startRef.current = null;
+    setElapsedSeconds(0);
+    return undefined;
+  }, [isStreaming, content]);
 
   if (isUser) {
     return (

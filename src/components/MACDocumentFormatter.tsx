@@ -90,7 +90,81 @@ export function MACDocumentFormatter({
     let runningMatchOffset = headerMatchCount + titleMatchCount;
 
     // Split content into paragraphs
-    const paragraphs = parsedContent.body.split(/\n\n+/).filter(p => p.trim());
+    const rawParagraphs = parsedContent.body.split(/\n\n+/).filter(p => p.trim());
+
+    // Merge consecutive paragraphs that are fragments of the same numbered list.
+    // The API sometimes inserts \n\n between list items like (12), (14), (15),
+    // causing each to become its own paragraph. splitInlineList() needs 2+ markers
+    // in a single paragraph to detect a list, so we consolidate them here first.
+    const markerPattern = /^\([0-9a-z]+\)/i;
+    const sentenceEnding = /[.!?]\s*$/;
+    const listCueEnding = /[:;]\s*$|,\s+and\s*$|;\s+and\s*$/i;
+
+    const isMarkerStart = (text: string) => markerPattern.test(text);
+    const isJoiner = (text: string) => /^(,|;|\.|,?\s*(and|or))$/i.test(text.trim());
+    const isRuleHeader = (text: string) => /^R\s+\d+(?:\.\d+)*\b/i.test(text);
+    const isAllCapsHeading = (text: string) =>
+      text === text.toUpperCase() && /[A-Z]/.test(text) && text.length <= 120;
+
+    const shouldMergeLeadIn = (text: string, next?: string) => {
+      if (!next || !isMarkerStart(next)) return false;
+      if (isRuleHeader(text) || isAllCapsHeading(text) || /^History:/i.test(text)) {
+        return false;
+      }
+      if (listCueEnding.test(text)) return true;
+      return !sentenceEnding.test(text);
+    };
+
+    const paragraphs: string[] = [];
+    let i = 0;
+    while (i < rawParagraphs.length) {
+      const current = rawParagraphs[i].trim();
+      if (!current) {
+        i += 1;
+        continue;
+      }
+
+      const next = rawParagraphs[i + 1]?.trim();
+
+      if (shouldMergeLeadIn(current, next)) {
+        const merged = [current];
+        let j = i + 1;
+        while (j < rawParagraphs.length) {
+          const candidate = rawParagraphs[j].trim();
+          if (isMarkerStart(candidate) || isJoiner(candidate)) {
+            merged.push(candidate);
+            j += 1;
+            continue;
+          }
+          break;
+        }
+        paragraphs.push(merged.join(' '));
+        i = j;
+        continue;
+      }
+
+      if (isMarkerStart(current)) {
+        const merged = [current];
+        let j = i + 1;
+        while (j < rawParagraphs.length) {
+          const candidate = rawParagraphs[j].trim();
+          if (isMarkerStart(candidate) || isJoiner(candidate)) {
+            merged.push(candidate);
+            j += 1;
+            continue;
+          }
+          break;
+        }
+        if (merged.length > 1) {
+          paragraphs.push(merged.join(' '));
+          i = j;
+          continue;
+        }
+      }
+
+      paragraphs.push(current);
+      i += 1;
+    }
 
     // Helper to parse inline markdown (bold) with search highlighting
     const parseInlineMarkdown = (text: string, offset: number): React.ReactNode => {
@@ -175,6 +249,8 @@ export function MACDocumentFormatter({
 
       const firstMarker = validMarkers[0];
       const leadIn = text.slice(0, firstMarker.index).trim();
+      const leadInListCue = /:\s*$|\b(as follows|following)\s*:?$/i;
+      const referenceLeadIn = /\b(subrule|subrules|subsection|subsections|section|sections|paragraph|paragraphs|clause|clauses|part|parts|item|items|subpart|subparts)\b/i;
 
       const listRegex = /\((?:[a-z]|\d{1,2}|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx)\)/gi;
 
@@ -192,6 +268,23 @@ export function MACDocumentFormatter({
         .filter(item => item.text);
 
       if (items.length < 2) return null;
+
+      const isTrivialItemText = (value: string) => {
+        const trimmed = value.trim();
+        if (!trimmed) return true;
+        return /^([,.;]|,?\s*(and|or))$/i.test(trimmed);
+      };
+
+      const substantiveItems = items.filter(item => !isTrivialItemText(item.text));
+
+      // Avoid turning inline references like "subrules (1) and (2)" into lists.
+      if (leadIn && referenceLeadIn.test(leadIn) && !leadInListCue.test(leadIn)) {
+        return null;
+      }
+
+      if (leadIn && !leadInListCue.test(leadIn) && substantiveItems.length <= 1) {
+        return null;
+      }
 
       return { leadIn, items };
     };
