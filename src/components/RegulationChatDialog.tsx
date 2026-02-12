@@ -6,6 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { formatLocalTime } from "@/utils/dateUtils";
+import { StreamingTimer } from "@/components/chat/StreamingTimer";
 
 interface ChatMessage {
   id: string;
@@ -144,9 +145,8 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
               ))}
               {isLoading && (
                 <div className="flex justify-start">
-                  <div className="bg-muted text-foreground rounded-lg px-3 py-2 flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">Thinking...</span>
+                  <div className="bg-muted text-foreground rounded-lg px-3 py-2">
+                    <StreamingTimer isRunning={true} />
                   </div>
                 </div>
               )}

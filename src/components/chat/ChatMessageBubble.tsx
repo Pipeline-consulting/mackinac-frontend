@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { StreamingTimer } from "@/components/chat/StreamingTimer";
 
 interface ChatMessageBubbleProps {
   role: "user" | "assistant";
@@ -47,14 +48,7 @@ export function ChatMessageBubble({
       </div>
       <div className="flex-1 max-w-3xl">
         {isStreaming && !content ? (
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-              <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-              <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-            </div>
-            <span className="text-muted-foreground text-sm">Thinking...</span>
-          </div>
+          <StreamingTimer isRunning={true} />
         ) : (
           <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-semibold prose-p:leading-relaxed">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>

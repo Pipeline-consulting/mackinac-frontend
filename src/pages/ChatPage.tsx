@@ -36,6 +36,7 @@ import { TextSelectionTooltip } from "@/components/highlights/TextSelectionToolt
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
+import { StreamingTimer } from "@/components/chat/StreamingTimer";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1772,10 +1773,7 @@ export default function ChatPage() {
                   <AvatarFallback>{profile?.name?.charAt(0) || "U"}</AvatarFallback>
                 </Avatar>
               </div> : <div className="flex-1 max-w-3xl">
-                {message.isStreaming && !message.content && !message.streamingAnswer ? <div className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-muted-foreground text-sm">Thinking...</span>
-                </div> : <ChatHighlightedContent
+                {message.isStreaming && !message.content && !message.streamingAnswer ? <StreamingTimer isRunning={true} /> : <ChatHighlightedContent
                   conversationId={conversationId}
                   messageId={message.id}
                   onHighlightClick={(highlightId) => {
