@@ -37,6 +37,7 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -197,9 +198,10 @@ export default function ChatPage() {
 
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [editingTitleValue, setEditingTitleValue] = useState("");
-  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  // Chat history hover drawer state
+  const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
+  const historyCloseTimeoutRef = useRef<number | null>(null);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -236,6 +238,31 @@ export default function ChatPage() {
   // Scroll handling
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, []);
+
+  const clearHistoryCloseTimeout = () => {
+    if (historyCloseTimeoutRef.current !== null) {
+      window.clearTimeout(historyCloseTimeoutRef.current);
+      historyCloseTimeoutRef.current = null;
+    }
+  };
+
+  const openHistoryPanel = () => {
+    clearHistoryCloseTimeout();
+    setIsHistoryPanelOpen(true);
+  };
+
+  const scheduleHistoryClose = () => {
+    clearHistoryCloseTimeout();
+    historyCloseTimeoutRef.current = window.setTimeout(() => {
+      setIsHistoryPanelOpen(false);
+    }, 160);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearHistoryCloseTimeout();
+    };
   }, []);
 
   // Handle text selection in AI messages for highlighting
@@ -1539,48 +1566,6 @@ export default function ChatPage() {
     }));
   };
 
-  // Handle title edit save
-  const handleSaveTitle = async () => {
-    if (editingTitleValue.trim()) {
-      const newTitle = editingTitleValue.trim();
-      setConversationTitle(newTitle);
-      // Update in conversation history if exists
-      setConversationHistory(prev => prev.map(conv => 
-        conv.id === conversationId ? { ...conv, title: newTitle } : conv
-      ));
-      
-      // Save to database
-      if (conversationId) {
-        try {
-          const userId = (await supabase.auth.getUser()).data.user?.id;
-          if (userId) {
-            await supabase
-              .from('agent_conversations')
-              .upsert({
-                user_id: userId,
-                external_conversation_id: conversationId,
-                conversation_url: `/chat?conversation=${conversationId}`,
-                title: newTitle,
-              }, {
-                onConflict: 'user_id,external_conversation_id'
-              });
-          }
-        } catch (error) {
-          console.error('Error saving title to database:', error);
-        }
-      }
-    }
-    setIsEditingTitle(false);
-  };
-
-  // Focus title input when editing starts
-  useEffect(() => {
-    if (isEditingTitle && titleInputRef.current) {
-      titleInputRef.current.focus();
-      titleInputRef.current.select();
-    }
-  }, [isEditingTitle]);
-
   // Auto-generate title from first user message
   const generateTitleFromMessage = async (message: string, convId?: string) => {
     const title = message.slice(0, 50) + (message.length > 50 ? "..." : "");
@@ -1609,16 +1594,6 @@ export default function ChatPage() {
     }
     
     return title;
-  };
-
-  // Handle new chat button click
-  const handleNewChat = () => {
-    sessionStorage.removeItem('activeConversationId');
-    setMessages([]);
-    setConversationId(`conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-    setConversationTitle("New conversation");
-    setConversationFiles([]);
-    navigate('/chat', { replace: true });
   };
 
   // Handle renaming any conversation
@@ -1659,34 +1634,46 @@ export default function ChatPage() {
 
   return (
     <div className="h-screen flex bg-background">
-      {/* Left: Conversation History Panel */}
-      <ConversationHistoryPanel
-        conversationId={conversationId}
-        conversationTitle={conversationTitle}
-        conversationHistory={conversationHistory}
-        sortedConversationHistory={sortedConversationHistory}
-        isLoadingConversationHistory={isLoadingConversationHistory}
-        isLoadingConversation={isLoadingConversation}
-        isEditingTitle={isEditingTitle}
-        editingTitleValue={editingTitleValue}
-        isStarred={isStarred}
-        onNewChat={handleNewChat}
-        onLoadConversation={loadConversation}
-        onToggleStar={toggleStar}
-        onDeleteConversation={deleteConversation}
-        onStartEditTitle={() => {
-          setEditingTitleValue(conversationTitle);
-          setIsEditingTitle(true);
-        }}
-        onSaveTitle={handleSaveTitle}
-        onCancelEditTitle={() => setIsEditingTitle(false)}
-        onEditingTitleChange={setEditingTitleValue}
-        onRenameConversation={handleRenameConversation}
-        titleInputRef={titleInputRef}
-      />
-
       {/* Right: Chat Area + Document Panel */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 relative">
+        <div
+          className="absolute right-4 top-4 z-[70]"
+          onMouseEnter={openHistoryPanel}
+          onMouseLeave={scheduleHistoryClose}
+          onFocus={openHistoryPanel}
+          onBlur={scheduleHistoryClose}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            className="bg-background/90 shadow-sm backdrop-blur"
+          >
+            History
+          </Button>
+        </div>
+
+        <div
+          className={cn(
+            "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
+            isHistoryPanelOpen
+              ? "translate-x-0 pointer-events-auto"
+              : "translate-x-full pointer-events-none"
+          )}
+          onMouseEnter={openHistoryPanel}
+          onMouseLeave={scheduleHistoryClose}
+        >
+          <ConversationHistoryPanel
+            conversationId={conversationId}
+            sortedConversationHistory={sortedConversationHistory}
+            isLoadingConversationHistory={isLoadingConversationHistory}
+            isStarred={isStarred}
+            onLoadConversation={loadConversation}
+            onToggleStar={toggleStar}
+            onDeleteConversation={deleteConversation}
+            onRenameConversation={handleRenameConversation}
+            className="w-72 border-l border-border shadow-xl"
+          />
+        </div>
         {/* Chat Area */}
         <div className={cn(
           "flex flex-col min-w-0 transition-all",
@@ -1738,9 +1725,15 @@ export default function ChatPage() {
               data-message-id={message.id}
               className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
             >
-              {message.sender === "ai" && <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                <Bot className="h-4 w-4 text-primary-foreground" />
-              </div>}
+              {message.sender === "ai" && (
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                  {message.isStreaming && !message.content && !message.streamingAnswer ? (
+                    <ThinkingGridLoader />
+                  ) : (
+                    <Bot className="h-4 w-4 text-primary-foreground" />
+                  )}
+                </div>
+              )}
               {message.sender === "user" ? <div className="flex items-start gap-3 max-w-2xl p-3 rounded-lg bg-muted">
                 <div className="flex-1">
                   {message.content && <p className="text-sm text-foreground">{message.content}</p>}

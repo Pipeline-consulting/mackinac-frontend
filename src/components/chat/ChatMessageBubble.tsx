@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 
 interface ChatMessageBubbleProps {
   role: "user" | "assistant";
@@ -67,17 +68,11 @@ export function ChatMessageBubble({
   // AI/Assistant message
   return (
     <div className={cn("flex gap-3 justify-start", className)}>
-      <div className="relative flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-        <Bot
-          className={cn(
-            "h-4 w-4 text-primary-foreground",
-            isStreaming && !content && "opacity-30"
-          )}
-        />
-        {isStreaming && !content && (
-          <span className="absolute text-[10px] font-semibold text-primary-foreground tabular-nums leading-none">
-            {elapsedSeconds}s
-          </span>
+      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+        {isStreaming && !content ? (
+          <ThinkingGridLoader />
+        ) : (
+          <Bot className="h-4 w-4 text-primary-foreground" />
         )}
       </div>
       <div className="flex-1 max-w-3xl">

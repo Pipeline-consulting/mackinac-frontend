@@ -9,16 +9,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus,
   Clock,
   Star,
   StarOff,
   Trash2,
   Pencil,
   MoreVertical,
-  ChevronDown,
   Loader2,
-  MessageSquare,
+  Search,
 } from "lucide-react";
 import { formatDistanceToNow, isToday, isYesterday, differenceInDays } from "date-fns";
 
@@ -34,24 +32,16 @@ interface Conversation {
 
 interface ConversationHistoryPanelProps {
   conversationId: string;
-  conversationTitle: string;
-  conversationHistory: Conversation[];
   sortedConversationHistory: Conversation[];
   isLoadingConversationHistory: boolean;
-  isLoadingConversation: boolean;
-  isEditingTitle: boolean;
-  editingTitleValue: string;
   isStarred: (id: string) => boolean;
-  onNewChat: () => void;
   onLoadConversation: (conversation: Conversation) => void;
   onToggleStar: (id: string, title: string) => void;
   onDeleteConversation: (id: string) => void;
-  onStartEditTitle: () => void;
-  onSaveTitle: () => void;
-  onCancelEditTitle: () => void;
-  onEditingTitleChange: (value: string) => void;
   onRenameConversation: (id: string, newTitle: string) => void;
-  titleInputRef: React.RefObject<HTMLInputElement>;
+  className?: string;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
 }
 
 // Group conversations by time period - now uses isStarred function
@@ -104,108 +94,51 @@ function formatConversationTime(dateString: string): string {
 
 export function ConversationHistoryPanel({
   conversationId,
-  conversationTitle,
-  conversationHistory,
   sortedConversationHistory,
   isLoadingConversationHistory,
-  isLoadingConversation,
-  isEditingTitle,
-  editingTitleValue,
   isStarred,
-  onNewChat,
   onLoadConversation,
   onToggleStar,
   onDeleteConversation,
-  onStartEditTitle,
-  onSaveTitle,
-  onCancelEditTitle,
-  onEditingTitleChange,
   onRenameConversation,
-  titleInputRef,
+  className,
+  onMouseEnter,
+  onMouseLeave,
 }: ConversationHistoryPanelProps) {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [displayedConversations, setDisplayedConversations] = useState(50);
   const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
 
-  const groupedConversations = groupConversationsByDate(sortedConversationHistory, isStarred);
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+  const filteredConversations = normalizedSearchTerm
+    ? sortedConversationHistory.filter((conversation) =>
+      conversation.title.toLowerCase().includes(normalizedSearchTerm)
+    )
+    : sortedConversationHistory;
+
+  const groupedConversations = groupConversationsByDate(filteredConversations, isStarred);
 
   return (
-    <div className="w-64 flex flex-col bg-muted/30 border-r border-border h-full">
-      {/* Header with New Chat button */}
+    <div
+      className={`flex flex-col bg-background h-full ${className ?? ""}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <div className="p-3 border-b border-border">
-        <Button
-          variant="outline"
-          className="w-full justify-start gap-2 text-sm"
-          onClick={onNewChat}
-        >
-          <Plus className="h-4 w-4" />
-          New Chat
-        </Button>
-      </div>
-
-      {/* Current Conversation Title */}
-      <div className="p-3 border-b border-border">
-        <div className="text-xs text-muted-foreground mb-1">Current conversation</div>
-        {isEditingTitle ? (
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+          Chat history
+        </div>
+        <div className="relative">
+          <Search className="h-4 w-4 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
           <Input
-            ref={titleInputRef}
-            value={editingTitleValue}
-            onChange={(e) => onEditingTitleChange(e.target.value)}
-            onBlur={onSaveTitle}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSaveTitle();
-              if (e.key === "Escape") onCancelEditTitle();
-            }}
-            className="h-8 text-sm font-medium"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search history"
+            className="h-9 text-sm pl-8"
           />
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-1.5 w-full px-2 py-1.5 rounded-md hover:bg-muted transition-colors text-sm font-medium text-left">
-                <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="flex-1 truncate">{conversationTitle}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48 bg-popover">
-              <DropdownMenuItem
-                onClick={() => {
-                  if (conversationId) {
-                    onToggleStar(conversationId, conversationTitle || "Untitled Conversation");
-                  }
-                }}
-              >
-                {isStarred(conversationId || "") ? (
-                  <>
-                    <StarOff className="h-4 w-4 mr-2" />
-                    Unstar
-                  </>
-                ) : (
-                  <>
-                    <Star className="h-4 w-4 mr-2" />
-                    Star
-                  </>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onStartEditTitle}>
-                <Pencil className="h-4 w-4 mr-2" />
-                Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => {
-                  if (conversationId) {
-                    onDeleteConversation(conversationId);
-                  }
-                }}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        </div>
       </div>
 
       {/* Conversation History List */}
@@ -217,13 +150,22 @@ export function ConversationHistoryPanel({
             </div>
           )}
 
-          {!isLoadingConversationHistory && sortedConversationHistory.length === 0 ? (
+          {!isLoadingConversationHistory && filteredConversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center px-4">
               <Clock className="h-10 w-10 text-muted-foreground mb-3" />
-              <p className="text-sm text-muted-foreground">No history yet</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Start chatting to see conversations here
-              </p>
+              {normalizedSearchTerm ? (
+                <>
+                  <p className="text-sm text-muted-foreground">No matches found</p>
+                  <p className="text-xs text-muted-foreground mt-1">Try a different search</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">No history yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Start chatting to see conversations here
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             !isLoadingConversationHistory &&
@@ -293,7 +235,7 @@ export function ConversationHistoryPanel({
                               <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" />
                             </button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40 bg-popover">
+                          <DropdownMenuContent align="end" className="w-40 bg-popover z-[90]">
                             <DropdownMenuItem
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -349,14 +291,14 @@ export function ConversationHistoryPanel({
           )}
 
           {!isLoadingConversationHistory &&
-            sortedConversationHistory.length > displayedConversations && (
+            filteredConversations.length > displayedConversations && (
               <div className="flex justify-center py-2">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() =>
                     setDisplayedConversations((prev) =>
-                      Math.min(prev + 20, sortedConversationHistory.length)
+                      Math.min(prev + 20, filteredConversations.length)
                     )
                   }
                   className="text-xs"
