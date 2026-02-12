@@ -36,6 +36,8 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   const [summary, setSummary] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [chatLoaded, setChatLoaded] = useState(false);
+  const [templateInstructions, setTemplateInstructions] = useState<string | null>(null);
+  const [isTemplateLoading, setIsTemplateLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const { data: profile } = useProfile(user?.id);
@@ -43,6 +45,41 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   // For new documents (no content), show chat interface with question collection
   // For existing documents (with content), show regular chat
   const isNewDocument = !document.content || document.content.trim().length === 0;
+  const agentInstructions = templateInstructions?.trim() ? templateInstructions.trim() : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTemplate = async () => {
+      if (!document.templateId) {
+        setTemplateInstructions(null);
+        setIsTemplateLoading(false);
+        return;
+      }
+
+      setIsTemplateLoading(true);
+      try {
+        const template = await api.getDocumentPromptTemplate(document.templateId);
+        if (cancelled) return;
+        setTemplateInstructions(template.instructions || null);
+      } catch (err) {
+        console.error("Failed to load document template:", err);
+        if (!cancelled) {
+          setTemplateInstructions(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsTemplateLoading(false);
+        }
+      }
+    };
+
+    loadTemplate();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [document.templateId]);
 
   // ─── Load existing state on mount ──────────────────────────────────────────
   useEffect(() => {
@@ -56,21 +93,40 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
 
           if (cancelled) return;
 
-          if (chat.summary_generated && chat.summary) {
+          const summaryText = chat.summary_generated && chat.summary ? chat.summary : null;
+
+          if (summaryText) {
             setSummaryGenerated(true);
-            setSummary(chat.summary);
+            setSummary(summaryText);
           }
 
           if (chat.conversation && chat.conversation.length > 0) {
             // Restore previous conversation
-            setLocalMessages(
-              chat.conversation.map((msg, idx) => ({
-                id: `restored-${idx}`,
-                role: msg.role as "user" | "assistant",
-                content: msg.content,
-                timestamp: msg.timestamp ?? new Date().toISOString(),
-              }))
-            );
+            const conversationMessages = chat.conversation.map((msg, idx) => ({
+              id: `restored-${idx}`,
+              role: msg.role as "user" | "assistant",
+              content: msg.content,
+              timestamp: msg.timestamp ?? new Date().toISOString(),
+            }));
+            if (summaryText) {
+              conversationMessages.push({
+                id: "summary",
+                role: "assistant",
+                content: summaryText,
+                timestamp: new Date().toISOString(),
+              });
+            }
+            setLocalMessages(conversationMessages);
+            setChatLoaded(true);
+          } else if (summaryText) {
+            setLocalMessages([
+              {
+                id: "summary",
+                role: "assistant",
+                content: summaryText,
+                timestamp: new Date().toISOString(),
+              },
+            ]);
             setChatLoaded(true);
           } else {
             // No existing conversation – initialize by sending an empty message
@@ -110,11 +166,14 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
     if (localMessages.length > 0) return; // already have messages (restored)
     if (isLoading) return;
     if (summaryGenerated) return;
+    if (document.templateId && isTemplateLoading) return;
 
     const initializeChat = async () => {
       try {
         setIsLoading(true);
-        const response = await api.chatDocumentContent(document.id, "");
+        const response = await api.chatDocumentContent(document.id, "", undefined, agentInstructions);
+
+        const summaryText = response.summary_generated ? response.summary : null;
 
         if (response.summary_generated) {
           setSummaryGenerated(true);
@@ -129,6 +188,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
             timestamp: response.timestamp,
           },
         ]);
+
+        if (summaryText) {
+          upsertSummaryMessage(summaryText);
+        }
       } catch (err) {
         console.error("Failed to initialize chat:", err);
         setError(err instanceof Error ? err.message : "Failed to initialize chat");
@@ -139,7 +202,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
 
     initializeChat();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document.id, chatLoaded]);
+  }, [document.id, chatLoaded, isTemplateLoading]);
 
   // ─── Auto-scroll ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -149,6 +212,33 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   const displayMessages: ChatMessage[] = localMessages.length > 0 
     ? localMessages 
     : [];
+
+  const extractBracketedOptions = (content: string): string[] => {
+    const matches = Array.from(content.matchAll(/\[([^\]]+)\]/g));
+    const options = matches
+      .map((match) => match[1].trim())
+      .filter((option) => option.length > 0);
+    return Array.from(new Set(options));
+  };
+
+  const upsertSummaryMessage = (summaryText: string) => {
+    const message: ChatMessage = {
+      id: "summary",
+      role: "assistant",
+      content: summaryText,
+      timestamp: new Date().toISOString(),
+    };
+
+    setLocalMessages((prev) => {
+      const existingIndex = prev.findIndex((msg) => msg.id === message.id);
+      if (existingIndex === -1) {
+        return [...prev, message];
+      }
+      const next = [...prev];
+      next[existingIndex] = { ...next[existingIndex], content: summaryText };
+      return next;
+    });
+  };
 
   // In post-generation mode (document has content), long assistant messages are
   // likely full document outputs — show a short placeholder instead.
@@ -166,10 +256,15 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   };
 
   // ─── Handle user submit ────────────────────────────────────────────────────
-  const handleSubmit = async () => {
-    if (!input.trim() || isLoading) return;
+  const handleSubmit = async (overrideMessage?: string) => {
+    const message = (overrideMessage ?? input).trim();
+    if (!message || isLoading) return;
+    if (document.templateId && isTemplateLoading) {
+      toast("Loading template. Try again in a moment.");
+      return;
+    }
 
-    const userMessage = input.trim();
+    const userMessage = message;
     setInput("");
     setError(null);
     const userMsgId = `user-${Date.now()}`;
@@ -187,9 +282,11 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
       if (isNewDocument) {
         // Use chat endpoint for question collection
         console.log('💬 Chatting with document (question collection)...');
-        const response = await api.chatDocumentContent(document.id, userMessage);
+        const response = await api.chatDocumentContent(document.id, userMessage, undefined, agentInstructions);
         
         // Update summary state
+        const summaryText = response.summary_generated ? response.summary : null;
+
         if (response.summary_generated && response.summary) {
           setSummaryGenerated(true);
           setSummary(response.summary);
@@ -206,6 +303,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
             timestamp: response.timestamp,
           },
         ]);
+
+        if (summaryText) {
+          upsertSummaryMessage(summaryText);
+        }
         
         if (!response.summary_generated) {
           onAIResponse(response.message);
@@ -232,7 +333,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
           setLocalMessages((prev) =>
             prev.map((msg) => (msg.id === aiMsgId ? { ...msg, content: generatingPlaceholder } : msg))
           );
-        });
+        }, undefined, agentInstructions);
 
         if (!fullContent) {
           throw new Error('No content received from stream');
@@ -275,6 +376,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   // ─── Generate document from summary ────────────────────────────────────────
   const handleGenerateDocument = async () => {
     if (!summary || isGenerating) return;
+    if (document.templateId && isTemplateLoading) {
+      toast("Loading template. Try again in a moment.");
+      return;
+    }
     
     setIsGenerating(true);
     setError(null);
@@ -285,7 +390,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         document.id,
         "Generate the document based on the summary provided.",
         undefined, // agent_id - will use default
-        undefined, // agent_instructions
+        agentInstructions, // agent_instructions
         summary,   // summary from Q&A
       );
       
@@ -314,7 +419,9 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
       // Directly re-initialize Q&A (we can't rely on the effect re-firing
       // because chatLoaded is already true and React won't re-run the effect).
       setIsLoading(true);
-      const response = await api.chatDocumentContent(document.id, "");
+      const response = await api.chatDocumentContent(document.id, "", undefined, agentInstructions);
+
+      const summaryText = response.summary_generated ? response.summary : null;
 
       if (response.summary_generated) {
         setSummaryGenerated(true);
@@ -329,6 +436,10 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
           timestamp: response.timestamp,
         },
       ]);
+
+      if (summaryText) {
+        upsertSummaryMessage(summaryText);
+      }
       toast.success("Chat reset. Starting over...");
     } catch (err) {
       console.error("Failed to reset chat:", err);
@@ -353,16 +464,42 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
       {/* Message history */}
       <div className="flex-1 overflow-y-auto min-h-0">
         <div className="max-w-3xl mx-auto p-4 space-y-4">
-          {displayMessages.map((msg) => (
-            <ChatMessageBubble
-              key={msg.id}
-              role={msg.role}
-              content={displayContent(msg)}
-              avatarUrl={msg.role === "user" ? profile?.avatar_url : undefined}
-              userName={msg.role === "user" ? profile?.name : undefined}
-              isStreaming={msg.isStreaming ?? false}
-            />
-          ))}
+          {displayMessages.map((msg, index) => {
+            const options =
+              isNewDocument && msg.role === "assistant"
+                ? extractBracketedOptions(msg.content)
+                : [];
+            const isLastMessage = index === displayMessages.length - 1;
+            const showOptions = isNewDocument && options.length > 0 && isLastMessage;
+
+            return (
+              <div key={msg.id} className="space-y-2">
+                <ChatMessageBubble
+                  role={msg.role}
+                  content={displayContent(msg)}
+                  avatarUrl={msg.role === "user" ? profile?.avatar_url : undefined}
+                  userName={msg.role === "user" ? profile?.name : undefined}
+                  isStreaming={msg.isStreaming ?? false}
+                />
+                {showOptions && (
+                  <div className="ml-11 flex flex-wrap gap-2">
+                    {options.map((option) => (
+                      <Button
+                        key={option}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSubmit(option)}
+                        disabled={isLoading}
+                      >
+                        {option}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {isLoading && !displayMessages.some((m) => m.isStreaming) && (
             <ChatMessageBubble role="assistant" content="" isStreaming />
           )}
@@ -409,15 +546,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
       {/* Generate Button - shown when summary is generated for new documents */}
       {isNewDocument && summaryGenerated && summary && (
         <div className="border-t border-border p-4 bg-muted/30">
-          <div className="max-w-3xl mx-auto space-y-3">
-            <div className="p-3 bg-background rounded-lg border border-border">
-              <p className="text-sm font-medium mb-2 text-green-600 dark:text-green-400">
-                ✓ Summary Generated Successfully
-              </p>
-              <div className="max-h-32 overflow-y-auto">
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap">{summary}</p>
-              </div>
-            </div>
+          <div className="max-w-3xl mx-auto">
             <div className="flex gap-2">
               <Button
                 onClick={handleGenerateDocument}
@@ -455,7 +584,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         <ChatInputArea
           value={input}
           onChange={setInput}
-          onSubmit={handleSubmit}
+          onSubmit={() => handleSubmit()}
           placeholder={
             isNewDocument
               ? summaryGenerated

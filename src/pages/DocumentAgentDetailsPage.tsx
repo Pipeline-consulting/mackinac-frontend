@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
-import { ArrowLeft, Save, Plus, Trash2, Edit } from "lucide-react";
+import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "../hooks/use-toast";
@@ -13,7 +13,6 @@ import { Alert, AlertDescription } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
 import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PromptTemplate } from "../types";
 import { formatLocalDate, formatLocalDateTime } from "../utils/dateUtils";
 
@@ -39,8 +38,10 @@ Guidelines:
 
   // Prompt Templates State (from document-prompt-templates API)
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
-  const [activeTemplate, setActiveTemplate] = useState<PromptTemplate | null>(null);
-  const [editableSystemPrompt, setEditableSystemPrompt] = useState(defaultSystemPrompt);
+  const [selectedTemplate, setSelectedTemplate] = useState<PromptTemplate | null>(null);
+  const [editableTemplateName, setEditableTemplateName] = useState('');
+  const [editableTemplateDescription, setEditableTemplateDescription] = useState('');
+  const [editableTemplateInstructions, setEditableTemplateInstructions] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -51,31 +52,32 @@ Guidelines:
   const [newTemplateInstructions, setNewTemplateInstructions] = useState('');
   const [activateImmediately, setActivateImmediately] = useState(true);
 
-  // Edit Template Modal State
-  const [isEditTemplateModalOpen, setIsEditTemplateModalOpen] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | null>(null);
-  const [editTemplateName, setEditTemplateName] = useState('');
-  const [editTemplateDescription, setEditTemplateDescription] = useState('');
-  const [editTemplateInstructions, setEditTemplateInstructions] = useState('');
-
-  const getCurrentSystemPrompt = () => activeTemplate ? activeTemplate.instructions : defaultSystemPrompt;
+  const isTemplateDirty = (template: PromptTemplate | null, name: string, description: string, instructions: string) => {
+    if (!template) return false;
+    return name !== template.name || description !== template.description || instructions !== template.instructions;
+  };
 
   useEffect(() => {
     loadTemplates();
   }, []);
 
-  const loadTemplates = async () => {
+  const loadTemplates = async (preferredTemplateId?: string) => {
     try {
       setIsLoading(true);
       const response = await api.getDocumentPromptTemplates();
       setTemplates(response.templates);
-      const active = response.templates.find(t => t.is_active);
-      if (active) {
-        setActiveTemplate(active);
-        setEditableSystemPrompt(active.instructions);
+      const preferred = response.templates.find((template) => template.id === preferredTemplateId);
+      const active = response.templates.find((template) => template.is_active);
+      const nextSelected = preferred || active || response.templates[0] || null;
+      setSelectedTemplate(nextSelected);
+      if (nextSelected) {
+        setEditableTemplateName(nextSelected.name);
+        setEditableTemplateDescription(nextSelected.description);
+        setEditableTemplateInstructions(nextSelected.instructions);
       } else {
-        setActiveTemplate(null);
-        setEditableSystemPrompt(defaultSystemPrompt);
+        setEditableTemplateName('');
+        setEditableTemplateDescription('');
+        setEditableTemplateInstructions('');
       }
       setHasUnsavedChanges(false);
     } catch (error) {
@@ -85,31 +87,63 @@ Guidelines:
         description: "Failed to load document prompt templates",
         variant: "destructive",
       });
-      setActiveTemplate(null);
-      setEditableSystemPrompt(defaultSystemPrompt);
+      setSelectedTemplate(null);
+      setEditableTemplateName('');
+      setEditableTemplateDescription('');
+      setEditableTemplateInstructions('');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSystemPromptChange = (value: string) => {
-    setEditableSystemPrompt(value);
-    setHasUnsavedChanges(value !== getCurrentSystemPrompt());
+
+  const handleSelectTemplate = (template: PromptTemplate) => {
+    if (template.id === selectedTemplate?.id) return;
+    if (hasUnsavedChanges && !confirm("You have unsaved changes. Discard them and switch templates?")) {
+      return;
+    }
+    setSelectedTemplate(template);
+    setEditableTemplateName(template.name);
+    setEditableTemplateDescription(template.description);
+    setEditableTemplateInstructions(template.instructions);
+    setHasUnsavedChanges(false);
   };
 
-  const handleSaveSystemPrompt = async () => {
-    if (!hasUnsavedChanges || !activeTemplate) return;
-    try {
-      await api.updateDocumentPromptTemplate(activeTemplate.id, {
-        name: activeTemplate.name,
-        description: activeTemplate.description,
-        instructions: editableSystemPrompt,
+  const handleTemplateNameChange = (value: string) => {
+    setEditableTemplateName(value);
+    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, value, editableTemplateDescription, editableTemplateInstructions));
+  };
+
+  const handleTemplateDescriptionChange = (value: string) => {
+    setEditableTemplateDescription(value);
+    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, editableTemplateName, value, editableTemplateInstructions));
+  };
+
+  const handleTemplateInstructionsChange = (value: string) => {
+    setEditableTemplateInstructions(value);
+    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, editableTemplateName, editableTemplateDescription, value));
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!selectedTemplate || !hasUnsavedChanges) return;
+    if (!editableTemplateName.trim() || !editableTemplateInstructions.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
       });
-      await loadTemplates();
-      setHasUnsavedChanges(false);
+      return;
+    }
+    try {
+      await api.updateDocumentPromptTemplate(selectedTemplate.id, {
+        name: editableTemplateName.trim(),
+        description: editableTemplateDescription.trim(),
+        instructions: editableTemplateInstructions.trim(),
+      });
+      await loadTemplates(selectedTemplate.id);
       toast({
         title: "Success",
-        description: `Template "${activeTemplate.name}" updated successfully`,
+        description: `Template "${editableTemplateName.trim()}" updated successfully`,
       });
     } catch (error) {
       console.error("Error updating template:", error);
@@ -122,17 +156,20 @@ Guidelines:
   };
 
   const handleCancelChanges = () => {
-    setEditableSystemPrompt(getCurrentSystemPrompt());
+    if (!selectedTemplate) return;
+    setEditableTemplateName(selectedTemplate.name);
+    setEditableTemplateDescription(selectedTemplate.description);
+    setEditableTemplateInstructions(selectedTemplate.instructions);
     setHasUnsavedChanges(false);
   };
 
   const handleActivateTemplate = async (template: PromptTemplate) => {
     try {
       await api.activateDocumentPromptTemplate(template.id);
-      await loadTemplates();
+      await loadTemplates(template.id);
       toast({
-        title: "Template Activated",
-        description: `${template.name} is now active`,
+        title: "Default Template Set",
+        description: `${template.name} is now the default`,
       });
     } catch (error) {
       console.error("Error activating template:", error);
@@ -180,16 +217,11 @@ Guidelines:
       if (activateImmediately) {
         await api.activateDocumentPromptTemplate(newTemplate.id);
       }
-      await loadTemplates();
-      if (activateImmediately) {
-        setActiveTemplate(newTemplate);
-        setEditableSystemPrompt(newTemplate.instructions);
-        setHasUnsavedChanges(false);
-      }
+      await loadTemplates(newTemplate.id);
       handleCloseNewTemplateModal();
       toast({
         title: "Success",
-        description: `Template "${newTemplateName}" ${activateImmediately ? "created and activated" : "created"} successfully`,
+        description: `Template "${newTemplateName}" ${activateImmediately ? "created and set as default" : "created"} successfully`,
       });
     } catch (error) {
       console.error("Error creating template:", error);
@@ -201,65 +233,17 @@ Guidelines:
     }
   };
 
-  const handleOpenEditTemplateModal = (template: PromptTemplate) => {
-    setEditingTemplate(template);
-    setEditTemplateName(template.name);
-    setEditTemplateDescription(template.description);
-    setEditTemplateInstructions(template.instructions);
-    setIsEditTemplateModalOpen(true);
-  };
-
-  const handleCloseEditTemplateModal = () => {
-    setIsEditTemplateModalOpen(false);
-    setEditingTemplate(null);
-    setEditTemplateName('');
-    setEditTemplateDescription('');
-    setEditTemplateInstructions('');
-  };
-
-  const handleUpdateTemplate = async () => {
-    if (!editTemplateName.trim() || !editTemplateInstructions.trim() || !editingTemplate) {
-      toast({
-        title: "Validation Error",
-        description: "Please fill in all required fields",
-        variant: "destructive",
-      });
-      return;
-    }
-    try {
-      await api.updateDocumentPromptTemplate(editingTemplate.id, {
-        name: editTemplateName.trim(),
-        description: editTemplateDescription.trim(),
-        instructions: editTemplateInstructions.trim(),
-      });
-      await loadTemplates();
-      handleCloseEditTemplateModal();
-      toast({
-        title: "Success",
-        description: `Template "${editTemplateName}" updated successfully`,
-      });
-    } catch (error) {
-      console.error("Error updating template:", error);
-      toast({
-        title: "Error",
-        description: "Failed to update template",
-        variant: "destructive",
-      });
-    }
-  };
-
   const handleDeleteTemplate = async () => {
-    if (!editingTemplate) return;
-    if (!confirm(`Are you sure you want to delete the template "${editingTemplate.name}"? This action cannot be undone.`)) {
+    if (!selectedTemplate) return;
+    if (!confirm(`Are you sure you want to delete the template "${selectedTemplate.name}"? This action cannot be undone.`)) {
       return;
     }
     try {
-      await api.deleteDocumentPromptTemplate(editingTemplate.id);
+      await api.deleteDocumentPromptTemplate(selectedTemplate.id);
       await loadTemplates();
-      handleCloseEditTemplateModal();
       toast({
         title: "Template Deleted",
-        description: `"${editingTemplate.name}" has been deleted successfully`,
+        description: `"${selectedTemplate.name}" has been deleted successfully`,
       });
     } catch (error) {
       console.error("Error deleting template:", error);
@@ -272,179 +256,172 @@ Guidelines:
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="p-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-4 p-6 border-b">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/agents')}>
-          <ArrowLeft className="h-5 w-5" />
+      <div className="mb-6 flex items-center gap-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate('/agents')}
+          className="flex items-center gap-2"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
         </Button>
-        <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm font-semibold">
-              DOC
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold">Document Generation Agent</h1>
-              <p className="text-sm text-muted-foreground">AI assistant for creating professional documents from outlines and notes</p>
-            </div>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold">Document Generation Agent</h1>
+          <p className="text-muted-foreground">AI assistant for creating professional documents from outlines and notes</p>
         </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-auto p-6">
-        <Tabs defaultValue="system-prompt" className="h-full flex flex-col">
-          <div className="border-b">
-            <TabsList className="flex w-full justify-start space-x-8 px-4 h-16 bg-transparent">
-              <TabsTrigger 
-                value="system-prompt" 
-                className="px-2 py-6 data-[state=active]:shadow-none relative h-16 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all duration-200"
-              >
-                System Prompt
-              </TabsTrigger>
-              <TabsTrigger 
-                value="templates" 
-                className="px-2 py-6 data-[state=active]:shadow-none relative h-16 data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all duration-200"
-              >
-                Templates
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          
-          <div className="flex-1 overflow-auto">
-            <TabsContent value="system-prompt" className="p-3 space-y-4 h-full m-0">
-              {isLoading ? (
-                <Card>
-                  <CardContent className="flex items-center justify-center min-h-[400px]">
-                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                      <div className="animate-spin h-8 w-8 border-2 border-current border-t-transparent rounded-full" />
-                      <p>Loading document prompt templates...</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <span>Active instruction</span>
-                    {activeTemplate ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-normal text-muted-foreground">{activeTemplate.name}</span>
-                        <Badge variant="secondary" className="text-xs">Active</Badge>
-                      </div>
-                    ) : (
-                      <span className="text-sm font-normal text-muted-foreground">No active template</span>
-                    )}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {activeTemplate ? (
-                    <>
-                      <Textarea
-                        value={editableSystemPrompt}
-                        onChange={(e) => handleSystemPromptChange(e.target.value)}
-                        className="min-h-[400px] font-mono text-sm"
-                        placeholder="Enter system prompt instructions..."
-                      />
-                      <div className="flex items-center gap-2 justify-end">
-                        {hasUnsavedChanges && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleCancelChanges}
-                          >
-                            Cancel
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          onClick={handleSaveSystemPrompt}
-                          disabled={!hasUnsavedChanges}
-                        >
-                          <Save className="h-4 w-4 mr-2" />
-                          Save
-                        </Button>
-                      </div>
-                      {hasUnsavedChanges && (
-                        <Alert>
-                          <AlertDescription>You have unsaved changes.</AlertDescription>
-                        </Alert>
-                      )}
-                    </>
-                  ) : (
-                    <div className="min-h-[200px] flex flex-col items-center justify-center text-center text-muted-foreground p-6">
-                      <p className="font-medium">No active template</p>
-                      <p className="text-sm mt-1">Create a template or activate one from the <strong>Templates</strong> tab to display and edit instructions here.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-              )}
-            </TabsContent>
-
-            <TabsContent value="templates" className="p-3 space-y-4 h-full m-0">
-              <div className="space-y-6">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h2 className="text-lg font-semibold">Document Prompt Templates</h2>
-                    <p className="text-sm text-muted-foreground">Manage different versions of the document generation system prompt</p>
-                  </div>
-                  <Button onClick={handleOpenNewTemplateModal}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    New Template
-                  </Button>
+      <div className="space-y-6">
+          {isLoading ? (
+            <Card>
+              <CardContent className="flex items-center justify-center min-h-[300px]">
+                <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                  <div className="animate-spin h-8 w-8 border-2 border-current border-t-transparent rounded-full" />
+                  <p>Loading document prompt templates...</p>
                 </div>
-
-                {isLoading ? (
-                  <div className="flex items-center justify-center h-32">
-                    <div className="animate-spin h-8 w-8 border border-current border-t-transparent rounded-full" />
-                  </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+              <div className="space-y-3">
+                <Button onClick={handleOpenNewTemplateModal} className="w-full justify-start">
+                  <Plus className="h-4 w-4 mr-2" />
+                  New Template
+                </Button>
+                {templates.length === 0 ? (
+                  <Card>
+                    <CardContent className="flex min-h-[200px] flex-col items-center justify-center text-center text-muted-foreground">
+                      <p className="font-medium">No templates yet</p>
+                      <p className="text-sm mt-1">Create a template to start editing instructions.</p>
+                    </CardContent>
+                  </Card>
                 ) : (
-                <div className="grid gap-4">
-                  {templates.map((template) => (
-                    <Card key={template.id} className={template.is_active ? "border-primary" : ""}>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-medium">{template.name}</h3>
-                              {template.is_active && (
-                                <Badge variant="default" className="text-xs">Active</Badge>
-                              )}
+                  templates.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      onClick={() => handleSelectTemplate(template)}
+                      className="w-full text-left"
+                      aria-pressed={template.id === selectedTemplate?.id}
+                    >
+                      <Card
+                        className={
+                          template.id === selectedTemplate?.id
+                            ? "border-primary ring-1 ring-primary/30"
+                            : "hover:border-primary/40"
+                        }
+                      >
+                        <CardContent className="p-4">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-medium">{template.name}</h3>
+                                  {template.is_active && (
+                                    <Badge variant="default" className="text-xs">Default</Badge>
+                                  )}
+                                </div>
+                                <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                  Created: {formatLocalDate(template.date_created)}
+                                </p>
+                              </div>
                             </div>
-                            <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
-                            <p className="text-xs text-muted-foreground mt-2">
-                              Created: {formatLocalDate(template.date_created)}
-                            </p>
+                          </CardContent>
+                        </Card>
+                      </button>
+                    ))
+                  )}
+                </div>
+                <div>
+                  {selectedTemplate ? (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span>Edit Template</span>
+                            {selectedTemplate.is_active && (
+                              <Badge variant="secondary" className="text-xs">Default</Badge>
+                            )}
                           </div>
-                          <div className="flex gap-2">
-                            {!template.is_active && (
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => handleActivateTemplate(template)}
-                              >
-                                Activate
+                          {!selectedTemplate.is_active && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleActivateTemplate(selectedTemplate)}
+                            >
+                              Set Default
+                            </Button>
+                          )}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="template-name">Template Name *</Label>
+                          <Input
+                            id="template-name"
+                            value={editableTemplateName}
+                            onChange={(e) => handleTemplateNameChange(e.target.value)}
+                            placeholder="e.g., Legal Document Template"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="template-description">Description</Label>
+                          <Input
+                            id="template-description"
+                            value={editableTemplateDescription}
+                            onChange={(e) => handleTemplateDescriptionChange(e.target.value)}
+                            placeholder="Brief description of this template"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="template-instructions">Instructions *</Label>
+                          <Textarea
+                            id="template-instructions"
+                            value={editableTemplateInstructions}
+                            onChange={(e) => handleTemplateInstructionsChange(e.target.value)}
+                            className="min-h-[400px] font-mono text-sm"
+                            placeholder="Enter template instructions..."
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Button variant="destructive" onClick={handleDeleteTemplate}>
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </Button>
+                          <div className="flex items-center gap-2">
+                            {hasUnsavedChanges && (
+                              <Button variant="outline" onClick={handleCancelChanges}>
+                                Cancel
                               </Button>
                             )}
-                            <Button 
-                              variant="ghost" 
-                              size="icon"
-                              onClick={() => handleOpenEditTemplateModal(template)}
-                            >
-                              <Edit className="h-4 w-4" />
+                            <Button onClick={handleSaveTemplate} disabled={!hasUnsavedChanges}>
+                              <Save className="h-4 w-4 mr-2" />
+                              Save
                             </Button>
                           </div>
                         </div>
+                        {hasUnsavedChanges && (
+                          <Alert>
+                            <AlertDescription>You have unsaved changes.</AlertDescription>
+                          </Alert>
+                        )}
                       </CardContent>
                     </Card>
-                  ))}
+                  ) : (
+                    <Card>
+                      <CardContent className="flex min-h-[300px] flex-col items-center justify-center text-center text-muted-foreground">
+                        <p className="font-medium">Select a template to edit</p>
+                        <p className="text-sm mt-1">Choose a template from the list or create a new one.</p>
+                      </CardContent>
+                    </Card>
+                  )}
                 </div>
-                )}
               </div>
-            </TabsContent>
-          </div>
-        </Tabs>
+            )}
       </div>
 
       {/* New Template Modal */}
@@ -482,7 +459,7 @@ Guidelines:
                 value={newTemplateInstructions}
                 onChange={(e) => setNewTemplateInstructions(e.target.value)}
                 className="min-h-[200px] font-mono text-sm"
-                placeholder="Enter system prompt instructions..."
+                placeholder="Enter template instructions..."
               />
             </div>
             <div className="flex items-center space-x-2">
@@ -492,7 +469,7 @@ Guidelines:
                 onCheckedChange={(checked) => setActivateImmediately(checked === true)}
               />
               <Label htmlFor="activate" className="text-sm font-normal">
-                Activate this template immediately
+                Set as default immediately
               </Label>
             </div>
           </div>
@@ -507,61 +484,6 @@ Guidelines:
         </DialogContent>
       </Dialog>
 
-      {/* Edit Template Modal */}
-      <Dialog open={isEditTemplateModalOpen} onOpenChange={setIsEditTemplateModalOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Edit Template</DialogTitle>
-            <DialogDescription>
-              Update the template details and instructions.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Template Name *</Label>
-              <Input
-                id="edit-name"
-                value={editTemplateName}
-                onChange={(e) => setEditTemplateName(e.target.value)}
-                placeholder="e.g., Legal Document Template"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Input
-                id="edit-description"
-                value={editTemplateDescription}
-                onChange={(e) => setEditTemplateDescription(e.target.value)}
-                placeholder="Brief description of this template"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-instructions">Instructions *</Label>
-              <Textarea
-                id="edit-instructions"
-                value={editTemplateInstructions}
-                onChange={(e) => setEditTemplateInstructions(e.target.value)}
-                className="min-h-[200px] font-mono text-sm"
-                placeholder="Enter system prompt instructions..."
-              />
-            </div>
-          </div>
-          <DialogFooter className="flex justify-between">
-            <Button variant="destructive" onClick={handleDeleteTemplate}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleCloseEditTemplateModal}>
-                Cancel
-              </Button>
-              <Button onClick={handleUpdateTemplate}>
-                Save Changes
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

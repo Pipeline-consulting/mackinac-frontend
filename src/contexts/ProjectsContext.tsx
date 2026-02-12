@@ -24,6 +24,7 @@ export interface ProjectDocument {
   title: string;
   description: string;
   content: string;
+  templateId: string | null;
   status: "draft" | "generating" | "complete";
   wordCount: number;
   chatMessages: ChatMessage[];
@@ -105,7 +106,7 @@ interface ProjectsContextType {
   deleteProject: (id: string) => Promise<void>;
   getProject: (id: string) => Project | undefined;
   getProjectDocuments: (projectId: string) => ProjectDocument[];
-  createDocument: (projectId: string, title: string, description: string) => Promise<string | null>;
+  createDocument: (projectId: string, title: string, description: string, templateId?: string | null) => Promise<string | null>;
   updateDocument: (id: string, updates: Partial<Pick<ProjectDocument, "title" | "description" | "content" | "status" | "wordCount">>) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   getDocument: (id: string) => ProjectDocument | undefined;
@@ -141,7 +142,7 @@ const PROJECT_FILES_DB_TABLE = "project_files";
 const PROJECT_FILES_STORAGE_BUCKET = "project-files";
 
 // Helper to convert DB rows to interfaces
-const dbProjectToProject = (row: { id: string; title: string; description?: string; created_at: string; updated_at: string }): Project => ({
+const dbProjectToProject = (row: { id: string; title: string; description?: string; cover_image_url?: string | null; starred?: boolean | null; created_at: string; updated_at: string }): Project => ({
   id: row.id,
   title: row.title,
   description: row.description || '',
@@ -151,12 +152,13 @@ const dbProjectToProject = (row: { id: string; title: string; description?: stri
   updatedAt: row.updated_at,
 });
 
-const dbDocumentToDocument = (row: { id: string; project_id: string; title: string; description?: string; content?: string; status: string; word_count: number; current_version_index: number; created_at: string; updated_at: string }, messages: ChatMessage[], versions: DocumentVersion[]): ProjectDocument => ({
+const dbDocumentToDocument = (row: { id: string; project_id: string; title: string; description?: string; content?: string; template_id?: string | null; status: string; word_count: number; current_version_index: number; created_at: string; updated_at: string }, messages: ChatMessage[], versions: DocumentVersion[]): ProjectDocument => ({
   id: row.id,
   projectId: row.project_id,
   title: row.title,
   description: row.description || '',
   content: row.content || '',
+  templateId: row.template_id || null,
   status: row.status as "draft" | "generating" | "complete",
   wordCount: row.word_count || 0,
   currentVersionIndex: row.current_version_index || 0,
@@ -564,7 +566,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return documents.filter(d => d.projectId === projectId);
   };
 
-  const createDocument = async (projectId: string, title: string, description: string): Promise<string | null> => {
+  const createDocument = async (projectId: string, title: string, description: string, templateId?: string | null): Promise<string | null> => {
     if (!user) return null;
 
     try {
@@ -575,6 +577,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
           user_id: user.id,
           title,
           description,
+          template_id: templateId || null,
           content: '',
           status: 'draft',
           word_count: 0,
