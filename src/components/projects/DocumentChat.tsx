@@ -9,6 +9,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface DocumentChatProps {
   document: ProjectDocument;
@@ -580,11 +581,12 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
       )}
 
       {/* Input - pinned at bottom */}
-      <div className="border-t border-border">
+      <div className={cn(isNewDocument ? "bg-background" : "border-t border-border")}>
         <ChatInputArea
           value={input}
           onChange={setInput}
           onSubmit={() => handleSubmit()}
+          className={cn(isNewDocument && "bg-background")}
           placeholder={
             isNewDocument
               ? summaryGenerated
