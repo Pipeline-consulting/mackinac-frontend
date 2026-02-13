@@ -38,6 +38,7 @@ import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -218,6 +219,7 @@ export default function ChatPage() {
   
   // Document tabs for side panel
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
+  const isDocumentPanelOpen = openTabs.length > 0;
   
   // Helper to extract document ID from internal URLs
   const extractDocIdFromUrl = (url: string): { docId: string; title: string } | null => {
@@ -1632,53 +1634,8 @@ export default function ChatPage() {
     }
   };
 
-  return (
-    <div className="h-screen flex bg-background">
-      {/* Right: Chat Area + Document Panel */}
-      <div className="flex-1 flex min-h-0 relative">
-        <div
-          className="absolute right-4 top-4 z-[70]"
-          onMouseEnter={openHistoryPanel}
-          onMouseLeave={scheduleHistoryClose}
-          onFocus={openHistoryPanel}
-          onBlur={scheduleHistoryClose}
-        >
-          <Button
-            variant="outline"
-            size="sm"
-            className="bg-background/90 shadow-sm backdrop-blur"
-          >
-            History
-          </Button>
-        </div>
-
-        <div
-          className={cn(
-            "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
-            isHistoryPanelOpen
-              ? "translate-x-0 pointer-events-auto"
-              : "translate-x-full pointer-events-none"
-          )}
-          onMouseEnter={openHistoryPanel}
-          onMouseLeave={scheduleHistoryClose}
-        >
-          <ConversationHistoryPanel
-            conversationId={conversationId}
-            sortedConversationHistory={sortedConversationHistory}
-            isLoadingConversationHistory={isLoadingConversationHistory}
-            isStarred={isStarred}
-            onLoadConversation={loadConversation}
-            onToggleStar={toggleStar}
-            onDeleteConversation={deleteConversation}
-            onRenameConversation={handleRenameConversation}
-            className="w-72 border-l border-border shadow-xl"
-          />
-        </div>
-        {/* Chat Area */}
-        <div className={cn(
-          "flex flex-col min-w-0 transition-all",
-          openTabs.length > 0 ? "w-[55%]" : "flex-1"
-        )}>
+  const chatArea = (
+    <div className="flex flex-col min-w-0 h-full">
         {/* Document context banner - shows when chatting about a specific document */}
         {docId && showDocBanner && documentData && (
           <DocumentContextBanner
@@ -2123,21 +2080,75 @@ export default function ChatPage() {
         </>
       )}
         </div>
-        
-        {/* Document Viewer Panel - only when tabs are open */}
-        {openTabs.length > 0 && (
-          <div className="w-[45%] flex flex-col border-l border-border min-w-0">
-            <DocumentTabs
-              tabs={openTabs}
-              activeTabId={activeTabId}
-              onTabClick={setActiveTab}
-              onTabClose={closeTab}
-            />
-            {activeTabId && (
-              <div className="flex-1 overflow-hidden">
-                <DocumentViewerPanel docId={activeTabId} />
+  );
+
+  return (
+    <div className="h-screen flex bg-background">
+      <div className="flex-1 flex min-h-0 relative">
+        <div
+          className="absolute right-4 top-4 z-[70]"
+          onMouseEnter={openHistoryPanel}
+          onMouseLeave={scheduleHistoryClose}
+          onFocus={openHistoryPanel}
+          onBlur={scheduleHistoryClose}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            className="bg-background/90 shadow-sm backdrop-blur"
+          >
+            History
+          </Button>
+        </div>
+
+        <div
+          className={cn(
+            "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
+            isHistoryPanelOpen
+              ? "translate-x-0 pointer-events-auto"
+              : "translate-x-full pointer-events-none"
+          )}
+          onMouseEnter={openHistoryPanel}
+          onMouseLeave={scheduleHistoryClose}
+        >
+          <ConversationHistoryPanel
+            conversationId={conversationId}
+            sortedConversationHistory={sortedConversationHistory}
+            isLoadingConversationHistory={isLoadingConversationHistory}
+            isStarred={isStarred}
+            onLoadConversation={loadConversation}
+            onToggleStar={toggleStar}
+            onDeleteConversation={deleteConversation}
+            onRenameConversation={handleRenameConversation}
+            className="w-72 border-l border-border shadow-xl"
+          />
+        </div>
+
+        {isDocumentPanelOpen ? (
+          <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
+            <ResizablePanel defaultSize={55} minSize={35} className="min-w-0">
+              {chatArea}
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={45} minSize={30} className="min-w-0">
+              <div className="h-full flex flex-col border-l border-border min-w-0">
+                <DocumentTabs
+                  tabs={openTabs}
+                  activeTabId={activeTabId}
+                  onTabClick={setActiveTab}
+                  onTabClose={closeTab}
+                />
+                {activeTabId && (
+                  <div className="flex-1 overflow-hidden">
+                    <DocumentViewerPanel docId={activeTabId} />
+                  </div>
+                )}
               </div>
-            )}
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        ) : (
+          <div className="flex-1 min-w-0">
+            {chatArea}
           </div>
         )}
       </div>
