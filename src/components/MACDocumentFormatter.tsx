@@ -9,18 +9,34 @@ interface MACDocumentFormatterProps {
   onMatchesFound?: (count: number) => void;
 }
 
-export function MACDocumentFormatter({ 
-  content, 
-  title, 
-  searchQuery = '',
-  currentMatchIndex = 0,
-  onMatchesFound 
-}: MACDocumentFormatterProps) {
-  const parsedContent = useMemo(() => {
-    if (!content) {
-      return { headerLines: [] as string[], body: '' };
-    }
+function isHtmlContent(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.startsWith("<") && trimmed.includes(">");
+}
 
+export function MACDocumentFormatter({
+  content,
+  title,
+  searchQuery = "",
+  currentMatchIndex = 0,
+  onMatchesFound,
+}: MACDocumentFormatterProps) {
+  if (!content) {
+    return null;
+  }
+
+  if (isHtmlContent(content)) {
+    return (
+      <div className="legal-document">
+        <div
+          className="legal-content legal-html-content"
+          dangerouslySetInnerHTML={{ __html: content }}
+        />
+      </div>
+    );
+  }
+
+  const parsedContent = useMemo(() => {
     const rawLines = content.split(/\r?\n/);
     let index = 0;
     while (index < rawLines.length && !rawLines[index].trim()) {

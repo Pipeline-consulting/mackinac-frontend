@@ -11,6 +11,7 @@ interface DocumentData {
   bureau?: string;
   html_content?: {
     text_content?: string;
+    html_content?: string;
   };
   start?: string;
   end?: string;
@@ -117,9 +118,9 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     };
 
   } else if (doc_data.source === "Michigan Administrative Code") {
-    // Michigan Administrative Code format
+    // Michigan Administrative Code format: use HTML when available for proper rendering
     const htmlContent = doc_data.html_content || {};
-    const rawContent = htmlContent.text_content || doc_data.content || 'No content available';
+    const rawContent = htmlContent.html_content || htmlContent.text_content || doc_data.content || 'No content available';
     
     content = rawContent.trim();
 

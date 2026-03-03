@@ -42,6 +42,17 @@
   margin: 0 auto;
 }
 
+.legal-html-content {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.legal-html-content p {
+  margin-bottom: 1rem;
+}
+
 .legal-paragraph {
   margin-bottom: 1rem;
   text-align: left;
