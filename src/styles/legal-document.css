@@ -5,11 +5,19 @@
   font-size: var(--doc-font-size, 1rem);
   line-height: var(--doc-line-height, 1.6);
   color: hsl(var(--foreground));
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.legal-document * {
+  font-family: inherit;
 }
 
 .legal-heading-main {
   text-align: center;
-  font-size: 1.35rem;
+  font-size: 1.35em;
   font-weight: 700;
   margin-bottom: 2rem;
   text-transform: uppercase;
@@ -29,7 +37,7 @@
 
 .legal-heading-section {
   text-align: center;
-  font-size: 1.125rem;
+  font-size: 1.125em;
   font-weight: 600;
   margin-top: 1.5rem;
   margin-bottom: 1rem;
@@ -38,6 +46,7 @@
 }
 
 .legal-content {
+  width: 100%;
   max-width: 800px;
   margin: 0 auto;
 }
@@ -51,6 +60,11 @@
 
 .legal-html-content p {
   margin-bottom: 1rem;
+}
+
+.legal-html-content * {
+  font-family: inherit !important;
+  line-height: inherit !important;
 }
 
 .legal-paragraph {
@@ -80,6 +94,7 @@
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0.2rem 0;
+  line-height: inherit;
 }
 
 .legal-list-marker {
@@ -91,13 +106,15 @@
 .legal-list-text {
   flex: 1;
   text-align: left;
+  line-height: inherit;
 }
 
 .legal-history {
   margin: 0.75rem 0 1.5rem;
-  font-size: 0.875rem;
+  font-size: 0.875em;
   text-align: center;
   color: hsl(var(--muted-foreground));
+  line-height: inherit;
 }
 
 
@@ -119,11 +136,11 @@
   }
   
   .legal-heading-main {
-    font-size: 1.15rem;
+    font-size: 1.15em;
   }
   
   .legal-heading-section {
-    font-size: 1rem;
+    font-size: 1em;
   }
   
   .legal-paragraph {
@@ -146,7 +163,7 @@
   }
 
   .legal-history {
-    font-size: 0.8rem;
+    font-size: 0.8em;
   }
 
 }
@@ -157,15 +174,21 @@
   font-size: var(--doc-font-size, 1rem);
   line-height: var(--doc-line-height, 1.8);
   color: hsl(var(--foreground));
+  width: 100%;
   max-width: 900px;
   margin: 0 auto;
   padding: 2rem;
+  box-sizing: border-box;
+}
+
+.mcl-document * {
+  font-family: inherit;
 }
 
 /* Act title - centered and prominent */
 .mcl-title {
   text-align: center;
-  font-size: 1.5rem;
+  font-size: 1.5em;
   font-weight: 700;
   text-transform: uppercase;
   margin-bottom: 0.5rem;
@@ -175,18 +198,20 @@
 /* Act information (e.g., "Act 451 of 1976") */
 .mcl-act-info {
   text-align: center;
-  font-size: 1rem;
+  font-size: 1em;
   font-weight: 600;
   margin-bottom: 2rem;
   color: hsl(var(--muted-foreground));
+  line-height: inherit;
 }
 
 /* Section number and title */
 .mcl-section-header {
-  font-size: 1.25rem;
+  font-size: 1.25em;
   font-weight: 600;
   margin: 2rem 0 1rem;
   color: hsl(var(--foreground));
+  line-height: inherit;
 }
 
 .mcl-section-number {
@@ -201,10 +226,10 @@
 
 /* Regular legal paragraph with first-line indent */
 .mcl-paragraph {
-  text-align: justify;
+  text-align: left;
   margin-bottom: 0;
-  text-indent: 2.5rem;
-  line-height: 1.6;
+  text-indent: 2em;
+  line-height: inherit;
 }
 
 /* History section displayed inline */
@@ -212,9 +237,10 @@
   text-align: left;
   margin-top: 1rem;
   margin-bottom: 0;
-  font-size: 0.875rem;
+  font-size: 0.875em;
   color: hsl(var(--muted-foreground));
-  text-indent: 2.5rem;
+  text-indent: 2em;
+  line-height: inherit;
 }
 
 /* Sec. prefix */
@@ -224,15 +250,15 @@
 
 /* Subsection indentation */
 .mcl-indent-1 {
-  padding-left: 2rem;
+  padding-left: 1.5em;
 }
 
 .mcl-indent-2 {
-  padding-left: 4rem;
+  padding-left: 3em;
 }
 
 .mcl-indent-3 {
-  padding-left: 6rem;
+  padding-left: 4.5em;
 }
 
 /* History section */
@@ -240,9 +266,9 @@
   margin-top: 2rem;
   padding-top: 1rem;
   border-top: 1px solid hsl(var(--border));
-  font-size: 0.875rem;
+  font-size: 0.875em;
   color: hsl(var(--muted-foreground));
-  line-height: 1.6;
+  line-height: inherit;
 }
 
 .mcl-history-label {
@@ -254,7 +280,7 @@
 .mcl-heading-centered {
   text-align: center;
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: 1.125em;
   margin: 2rem 0 1rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -262,10 +288,11 @@
 
 /* Former/Popular name sections */
 .mcl-former {
-  font-size: 0.875rem;
+  font-size: 0.875em;
   color: hsl(var(--muted-foreground));
   margin-top: 1rem;
   font-style: italic;
+  line-height: inherit;
 }
 
 /* MCL Responsive adjustments */
@@ -276,11 +303,11 @@
   }
   
   .mcl-title {
-    font-size: 1.25rem;
+    font-size: 1.25em;
   }
   
   .mcl-section-header {
-    font-size: 1.125rem;
+    font-size: 1.125em;
   }
   
   .mcl-section-content {
@@ -289,26 +316,26 @@
   }
 
   .mcl-paragraph {
-    text-indent: 1.5rem;
+    text-indent: 1.5em;
   }
 
   .mcl-history-inline {
-    text-indent: 1.5rem;
+    text-indent: 1.5em;
   }
   
   .mcl-indent-1 {
-    padding-left: 1rem;
+    padding-left: 1em;
   }
   
   .mcl-indent-2 {
-    padding-left: 2rem;
+    padding-left: 2em;
   }
   
   .mcl-indent-3 {
-    padding-left: 3rem;
+    padding-left: 3em;
   }
   
   .mcl-heading-centered {
-    font-size: 1rem;
+    font-size: 1em;
   }
 }

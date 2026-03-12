@@ -140,7 +140,6 @@ export default function RegulationDetailsPage() {
   // Text settings state
   const [fontSize, setFontSize] = useState(16);
   const [fontFamily, setFontFamily] = useState("Georgia, serif");
-  const [lineHeight, setLineHeight] = useState(1.6);
   
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
@@ -512,10 +511,8 @@ export default function RegulationDetailsPage() {
               <TextSettingsPopover
                 fontSize={fontSize}
                 fontFamily={fontFamily}
-                lineHeight={lineHeight}
                 onFontSizeChange={setFontSize}
                 onFontFamilyChange={setFontFamily}
-                onLineHeightChange={setLineHeight}
               />
               <Button 
                 variant="outline"
@@ -571,9 +568,10 @@ export default function RegulationDetailsPage() {
           
           <div
             style={{
+              fontSize: `${fontSize}px`,
+              fontFamily,
               '--doc-font-size': `${fontSize}px`,
               '--doc-font-family': fontFamily,
-              '--doc-line-height': lineHeight,
             } as React.CSSProperties}
           >
             <RegulationTabs
@@ -589,7 +587,7 @@ export default function RegulationDetailsPage() {
                         setIsHighlightDrawerOpen(true);
                       }}
                     >
-                      <div className="max-w-7xl mx-auto p-6">
+                      <div className="w-full">
                         {isLoadingRegulationFinal ? (
                           <div className="space-y-3">
                             <Skeleton className="h-4 w-full" />
@@ -599,7 +597,7 @@ export default function RegulationDetailsPage() {
                             <Skeleton className="h-4 w-4/5" />
                           </div>
                         ) : formattedDocument ? (
-                          <div className="overflow-hidden">
+                          <div className="mx-auto w-full max-w-[1000px] overflow-x-auto">
                             {formattedDocument.source === 'Michigan Administrative Code' ? (
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}

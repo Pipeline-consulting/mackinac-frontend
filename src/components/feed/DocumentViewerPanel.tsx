@@ -65,7 +65,6 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   // Text settings state
   const [fontSize, setFontSize] = useState(16);
   const [fontFamily, setFontFamily] = useState("Georgia, serif");
-  const [lineHeight, setLineHeight] = useState(1.6);
   
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -297,9 +296,9 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
             setIsHighlightDrawerOpen(true);
           }}
         >
-          <div className="max-w-none">
+          <div className="w-full">
             {formattedDocument ? (
-              <div className="overflow-hidden">
+              <div className="mx-auto w-full max-w-[1000px] overflow-x-auto">
                 {formattedDocument.source === 'Michigan Administrative Code' ? (
                   <MACDocumentFormatter 
                     content={formattedDocument.content}
@@ -428,10 +427,8 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
             <TextSettingsPopover
               fontSize={fontSize}
               fontFamily={fontFamily}
-              lineHeight={lineHeight}
               onFontSizeChange={setFontSize}
               onFontFamilyChange={setFontFamily}
-              onLineHeightChange={setLineHeight}
             />
             <Button 
               variant="outline"
@@ -482,9 +479,10 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <div
           style={{
+            fontSize: `${fontSize}px`,
+            fontFamily,
             '--doc-font-size': `${fontSize}px`,
             '--doc-font-family': fontFamily,
-            '--doc-line-height': lineHeight,
           } as React.CSSProperties}
         >
           <RegulationTabs

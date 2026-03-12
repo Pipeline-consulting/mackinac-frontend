@@ -16,10 +16,8 @@ import { Type, Minus, Plus } from "lucide-react";
 interface TextSettingsPopoverProps {
   fontSize: number;
   fontFamily: string;
-  lineHeight: number;
   onFontSizeChange: (size: number) => void;
   onFontFamilyChange: (family: string) => void;
-  onLineHeightChange: (height: number) => void;
 }
 
 const FONT_OPTIONS = [
@@ -32,17 +30,12 @@ const FONT_OPTIONS = [
 
 const MIN_FONT_SIZE = 12;
 const MAX_FONT_SIZE = 24;
-const MIN_LINE_HEIGHT = 1.2;
-const MAX_LINE_HEIGHT = 2.4;
-const LINE_HEIGHT_STEP = 0.2;
 
 export function TextSettingsPopover({
   fontSize,
   fontFamily,
-  lineHeight,
   onFontSizeChange,
   onFontFamilyChange,
-  onLineHeightChange,
 }: TextSettingsPopoverProps) {
   const handleFontSizeDecrease = () => {
     if (fontSize > MIN_FONT_SIZE) {
@@ -53,20 +46,6 @@ export function TextSettingsPopover({
   const handleFontSizeIncrease = () => {
     if (fontSize < MAX_FONT_SIZE) {
       onFontSizeChange(fontSize + 1);
-    }
-  };
-
-  const handleLineHeightDecrease = () => {
-    const newValue = Math.round((lineHeight - LINE_HEIGHT_STEP) * 10) / 10;
-    if (newValue >= MIN_LINE_HEIGHT) {
-      onLineHeightChange(newValue);
-    }
-  };
-
-  const handleLineHeightIncrease = () => {
-    const newValue = Math.round((lineHeight + LINE_HEIGHT_STEP) * 10) / 10;
-    if (newValue <= MAX_LINE_HEIGHT) {
-      onLineHeightChange(newValue);
     }
   };
 
@@ -132,33 +111,6 @@ export function TextSettingsPopover({
             </Select>
           </div>
 
-          {/* Line Spacing */}
-          <div className="space-y-2">
-            <label className="text-xs text-muted-foreground">Line Spacing</label>
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={handleLineHeightDecrease}
-                disabled={lineHeight <= MIN_LINE_HEIGHT}
-              >
-                <Minus className="h-3 w-3" />
-              </Button>
-              <span className="text-sm font-medium min-w-[48px] text-center">
-                {lineHeight.toFixed(1)}
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={handleLineHeightIncrease}
-                disabled={lineHeight >= MAX_LINE_HEIGHT}
-              >
-                <Plus className="h-3 w-3" />
-              </Button>
-            </div>
-          </div>
         </div>
       </PopoverContent>
     </Popover>
