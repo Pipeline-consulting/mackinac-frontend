@@ -331,9 +331,6 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         console.log('🚀 Streaming document generation...');
         await api.streamDocumentContent(document.id, userMessage, (chunk) => {
           fullContent += chunk;
-          setLocalMessages((prev) =>
-            prev.map((msg) => (msg.id === aiMsgId ? { ...msg, content: generatingPlaceholder } : msg))
-          );
         }, undefined, agentInstructions);
 
         if (!fullContent) {
