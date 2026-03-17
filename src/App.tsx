@@ -41,6 +41,7 @@ import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
 import ArchivePage from "./pages/ArchivePage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
+import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
 const queryClient = new QueryClient();
 
@@ -63,6 +64,10 @@ const App = () => (
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/setup-account" element={<SetupAccountPage />} />
                         <Route path="/verify-otp" element={<OTPVerificationPage />} />
+                        <Route
+                          path="/privacy-policy/chrome-extension"
+                          element={<ChromeExtensionPrivacyPolicyPage />}
+                        />
                         <Route path="/" element={<MainLayout />}>
                           <Route index element={<MobileAdvancementRedirect><ChatPage /></MobileAdvancementRedirect>} />
                           <Route path="library" element={<HomePage />} />
