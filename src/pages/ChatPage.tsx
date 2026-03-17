@@ -827,6 +827,9 @@ export default function ChatPage() {
       conversationUrl: (conversation as any).conversation_url
     });
     
+    // Close history drawer as soon as a conversation is selected.
+    setIsHistoryPanelOpen(false);
+
     // Update URL FIRST, before loading data
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
     navigate(`/chat?conversation=${conversationIdToLoad}`, { replace: true });
