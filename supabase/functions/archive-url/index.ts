@@ -56,136 +56,484 @@ function parseJinaResponse(text: string): { title: string; content: string; meta
   };
 }
 
-// Patterns that indicate navigation, footer, or sidebar content
-const SKIP_PATTERNS = [
-  /^Menu$/i,
-  /^Search Query/i,
-  /^\[Donor Portal\]/i,
-  /^\[Donate\]/i,
-  /^\[Newsletter/i,
-  /^\[(twitter|facebook|instagram|youtube|linkedin|bluesky)\]/i,
-  /^© \d{4}/,
-  /^Available On Air Stations/i,
-  /^On Air Now Playing/i,
-  /^All Streams$/i,
-  /^Latest Stories$/i,
-  /^Related Content$/i,
-  /^\d+\.\s+\[/,  // Numbered list of links like "1. [Article]"
-  /^\*$/,  // Single asterisks (menu separators)
-  /^Tags$/i,
-  /^Stay Connected$/i,
-  /^Show Search$/i,
-  /^Next Up:/i,
+const CONTENT_MIN_WORDS = 120;
+const QUALITY_SCORE_THRESHOLD = 50;
+
+const NON_CONTENT_SELECTORS = [
+  "header",
+  "footer",
+  "nav",
+  "aside",
+  "form",
+  "noscript",
+  "script",
+  "style",
+  "svg",
+  "canvas",
+  "[role='navigation']",
+  "[role='complementary']",
+  "[aria-label*='breadcrumb' i]",
+  ".breadcrumb",
+  ".breadcrumbs",
+  ".cookie-banner",
+  ".cookie-consent",
+  ".newsletter",
+  ".subscribe",
+  ".subscription",
+  ".social-share",
+  ".share",
+  ".related",
+  ".recommended",
+  ".sidebar",
+  ".menu",
+  ".nav",
+  ".site-header",
+  ".site-footer",
+  "#header",
+  "#footer",
+  "#sidebar",
+  "#menu",
+];
+
+const SKIP_LINE_PATTERNS = [
+  /^menu$/i,
+  /^search$/i,
+  /^search query/i,
+  /^show search$/i,
+  /^tags$/i,
+  /^related content$/i,
+  /^latest stories$/i,
+  /^stay connected$/i,
+  /^on air now playing/i,
+  /^available on air stations/i,
+  /^all streams$/i,
+  /^morning edition$/i,
+  /^see stories by/i,
+  /^next up:/i,
   /^0:00$/,
-  /^Morning Edition$/i,
-  /^See stories by/i,
+  /^©\s?\d{4}/i,
 ];
 
-// Markers that indicate footer/end of article content
 const FOOTER_MARKERS = [
-  'Latest Stories',
-  'Related Content', 
-  'Stay Connected',
-  '© 20',
-  'Tags\n',
-  'See stories by',
+  "related content",
+  "latest stories",
+  "stay connected",
+  "on facebook",
+  "on instagram",
+  "on youtube",
+  "load more",
+  "view on facebook",
+  "share on facebook",
+  "share on twitter",
+  "share on linked in",
+  "privacy policy",
+  "terms of service",
+  "cookie policy",
+  "all rights reserved",
+  "subscribe",
+  "newsletter",
+  "contact us",
+  "follow us",
+  "sitemap",
 ];
 
-function cleanContent(rawContent: string): string {
-  const lines = rawContent.split('\n');
+const NAV_TERM_REGEX = /\b(menu|navigation|privacy|terms|cookies?|subscribe|newsletter|contact|follow us|sitemap|related|trending|latest stories)\b/gi;
+const LINK_ONLY_LINE_REGEX = /^([-*+]\s+|\d+\.\s+)?\[[^\]]+\]\((https?:\/\/|\/|#)[^)]+\)$/;
+
+interface ExtractionResult {
+  title?: string;
+  content: string;
+  score: number;
+  mode: "dom-article-main" | "dom-readability-fallback";
+  diagnostics: Record<string, string | number>;
+}
+
+function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+function normalizeText(text: string): string {
+  return text.replace(/\u00A0/g, " ").replace(/\s+\n/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+function markdownLink(text: string, href: string | null): string {
+  const cleanText = normalizeText(text);
+  if (!cleanText) return "";
+  if (!href || href.startsWith("javascript:")) return cleanText;
+  return `[${cleanText}](${href})`;
+}
+
+function inlineNodeToMarkdown(node: ChildNode): string {
+  if (node.nodeType === 3) {
+    return node.textContent ?? "";
+  }
+
+  if (node.nodeType !== 1) {
+    return "";
+  }
+
+  const element = node as Element;
+  const tag = element.tagName.toLowerCase();
+  const childrenText = Array.from(element.childNodes).map(inlineNodeToMarkdown).join("");
+
+  if (tag === "a") {
+    return markdownLink(childrenText, element.getAttribute("href"));
+  }
+  if (tag === "strong" || tag === "b") {
+    return `**${normalizeText(childrenText)}**`;
+  }
+  if (tag === "em" || tag === "i") {
+    return `*${normalizeText(childrenText)}*`;
+  }
+  if (tag === "code") {
+    return `\`${normalizeText(childrenText)}\``;
+  }
+  if (tag === "br") {
+    return "\n";
+  }
+
+  return childrenText;
+}
+
+function elementToMarkdownBlock(element: Element): string {
+  const tag = element.tagName.toLowerCase();
+  const text = normalizeText(Array.from(element.childNodes).map(inlineNodeToMarkdown).join(" "));
+  if (!text) return "";
+
+  if (/^h[1-6]$/.test(tag)) {
+    const level = Number.parseInt(tag.slice(1), 10);
+    return `${"#".repeat(level)} ${text}`;
+  }
+
+  if (tag === "li") {
+    return `- ${text}`;
+  }
+
+  if (tag === "blockquote") {
+    return `> ${text}`;
+  }
+
+  return text;
+}
+
+function collectMarkdownBlocks(root: Element): string[] {
+  const blocks: string[] = [];
+  const blockTags = new Set([
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "li", "blockquote", "pre",
+  ]);
+
+  const stack: Element[] = [root];
+  while (stack.length > 0) {
+    const current = stack.shift();
+    if (!current) continue;
+
+    const tag = current.tagName.toLowerCase();
+    if (tag === "ul" || tag === "ol") {
+      const listItems = Array.from(current.children)
+        .filter((child) => child.tagName.toLowerCase() === "li")
+        .map(elementToMarkdownBlock)
+        .filter(Boolean);
+      if (listItems.length > 0) {
+        blocks.push(listItems.join("\n"));
+      }
+      continue;
+    }
+
+    if (blockTags.has(tag)) {
+      const block = elementToMarkdownBlock(current);
+      if (block) {
+        blocks.push(block);
+      }
+    }
+
+    const children = Array.from(current.children);
+    for (const child of children) {
+      stack.push(child);
+    }
+  }
+
+  return blocks;
+}
+
+function lineLooksLikeBoilerplate(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (SKIP_LINE_PATTERNS.some((pattern) => pattern.test(trimmed))) return true;
+  if (/^!\[[^\]]*\]\([^)]+\)$/.test(trimmed)) return true;
+
+  const navHits = (trimmed.match(NAV_TERM_REGEX) ?? []).length;
+  const wordCount = countWords(trimmed);
+  if (wordCount > 0 && navHits / wordCount > 0.25) return true;
+
+  return false;
+}
+
+function trimFooterParagraphs(paragraphs: string[]): string[] {
+  let endIndex = paragraphs.length;
+  for (let i = paragraphs.length - 1; i >= 0; i--) {
+    const lower = paragraphs[i].toLowerCase();
+    if (FOOTER_MARKERS.some((marker) => lower.includes(marker))) {
+      endIndex = i;
+    } else if (endIndex !== paragraphs.length) {
+      break;
+    }
+  }
+  return paragraphs.slice(0, endIndex);
+}
+
+function paragraphLinkDensity(paragraph: string): number {
+  const totalWords = countWords(paragraph);
+  if (totalWords === 0) return 1;
+
+  const linkTexts = paragraph.match(/\[([^\]]+)\]\(([^)]+)\)/g) ?? [];
+  const linkWords = linkTexts
+    .map((link) => {
+      const labelMatch = link.match(/\[([^\]]+)\]/);
+      return countWords(labelMatch?.[1] ?? "");
+    })
+    .reduce((sum, value) => sum + value, 0);
+
+  return linkWords / totalWords;
+}
+
+function looksLikeBodyParagraph(paragraph: string): boolean {
+  const trimmed = paragraph.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("[") || trimmed.startsWith("- [") || trimmed.startsWith("* [")) return false;
+  if (trimmed.includes("Skip to content")) return false;
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes("open menu") || lower.includes("close menu")) return false;
+  if (FOOTER_MARKERS.some((marker) => lower.includes(marker))) return false;
+
+  const linkDensity = paragraphLinkDensity(trimmed);
+  if (linkDensity > 0.35) return false;
+
+  const words = countWords(trimmed);
+  const sentenceSignals = (trimmed.match(/[.!?]/g) ?? []).length;
+  if (words < 16 || sentenceSignals === 0) return false;
+
+  return true;
+}
+
+function normalizeExtractedContent(rawContent: string): string {
+  const lines = rawContent.split("\n");
   const cleanedLines: string[] = [];
-  
   let consecutiveLinkLines = 0;
-  let inNavigationBlock = false;
-  const seenLinks = new Set<string>();
-  
+
   for (const line of lines) {
     const trimmed = line.trim();
-    
-    // Skip empty lines in navigation blocks
+
     if (!trimmed) {
-      if (!inNavigationBlock) {
-        cleanedLines.push(line);
+      if (cleanedLines.length > 0 && cleanedLines[cleanedLines.length - 1] !== "") {
+        cleanedLines.push("");
       }
       consecutiveLinkLines = 0;
       continue;
     }
-    
-    // Check skip patterns
-    if (SKIP_PATTERNS.some(pattern => pattern.test(trimmed))) {
-      continue;
-    }
-    
-    // Detect link-only lines (navigation) - matches [text](url) format
-    const linkMatch = trimmed.match(/^\[(.*?)\]\((.*?)\)$/);
-    if (linkMatch) {
-      const linkText = linkMatch[1];
-      
-      // Skip duplicate links (common in navigation)
-      if (seenLinks.has(linkText)) {
-        continue;
-      }
-      seenLinks.add(linkText);
-      
-      consecutiveLinkLines++;
-      if (consecutiveLinkLines >= 4) {
-        inNavigationBlock = true;
-      }
-      if (inNavigationBlock) continue;
+
+    const linkOnly = LINK_ONLY_LINE_REGEX.test(trimmed);
+    if (linkOnly) {
+      consecutiveLinkLines += 1;
     } else {
-      // Reset navigation detection for non-link content
-      if (trimmed.length > 50) {
-        consecutiveLinkLines = 0;
-        inNavigationBlock = false;
-        seenLinks.clear();
-      }
+      consecutiveLinkLines = 0;
     }
-    
-    // Skip image-only lines with no alt text or generic alt
-    if (/^!\[Image \d+\]/.test(trimmed) || /^!\[Image \d+:.*?\]\(.*?\)$/.test(trimmed)) {
+
+    if (consecutiveLinkLines >= 3) {
       continue;
     }
-    
-    cleanedLines.push(line);
+
+    if (lineLooksLikeBoilerplate(trimmed)) {
+      continue;
+    }
+
+    cleanedLines.push(trimmed);
   }
-  
-  return findArticleContent(cleanedLines.join('\n'));
+
+  const joined = cleanedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (!joined) return "";
+
+  const paragraphs = joined.split("\n\n").map((p) => p.trim()).filter(Boolean);
+  const substantialStart = paragraphs.findIndex((paragraph) => looksLikeBodyParagraph(paragraph));
+
+  const start = substantialStart === -1 ? 0 : substantialStart;
+  const trimmedParagraphs = paragraphs.slice(start).filter((paragraph) => paragraphLinkDensity(paragraph) < 0.75);
+  const body = trimFooterParagraphs(trimmedParagraphs).join("\n\n");
+  return body.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function findArticleContent(content: string): string {
-  const paragraphs = content.split('\n\n').filter(p => p.trim());
-  if (paragraphs.length === 0) return content;
-  
-  let startIndex = 0;
-  let endIndex = paragraphs.length;
-  
-  // Find first substantial paragraph (likely start of article)
-  for (let i = 0; i < paragraphs.length; i++) {
-    const p = paragraphs[i].trim();
-    // Look for substantial text that's not a link or simple header
-    if (p.length > 100 && !p.startsWith('[') && !/^#+\s/.test(p)) {
-      // Include up to 3 lines before (title, author, date)
-      startIndex = Math.max(0, i - 3);
-      break;
+function scoreContentQuality(content: string): number {
+  if (!content) return 0;
+
+  const words = countWords(content);
+  const lines = content.split("\n").filter((line) => line.trim());
+  const linkCount = (content.match(/\[[^\]]+\]\([^)]+\)/g) ?? []).length;
+  const sentenceCount = (content.match(/[.!?]+/g) ?? []).length;
+  const navMatches = (content.toLowerCase().match(NAV_TERM_REGEX) ?? []).length;
+
+  const linkDensity = linkCount / Math.max(lines.length, 1);
+  const navPenalty = navMatches * 4;
+  const shortPenalty = words < CONTENT_MIN_WORDS ? (CONTENT_MIN_WORDS - words) * 0.6 : 0;
+
+  return Math.round(words * 0.35 + sentenceCount * 2 - linkDensity * 15 - navPenalty - shortPenalty);
+}
+
+function removeNonContentNodes(doc: Document, aggressive: boolean): number {
+  let removedCount = 0;
+  for (const selector of NON_CONTENT_SELECTORS) {
+    for (const node of doc.querySelectorAll(selector)) {
+      node.remove();
+      removedCount += 1;
     }
   }
-  
-  // Find end before footer patterns
-  for (let i = paragraphs.length - 1; i >= startIndex; i--) {
-    const hasFooter = FOOTER_MARKERS.some(marker => 
-      paragraphs[i].includes(marker)
-    );
-    if (hasFooter) {
-      endIndex = i;
+
+  if (!aggressive) {
+    return removedCount;
+  }
+
+  const aggressiveSelectors = [
+    "[class*='cookie' i]",
+    "[id*='cookie' i]",
+    "[class*='consent' i]",
+    "[class*='promo' i]",
+    "[class*='newsletter' i]",
+    "[class*='subscribe' i]",
+    "[class*='related' i]",
+    "[class*='recommended' i]",
+    "[class*='social' i]",
+    "[class*='share' i]",
+    "[id*='related' i]",
+  ];
+
+  for (const selector of aggressiveSelectors) {
+    for (const node of doc.querySelectorAll(selector)) {
+      node.remove();
+      removedCount += 1;
     }
   }
-  
-  // If we cut too much, restore some content
-  if (endIndex - startIndex < 2) {
-    endIndex = paragraphs.length;
+
+  return removedCount;
+}
+
+function candidateNodeScore(node: Element): number {
+  const text = normalizeText(node.textContent ?? "");
+  const wordCount = countWords(text);
+  if (wordCount < 60) return -Infinity;
+
+  const paragraphCount = node.querySelectorAll("p").length;
+  const headingCount = node.querySelectorAll("h1, h2, h3").length;
+  const linkWords = Array.from(node.querySelectorAll("a"))
+    .map((a) => countWords(a.textContent ?? ""))
+    .reduce((sum, value) => sum + value, 0);
+  const linkDensity = linkWords / Math.max(wordCount, 1);
+  const navHits = (text.toLowerCase().match(NAV_TERM_REGEX) ?? []).length;
+
+  return (
+    wordCount * 0.9 +
+    paragraphCount * 20 +
+    headingCount * 30 -
+    linkDensity * 220 -
+    navHits * 6
+  );
+}
+
+function findBestContentContainer(doc: Document): Element | null {
+  const primary = doc.querySelector("article, main");
+  if (primary) {
+    return primary;
   }
-  
-  return paragraphs.slice(startIndex, endIndex).join('\n\n').trim();
+
+  const candidates = Array.from(doc.querySelectorAll("section, div"));
+  let bestNode: Element | null = null;
+  let bestScore = -Infinity;
+
+  for (const candidate of candidates) {
+    if (candidate.closest("header, footer, nav, aside")) continue;
+    const score = candidateNodeScore(candidate);
+    if (score > bestScore) {
+      bestScore = score;
+      bestNode = candidate;
+    }
+  }
+
+  return bestNode ?? doc.body;
+}
+
+function extractMarkdownFromNode(root: Element | null): string {
+  if (!root) return "";
+  const blocks = collectMarkdownBlocks(root)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  return blocks.join("\n\n");
+}
+
+function extractBodyFromHtml(html: string): ExtractionResult | null {
+  const strictDoc = new DOMParser().parseFromString(html, "text/html");
+  const fallbackDoc = new DOMParser().parseFromString(html, "text/html");
+  if (!strictDoc || !fallbackDoc) return null;
+
+  const strictRemoved = removeNonContentNodes(strictDoc, true);
+  const fallbackRemoved = removeNonContentNodes(fallbackDoc, false);
+
+  const articleMain = strictDoc.querySelector("article, main");
+  const strictMarkdown = normalizeExtractedContent(extractMarkdownFromNode(articleMain));
+  const strictScore = scoreContentQuality(strictMarkdown);
+
+  const fallbackNode = findBestContentContainer(fallbackDoc);
+  const fallbackMarkdown = normalizeExtractedContent(extractMarkdownFromNode(fallbackNode));
+  const fallbackScore = scoreContentQuality(fallbackMarkdown);
+
+  const useFallback = fallbackScore > strictScore + 5;
+  const content = useFallback ? fallbackMarkdown : strictMarkdown;
+  const score = useFallback ? fallbackScore : strictScore;
+
+  if (!content) return null;
+
+  return {
+    title: strictDoc.title || undefined,
+    content,
+    score,
+    mode: useFallback ? "dom-readability-fallback" : "dom-article-main",
+    diagnostics: {
+      strictRemoved,
+      fallbackRemoved,
+      strictScore,
+      fallbackScore,
+      selectedWords: countWords(content),
+    },
+  };
+}
+
+function cleanContent(rawContent: string): string {
+  return normalizeExtractedContent(rawContent);
+}
+
+async function fetchHtml(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (compatible; MackinawArchiveBot/1.0)",
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("text/html")) {
+      return null;
+    }
+
+    return await response.text();
+  } catch (error) {
+    console.warn("HTML fetch failed:", error);
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -237,42 +585,92 @@ Deno.serve(async (req) => {
 
     console.log(`Archiving URL: ${url} for user: ${user.id}`);
 
-    // Fetch the page content using Jina Reader API
+    // Fetch both source HTML and Jina extraction in parallel.
     const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
-    const jinaResponse = await fetch(jinaUrl, {
-      headers: {
-        'Accept': 'text/plain',
-      }
-    });
+    const [htmlContent, jinaResponse] = await Promise.all([
+      fetchHtml(url),
+      fetch(jinaUrl, {
+        headers: {
+          "Accept": "text/plain",
+        },
+      }).catch((error) => {
+        console.warn("Jina fetch failed:", error);
+        return null;
+      }),
+    ]);
 
-    if (!jinaResponse.ok) {
-      console.error(`Jina API error: ${jinaResponse.status}`);
-      
-      // Provide specific error messages based on status code
-      let errorMessage = 'Failed to fetch page content';
-      if (jinaResponse.status === 451) {
-        errorMessage = 'This website blocks content extraction. Try a different source.';
-      } else if (jinaResponse.status === 403) {
-        errorMessage = 'Access denied by the website. The page may require login.';
-      } else if (jinaResponse.status === 404) {
-        errorMessage = 'Page not found. Please check the URL.';
-      } else if (jinaResponse.status === 429) {
-        errorMessage = 'Too many requests. Please wait a moment and try again.';
+    let extractedTitle = "Untitled";
+    let rawContent = "";
+    let metadata: Record<string, string> = {};
+    let jinaStatus: number | null = null;
+
+    if (jinaResponse) {
+      jinaStatus = jinaResponse.status;
+      if (jinaResponse.ok) {
+        const rawText = await jinaResponse.text();
+        const parsed = parseJinaResponse(rawText);
+        extractedTitle = parsed.title;
+        rawContent = parsed.content;
+        metadata = parsed.metadata;
       }
-      
+    }
+
+    const domExtraction = htmlContent ? extractBodyFromHtml(htmlContent) : null;
+    const domContent = domExtraction?.content ?? "";
+    const domScore = domExtraction?.score ?? 0;
+    const domWords = countWords(domContent);
+
+    const jinaContent = rawContent ? cleanContent(rawContent) : "";
+    const jinaScore = scoreContentQuality(jinaContent);
+    const jinaWords = countWords(jinaContent);
+
+    let content = "";
+    let extractionMode = "none";
+    const domQualifies = domWords >= CONTENT_MIN_WORDS || domScore >= QUALITY_SCORE_THRESHOLD;
+    const jinaQualifies = jinaWords >= CONTENT_MIN_WORDS || jinaScore >= QUALITY_SCORE_THRESHOLD;
+
+    if (domQualifies) {
+      content = domContent;
+      extractionMode = domExtraction?.mode ?? "dom-article-main";
+    } else if (jinaQualifies) {
+      content = jinaContent;
+      extractionMode = "jina-safety-net";
+    } else if (domScore >= jinaScore && domContent) {
+      content = domContent;
+      extractionMode = domExtraction?.mode ?? "dom-article-main";
+    } else {
+      content = jinaContent || domContent;
+      extractionMode = jinaContent ? "jina-safety-net" : (domExtraction?.mode ?? "none");
+    }
+
+    if (!content) {
+      let errorMessage = "Failed to extract usable body content from this page.";
+      if (jinaStatus === 451) {
+        errorMessage = "This website blocks content extraction. Try a different source.";
+      } else if (jinaStatus === 403) {
+        errorMessage = "Access denied by the website. The page may require login.";
+      } else if (jinaStatus === 404) {
+        errorMessage = "Page not found. Please check the URL.";
+      } else if (jinaStatus === 429) {
+        errorMessage = "Too many requests. Please wait a moment and try again.";
+      }
+
       return new Response(
         JSON.stringify({ error: errorMessage }),
-        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const rawText = await jinaResponse.text();
-    const { title: extractedTitle, content: rawContent, metadata } = parseJinaResponse(rawText);
-    
-    // Clean the content to remove navigation, sidebars, footers
-    const content = cleanContent(rawContent);
-    
-    const finalTitle = providedTitle || extractedTitle;
+    console.log("Extraction diagnostics:", {
+      mode: extractionMode,
+      domScore,
+      domWords,
+      jinaScore,
+      jinaWords,
+      domDiagnostics: domExtraction?.diagnostics ?? null,
+    });
+
+    const finalTitle = providedTitle || domExtraction?.title || extractedTitle;
     const wordCount = content.split(/\s+/).filter(Boolean).length;
 
     // Generate archive ID

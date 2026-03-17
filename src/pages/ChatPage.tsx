@@ -200,9 +200,8 @@ export default function ChatPage() {
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
 
-  // Chat history hover drawer state
+  // Chat history drawer state
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
-  const historyCloseTimeoutRef = useRef<number | null>(null);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -242,30 +241,9 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, []);
 
-  const clearHistoryCloseTimeout = () => {
-    if (historyCloseTimeoutRef.current !== null) {
-      window.clearTimeout(historyCloseTimeoutRef.current);
-      historyCloseTimeoutRef.current = null;
-    }
+  const toggleHistoryPanel = () => {
+    setIsHistoryPanelOpen((prev) => !prev);
   };
-
-  const openHistoryPanel = () => {
-    clearHistoryCloseTimeout();
-    setIsHistoryPanelOpen(true);
-  };
-
-  const scheduleHistoryClose = () => {
-    clearHistoryCloseTimeout();
-    historyCloseTimeoutRef.current = window.setTimeout(() => {
-      setIsHistoryPanelOpen(false);
-    }, 160);
-  };
-
-  useEffect(() => {
-    return () => {
-      clearHistoryCloseTimeout();
-    };
-  }, []);
 
   // Handle text selection in AI messages for highlighting
   const handleTextSelection = useCallback((e: React.MouseEvent, messageId: string) => {
@@ -2083,21 +2061,16 @@ export default function ChatPage() {
   );
 
   return (
-    <div className="h-screen flex bg-background">
-      <div className="flex-1 flex min-h-0 relative">
-        <div
-          className="absolute right-4 top-4 z-[70]"
-          onMouseEnter={openHistoryPanel}
-          onMouseLeave={scheduleHistoryClose}
-          onFocus={openHistoryPanel}
-          onBlur={scheduleHistoryClose}
-        >
+    <div className="h-screen flex bg-background overflow-hidden">
+      <div className="flex-1 flex min-h-0 relative overflow-hidden">
+        <div className="absolute right-4 top-4 z-[70]">
           <Button
             variant="outline"
             size="sm"
             className="bg-background/90 shadow-sm backdrop-blur"
+            onClick={toggleHistoryPanel}
           >
-            History
+            {isHistoryPanelOpen ? "Close" : "History"}
           </Button>
         </div>
 
@@ -2108,8 +2081,6 @@ export default function ChatPage() {
               ? "translate-x-0 pointer-events-auto"
               : "translate-x-full pointer-events-none"
           )}
-          onMouseEnter={openHistoryPanel}
-          onMouseLeave={scheduleHistoryClose}
         >
           <ConversationHistoryPanel
             conversationId={conversationId}

@@ -17,7 +17,7 @@ interface RegulationTabsProps {
 
 export function RegulationTabs({ tabs, defaultValue, className = "", onValueChange }: RegulationTabsProps) {
   return (
-    <Tabs defaultValue={defaultValue || tabs[0]?.value} onValueChange={onValueChange} className={`h-full flex flex-col ${className}`}>
+    <Tabs defaultValue={defaultValue || tabs[0]?.value} onValueChange={onValueChange} className={`h-full flex flex-col min-w-0 ${className}`}>
       <div className="border-b">
         <TabsList className="flex w-full justify-start space-x-8 px-4 h-16 bg-transparent">
           {tabs.map((tab) => (
@@ -32,12 +32,12 @@ export function RegulationTabs({ tabs, defaultValue, className = "", onValueChan
         </TabsList>
       </div>
       
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 min-w-0 overflow-auto overflow-x-hidden">
         {tabs.map((tab) => (
           <TabsContent 
             key={tab.value}
             value={tab.value} 
-            className="p-3 space-y-4 h-full m-0"
+            className="p-3 space-y-4 h-full m-0 min-w-0"
           >
             {tab.content}
           </TabsContent>

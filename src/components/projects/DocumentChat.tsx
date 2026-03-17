@@ -391,8 +391,67 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         agentInstructions, // agent_instructions
         summary,   // summary from Q&A
       );
-      
-      onAIResponse("Document generated from summary.", response.content);
+
+      const apiResponse = response as unknown as {
+        content?: string;
+        generated_content?: string;
+        document_content?: string;
+        document?: { content?: string };
+      };
+
+      let generatedContent =
+        apiResponse.content ??
+        apiResponse.generated_content ??
+        apiResponse.document_content ??
+        apiResponse.document?.content;
+
+      // Some backend variants persist content but don't return it directly.
+      if (!generatedContent?.trim()) {
+        const refreshedDocument = await api.getDocument(document.id);
+        generatedContent =
+          refreshedDocument?.content ??
+          refreshedDocument?.document?.content;
+      }
+
+      const looksLikeSummaryOnly =
+        !!generatedContent &&
+        /ready to generate/i.test(generatedContent) &&
+        generatedContent.trim().length < 3000;
+
+      // Fallback: if the non-stream endpoint returns summary-style text,
+      // force a full-document generation through the streaming endpoint.
+      if (looksLikeSummaryOnly) {
+        let streamedContent = "";
+        const generationPrompt = `Generate a complete final document from the summary below.
+
+Return only the finished document content with proper structure.
+Do not ask follow-up questions.
+Do not include phrases like "Ready to generate".
+
+Summary:
+${summary}`;
+
+        await api.streamDocumentContent(
+          document.id,
+          generationPrompt,
+          (chunk) => {
+            streamedContent += chunk;
+          }
+        );
+
+        if (!streamedContent.trim()) {
+          throw new Error("Document generation fallback completed but no content was streamed.");
+        }
+
+        await api.saveDocumentAfterStream(document.id, streamedContent, "Generate document from summary");
+        generatedContent = streamedContent;
+      }
+
+      if (!generatedContent?.trim()) {
+        throw new Error("Document generation completed but no generated content was returned.");
+      }
+
+      onAIResponse("Document generated from summary.", generatedContent);
       toast.success("Document generated successfully!");
     } catch (err) {
       console.error('❌ Document generation failed:', err);
@@ -448,7 +507,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   };
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full min-h-0 flex flex-col bg-background">
       {/* Error Banner */}
       {error && (
         <div className="px-4 py-2 bg-destructive/10 border-b border-destructive/20">
@@ -469,6 +528,12 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
                 : [];
             const isLastMessage = index === displayMessages.length - 1;
             const showOptions = isNewDocument && options.length > 0 && isLastMessage;
+            const showSummaryActions =
+              isNewDocument &&
+              summaryGenerated &&
+              summary &&
+              msg.id === "summary" &&
+              isLastMessage;
 
             return (
               <div key={msg.id} className="space-y-2">
@@ -495,11 +560,47 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
                     ))}
                   </div>
                 )}
+                {showSummaryActions && (
+                  <div className="ml-11 mt-3">
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={handleGenerateDocument}
+                        disabled={isGenerating}
+                        className="flex-1"
+                        size="lg"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Generating Document...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-4 w-4 mr-2" />
+                            Generate Document
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleResetChat}
+                        variant="outline"
+                        size="lg"
+                        title="Start over"
+                        disabled={isGenerating}
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
           {isLoading && !displayMessages.some((m) => m.isStreaming) && (
             <ChatMessageBubble role="assistant" content="" isStreaming />
+          )}
+          {isGenerating && (
+            <ChatMessageBubble role="assistant" content="Generating full document..." isStreaming />
           )}
           <div ref={messagesEndRef} />
         </div>
@@ -541,42 +642,6 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
         </div>
       )}
 
-      {/* Generate Button - shown when summary is generated for new documents */}
-      {isNewDocument && summaryGenerated && summary && (
-        <div className="border-t border-border p-4 bg-muted/30">
-          <div className="max-w-3xl mx-auto">
-            <div className="flex gap-2">
-              <Button
-                onClick={handleGenerateDocument}
-                disabled={isGenerating}
-                className="flex-1"
-                size="lg"
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Generating Document...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4 mr-2" />
-                    Generate Document
-                  </>
-                )}
-              </Button>
-              <Button
-                onClick={handleResetChat}
-                variant="outline"
-                size="lg"
-                title="Start over"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Input - pinned at bottom */}
       <div className={cn(isNewDocument ? "bg-background" : "border-t border-border")}>
         <ChatInputArea
@@ -587,7 +652,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
           placeholder={
             isNewDocument
               ? summaryGenerated
-                ? "All questions answered! Click 'Generate Document' above to create your document."
+                ? "All questions answered! Click 'Generate Document' below the synopsis."
                 : "Answer the question above..."
               : "Ask AI to refine your document..."
           }

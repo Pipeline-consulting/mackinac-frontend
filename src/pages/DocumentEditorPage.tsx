@@ -179,7 +179,7 @@ export default function DocumentEditorPage() {
   };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       {/* Header */}
       <div
         className={cn(
@@ -248,7 +248,7 @@ export default function DocumentEditorPage() {
 
       {/* Content Area - Chat only or Split View */}
       {hasContent ? (
-        <ResizablePanelGroup direction="horizontal" className="flex-1">
+        <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
           <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
             <DocumentChat
               document={document}
@@ -269,7 +269,7 @@ export default function DocumentEditorPage() {
           </ResizablePanel>
         </ResizablePanelGroup>
       ) : (
-        <div className="flex-1">
+        <div className="flex-1 min-h-0">
           <DocumentChat
             document={document}
             onSendMessage={handleSendMessage}

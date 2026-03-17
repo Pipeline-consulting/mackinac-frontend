@@ -298,7 +298,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
         >
           <div className="w-full">
             {formattedDocument ? (
-              <div className="mx-auto w-full max-w-[1000px] overflow-x-auto">
+              <div className="mx-auto w-full max-w-[1000px] min-w-0 overflow-x-hidden break-words [overflow-wrap:anywhere]">
                 {formattedDocument.source === 'Michigan Administrative Code' ? (
                   <MACDocumentFormatter 
                     content={formattedDocument.content}
@@ -387,7 +387,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
   ];
 
   return (
-    <div className="h-full flex flex-col bg-white">
+    <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
       {/* Header - slides up/down based on scroll */}
       <div 
         className={`p-4 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
@@ -476,8 +476,9 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       </div>
 
       {/* Content */}
-      <ScrollArea className="flex-1" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 min-h-0 min-w-0" ref={scrollAreaRef}>
         <div
+          className="min-w-0"
           style={{
             fontSize: `${fontSize}px`,
             fontFamily,

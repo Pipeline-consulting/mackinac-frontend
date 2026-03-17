@@ -9,6 +9,8 @@
   max-width: 900px;
   margin: 0 auto;
   box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .legal-document * {
@@ -49,6 +51,8 @@
   width: 100%;
   max-width: 800px;
   margin: 0 auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .legal-html-content {
@@ -179,6 +183,8 @@
   margin: 0 auto;
   padding: 2rem;
   box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mcl-document * {

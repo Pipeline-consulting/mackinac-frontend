@@ -1387,16 +1387,18 @@ export const api = {
     console.log('💬 User message:', userMessage.substring(0, 100) + (userMessage.length > 100 ? '...' : ''));
     if (summary) console.log('📋 Using summary for generation');
     
+    const resolvedAgentId = agentId ?? DOCUMENT_GENERATION_AGENT_ID;
+
     const body: {
       user_message: string;
-      agent_id?: string;
+      agent_id: string;
       agent_instructions?: string;
       summary?: string;
     } = {
       user_message: userMessage,
+      agent_id: resolvedAgentId,
     };
     
-    if (agentId) body.agent_id = agentId;
     if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
     if (summary?.trim()) body.summary = summary.trim();
     

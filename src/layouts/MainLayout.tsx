@@ -21,7 +21,7 @@ export function MainLayout() {
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <div className="flex-1 overflow-auto pb-16 md:pb-0">
+      <div className="flex-1 min-h-0 overflow-auto pb-16 md:pb-0">
         <Outlet />
       </div>
       <MobileBottomNav />
