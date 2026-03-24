@@ -40,6 +40,81 @@ interface FormattedDocument {
   };
 }
 
+function hasValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value as Record<string, unknown>).length > 0;
+  return true;
+}
+
+function pickFirst<T>(...values: T[]): T | undefined {
+  for (const value of values) {
+    if (hasValue(value)) return value;
+  }
+  return undefined;
+}
+
+function normalizeSource(source?: string): string {
+  return (source || '').trim().toLowerCase();
+}
+
+function isMCLSource(docData: DocumentData): boolean {
+  const source = normalizeSource(docData.source);
+  return (
+    source.includes('michigan compiled laws') ||
+    source === 'mcl' ||
+    source.includes('compiled laws')
+  );
+}
+
+function isMACSource(docData: DocumentData): boolean {
+  const source = normalizeSource(docData.source);
+  return (
+    source.includes('michigan administrative code') ||
+    source === 'mac' ||
+    source.includes('administrative code')
+  );
+}
+
+function parseWrappedActInfo(rawActInfo: string): Record<string, string> {
+  const parsed: Record<string, string> = {};
+  const keyValuePattern = /['"]([^'"]+)['"]\s*:\s*['"]([^'"]*)['"]/g;
+
+  let match = keyValuePattern.exec(rawActInfo);
+  while (match) {
+    parsed[match[1]] = match[2];
+    match = keyValuePattern.exec(rawActInfo);
+  }
+
+  return parsed;
+}
+
+function extractWrappedMCLContent(raw: string): {
+  title?: string;
+  content?: string;
+  actInfo?: Record<string, string>;
+} | null {
+  if (!raw) return null;
+
+  const looksWrapped =
+    /source:\s*michigan compiled laws/i.test(raw) &&
+    /content:/i.test(raw) &&
+    /act info:/i.test(raw);
+
+  if (!looksWrapped) return null;
+
+  const titleMatch = raw.match(/title:\s*([\s\S]*?)(?=<br>\s*content:|content:|$)/i);
+  const contentMatch = raw.match(/content:\s*([\s\S]*?)(?=<br>\s*act info:|act info:|$)/i);
+  const actInfoMatch = raw.match(/act info:\s*([\s\S]*)$/i);
+
+  return {
+    title: titleMatch?.[1]?.trim(),
+    content: contentMatch?.[1]?.trim(),
+    actInfo: actInfoMatch?.[1] ? parseWrappedActInfo(actInfoMatch[1]) : undefined
+  };
+}
+
 export function addParagraphBreaks(text: string, sourceType?: string): string {
   if (!text || text === 'No content available') {
     return text;
@@ -97,41 +172,104 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     throw new Error('Document data is required');
   }
 
-  const baseId = doc_data._id || doc_data.id || 'unknown';
-  const baseTitle = doc_data.title || doc_data.section_number || 'Untitled Document';
+  const rawData = (doc_data.raw_data && typeof doc_data.raw_data === 'object')
+    ? doc_data.raw_data as DocumentData
+    : undefined;
+
+  const source = String(pickFirst(doc_data.source, rawData?.source) || 'Unknown Source');
+  const baseId = pickFirst(doc_data._id, doc_data.id, rawData?._id, rawData?.id) || 'unknown';
+  const baseTitle = String(
+    pickFirst(doc_data.title, rawData?.title, doc_data.section_number, rawData?.section_number) || 'Untitled Document'
+  );
   
   let content: string;
   let metadata: FormattedDocument['metadata'];
 
-  if (doc_data.source === "Michigan Compiled Laws") {
-    // Michigan Compiled Laws format - preserve original paragraph structure
-    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available', doc_data.source);
+  if (isMCLSource({ ...rawData, ...doc_data, source })) {
+    // Michigan Compiled Laws format: use HTML when available for proper rendering
+    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content) || {};
+    let rawContent = '';
+    if (typeof htmlContent === 'string') {
+      rawContent = htmlContent;
+    } else {
+      rawContent = htmlContent.html_content || htmlContent.text_content || '';
+    }
+    rawContent = rawContent || String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
+
+    const wrappedContent = extractWrappedMCLContent(rawContent);
+    if (wrappedContent?.content) {
+      rawContent = wrappedContent.content;
+    }
     
-    content = formattedContent;
+    // Prepend act info header if available and not already present in the HTML
+    const actInfo = pickFirst(doc_data.act_info, rawData?.act_info, wrappedContent?.actInfo) || {};
+    const actDescription = actInfo.act_description || actInfo.description || '';
+    const actDocument = actInfo.act_document || actInfo.act_number || '';
+    const lowerRawContent = rawContent.toLowerCase();
+    let actInfoHtml = '';
+    if (actDescription || actDocument) {
+      const hasExcerptBlock = lowerRawContent.includes('class="excerpt"') || lowerRawContent.includes("class='excerpt'");
+      const hasActDescription = !!actDescription && lowerRawContent.includes(String(actDescription).toLowerCase());
+      const hasActDocument = !!actDocument && lowerRawContent.includes(String(actDocument).toLowerCase());
+      const alreadyIncluded = hasExcerptBlock || (hasActDescription && hasActDocument);
+
+      if (!alreadyIncluded) {
+        actInfoHtml = '<div class="excerpt" style="text-align:center; font-weight:bold;">';
+        if (actDescription) {
+          actInfoHtml += `<h1 class="h2">${actDescription}</h1>`;
+        }
+        if (actDocument) {
+          actInfoHtml += '<br>';
+          actInfoHtml += `<h1 class="h3">${actDocument}</h1>`;
+        }
+        actInfoHtml += '</div><br>';
+      }
+    }
+
+    content = (actInfoHtml + rawContent).trim();
+
+    const resolvedTitle =
+      baseTitle === 'Untitled Document' && wrappedContent?.title
+        ? wrappedContent.title
+        : baseTitle;
 
     metadata = {
-      title: baseTitle,
-      section_number: doc_data.section_number,
-      last_updated: doc_data.scraped_at ? formatLocalDate(doc_data.scraped_at) : undefined,
-      effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
+      title: resolvedTitle,
+      section_number: String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+      last_updated: pickFirst(doc_data.scraped_at, rawData?.scraped_at)
+        ? formatLocalDate(String(pickFirst(doc_data.scraped_at, rawData?.scraped_at)))
+        : undefined,
+      effective_status: pickFirst(doc_data.is_repealed, rawData?.is_repealed)
+        ? 'Repealed'
+        : (pickFirst(doc_data.is_active, rawData?.is_active) ? 'Active' : 'Unknown'),
+      source_url: constructSourceUrl(
+        source,
+        String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+        String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
+      )
     };
 
-  } else if (doc_data.source === "Michigan Administrative Code") {
+  } else if (isMACSource({ ...rawData, ...doc_data, source })) {
     // Michigan Administrative Code format: use HTML when available for proper rendering
-    const htmlContent = doc_data.html_content || {};
+    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content) || {};
     const rawContent = htmlContent.html_content || htmlContent.text_content || doc_data.content || 'No content available';
     
     content = rawContent.trim();
 
     metadata = {
       title: baseTitle,
-      department: doc_data.department,
-      bureau: doc_data.bureau,
-      section_number: doc_data.section_number,
-      last_updated: doc_data.last_updated,
-      effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
+      department: String(pickFirst(doc_data.department, rawData?.department) || ''),
+      bureau: String(pickFirst(doc_data.bureau, rawData?.bureau) || ''),
+      section_number: String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+      last_updated: String(pickFirst(doc_data.last_updated, rawData?.last_updated) || ''),
+      effective_status: pickFirst(doc_data.is_repealed, rawData?.is_repealed)
+        ? 'Repealed'
+        : (pickFirst(doc_data.is_active, rawData?.is_active) ? 'Active' : 'Unknown'),
+      source_url: constructSourceUrl(
+        source,
+        String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+        String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
+      )
     };
 
   } else {
@@ -154,18 +292,26 @@ ${Object.entries(doc_data)
 
     metadata = {
       title: baseTitle,
-      department: doc_data.department,
-      bureau: doc_data.bureau,
-      section_number: doc_data.section_number,
-      last_updated: doc_data.last_updated || doc_data.scraped_at ? formatLocalDate(doc_data.last_updated || doc_data.scraped_at!) : undefined,
-      effective_status: doc_data.is_repealed ? 'Repealed' : (doc_data.is_active ? 'Active' : 'Unknown'),
-      source_url: constructSourceUrl(doc_data.source, doc_data.section_number, doc_data.source_url)
+      department: String(pickFirst(doc_data.department, rawData?.department) || ''),
+      bureau: String(pickFirst(doc_data.bureau, rawData?.bureau) || ''),
+      section_number: String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+      last_updated: pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)
+        ? formatLocalDate(String(pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)))
+        : undefined,
+      effective_status: pickFirst(doc_data.is_repealed, rawData?.is_repealed)
+        ? 'Repealed'
+        : (pickFirst(doc_data.is_active, rawData?.is_active) ? 'Active' : 'Unknown'),
+      source_url: constructSourceUrl(
+        source,
+        String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+        String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
+      )
     };
   }
 
   return {
     id: String(baseId),
-    source: doc_data.source || 'Unknown Source',
+    source,
     content,
     raw_data: doc_data,
     metadata
