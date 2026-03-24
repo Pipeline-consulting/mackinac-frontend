@@ -226,7 +226,7 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
     if (!documentData) return null;
     try {
       if (documentData.raw_data) {
-        return formatDocumentBySource(documentData.raw_data);
+        return formatDocumentBySource({ ...documentData.raw_data, ...documentData });
       } else {
         return formatDocumentBySource(documentData);
       }
@@ -312,8 +312,10 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
                    formattedDocument.raw_data?.chapter || 
                    formattedDocument.raw_data?.act_info ? (
                   <MCLDocumentFormatter 
-                    content={formattedDocument.raw_data || formattedDocument}
+                    content={formattedDocument.content}
                     title={formattedDocument.metadata?.title}
+                    actDescription={formattedDocument.raw_data?.act_info?.act_description || formattedDocument.raw_data?.act_info?.description}
+                    actDocument={formattedDocument.raw_data?.act_info?.act_document || formattedDocument.raw_data?.act_info?.act_number}
                     searchQuery={searchQueryLocal}
                     currentMatchIndex={currentMatchIndex}
                     onMatchesFound={setMatchCount}
