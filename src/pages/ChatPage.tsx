@@ -115,6 +115,11 @@ interface Message {
     timestamp: Date;
   }>;
   currentVersionIndex?: number;
+
+  /** Client-only: time from request until first streamed answer token (ms). */
+  timeToFirstTokenMs?: number;
+  /** Client-only: when we started waiting for stream (ms since epoch). */
+  streamStartMs?: number;
 }
 export default function ChatPage() {
   const {
@@ -609,7 +614,9 @@ export default function ChatPage() {
             content: "",
             sender: "ai",
             timestamp: new Date(),
-            isStreaming: true
+            isStreaming: true,
+            streamStartMs: Date.now(),
+            timeToFirstTokenMs: undefined
           };
           setMessages(prev => [...prev, aiMessage]);
 
@@ -630,7 +637,19 @@ export default function ChatPage() {
                   setMessages(prev => prev.map(msg => {
                     if (msg.id === aiMessageId) {
                       if (data.field === 'answer') {
-                        return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                        const next: Message = {
+                          ...msg,
+                          streamingAnswer: (msg.streamingAnswer || '') + data.content,
+                        };
+                        if (
+                          next.timeToFirstTokenMs === undefined &&
+                          typeof next.streamStartMs === "number" &&
+                          typeof data.content === "string" &&
+                          data.content.length > 0
+                        ) {
+                          next.timeToFirstTokenMs = Date.now() - next.streamStartMs;
+                        }
+                        return next;
                       } else if (data.field === 'references') {
                         return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
                       }
@@ -1057,7 +1076,9 @@ export default function ChatPage() {
       content: "",
       sender: "ai",
       timestamp: new Date(),
-      isStreaming: true
+      isStreaming: true,
+      streamStartMs: Date.now(),
+      timeToFirstTokenMs: undefined
     };
     setMessages(prev => [...prev, aiMessage]);
 
@@ -1080,7 +1101,19 @@ export default function ChatPage() {
             setMessages(prev => prev.map(msg => {
               if (msg.id === aiMessageId) {
                 if (data.field === 'answer') {
-                  return { ...msg, streamingAnswer: (msg.streamingAnswer || '') + data.content };
+                  const next: Message = {
+                    ...msg,
+                    streamingAnswer: (msg.streamingAnswer || '') + data.content,
+                  };
+                  if (
+                    next.timeToFirstTokenMs === undefined &&
+                    typeof next.streamStartMs === "number" &&
+                    typeof data.content === "string" &&
+                    data.content.length > 0
+                  ) {
+                    next.timeToFirstTokenMs = Date.now() - next.streamStartMs;
+                  }
+                  return next;
                 } else if (data.field === 'references') {
                   return { ...msg, streamingReferences: (msg.streamingReferences || '') + data.content };
                 }
@@ -1182,7 +1215,13 @@ export default function ChatPage() {
                   // Update the streaming message with new content
                   setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
                     ...msg,
-                    content: msg.content + data.content
+                    content: msg.content + data.content,
+                    ...(msg.timeToFirstTokenMs === undefined &&
+                    typeof msg.streamStartMs === "number" &&
+                    typeof data.content === "string" &&
+                    data.content.length > 0
+                      ? { timeToFirstTokenMs: Date.now() - msg.streamStartMs }
+                      : {})
                   } : msg));
                 } else if (data.sources) {
                   // Add sources to the message
@@ -1377,7 +1416,9 @@ export default function ChatPage() {
           sources: [],
           isStreaming: true,
           streamingAnswer: "",
-          streamingReferences: ""
+          streamingReferences: "",
+          streamStartMs: Date.now(),
+          timeToFirstTokenMs: undefined
         };
       }
       return msg;
@@ -1404,6 +1445,12 @@ export default function ChatPage() {
                 const currentIdx = msg.currentVersionIndex ?? 0;
                 
                 if (data.field === 'answer') {
+                  const hasFirstToken =
+                    msg.timeToFirstTokenMs === undefined &&
+                    typeof msg.streamStartMs === "number" &&
+                    typeof data.content === "string" &&
+                    data.content.length > 0;
+
                   const currentAnswer = updatedVersions[currentIdx]?.answer || '';
                   updatedVersions[currentIdx] = {
                     ...updatedVersions[currentIdx],
@@ -1415,7 +1462,10 @@ export default function ChatPage() {
                     ...msg, 
                     versions: updatedVersions,
                     streamingAnswer: (msg.streamingAnswer || '') + data.content,
-                    content: updatedVersions[currentIdx].content
+                    content: updatedVersions[currentIdx].content,
+                    ...(hasFirstToken
+                      ? { timeToFirstTokenMs: Date.now() - (msg.streamStartMs as number) }
+                      : {})
                   };
                 } else if (data.field === 'references') {
                   const currentRefs = updatedVersions[currentIdx]?.references || '';
@@ -1704,6 +1754,12 @@ export default function ChatPage() {
                   <AvatarFallback>{profile?.name?.charAt(0) || "U"}</AvatarFallback>
                 </Avatar>
               </div> : <div className="flex-1 max-w-3xl">
+                {typeof message.timeToFirstTokenMs === "number" && (
+                  <div className="mb-1 text-xs text-muted-foreground tabular-nums">
+                    {(message.timeToFirstTokenMs / 1000).toFixed(1)}s
+                  </div>
+                )}
+
                 {message.isStreaming && !message.content && !message.streamingAnswer ? <StreamingTimer isRunning={true} /> : <ChatHighlightedContent
                   conversationId={conversationId}
                   messageId={message.id}
