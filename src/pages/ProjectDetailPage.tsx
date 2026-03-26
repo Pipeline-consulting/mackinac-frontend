@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useProjects, LinkedDocument, ProjectNote } from "@/contexts/ProjectsContext";
+import { useProjects, LinkedDocument, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { DocumentCard } from "@/components/projects/DocumentCard";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
@@ -57,6 +57,7 @@ export default function ProjectDetailPage() {
     uploadProjectFile,
     deleteProjectFile,
     getProjectFiles,
+    getProjectScreenshots,
     toggleProjectStar,
   } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
@@ -187,6 +188,7 @@ export default function ProjectDetailPage() {
   const projectLinks = projectId ? getProjectLinks(projectId) : [];
   const projectNotes = projectId ? getProjectNotes(projectId) : [];
   const projectFiles = projectId ? getProjectFiles(projectId) : [];
+  const screenshots: ScreenshotFile[] = projectId ? getProjectScreenshots(projectId) : [];
   const realHighlights = projectId ? getHighlightsForProject(projectId) : [];
 
   // Use only real highlights from the database
@@ -411,9 +413,9 @@ export default function ProjectDetailPage() {
                   )}
                 >
                   Files
-                  {(projectFiles.length + linkedDocuments.length + projectLinks.length) > 0 && (
+                  {(projectFiles.length + linkedDocuments.length + projectLinks.length + screenshots.length) > 0 && (
                     <span className="text-xs bg-muted px-1.5 py-0.5 rounded-full">
-                      {projectFiles.length + linkedDocuments.length + projectLinks.length}
+                      {projectFiles.length + linkedDocuments.length + projectLinks.length + screenshots.length}
                     </span>
                   )}
                 </button>
@@ -504,6 +506,7 @@ export default function ProjectDetailPage() {
                 ref={filesTabRef}
                 projectId={project.id}
                 files={projectFiles}
+                screenshots={screenshots}
                 linkedDocuments={linkedDocuments}
                 projectLinks={projectLinks}
                 searchQuery={fileSearch}

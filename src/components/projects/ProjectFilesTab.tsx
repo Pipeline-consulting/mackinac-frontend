@@ -1,11 +1,11 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
-import { ProjectFile, LinkedDocument, ProjectLink, useProjects } from "@/contexts/ProjectsContext";
+import { ProjectFile, LinkedDocument, ProjectLink, ScreenshotFile, useProjects } from "@/contexts/ProjectsContext";
 import { useNavigate } from "react-router-dom";
 import {
   Dialog,
@@ -33,6 +33,7 @@ export interface ProjectFilesTabRef {
 interface ProjectFilesTabProps {
   projectId: string;
   files: ProjectFile[];
+  screenshots?: ScreenshotFile[];
   linkedDocuments: LinkedDocument[];
   projectLinks: ProjectLink[];
   searchQuery?: string;
@@ -61,7 +62,8 @@ function truncateUrl(url: string, maxLength: number = 50): string {
 type FileItem =
   | { type: 'library'; data: LinkedDocument }
   | { type: 'link'; data: ProjectLink }
-  | { type: 'file'; data: ProjectFile };
+  | { type: 'file'; data: ProjectFile }
+  | { type: 'screenshot'; data: ScreenshotFile };
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 Bytes";
@@ -96,6 +98,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
   function ProjectFilesTab({
     projectId,
     files,
+    screenshots = [],
     linkedDocuments,
     projectLinks,
     searchQuery = "",
@@ -108,6 +111,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
   }, ref) {
     const [isDragging, setIsDragging] = useState(false);
     const [viewingAiFile, setViewingAiFile] = useState<ProjectFile | null>(null);
+    const [viewingScreenshot, setViewingScreenshot] = useState<ScreenshotFile | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<{
       type: 'file' | 'link' | 'library';
       id: string;
@@ -180,12 +184,17 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
     const filteredFiles = files.filter(f =>
       f.name.toLowerCase().includes(searchLower)
     );
+    const filteredScreenshots = screenshots.filter(s =>
+      s.name.toLowerCase().includes(searchLower) ||
+      (s.sourceUrl || '').toLowerCase().includes(searchLower)
+    );
 
     // Combine all items into a unified list sorted by date
     const allItems: FileItem[] = [
       ...filteredLinkedDocs.map(d => ({ type: 'library' as const, data: d })),
       ...filteredLinks.map(l => ({ type: 'link' as const, data: l })),
       ...filteredFiles.map(f => ({ type: 'file' as const, data: f })),
+      ...filteredScreenshots.map(s => ({ type: 'screenshot' as const, data: s })),
     ].sort((a, b) => {
       const dateA = a.type === 'library' ? a.data.linkedAt
         : a.type === 'link' ? a.data.addedAt
@@ -397,8 +406,58 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                     );
                   }
 
-                  // File type
-                  const file = item.data;
+                  if (item.type === 'screenshot') {
+                    const shot = item.data;
+                    return (
+                      <TableRow
+                        key={shot.id}
+                        className="bg-white hover:bg-muted/50 cursor-pointer"
+                        onClick={() => setViewingScreenshot(shot)}
+                      >
+                        <TableCell>
+                          <Badge variant="outline" className="font-medium flex items-center gap-1 w-fit">
+                            <Camera className="h-3 w-3" />
+                            Screenshot
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={shot.publicUrl}
+                              alt={shot.name}
+                              className="h-8 w-12 object-cover rounded shrink-0 border border-border"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-medium truncate">{shot.name}</p>
+                              {shot.sourceUrl && (
+                                <p className="text-xs text-muted-foreground truncate">{truncateUrl(shot.sourceUrl)}</p>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatDistanceToNow(new Date(shot.createdAt), { addSuffix: true })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.open(shot.publicUrl, '_blank');
+                            }}
+                            title="Open in new tab"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+
+                  // Uploaded file type
+                  const file = item.data as ProjectFile;
                   const FileIcon = getFileIcon(file.type);
                   return (
                     <TableRow key={file.id} className="bg-white hover:bg-muted/50">
@@ -503,6 +562,39 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
             </ScrollArea>
             <div className="flex justify-end mt-4">
               <Button onClick={() => setViewingAiFile(null)}>Close</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Screenshot Viewer Dialog */}
+        <Dialog open={!!viewingScreenshot} onOpenChange={() => setViewingScreenshot(null)}>
+          <DialogContent className="max-w-4xl p-0 overflow-hidden">
+            <DialogHeader className="px-4 pt-4 pb-2">
+              <DialogTitle className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-primary" />
+                {viewingScreenshot?.name}
+              </DialogTitle>
+              {viewingScreenshot?.sourceUrl && (
+                <DialogDescription>
+                  <a
+                    href={viewingScreenshot.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline inline-flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {truncateUrl(viewingScreenshot.sourceUrl, 80)}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </DialogDescription>
+              )}
+            </DialogHeader>
+            <div className="px-4 pb-4">
+              <img
+                src={viewingScreenshot?.publicUrl}
+                alt={viewingScreenshot?.name}
+                className="w-full rounded-md border border-border object-contain max-h-[70vh]"
+              />
             </div>
           </DialogContent>
         </Dialog>

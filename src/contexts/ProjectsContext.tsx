@@ -91,6 +91,17 @@ export interface ProjectFile {
   updatedAt: string;
 }
 
+export interface ScreenshotFile {
+  id: string;
+  projectId: string;
+  userId: string;
+  name: string;
+  storagePath: string;
+  publicUrl: string;
+  sourceUrl?: string;
+  createdAt: string;
+}
+
 interface ProjectsContextType {
   projects: Project[];
   documents: ProjectDocument[];
@@ -98,6 +109,7 @@ interface ProjectsContextType {
   projectLinks: ProjectLink[];
   projectNotes: ProjectNote[];
   projectFiles: ProjectFile[];
+  screenshotFiles: ScreenshotFile[];
   isLoading: boolean;
   createProject: (title: string, description: string, coverImageUrl?: string | null) => Promise<string | null>;
   updateProject: (id: string, updates: Partial<Pick<Project, "title" | "description" | "coverImageUrl" | "starred">>) => Promise<void>;
@@ -127,6 +139,7 @@ interface ProjectsContextType {
   deleteProjectFile: (fileId: string) => Promise<void>;
   getProjectFiles: (projectId: string) => ProjectFile[];
   downloadProjectFile: (fileId: string) => Promise<void>;
+  getProjectScreenshots: (projectId: string) => ScreenshotFile[];
   refreshProjects: () => Promise<void>;
 }
 
@@ -222,6 +235,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projectLinks, setProjectLinks] = useState<ProjectLink[]>([]);
   const [projectNotes, setProjectNotes] = useState<ProjectNote[]>([]);
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([]);
+  const [screenshotFiles, setScreenshotFiles] = useState<ScreenshotFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isAuthenticated } = useAuth();
 
@@ -233,6 +247,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setLinkedDocuments([]);
       setProjectLinks([]);
       setProjectNotes([]);
+      setScreenshotFiles([]);
       setIsLoading(false);
       return;
     }
@@ -248,9 +263,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         supabase.from('project_linked_documents').select('*').order('linked_at', { ascending: false }),
         supabase.from('project_links').select('*').order('added_at', { ascending: false }),
         supabase.from(PROJECT_FILES_DB_TABLE as any).select('*').order('created_at', { ascending: false }),
+        supabase.from('files' as any).select('*').order('created_at', { ascending: false }),
       ]);
 
-      const [projectsRes, docsRes, versionsRes, messagesRes, notesRes, linkedRes, linksRes, filesRes] = results as any[];
+      const [projectsRes, docsRes, versionsRes, messagesRes, notesRes, linkedRes, linksRes, filesRes, screenshotsRes] = results as any[];
 
       if (projectsRes.error) throw projectsRes.error;
       if (docsRes.error) throw docsRes.error;
@@ -260,6 +276,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       if (linkedRes.error) throw linkedRes.error;
       if (linksRes.error) throw linksRes.error;
       if (filesRes.error) throw filesRes.error;
+      // Screenshots table may not exist yet — ignore errors gracefully
+      const screenshotsData = screenshotsRes.error ? [] : (screenshotsRes.data || []);
 
       // Group versions and messages by document ID
       const versionsByDoc: Record<string, DocumentVersion[]> = {};
@@ -294,6 +312,16 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setLinkedDocuments((linkedRes.data || []).map(dbLinkedDocToLinkedDoc));
       setProjectLinks((linksRes.data || []).map(dbLinkToLink));
       setProjectFiles((filesRes.data || []).map(dbFileToFile));
+      setScreenshotFiles(screenshotsData.map((row: any): ScreenshotFile => ({
+        id: row.id,
+        projectId: row.project_id,
+        userId: row.user_id,
+        name: row.name,
+        storagePath: row.storage_path,
+        publicUrl: row.public_url,
+        sourceUrl: row.source_url || undefined,
+        createdAt: row.created_at,
+      })));
     } catch (error) {
       console.error('Error fetching project data:', error);
       toast.error('Failed to load projects');
@@ -1033,6 +1061,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     return projectFiles.filter(f => f.projectId === projectId);
   };
 
+  const getProjectScreenshots = (projectId: string): ScreenshotFile[] => {
+    return screenshotFiles.filter(s => s.projectId === projectId);
+  };
+
   const deleteProjectFile = async (fileId: string) => {
     if (!user) return;
 
@@ -1105,6 +1137,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         projectLinks,
         projectNotes,
         projectFiles,
+        screenshotFiles,
         isLoading,
         createProject,
         updateProject,
@@ -1134,6 +1167,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         deleteProjectFile,
         getProjectFiles,
         downloadProjectFile,
+        getProjectScreenshots,
         refreshProjects,
       }}
     >
