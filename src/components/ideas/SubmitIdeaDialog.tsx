@@ -23,8 +23,15 @@ interface SubmitIdeaDialogProps {
 }
 
 type SubmitType = 'idea' | 'bug';
+type ScreenshotPreview = {
+  file: File;
+  dataUrl: string;
+};
 
 export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) {
+  const MAX_SCREENSHOTS = 6;
+  const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+  const MAX_TOTAL_SIZE_BYTES = 20 * 1024 * 1024;
   const { user } = useAuth();
   const [type, setType] = useState<SubmitType>('idea');
   const [title, setTitle] = useState('');
@@ -36,33 +43,75 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
   // Bug fields
   const [pageName, setPageName] = useState('');
   const [bugDescription, setBugDescription] = useState('');
-  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
-  const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [screenshots, setScreenshots] = useState<ScreenshotPreview[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   
   const createIdea = useCreateIdea();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please upload an image file');
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image must be less than 5MB');
-        return;
-      }
-      setScreenshotFile(file);
+  const createPreview = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => setScreenshotPreview(reader.result as string);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('Failed to read screenshot'));
       reader.readAsDataURL(file);
+    });
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    if (selectedFiles.length === 0) return;
+
+    const availableSlots = MAX_SCREENSHOTS - screenshots.length;
+    if (availableSlots <= 0) {
+      toast.error(`You can upload up to ${MAX_SCREENSHOTS} screenshots`);
+      return;
     }
+
+    const candidateFiles = selectedFiles.slice(0, availableSlots);
+    if (selectedFiles.length > availableSlots) {
+      toast.error(`Only ${availableSlots} additional screenshot(s) allowed`);
+    }
+
+    let currentTotalSize = screenshots.reduce((sum, item) => sum + item.file.size, 0);
+    const acceptedFiles: File[] = [];
+
+    for (const file of candidateFiles) {
+      if (!file.type.startsWith('image/')) {
+        toast.error(`"${file.name}" is not an image file`);
+        continue;
+      }
+
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        toast.error(`"${file.name}" must be under 5MB`);
+        continue;
+      }
+
+      if (currentTotalSize + file.size > MAX_TOTAL_SIZE_BYTES) {
+        toast.error('Total screenshot size cannot exceed 20MB');
+        break;
+      }
+
+      acceptedFiles.push(file);
+      currentTotalSize += file.size;
+    }
+
+    if (acceptedFiles.length === 0) return;
+
+    try {
+      const previews = await Promise.all(acceptedFiles.map((file) => createPreview(file)));
+      const nextItems = acceptedFiles.map((file, index) => ({
+        file,
+        dataUrl: previews[index],
+      }));
+      setScreenshots((prev) => [...prev, ...nextItems]);
+    } catch {
+      toast.error('Could not generate screenshot previews');
+    }
+
+    e.target.value = '';
   };
 
-  const removeScreenshot = () => {
-    setScreenshotFile(null);
-    setScreenshotPreview(null);
+  const removeScreenshot = (index: number) => {
+    setScreenshots((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
   };
 
   const resetForm = () => {
@@ -71,8 +120,33 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     setDesiredOutcome('');
     setPageName('');
     setBugDescription('');
-    setScreenshotFile(null);
-    setScreenshotPreview(null);
+    setScreenshots([]);
+  };
+
+  const uploadScreenshots = async (): Promise<string[]> => {
+    if (!user || screenshots.length === 0) return [];
+
+    const uploadedUrls = await Promise.all(
+      screenshots.map(async ({ file }) => {
+        const fileExt = file.name.split('.').pop();
+        const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage
+          .from('feedback-attachments')
+          .upload(fileName, file);
+
+        if (uploadError) {
+          throw uploadError;
+        }
+
+        const { data: publicUrlData } = supabase.storage
+          .from('feedback-attachments')
+          .getPublicUrl(fileName);
+
+        return publicUrlData.publicUrl;
+      })
+    );
+
+    return uploadedUrls;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -96,33 +170,22 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     try {
       setIsUploading(true);
       
-      // Upload screenshot if provided
-      let screenshotUrl: string | null = null;
-      if (screenshotFile && user) {
-        const fileExt = screenshotFile.name.split('.').pop();
-        const fileName = `${user.id}/${Date.now()}.${fileExt}`;
-        
-        const { error: uploadError } = await supabase.storage
-          .from('feedback-attachments')
-          .upload(fileName, screenshotFile);
-        
-        if (uploadError) {
-          console.error('Upload error:', uploadError);
-          toast.error('Failed to upload screenshot');
-          return;
-        }
-        
-        const { data: publicUrlData } = supabase.storage
-          .from('feedback-attachments')
-          .getPublicUrl(fileName);
-        
-        screenshotUrl = publicUrlData.publicUrl;
-      }
+      // Upload screenshots if provided
+      const screenshotUrls = type === 'bug' ? await uploadScreenshots() : [];
+      const screenshotUrl = screenshotUrls[0] || null;
       
       // For bugs, combine page name and description into description field
       // For ideas, use problem statement as description
       const description = type === 'bug' 
-        ? `**Page:** ${pageName || 'Not specified'}\n\n${bugDescription}`
+        ? [
+            `**Page:** ${pageName || 'Not specified'}`,
+            bugDescription,
+            screenshotUrls.length > 0
+              ? `**Screenshots:**\n${screenshotUrls.map((url, index) => `${index + 1}. ${url}`).join('\n')}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n')
         : problemStatement;
 
       await createIdea.mutateAsync({ 
@@ -242,35 +305,49 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
                 />
               </div>
               <div className="space-y-2">
-                <Label>Screenshot (optional)</Label>
-                {screenshotPreview ? (
-                  <div className="relative">
-                    <img 
-                      src={screenshotPreview} 
-                      alt="Screenshot preview" 
-                      className="w-full h-40 object-cover rounded-md border"
-                    />
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      className="absolute top-2 right-2 h-7 w-7"
-                      onClick={removeScreenshot}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <label className="flex flex-col items-center justify-center h-32 border-2 border-dashed rounded-md cursor-pointer hover:border-primary/50 transition-colors">
-                    <Upload className="h-8 w-8 text-muted-foreground mb-2" />
-                    <span className="text-sm text-muted-foreground">Click to upload a screenshot</span>
+                <div className="flex items-center justify-between">
+                  <Label>Screenshots (optional)</Label>
+                  <span className="text-xs text-muted-foreground">
+                    {screenshots.length}/{MAX_SCREENSHOTS}
+                  </span>
+                </div>
+
+                {screenshots.length < MAX_SCREENSHOTS && (
+                  <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed rounded-md cursor-pointer hover:border-primary/50 transition-colors">
+                    <Upload className="h-7 w-7 text-muted-foreground mb-2" />
+                    <span className="text-sm text-muted-foreground">Add screenshot(s)</span>
+                    <span className="text-xs text-muted-foreground">Up to 6 images, 5MB each</span>
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       onChange={handleFileChange}
                       className="hidden"
                     />
                   </label>
+                )}
+
+                {screenshots.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {screenshots.map((screenshot, index) => (
+                      <div key={`${screenshot.file.name}-${index}`} className="relative">
+                        <img
+                          src={screenshot.dataUrl}
+                          alt={`Screenshot preview ${index + 1}`}
+                          className="h-24 w-full rounded-md border object-cover"
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon"
+                          className="absolute top-1 right-1 h-6 w-6"
+                          onClick={() => removeScreenshot(index)}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </>
