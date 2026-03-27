@@ -12,25 +12,28 @@ export function ModeSelector({ selectedMode, onChange }: ModeSelectorProps) {
     <Tabs 
       value={selectedMode} 
       onValueChange={(value) => onChange(value as LibraryMode)}
+      className="w-full max-w-[420px]"
     >
-      <TabsList className="h-10 bg-transparent border-b-0 w-auto p-0 rounded-none gap-0">
+      <TabsList className="grid w-full grid-cols-3 h-auto p-1 gap-1 rounded-md bg-muted/70">
         <TabsTrigger 
           value="recent"
-          className="border-b-2 border-border data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 hover:bg-muted/50 rounded-none px-3 py-2 h-10 text-sm font-medium"
+          className="h-10 px-2 text-xs sm:text-sm leading-tight text-center whitespace-normal data-[state=active]:text-foreground data-[state=active]:bg-background data-[state=active]:shadow-sm"
         >
-          Recently Viewed
+          <span className="sm:hidden">Recent</span>
+          <span className="hidden sm:inline">Recently Viewed</span>
         </TabsTrigger>
         <TabsTrigger 
           value="mac"
-          className="border-b-2 border-border data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 hover:bg-muted/50 rounded-none px-3 py-2 h-10 text-sm font-medium"
+          className="h-10 px-2 text-xs sm:text-sm leading-tight text-center whitespace-normal data-[state=active]:text-foreground data-[state=active]:bg-background data-[state=active]:shadow-sm"
         >
           Admin Code
         </TabsTrigger>
         <TabsTrigger 
           value="mcl"
-          className="border-b-2 border-border data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-shakespeare-600 hover:bg-muted/50 rounded-none px-3 py-2 h-10 text-sm font-medium"
+          className="h-10 px-2 text-xs sm:text-sm leading-tight text-center whitespace-normal data-[state=active]:text-foreground data-[state=active]:bg-background data-[state=active]:shadow-sm"
         >
-          Compiled Laws
+          <span className="sm:hidden">Compiled</span>
+          <span className="hidden sm:inline">Compiled Laws</span>
         </TabsTrigger>
       </TabsList>
     </Tabs>

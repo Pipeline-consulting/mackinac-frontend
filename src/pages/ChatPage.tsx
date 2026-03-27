@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -228,6 +228,7 @@ export default function ChatPage() {
   const [showScrollButton, setShowScrollButton] = useState(false);
   // Track whether we've scrolled to position the current streaming AI message
   const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
+  const chatScrollTopRef = useRef(0);
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
@@ -496,6 +497,29 @@ export default function ChatPage() {
       setShowScrollButton(!isNearBottom);
     }
   }, []);
+
+  const captureChatScrollPosition = useCallback(() => {
+    if (chatContainerRef.current) {
+      chatScrollTopRef.current = chatContainerRef.current.scrollTop;
+    }
+  }, []);
+
+  const openDocumentTab = useCallback((tab: DocumentTab) => {
+    captureChatScrollPosition();
+    openTab(tab);
+  }, [captureChatScrollPosition, openTab]);
+
+  const closeDocumentTab = useCallback((tabId: string) => {
+    captureChatScrollPosition();
+    closeTab(tabId);
+  }, [captureChatScrollPosition, closeTab]);
+
+  useLayoutEffect(() => {
+    const container = chatContainerRef.current;
+    if (!container) return;
+
+    container.scrollTop = chatScrollTopRef.current;
+  }, [isDocumentPanelOpen]);
 
   // Attach scroll listener
   useEffect(() => {
@@ -1998,7 +2022,7 @@ export default function ChatPage() {
                                     e.preventDefault();
                                     if (docInfo) {
                                       // Open in side panel tab
-                                      openTab({
+                                      openDocumentTab({
                                         id: docInfo.docId,
                                         title: String(children) || docInfo.title,
                                         regulationId: String(children) || docInfo.title,
@@ -2094,7 +2118,7 @@ export default function ChatPage() {
                               const docInfo = extractDocIdFromUrl(transformedUrl);
                               if (docInfo) {
                                 // Open in side panel tab
-                                openTab({
+                                openDocumentTab({
                                   id: docInfo.docId,
                                   title: sourceTitle,
                                   regulationId: sourceTitle,
@@ -2378,7 +2402,7 @@ export default function ChatPage() {
                   tabs={openTabs}
                   activeTabId={activeTabId}
                   onTabClick={setActiveTab}
-                  onTabClose={closeTab}
+                  onTabClose={closeDocumentTab}
                 />
                 {activeTabId && (
                   <div className="flex-1 overflow-hidden">
