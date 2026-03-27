@@ -247,6 +247,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setLinkedDocuments([]);
       setProjectLinks([]);
       setProjectNotes([]);
+      setProjectFiles([]);
       setScreenshotFiles([]);
       setIsLoading(false);
       return;
@@ -495,6 +496,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setLinkedDocuments([]);
       setProjectLinks([]);
       setProjectNotes([]);
+      setProjectFiles([]);
+      setScreenshotFiles([]);
       setIsLoading(false);
     }
   }, [isAuthenticated, user, fetchProjectData, migrateLocalStorageData]);
@@ -579,6 +582,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setProjectNotes(prev => prev.filter(n => n.projectId !== id));
       setLinkedDocuments(prev => prev.filter(l => l.projectId !== id));
       setProjectLinks(prev => prev.filter(l => l.projectId !== id));
+      setProjectFiles(prev => prev.filter(f => f.projectId !== id));
+      setScreenshotFiles(prev => prev.filter(s => s.projectId !== id));
     } catch (error) {
       console.error('Error deleting project:', error);
       toast.error('Failed to delete project');
