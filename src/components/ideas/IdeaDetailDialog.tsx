@@ -35,15 +35,32 @@ interface IdeaDetailDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const SCREENSHOTS_MARKER = '**Screenshots:**';
+
+function parseBugDescription(raw: string): { text: string; screenshotUrls: string[] } {
+  const idx = raw.indexOf(SCREENSHOTS_MARKER);
+  if (idx === -1) return { text: raw, screenshotUrls: [] };
+
+  const text = raw.slice(0, idx).trim();
+  const screenshotUrls = raw
+    .slice(idx + SCREENSHOTS_MARKER.length)
+    .split('\n')
+    .map((l) => l.replace(/^\d+\.\s*/, '').trim())
+    .filter((u) => /^https?:\/\//.test(u));
+
+  return { text, screenshotUrls };
+}
+
 export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogProps) {
   const { user } = useAuth();
   const updateIdea = useUpdateIdea();
   const deleteIdea = useDeleteIdea();
-  
+
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const isAdmin = user?.roles?.includes('admin');
   const isOwner = user?.id === idea?.user_id;
@@ -51,6 +68,10 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   const canDelete = isAdmin || isOwner;
 
   if (!idea) return null;
+
+  const { text: descriptionText, screenshotUrls } = idea.description
+    ? parseBugDescription(idea.description)
+    : { text: '', screenshotUrls: [] };
 
   const handleStartEdit = () => {
     setEditTitle(idea.title);
@@ -136,10 +157,43 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
                 ) : (
                   <>
                     <DialogTitle className="pr-8">{idea.title}</DialogTitle>
-                    {idea.description && (
-                      <p className="text-sm text-muted-foreground mt-2">
-                        {idea.description}
+
+                    {descriptionText && (
+                      <p className="text-sm text-muted-foreground mt-2 whitespace-pre-line">
+                        {descriptionText}
                       </p>
+                    )}
+
+                    {screenshotUrls.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-xs font-medium text-muted-foreground mb-2">
+                          Screenshots ({screenshotUrls.length})
+                        </p>
+                        <div
+                          className={`grid gap-2 ${
+                            screenshotUrls.length === 1
+                              ? 'grid-cols-1'
+                              : screenshotUrls.length <= 4
+                              ? 'grid-cols-2'
+                              : 'grid-cols-3'
+                          }`}
+                        >
+                          {screenshotUrls.map((url, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => setLightboxUrl(url)}
+                              className="overflow-hidden rounded-md border hover:ring-2 hover:ring-ring transition-all focus:outline-none focus:ring-2 focus:ring-ring"
+                            >
+                              <img
+                                src={url}
+                                alt={`Screenshot ${i + 1}`}
+                                className="w-full h-28 object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </>
                 )}
@@ -198,6 +252,18 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
           <CommentsSection ideaId={idea.id} />
         </DialogContent>
       </Dialog>
+
+      {lightboxUrl && (
+        <Dialog open onOpenChange={() => setLightboxUrl(null)}>
+          <DialogContent className="max-w-5xl p-0 overflow-hidden">
+            <img
+              src={lightboxUrl}
+              alt="Screenshot fullsize"
+              className="w-full h-auto max-h-[90vh] object-contain"
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
