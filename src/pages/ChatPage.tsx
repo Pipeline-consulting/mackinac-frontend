@@ -28,7 +28,7 @@ import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransf
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryPanel";
-import { useDocumentTabs } from "@/components/feed/useDocumentTabs";
+import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { cn } from "@/lib/utils";
@@ -121,6 +121,84 @@ interface Message {
   /** Client-only: when we started waiting for stream (ms since epoch). */
   streamStartMs?: number;
 }
+
+interface ChatPageSnapshot {
+  messages: Message[];
+  conversationId: string;
+  conversationTitle: string;
+  openTabs: DocumentTab[];
+  activeTabId: string | null;
+}
+
+const CHAT_PAGE_SNAPSHOT_KEY = "chatPageSnapshot";
+
+const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
+  if (!rawMessage || typeof rawMessage !== "object") return null;
+
+  const candidate = rawMessage as Partial<Message> & {
+    sender?: string;
+    timestamp?: string | Date;
+    versions?: Array<{
+      id: string;
+      content: string;
+      answer?: string;
+      references?: string | null;
+      sources?: any[];
+      timestamp: string | Date;
+    }>;
+  };
+
+  if (
+    typeof candidate.id !== "string" ||
+    typeof candidate.content !== "string" ||
+    (candidate.sender !== "user" && candidate.sender !== "ai")
+  ) {
+    return null;
+  }
+
+  const timestamp = new Date(candidate.timestamp ?? Date.now());
+  if (Number.isNaN(timestamp.getTime())) {
+    return null;
+  }
+
+  const versions = Array.isArray(candidate.versions)
+    ? candidate.versions
+        .map((version) => {
+          const versionTimestamp = new Date(version.timestamp ?? Date.now());
+          if (
+            typeof version.id !== "string" ||
+            typeof version.content !== "string" ||
+            Number.isNaN(versionTimestamp.getTime())
+          ) {
+            return null;
+          }
+          return {
+            ...version,
+            timestamp: versionTimestamp,
+          };
+        })
+        .filter((version): version is NonNullable<typeof version> => version !== null)
+    : undefined;
+
+  return {
+    ...candidate,
+    sender: candidate.sender,
+    timestamp,
+    versions,
+  } as Message;
+};
+
+const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
+  if (!Array.isArray(rawTabs)) return [];
+  return rawTabs.filter(
+    (tab): tab is DocumentTab =>
+      !!tab &&
+      typeof tab === "object" &&
+      typeof (tab as DocumentTab).id === "string" &&
+      typeof (tab as DocumentTab).title === "string" &&
+      typeof (tab as DocumentTab).regulationId === "string"
+  );
+};
 export default function ChatPage() {
   const {
     user
@@ -224,6 +302,125 @@ export default function ChatPage() {
   // Document tabs for side panel
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
+  const hasHydratedSnapshotRef = useRef(false);
+  const isRestoringSnapshotRef = useRef(false);
+  const snapshotStorageKey = user?.id
+    ? `${CHAT_PAGE_SNAPSHOT_KEY}:${user.id}`
+    : CHAT_PAGE_SNAPSHOT_KEY;
+
+  useEffect(() => {
+    if (!user?.id || hasHydratedSnapshotRef.current) return;
+
+    const conversationParam = searchParams.get("conversation");
+    const activeConversationId = sessionStorage.getItem("activeConversationId");
+
+    // Respect explicit "New Chat" by not restoring stale snapshots when there is no active conversation.
+    if (!conversationParam && !activeConversationId) {
+      sessionStorage.removeItem(snapshotStorageKey);
+      hasHydratedSnapshotRef.current = true;
+      return;
+    }
+
+    const rawSnapshot = sessionStorage.getItem(snapshotStorageKey);
+    if (!rawSnapshot) {
+      hasHydratedSnapshotRef.current = true;
+      return;
+    }
+
+    try {
+      const parsedSnapshot = JSON.parse(rawSnapshot) as Partial<ChatPageSnapshot>;
+      const parsedConversationId =
+        typeof parsedSnapshot.conversationId === "string" ? parsedSnapshot.conversationId : "";
+
+      // URL-selected conversations should win over unrelated snapshot data.
+      if (conversationParam && parsedConversationId && parsedConversationId !== conversationParam) {
+        hasHydratedSnapshotRef.current = true;
+        return;
+      }
+
+      const parsedMessages = Array.isArray(parsedSnapshot.messages)
+        ? parsedSnapshot.messages
+            .map((message) => deserializeSnapshotMessage(message))
+            .filter((message): message is Message => message !== null)
+        : [];
+      const parsedTabs = deserializeSnapshotTabs(parsedSnapshot.openTabs);
+
+      isRestoringSnapshotRef.current = true;
+
+      if (parsedMessages.length > 0) {
+        setMessages(parsedMessages);
+      }
+      if (parsedConversationId) {
+        setConversationId(parsedConversationId);
+      }
+      if (typeof parsedSnapshot.conversationTitle === "string" && parsedSnapshot.conversationTitle.trim()) {
+        setConversationTitle(parsedSnapshot.conversationTitle);
+      }
+      if (parsedTabs.length > 0) {
+        parsedTabs.forEach((tab) => openTab(tab));
+      }
+      if (
+        typeof parsedSnapshot.activeTabId === "string" &&
+        parsedTabs.some((tab) => tab.id === parsedSnapshot.activeTabId)
+      ) {
+        setActiveTab(parsedSnapshot.activeTabId);
+      }
+    } catch (error) {
+      console.warn("[ChatPage] Failed to restore chat snapshot:", error);
+      sessionStorage.removeItem(snapshotStorageKey);
+    } finally {
+      hasHydratedSnapshotRef.current = true;
+      setTimeout(() => {
+        isRestoringSnapshotRef.current = false;
+      }, 0);
+    }
+  }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey]);
+
+  useEffect(() => {
+    const isForcedNewChat =
+      searchParams.get("new") === "1" || sessionStorage.getItem("forceNewChat") === "1";
+    if (!isForcedNewChat) return;
+
+    setMessages([]);
+    setInput("");
+    setConversationId("");
+    setConversationTitle("New conversation");
+    setSelectedFiles([]);
+    setConversationFiles([]);
+    setDocId(null);
+    setDocSectionNumber(null);
+    setShowDocBanner(true);
+    setIsLoading(false);
+    setIsLoadingConversation(false);
+    setWebSearchEnabled(false);
+
+    openTabs.forEach((tab) => closeTab(tab.id));
+
+    sessionStorage.removeItem("forceNewChat");
+    sessionStorage.removeItem("activeConversationId");
+    sessionStorage.removeItem(snapshotStorageKey);
+
+    navigate("/chat", { replace: true });
+  }, [searchParams, openTabs, closeTab, navigate, snapshotStorageKey]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    if (!hasHydratedSnapshotRef.current || isRestoringSnapshotRef.current) return;
+
+    const snapshot: ChatPageSnapshot = {
+      messages,
+      conversationId,
+      conversationTitle,
+      openTabs,
+      activeTabId,
+    };
+
+    try {
+      sessionStorage.setItem(snapshotStorageKey, JSON.stringify(snapshot));
+    } catch (error) {
+      console.warn("[ChatPage] Failed to persist chat snapshot:", error);
+    }
+  }, [user?.id, messages, conversationId, conversationTitle, openTabs, activeTabId, snapshotStorageKey]);
   
   // Helper to extract document ID from internal URLs
   const extractDocIdFromUrl = (url: string): { docId: string; title: string } | null => {
@@ -530,6 +727,11 @@ export default function ChatPage() {
     const conversationParam = searchParams.get('conversation');
     const messageParam = searchParams.get('message');
     const docIdParam = searchParams.get('doc_id');
+
+    // Prevent URL-based conversation reload from clobbering freshly restored snapshot state.
+    if (isRestoringSnapshotRef.current) {
+      return;
+    }
     
     // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
     // More defensive check - don't reload if already loading or if it's the same conversation
@@ -2122,16 +2324,18 @@ export default function ChatPage() {
   return (
     <div className="h-screen flex bg-background overflow-hidden">
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
-        <div className="absolute right-4 top-4 z-[70]">
-          <Button
-            variant="outline"
-            size="sm"
-            className="bg-background/90 shadow-sm backdrop-blur"
-            onClick={toggleHistoryPanel}
-          >
-            {isHistoryPanelOpen ? "Close" : "History"}
-          </Button>
-        </div>
+        {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
+          <div className="absolute right-4 top-4 z-[70]">
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-background/90 shadow-sm backdrop-blur"
+              onClick={toggleHistoryPanel}
+            >
+              {isHistoryPanelOpen ? "Close" : "History"}
+            </Button>
+          </div>
+        )}
 
         <div
           className={cn(
@@ -2153,6 +2357,14 @@ export default function ChatPage() {
             className="w-72 border-l border-border shadow-xl"
           />
         </div>
+
+        {isHistoryPanelOpen && (
+          <div
+            className="absolute inset-0 z-[75]"
+            onClick={() => setIsHistoryPanelOpen(false)}
+            aria-hidden="true"
+          />
+        )}
 
         {isDocumentPanelOpen ? (
           <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">

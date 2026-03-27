@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useMemo, useRef } from "react";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 
 interface ChatHighlightedContentProps {
@@ -25,12 +25,20 @@ export function ChatHighlightedContent({
   messageId, 
   onHighlightClick 
 }: ChatHighlightedContentProps) {
-  const { getHighlightsForConversation } = useHighlights();
+  const { highlights } = useHighlights();
   const containerRef = useRef<HTMLDivElement>(null);
   
-  // Get highlights for this specific message
-  const allConversationHighlights = getHighlightsForConversation(conversationId);
-  const messageHighlights = allConversationHighlights.filter(h => h.messageId === messageId);
+  // Keep highlight derivation memoized so scroll-driven rerenders don't retrigger expensive DOM rewrites.
+  const messageHighlights = useMemo(
+    () =>
+      highlights.filter(
+        (highlight) =>
+          highlight.sourceType === "conversation" &&
+          highlight.conversationId === conversationId &&
+          highlight.messageId === messageId
+      ),
+    [highlights, conversationId, messageId]
+  );
 
   // Handle click events on highlights
   const handleClick = useCallback((e: MouseEvent) => {
@@ -55,28 +63,47 @@ export function ChatHighlightedContent({
   // Apply highlights after render
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || messageHighlights.length === 0) return;
+    if (!container) return;
 
-    // Small delay to ensure ReactMarkdown content is rendered
-    const timer = setTimeout(() => {
-      // Remove all existing highlights first within this container
-      container.querySelectorAll('[data-highlight-id]').forEach(el => {
-        const parent = el.parentNode;
-        if (parent) {
-          while (el.firstChild) {
-            parent.insertBefore(el.firstChild, el);
-          }
-          parent.removeChild(el);
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const maxAttempts = 6;
+
+    // Remove all existing highlights first within this container
+    container.querySelectorAll('[data-highlight-id]').forEach(el => {
+      const parent = el.parentNode;
+      if (parent) {
+        while (el.firstChild) {
+          parent.insertBefore(el.firstChild, el);
+        }
+        parent.removeChild(el);
+      }
+    });
+
+    if (messageHighlights.length === 0) return;
+
+    const applyWithRetry = () => {
+      let appliedCount = 0;
+
+      messageHighlights.forEach(highlight => {
+        if (applyHighlightToContainer(container, highlight)) {
+          appliedCount += 1;
         }
       });
 
-      // Apply current highlights
-      messageHighlights.forEach(highlight => {
-        applyHighlightToContainer(container, highlight);
-      });
-    }, 100);
+      // Panel/layout transitions can delay markdown rendering; retry briefly until all are applied.
+      if (appliedCount < messageHighlights.length && attempts < maxAttempts) {
+        attempts += 1;
+        retryTimer = setTimeout(applyWithRetry, 120);
+      }
+    };
 
-    return () => clearTimeout(timer);
+    const initialTimer = setTimeout(applyWithRetry, 100);
+
+    return () => {
+      clearTimeout(initialTimer);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, [messageHighlights]);
 
   return (
@@ -86,10 +113,10 @@ export function ChatHighlightedContent({
   );
 }
 
-function applyHighlightToContainer(container: HTMLElement, highlight: Highlight) {
+function applyHighlightToContainer(container: HTMLElement, highlight: Highlight): boolean {
   // Check if this highlight is already applied
   if (container.querySelector(`[data-highlight-id="${highlight.id}"]`)) {
-    return;
+    return true;
   }
 
   // Normalize the highlight text for comparison (collapse whitespace)
@@ -103,7 +130,7 @@ function applyHighlightToContainer(container: HTMLElement, highlight: Highlight)
   if (matchIndex === -1) {
     // Try a more flexible match - check for substring
     console.debug('Could not find exact match for highlight in chat:', normalizedHighlightText.substring(0, 50) + '...');
-    return;
+    return false;
   }
 
   // Walk through text nodes and find those that overlap with our highlight range
@@ -148,6 +175,7 @@ function applyHighlightToContainer(container: HTMLElement, highlight: Highlight)
   }
 
   // Apply highlighting to found nodes
+  let hadSuccessfulApply = false;
   nodesToProcess.forEach(({ node, start, end }, index) => {
     try {
       // Re-calculate positions based on actual text content (not normalized)
@@ -168,9 +196,12 @@ function applyHighlightToContainer(container: HTMLElement, highlight: Highlight)
       highlightSpan.dataset.highlightId = highlight.id;
       
       range.surroundContents(highlightSpan);
+      hadSuccessfulApply = true;
     } catch (e) {
       // Range operations can fail with complex DOM structures
       console.debug('Could not apply chat highlight segment:', e);
     }
   });
+
+  return hadSuccessfulApply;
 }

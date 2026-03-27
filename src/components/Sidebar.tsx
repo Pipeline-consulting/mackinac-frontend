@@ -35,7 +35,8 @@ export function Sidebar() {
 
   const handleNewChat = () => {
     sessionStorage.removeItem('activeConversationId');
-    navigate('/chat', { replace: true });
+    sessionStorage.setItem('forceNewChat', '1');
+    navigate('/chat?new=1', { replace: true });
   };
 
   const activeConversationId = sessionStorage.getItem('activeConversationId');
