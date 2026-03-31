@@ -14,6 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface SearchResult {
   docId: string;
@@ -267,35 +275,37 @@ export function AddFileDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl overflow-hidden">
+      <DialogContent className="max-w-2xl h-[min(90vh,760px)] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Add File</DialogTitle>
         </DialogHeader>
 
         {/* Tab Selector */}
-        <div className="flex gap-1 p-1 bg-muted rounded-lg">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                activeTab === tab.id
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+        <div className="rounded-lg bg-muted p-1 overflow-x-auto">
+          <div className="flex min-w-max gap-1">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex min-w-[180px] items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  activeTab === tab.id
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Tab Content */}
-        <div className="flex flex-col h-[400px] w-full">
+        <div className="flex min-h-0 flex-1 flex-col w-full">
           {/* Search Library Tab */}
           {activeTab === 'library' && (
-            <div className="flex flex-col h-full gap-3 w-full overflow-hidden">
+            <div className="flex min-h-0 h-full flex-col gap-3 w-full overflow-hidden">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -310,7 +320,7 @@ export function AddFileDialog({
                 )}
               </div>
 
-              <div className="border rounded-lg flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden">
+              <div className="border rounded-lg flex-1 min-h-0 w-full overflow-auto bg-white">
                 {results.length === 0 && hasSearched && !isLoading ? (
                   <div className="p-4 text-center text-muted-foreground text-sm">
                     No documents found for "{query}"
@@ -321,61 +331,69 @@ export function AddFileDialog({
                     Start typing to search Michigan Compiled Laws (MCL) and Michigan Administrative Code (MAC)
                   </div>
                 ) : (
-                  <div className="divide-y w-full overflow-hidden">
-                    {results.map((result) => {
-                      const alreadyLinked = isAlreadyLinked(result.docId);
-                      return (
-                        <div
-                          key={result.docId}
-                          onClick={() => !alreadyLinked && handleAddLibraryDoc(result)}
-                          className={cn(
-                            "flex items-start gap-3 px-3 py-2.5 transition-colors w-full min-w-0 overflow-hidden",
-                            alreadyLinked 
-                              ? "opacity-50 cursor-not-allowed" 
-                              : "cursor-pointer hover:bg-muted/50"
-                          )}
-                        >
-                          <div className="mt-0.5 shrink-0">
-                            {result.sourceType === 'mcl' ? (
-                              <Scale className="h-4 w-4 text-primary" />
-                            ) : (
-                              <FileText className="h-4 w-4 text-secondary-foreground" />
+                  <Table className="table-fixed w-full">
+                    <TableHeader className="sticky top-0 z-10 bg-white">
+                      <TableRow>
+                        <TableHead className="w-[88px]">Type</TableHead>
+                        <TableHead className="w-[170px]">Citation</TableHead>
+                        <TableHead>Title</TableHead>
+                        <TableHead className="hidden sm:table-cell">Source</TableHead>
+                        <TableHead className="w-[90px] text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {results.map((result) => {
+                        const alreadyLinked = isAlreadyLinked(result.docId);
+                        const citation =
+                          result.sourceType === "mcl"
+                            ? result.sectionNumber || "N/A"
+                            : result.ruleStart && result.ruleEnd
+                              ? `${result.ruleStart}-${result.ruleEnd}`
+                              : result.ruleStart || "N/A";
+
+                        return (
+                          <TableRow
+                            key={result.docId}
+                            onClick={() => !alreadyLinked && handleAddLibraryDoc(result)}
+                            className={cn(
+                              alreadyLinked
+                                ? "opacity-50 cursor-not-allowed"
+                                : "cursor-pointer hover:bg-muted/40"
                             )}
-                          </div>
-                          <div className="flex-1 min-w-0 overflow-hidden">
-                            <div className="flex items-center gap-2">
-                              <span className={cn(
-                                "text-xs font-medium px-1.5 py-0.5 rounded shrink-0",
-                                result.sourceType === 'mcl' 
-                                  ? "bg-primary/10 text-primary" 
-                                  : "bg-secondary text-secondary-foreground"
-                              )}>
-                                {result.sourceType === 'mcl' ? 'Law' : 'Code'}
+                          >
+                            <TableCell>
+                              <span
+                                className={cn(
+                                  "inline-flex rounded-md px-2 py-0.5 text-xs font-medium",
+                                  result.sourceType === "mcl"
+                                    ? "bg-primary/10 text-primary"
+                                    : "bg-secondary text-secondary-foreground"
+                                )}
+                              >
+                                {result.sourceType === "mcl" ? "Law" : "Code"}
                               </span>
-                              <span className="text-xs text-muted-foreground shrink-0">
-                                {result.sourceType === 'mcl' 
-                                  ? result.sectionNumber 
-                                  : result.ruleStart}
-                              </span>
-                            </div>
-                            <p className="text-sm font-medium truncate mt-0.5">{result.title}</p>
-                            {result.description && (
-                              <p className="text-xs text-muted-foreground truncate mt-0.5">
-                                {result.description}
-                              </p>
-                            )}
-                          </div>
-                          <div className="shrink-0 flex items-center h-7">
-                            {alreadyLinked ? (
-                              <span className="text-xs text-muted-foreground">Added</span>
-                            ) : (
-                              <Plus className="h-4 w-4 text-muted-foreground" />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                            </TableCell>
+                            <TableCell className="truncate text-xs text-muted-foreground" title={citation}>
+                              {citation}
+                            </TableCell>
+                            <TableCell className="truncate font-medium" title={result.title}>
+                              {result.title}
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell truncate text-xs text-muted-foreground" title={result.description}>
+                              {result.description || "No source details"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {alreadyLinked ? (
+                                <span className="text-xs text-muted-foreground">Added</span>
+                              ) : (
+                                <Plus className="ml-auto h-4 w-4 text-muted-foreground" />
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
                 )}
               </div>
             </div>

@@ -36,9 +36,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
+  hideSaveAction?: boolean;
 }
 
-export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '' }: DocumentViewerPanelProps) {
+export function DocumentViewerPanel({
+  docId,
+  searchQuery: initialSearchQuery = '',
+  hideSaveAction = false,
+}: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { isSaved } = useSavedRegulations();
   const { addToHistory } = useViewHistory();
@@ -432,19 +437,21 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
               onFontSizeChange={setFontSize}
               onFontFamilyChange={setFontFamily}
             />
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={() => setSaveDialogOpen(true)}
-              className="flex items-center gap-1.5"
-            >
-              {isDocumentSavedToProject ? (
-                <BookmarkCheck className="h-4 w-4" />
-              ) : (
-                <Bookmark className="h-4 w-4" />
-              )}
-              <span className="hidden sm:inline">{isDocumentSavedToProject ? 'Saved' : 'Save'}</span>
-            </Button>
+            {!hideSaveAction && (
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={() => setSaveDialogOpen(true)}
+                className="flex items-center gap-1.5"
+              >
+                {isDocumentSavedToProject ? (
+                  <BookmarkCheck className="h-4 w-4" />
+                ) : (
+                  <Bookmark className="h-4 w-4" />
+                )}
+                <span className="hidden sm:inline">{isDocumentSavedToProject ? 'Saved' : 'Save'}</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -524,19 +531,21 @@ export function DocumentViewerPanel({ docId, searchQuery: initialSearchQuery = '
       />
 
       {/* Save to Project Dialog */}
-      <SaveToProjectDialog
-        open={saveDialogOpen}
-        onOpenChange={setSaveDialogOpen}
-        documentId={docId}
-        documentTitle={transformedRegulation.title}
-        documentSource={
-          transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
-          transformedRegulation.sourceName === 'Michigan Administrative Code'
-            ? 'mac'
-            : 'mcl'
-        }
-        sectionNumber={transformedRegulation.section_number}
-      />
+      {!hideSaveAction && (
+        <SaveToProjectDialog
+          open={saveDialogOpen}
+          onOpenChange={setSaveDialogOpen}
+          documentId={docId}
+          documentTitle={transformedRegulation.title}
+          documentSource={
+            transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
+            transformedRegulation.sourceName === 'Michigan Administrative Code'
+              ? 'mac'
+              : 'mcl'
+          }
+          sectionNumber={transformedRegulation.section_number}
+        />
+      )}
     </div>
   );
 }

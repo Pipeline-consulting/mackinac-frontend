@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -97,19 +96,16 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     const loadSources = async () => {
       try {
         const sourcesData = await api.getSources();
-        const sortedSources = sourcesData.sort((a, b) => {
-          if (a.name === "Combined MCL And MAC") return -1;
-          if (b.name === "Combined MCL And MAC") return 1;
-          return 0;
-        });
+        const sortedSources = sourcesData
+          .filter((source) => source.name !== "Combined MCL And MAC")
+          .sort((a, b) => a.name.localeCompare(b.name));
         setSources(sortedSources);
         
         // Set default source - prefer regulation's source if available
         if (regulation?.sourceId && sortedSources.find(s => s.id === regulation.sourceId)) {
           setSelectedSourceId(regulation.sourceId);
         } else if (sortedSources.length > 0) {
-          const combinedSource = sortedSources.find(source => source.name === "Combined MCL And MAC");
-          setSelectedSourceId(combinedSource ? combinedSource.id : sortedSources[0].id);
+          setSelectedSourceId(sortedSources[0].id);
         }
 
         // Generate conversation ID
@@ -473,43 +469,36 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
   if (isCollapsed) {
     return (
-      <div className="w-12 border-l bg-background flex flex-col items-center py-4">
-        <Button variant="ghost" size="sm" onClick={onToggle}>
-          <MessageCircle className="h-4 w-4" />
+      <div className="h-full w-full border-r border-border bg-background">
+        <Button
+          variant="ghost"
+          className="h-full w-full rounded-none p-0 text-foreground transition-colors hover:bg-muted/40 hover:text-foreground active:bg-muted active:text-foreground"
+          onClick={onToggle}
+        >
+          <div className="-rotate-90 flex items-center gap-2 whitespace-nowrap">
+            <MessageCircle className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium">AI Assistant</span>
+          </div>
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full border-l bg-background">
+    <div className="flex flex-col h-full w-full border-l bg-background">
       {/* Header */}
-      <div className="p-4 border-b flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MessageCircle className="h-4 w-4" />
-          <span className="font-medium text-sm">AI Assistant</span>
+      <div className="shrink-0 border-b border-border">
+        <div className="flex h-[52px] items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-4 w-4" />
+            <span className="font-medium text-sm">AI Assistant</span>
+          </div>
+          {onToggle && (
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onToggle}>
+              <X className="h-4 w-4" />
+            </Button>
+          )}
         </div>
-        {onToggle && (
-          <Button variant="ghost" size="sm" onClick={onToggle}>
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-
-      {/* Source selector */}
-      <div className="p-4 border-b">
-        <Select value={selectedSourceId} onValueChange={setSelectedSourceId} disabled={isLoadingSources}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select data source..." />
-          </SelectTrigger>
-          <SelectContent>
-            {sources.map((source) => (
-              <SelectItem key={source.id} value={source.id}>
-                {source.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       {/* Messages */}

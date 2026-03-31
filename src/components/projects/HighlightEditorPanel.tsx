@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Save, Highlighter, Trash2, ExternalLink, MessageSquare, FileText, Copy } from "lucide-react";
+import { X, Highlighter, Trash2, ExternalLink, MessageSquare, FileText, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -149,16 +149,6 @@ export function HighlightEditorPanel({
           <span className="text-sm font-medium">Edit Highlight</span>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="default"
-            size="sm"
-            onClick={handleSave}
-            disabled={!hasChanges}
-            className="h-7"
-          >
-            <Save className="h-3.5 w-3.5 mr-1.5" />
-            Save
-          </Button>
           <Button
             variant="ghost"
             size="icon"
