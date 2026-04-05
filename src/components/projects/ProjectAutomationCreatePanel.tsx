@@ -61,7 +61,7 @@ export type ToolType = "email" | "document" | "resource" | "update_document";
 
 export interface AutomationEditorValues {
   id?: string;
-  status?: "in_queue" | "in_process" | "ready_review";
+  status?: "in_queue" | "in_process" | "ready_review" | "done";
   name: string;
   hasTrigger: boolean;
   triggerType?: "time" | "document_updated";

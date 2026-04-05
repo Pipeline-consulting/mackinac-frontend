@@ -20,14 +20,12 @@ import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
-import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
-import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -45,7 +43,6 @@ export function DocumentViewerPanel({
   hideSaveAction = false,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
-  const { isSaved } = useSavedRegulations();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
 
@@ -67,13 +64,8 @@ export function DocumentViewerPanel({
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("original");
   
-  // Text settings state
-  const [fontSize, setFontSize] = useState(16);
-  const [fontFamily, setFontFamily] = useState("Georgia, serif");
-  
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const originalContentRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -459,12 +451,6 @@ export function DocumentViewerPanel({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <TextSettingsPopover
-              fontSize={fontSize}
-              fontFamily={fontFamily}
-              onFontSizeChange={setFontSize}
-              onFontFamilyChange={setFontFamily}
-            />
             {!hideSaveAction && (
               <Button 
                 variant="outline"
@@ -486,15 +472,7 @@ export function DocumentViewerPanel({
 
       {/* Content */}
       <ScrollArea className="flex-1 min-h-0 min-w-0" ref={scrollAreaRef}>
-        <div
-          className="min-w-0"
-          style={{
-            fontSize: `${fontSize}px`,
-            fontFamily,
-            '--doc-font-size': `${fontSize}px`,
-            '--doc-font-family': fontFamily,
-          } as React.CSSProperties}
-        >
+        <div className="min-w-0">
           {hideSaveAction ? (
             <div className="px-3 py-2">{tabs[0].content}</div>
           ) : (
