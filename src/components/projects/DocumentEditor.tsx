@@ -5,9 +5,12 @@ import { TipTapEditor } from "./TipTapEditor";
 interface DocumentEditorProps {
   document: ProjectDocument;
   onContentChange: (content: string) => void;
+  onTitleChange?: (title: string) => void;
+  isSaving?: boolean;
+  onClose?: () => void;
 }
 
-export function DocumentEditor({ document, onContentChange }: DocumentEditorProps) {
+export function DocumentEditor({ document, onContentChange, onTitleChange, isSaving, onClose }: DocumentEditorProps) {
   // Calculate word count from content
   const wordCount = document.content
     ? document.content.trim().split(/\s+/).filter(Boolean).length
@@ -21,6 +24,10 @@ export function DocumentEditor({ document, onContentChange }: DocumentEditorProp
           content={document.content || ""}
           onChange={onContentChange}
           placeholder="Start writing your document..."
+          title={onTitleChange !== undefined ? document.title : undefined}
+          onTitleChange={onTitleChange}
+          isSaving={isSaving}
+          onClose={onClose}
         />
       </div>
 

@@ -231,7 +231,7 @@ export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
   return (
     <div className="flex flex-col h-full">
       {/* Search Bar - Sticky at top */}
-      <div className="p-4 border-b bg-background">
+      <div className="px-3 pt-2 pb-1 bg-background">
         <DocumentSearch
           searchQuery={searchQuery}
           onSearchChange={(query) => {
@@ -251,7 +251,7 @@ export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
       </div>
 
       <ScrollArea className="flex-1">
-        <div ref={contentRef} className="p-6 bg-background">
+        <div ref={contentRef} className="px-4 py-3 bg-background">
           {/* Header */}
           <div className="mb-6">
             <Badge variant="secondary" className="text-xs mb-3">
@@ -284,26 +284,13 @@ export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
 
             {/* Archive info box */}
             <div className="bg-muted/50 border rounded-lg p-3 text-sm">
-              <div className="flex flex-col gap-2">
-                <p className="text-muted-foreground">
-                  <span className="font-medium text-foreground">Archived:</span>{" "}
-                  {format(new Date(content.archivedAt), "MMM d, yyyy 'at' h:mm a")}
-                </p>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-muted-foreground truncate flex-1 text-xs">
-                    {content.originalUrl}
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => window.open(content.originalUrl, '_blank')}
-                    className="shrink-0 h-7 text-xs"
-                  >
-                    <ExternalLink className="h-3 w-3 mr-1" />
-                    Original
-                  </Button>
-                </div>
-              </div>
+              <p className="text-muted-foreground">
+                <span className="font-medium text-foreground">Archived:</span>{" "}
+                {format(new Date(content.archivedAt), "MMM d, yyyy 'at' h:mm a")}
+              </p>
+              <p className="text-muted-foreground truncate text-xs mt-1">
+                {content.originalUrl}
+              </p>
             </div>
           </div>
 
@@ -320,6 +307,19 @@ export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
           </HighlightedContent>
         </div>
       </ScrollArea>
+
+      {/* Footer */}
+      <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => window.open(content.originalUrl, '_blank')}
+          className="h-8 text-xs text-muted-foreground"
+        >
+          <ExternalLink className="h-3.5 w-3.5 mr-1" />
+          Open Source
+        </Button>
+      </div>
 
       {/* Text Selection Tooltip */}
       {selectedText && selectionPosition && (

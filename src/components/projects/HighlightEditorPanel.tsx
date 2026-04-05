@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Highlighter, Trash2, ExternalLink, MessageSquare, FileText, Copy } from "lucide-react";
+import { X, Highlighter, Trash2, ExternalLink, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -22,9 +22,9 @@ interface HighlightEditorPanelProps {
   existingTags: string[];
   onSave: (updates: { note: string; color: Highlight['color']; tags: string[]; projectId: string | null }) => void;
   onDelete: () => void;
-  onOpenSource: () => void;
   onClose: () => void;
   hideProjectSelector?: boolean;
+  hideHeader?: boolean;
 }
 
 const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string }[] = [
@@ -35,14 +35,14 @@ const HIGHLIGHT_COLORS: { value: Highlight['color']; bg: string; border: string 
   { value: 'yellow', bg: 'bg-yellow-200', border: 'border-yellow-500' },
 ];
 
-export function HighlightEditorPanel({ 
-  highlight, 
+export function HighlightEditorPanel({
+  highlight,
   existingTags,
-  onSave, 
+  onSave,
   onDelete,
-  onOpenSource,
   onClose,
   hideProjectSelector = false,
+  hideHeader = false,
 }: HighlightEditorPanelProps) {
   const { projects, createProject } = useSupabaseProjects();
   
@@ -143,49 +143,27 @@ export function HighlightEditorPanel({
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-        <div className="flex items-center gap-2">
-          <Highlighter className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">Edit Highlight</span>
+      {!hideHeader && (
+        <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
+          <div className="flex items-center gap-2">
+            <Highlighter className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">Edit Highlight</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={onClose}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      )}
 
       {/* Content */}
-      <div className="flex-1 flex flex-col py-4 px-4 gap-5 overflow-auto">
-        {/* Source Badge & Open Link */}
-        <div className="flex items-center justify-between">
-          {isConversationHighlight ? (
-            <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full flex items-center gap-1">
-              <MessageSquare className="h-3 w-3" />
-              From Chat
-            </span>
-          ) : (
-            <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full flex items-center gap-1">
-              <FileText className="h-3 w-3" />
-              From Document
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onOpenSource}
-            className="h-7 text-xs"
-          >
-            <ExternalLink className="h-3.5 w-3.5 mr-1" />
-            Open Source
-          </Button>
-        </div>
-
+      <div className="flex-1 flex flex-col px-4 py-3 gap-4 overflow-auto">
         {/* Highlighted Text */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -284,7 +262,7 @@ export function HighlightEditorPanel({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between p-4 border-t border-border">
+      <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-between gap-2">
         <Button
           variant="ghost"
           size="sm"
@@ -293,9 +271,27 @@ export function HighlightEditorPanel({
         >
           <Trash2 className="h-4 w-4" />
         </Button>
-        <Button onClick={handleSave} disabled={!hasChanges}>
-          Update Highlight
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs text-muted-foreground"
+            onClick={() => {
+              if (isConversationHighlight) {
+                const convId = highlight.conversationId || highlight.documentId?.replace('conversation:', '');
+                if (convId) window.open(`/chat?conversation=${convId}`, '_blank');
+              } else if (highlight.documentId) {
+                window.open(`/regulation/${highlight.documentId}`, '_blank');
+              }
+            }}
+          >
+            <ExternalLink className="h-3.5 w-3.5 mr-1" />
+            Open Source
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={!hasChanges}>
+            Update
+          </Button>
+        </div>
       </div>
     </div>
   );

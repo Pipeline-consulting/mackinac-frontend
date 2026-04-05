@@ -6,7 +6,7 @@
   line-height: var(--doc-line-height, 1.6);
   color: hsl(var(--foreground));
   width: 100%;
-  max-width: 900px;
+  max-width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
   overflow-wrap: anywhere;
@@ -49,7 +49,7 @@
 
 .legal-content {
   width: 100%;
-  max-width: 800px;
+  max-width: 100%;
   margin: 0 auto;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -60,6 +60,46 @@
   font-size: inherit;
   line-height: inherit;
   color: inherit;
+  min-width: 0;
+}
+
+.legal-html-content * {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  font-family: inherit !important;
+  line-height: inherit !important;
+}
+
+.legal-html-content [style*="width"] {
+  width: auto !important;
+  max-width: 100% !important;
+}
+
+.legal-html-content table {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.legal-html-content td,
+.legal-html-content th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.legal-html-content pre,
+.legal-html-content code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+}
+
+.legal-html-content img {
+  max-width: 100%;
+  height: auto;
 }
 
 .legal-html-content h1 {
@@ -105,11 +145,6 @@
 
 .legal-html-content p {
   margin-bottom: 1rem;
-}
-
-.legal-html-content * {
-  font-family: inherit !important;
-  line-height: inherit !important;
 }
 
 .legal-paragraph {
@@ -220,7 +255,7 @@
   line-height: var(--doc-line-height, 1.8);
   color: hsl(var(--foreground));
   width: 100%;
-  max-width: 900px;
+  max-width: 100%;
   margin: 0 auto;
   padding: 2rem;
   box-sizing: border-box;

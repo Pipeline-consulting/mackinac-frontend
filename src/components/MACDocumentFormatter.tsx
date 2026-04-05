@@ -26,11 +26,22 @@ export function MACDocumentFormatter({
   }
 
   if (isHtmlContent(content)) {
+    // Strip inline width/min-width styles so the HTML reflows responsively
+    const responsiveHtml = content.replace(
+      /(<[^>]+)style\s*=\s*["']([^"']*)["']/gi,
+      (_match, tag, styles) => {
+        const cleaned = styles
+          .replace(/\b(width|min-width)\s*:\s*[^;]+;?/gi, '')
+          .trim();
+        return cleaned ? `${tag}style="${cleaned}"` : tag;
+      }
+    );
+
     return (
       <div className="legal-document">
         <div
-          className="legal-content legal-html-content"
-          dangerouslySetInnerHTML={{ __html: content }}
+          className="legal-content legal-html-content min-w-0"
+          dangerouslySetInnerHTML={{ __html: responsiveHtml }}
         />
       </div>
     );

@@ -542,7 +542,7 @@ export default function HomePage() {
   // Layout when document viewer is open - two columns from the very top
   if (hasOpenTabs) {
     return (
-      <div className="h-screen flex bg-mine-shaft-50 overflow-hidden">
+      <div className="h-screen flex bg-background overflow-hidden">
         {/* Left Column - 30% - Header controls + Navigation + Document List */}
         <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
           {/* Header with Mode Selector */}
@@ -634,10 +634,10 @@ export default function HomePage() {
 
   // Layout when no document is open - full width header with 30/70 split below
   return (
-    <div className="h-screen flex flex-col bg-mine-shaft-50">
+    <div className="h-screen flex flex-col bg-background">
       {/* Full-width Header - Single row with title, tabs, and search */}
       <div className="">
-        <div className="px-6 py-4 flex items-center justify-between">
+        <div className="px-6 py-4 flex items-center justify-between max-w-7xl mx-auto">
           <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
           
           {/* Center - Mode Selector Tabs */}
@@ -656,7 +656,7 @@ export default function HomePage() {
       </div>
       
       {/* Main Content */}
-      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden">
+      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden max-w-7xl mx-auto w-full">
         {/* Recently Viewed Mode */}
         {libraryMode === 'recent' ? (
           <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">

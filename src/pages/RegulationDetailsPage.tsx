@@ -597,7 +597,7 @@ export default function RegulationDetailsPage() {
                             <Skeleton className="h-4 w-4/5" />
                           </div>
                         ) : formattedDocument ? (
-                          <div className="mx-auto w-full max-w-[1000px] overflow-x-auto">
+                          <div className="mx-auto w-full max-w-[1000px]">
                             {formattedDocument.source === 'Michigan Administrative Code' ? (
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}

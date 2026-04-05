@@ -303,7 +303,7 @@ export function DocumentViewerPanel({
         >
           <div className="w-full">
             {formattedDocument ? (
-              <div className="mx-auto w-full max-w-[1000px] min-w-0 overflow-x-hidden break-words [overflow-wrap:anywhere]">
+              <div className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
                 {formattedDocument.source === 'Michigan Administrative Code' ? (
                   <MACDocumentFormatter 
                     content={formattedDocument.content}
@@ -395,9 +395,37 @@ export function DocumentViewerPanel({
 
   return (
     <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
+      {/* Search - always visible at top */}
+      <div className="px-3 pt-2 pb-1 bg-white shrink-0">
+        <DocumentSearch
+          searchQuery={searchQueryLocal}
+          onSearchChange={(query) => {
+            setSearchQueryLocal(query);
+            setCurrentMatchIndex(0);
+          }}
+          matchCount={matchCount}
+          currentMatch={currentMatchIndex}
+          onPrevious={() => {
+            setCurrentMatchIndex((prev) =>
+              prev > 0 ? prev - 1 : matchCount - 1
+            );
+          }}
+          onNext={() => {
+            setCurrentMatchIndex((prev) =>
+              prev < matchCount - 1 ? prev + 1 : 0
+            );
+          }}
+          onClear={() => {
+            setSearchQueryLocal("");
+            setCurrentMatchIndex(0);
+            setMatchCount(0);
+          }}
+        />
+      </div>
+
       {/* Header - slides up/down based on scroll */}
-      <div 
-        className={`p-4 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+      <div
+        className={`px-3 py-2 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
           isHeaderVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 py-0'
         }`}
       >
@@ -456,34 +484,6 @@ export function DocumentViewerPanel({
         </div>
       </div>
 
-      {/* Search */}
-      <div className="p-3 bg-white shrink-0">
-        <DocumentSearch
-          searchQuery={searchQueryLocal}
-          onSearchChange={(query) => {
-            setSearchQueryLocal(query);
-            setCurrentMatchIndex(0);
-          }}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={() => {
-            setCurrentMatchIndex((prev) => 
-              prev > 0 ? prev - 1 : matchCount - 1
-            );
-          }}
-          onNext={() => {
-            setCurrentMatchIndex((prev) => 
-              prev < matchCount - 1 ? prev + 1 : 0
-            );
-          }}
-          onClear={() => {
-            setSearchQueryLocal("");
-            setCurrentMatchIndex(0);
-            setMatchCount(0);
-          }}
-        />
-      </div>
-
       {/* Content */}
       <ScrollArea className="flex-1 min-h-0 min-w-0" ref={scrollAreaRef}>
         <div
@@ -495,13 +495,32 @@ export function DocumentViewerPanel({
             '--doc-font-family': fontFamily,
           } as React.CSSProperties}
         >
-          <RegulationTabs
-            tabs={tabs}
-            defaultValue="original"
-            onValueChange={setActiveTab}
-          />
+          {hideSaveAction ? (
+            <div className="px-3 py-2">{tabs[0].content}</div>
+          ) : (
+            <RegulationTabs
+              tabs={tabs}
+              defaultValue="original"
+              onValueChange={setActiveTab}
+            />
+          )}
         </div>
       </ScrollArea>
+
+      {/* Footer — resources panel mode */}
+      {hideSaveAction && transformedRegulation.sourceUrl && (
+        <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end">
+          <a
+            href={transformedRegulation.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Source
+          </a>
+        </div>
+      )}
 
       {/* Text Selection Tooltip */}
       {selectedText && selectionPosition && activeTab === "original" && (

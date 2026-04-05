@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download, FilePenLine, FilePlus2, FileText, Mail, Plus, X } from "lucide-react";
+import { FilePenLine, FilePlus2, FileText, Mail, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +18,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
+import { SystemAgent } from "@/types";
 
 function getAutomationName(userName?: string) {
   const fallbackName = "Researcher";
@@ -32,8 +51,8 @@ function getAutomationName(userName?: string) {
 }
 
 interface ProjectAutomationCreatePanelProps {
-  onBack: () => void;
   onSave: (values: AutomationEditorValues) => void;
+  onDelete?: () => void;
   initialValues?: AutomationEditorValues;
   availableDocuments?: string[];
 }
@@ -53,6 +72,9 @@ export interface AutomationEditorValues {
   scheduleDayOfMonth?: string;
   scheduleTime?: string;
   mergeTags?: string[];
+  agentPersona: string;
+  agentTask: string;
+  agentGoal: string;
   prompt: string;
   tools: ToolType[];
   emailRecipient: string;
@@ -83,12 +105,18 @@ const extractMergeTagsFromPrompt = (value: string): string[] => {
 };
 
 export function ProjectAutomationCreatePanel({
-  onBack,
   onSave,
+  onDelete,
   initialValues,
   availableDocuments = [],
 }: ProjectAutomationCreatePanelProps) {
   const { user } = useAuth();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [agents, setAgents] = useState<SystemAgent[]>([]);
+
+  useEffect(() => {
+    api.getSystemAdminAgents().then((data) => setAgents(data || [])).catch(() => {});
+  }, []);
   const [scheduleEvery, setScheduleEvery] = useState(initialValues?.scheduleEvery ?? "1");
   const [schedulePeriod, setSchedulePeriod] = useState(initialValues?.schedulePeriod ?? "day");
   const [scheduleDayOfWeek, setScheduleDayOfWeek] = useState(initialValues?.scheduleDayOfWeek ?? "monday");
@@ -96,6 +124,9 @@ export function ProjectAutomationCreatePanel({
   const [scheduleTime, setScheduleTime] = useState(initialValues?.scheduleTime ?? "09:00");
   const [triggerType, setTriggerType] = useState<"time" | "document_updated">(initialValues?.triggerType ?? "time");
   const [triggerDocumentTarget, setTriggerDocumentTarget] = useState(initialValues?.triggerDocumentTarget ?? "");
+  const [agentPersona, setAgentPersona] = useState(initialValues?.agentPersona ?? "");
+  const [agentTask, setAgentTask] = useState(initialValues?.agentTask ?? "");
+  const [agentGoal, setAgentGoal] = useState(initialValues?.agentGoal ?? "");
   const [prompt, setPrompt] = useState(initialValues?.prompt ?? "");
   const [tools, setTools] = useState<ToolType[]>(initialValues?.tools ?? []);
   const [activeToolModal, setActiveToolModal] = useState<ToolType | null>(null);
@@ -135,6 +166,9 @@ export function ProjectAutomationCreatePanel({
       setScheduleTime(initialValues.scheduleTime ?? "09:00");
       setTriggerType(initialValues.triggerType ?? "time");
       setTriggerDocumentTarget(initialValues.triggerDocumentTarget ?? "");
+      setAgentPersona(initialValues.agentPersona ?? "");
+      setAgentTask(initialValues.agentTask ?? "");
+      setAgentGoal(initialValues.agentGoal ?? "");
       setPrompt(initialValues.prompt);
       setTools(initialValues.tools);
       setEmailRecipient(initialValues.emailRecipient);
@@ -159,6 +193,9 @@ export function ProjectAutomationCreatePanel({
     setScheduleTime("09:00");
     setTriggerType("time");
     setTriggerDocumentTarget("");
+    setAgentPersona("");
+    setAgentTask("");
+    setAgentGoal("");
     setPrompt("");
     setTools([]);
     setEmailRecipient("");
@@ -183,6 +220,7 @@ export function ProjectAutomationCreatePanel({
 
   const handleAddTool = (toolType: ToolType) => {
     setTools((current) => [...current, toolType]);
+    setActiveToolModal(toolType);
   };
 
   const handleRemoveToolAtIndex = (indexToRemove: number) => {
@@ -194,7 +232,13 @@ export function ProjectAutomationCreatePanel({
   };
 
   const handleSaveClick = () => {
-    const detectedMergeTags = extractMergeTagsFromPrompt(prompt);
+    const composedPrompt = [
+      agentPersona.trim() ? `You are ${agentPersona.trim()}.` : "",
+      agentTask.trim() ? `When triggered, you will: ${agentTask.trim()}` : "",
+      agentGoal.trim() ? `Your goal is: ${agentGoal.trim()}` : "",
+      prompt.trim(),
+    ].filter(Boolean).join("\n\n");
+    const detectedMergeTags = extractMergeTagsFromPrompt(composedPrompt);
     onSave({
       id: initialValues?.id,
       name: automationName.trim() || defaultAutomationName,
@@ -207,7 +251,10 @@ export function ProjectAutomationCreatePanel({
       scheduleDayOfMonth,
       scheduleTime,
       mergeTags: detectedMergeTags,
-      prompt,
+      agentPersona,
+      agentTask,
+      agentGoal,
+      prompt: composedPrompt,
       tools,
       emailRecipient,
       emailSubject,
@@ -223,160 +270,20 @@ export function ProjectAutomationCreatePanel({
     });
   };
 
-  const buildExportText = (format: "txt" | "md" | "json") => {
-    const detectedMergeTags = extractMergeTagsFromPrompt(prompt);
-    const payload = {
-      name: automationName.trim() || defaultAutomationName,
-      schedule:
-        triggerType === "document_updated"
-          ? `When document "${triggerDocumentTarget || "Not set"}" is updated`
-          : schedulePeriod === "once"
-          ? `Once at ${scheduleTime}`
-          : schedulePeriod === "week"
-          ? `Every ${scheduleEvery} ${schedulePeriod} on ${scheduleDayOfWeek} at ${scheduleTime}`
-          : schedulePeriod === "month"
-            ? `Every ${scheduleEvery} ${schedulePeriod} on day ${scheduleDayOfMonth} at ${scheduleTime}`
-          : schedulePeriod === "day"
-            ? `Every ${scheduleEvery} ${schedulePeriod} at ${scheduleTime}`
-            : `Every ${scheduleEvery} ${schedulePeriod}`,
-      mergeTags: detectedMergeTags,
-      prompt,
-      tools,
-      email: {
-        recipient: emailRecipient,
-        subject: emailSubject,
-        notes: emailNotes,
-      },
-      document: {
-        title: documentTitle,
-        type: documentType,
-        details: documentDetails,
-      },
-      resource: {
-        type: resourceType,
-        count: resourceCount,
-        notes: resourceNotes,
-      },
-      updateDocument: {
-        target: updateDocumentTarget,
-        instructions: updateDocumentInstructions,
-      },
-    };
 
-    if (format === "json") {
-      return JSON.stringify(payload, null, 2);
-    }
-
-    if (format === "md") {
-      return `# ${payload.name}
-
-## Schedule
-${payload.schedule}
-
-## Merge Tags
-${payload.mergeTags.length ? payload.mergeTags.map((tag) => `- ${tag}`).join("\n") : "_None_"}
-
-## Prompt
-${payload.prompt || "_No prompt provided._"}
-
-## Tools
-${payload.tools
-  .map((tool) =>
-    `- ${
-      tool === "email"
-        ? "Send email"
-        : tool === "document"
-          ? "Create document"
-          : tool === "resource"
-            ? "Add resource"
-            : "Update document"
-    }`
-  )
-  .join("\n")}
-
-## Email
-- Recipient: ${payload.email.recipient || "_Not set_"}
-- Subject: ${payload.email.subject || "_Not set_"}
-- Notes: ${payload.email.notes || "_Not set_"}
-
-## Document
-- Title: ${payload.document.title || "_Not set_"}
-- Type: ${payload.document.type || "_Not set_"}
-- Details: ${payload.document.details || "_Not set_"}
-
-## Resource
-- Type: ${payload.resource.type || "_Not set_"}
-- Count: ${payload.resource.count || "_Not set_"}
-- Notes: ${payload.resource.notes || "_Not set_"}
-
-## Update Document
-- Target: ${payload.updateDocument.target || "_Not set_"}
-- Instructions: ${payload.updateDocument.instructions || "_Not set_"}
-`;
-    }
-
-    return `${payload.name}
-
-Schedule: ${payload.schedule}
-Prompt: ${payload.prompt || "Not set"}
-Merge Tags: ${payload.mergeTags.length ? payload.mergeTags.join(", ") : "None"}
-Tools: ${payload.tools
-  .map((tool) =>
-    tool === "email"
-      ? "Send email"
-      : tool === "document"
-        ? "Create document"
-        : tool === "resource"
-          ? "Add resource"
-          : "Update document"
-  )
-  .join(", ")}
-
-Email Recipient: ${payload.email.recipient || "Not set"}
-Email Subject: ${payload.email.subject || "Not set"}
-Email Notes: ${payload.email.notes || "Not set"}
-
-Document Title: ${payload.document.title || "Not set"}
-Document Type: ${payload.document.type || "Not set"}
-Document Details: ${payload.document.details || "Not set"}
-
-Resource Type: ${payload.resource.type || "Not set"}
-Resource Count: ${payload.resource.count || "Not set"}
-Resource Notes: ${payload.resource.notes || "Not set"}
-
-Update Document Target: ${payload.updateDocument.target || "Not set"}
-Update Document Instructions: ${payload.updateDocument.instructions || "Not set"}
-`;
-  };
-
-  const handleDownload = (format: "txt" | "md" | "json") => {
-    const extension = format;
-    const contentType =
-      format === "json" ? "application/json" : format === "md" ? "text/markdown" : "text/plain";
-    const blob = new Blob([buildExportText(format)], { type: `${contentType};charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const safeName = (automationName.trim() || defaultAutomationName).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-    link.href = url;
-    link.download = `${safeName || "automation"}.${extension}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 
   const insertMergeTag = (tag: string) => {
     const token = `{{${tag}}}`;
     const textarea = promptInputRef.current;
     if (!textarea) {
-      setPrompt((current) => (current ? `${current} ${token}` : token));
+      setAgentTask((current) => (current ? `${current} ${token}` : token));
       return;
     }
 
-    const start = textarea.selectionStart ?? prompt.length;
+    const start = textarea.selectionStart ?? agentTask.length;
     const end = textarea.selectionEnd ?? start;
-    const next = `${prompt.slice(0, start)}${token}${prompt.slice(end)}`;
-    setPrompt(next);
+    const next = `${agentTask.slice(0, start)}${token}${agentTask.slice(end)}`;
+    setAgentTask(next);
 
     requestAnimationFrame(() => {
       textarea.focus();
@@ -388,71 +295,51 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
   return (
     <div className="space-y-4">
       <div className="sticky top-0 z-20 -mx-4 -mt-3 border-b border-border bg-background px-4 md:-mx-6 md:-mt-4 md:px-6">
-        <div className="flex h-[52px] items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button variant="ghost" size="sm" className="h-8 px-2 shrink-0" onClick={onBack} aria-label="Back">
-              <ArrowLeft className="h-4 w-4 mr-1.5" />
-              Back
-            </Button>
-            {isEditingAutomationName ? (
-              <Input
-                ref={automationNameInputRef}
-                value={automationName}
-                onChange={(event) => setAutomationName(event.target.value)}
-                onBlur={() => {
+        <div className="flex h-[52px] items-center gap-3">
+          {isEditingAutomationName ? (
+            <Input
+              ref={automationNameInputRef}
+              value={automationName}
+              onChange={(event) => setAutomationName(event.target.value)}
+              onBlur={() => {
+                if (!automationName.trim()) {
+                  setAutomationName(defaultAutomationName);
+                }
+                setIsEditingAutomationName(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
                   if (!automationName.trim()) {
                     setAutomationName(defaultAutomationName);
                   }
                   setIsEditingAutomationName(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    if (!automationName.trim()) {
-                      setAutomationName(defaultAutomationName);
-                    }
-                    setIsEditingAutomationName(false);
-                  }
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    setAutomationName(defaultAutomationName);
-                    setIsEditingAutomationName(false);
-                  }
-                }}
-                className="h-9 max-w-md text-lg font-semibold"
-                aria-label="Automation name"
-              />
-            ) : (
-              <button
-                type="button"
-                className="truncate text-left text-lg font-semibold hover:text-primary transition-colors"
-                onClick={() => setIsEditingAutomationName(true)}
-                title="Click to edit automation name"
-              >
-                {automationName}
-              </button>
-            )}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs shrink-0">
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Download
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleDownload("txt")}>Download as TXT</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleDownload("md")}>Download as Markdown</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleDownload("json")}>Download as JSON</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setAutomationName(defaultAutomationName);
+                  setIsEditingAutomationName(false);
+                }
+              }}
+              className="h-9 max-w-md text-lg font-semibold"
+              aria-label="Automation name"
+            />
+          ) : (
+            <button
+              type="button"
+              className="truncate text-left text-lg font-semibold hover:text-primary transition-colors"
+              onClick={() => setIsEditingAutomationName(true)}
+              title="Click to edit automation name"
+            >
+              {automationName}
+            </button>
+          )}
         </div>
       </div>
 
       <section className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">Trigger</Label>
-        <div className="rounded-lg border border-border bg-white p-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">When</span>
             <select
               value={triggerType}
@@ -464,21 +351,17 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
               <option value="document_updated">Document updated</option>
             </select>
             {triggerType === "document_updated" && (
-              <>
-                <Input
-                  list="trigger-document-target-options"
-                  placeholder="Select document"
-                  value={triggerDocumentTarget}
-                  onChange={(event) => setTriggerDocumentTarget(event.target.value)}
-                  className="h-7 min-w-[220px] text-xs"
-                  aria-label="Trigger document target"
-                />
-                <datalist id="trigger-document-target-options">
-                  {searchableDocumentOptions.map((docTitle) => (
-                    <option key={docTitle} value={docTitle} />
-                  ))}
-                </datalist>
-              </>
+              <select
+                value={triggerDocumentTarget}
+                onChange={(event) => setTriggerDocumentTarget(event.target.value)}
+                className="h-7 rounded-md border border-input bg-background px-2 text-xs"
+                aria-label="Trigger document target"
+              >
+                <option value="">All documents</option>
+                {searchableDocumentOptions.map((docTitle) => (
+                  <option key={docTitle} value={docTitle}>{docTitle}</option>
+                ))}
+              </select>
             )}
             {triggerType === "time" && (
               <>
@@ -560,48 +443,64 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
               </>
             )}
           </div>
-        </div>
       </section>
 
-      <section className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Tools</Label>
-        <div className="rounded-lg border border-border bg-white p-2.5 space-y-2.5">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="automation-prompt" className="text-xs text-muted-foreground">
-                Prompt instructions
-              </Label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="h-7 px-2 text-xs">
-                    Merge tag
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {MERGE_TAG_OPTIONS.map((tag) => (
-                    <DropdownMenuItem key={tag} onClick={() => insertMergeTag(tag)}>
-                      Insert {tag}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <Textarea
-              ref={promptInputRef}
-              id="automation-prompt"
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Describe what this automation should research and output."
-              className="min-h-[110px] text-sm"
-            />
-          </div>
+      <section className="space-y-5">
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">You are...</Label>
+          <input
+            value={agentPersona}
+            onChange={(e) => setAgentPersona(e.target.value)}
+            placeholder="a junior researcher specializing in Michigan regulatory policy"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+        </div>
 
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs text-muted-foreground">When triggered, you will...</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-7 px-2 text-xs">
+                  Merge tag
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {MERGE_TAG_OPTIONS.map((tag) => (
+                  <DropdownMenuItem key={tag} onClick={() => insertMergeTag(tag)}>
+                    Insert {tag}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <Textarea
+            ref={promptInputRef}
+            value={agentTask}
+            onChange={(e) => setAgentTask(e.target.value)}
+            placeholder="read the updated document, search for related sources, and find additional citations or supporting material"
+            className="min-h-[90px] text-sm"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Your goal is...</Label>
+          <input
+            value={agentGoal}
+            onChange={(e) => setAgentGoal(e.target.value)}
+            placeholder="to surface the most relevant new sources and flag anything that strengthens or contradicts the paper's argument"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Deliver results by...</Label>
           <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-7 px-2 text-xs shrink-0">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add tool
+                <Button variant="outline" className="h-7 px-2 text-xs shrink-0">
+                  <Plus className="h-3.5 w-3.5 mr-1.5" />
+                  Add
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -629,7 +528,7 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
 
               return (
                 <button
-                    key={`${tool}-${index}`}
+                  key={`${tool}-${index}`}
                   type="button"
                   onClick={() => setActiveToolModal(tool)}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors ${chipClasses}`}
@@ -727,12 +626,21 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="document-type">Document type</Label>
-                  <Input
-                    id="document-type"
-                    placeholder="Policy memo"
-                    value={documentType}
-                    onChange={(event) => setDocumentType(event.target.value)}
-                  />
+                  <Select value={documentType} onValueChange={setDocumentType}>
+                    <SelectTrigger id="document-type">
+                      <SelectValue placeholder="Select a document type..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {agents.map((agent) => (
+                        <SelectItem key={agent.id} value={agent.name}>
+                          {agent.name}
+                        </SelectItem>
+                      ))}
+                      {agents.length === 0 && (
+                        <SelectItem value="__none" disabled>No agents available</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="document-details">Document specifics</Label>
@@ -850,10 +758,36 @@ Update Document Instructions: ${payload.updateDocument.instructions || "Not set"
       </Dialog>
 
       <div className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-background/95 px-1 pt-4 pb-2 backdrop-blur-sm">
-        <div className="flex justify-end">
+        <div className="flex justify-between">
+          {onDelete && initialValues?.id ? (
+            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setShowDeleteConfirm(true)}>
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
+            </Button>
+          ) : <span />}
           <Button onClick={handleSaveClick}>Save</Button>
         </div>
       </div>
+
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete automation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this automation? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { setShowDeleteConfirm(false); onDelete?.(); }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

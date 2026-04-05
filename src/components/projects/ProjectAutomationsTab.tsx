@@ -187,175 +187,96 @@ export function ProjectAutomationsTab({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          {groupedAutomations.map((column) => (
-            <div key={column.status} className="rounded-xl border border-border bg-muted/20 p-3">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">{column.label}</h3>
-                <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">
-                  {column.status === "ready_review" && column.items.length === 0
-                    ? visibleReadyReviewExamples.length
-                    : column.items.length}
-                </span>
-              </div>
+        <div className="space-y-1">
+          {groupedAutomations.map((column) => {
+            const items = column.status === "ready_review" && column.items.length === 0
+              ? null
+              : column.items;
+            const reviewExamples = column.status === "ready_review" && column.items.length === 0
+              ? visibleReadyReviewExamples
+              : null;
+            const count = reviewExamples ? reviewExamples.length : (items?.length ?? 0);
 
-              {column.status === "ready_review" && column.items.length === 0 ? (
-                <div className="space-y-2">
-                  {visibleReadyReviewExamples.map((item) => (
-                    <Card key={item.id}>
-                      <CardContent className="p-3 space-y-2">
-                        <p className="text-sm font-medium line-clamp-2">{item.title}</p>
-                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{item.summary}</p>
-                        {item.linkLabel === "View document" ? (
-                          <button
-                            type="button"
-                            onClick={onViewReadyReviewDocument}
-                            className="inline-block pt-0.5 text-xs font-medium text-primary hover:underline"
-                          >
-                            {item.linkLabel}
-                          </button>
-                        ) : item.linkLabel === "View email" ? (
-                          <button
-                            type="button"
-                            onClick={onViewReadyReviewEmail}
-                            className="inline-block pt-0.5 text-xs font-medium text-primary hover:underline"
-                          >
-                            {item.linkLabel}
-                          </button>
-                        ) : (
-                          <a
-                            href={item.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block pt-0.5 text-xs font-medium text-primary hover:underline"
-                          >
-                            {item.linkLabel}
-                          </a>
-                        )}
-                        <div className="pt-1 grid grid-cols-2 gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs"
-                            onClick={() => {
-                              setDismissedSampleReviewIds((current) => [...current, item.id]);
-                              toast.success("Done");
-                            }}
-                          >
-                            <Check className="h-3.5 w-3.5 mr-1.5" />
-                            It's done
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="h-7 text-xs"
-                            onClick={() => openRerunModal(item.title)}
-                          >
-                            Rerun
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+            return (
+              <div key={column.status}>
+                {/* Section header */}
+                <div className="flex items-center gap-2 py-1.5 px-1">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{column.label}</span>
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{count}</span>
                 </div>
-              ) : column.items.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border bg-background p-4 text-center text-xs text-muted-foreground">
-                  No automations
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {column.items.map((automation) => {
-                    const nextProgressDate =
-                      column.status === "in_queue" ? getNextProgressDate(automation) : null;
-                    const reviewHref = `data:text/plain;charset=utf-8,${encodeURIComponent(
-                      `${automation.name}\n\n${automation.prompt || "No output details available yet."}`
-                    )}`;
-                    return (
-                      <Card
-                        key={automation.id || `${automation.name}-${automation.updatedAt || "automation"}`}
-                        className={column.status === "in_queue" ? "cursor-pointer transition-colors hover:bg-muted/20" : undefined}
-                        onClick={column.status === "in_queue" ? () => onOpenAutomation?.(automation) : undefined}
-                      >
-                        <CardContent className="p-3 space-y-2">
-                          <p className="text-sm font-medium line-clamp-2">{automation.name}</p>
-                          <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                            {automation.prompt || "No instructions added yet."}
-                          </p>
-                          {column.status === "in_queue" && nextProgressDate && (
-                            <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
-                              <p>
-                                Due{" "}
-                                {nextProgressDate.toLocaleString(undefined, {
-                                  month: "short",
-                                  day: "numeric",
-                                })}{" "}
-                                at{" "}
-                                {nextProgressDate.toLocaleString(undefined, {
-                                  hour: "numeric",
-                                  hour12: true,
-                                }).replace(" ", "").toLowerCase()}
-                              </p>
-                              <p className="pt-0.5 text-primary">Edit</p>
-                            </div>
+
+                {/* Items */}
+                {reviewExamples ? (
+                  <div className="space-y-1.5">
+                    {reviewExamples.map((item) => (
+                      <Card key={item.id}>
+                        <CardContent className="p-2.5 space-y-1.5">
+                          <p className="text-xs font-medium line-clamp-2">{item.title}</p>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2">{item.summary}</p>
+                          {item.linkLabel === "View document" ? (
+                            <button type="button" onClick={onViewReadyReviewDocument} className="text-[11px] font-medium text-primary hover:underline">{item.linkLabel}</button>
+                          ) : item.linkLabel === "View email" ? (
+                            <button type="button" onClick={onViewReadyReviewEmail} className="text-[11px] font-medium text-primary hover:underline">{item.linkLabel}</button>
+                          ) : (
+                            <a href={item.href} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-primary hover:underline">{item.linkLabel}</a>
                           )}
-                        {column.status === "in_queue" &&
-                          !nextProgressDate &&
-                          automation.triggerType === "document_updated" && (
-                            <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
-                              <p>
-                                Waiting for updates to{" "}
-                                <span className="font-medium text-foreground">
-                                  {automation.triggerDocumentTarget || "selected document"}
-                                </span>
-                              </p>
-                              <p className="pt-0.5 text-primary">Edit</p>
-                            </div>
-                          )}
-                          {column.status === "ready_review" && (
-                            <>
-                              <a
-                                href={reviewHref}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-block pt-0.5 text-xs font-medium text-primary hover:underline"
-                              >
-                                View output
-                              </a>
-                              <div className="pt-1 grid grid-cols-2 gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-7 text-xs"
-                                  onClick={() => {
-                                    if (!automation.id) return;
-                                    onMarkAutomationDone?.(automation.id);
-                                    toast.success("Done");
-                                  }}
-                                >
-                                  <Check className="h-3.5 w-3.5 mr-1.5" />
-                                  It's done
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  className="h-7 text-xs"
-                                  onClick={() => openRerunModal(automation.name)}
-                                >
-                                  Rerun
-                                </Button>
-                              </div>
-                            </>
-                          )}
+                          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                            <Button type="button" variant="outline" size="sm" className="h-6 text-[11px] px-2"
+                              onClick={() => { setDismissedSampleReviewIds((c) => [...c, item.id]); toast.success("Done"); }}>
+                              <Check className="h-3 w-3 mr-1" />It's done
+                            </Button>
+                            <Button type="button" size="sm" className="h-6 text-[11px] px-2" onClick={() => openRerunModal(item.title)}>Rerun</Button>
+                          </div>
                         </CardContent>
                       </Card>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
+                    ))}
+                  </div>
+                ) : items && items.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {items.map((automation) => {
+                      const nextProgressDate = column.status === "in_queue" ? getNextProgressDate(automation) : null;
+                      const reviewHref = `data:text/plain;charset=utf-8,${encodeURIComponent(`${automation.name}\n\n${automation.prompt || "No output details available yet."}`)}`;
+                      return (
+                        <Card
+                          key={automation.id || `${automation.name}-${automation.updatedAt || "automation"}`}
+                          className={column.status === "in_queue" ? "cursor-pointer transition-colors hover:bg-muted/20" : undefined}
+                          onClick={column.status === "in_queue" ? () => onOpenAutomation?.(automation) : undefined}
+                        >
+                          <CardContent className="p-2.5 space-y-1.5">
+                            <p className="text-xs font-medium line-clamp-2">{automation.name}</p>
+                            {column.status === "in_queue" && nextProgressDate && (
+                              <p className="text-[11px] text-muted-foreground">
+                                Due {nextProgressDate.toLocaleString(undefined, { month: "short", day: "numeric" })} at {nextProgressDate.toLocaleString(undefined, { hour: "numeric", hour12: true }).replace(" ", "").toLowerCase()}
+                              </p>
+                            )}
+                            {column.status === "in_queue" && !nextProgressDate && automation.triggerType === "document_updated" && (
+                              <p className="text-[11px] text-muted-foreground">
+                                Waiting on <span className="font-medium text-foreground">{automation.triggerDocumentTarget || "document"}</span>
+                              </p>
+                            )}
+                            {column.status === "ready_review" && (
+                              <>
+                                <a href={reviewHref} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-primary hover:underline">View output</a>
+                                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                                  <Button type="button" variant="outline" size="sm" className="h-6 text-[11px] px-2"
+                                    onClick={() => { if (!automation.id) return; onMarkAutomationDone?.(automation.id); toast.success("Done"); }}>
+                                    <Check className="h-3 w-3 mr-1" />It's done
+                                  </Button>
+                                  <Button type="button" size="sm" className="h-6 text-[11px] px-2" onClick={() => openRerunModal(automation.name)}>Rerun</Button>
+                                </div>
+                              </>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground px-1 pb-1">No automations</p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
       <Dialog open={!!rerunTargetName} onOpenChange={(open) => !open && setRerunTargetName(null)}>

@@ -3,7 +3,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import {
   Bold,
   Italic,
@@ -18,20 +18,95 @@ import {
   Undo,
   Redo,
   Minus,
+  Loader2,
+  X,
+  Download,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 
 interface TipTapEditorProps {
   content: string;
   onChange: (content: string) => void;
   placeholder?: string;
+  title?: string;
+  onTitleChange?: (title: string) => void;
+  isSaving?: boolean;
+  onClose?: () => void;
 }
 
-function EditorToolbar({ editor }: { editor: Editor | null }) {
+function EditorToolbar({ editor, isSaving, onClose, title }: { editor: Editor | null; isSaving?: boolean; onClose?: () => void; title?: string }) {
   if (!editor) return null;
+
+  const filename = title || "document";
+
+  const downloadTxt = () => {
+    const blob = new Blob([editor.getText()], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadPdf = () => {
+    const html = editor.getHTML();
+    const win = window.open("", "_blank");
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html><head><title>${filename}</title><style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111;}h1,h2,h3{margin-top:1.5em;}@media print{body{margin:0;}}</style></head><body>${html}</body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+    win.close();
+  };
+
+  const downloadDocx = async () => {
+    const json = editor.getJSON();
+    const paragraphs: Paragraph[] = [];
+
+    for (const node of json.content ?? []) {
+      if (node.type === "heading") {
+        const level = node.attrs?.level ?? 1;
+        const text = node.content?.map((c: any) => c.text ?? "").join("") ?? "";
+        paragraphs.push(new Paragraph({
+          text,
+          heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
+        }));
+      } else if (node.type === "paragraph") {
+        const runs: TextRun[] = (node.content ?? []).map((c: any) => new TextRun({
+          text: c.text ?? "",
+          bold: c.marks?.some((m: any) => m.type === "bold"),
+          italics: c.marks?.some((m: any) => m.type === "italic"),
+          underline: c.marks?.some((m: any) => m.type === "underline") ? {} : undefined,
+        }));
+        paragraphs.push(new Paragraph({ children: runs.length ? runs : [new TextRun("")] }));
+      } else if (node.type === "bulletList" || node.type === "orderedList") {
+        for (const item of node.content ?? []) {
+          const text = item.content?.flatMap((p: any) => p.content?.map((c: any) => c.text ?? "") ?? []).join("") ?? "";
+          paragraphs.push(new Paragraph({ text, bullet: { level: 0 } }));
+        }
+      }
+    }
+
+    const doc = new Document({ sections: [{ children: paragraphs }] });
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const addLink = useCallback(() => {
     const previousUrl = editor.getAttributes("link").href;
@@ -186,6 +261,32 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
       >
         <Minus className="h-4 w-4" />
       </Button>
+
+      <div className="flex items-center gap-1 ml-auto pl-2">
+        {isSaving && (
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-1">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Saving...
+          </span>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Download">
+              <Download className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={downloadTxt}>Download as TXT</DropdownMenuItem>
+            <DropdownMenuItem onClick={downloadPdf}>Download as PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={downloadDocx}>Download as DOCX</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {onClose && (
+          <Button variant="ghost" size="sm" onClick={onClose} className="h-8 w-8 p-0">
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -360,7 +461,9 @@ function htmlToMarkdown(html: string): string {
   return markdown;
 }
 
-export function TipTapEditor({ content, onChange, placeholder = "Start writing..." }: TipTapEditorProps) {
+export function TipTapEditor({ content, onChange, placeholder = "Start writing...", title, onTitleChange, isSaving, onClose }: TipTapEditorProps) {
+  const lastEmitted = useRef<string>(content);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -383,6 +486,7 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
       const markdown = htmlToMarkdown(html);
+      lastEmitted.current = markdown;
       onChange(markdown);
     },
     editorProps: {
@@ -392,18 +496,27 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     },
   });
 
-  // Update editor content when prop changes (e.g., version selection)
+  // Only sync content from outside (e.g. version selection), not our own onChange emissions
   useEffect(() => {
-    if (editor && content !== htmlToMarkdown(editor.getHTML())) {
-      const html = markdownToHtml(content);
-      editor.commands.setContent(html);
+    if (editor && content !== lastEmitted.current) {
+      lastEmitted.current = content;
+      editor.commands.setContent(markdownToHtml(content));
     }
   }, [content, editor]);
 
   return (
     <div className="flex flex-col h-full">
-      <EditorToolbar editor={editor} />
+      <EditorToolbar editor={editor} isSaving={isSaving} onClose={onClose} title={title} />
       <div className="flex-1 overflow-auto">
+        {onTitleChange !== undefined && (
+          <input
+            type="text"
+            value={title ?? ""}
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder="Untitled"
+            className="w-full px-6 pt-6 pb-2 text-2xl font-bold bg-transparent outline-none placeholder:text-muted-foreground/40"
+          />
+        )}
         <EditorContent editor={editor} className="h-full" />
       </div>
     </div>

@@ -1,15 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { 
-  Clock, 
-  FileText, 
-  Scale, 
-  Trash2
-} from "lucide-react";
+import { Clock, FileText, Scale, Trash2, X } from "lucide-react";
 import { useViewHistory, ViewHistoryItem } from "@/contexts/ViewHistoryContext";
 import { formatRelativeTime } from "@/utils/dateUtils";
+import { cn } from "@/lib/utils";
 
 interface RecentlyViewedTabProps {
   onBrowseClick: (mode: 'mac' | 'mcl') => void;
@@ -18,8 +13,6 @@ interface RecentlyViewedTabProps {
 export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
   const navigate = useNavigate();
   const { history, clearHistory, removeFromHistory } = useViewHistory();
-  
-  console.log('[RecentlyViewedTab] Current history:', history);
 
   const handleDocumentClick = (item: ViewHistoryItem) => {
     navigate(`/regulation/${item.id}`);
@@ -34,19 +27,11 @@ export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
           Browse Admin Code or Compiled Laws to get started. Your recently viewed documents will appear here.
         </p>
         <div className="flex justify-center gap-3">
-          <Button 
-            variant="outline" 
-            onClick={() => onBrowseClick('mac')}
-            className="gap-2"
-          >
+          <Button variant="outline" onClick={() => onBrowseClick('mac')} className="gap-2">
             <FileText className="h-4 w-4" />
             Browse Admin Code
           </Button>
-          <Button 
-            variant="outline" 
-            onClick={() => onBrowseClick('mcl')}
-            className="gap-2"
-          >
+          <Button variant="outline" onClick={() => onBrowseClick('mcl')} className="gap-2">
             <Scale className="h-4 w-4" />
             Browse Compiled Laws
           </Button>
@@ -56,92 +41,65 @@ export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Clock className="h-5 w-5 text-muted-foreground" />
-          Recently Viewed
-          <Badge variant="secondary" className="ml-2">
-            {history.length} {history.length === 1 ? 'document' : 'documents'}
-          </Badge>
-        </h2>
-        <Button 
-          variant="ghost" 
-          size="sm" 
+    <div className="space-y-1">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <Clock className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm font-medium text-muted-foreground">Recently Viewed</span>
+          <span className="text-xs text-muted-foreground/60">{history.length} {history.length === 1 ? 'document' : 'documents'}</span>
+        </div>
+        <button
           onClick={clearHistory}
-          className="text-muted-foreground hover:text-destructive"
+          className="text-xs text-muted-foreground hover:text-destructive transition-colors flex items-center gap-1"
         >
-          <Trash2 className="h-4 w-4 mr-2" />
+          <Trash2 className="h-3 w-3" />
           Clear All
-        </Button>
+        </button>
       </div>
 
-      <div className="space-y-2">
-        {history.map((item) => (
-          <Card 
+      <div className="rounded-lg border border-border bg-white overflow-hidden">
+        {history.map((item, index) => (
+          <div
             key={item.id}
-            className="p-4 hover:bg-muted/50 transition-colors cursor-pointer group"
+            className={cn(
+              "flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-muted/40 transition-colors group",
+              index < history.length - 1 && "border-b border-border"
+            )}
             onClick={() => handleDocumentClick(item)}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <div className={`p-2 rounded-md ${
-                  item.source === 'mac' 
-                    ? 'bg-shakespeare-100 text-shakespeare-700' 
-                    : 'bg-amber-100 text-amber-700'
-                }`}>
-                  {item.source === 'mac' ? (
-                    <FileText className="h-4 w-4" />
-                  ) : (
-                    <Scale className="h-4 w-4" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge 
-                      className={`text-xs border-0 ${
-                        item.source === 'mac' 
-                          ? 'bg-shakespeare-100 text-shakespeare-700' 
-                          : 'bg-amber-100 text-amber-700'
-                      }`}
-                    >
-                      {item.source === 'mac' ? 'Admin Code' : 'Compiled Law'}
-                    </Badge>
-                    {item.section_number && (
-                      <span className="text-xs text-muted-foreground">
-                        {item.section_number}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="font-medium text-foreground truncate">
-                    {item.title}
-                  </h3>
-                  {(item.department || item.chapter) && (
-                    <p className="text-sm text-muted-foreground truncate">
-                      {item.department || item.chapter}
-                      {item.bureau && ` › ${item.bureau}`}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  {formatRelativeTime(item.viewedAt)}
+            <span className={cn(
+              "text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0",
+              item.source === 'mac'
+                ? "bg-shakespeare-100 text-shakespeare-700"
+                : "bg-amber-100 text-amber-700"
+            )}>
+              {item.source === 'mac' ? 'Admin Code' : 'Compiled Law'}
+            </span>
+
+            <div className="flex-1 min-w-0">
+              <span className="text-sm font-medium truncate block">{item.title}</span>
+              {(item.department || item.chapter) && (
+                <span className="text-xs text-muted-foreground truncate block">
+                  {item.department || item.chapter}
+                  {item.bureau && ` › ${item.bureau}`}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeFromHistory(item.id);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                </Button>
-              </div>
+              )}
             </div>
-          </Card>
+
+            <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
+              {formatRelativeTime(item.viewedAt)}
+            </span>
+
+            <button
+              className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive shrink-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                removeFromHistory(item.id);
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         ))}
       </div>
     </div>

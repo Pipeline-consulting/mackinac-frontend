@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star, MessageCircle, Upload } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star, Upload, Loader2, Link as LinkIcon, Inbox, ChevronLeft, Download, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
@@ -16,7 +16,7 @@ import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { ChatPanel } from "@/components/ChatPanel";
-import { Tabs } from "@/components/ui/tabs";
+import { InboxReviewPanel } from "@/components/projects/InboxReviewPanel";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -47,14 +47,14 @@ import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function ProjectDetailPage() {
-  type RightRailTabId = "documents" | "resources" | "automations";
-  type UtilityTab = { id: string; type: RightRailTabId; title: string; locked?: boolean };
+  type LeftPanelTab = "assistant" | "automations";
 
   const MIN_CHAT_WIDTH = 320;
   const MAX_CHAT_WIDTH = 640;
   const DEFAULT_CHAT_WIDTH = 420;
-  const DEFAULT_RESOURCE_TAB_ID = "resources-default";
-  const DEFAULT_AUTOMATION_TAB_ID = "automations-default";
+  const MIN_RESOURCES_WIDTH = 280;
+  const MAX_RESOURCES_WIDTH = 560;
+  const DEFAULT_RESOURCES_WIDTH = 360;
 
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -81,34 +81,48 @@ export default function ProjectDetailPage() {
     getProjectScreenshots,
     updateDocument,
     toggleProjectStar,
+    createDocument,
   } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isCreatingDocument, setIsCreatingDocument] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
-  const initialTabFromUrl = searchParams.get("tab");
-  const defaultUtilityTabs: UtilityTab[] = [
-    { id: DEFAULT_RESOURCE_TAB_ID, type: "resources", title: "Resources", locked: true },
-    { id: DEFAULT_AUTOMATION_TAB_ID, type: "automations", title: "Automations", locked: true },
-  ];
-  const [activeTab, setActiveTab] = useState(
-    initialTabFromUrl === "resources"
-      ? DEFAULT_RESOURCE_TAB_ID
-      : initialTabFromUrl === "automations"
-        ? DEFAULT_AUTOMATION_TAB_ID
-        : "documents"
-  );
   const [documentSearch, setDocumentSearch] = useState("");
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourceTypeFilter, setResourceTypeFilter] = useState<"all" | "link" | "screenshot" | "highlight" | "note">("all");
-  const [openRightRailTabs, setOpenRightRailTabs] = useState<UtilityTab[]>(defaultUtilityTabs);
   const [isCreatingAutomation, setIsCreatingAutomation] = useState(false);
   const [savedAutomations, setSavedAutomations] = useState<AutomationEditorValues[]>([]);
   const [activeAutomationDraft, setActiveAutomationDraft] = useState<AutomationEditorValues | undefined>(undefined);
   const [resourcesPage, setResourcesPage] = useState(1);
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
+  const [documentView, setDocumentView] = useState<"default" | "inbox">("default");
+  const [selectedInboxItem, setSelectedInboxItem] = useState<string | null>(null);
+  const [resourceView, setResourceView] = useState<"default" | "inbox">("default");
+  const [selectedResourceInboxItem, setSelectedResourceInboxItem] = useState<string | null>(null);
+  const [resourceInboxItems, setResourceInboxItems] = useState<{
+    id: string;
+    title: string;
+    summary: string;
+    url: string;
+    automationName: string;
+    generatedAt: string;
+    type: "link" | "citation";
+  }[]>([]);
+  const [inboxItems, setInboxItems] = useState<{
+    id: string;
+    title: string;
+    summary: string;
+    automationName: string;
+    generatedAt: string;
+    type: "document" | "resource";
+    content?: string;
+    resourceUrl?: string;
+  }[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openEmailPreview, setOpenEmailPreview] = useState<{
     title: string;
     to: string;
@@ -120,21 +134,40 @@ export default function ProjectDetailPage() {
   const [openNote, setOpenNote] = useState<ProjectNote | null>(null);
   const [openHighlight, setOpenHighlight] = useState<Highlight | null>(null);
   const [isCreatingNote, setIsCreatingNote] = useState(false);
-  const [isEditingOpenDocumentTitle, setIsEditingOpenDocumentTitle] = useState(false);
-  const [openDocumentTitleDraft, setOpenDocumentTitleDraft] = useState("");
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
+  const [resourcesPanelDocId, setResourcesPanelDocId] = useState<string | null>(null);
+
+  const [isDocumentsPanelCollapsed, setIsDocumentsPanelCollapsed] = useState(false);
+
+  // Left panel state
+  const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>("assistant");
   const [isProjectChatCollapsed, setIsProjectChatCollapsed] = useState(false);
   const [chatWidth, setChatWidth] = useState(DEFAULT_CHAT_WIDTH);
   const [isResizingChat, setIsResizingChat] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+
+  // Right panel (Resources) state
+  const [isResourcesPanelCollapsed, setIsResourcesPanelCollapsed] = useState(false);
+  const [resourcesWidth, setResourcesWidth] = useState(DEFAULT_RESOURCES_WIDTH);
+  const [isResizingResources, setIsResizingResources] = useState(false);
+  const resourcesPanelRef = useRef<HTMLDivElement>(null);
+
   const resourcesDragCounterRef = useRef(0);
 
   const clampChatWidth = useCallback((width: number) => {
     return Math.max(MIN_CHAT_WIDTH, Math.min(MAX_CHAT_WIDTH, width));
   }, []);
 
+  const clampResourcesWidth = useCallback((width: number) => {
+    return Math.max(MIN_RESOURCES_WIDTH, Math.min(MAX_RESOURCES_WIDTH, width));
+  }, []);
+
   const handleStartResize = () => {
     setIsResizingChat(true);
+  };
+
+  const handleStartResourcesResize = () => {
+    setIsResizingResources(true);
   };
 
   useEffect(() => {
@@ -142,7 +175,6 @@ export default function ProjectDetailPage() {
 
     const handleMouseMove = (event: MouseEvent) => {
       if (!chatContainerRef.current) return;
-
       const containerRect = chatContainerRef.current.getBoundingClientRect();
       const nextWidth = event.clientX - containerRect.left;
       setChatWidth(clampChatWidth(nextWidth));
@@ -154,27 +186,43 @@ export default function ProjectDetailPage() {
 
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
-    document.body.style.userSelect = "none";
+    document.body.classList.add("resizing");
     document.body.style.cursor = "col-resize";
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
-      document.body.style.userSelect = "";
+      document.body.classList.remove("resizing");
       document.body.style.cursor = "";
     };
   }, [clampChatWidth, isResizingChat]);
 
-  const addRightRailTab = (tabId: "documents" | "resources") => {
-    const nextId = `${tabId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setOpenRightRailTabs((current) => {
-      const existingCount = current.filter((tab) => tab.type === tabId).length;
-      const nextNumber = tabId === "documents" ? existingCount + 2 : existingCount + 1;
-      const tabTitle = tabId === "resources" ? `Resources ${nextNumber}` : `Documents ${nextNumber}`;
-      return [...current, { id: nextId, type: tabId, title: tabTitle }];
-    });
-    setActiveTab(nextId);
-  };
+  useEffect(() => {
+    if (!isResizingResources) return;
+
+    const handleMouseMove = (event: MouseEvent) => {
+      if (!resourcesPanelRef.current) return;
+      const containerRect = resourcesPanelRef.current.getBoundingClientRect();
+      const nextWidth = containerRect.right - event.clientX;
+      setResourcesWidth(clampResourcesWidth(nextWidth));
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingResources(false);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    document.body.classList.add("resizing");
+    document.body.style.cursor = "col-resize";
+
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+      document.body.classList.remove("resizing");
+      document.body.style.cursor = "";
+    };
+  }, [clampResourcesWidth, isResizingResources]);
 
   const handleOpenDocumentInNewTab = (docId: string) => {
     setOpenArchiveId(null);
@@ -184,14 +232,6 @@ export default function ProjectDetailPage() {
     setIsCreatingNote(false);
     setOpenEmailPreview(null);
     setOpenDocumentId(docId);
-
-    const nextId = `documents-${Date.now()}`;
-    setOpenRightRailTabs((current) => {
-      const existingCount = current.filter((tab) => tab.type === "documents").length;
-      const tabTitle = `Documents ${existingCount + 2}`;
-      return [...current, { id: nextId, type: "documents", title: tabTitle }];
-    });
-    setActiveTab(nextId);
   };
 
   const handleOpenEmailPreviewInNewTab = (email: {
@@ -206,40 +246,33 @@ export default function ProjectDetailPage() {
     setIsCreatingNote(false);
     setOpenDocumentId(null);
     setOpenEmailPreview(email);
-
-    const nextId = `documents-${Date.now()}`;
-    setOpenRightRailTabs((current) => {
-      const existingCount = current.filter((tab) => tab.type === "documents").length;
-      const tabTitle = `Documents ${existingCount + 2}`;
-      return [...current, { id: nextId, type: "documents", title: tabTitle }];
-    });
-    setActiveTab(nextId);
-  };
-
-  const removeRightRailTab = (tabId: string) => {
-    setOpenRightRailTabs((current) => {
-      const tabToRemove = current.find((tab) => tab.id === tabId);
-      if (!tabToRemove || tabToRemove.locked) {
-        return current;
-      }
-      const nextTabs = current.filter((tab) => tab.id !== tabId);
-      if (activeTab === tabId) {
-        setActiveTab(nextTabs[0]?.id ?? "documents");
-      }
-      return nextTabs;
-    });
   };
 
   const isNoteEditorOpen = openNote || isCreatingNote;
 
   const closePanels = () => {
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenArchiveId(null);
     setOpenScreenshot(null);
     setOpenNote(null);
     setOpenHighlight(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
+  };
+
+  const handleOpenLinkedDocInResourcesPanel = (docId: string) => {
+    setOpenArchiveId(null);
+    setOpenScreenshot(null);
+    setOpenNote(null);
+    setOpenHighlight(null);
+    setIsCreatingNote(false);
+    setResourcesPanelDocId(docId);
+    ensureResourcesPanelOpen();
+  };
+
+  const ensureResourcesPanelOpen = () => {
+    if (isResourcesPanelCollapsed) {
+      setIsResourcesPanelCollapsed(false);
+    }
   };
 
   const handleOpenDocument = (docId: string) => {
@@ -250,33 +283,26 @@ export default function ProjectDetailPage() {
     setIsCreatingNote(false);
     setOpenEmailPreview(null);
     setOpenDocumentId(docId);
-    setActiveTab("documents");
   };
 
   const handleOpenArchive = (archiveId: string) => {
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenScreenshot(null);
     setOpenNote(null);
     setOpenHighlight(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
     setOpenArchiveId(archiveId);
-    if (activeUtilityTab) {
-      setActiveTab(activeUtilityTab.id);
-    }
+    ensureResourcesPanelOpen();
   };
 
   const handleOpenScreenshot = (screenshot: ScreenshotFile) => {
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenArchiveId(null);
     setOpenNote(null);
     setOpenHighlight(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
     setOpenScreenshot({ name: screenshot.name, imageUrl: screenshot.publicUrl });
-    if (activeUtilityTab) {
-      setActiveTab(activeUtilityTab.id);
-    }
+    ensureResourcesPanelOpen();
   };
 
   const handleOpenFileImage = async (file: ProjectFile) => {
@@ -289,48 +315,38 @@ export default function ProjectDetailPage() {
       return;
     }
 
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenArchiveId(null);
     setOpenNote(null);
     setOpenHighlight(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
     setOpenScreenshot({ name: file.name, imageUrl: data.signedUrl });
-    if (activeUtilityTab) {
-      setActiveTab(activeUtilityTab.id);
-    }
+    ensureResourcesPanelOpen();
   };
 
   const handleOpenNote = (note: ProjectNote) => {
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenArchiveId(null);
     setOpenScreenshot(null);
     setOpenHighlight(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
     setOpenNote(note);
-    if (activeUtilityTab) {
-      setActiveTab(activeUtilityTab.id);
-    }
+    ensureResourcesPanelOpen();
   };
 
   const handleOpenHighlight = (highlight: Highlight) => {
-    setOpenDocumentId(null);
-    setOpenEmailPreview(null);
     setOpenArchiveId(null);
     setOpenScreenshot(null);
     setOpenNote(null);
     setIsCreatingNote(false);
+    setResourcesPanelDocId(null);
     setOpenHighlight(highlight);
-    if (activeUtilityTab) {
-      setActiveTab(activeUtilityTab.id);
-    }
+    ensureResourcesPanelOpen();
   };
 
   const handleSaveHighlight = async (updates: { note: string; color: Highlight['color']; tags: string[]; projectId: string | null }) => {
     if (openHighlight) {
       await updateHighlight(openHighlight.id, updates);
-      // Update local state to reflect changes
       setOpenHighlight({ ...openHighlight, ...updates });
     }
   };
@@ -396,10 +412,8 @@ export default function ProjectDetailPage() {
     projectNotes.length +
     realHighlights.length;
 
-  // Use only real highlights from the database
   const projectHighlights: Highlight[] = realHighlights;
 
-  // Sort documents by most recently updated
   const sortedDocuments = [...documents].sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
   );
@@ -425,31 +439,6 @@ export default function ProjectDetailPage() {
     if (!documents.some((doc) => doc.id === requestedDocumentId)) return;
     handleOpenDocument(requestedDocumentId);
   }, [documents, openDocumentId, searchParams]);
-
-  useEffect(() => {
-    if (openDocument) {
-      setOpenDocumentTitleDraft(openDocument.title);
-      setIsEditingOpenDocumentTitle(false);
-    } else {
-      setOpenDocumentTitleDraft("");
-      setIsEditingOpenDocumentTitle(false);
-    }
-  }, [openDocument]);
-
-  const handleSaveOpenDocumentTitle = async () => {
-    if (!openDocument) return;
-    const trimmedTitle = openDocumentTitleDraft.trim();
-    if (!trimmedTitle || trimmedTitle === openDocument.title) {
-      setOpenDocumentTitleDraft(openDocument.title);
-      setIsEditingOpenDocumentTitle(false);
-      return;
-    }
-
-    await updateDocument(openDocument.id, { title: trimmedTitle });
-    setOpenDocumentTitleDraft(trimmedTitle);
-    setIsEditingOpenDocumentTitle(false);
-    toast.success("Document title updated");
-  };
 
   useEffect(() => {
     setResourcesPage(1);
@@ -547,15 +536,26 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleCreateAutomationOpen = (automation?: AutomationEditorValues) => {
-    setActiveTab(DEFAULT_AUTOMATION_TAB_ID);
-    setActiveAutomationDraft(automation);
-    setIsCreatingAutomation(true);
+  const handleNewDocument = async () => {
+    if (!projectId || isCreatingDocument) return;
+    setIsCreatingDocument(true);
+    try {
+      const documentId = await createDocument(projectId, "Untitled", "");
+      if (documentId) {
+        handleOpenDocument(documentId);
+      }
+    } finally {
+      setIsCreatingDocument(false);
+    }
   };
 
-  const handleCreateAutomationBack = () => {
-    setIsCreatingAutomation(false);
-    setActiveAutomationDraft(undefined);
+  const handleCreateAutomationOpen = (automation?: AutomationEditorValues) => {
+    setLeftPanelTab("automations");
+    if (isProjectChatCollapsed) {
+      setIsProjectChatCollapsed(false);
+    }
+    setActiveAutomationDraft(automation);
+    setIsCreatingAutomation(true);
   };
 
   const handleSaveAutomation = (automation: AutomationEditorValues) => {
@@ -581,13 +581,18 @@ export default function ProjectDetailPage() {
     setSavedAutomations((current) => current.filter((automation) => automation.id !== automationId));
   };
 
-  const activeUtilityTab = openRightRailTabs.find((tab) => tab.id === activeTab);
-  const activeUtilityTabType = activeUtilityTab?.type;
-  const showDocumentsContent = activeTab === "documents" || activeUtilityTabType === "documents";
+  const handleDeleteAutomation = () => {
+    if (activeAutomationDraft?.id) {
+      setSavedAutomations((current) => current.filter((a) => a.id !== activeAutomationDraft.id));
+    }
+    setIsCreatingAutomation(false);
+    setActiveAutomationDraft(undefined);
+    toast.success("Automation deleted");
+  };
 
   const resourcesContent = (
     <div
-      className="relative flex h-full min-h-full flex-col gap-4"
+      className="relative flex flex-col gap-4 h-full overflow-auto p-4"
       onDragEnter={handleResourcesDragEnter}
       onDragLeave={handleResourcesDragLeave}
       onDragOver={handleResourcesDragOver}
@@ -604,38 +609,35 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="relative w-full sm:w-52">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Filter resources..."
-              value={resourceSearch}
-              onChange={(e) => setResourceSearch(e.target.value)}
-              className="pl-9 h-9 text-sm"
-            />
-          </div>
-          <Select
-            value={resourceTypeFilter}
-            onValueChange={(value) =>
-              setResourceTypeFilter(value as "all" | "link" | "screenshot" | "highlight" | "note")
-            }
-          >
-            <SelectTrigger className="h-9 w-[130px] text-sm">
-              <SelectValue placeholder="Filter type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="link">Links</SelectItem>
-              <SelectItem value="screenshot">Images</SelectItem>
-              <SelectItem value="highlight">Highlights</SelectItem>
-              <SelectItem value="note">Notes</SelectItem>
-            </SelectContent>
-          </Select>
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Filter resources..."
+            value={resourceSearch}
+            onChange={(e) => setResourceSearch(e.target.value)}
+            className="pl-9 h-9 text-sm"
+          />
         </div>
-        <Button size="sm" className="h-7 px-2.5 text-xs shrink-0" onClick={() => setIsAddFileDialogOpen(true)}>
-          <Plus className="h-3.5 w-3.5 mr-1.5" />
-          Add File
+        <Select
+          value={resourceTypeFilter}
+          onValueChange={(value) =>
+            setResourceTypeFilter(value as "all" | "link" | "screenshot" | "highlight" | "note")
+          }
+        >
+          <SelectTrigger className="h-9 w-[110px] shrink-0 text-sm">
+            <SelectValue placeholder="Filter type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="link">Links</SelectItem>
+            <SelectItem value="screenshot">Images</SelectItem>
+            <SelectItem value="highlight">Highlights</SelectItem>
+            <SelectItem value="note">Notes</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button size="icon" variant="default" className="h-9 w-9 shrink-0" onClick={() => setIsAddFileDialogOpen(true)}>
+          <Plus className="h-4 w-4" />
         </Button>
       </div>
 
@@ -655,7 +657,7 @@ export default function ProjectDetailPage() {
         onFileImageOpen={handleOpenFileImage}
         onFileRemove={handleFileRemove}
         onLinkedDocumentRemove={removeLinkedDocument}
-        onLinkedDocumentView={handleOpenDocument}
+        onLinkedDocumentView={handleOpenLinkedDocInResourcesPanel}
         onProjectLinkRemove={removeProjectLink}
         onArchiveView={handleOpenArchive}
         onScreenshotOpen={handleOpenScreenshot}
@@ -670,8 +672,8 @@ export default function ProjectDetailPage() {
   const automationsContent = isCreatingAutomation ? (
     <ProjectAutomationCreatePanel
       initialValues={activeAutomationDraft}
-      onBack={handleCreateAutomationBack}
       onSave={handleSaveAutomation}
+      onDelete={handleDeleteAutomation}
       availableDocuments={documents.map((doc) => doc.title)}
     />
   ) : (
@@ -701,7 +703,8 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn("relative shrink-0 border-b border-border", project.coverImageUrl ? "h-24" : "bg-background")}>
+      {/* Page Header */}
+      <div className={cn("relative shrink-0 border-b border-border group h-24 bg-background", project.coverImageUrl && "cursor-pointer")} onClick={() => project.coverImageUrl && setIsEditDialogOpen(true)}>
         {project.coverImageUrl && (
           <>
             <img
@@ -709,7 +712,7 @@ export default function ProjectDetailPage() {
               alt={`${project.title} cover`}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-black/45" />
+            <div className="absolute inset-0 bg-black/45 group-hover:bg-black/55 transition-colors" />
           </>
         )}
 
@@ -718,7 +721,7 @@ export default function ProjectDetailPage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate("/projects")}
+              onClick={(e) => { e.stopPropagation(); navigate("/projects"); }}
               className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
             >
               <ArrowLeft className="h-5 w-5" />
@@ -726,7 +729,7 @@ export default function ProjectDetailPage() {
             <h1 className="truncate text-xl font-semibold">{project.title}</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <Button
               variant="ghost"
               size="icon"
@@ -764,18 +767,71 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
+      {/* Three-column body */}
       <div className="flex flex-1 min-h-0" ref={chatContainerRef}>
-        {!isProjectChatCollapsed && (
-          <div className="hidden lg:flex shrink-0 border-r border-border bg-background" style={{ width: `${chatWidth}px` }}>
-            <ChatPanel
-              isCollapsed={false}
-              onToggle={() => {
-                setIsProjectChatCollapsed((prev) => !prev);
-              }}
-            />
+
+        {/* Left panel — AI Assistant / Automations */}
+        {!isProjectChatCollapsed ? (
+          <div
+            className="hidden lg:flex flex-col border-r border-border bg-background"
+            style={isDocumentsPanelCollapsed ? { flex: 1 } : { width: `${chatWidth}px`, flexShrink: 0 }}
+          >
+            {/* Left panel tab bar */}
+            <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
+              <div className="flex border border-border rounded-md overflow-hidden shrink-0">
+                <button
+                  onClick={() => setLeftPanelTab("assistant")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    leftPanelTab === "assistant" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  AI Assistant
+                </button>
+                <button
+                  onClick={() => setLeftPanelTab("automations")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors border-l border-border",
+                    leftPanelTab === "automations" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Automations
+                </button>
+              </div>
+              <button
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => setIsProjectChatCollapsed(true)}
+              >
+                close
+              </button>
+            </div>
+
+            {/* Left panel content */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {leftPanelTab === "assistant" ? (
+                <ChatPanel isCollapsed={false} onToggle={() => setIsProjectChatCollapsed(true)} />
+              ) : (
+                <div className="h-full overflow-auto p-4">
+                  {automationsContent}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="hidden lg:flex w-10 shrink-0 border-r border-border bg-background">
+            <Button
+              variant="ghost"
+              className="h-full w-full rounded-none p-0 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+              onClick={() => setIsProjectChatCollapsed(false)}
+            >
+              <span className="-rotate-90 block text-xs font-medium whitespace-nowrap">
+                {leftPanelTab === "assistant" ? "AI Assistant" : "Automations"}
+              </span>
+            </Button>
           </div>
         )}
 
+        {/* Left resize handle */}
         {!isProjectChatCollapsed && (
           <div
             role="separator"
@@ -789,364 +845,407 @@ export default function ProjectDetailPage() {
           />
         )}
 
-        <div className="flex flex-1 h-full min-w-0">
-          {/* Main Content Panel */}
-          <div className="transition-all duration-300 w-full min-w-0">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full flex-col">
-                {!isCreatingAutomation && (
-                  <div className="shrink-0 border-b border-border">
-                    <div className="flex h-[52px] items-end px-4">
-                      <div className="flex items-end gap-1 h-full">
-                        {isProjectChatCollapsed && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => setIsProjectChatCollapsed(false)}
-                            title="Show AI assistant"
-                            aria-label="Show AI assistant"
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <button
-                          onClick={() => setActiveTab("documents")}
-                          className={cn(
-                            "h-9 px-3 rounded-t-md border border-b-0 text-sm font-medium transition-colors",
-                            activeTab === "documents"
-                              ? "border-border bg-background text-foreground"
-                              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                          )}
+        {/* Center — Documents */}
+        {!isDocumentsPanelCollapsed ? (
+        <div className="flex flex-1 h-full min-w-0 flex-col">
+          {/* Documents header */}
+          <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
+            {openDocument ? (
+              <button
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                onClick={() => setOpenDocumentId(null)}
+              >
+                <ChevronLeft className="h-3 w-3" />
+                All Documents
+              </button>
+            ) : (
+              <div className="flex border border-border rounded-md overflow-hidden shrink-0">
+                <button
+                  onClick={() => setDocumentView("default")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    documentView === "default" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Documents
+                  <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", documentView === "default" ? "bg-background" : "bg-muted")}>
+                    {sortedDocuments.length}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setDocumentView("inbox")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors border-l border-border",
+                    documentView === "inbox" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Inbox className="h-3.5 w-3.5" />
+                  Inbox
+                  {inboxItems.length > 0 && (
+                    <span className="rounded-full bg-destructive text-destructive-foreground px-1.5 py-0.5 text-[10px] font-semibold">
+                      {inboxItems.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
+            <button
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setIsDocumentsPanelCollapsed(true)}
+            >
+              close
+            </button>
+          </div>
+
+          {/* Documents content */}
+          <div className={cn("flex-1 min-h-0", openDocument ? "overflow-hidden" : "overflow-auto")}>
+            <div className={cn("w-full", openDocument ? "h-full" : "p-4 space-y-4")}>
+              {openDocument ? (
+                <DocumentEditor
+                  document={openDocument}
+                  isSaving={isSaving}
+                  onClose={() => setOpenDocumentId(null)}
+                  onContentChange={(content) => {
+                    updateDocument(openDocument.id, { content, status: "complete" });
+                    setIsSaving(true);
+                    if (savingTimerRef.current) clearTimeout(savingTimerRef.current);
+                    savingTimerRef.current = setTimeout(() => setIsSaving(false), 1500);
+                  }}
+                  onTitleChange={(title) => updateDocument(openDocument.id, { title })}
+                />
+              ) : (
+                <div className="mt-0">
+                  {openEmailPreview ? (
+                    <div className="flex h-full flex-col">
+                      <div className="mb-4 flex items-center justify-between gap-3">
+                        <p className="truncate text-sm font-medium text-left">
+                          {openEmailPreview.title}
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => setOpenEmailPreview(null)}
+                          aria-label="Close"
                         >
-                          Documents
-                        </button>
-                        {openRightRailTabs.map((tab) => {
-                          const isTabActive = activeTab === tab.id;
-
-                          return (
-                            <button
-                              key={tab.id}
-                              onClick={() => setActiveTab(tab.id)}
-                              className={cn(
-                                "h-9 px-3 rounded-t-md border border-b-0 flex items-center gap-1.5 text-sm font-medium transition-colors",
-                                isTabActive
-                                  ? "border-border bg-background text-foreground"
-                                  : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                              )}
-                            >
-                              {tab.title}
-                              {!tab.locked && (
-                                <span
-                                  role="button"
-                                  className="rounded p-0.5 hover:bg-muted/70"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    removeRightRailTab(tab.id);
-                                  }}
-                                  aria-label={`Remove ${tab.title}`}
-                                >
-                                  <X className="h-3 w-3" />
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md mb-0.5" title="Add tab">
-                              <Plus className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start">
-                            <DropdownMenuItem onClick={() => addRightRailTab("documents")}>
-                              Documents
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => addRightRailTab("resources")}>
-                              Resources
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                          <X className="h-4 w-4" />
+                        </Button>
                       </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex-1 overflow-auto">
-                  <div
-                    className={cn(
-                      "w-full",
-                      isCreatingAutomation && activeUtilityTabType === "automations"
-                        ? "px-4 py-3 md:px-6 md:py-4"
-                        : activeUtilityTabType === "resources"
-                          ? "p-6 h-full"
-                          : "p-6 space-y-6"
-                    )}
-                  >
-                    {showDocumentsContent && (
-                    <div className="mt-0">
-                      {openDocumentId || openEmailPreview ? (
-                        <div className="flex h-full flex-col">
-                          <div className="mb-4 flex items-center justify-between gap-3">
-                            <div className="min-w-0 flex items-center gap-2">
-                              {openEmailPreview ? (
-                                <p className="truncate text-sm font-medium text-left">
-                                  {openEmailPreview.title}
-                                </p>
-                              ) : isEditingOpenDocumentTitle ? (
-                                <Input
-                                  value={openDocumentTitleDraft}
-                                  onChange={(event) => setOpenDocumentTitleDraft(event.target.value)}
-                                  onBlur={handleSaveOpenDocumentTitle}
-                                  onKeyDown={(event) => {
-                                    if (event.key === "Enter") {
-                                      event.preventDefault();
-                                      void handleSaveOpenDocumentTitle();
-                                    } else if (event.key === "Escape") {
-                                      setOpenDocumentTitleDraft(openDocument?.title ?? "");
-                                      setIsEditingOpenDocumentTitle(false);
-                                    }
-                                  }}
-                                  className="h-8 w-64"
-                                  autoFocus
-                                />
-                              ) : (
-                                <button
-                                  onClick={() => setIsEditingOpenDocumentTitle(true)}
-                                  className="truncate text-sm font-medium text-left hover:text-primary transition-colors"
-                                  title="Click to edit title"
-                                >
-                                  {openDocument?.title || "Document"}
-                                </button>
-                              )}
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={() => {
-                                setOpenDocumentId(null);
-                                setOpenEmailPreview(null);
-                              }}
-                              aria-label="Close document"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
+                      <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-background">
+                        <div className="h-full overflow-auto p-4 md:p-5 space-y-4">
+                          <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1.5">
+                            <p className="text-xs text-muted-foreground">To</p>
+                            <p className="text-sm font-medium">{openEmailPreview.to}</p>
+                            <p className="pt-2 text-xs text-muted-foreground">Subject</p>
+                            <p className="text-sm font-medium">{openEmailPreview.subject}</p>
                           </div>
-                          <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-background">
-                            {openEmailPreview ? (
-                              <div className="h-full overflow-auto p-4 md:p-5 space-y-4">
-                                <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1.5">
-                                  <p className="text-xs text-muted-foreground">To</p>
-                                  <p className="text-sm font-medium">{openEmailPreview.to}</p>
-                                  <p className="pt-2 text-xs text-muted-foreground">Subject</p>
-                                  <p className="text-sm font-medium">{openEmailPreview.subject}</p>
-                                </div>
-                                <div className="rounded-md border border-border bg-white p-3">
-                                  <p className="whitespace-pre-wrap text-sm leading-6">{openEmailPreview.body}</p>
-                                </div>
-                              </div>
-                            ) : openDocument ? (
-                              <DocumentEditor
-                                document={openDocument}
-                                onContentChange={(content) =>
-                                  updateDocument(openDocument.id, { content, status: "complete" })
-                                }
-                              />
-                            ) : (
-                              <DocumentViewerPanel docId={openDocumentId} hideSaveAction />
-                            )}
+                          <div className="rounded-md border border-border bg-white p-3">
+                            <p className="whitespace-pre-wrap text-sm leading-6">{openEmailPreview.body}</p>
                           </div>
                         </div>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between mb-4">
-                            <div className="relative w-64">
-                              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                              <Input
-                                placeholder="Search documents..."
-                                value={documentSearch}
-                                onChange={(e) => setDocumentSearch(e.target.value)}
-                                className="pl-9 h-9 text-sm"
-                              />
-                            </div>
-                            <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => setIsCreateDialogOpen(true)}>
-                              <Plus className="h-3.5 w-3.5 mr-1.5" />
-                              New Document
-                            </Button>
-                          </div>
-
-                          {filteredDocuments.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
-                              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-                              <h3 className="text-base font-medium text-foreground mb-2">
-                                {documentSearch ? "No matching documents" : "No documents yet"}
-                              </h3>
-                              <p className="text-sm text-muted-foreground text-center max-w-sm">
-                                {documentSearch
-                                  ? "Try another search term."
-                                  : "Create your first document to start writing."}
-                              </p>
-                            </div>
-                          ) : (
-                            <div className="rounded-lg border border-border bg-white overflow-hidden">
-                              {filteredDocuments.map((doc, index) => (
-                                <button
-                                  key={doc.id}
-                                  onClick={() => handleOpenDocument(doc.id)}
-                                  className={cn(
-                                    "w-full bg-white text-left flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/20",
-                                    index < filteredDocuments.length - 1 && "border-b border-border"
-                                  )}
-                                >
-                                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium truncate">{doc.title}</p>
-                                    <p className="text-xs text-muted-foreground truncate">
-                                      {doc.status === "draft" ? "Draft" : `${doc.wordCount} words`}
-                                    </p>
-                                  </div>
-                                  <span className="hidden sm:inline text-xs text-muted-foreground shrink-0">
-                                    {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
+                      </div>
                     </div>
-                    )}
-                    {activeUtilityTabType === "resources" && (
-                      <div className="mt-0 h-full">
-                        {openHighlight ? (
-                          <div className="rounded-md border border-border overflow-hidden bg-white">
-                            <HighlightEditorPanel
-                              highlight={openHighlight}
-                              existingTags={getAllTags()}
-                              onSave={handleSaveHighlight}
-                              onDelete={() => handleDeleteHighlight(openHighlight.id)}
-                              onOpenSource={handleOpenHighlightSource}
-                              onClose={closePanels}
-                              hideProjectSelector={true}
-                            />
-                          </div>
-                        ) : openArchiveId ? (
-                          <div className="flex h-[70vh] flex-col rounded-md border border-border overflow-hidden bg-white">
-                            <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-                              <div className="flex items-center gap-2">
-                                <Archive className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm font-medium">Archived Content</span>
-                              </div>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={closePanels}
-                                aria-label="Close archived content"
-                              >
-                                <X className="h-4 w-4" />
-                              </Button>
-                            </div>
-                            <div className="min-h-0 flex-1 overflow-hidden">
-                              <ArchiveViewerPanel archiveId={openArchiveId} />
-                            </div>
-                          </div>
-                        ) : openScreenshot ? (
-                          <div className="flex h-[70vh] flex-col rounded-md border border-border overflow-hidden bg-white">
-                            <div className="flex items-center justify-between p-3 border-b border-border bg-muted/30">
-                              <span className="text-sm font-medium truncate">{openScreenshot.name}</span>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={closePanels}
-                                aria-label="Close image preview"
-                              >
-                                <X className="h-4 w-4" />
-                              </Button>
-                            </div>
-                            <div className="min-h-0 flex-1 overflow-auto bg-white">
-                              <img
-                                src={openScreenshot.imageUrl}
-                                alt={openScreenshot.name}
-                                className="h-full w-full object-contain p-3"
-                              />
-                            </div>
-                          </div>
-                        ) : isNoteEditorOpen ? (
-                          <div className="h-[70vh] overflow-hidden rounded-md border border-border bg-white">
-                            <NoteEditorPanel
-                              note={openNote}
-                              isNew={isCreatingNote}
-                              onSave={handleSaveNote}
-                              onClose={closePanels}
-                            />
-                          </div>
-                        ) : (
-                          resourcesContent
+                  ) : openDocumentId ? (
+                    <DocumentViewerPanel docId={openDocumentId} hideSaveAction />
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="relative flex-1">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            placeholder={documentView === "inbox" ? "Search inbox..." : "Search documents..."}
+                            value={documentSearch}
+                            onChange={(e) => setDocumentSearch(e.target.value)}
+                            className="pl-9 h-9 text-sm"
+                          />
+                        </div>
+
+                        {documentView === "default" && (
+                          <Button size="sm" className="h-9 px-3 text-xs shrink-0" onClick={handleNewDocument} disabled={isCreatingDocument}>
+                            {isCreatingDocument ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                            New Document
+                          </Button>
                         )}
                       </div>
-                    )}
-                    {activeUtilityTabType === "automations" && (
-                      <div className="mt-0">{automationsContent}</div>
-                    )}
-                  </div>
+
+                      {documentView === "default" ? (
+                        filteredDocuments.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
+                            <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+                            <h3 className="text-base font-medium text-foreground mb-2">
+                              {documentSearch ? "No matching documents" : "No documents yet"}
+                            </h3>
+                            <p className="text-sm text-muted-foreground text-center max-w-sm">
+                              {documentSearch ? "Try another search term." : "Create your first document to start writing."}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-border bg-white overflow-hidden">
+                            {filteredDocuments.map((doc, index) => (
+                              <button
+                                key={doc.id}
+                                onClick={() => handleOpenDocument(doc.id)}
+                                className={cn(
+                                  "w-full bg-white text-left flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/20",
+                                  index < filteredDocuments.length - 1 && "border-b border-border"
+                                )}
+                              >
+                                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium truncate">{doc.title}</p>
+                                  <p className="text-xs text-muted-foreground truncate">
+                                    {doc.status === "draft" ? "Draft" : `${doc.wordCount} words`}
+                                  </p>
+                                </div>
+                                <span className="hidden sm:inline text-xs text-muted-foreground shrink-0">
+                                  {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )
+                      ) : (
+                        <InboxReviewPanel
+                          items={inboxItems}
+                          selectedItemId={selectedInboxItem}
+                          searchQuery={documentSearch}
+                          emptyDescription="AI-generated documents and resources will appear here when automations run."
+                          onSelectItem={setSelectedInboxItem}
+                          onDeselectItem={() => setSelectedInboxItem(null)}
+                          onApprove={(id) => {
+                            setInboxItems(prev => prev.filter(i => i.id !== id));
+                            setSelectedInboxItem(null);
+                            setDocumentView("default");
+                          }}
+                          onReject={(id) => {
+                            setInboxItems(prev => prev.filter(i => i.id !== id));
+                            setSelectedInboxItem(null);
+                          }}
+                        />
+                      )}
+                    </>
+                  )}
                 </div>
-            </Tabs>
-
-              {/* Create Document Dialog */}
-              <CreateDocumentDialog
-                open={isCreateDialogOpen}
-                onOpenChange={setIsCreateDialogOpen}
-                projectId={project.id}
-              />
-
-              {/* Edit Project Dialog */}
-              <EditProjectDialog
-                open={isEditDialogOpen}
-                onOpenChange={setIsEditDialogOpen}
-                project={project}
-              />
-
-              {/* Add File Dialog */}
-              <AddFileDialog
-                open={isAddFileDialogOpen}
-                onOpenChange={setIsAddFileDialogOpen}
-                projectId={project.id}
-                existingDocIds={linkedDocuments.map(d => d.docId)}
-                onLibraryDocumentAdd={handleLibraryDocumentAdd}
-                onUrlAdd={handleUrlAdd}
-                onUrlArchiveComplete={handleUrlArchiveComplete}
-                onUrlArchiveFailed={handleUrlArchiveFailed}
-                onFilesAdd={handleFilesAdd}
-              />
-
-              {/* Delete Confirmation Dialog */}
-              <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Project</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Are you sure you want to delete "{project.title}"? This will also delete
-                      all {documents.length} document{documents.length !== 1 ? "s" : ""} in this
-                      project. This action cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleDeleteProject}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              )}
+            </div>
           </div>
         </div>
+        ) : (
+          <div className="hidden lg:flex w-10 shrink-0 bg-background">
+            <Button
+              variant="ghost"
+              className="h-full w-full rounded-none p-0 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+              onClick={() => setIsDocumentsPanelCollapsed(false)}
+            >
+              <span className="-rotate-90 block text-xs font-medium whitespace-nowrap">Documents</span>
+            </Button>
+          </div>
+        )}
+
+        {/* Right resize handle */}
+        {!isResourcesPanelCollapsed && !(isProjectChatCollapsed && isDocumentsPanelCollapsed) && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize resources panel"
+            className={cn(
+              "hidden lg:flex w-1 shrink-0 cursor-col-resize bg-border/60 transition-colors",
+              isResizingResources ? "bg-primary/60" : "hover:bg-primary/40"
+            )}
+            onMouseDown={handleStartResourcesResize}
+          />
+        )}
+
+        {/* Right panel — Resources */}
+        {!isResourcesPanelCollapsed ? (
+          <div
+            ref={resourcesPanelRef}
+            className="hidden lg:flex flex-col border-l border-border bg-background"
+            style={isProjectChatCollapsed && isDocumentsPanelCollapsed ? { flex: 1 } : { width: `${resourcesWidth}px`, flexShrink: 0 }}
+          >
+            <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
+              {resourcesPanelDocId || openArchiveId || openScreenshot || isNoteEditorOpen || openHighlight || selectedResourceInboxItem ? (
+                <button
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                  onClick={() => { closePanels(); setSelectedResourceInboxItem(null); }}
+                >
+                  <ChevronLeft className="h-3 w-3" />
+                  All Resources
+                </button>
+              ) : (
+                <div className="flex border border-border rounded-md overflow-hidden shrink-0">
+                  <button
+                    onClick={() => setResourceView("default")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors",
+                      resourceView === "default" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <LinkIcon className="h-3.5 w-3.5" />
+                    Resources
+                  </button>
+                  <button
+                    onClick={() => setResourceView("inbox")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors border-l border-border",
+                      resourceView === "inbox" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Inbox className="h-3.5 w-3.5" />
+                    Inbox
+                    {resourceInboxItems.length > 0 && (
+                      <span className="rounded-full bg-destructive text-destructive-foreground px-1.5 py-0.5 text-[10px] font-semibold">
+                        {resourceInboxItems.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )}
+              <button
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => setIsResourcesPanelCollapsed(true)}
+              >
+                close
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {resourcesPanelDocId ? (
+                <DocumentViewerPanel docId={resourcesPanelDocId} hideSaveAction />
+              ) : openHighlight ? (
+                <HighlightEditorPanel
+                  highlight={openHighlight}
+                  existingTags={getAllTags()}
+                  onSave={handleSaveHighlight}
+                  onDelete={() => handleDeleteHighlight(openHighlight.id)}
+                  onClose={closePanels}
+                  hideProjectSelector={true}
+                  hideHeader={true}
+                />
+              ) : openArchiveId ? (
+                <ArchiveViewerPanel archiveId={openArchiveId} />
+              ) : openScreenshot ? (
+                <div className="flex flex-col h-full">
+                  <div className="flex-1 min-h-0 overflow-auto px-4 py-3">
+                    <p className="text-xs text-muted-foreground mb-3 truncate">{openScreenshot.name}</p>
+                    <img
+                      src={openScreenshot.imageUrl}
+                      alt={openScreenshot.name}
+                      className="w-full object-contain"
+                    />
+                  </div>
+                  <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end gap-2">
+                    <button
+                      className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                      title="Copy link"
+                      onClick={() => {
+                        navigator.clipboard.writeText(openScreenshot.imageUrl);
+                        toast.success("Link copied");
+                      }}
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      href={openScreenshot.imageUrl}
+                      download={openScreenshot.name}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </a>
+                  </div>
+                </div>
+              ) : isNoteEditorOpen ? (
+                <NoteEditorPanel
+                  note={openNote}
+                  isNew={isCreatingNote}
+                  onSave={handleSaveNote}
+                  onClose={closePanels}
+                />
+              ) : resourceView === "inbox" ? (
+                <div className="p-4 overflow-auto h-full">
+                <InboxReviewPanel
+                  items={resourceInboxItems}
+                  selectedItemId={selectedResourceInboxItem}
+                  emptyTitle="Resource inbox is empty"
+                  emptyDescription="AI-found links, citations, and files will appear here for your review."
+                  approveLabel="Add to resources?"
+                  onSelectItem={setSelectedResourceInboxItem}
+                  onDeselectItem={() => setSelectedResourceInboxItem(null)}
+                  onApprove={(id) => {
+                    setResourceInboxItems(prev => prev.filter(i => i.id !== id));
+                    setSelectedResourceInboxItem(null);
+                    setResourceView("default");
+                  }}
+                  onReject={(id) => {
+                    setResourceInboxItems(prev => prev.filter(i => i.id !== id));
+                    setSelectedResourceInboxItem(null);
+                  }}
+                />
+                </div>
+              ) : (
+                resourcesContent
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="hidden lg:flex w-10 shrink-0 border-l border-border bg-background">
+            <Button
+              variant="ghost"
+              className="h-full w-full rounded-none p-0 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+              onClick={() => setIsResourcesPanelCollapsed(false)}
+            >
+              <span className="-rotate-90 block text-xs font-medium whitespace-nowrap">
+                Resources{resourcesCount > 0 && ` (${resourcesCount})`}
+              </span>
+            </Button>
+          </div>
+        )}
       </div>
 
+      {/* Dialogs */}
+      <CreateDocumentDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+        projectId={project.id}
+      />
+      <EditProjectDialog
+        open={isEditDialogOpen}
+        onOpenChange={setIsEditDialogOpen}
+        project={project}
+      />
+      <AddFileDialog
+        open={isAddFileDialogOpen}
+        onOpenChange={setIsAddFileDialogOpen}
+        projectId={project.id}
+        existingDocIds={linkedDocuments.map(d => d.docId)}
+        onLibraryDocumentAdd={handleLibraryDocumentAdd}
+        onUrlAdd={handleUrlAdd}
+        onUrlArchiveComplete={handleUrlArchiveComplete}
+        onUrlArchiveFailed={handleUrlArchiveFailed}
+        onFilesAdd={handleFilesAdd}
+      />
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Project</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{project.title}"? This will also delete
+              all {documents.length} document{documents.length !== 1 ? "s" : ""} in this
+              project. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteProject}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

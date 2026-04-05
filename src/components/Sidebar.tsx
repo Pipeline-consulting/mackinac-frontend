@@ -1,7 +1,19 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { Library, MessageSquare, Bot, User, LogOut, Plus, Star, Lightbulb, FolderOpen, Calendar, Settings } from "lucide-react";
+import {
+  ChatBubbleLeftRightIcon,
+  FolderOpenIcon,
+  BookOpenIcon,
+  CpuChipIcon,
+  StarIcon,
+  CalendarDaysIcon,
+  Cog6ToothIcon,
+  LightBulbIcon,
+  UserIcon,
+  ArrowRightStartOnRectangleIcon,
+  PlusIcon,
+} from "@heroicons/react/24/solid";
 import { useState } from "react";
 import {
   Popover,
@@ -44,7 +56,7 @@ export function Sidebar() {
   
   return (
     <>
-      <div className="hidden md:flex w-16 h-screen flex-col text-sidebar-foreground bg-mine-shaft-900 overflow-hidden">
+      <div className="hidden md:flex w-16 h-screen flex-col text-sidebar-foreground bg-mine-shaft-950 overflow-hidden">
         {/* Logo - now clickable to open workspace switcher */}
         <div className="p-3 flex justify-center">
           <button 
@@ -67,39 +79,39 @@ export function Sidebar() {
           <HoverCard openDelay={100} closeDelay={200}>
             <HoverCardTrigger asChild>
               <button className="group">
-                <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2.5 justify-center">
-                  <Plus className="text-white h-6 w-6 transition-transform duration-200 group-hover:rotate-90" />
+                <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2 justify-center">
+                  <PlusIcon className="text-white h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
                 </div>
               </button>
             </HoverCardTrigger>
             <HoverCardContent 
               side="right" 
               align="start"
-              className="w-44 bg-mine-shaft-800 border-mine-shaft-700 p-2"
+              className="w-44 bg-mine-shaft-900 border-mine-shaft-700 p-2"
             >
               {workspace === 'research' ? (
                 <>
                   <button
                     onClick={handleNewChat}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
                   >
-                    <MessageSquare className="h-4 w-4" />
+                    <ChatBubbleLeftRightIcon className="h-4 w-4" />
                     New Chat
                   </button>
                   <button
                     onClick={() => navigate('/projects', { state: { openCreateDialog: true } })}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
                   >
-                    <FolderOpen className="h-4 w-4" />
+                    <FolderOpenIcon className="h-4 w-4" />
                     New Project
                   </button>
                 </>
               ) : (
                 <button
                   onClick={() => navigate('/ai-notes')}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
                 >
-                  <Calendar className="h-4 w-4" />
+                  <CalendarDaysIcon className="h-4 w-4" />
                   New Meeting
                 </button>
               )}
@@ -112,17 +124,17 @@ export function Sidebar() {
           <div className="flex flex-col items-center">
             {workspace === 'research' ? (
               <>
-                <NavItem 
+                <NavItem
                   to={chatUrl}
-                  icon={<MessageSquare className="h-6 w-6" />} 
-                  label="Chat" 
-                  isActive={isActive("/") || isActive("/chat")} 
+                  icon={<ChatBubbleLeftRightIcon className="h-5 w-5" />}
+                  label="Chat"
+                  isActive={isActive("/") || isActive("/chat")}
                 />
-                <NavItem to="/projects" icon={<FolderOpen className="h-6 w-6" />} label="Projects" isActive={isActive("/projects")} />
-                <NavItem to="/library" icon={<Library className="h-6 w-6" />} label="Library" isActive={isActive("/library")} />
-                
+                <NavItem to="/projects" icon={<FolderOpenIcon className="h-5 w-5" />} label="Projects" isActive={isActive("/projects")} />
+                <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
+
                 {user?.roles?.includes('admin') && (
-                  <NavItem to="/agents" icon={<Bot className="h-6 w-6" />} label="Agents" isActive={isActive("/agents")} />
+                  <NavItem to="/agents" icon={<CpuChipIcon className="h-5 w-5" />} label="Agents" isActive={isActive("/agents")} />
                 )}
 
                 {/* Starred - Only show if there are starred conversations or projects */}
@@ -137,18 +149,18 @@ export function Sidebar() {
               </>
             ) : (
               <>
-                <NavItem 
+                <NavItem
                   to="/ai-notes"
-                  icon={<Calendar className="h-6 w-6" />} 
-                  label="Meetings" 
-                  isActive={isActive("/ai-notes")} 
+                  icon={<CalendarDaysIcon className="h-5 w-5" />}
+                  label="Meetings"
+                  isActive={isActive("/ai-notes")}
                 />
                 {user?.roles?.includes('admin') && (
-                  <NavItem 
+                  <NavItem
                     to="/ai-notes-management"
-                    icon={<Settings className="h-6 w-6" />} 
-                    label="Manage" 
-                    isActive={isActive("/ai-notes-management")} 
+                    icon={<Cog6ToothIcon className="h-5 w-5" />}
+                    label="Manage"
+                    isActive={isActive("/ai-notes-management")}
                   />
                 )}
               </>
@@ -157,7 +169,7 @@ export function Sidebar() {
 
           {/* Feedback - positioned at bottom of nav, above user section */}
           <div className="mt-auto flex flex-col items-center">
-            <NavItem to="/ideas" icon={<Lightbulb className="h-6 w-6" />} label="Feedback" isActive={isActive("/ideas")} />
+            <NavItem to="/ideas" icon={<LightBulbIcon className="h-5 w-5" />} label="Feedback" isActive={isActive("/ideas")} />
           </div>
         </nav>
 
@@ -189,7 +201,7 @@ function NavItem({ to, icon, label, isActive }: NavItemProps) {
         isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
       }`}>
         <div className={`p-2.5 rounded-xl transition-colors ${
-          isActive ? 'bg-mine-shaft-800' : 'hover:bg-mine-shaft-800/50'
+          isActive ? 'bg-mine-shaft-900' : 'hover:bg-mine-shaft-900/50'
         }`}>
           {icon}
         </div>
@@ -212,8 +224,8 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
       <HoverCardTrigger asChild>
         <div className="w-full flex justify-center mb-2 cursor-pointer">
           <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
-            <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-800/50">
-              <Star className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl transition-colors hover:bg-shakespeare-800/50">
+              <StarIcon className="h-5 w-5" />
             </div>
             <span className="text-[10px] font-medium">Starred</span>
           </div>
@@ -222,7 +234,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
       <HoverCardContent 
         side="right" 
         align="start"
-        className="w-56 bg-mine-shaft-800 border-mine-shaft-700 p-2"
+        className="w-56 bg-mine-shaft-900 border-mine-shaft-700 p-2"
       >
         {/* Starred Projects */}
         {starredProjects.length > 0 && (
@@ -238,7 +250,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                 >
                   <Link
                     to={`/projects/${project.id}`}
-                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
+                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800 rounded-lg truncate transition-colors"
                   >
                     {project.title}
                   </Link>
@@ -248,10 +260,10 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                       e.stopPropagation();
                       toggleProjectStar(project.id);
                     }}
-                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
+                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
                     title="Unstar project"
                   >
-                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                    <StarIcon className="h-3.5 w-3.5 text-yellow-500" />
                   </button>
                 </div>
               ))}
@@ -273,7 +285,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                 >
                   <Link
                     to={`/chat?conversation=${conv.external_conversation_id}`}
-                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-700 rounded-lg truncate transition-colors"
+                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800 rounded-lg truncate transition-colors"
                   >
                     {conv.title || 'Untitled'}
                   </Link>
@@ -283,10 +295,10 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                       e.stopPropagation();
                       toggleConversationStar(conv.external_conversation_id, conv.title || 'Untitled');
                     }}
-                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-600 rounded transition-all"
+                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
                     title="Unstar conversation"
                   >
-                    <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                    <StarIcon className="h-3.5 w-3.5 text-yellow-500" />
                   </button>
                 </div>
               ))}
@@ -309,7 +321,7 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="p-1 rounded-full hover:bg-mine-shaft-700 transition-colors flex-shrink-0">
+        <button className="p-1 rounded-full hover:bg-mine-shaft-800 transition-colors flex-shrink-0">
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
@@ -320,14 +332,14 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
       <PopoverContent 
         align="center" 
         side="right"
-        className="w-48 bg-mine-shaft-800 border-mine-shaft-700 p-1"
+        className="w-48 bg-mine-shaft-900 border-mine-shaft-700 p-1"
       >
         <Link 
           to="/settings" 
-          className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-sidebar-foreground"
+          className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
           onClick={() => setIsOpen(false)}
         >
-          <User className="h-4 w-4" />
+          <UserIcon className="h-4 w-4" />
           Settings
         </Link>
         <div className="h-px bg-mine-shaft-700 my-1" />
@@ -340,9 +352,9 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
               console.error('Logout failed:', error);
             }
           }}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-700 transition-colors text-red-400 hover:text-red-300"
+          className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-red-400 hover:text-red-300"
         >
-          <LogOut className="h-4 w-4" />
+          <ArrowRightStartOnRectangleIcon className="h-4 w-4" />
           Sign out
         </button>
       </PopoverContent>

@@ -167,7 +167,7 @@ export function HighlightDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white">
+      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white p-3">
         <SheetHeader className="pb-4 border-b border-border">
           <div className="flex items-center justify-between">
             <SheetTitle>{isEditing ? "Edit Highlight" : "New Highlight"}</SheetTitle>

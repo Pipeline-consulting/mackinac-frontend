@@ -13,11 +13,12 @@ import {
   Trash2,
   ExternalLink,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { LinkedDocument, ProjectFile, ProjectLink, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import type { Highlight } from "@/contexts/HighlightsContext";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -319,199 +320,150 @@ export function ProjectResourcesTab({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border overflow-hidden">
-        <Table className="w-full table-fixed">
-          <TableHeader>
-            <TableRow className="bg-white">
-              <TableHead className="w-[72px]">Type</TableHead>
-              <TableHead>Resource</TableHead>
-              <TableHead className="hidden md:table-cell w-[140px]">Added</TableHead>
-              <TableHead className="w-[110px] text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedResources.map((row) => {
-              const rowIsLinkPending = row.resourceType === "link" && row.data.archiveStatus === "pending";
+      <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+        {paginatedResources.map((row) => {
+          const rowIsLinkPending = row.resourceType === "link" && row.data.archiveStatus === "pending";
 
+          const icon = (() => {
+            if (row.resourceType === "linkedDocument") {
+              return row.data.sourceType === "mcl"
+                ? <Scale className="h-4 w-4 text-primary shrink-0" />
+                : <FileText className="h-4 w-4 text-muted-foreground shrink-0" />;
+            }
+            if (row.resourceType === "link") {
+              return rowIsLinkPending
+                ? <Loader2 className="h-4 w-4 text-muted-foreground animate-spin shrink-0" />
+                : <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />;
+            }
+            if (row.resourceType === "file") return <File className="h-4 w-4 text-muted-foreground shrink-0" />;
+            if (row.resourceType === "screenshot") return <Image className="h-4 w-4 text-muted-foreground shrink-0" />;
+            if (row.resourceType === "note") return <NotebookPen className="h-4 w-4 text-muted-foreground shrink-0" />;
+            return <Highlighter className="h-4 w-4 text-muted-foreground shrink-0" />;
+          })();
+
+          const title = (() => {
+            if (row.resourceType === "linkedDocument") return row.data.title;
+            if (row.resourceType === "link") return row.data.title;
+            if (row.resourceType === "file") return row.data.name;
+            if (row.resourceType === "screenshot") return row.data.name;
+            if (row.resourceType === "note") return row.data.title || "Untitled Note";
+            return `"${truncateValue(row.data.text, 80)}"`;
+          })();
+
+          const subtitle = (() => {
+            if (row.resourceType === "linkedDocument") return row.data.description || null;
+            if (row.resourceType === "link") return truncateValue(row.data.url);
+            if (row.resourceType === "file") {
               return (
-                <TableRow
-                  key={`${row.resourceType}-${row.id}`}
-                  className={cn("bg-white", !rowIsLinkPending && "cursor-pointer")}
-                  onClick={() => openResource(row)}
-                >
-                  <TableCell>
-                    <div className="flex items-center justify-center md:justify-start">
-                      {row.resourceType === "linkedDocument" && (
-                        row.data.sourceType === "mcl" ? (
-                          <Scale className="h-4 w-4 text-primary" aria-label="Law document" />
-                        ) : (
-                          <FileText className="h-4 w-4 text-muted-foreground" aria-label="Code document" />
-                        )
-                      )}
-                      {row.resourceType === "link" && (
-                        row.data.archiveStatus === "pending" ? (
-                          <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" aria-label="Link processing" />
-                        ) : (
-                          <Link2 className="h-4 w-4 text-muted-foreground" aria-label="Link" />
-                        )
-                      )}
-                      {row.resourceType === "file" && (
-                        <File className="h-4 w-4 text-muted-foreground" aria-label={getFileTypeLabel(row.data.type)} />
-                      )}
-                      {row.resourceType === "screenshot" && (
-                        <Image className="h-4 w-4 text-muted-foreground" aria-label="Screenshot" />
-                      )}
-                      {row.resourceType === "note" && (
-                        <NotebookPen className="h-4 w-4 text-muted-foreground" aria-label="Note" />
-                      )}
-                      {row.resourceType === "highlight" && (
-                        <Highlighter className="h-4 w-4 text-muted-foreground" aria-label="Highlight" />
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell className="max-w-0">
-                    {row.resourceType === "linkedDocument" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title}</p>
-                        {row.data.description && (
-                          <p className="text-xs text-muted-foreground truncate">{row.data.description}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {row.resourceType === "link" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">{truncateValue(row.data.url)}</p>
-                      </div>
-                    )}
-
-                    {row.resourceType === "file" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.name}</p>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs text-muted-foreground">{formatFileSize(row.data.size)}</p>
-                          {row.data.aiText && (
-                            <span className="inline-flex items-center gap-1 text-xs text-primary">
-                              <Sparkles className="h-3 w-3" />
-                              AI Text
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {row.resourceType === "screenshot" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.name}</p>
-                        {row.data.sourceUrl && (
-                          <p className="text-xs text-muted-foreground truncate">{truncateValue(row.data.sourceUrl)}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {row.resourceType === "note" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title || "Untitled Note"}</p>
-                        <p className="text-xs text-muted-foreground truncate">{row.data.content || "No content"}</p>
-                      </div>
-                    )}
-
-                    {row.resourceType === "highlight" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">"{truncateValue(row.data.text, 110)}"</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {row.data.note || row.data.tags.join(", ") || "No note"}
-                        </p>
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
-                    {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    {(row.resourceType === "linkedDocument" ||
-                      row.resourceType === "link" ||
-                      row.resourceType === "file" ||
-                      row.resourceType === "note" ||
-                      row.resourceType === "highlight") && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={(event) => event.stopPropagation()}
-                            title={`${getResourceTypeLabel(row.resourceType)} actions`}
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {row.resourceType === "link" && (
-                            <DropdownMenuItem
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                window.open(row.data.url, "_blank", "noopener,noreferrer");
-                              }}
-                            >
-                              <ExternalLink className="h-4 w-4 mr-2" />
-                              Go to Link
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setDeleteTarget({
-                                id: row.id,
-                                resourceType: row.resourceType,
-                                label: getDeleteLabel(row),
-                              });
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </TableCell>
-                </TableRow>
+                <span className="flex items-center gap-2">
+                  {formatFileSize(row.data.size)}
+                  {row.data.aiText && (
+                    <span className="inline-flex items-center gap-1 text-primary">
+                      <Sparkles className="h-3 w-3" />AI Text
+                    </span>
+                  )}
+                </span>
               );
-            })}
-          </TableBody>
-        </Table>
+            }
+            if (row.resourceType === "screenshot") return row.data.sourceUrl ? truncateValue(row.data.sourceUrl) : null;
+            if (row.resourceType === "note") return row.data.content || "No content";
+            return row.data.note || row.data.tags.join(", ") || null;
+          })();
+
+          return (
+            <div
+              key={`${row.resourceType}-${row.id}`}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 bg-white",
+                !rowIsLinkPending && "cursor-pointer hover:bg-muted/40"
+              )}
+              onClick={() => !rowIsLinkPending && openResource(row)}
+            >
+              {icon}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium truncate leading-tight">{title}</p>
+                {subtitle && (
+                  <p className="text-xs text-muted-foreground truncate leading-tight mt-0.5">{subtitle}</p>
+                )}
+                <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+                  {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}
+                </p>
+              </div>
+              {(row.resourceType === "linkedDocument" ||
+                row.resourceType === "link" ||
+                row.resourceType === "file" ||
+                row.resourceType === "note" ||
+                row.resourceType === "highlight") && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {row.resourceType === "link" && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          window.open(row.data.url, "_blank", "noopener,noreferrer");
+                        }}
+                      >
+                        <ExternalLink className="h-4 w-4 mr-2" />
+                        Go to Link
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTarget({ id: row.id, resourceType: row.resourceType, label: getDeleteLabel(row) });
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>
-          Showing {paginatedResources.length} of {sortedResources.length} resources
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={current <= 1}
-            onClick={() => onPageChange(current - 1)}
+      <div className="flex items-center justify-center gap-1 pb-4">
+        <button
+          disabled={current <= 1}
+          onClick={() => onPageChange(current - 1)}
+          className="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+          <button
+            key={page}
+            onClick={() => onPageChange(page)}
+            className={cn(
+              "h-7 w-7 rounded text-xs font-medium transition-colors",
+              page === current
+                ? "bg-primary text-primary-foreground"
+                : "hover:bg-muted text-muted-foreground"
+            )}
           >
-            Previous
-          </Button>
-          <span>
-            Page {current} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={current >= totalPages}
-            onClick={() => onPageChange(current + 1)}
-          >
-            Next
-          </Button>
-        </div>
+            {page}
+          </button>
+        ))}
+        <button
+          disabled={current >= totalPages}
+          onClick={() => onPageChange(current + 1)}
+          className="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
       </div>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

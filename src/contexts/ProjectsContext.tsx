@@ -984,6 +984,9 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const uploadProjectFile = async (projectId: string, file: File) => {
     if (!user) return;
 
+    const toastId = `upload-${Date.now()}-${file.name}`;
+    toast.loading(`Uploading ${file.name}...`, { id: toastId });
+
     try {
       const fileExt = file.name.split('.').pop();
       const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
@@ -1021,7 +1024,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         prev.map(p => p.id === projectId ? { ...p, updatedAt: new Date().toISOString() } : p)
       );
 
-      toast.success(`Uploaded ${file.name}`);
+      toast.success(`Uploaded ${file.name}`, { id: toastId });
 
       // 3. Trigger AI Processing
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1058,7 +1061,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       console.error('Error uploading file:', error);
-      toast.error(`Failed to upload ${file.name}`);
+      toast.error(`Failed to upload ${file.name}`, { id: toastId });
     }
   };
 
