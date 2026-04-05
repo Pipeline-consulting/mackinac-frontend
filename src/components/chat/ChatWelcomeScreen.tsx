@@ -30,6 +30,10 @@ interface ChatWelcomeScreenProps {
   // Web search toggle
   webSearchEnabled?: boolean;
   onWebSearchToggle?: () => void;
+  // Model selector
+  availableChatModels?: string[];
+  selectedChatModel?: string;
+  onChatModelChange?: (model: string) => void;
 }
 
 const SUGGESTIONS = [
@@ -81,6 +85,9 @@ export function ChatWelcomeScreen({
   onTemplateChange,
   webSearchEnabled = false,
   onWebSearchToggle,
+  availableChatModels = [],
+  selectedChatModel,
+  onChatModelChange,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -218,12 +225,31 @@ export function ChatWelcomeScreen({
                     disabled={isLoadingTemplates || isLoading}
                   >
                     <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs bg-background">
-                      <SelectValue placeholder="Model" />
+                      <SelectValue placeholder="Template" />
                     </SelectTrigger>
                     <SelectContent className="bg-popover z-50">
                       {templates.map((template) => (
                         <SelectItem key={template.id} value={template.id} className="text-xs">
                           {template.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {availableChatModels.length > 1 && onChatModelChange && (
+                  <Select
+                    value={selectedChatModel}
+                    onValueChange={onChatModelChange}
+                    disabled={isLoading || uploadingFiles}
+                  >
+                    <SelectTrigger className="h-8 w-auto min-w-[170px] text-xs bg-background">
+                      <SelectValue placeholder="AI Model" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover z-50">
+                      {availableChatModels.map((modelName) => (
+                        <SelectItem key={modelName} value={modelName} className="text-xs">
+                          {modelName}
                         </SelectItem>
                       ))}
                     </SelectContent>
