@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { PageHeader } from "../components/PageHeader";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -484,8 +485,8 @@ export default function SettingsPage() {
   };
   
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <PageHeader title="Settings" />
       
       <Tabs defaultValue="account" className="w-full">
         <TabsList>

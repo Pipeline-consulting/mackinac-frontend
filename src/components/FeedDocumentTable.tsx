@@ -60,13 +60,12 @@ export function FeedDocumentTable({
 
   return (
     <div className="border border-border rounded-lg bg-card overflow-hidden">
-      <Table>
+      <Table className="table-fixed w-full">
         <TableHeader>
           <TableRow className="bg-muted/50">
-            <TableHead className="w-[200px] font-semibold">Document</TableHead>
-            <TableHead className="w-[100px] font-semibold">Type</TableHead>
-            <TableHead className="font-semibold">Description</TableHead>
-            <TableHead className="w-[50px]"></TableHead>
+            <TableHead className="w-[45%] font-semibold">Document</TableHead>
+            <TableHead className="w-[20%] font-semibold">Type</TableHead>
+            <TableHead className="w-[35%] font-semibold">Description</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -79,7 +78,7 @@ export function FeedDocumentTable({
               )}
               onClick={() => handleRowClick(doc)}
             >
-              <TableCell className="font-medium">
+              <TableCell className="font-medium truncate">
                 <span className={cn(
                   "text-primary hover:underline",
                   activeDocId === doc.id && "text-shakespeare-700"
@@ -87,36 +86,16 @@ export function FeedDocumentTable({
                   {highlightSearchTerm(doc.title || doc.regulationId, searchQuery)}
                 </span>
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className="text-muted-foreground truncate">
                 {doc.sourceName === "Michigan Compiled Laws" ? "Statute" : "Rule"}
               </TableCell>
-              <TableCell>
-                <div>
-                  {isRepealed(doc.status) && (
-                    <span className="text-destructive font-medium">Repealed - </span>
-                  )}
-                  <span className={isRepealed(doc.status) ? "text-muted-foreground" : ""}>
-                    {highlightSearchTerm(doc.division || doc.description, searchQuery)}
-                  </span>
-                </div>
-              </TableCell>
-              <TableCell>
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onSave(doc.id);
-                  }}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-muted rounded"
-                >
-                  <Bookmark
-                    className={`h-4 w-4 ${
-                      savedRegulations.includes(doc.id)
-                        ? "fill-primary text-primary"
-                        : "text-muted-foreground"
-                    }`}
-                  />
-                </button>
+              <TableCell className="truncate">
+                {isRepealed(doc.status) && (
+                  <span className="text-destructive font-medium">Repealed - </span>
+                )}
+                <span className={isRepealed(doc.status) ? "text-muted-foreground" : ""}>
+                  {highlightSearchTerm(doc.division || doc.description, searchQuery)}
+                </span>
               </TableCell>
             </TableRow>
           ))}

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
+import { PageHeader } from "@/components/PageHeader";
 
 type ViewMode = "grid" | "list";
 
@@ -31,18 +32,16 @@ export default function ProjectsPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Projects</h1>
-          <p className="text-muted-foreground">
-            Organize your research and analysis
-          </p>
-        </div>
-        <Button onClick={() => setIsCreateDialogOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Project
-        </Button>
-      </div>
+      <PageHeader
+        title="Projects"
+        subtitle="Organize your research and analysis"
+        actions={
+          <Button onClick={() => setIsCreateDialogOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            New Project
+          </Button>
+        }
+      />
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1 max-w-sm">

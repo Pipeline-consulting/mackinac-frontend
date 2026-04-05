@@ -470,56 +470,35 @@ export default function HomePage() {
         activeDocId={activeTabId}
       />
       
-      <div className="flex justify-between items-center mt-6">
-        <div className="text-sm text-muted-foreground">
-          Showing {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} rules
+      <div className="flex items-center justify-between mt-4">
+        <div className="text-xs text-muted-foreground whitespace-nowrap">
+          {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount}
         </div>
-        
-        <div className="flex space-x-2">
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-            <ChevronLeft className="h-4 w-4" />
-            <span className="ml-1">Previous</span>
+
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+            <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
-          
+
           {totalPages <= 5 ?
-            Array.from({
-              length: totalPages
-            }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                  {pageNum}
-                </Button>) :
+            Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => (
+              <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" className={`h-7 w-7 p-0 ${currentPage === pageNum ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(pageNum)}>
+                {pageNum}
+              </Button>
+            )) :
             <>
-              <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                1
-              </Button>
-              
-              {currentPage > 3 && <Button variant="outline" size="sm" disabled>
-                  ...
-                </Button>}
-              
-              {currentPage > 2 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  {currentPage - 1}
-                </Button>}
-              
-              {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700">
-                  {currentPage}
-                </Button>}
-              
-              {currentPage < totalPages - 1 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  {currentPage + 1}
-                </Button>}
-              
-              {currentPage < totalPages - 2 && <Button variant="outline" size="sm" disabled>
-                  ...
-                </Button>}
-              
-              <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                {totalPages}
-              </Button>
-            </>}
-          
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-            <span className="mr-1">Next</span>
-            <ChevronRight className="h-4 w-4" />
+              <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" className={`h-7 w-7 p-0 ${currentPage === 1 ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(1)}>1</Button>
+              {currentPage > 3 && <span className="text-xs text-muted-foreground px-0.5">...</span>}
+              {currentPage > 2 && <Button variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setCurrentPage(currentPage - 1)}>{currentPage - 1}</Button>}
+              {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="h-7 w-7 p-0 bg-shakespeare-500 text-white">{currentPage}</Button>}
+              {currentPage < totalPages - 1 && <Button variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setCurrentPage(currentPage + 1)}>{currentPage + 1}</Button>}
+              {currentPage < totalPages - 2 && <span className="text-xs text-muted-foreground px-0.5">...</span>}
+              <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" className={`h-7 min-w-7 px-1 ${currentPage === totalPages ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(totalPages)}>{totalPages}</Button>
+            </>
+          }
+
+          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+            <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
@@ -539,175 +518,94 @@ export default function HomePage() {
     </div>
   );
 
-  // Layout when document viewer is open - two columns from the very top
-  if (hasOpenTabs) {
-    return (
-      <div className="h-screen flex bg-background overflow-hidden">
-        {/* Left Column - 30% - Header controls + Navigation + Document List */}
-        <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
-          {/* Header with Mode Selector */}
-          <div className="border-b border-border p-4">
-            <h1 className="text-xl font-bold mb-3">{isSearching ? `Search Results` : 'Library'}</h1>
-            <ModeSelector 
-              selectedMode={libraryMode} 
-              onChange={handleLibraryModeChange} 
-            />
-          </div>
-          
-          <div className="flex-1 flex flex-col min-h-0 p-4 overflow-hidden">
-            {libraryMode === 'recent' ? (
-              <div className="flex-1 min-h-0 overflow-auto">
-                <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
-              </div>
-            ) : (
-              <>
-                {/* Search and filters - vertical layout */}
-                <div className="flex-shrink-0 mb-4">
-                  <HeaderControls vertical />
-                </div>
-                
-                {/* Browse by Structure Navigation */}
-                {isMACSource && (
-                  <div className="flex-shrink-0 mb-4">
-                    <MACNavigation
-                      departments={macDepartments}
-                      bureaus={macBureaus}
-                      selectedDepartment={selectedDepartment}
-                      selectedBureau={selectedBureau}
-                      onDepartmentChange={handleMACDepartmentChange}
-                      onBureauChange={handleMACBureauChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
-                )}
-                
-                {isMCLSource && (
-                  <div className="flex-shrink-0 mb-4">
-                    <MCLNavigation
-                      chapters={mclChapters}
-                      statutes={mclStatutes}
-                      sections={mclSections}
-                      selectedChapter={selectedChapter}
-                      selectedStatute={selectedStatute}
-                      selectedSection={selectedSection}
-                      onChapterChange={handleMCLChapterChange}
-                      onStatuteChange={handleMCLStatuteChange}
-                      onSectionChange={handleMCLSectionChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
-                )}
-                
-                {/* Document List (scrollable) */}
-                <div className="flex-1 min-h-0 overflow-auto">
-                  {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-        
-        {/* Right Column - 70% - Document Tabs + Viewer starting from very top */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 border-l border-border overflow-hidden">
-          <div className="bg-card flex flex-col flex-1 min-h-0 overflow-hidden">
-            <DocumentTabs
-              tabs={openTabs}
-              activeTabId={activeTabId}
-              onTabClick={setActiveDocTab}
-              onTabClose={closeTab}
-            />
-            {activeTabId && (
-              <div className="flex-1 min-h-0 overflow-hidden">
-                <DocumentViewerPanel 
-                  docId={activeTabId} 
-                  searchQuery={searchQuery}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Layout when no document is open - full width header with 30/70 split below
   return (
     <div className="h-screen flex flex-col bg-background">
-      {/* Full-width Header - Single row with title, tabs, and search */}
-      <div className="">
-        <div className="px-6 py-4 flex items-center justify-between max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="px-6 pt-6 max-w-7xl mx-auto w-full">
+        <div className="flex items-center justify-between mb-4">
           <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
-          
-          {/* Center - Mode Selector Tabs */}
-          <ModeSelector 
-            selectedMode={libraryMode} 
-            onChange={handleLibraryModeChange} 
+        </div>
+      </div>
+      <div className="border-b">
+        <div className="px-6 max-w-7xl mx-auto">
+          <ModeSelector
+            selectedMode={libraryMode}
+            onChange={handleLibraryModeChange}
           />
-          
-          {/* Right - Search (only show when not in recent mode) */}
-          {libraryMode !== 'recent' ? (
-            <HeaderControls />
-          ) : (
-            <div className="w-64" />
-          )}
         </div>
       </div>
       
       {/* Main Content */}
       <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden max-w-7xl mx-auto w-full">
-        {/* Recently Viewed Mode */}
         {libraryMode === 'recent' ? (
           <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
             <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
           </div>
         ) : (
           <>
-            {/* Left Panel - Navigation (30% when MAC/MCL) */}
+            {/* Left Panel - Navigation (+ document list when doc viewer is open) */}
             {(isMACSource || isMCLSource) && (
-              <div className="w-[30%] flex-shrink-0 flex flex-col min-w-0">
-                {/* MAC Navigation */}
+              <div className="w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden">
                 {isMACSource && (
-                  <div className="flex-shrink-0">
-                    <MACNavigation
-                      departments={macDepartments}
-                      bureaus={macBureaus}
-                      selectedDepartment={selectedDepartment}
-                      selectedBureau={selectedBureau}
-                      onDepartmentChange={handleMACDepartmentChange}
-                      onBureauChange={handleMACBureauChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
+                  <MACNavigation
+                    departments={macDepartments}
+                    bureaus={macBureaus}
+                    selectedDepartment={selectedDepartment}
+                    selectedBureau={selectedBureau}
+                    onDepartmentChange={handleMACDepartmentChange}
+                    onBureauChange={handleMACBureauChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                  />
                 )}
-                
-                {/* MCL Navigation */}
                 {isMCLSource && (
-                  <div className="flex-shrink-0">
-                    <MCLNavigation
-                      chapters={mclChapters}
-                      statutes={mclStatutes}
-                      sections={mclSections}
-                      selectedChapter={selectedChapter}
-                      selectedStatute={selectedStatute}
-                      selectedSection={selectedSection}
-                      onChapterChange={handleMCLChapterChange}
-                      onStatuteChange={handleMCLStatuteChange}
-                      onSectionChange={handleMCLSectionChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
+                  <MCLNavigation
+                    chapters={mclChapters}
+                    statutes={mclStatutes}
+                    sections={mclSections}
+                    selectedChapter={selectedChapter}
+                    selectedStatute={selectedStatute}
+                    selectedSection={selectedSection}
+                    onChapterChange={handleMCLChapterChange}
+                    onStatuteChange={handleMCLStatuteChange}
+                    onSectionChange={handleMCLSectionChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                  />
+                )}
+                {hasOpenTabs && (
+                  <div className="mt-4">
+                    {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Right Panel - Document List (70%) */}
-            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-              {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
-            </div>
+            {/* Right Panel - Document list (default) or Document Viewer (when open) */}
+            {hasOpenTabs ? (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden border-l pl-4">
+                <DocumentTabs
+                  tabs={openTabs}
+                  activeTabId={activeTabId}
+                  onTabClick={setActiveDocTab}
+                  onTabClose={closeTab}
+                />
+                {activeTabId && (
+                  <div className="flex-1 min-h-0 overflow-hidden">
+                    <DocumentViewerPanel
+                      docId={activeTabId}
+                      searchQuery={searchQuery}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+                {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+              </div>
+            )}
           </>
         )}
       </div>

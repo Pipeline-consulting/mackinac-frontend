@@ -1,8 +1,8 @@
-
 import { useState } from "react";
 import { mockHistoryItems } from "../data/mockData";
 import { Input } from "../components/ui/input";
 import { Search, Trash2, FolderOpen, MoreVertical, Edit2 } from "lucide-react";
+import { PageHeader } from "../components/PageHeader";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -75,28 +75,27 @@ export default function HistoryPage() {
   const savedRegulations = getSavedRegulations();
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">History</h1>
-      </div>
-      
-      <Tabs defaultValue="history" className="w-full">
-        <div className="flex justify-between items-center mb-6">
-          <TabsList className="grid grid-cols-2">
-            <TabsTrigger value="history">History</TabsTrigger>
-            <TabsTrigger value="saved">Saved</TabsTrigger>
-          </TabsList>
-          
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="History"
+        actions={
           <div className="relative w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search..." 
-              className="pl-9 bg-white" 
-              value={search} 
-              onChange={e => setSearch(e.target.value)} 
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search..."
+              className="pl-9"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
             />
           </div>
-        </div>
+        }
+      />
+
+      <Tabs defaultValue="history" className="w-full">
+        <TabsList className="grid grid-cols-2 mb-6">
+          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="saved">Saved</TabsTrigger>
+        </TabsList>
         
         <TabsContent value="history">
           <div className="space-y-2">
