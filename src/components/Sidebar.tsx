@@ -5,6 +5,7 @@ import {
   ChatBubbleLeftRightIcon,
   FolderOpenIcon,
   BookOpenIcon,
+  DocumentTextIcon,
   CpuChipIcon,
   StarIcon,
   CalendarDaysIcon,
@@ -132,6 +133,7 @@ export function Sidebar() {
                 />
                 <NavItem to="/projects" icon={<FolderOpenIcon className="h-5 w-5" />} label="Projects" isActive={isActive("/projects")} />
                 <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
+                <NavItem to="/feed" icon={<DocumentTextIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
 
                 {user?.roles?.includes('admin') && (
                   <NavItem to="/agents" icon={<CpuChipIcon className="h-5 w-5" />} label="Agents" isActive={isActive("/agents")} />
