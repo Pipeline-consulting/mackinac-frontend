@@ -18,6 +18,8 @@ import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel
 import { ChatPanel } from "@/components/ChatPanel";
 import { InboxReviewPanel } from "@/components/projects/InboxReviewPanel";
 import { Input } from "@/components/ui/input";
+import { StandardTable, type ColumnDef } from "@/components/standard-table";
+import type { ProjectDocument } from "@/contexts/ProjectsContext";
 import {
   Select,
   SelectContent,
@@ -45,6 +47,57 @@ import {
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+
+const documentColumns: ColumnDef<ProjectDocument>[] = [
+  {
+    id: "title",
+    header: "Document",
+    cell: (doc) => (
+      <div className="flex items-center gap-3">
+        <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium truncate">{doc.title}</p>
+          <p className="text-xs text-muted-foreground">
+            {doc.status === "draft" ? "Draft" : `${doc.wordCount} words`}
+          </p>
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: "updatedAt",
+    header: "Updated",
+    className: "w-28 text-right",
+    hideOnMobile: true,
+    cell: (doc) => (
+      <span className="text-xs text-muted-foreground whitespace-nowrap">
+        {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}
+      </span>
+    ),
+  },
+];
+
+function DocumentsTable({
+  documents,
+  searchQuery,
+  onOpen,
+}: {
+  documents: ProjectDocument[];
+  searchQuery: string;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <StandardTable
+      data={documents}
+      columns={documentColumns}
+      keyField="id"
+      onRowClick={(doc) => onOpen(doc.id)}
+      emptyMessage={searchQuery ? "No matching documents" : "No documents yet"}
+      emptyIcon={FileText}
+      showViewToggle={false}
+    />
+  );
+}
 
 export default function ProjectDetailPage() {
   type LeftPanelTab = "assistant" | "automations";
@@ -958,41 +1011,11 @@ export default function ProjectDetailPage() {
                       </div>
 
                       {documentView === "default" ? (
-                        filteredDocuments.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
-                            <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-                            <h3 className="text-base font-medium text-foreground mb-2">
-                              {documentSearch ? "No matching documents" : "No documents yet"}
-                            </h3>
-                            <p className="text-sm text-muted-foreground text-center max-w-sm">
-                              {documentSearch ? "Try another search term." : "Create your first document to start writing."}
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="rounded-lg border border-border bg-white overflow-hidden">
-                            {filteredDocuments.map((doc, index) => (
-                              <button
-                                key={doc.id}
-                                onClick={() => handleOpenDocument(doc.id)}
-                                className={cn(
-                                  "w-full bg-white text-left flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/20",
-                                  index < filteredDocuments.length - 1 && "border-b border-border"
-                                )}
-                              >
-                                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium truncate">{doc.title}</p>
-                                  <p className="text-xs text-muted-foreground truncate">
-                                    {doc.status === "draft" ? "Draft" : `${doc.wordCount} words`}
-                                  </p>
-                                </div>
-                                <span className="hidden sm:inline text-xs text-muted-foreground shrink-0">
-                                  {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )
+                        <DocumentsTable
+                          documents={filteredDocuments}
+                          searchQuery={documentSearch}
+                          onOpen={handleOpenDocument}
+                        />
                       ) : (
                         <InboxReviewPanel
                           items={inboxItems}

@@ -37,6 +37,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
 import ArchivePage from "./pages/ArchivePage";
+import StylePage from "./pages/StylePage";
 import FeedPage from "./pages/FeedPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
@@ -97,6 +98,7 @@ const App = () => (
                           <Route path="feed" element={<FeedPage />} />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
                           <Route path="ai-notes-management" element={<AINotesManagementPage />} />
+                          <Route path="style" element={<StylePage />} />
                         </Route>
                         {/* AI Notes with standalone mobile layout */}
                         <Route path="/ai-notes" element={<AINotesLayout />}>

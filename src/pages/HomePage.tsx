@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 import { api, MAC_SOURCE_ID, MCL_SOURCE_ID, DropdownDepartment, DropdownBureau, DropdownChapter, DropdownStatute, DropdownSection } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
@@ -422,87 +421,31 @@ export default function HomePage() {
 
   const hasOpenTabs = openTabs.length > 0;
   
-  // Loading skeleton component for reuse
-  const LoadingSkeleton = () => (
-    <div className="space-y-4">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="border border-mine-shaft-100 rounded-lg p-4 bg-card my-[14px]">
-          <div className="w-full">
-            <div className="flex items-baseline gap-2 mb-1">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-5 w-64" />
-            </div>
-            <Skeleton className="h-4 w-48 mb-2" />
-            <div className="space-y-1 mb-3">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-            <div className="flex justify-between items-center mt-3">
-              <div className="flex items-center gap-4">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-3 w-24" />
-              </div>
-              <Skeleton className="h-5 w-16 rounded-full" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
   // Document list with pagination component for reuse
   const DocumentListWithPagination = () => (
-    <>
-      <FeedDocumentTable
-        documents={filteredRegulations}
-        searchQuery={searchQuery}
-        savedRegulations={savedRegulations}
-        onSave={(id) => {
-          const isSaved = savedRegulations.includes(id);
-          if (isSaved) {
-            toast.success("Removed from saved");
-          } else {
-            toast.success("Added to saved");
-          }
-        }}
-        onDocumentClick={handleDocumentClick}
-        activeDocId={activeTabId}
-      />
-      
-      <div className="flex items-center justify-between mt-4">
-        <div className="text-xs text-muted-foreground whitespace-nowrap">
-          {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}–{Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount}
-        </div>
-
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-
-          {totalPages <= 5 ?
-            Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => (
-              <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" className={`h-7 w-7 p-0 ${currentPage === pageNum ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(pageNum)}>
-                {pageNum}
-              </Button>
-            )) :
-            <>
-              <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" className={`h-7 w-7 p-0 ${currentPage === 1 ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(1)}>1</Button>
-              {currentPage > 3 && <span className="text-xs text-muted-foreground px-0.5">...</span>}
-              {currentPage > 2 && <Button variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setCurrentPage(currentPage - 1)}>{currentPage - 1}</Button>}
-              {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="h-7 w-7 p-0 bg-shakespeare-500 text-white">{currentPage}</Button>}
-              {currentPage < totalPages - 1 && <Button variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setCurrentPage(currentPage + 1)}>{currentPage + 1}</Button>}
-              {currentPage < totalPages - 2 && <span className="text-xs text-muted-foreground px-0.5">...</span>}
-              <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" className={`h-7 min-w-7 px-1 ${currentPage === totalPages ? "bg-shakespeare-500 text-white" : ""}`} onClick={() => setCurrentPage(totalPages)}>{totalPages}</Button>
-            </>
-          }
-
-          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-    </>
+    <FeedDocumentTable
+      documents={filteredRegulations}
+      searchQuery={searchQuery}
+      savedRegulations={savedRegulations}
+      onSave={(id) => {
+        const isSaved = savedRegulations.includes(id);
+        if (isSaved) {
+          toast.success("Removed from saved");
+        } else {
+          toast.success("Added to saved");
+        }
+      }}
+      onDocumentClick={handleDocumentClick}
+      activeDocId={activeTabId}
+      loading={loading}
+      pagination={{
+        currentPage,
+        totalPages,
+        totalCount,
+        itemsPerPage,
+        onPageChange: setCurrentPage,
+      }}
+    />
   );
 
   // Header controls component for reuse - search only
@@ -577,7 +520,7 @@ export default function HomePage() {
                 )}
                 {hasOpenTabs && (
                   <div className="mt-4">
-                    {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+                    <DocumentListWithPagination />
                   </div>
                 )}
               </div>
@@ -603,7 +546,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-                {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
+                <DocumentListWithPagination />
               </div>
             )}
           </>
