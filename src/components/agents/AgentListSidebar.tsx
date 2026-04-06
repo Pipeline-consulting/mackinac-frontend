@@ -30,7 +30,7 @@ export function AgentListSidebar({ agents, selectedAgentId, onSelectAgent, loadi
   );
 
   return (
-    <div className="flex flex-col h-full border-r">
+    <div className="flex flex-col h-full min-h-0">
       <div className="p-4">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -67,7 +67,7 @@ export function AgentListSidebar({ agents, selectedAgentId, onSelectAgent, loadi
               onClick={() => onSelectAgent(agent)}
               className={`w-full text-left rounded-lg p-3 transition-colors ${
                 agent.id === selectedAgentId
-                  ? "bg-primary/10 border border-primary/30"
+                  ? "bg-primary/10"
                   : "hover:bg-muted border border-transparent"
               }`}
             >

@@ -11,11 +11,11 @@ import { Label } from "../ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
-import { Checkbox } from "../ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../ui/alert-dialog";
 import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest, SystemAgent } from "../../types/index";
-import { formatLocalDate, formatLocalDateTime, parseUTCDate } from "../../utils/dateUtils";
+import { formatLocalDateTime, parseUTCDate } from "../../utils/dateUtils";
 
 interface ChatAgentDetailProps {
   agent: SystemAgent;
@@ -37,23 +37,13 @@ export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
   // Template State
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
   const [activeTemplate, setActiveTemplate] = useState<PromptTemplate | null>(null);
-  const [editableSystemPrompt, setEditableSystemPrompt] = useState('');
+  const [editableTemplateName, setEditableTemplateName] = useState('');
+  const [editableTemplateDescription, setEditableTemplateDescription] = useState('');
+  const [editableInstructions, setEditableInstructions] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-
-  // New Template Modal
-  const [isNewTemplateModalOpen, setIsNewTemplateModalOpen] = useState(false);
-  const [newTemplateName, setNewTemplateName] = useState('');
-  const [newTemplateDescription, setNewTemplateDescription] = useState('');
-  const [newTemplateInstructions, setNewTemplateInstructions] = useState('');
-  const [activateImmediately, setActivateImmediately] = useState(true);
-
-  // Edit Template Modal
-  const [isEditTemplateModalOpen, setIsEditTemplateModalOpen] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | null>(null);
-  const [editTemplateName, setEditTemplateName] = useState('');
-  const [editTemplateDescription, setEditTemplateDescription] = useState('');
-  const [editTemplateInstructions, setEditTemplateInstructions] = useState('');
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [activeTab, setActiveTab] = useState('instructions');
 
   const defaultSystemPrompt = `You are a helpful AI assistant designed to provide general assistance and conversation.
 
@@ -76,31 +66,38 @@ Guidelines:
     );
   };
 
+  const isTemplateDirty = (template: PromptTemplate | null, name: string, description: string, instructions: string) => {
+    if (!template) return name.trim().length > 0 || instructions.trim().length > 0;
+    return name !== template.name || description !== template.description || instructions !== template.instructions;
+  };
+
   useEffect(() => { loadTemplates(); }, []);
 
-  const loadTemplates = async () => {
+  const loadTemplates = async (preferredTemplateId?: string) => {
     try {
       setIsLoading(true);
       const response = await api.getPromptTemplates();
       setTemplates(response.templates);
-      const active = response.templates.find(t => t.is_active);
-      if (active) {
-        setActiveTemplate(active);
-        setEditableSystemPrompt(active.instructions);
-        await loadQAResultsForTemplate(active.id);
-      } else if (response.templates.length > 0) {
-        setActiveTemplate(response.templates[0]);
-        setEditableSystemPrompt(response.templates[0].instructions);
-        await loadQAResultsForTemplate(response.templates[0].id);
+      const preferred = response.templates.find((t: PromptTemplate) => t.id === preferredTemplateId);
+      const active = response.templates.find((t: PromptTemplate) => t.is_active);
+      const next = preferred || active || response.templates[0] || null;
+      setActiveTemplate(next);
+      if (next) {
+        setEditableTemplateName(next.name);
+        setEditableTemplateDescription(next.description);
+        setEditableInstructions(next.instructions);
+        await loadQAResultsForTemplate(next.id);
       } else {
-        setEditableSystemPrompt(defaultSystemPrompt);
+        setEditableTemplateName('');
+        setEditableTemplateDescription('');
+        setEditableInstructions(defaultSystemPrompt);
         await loadQAQuestions();
       }
       setHasUnsavedChanges(false);
     } catch (error) {
       console.error('Error loading templates:', error);
       toast({ title: "Error", description: "Failed to load prompt templates", variant: "destructive" });
-      setEditableSystemPrompt(defaultSystemPrompt);
+      setEditableInstructions(defaultSystemPrompt);
     } finally {
       setIsLoading(false);
     }
@@ -110,7 +107,7 @@ Guidelines:
     try {
       const response = await api.getQAQuestions();
       setQaQuestions(response.questions);
-      const tests: QATest[] = response.questions.map(q => ({
+      const tests: QATest[] = response.questions.map((q: QAQuestion) => ({
         id: q.id, question: q.question, actualAnswer: '', expectedAnswer: q.expected_answer, status: 'pending' as const
       }));
       setQaTests(tests);
@@ -125,13 +122,13 @@ Guidelines:
       const questionsResponse = await api.getQAQuestions();
       setQaQuestions(questionsResponse.questions);
       const templateResponse = await api.getPromptTemplateWithResults(templateId);
-      const tests: QATest[] = questionsResponse.questions.map(q => {
-        const existingResult = templateResponse.test_results.find(r => r.question_id === q.id);
+      const tests: QATest[] = questionsResponse.questions.map((q: QAQuestion) => {
+        const existingResult = templateResponse.test_results.find((r: { question_id: string }) => r.question_id === q.id);
         if (existingResult) {
           const expectedLower = q.expected_answer.toLowerCase();
           const actualLower = existingResult.actual_response.toLowerCase();
           const status = actualLower.includes(expectedLower) ||
-            expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+            expectedLower.split(' ').some((word: string) => word.length > 3 && actualLower.includes(word))
             ? 'matching' : 'different';
           return {
             id: q.id, question: q.question, actualAnswer: existingResult.actual_response,
@@ -149,153 +146,116 @@ Guidelines:
     }
   };
 
-  const getCurrentSystemPrompt = () => activeTemplate ? activeTemplate.instructions : defaultSystemPrompt;
-
-  const handleSystemPromptChange = (value: string) => {
-    setEditableSystemPrompt(value);
-    setHasUnsavedChanges(value !== getCurrentSystemPrompt());
-  };
-
-  const handleSaveSystemPrompt = async () => {
-    if (!hasUnsavedChanges || !activeTemplate) return;
-    try {
-      const updatedTemplate = await api.updatePromptTemplate(activeTemplate.id, {
-        name: activeTemplate.name, description: activeTemplate.description, instructions: editableSystemPrompt
-      });
-      await loadTemplates();
-      setActiveTemplate(updatedTemplate);
-      setHasUnsavedChanges(false);
-      toast({ title: "Success", description: `Template "${activeTemplate.name}" updated successfully` });
-    } catch (error) {
-      console.error('Error updating template:', error);
-      toast({ title: "Error", description: "Failed to update template", variant: "destructive" });
-    }
-  };
-
-  const handleCancelChanges = () => {
-    setEditableSystemPrompt(getCurrentSystemPrompt());
-    setHasUnsavedChanges(false);
-  };
-
   const handleSelectTemplate = (templateId: string) => {
+    if (templateId === '__new__') {
+      setActiveTemplate(null);
+      setIsCreatingNew(true);
+      setEditableTemplateName('');
+      setEditableTemplateDescription('');
+      setEditableInstructions('');
+      setHasUnsavedChanges(false);
+      return;
+    }
     const template = templates.find(t => t.id === templateId);
     if (!template) return;
-    if (hasUnsavedChanges && !confirm("You have unsaved changes. Discard them?")) return;
     setActiveTemplate(template);
-    setEditableSystemPrompt(template.instructions);
+    setIsCreatingNew(false);
+    setEditableTemplateName(template.name);
+    setEditableTemplateDescription(template.description);
+    setEditableInstructions(template.instructions);
     setHasUnsavedChanges(false);
     loadQAResultsForTemplate(template.id);
   };
 
-  const handleActivateTemplate = async (template: PromptTemplate) => {
-    try {
-      await api.activatePromptTemplate(template.id);
-      await loadTemplates();
-      setActiveTemplate(template);
-      setEditableSystemPrompt(template.instructions);
-      setHasUnsavedChanges(false);
-      await loadQAResultsForTemplate(template.id);
-      toast({ title: "Template Activated", description: `${template.name} is now active` });
-    } catch (error) {
-      console.error('Error activating template:', error);
-      toast({ title: "Error", description: "Failed to activate template", variant: "destructive" });
-    }
+  const handleTemplateNameChange = (value: string) => {
+    setEditableTemplateName(value);
+    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, value, editableTemplateDescription, editableInstructions));
   };
 
-  // New template handlers
-  const handleOpenNewTemplateModal = () => {
-    setNewTemplateName('');
-    setNewTemplateDescription('');
-    setNewTemplateInstructions(defaultSystemPrompt);
-    setActivateImmediately(true);
-    setIsNewTemplateModalOpen(true);
+  const handleTemplateDescriptionChange = (value: string) => {
+    setEditableTemplateDescription(value);
+    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, editableTemplateName, value, editableInstructions));
   };
 
-  const handleCloseNewTemplateModal = () => {
-    setIsNewTemplateModalOpen(false);
-    setNewTemplateName(''); setNewTemplateDescription(''); setNewTemplateInstructions('');
-    setActivateImmediately(true);
+  const handleInstructionsChange = (value: string) => {
+    setEditableInstructions(value);
+    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, editableTemplateName, editableTemplateDescription, value));
   };
 
-  const handleCreateNewTemplate = async () => {
-    if (!newTemplateName.trim() || !newTemplateInstructions.trim() || !user?.id) {
+  const handleSaveTemplate = async () => {
+    if (!hasUnsavedChanges) return;
+    if (!editableTemplateName.trim() || !editableInstructions.trim()) {
       toast({ title: "Validation Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
     }
     try {
-      const newTemplate = await api.createPromptTemplate({
-        name: newTemplateName.trim(),
-        description: newTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
-        instructions: newTemplateInstructions.trim(), created_by: user.id
-      });
-      if (activateImmediately) {
-        await api.activatePromptTemplate(newTemplate.id);
-        setActiveTemplate(newTemplate);
-        setEditableSystemPrompt(newTemplate.instructions);
-        setHasUnsavedChanges(false);
+      if (isCreatingNew) {
+        const newTemplate = await api.createPromptTemplate({
+          name: editableTemplateName.trim(),
+          description: editableTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
+          instructions: editableInstructions.trim(),
+          created_by: user!.id,
+        });
+        await loadTemplates(newTemplate.id);
+        setIsCreatingNew(false);
+        toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" created successfully` });
+      } else if (activeTemplate) {
+        await api.updatePromptTemplate(activeTemplate.id, {
+          name: editableTemplateName.trim(),
+          description: editableTemplateDescription.trim(),
+          instructions: editableInstructions.trim(),
+        });
+        await loadTemplates(activeTemplate.id);
+        toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" updated successfully` });
       }
-      await loadTemplates();
-      handleCloseNewTemplateModal();
-      toast({ title: "Success", description: `Template "${newTemplateName}" ${activateImmediately ? 'created and activated' : 'created'} successfully` });
     } catch (error) {
-      console.error('Error creating template:', error);
-      toast({ title: "Error", description: "Failed to create template", variant: "destructive" });
+      console.error('Error saving template:', error);
+      toast({ title: "Error", description: "Failed to save template", variant: "destructive" });
     }
   };
 
-  // Edit template handlers
-  const handleOpenEditTemplateModal = (template: PromptTemplate) => {
-    setEditingTemplate(template);
-    setEditTemplateName(template.name);
-    setEditTemplateDescription(template.description);
-    setEditTemplateInstructions(template.instructions);
-    setIsEditTemplateModalOpen(true);
-  };
-
-  const handleCloseEditTemplateModal = () => {
-    setIsEditTemplateModalOpen(false);
-    setEditingTemplate(null);
-  };
-
-  const handleUpdateTemplate = async () => {
-    if (!editTemplateName.trim() || !editTemplateInstructions.trim() || !editingTemplate) {
-      toast({ title: "Validation Error", description: "Please fill in all required fields", variant: "destructive" });
-      return;
-    }
-    try {
-      const updatedTemplate = await api.updatePromptTemplate(editingTemplate.id, {
-        name: editTemplateName.trim(), description: editTemplateDescription.trim(), instructions: editTemplateInstructions.trim()
-      });
-      if (activeTemplate?.id === editingTemplate.id) {
-        setActiveTemplate(updatedTemplate);
-        setEditableSystemPrompt(updatedTemplate.instructions);
-        setHasUnsavedChanges(false);
+  const handleCancelChanges = () => {
+    if (isCreatingNew) {
+      setIsCreatingNew(false);
+      const fallback = templates[0] || null;
+      setActiveTemplate(fallback);
+      if (fallback) {
+        setEditableTemplateName(fallback.name);
+        setEditableTemplateDescription(fallback.description);
+        setEditableInstructions(fallback.instructions);
+      } else {
+        setEditableTemplateName('');
+        setEditableTemplateDescription('');
+        setEditableInstructions(defaultSystemPrompt);
       }
-      await loadTemplates();
-      handleCloseEditTemplateModal();
-      toast({ title: "Success", description: `Template "${editTemplateName}" updated successfully` });
-    } catch (error) {
-      console.error('Error updating template:', error);
-      toast({ title: "Error", description: "Failed to update template", variant: "destructive" });
+    } else if (activeTemplate) {
+      setEditableTemplateName(activeTemplate.name);
+      setEditableTemplateDescription(activeTemplate.description);
+      setEditableInstructions(activeTemplate.instructions);
     }
+    setHasUnsavedChanges(false);
   };
 
-  const handleDeleteTemplate = async () => {
-    if (!editingTemplate) return;
-    if (!confirm(`Delete "${editingTemplate.name}"? This cannot be undone.`)) return;
+  const handleDeleteActiveTemplate = async () => {
+    if (!activeTemplate) return;
     try {
-      await api.deletePromptTemplate(editingTemplate.id);
-      if (activeTemplate?.id === editingTemplate.id) {
-        setActiveTemplate(null);
-        setEditableSystemPrompt(defaultSystemPrompt);
-        setHasUnsavedChanges(false);
-      }
+      await api.deletePromptTemplate(activeTemplate.id);
       await loadTemplates();
-      handleCloseEditTemplateModal();
-      toast({ title: "Template Deleted", description: `"${editingTemplate.name}" has been deleted` });
+      toast({ title: "Template Deleted", description: `"${activeTemplate.name}" has been deleted` });
     } catch (error) {
       console.error('Error deleting template:', error);
       toast({ title: "Error", description: "Failed to delete template", variant: "destructive" });
+    }
+  };
+
+  const handleActivateTemplate = async (templateId: string) => {
+    try {
+      await api.activatePromptTemplate(templateId);
+      await loadTemplates(templateId);
+      toast({ title: "Template Activated", description: "Default template updated" });
+    } catch (error) {
+      console.error('Error activating template:', error);
+      toast({ title: "Error", description: "Failed to activate template", variant: "destructive" });
     }
   };
 
@@ -311,12 +271,12 @@ Guidelines:
       const response = await api.executeQATests(executeData);
       if (response?.test_results) {
         setQaTests(prev => prev.map(qa => {
-          const result = response.test_results.find(r => r.question_id === qa.id);
+          const result = response.test_results.find((r: { question_id: string }) => r.question_id === qa.id);
           if (result) {
             const expectedLower = qa.expectedAnswer.toLowerCase();
             const actualLower = result.actual_response.toLowerCase();
             const status = actualLower.includes(expectedLower) ||
-              expectedLower.split(' ').some(word => word.length > 3 && actualLower.includes(word))
+              expectedLower.split(' ').some((word: string) => word.length > 3 && actualLower.includes(word))
               ? 'matching' : 'different';
             return {
               ...qa, actualAnswer: result.actual_response, status: status as 'matching' | 'different',
@@ -389,97 +349,93 @@ Guidelines:
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <Tabs defaultValue="instructions" className="flex-1 flex flex-col">
-        <TabsList>
-          <TabsTrigger value="instructions">Instructions</TabsTrigger>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="qa">Q&A Testing</TabsTrigger>
+    <div className="flex-1 flex flex-col min-h-0">
+      {/* Header */}
+      <div className="shrink-0">
+        <div className="flex items-center justify-between py-3">
+          <Select value={isCreatingNew ? '__new__' : (activeTemplate?.id || '')} onValueChange={handleSelectTemplate}>
+            <SelectTrigger className="w-auto max-w-xs bg-muted/70 hover:bg-muted border border-border shadow-none text-lg font-semibold px-3 focus:ring-0 focus-visible:ring-0 transition-colors">
+              <SelectValue placeholder="Select a template..." />
+            </SelectTrigger>
+            <SelectContent className="w-[560px]">
+              <SelectItem value="__new__" className="text-blue-600 underline">New template...</SelectItem>
+              {templates.map(t => (
+                <SelectItem key={t.id} value={t.id} className="group py-2">
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <span className="whitespace-normal break-words leading-snug">{t.name}</span>
+                    {t.is_active ? (
+                      <span className="ml-auto shrink-0 text-xs font-medium text-shakespeare-600">Default</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ml-auto shrink-0 text-xs font-medium text-muted-foreground opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-data-[highlighted]:opacity-100 group-data-[highlighted]:pointer-events-auto hover:text-shakespeare-600 hover:underline"
+                        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); handleActivateTemplate(t.id); }}
+                      >
+                        Set Default
+                      </button>
+                    )}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {activeTemplate && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete template?</AlertDialogTitle>
+                  <AlertDialogDescription>"{activeTemplate.name}" will be permanently deleted. This cannot be undone.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteActiveTemplate} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
+        <TabsList className="w-full justify-start rounded-none bg-transparent p-0 h-auto border-b border-border -mx-6 px-6 w-[calc(100%+3rem)] shrink-0">
+          <TabsTrigger value="instructions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground px-3 pb-2 pt-1">Instructions</TabsTrigger>
+          <TabsTrigger value="qa" className="rounded-none border-b-2 border-transparent data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground px-3 pb-2 pt-1">Q&A Testing</TabsTrigger>
         </TabsList>
 
         {/* Instructions Tab */}
-        <TabsContent value="instructions" className="flex-1 flex flex-col space-y-4 mt-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Select value={activeTemplate?.id || ''} onValueChange={handleSelectTemplate}>
-              <SelectTrigger className="w-64">
-                <SelectValue placeholder="Select template..." />
-              </SelectTrigger>
-              <SelectContent>
-                {templates.map(t => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}{t.is_active ? ' (Active)' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {activeTemplate?.is_active && <Badge variant="secondary" className="text-xs">Active</Badge>}
-          </div>
-
-          <Textarea
-            value={editableSystemPrompt}
-            onChange={e => handleSystemPromptChange(e.target.value)}
-            className="flex-1 min-h-[400px] font-mono text-sm"
-            placeholder="Enter your system prompt..."
-          />
-
-          <div className="flex items-center justify-end gap-2">
-            {hasUnsavedChanges && (
-              <Button onClick={handleCancelChanges} size="sm" variant="outline" className="bg-red-500 text-white border-red-500 hover:bg-red-600 hover:text-red-100">
-                Cancel
-              </Button>
-            )}
-            <Button onClick={handleSaveSystemPrompt} disabled={!hasUnsavedChanges} size="sm" variant={hasUnsavedChanges ? "default" : "outline"}>
-              <Save className="h-4 w-4 mr-2" />Save
-            </Button>
-          </div>
-        </TabsContent>
-
-        {/* Templates Tab */}
-        <TabsContent value="templates" className="flex-1 space-y-4 mt-4">
-          <div className="flex justify-between items-center">
-            <Badge variant="outline" className="text-xs">{templates.length} template{templates.length !== 1 ? 's' : ''}</Badge>
-            <Button onClick={handleOpenNewTemplateModal} size="sm">
-              <Plus className="h-4 w-4 mr-2" />New Template
-            </Button>
-          </div>
-          <div className="space-y-3">
-            {templates
-              .sort((a, b) => (a.is_active && !b.is_active ? -1 : !a.is_active && b.is_active ? 1 : 0))
-              .map(template => (
-                <Card key={template.id} className={`cursor-pointer transition-colors ${activeTemplate?.id === template.id ? 'bg-shakespeare-100 border-none' : ''}`}
-                  onClick={() => handleOpenEditTemplateModal(template)}>
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className={`text-sm font-medium ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : ''}`}>{template.name}</CardTitle>
-                        <p className={`text-xs mt-1 ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>{template.description}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {template.is_active && <Badge variant="secondary" className="text-xs">Active</Badge>}
-                        <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); handleOpenEditTemplateModal(template); }} className="h-6 w-6 p-0">
-                          <Edit className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="flex justify-between items-end">
-                      <div className={`text-xs ${activeTemplate?.id === template.id ? 'text-shakespeare-900' : 'text-muted-foreground'}`}>
-                        Created: {formatLocalDate(template.date_created)}
-                      </div>
-                      {!template.is_active && (
-                        <Button size="sm" onClick={e => { e.stopPropagation(); handleActivateTemplate(template); }} className="h-7">Activate</Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-          </div>
+        <TabsContent value="instructions" className="flex-1 overflow-y-auto min-h-0 mt-0">
+          {activeTemplate || isCreatingNew ? (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="template-name">Template Name *</Label>
+                <Input id="template-name" value={editableTemplateName} onChange={e => handleTemplateNameChange(e.target.value)} placeholder="e.g., Customer Service Agent v2" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="template-description">Description</Label>
+                <Input id="template-description" value={editableTemplateDescription} onChange={e => handleTemplateDescriptionChange(e.target.value)} placeholder="Brief description" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="template-instructions">Instructions *</Label>
+                <Textarea id="template-instructions" value={editableInstructions} onChange={e => handleInstructionsChange(e.target.value)} className="h-[400px] shrink-0 resize-y font-mono text-sm" placeholder="Enter your system prompt..." />
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <p className="font-medium">No templates yet</p>
+              <p className="text-sm mt-1">Select "New template..." from the dropdown to get started.</p>
+            </div>
+          )}
         </TabsContent>
 
         {/* Q&A Testing Tab */}
-        <TabsContent value="qa" className="flex-1 flex flex-col space-y-4 mt-4">
-          <div className="flex items-center justify-between gap-2">
+        <TabsContent value="qa" className="flex-1 overflow-y-auto min-h-0 mt-0">
+          <div className="flex items-center justify-between gap-2 py-4">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="Search questions..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-9 pr-9" />
@@ -530,7 +486,7 @@ Guidelines:
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-4">
+          <div className="space-y-4 pb-4">
             {qaTests.filter(qa => qa.question.toLowerCase().includes(searchQuery.toLowerCase()) || qa.expectedAnswer.toLowerCase().includes(searchQuery.toLowerCase()))
               .map(qa => (
                 <Card key={qa.id} className="border">
@@ -571,50 +527,15 @@ Guidelines:
         </TabsContent>
       </Tabs>
 
-      {/* New Template Modal */}
-      <Dialog open={isNewTemplateModalOpen} onOpenChange={setIsNewTemplateModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Create New Template</DialogTitle>
-            <DialogDescription>Create a new prompt template for the chat agent.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div><Label>Template Name *</Label><Input value={newTemplateName} onChange={e => setNewTemplateName(e.target.value)} placeholder="e.g., Customer Service Agent v2" className="mt-1" /></div>
-            <div><Label>Description</Label><Input value={newTemplateDescription} onChange={e => setNewTemplateDescription(e.target.value)} placeholder="Brief description" className="mt-1" /></div>
-            <div><Label>Instructions *</Label><Textarea value={newTemplateInstructions} onChange={e => setNewTemplateInstructions(e.target.value)} className="mt-1 min-h-[300px] font-mono text-sm" placeholder="Enter instructions..." /></div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="activate-new" checked={activateImmediately} onCheckedChange={checked => setActivateImmediately(checked as boolean)} />
-              <Label htmlFor="activate-new" className="text-sm">Activate immediately after creation</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={handleCloseNewTemplateModal}>Cancel</Button>
-            <Button onClick={handleCreateNewTemplate} disabled={!newTemplateName.trim() || !newTemplateInstructions.trim()}>
-              {activateImmediately ? 'Create & Activate' : 'Create Template'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Template Modal */}
-      <Dialog open={isEditTemplateModalOpen} onOpenChange={setIsEditTemplateModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Edit Template</DialogTitle>
-            <DialogDescription>Edit the selected prompt template.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div><Label>Template Name *</Label><Input value={editTemplateName} onChange={e => setEditTemplateName(e.target.value)} className="mt-1" /></div>
-            <div><Label>Description</Label><Input value={editTemplateDescription} onChange={e => setEditTemplateDescription(e.target.value)} className="mt-1" /></div>
-            <div><Label>Instructions *</Label><Textarea value={editTemplateInstructions} onChange={e => setEditTemplateInstructions(e.target.value)} className="mt-1 min-h-[300px] font-mono text-sm" /></div>
-          </div>
-          <DialogFooter className="flex justify-start items-center gap-2">
-            <Button variant="destructive" onClick={handleDeleteTemplate}><Trash2 className="h-4 w-4 mr-1" />Delete</Button>
-            <Button variant="outline" onClick={handleCloseEditTemplateModal}>Cancel</Button>
-            <Button onClick={handleUpdateTemplate} disabled={!editTemplateName.trim() || !editTemplateInstructions.trim()}>Update Template</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Save bar */}
+      <div className="shrink-0 border-t bg-white -mx-6 px-6 py-2 flex items-center justify-end gap-2">
+        {hasUnsavedChanges && (
+          <Button variant="outline" onClick={handleCancelChanges}>Cancel</Button>
+        )}
+        <Button onClick={handleSaveTemplate} disabled={!hasUnsavedChanges} variant={hasUnsavedChanges ? "default" : "secondary"} className={!hasUnsavedChanges ? "opacity-60" : ""}>
+          <Save className="h-4 w-4 mr-2" />{hasUnsavedChanges ? "Save" : "No changes"}
+        </Button>
+      </div>
     </div>
   );
 }

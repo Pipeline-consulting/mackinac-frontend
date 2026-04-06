@@ -1,16 +1,13 @@
 import { useState, useEffect } from "react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
-import { Save, Plus, Trash2 } from "lucide-react";
+import { Save, Trash2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../hooks/use-toast";
 import { api } from "../../lib/api";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../ui/alert-dialog";
 import { Label } from "../ui/label";
-import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
-import { Checkbox } from "../ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { PromptTemplate, SystemAgent } from "../../types";
 import { formatLocalDateTime } from "../../utils/dateUtils";
@@ -45,16 +42,10 @@ Guidelines:
   const [editableTemplateInstructions, setEditableTemplateInstructions] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-
-  // New Template Modal
-  const [isNewTemplateModalOpen, setIsNewTemplateModalOpen] = useState(false);
-  const [newTemplateName, setNewTemplateName] = useState('');
-  const [newTemplateDescription, setNewTemplateDescription] = useState('');
-  const [newTemplateInstructions, setNewTemplateInstructions] = useState('');
-  const [activateImmediately, setActivateImmediately] = useState(true);
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
 
   const isTemplateDirty = (template: PromptTemplate | null, name: string, description: string, instructions: string) => {
-    if (!template) return false;
+    if (!template) return name.trim().length > 0 || instructions.trim().length > 0;
     return name !== template.name || description !== template.description || instructions !== template.instructions;
   };
 
@@ -91,10 +82,19 @@ Guidelines:
   };
 
   const handleSelectTemplate = (templateId: string) => {
+    if (templateId === '__new__') {
+      setSelectedTemplate(null);
+      setIsCreatingNew(true);
+      setEditableTemplateName('');
+      setEditableTemplateDescription('');
+      setEditableTemplateInstructions('');
+      setHasUnsavedChanges(false);
+      return;
+    }
     const template = templates.find(t => t.id === templateId);
     if (!template || template.id === selectedTemplate?.id) return;
-    if (hasUnsavedChanges && !confirm("You have unsaved changes. Discard them and switch templates?")) return;
     setSelectedTemplate(template);
+    setIsCreatingNew(false);
     setEditableTemplateName(template.name);
     setEditableTemplateDescription(template.description);
     setEditableTemplateInstructions(template.instructions);
@@ -117,89 +117,61 @@ Guidelines:
   };
 
   const handleSaveTemplate = async () => {
-    if (!selectedTemplate || !hasUnsavedChanges) return;
+    if (!hasUnsavedChanges) return;
     if (!editableTemplateName.trim() || !editableTemplateInstructions.trim()) {
       toast({ title: "Validation Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
     }
     try {
-      await api.updateDocumentPromptTemplate(selectedTemplate.id, {
-        name: editableTemplateName.trim(),
-        description: editableTemplateDescription.trim(),
-        instructions: editableTemplateInstructions.trim(),
-      });
-      await loadTemplates(selectedTemplate.id);
-      toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" updated successfully` });
+      if (isCreatingNew) {
+        const newTemplate = await api.createDocumentPromptTemplate({
+          name: editableTemplateName.trim(),
+          description: editableTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
+          instructions: editableTemplateInstructions.trim(),
+          created_by: user!.id,
+        });
+        await loadTemplates(newTemplate.id);
+        setIsCreatingNew(false);
+        toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" created successfully` });
+      } else if (selectedTemplate) {
+        await api.updateDocumentPromptTemplate(selectedTemplate.id, {
+          name: editableTemplateName.trim(),
+          description: editableTemplateDescription.trim(),
+          instructions: editableTemplateInstructions.trim(),
+        });
+        await loadTemplates(selectedTemplate.id);
+        toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" updated successfully` });
+      }
     } catch (error) {
-      console.error("Error updating template:", error);
-      toast({ title: "Error", description: "Failed to update template", variant: "destructive" });
+      console.error("Error saving template:", error);
+      toast({ title: "Error", description: "Failed to save template", variant: "destructive" });
     }
   };
 
   const handleCancelChanges = () => {
-    if (!selectedTemplate) return;
-    setEditableTemplateName(selectedTemplate.name);
-    setEditableTemplateDescription(selectedTemplate.description);
-    setEditableTemplateInstructions(selectedTemplate.instructions);
-    setHasUnsavedChanges(false);
-  };
-
-  const handleActivateTemplate = async () => {
-    if (!selectedTemplate) return;
-    try {
-      await api.activateDocumentPromptTemplate(selectedTemplate.id);
-      await loadTemplates(selectedTemplate.id);
-      toast({ title: "Default Template Set", description: `${selectedTemplate.name} is now the default` });
-    } catch (error) {
-      console.error("Error activating template:", error);
-      toast({ title: "Error", description: "Failed to activate template", variant: "destructive" });
-    }
-  };
-
-  const handleOpenNewTemplateModal = () => {
-    setNewTemplateName('');
-    setNewTemplateDescription('');
-    setNewTemplateInstructions(defaultSystemPrompt);
-    setActivateImmediately(true);
-    setIsNewTemplateModalOpen(true);
-  };
-
-  const handleCloseNewTemplateModal = () => {
-    setIsNewTemplateModalOpen(false);
-    setNewTemplateName('');
-    setNewTemplateDescription('');
-    setNewTemplateInstructions('');
-    setActivateImmediately(true);
-  };
-
-  const handleCreateNewTemplate = async () => {
-    if (!newTemplateName.trim() || !newTemplateInstructions.trim() || !user?.id) {
-      toast({ title: "Validation Error", description: "Please fill in all required fields", variant: "destructive" });
-      return;
-    }
-    try {
-      const templateData = {
-        name: newTemplateName.trim(),
-        description: newTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
-        instructions: newTemplateInstructions.trim(),
-        created_by: user.id,
-      };
-      const newTemplate = await api.createDocumentPromptTemplate(templateData);
-      if (activateImmediately) {
-        await api.activateDocumentPromptTemplate(newTemplate.id);
+    if (isCreatingNew) {
+      setIsCreatingNew(false);
+      const fallback = templates[0] || null;
+      setSelectedTemplate(fallback);
+      if (fallback) {
+        setEditableTemplateName(fallback.name);
+        setEditableTemplateDescription(fallback.description);
+        setEditableTemplateInstructions(fallback.instructions);
+      } else {
+        setEditableTemplateName('');
+        setEditableTemplateDescription('');
+        setEditableTemplateInstructions('');
       }
-      await loadTemplates(newTemplate.id);
-      handleCloseNewTemplateModal();
-      toast({ title: "Success", description: `Template "${newTemplateName}" ${activateImmediately ? "created and set as default" : "created"} successfully` });
-    } catch (error) {
-      console.error("Error creating template:", error);
-      toast({ title: "Error", description: "Failed to create template", variant: "destructive" });
+    } else if (selectedTemplate) {
+      setEditableTemplateName(selectedTemplate.name);
+      setEditableTemplateDescription(selectedTemplate.description);
+      setEditableTemplateInstructions(selectedTemplate.instructions);
     }
+    setHasUnsavedChanges(false);
   };
 
   const handleDeleteTemplate = async () => {
     if (!selectedTemplate) return;
-    if (!confirm(`Are you sure you want to delete "${selectedTemplate.name}"? This cannot be undone.`)) return;
     try {
       await api.deleteDocumentPromptTemplate(selectedTemplate.id);
       await loadTemplates();
@@ -207,6 +179,17 @@ Guidelines:
     } catch (error) {
       console.error("Error deleting template:", error);
       toast({ title: "Error", description: "Failed to delete template", variant: "destructive" });
+    }
+  };
+
+  const handleActivateTemplate = async (templateId: string) => {
+    try {
+      await api.activateDocumentPromptTemplate(templateId);
+      await loadTemplates(templateId);
+      toast({ title: "Template Activated", description: "Default template updated" });
+    } catch (error) {
+      console.error("Error activating template:", error);
+      toast({ title: "Error", description: "Failed to activate template", variant: "destructive" });
     }
   };
 
@@ -222,125 +205,110 @@ Guidelines:
   }
 
   return (
-    <div className="space-y-6">
-      {/* Template selector */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Select value={selectedTemplate?.id || ''} onValueChange={handleSelectTemplate}>
-          <SelectTrigger className="w-64">
-            <SelectValue placeholder="Select a template..." />
-          </SelectTrigger>
-          <SelectContent>
-            {templates.map(t => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.name}{t.is_active ? ' (Default)' : ''}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button variant="outline" size="sm" onClick={handleOpenNewTemplateModal}>
-          <Plus className="h-4 w-4 mr-1" />
-          New
-        </Button>
-        {selectedTemplate && !selectedTemplate.is_active && (
-          <Button variant="outline" size="sm" onClick={handleActivateTemplate}>
-            Set Default
-          </Button>
-        )}
-        {selectedTemplate && (
-          <Button variant="outline" size="sm" onClick={handleDeleteTemplate} className="text-destructive hover:text-destructive">
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
-        {selectedTemplate?.is_active && <Badge variant="secondary" className="text-xs">Default</Badge>}
+    <div className="flex-1 flex flex-col min-h-0">
+      {/* Header */}
+      <div className="shrink-0">
+        <div className="flex items-center justify-between py-3">
+          <Select value={isCreatingNew ? '__new__' : (selectedTemplate?.id || '')} onValueChange={handleSelectTemplate}>
+            <SelectTrigger className="w-auto max-w-xs bg-muted/70 hover:bg-muted border border-border shadow-none text-lg font-semibold px-3 focus:ring-0 focus-visible:ring-0 transition-colors">
+              <SelectValue placeholder="Select a template..." />
+            </SelectTrigger>
+            <SelectContent className="w-[560px]">
+              <SelectItem value="__new__" className="text-blue-600 underline">New template...</SelectItem>
+              {templates.map(t => (
+                <SelectItem key={t.id} value={t.id} className="group py-2">
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <span className="whitespace-normal break-words leading-snug">{t.name}</span>
+                    {t.is_active ? (
+                      <span className="ml-auto shrink-0 text-xs font-medium text-shakespeare-600">Default</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ml-auto shrink-0 text-xs font-medium text-muted-foreground opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-data-[highlighted]:opacity-100 group-data-[highlighted]:pointer-events-auto hover:text-shakespeare-600 hover:underline"
+                        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); handleActivateTemplate(t.id); }}
+                      >
+                        Set Default
+                      </button>
+                    )}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {selectedTemplate && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete template?</AlertDialogTitle>
+                  <AlertDialogDescription>"{selectedTemplate.name}" will be permanently deleted. This cannot be undone.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteTemplate} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+        <div className="-mx-6 border-b border-border" />
       </div>
 
       {/* Editor */}
-      {selectedTemplate ? (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="template-name">Template Name *</Label>
-            <Input
-              id="template-name"
-              value={editableTemplateName}
-              onChange={e => handleTemplateNameChange(e.target.value)}
-              placeholder="e.g., Legal Document Template"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="template-description">Description</Label>
-            <Input
-              id="template-description"
-              value={editableTemplateDescription}
-              onChange={e => handleTemplateDescriptionChange(e.target.value)}
-              placeholder="Brief description of this template"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="template-instructions">Instructions *</Label>
-            <Textarea
-              id="template-instructions"
-              value={editableTemplateInstructions}
-              onChange={e => handleTemplateInstructionsChange(e.target.value)}
-              className="min-h-[400px] font-mono text-sm"
-              placeholder="Enter template instructions..."
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <div />
-            <div className="flex items-center gap-2">
-              {hasUnsavedChanges && (
-                <Button variant="outline" onClick={handleCancelChanges}>Cancel</Button>
-              )}
-              <Button onClick={handleSaveTemplate} disabled={!hasUnsavedChanges}>
-                <Save className="h-4 w-4 mr-2" />
-                Save
-              </Button>
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {selectedTemplate || isCreatingNew ? (
+          <div className="flex h-full min-h-0 flex-col gap-4 py-4">
+            <div className="space-y-2 shrink-0">
+              <Label htmlFor="template-name">Template Name *</Label>
+              <Input
+                id="template-name"
+                value={editableTemplateName}
+                onChange={e => handleTemplateNameChange(e.target.value)}
+                placeholder="e.g., Legal Document Template"
+              />
+            </div>
+            <div className="space-y-2 shrink-0">
+              <Label htmlFor="template-description">Description</Label>
+              <Input
+                id="template-description"
+                value={editableTemplateDescription}
+                onChange={e => handleTemplateDescriptionChange(e.target.value)}
+                placeholder="Brief description of this template"
+              />
+            </div>
+            <div className="flex flex-1 min-h-0 flex-col space-y-2">
+              <Label htmlFor="template-instructions">Instructions *</Label>
+              <Textarea
+                id="template-instructions"
+                value={editableTemplateInstructions}
+                onChange={e => handleTemplateInstructionsChange(e.target.value)}
+                className="h-full flex-1 min-h-[320px] resize-y font-mono text-sm"
+                placeholder="Enter template instructions..."
+              />
             </div>
           </div>
-          {hasUnsavedChanges && (
-            <Alert>
-              <AlertDescription>You have unsaved changes.</AlertDescription>
-            </Alert>
-          )}
-        </div>
-      ) : (
-        <div className="text-center py-12 text-muted-foreground">
-          <p className="font-medium">No templates yet</p>
-          <p className="text-sm mt-1">Create a template to start editing instructions.</p>
-        </div>
-      )}
+        ) : (
+          <div className="text-center py-12 text-muted-foreground">
+            <p className="font-medium">No templates yet</p>
+            <p className="text-sm mt-1">Select "New template..." from the dropdown to get started.</p>
+          </div>
+        )}
+      </div>
 
-      {/* New Template Modal */}
-      <Dialog open={isNewTemplateModalOpen} onOpenChange={setIsNewTemplateModalOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Create New Template</DialogTitle>
-            <DialogDescription>Create a new prompt template for the document generation agent.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="new-name">Template Name *</Label>
-              <Input id="new-name" value={newTemplateName} onChange={e => setNewTemplateName(e.target.value)} placeholder="e.g., Legal Document Template" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-description">Description</Label>
-              <Input id="new-description" value={newTemplateDescription} onChange={e => setNewTemplateDescription(e.target.value)} placeholder="Brief description" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-instructions">Instructions *</Label>
-              <Textarea id="new-instructions" value={newTemplateInstructions} onChange={e => setNewTemplateInstructions(e.target.value)} className="min-h-[200px] font-mono text-sm" placeholder="Enter instructions..." />
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="activate" checked={activateImmediately} onCheckedChange={checked => setActivateImmediately(checked === true)} />
-              <Label htmlFor="activate" className="text-sm font-normal">Set as default immediately</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={handleCloseNewTemplateModal}>Cancel</Button>
-            <Button onClick={handleCreateNewTemplate}>Create Template</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Save bar */}
+      <div className="shrink-0 border-t bg-white -mx-6 px-6 py-2 flex items-center justify-end gap-2">
+        {hasUnsavedChanges && (
+          <Button variant="outline" onClick={handleCancelChanges}>Cancel</Button>
+        )}
+        <Button onClick={handleSaveTemplate} disabled={!hasUnsavedChanges} variant={hasUnsavedChanges ? "default" : "secondary"} className={!hasUnsavedChanges ? "opacity-60" : ""}>
+          <Save className="h-4 w-4 mr-2" />{hasUnsavedChanges ? "Save" : "No changes"}
+        </Button>
+      </div>
     </div>
   );
 }

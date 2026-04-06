@@ -5,8 +5,7 @@ import {
   ChatBubbleLeftRightIcon,
   FolderOpenIcon,
   BookOpenIcon,
-  DocumentTextIcon,
-  CpuChipIcon,
+  SparklesIcon,
   StarIcon,
   CalendarDaysIcon,
   Cog6ToothIcon,
@@ -14,6 +13,7 @@ import {
   UserIcon,
   ArrowRightStartOnRectangleIcon,
   PlusIcon,
+  NewspaperIcon,
 } from "@heroicons/react/24/solid";
 import { useState } from "react";
 import {
@@ -133,10 +133,10 @@ export function Sidebar() {
                 />
                 <NavItem to="/projects" icon={<FolderOpenIcon className="h-5 w-5" />} label="Projects" isActive={isActive("/projects")} />
                 <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
-                <NavItem to="/feed" icon={<DocumentTextIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+                <NavItem to="/feed" icon={<NewspaperIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
 
                 {user?.roles?.includes('admin') && (
-                  <NavItem to="/agents" icon={<CpuChipIcon className="h-5 w-5" />} label="Agents" isActive={isActive("/agents")} />
+                  <NavItem to="/agents" icon={<SparklesIcon className="h-5 w-5" />} label="Agents" isActive={isActive("/agents")} />
                 )}
 
                 {/* Starred - Only show if there are starred conversations or projects */}
@@ -226,7 +226,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
       <HoverCardTrigger asChild>
         <div className="w-full flex justify-center mb-2 cursor-pointer">
           <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
-            <div className="p-2.5 rounded-xl transition-colors hover:bg-shakespeare-800/50">
+            <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-900/50">
               <StarIcon className="h-5 w-5" />
             </div>
             <span className="text-[10px] font-medium">Starred</span>

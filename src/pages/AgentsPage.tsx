@@ -49,36 +49,36 @@ export default function AgentsPage() {
   };
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-6 pt-6">
-        <PageHeader title="AI Agents" />
-      </div>
-      <div className="flex-1 grid grid-cols-[320px_1fr] min-h-0">
+    <div className="h-full flex min-h-0">
+      <div className="w-80 flex flex-col border-r shrink-0 h-full min-h-0">
+        <div className="px-6 pt-6 pb-2 shrink-0">
+          <PageHeader title="AI Agents" />
+        </div>
         <AgentListSidebar
           agents={agents}
           selectedAgentId={selectedAgent?.id || null}
           onSelectAgent={handleSelectAgent}
           loading={loading}
         />
-        <div className="p-6 overflow-y-auto">
-          {selectedAgent ? (
-            (() => {
-              const type = getAgentType(selectedAgent);
-              switch (type) {
-                case 'document':
-                  return <DocumentAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
-                case 'chat':
-                  return <ChatAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
-                case 'source':
-                  return <SourceAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
-              }
-            })()
-          ) : !loading ? (
-            <div className="flex items-center justify-center h-64 text-muted-foreground">
-              <p>Select an agent to view details</p>
-            </div>
-          ) : null}
-        </div>
+      </div>
+      <div className="flex-1 px-6 pt-4 pb-0 overflow-hidden h-full flex flex-col">
+        {selectedAgent ? (
+          (() => {
+            const type = getAgentType(selectedAgent);
+            switch (type) {
+              case 'document':
+                return <DocumentAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
+              case 'chat':
+                return <ChatAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
+              case 'source':
+                return <SourceAgentDetail key={selectedAgent.id} agent={selectedAgent} />;
+            }
+          })()
+        ) : !loading ? (
+          <div className="flex items-center justify-center h-64 text-muted-foreground">
+            <p>Select an agent to view details</p>
+          </div>
+        ) : null}
       </div>
     </div>
   );

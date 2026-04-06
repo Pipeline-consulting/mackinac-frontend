@@ -14,6 +14,26 @@ function isHtmlContent(value: string): boolean {
   return trimmed.length > 0 && trimmed.startsWith("<") && trimmed.includes(">");
 }
 
+function stripHtmlTags(html: string): string {
+  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function highlightInHtml(html: string, searchQuery: string, currentMatchIndex: number): string {
+  if (!searchQuery) return html;
+  const escapedQuery = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let matchCounter = 0;
+  return html.replace(/(<[^>]*>)|([^<]+)/g, (match, tag, text) => {
+    if (tag) return tag;
+    if (!text) return match;
+    const regex = new RegExp(`(${escapedQuery})`, 'gi');
+    return text.replace(regex, (m: string) => {
+      const idx = matchCounter++;
+      const isActive = idx === currentMatchIndex;
+      return `<mark data-search-match="${idx}" class="${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}">${m}</mark>`;
+    });
+  });
+}
+
 export function MACDocumentFormatter({
   content,
   title,
@@ -21,33 +41,10 @@ export function MACDocumentFormatter({
   currentMatchIndex = 0,
   onMatchesFound,
 }: MACDocumentFormatterProps) {
-  if (!content) {
-    return null;
-  }
-
-  if (isHtmlContent(content)) {
-    // Strip inline width/min-width styles so the HTML reflows responsively
-    const responsiveHtml = content.replace(
-      /(<[^>]+)style\s*=\s*["']([^"']*)["']/gi,
-      (_match, tag, styles) => {
-        const cleaned = styles
-          .replace(/\b(width|min-width)\s*:\s*[^;]+;?/gi, '')
-          .trim();
-        return cleaned ? `${tag}style="${cleaned}"` : tag;
-      }
-    );
-
-    return (
-      <div className="legal-document">
-        <div
-          className="legal-content legal-html-content min-w-0"
-          dangerouslySetInnerHTML={{ __html: responsiveHtml }}
-        />
-      </div>
-    );
-  }
+  const htmlMode = !!(content && isHtmlContent(content));
 
   const parsedContent = useMemo(() => {
+    if (htmlMode) return { headerLines: [], body: '' };
     const rawLines = content.split(/\r?\n/);
     let index = 0;
     while (index < rawLines.length && !rawLines[index].trim()) {
@@ -76,15 +73,20 @@ export function MACDocumentFormatter({
     const body = rawLines.slice(bodyStart).join('\n').trim();
 
     return { headerLines, body };
-  }, [content]);
-  
+  }, [content, htmlMode]);
+
   // Count matches when search query changes
   useEffect(() => {
     if (!searchQuery || !content) {
       onMatchesFound?.(0);
       return;
     }
-    
+
+    if (htmlMode) {
+      onMatchesFound?.(countSearchMatches(stripHtmlTags(content), searchQuery));
+      return;
+    }
+
     const headerMatches = parsedContent.headerLines.reduce(
       (total, line) => total + countSearchMatches(line, searchQuery),
       0
@@ -92,7 +94,7 @@ export function MACDocumentFormatter({
     const titleMatches = parsedContent.headerLines.length ? 0 : countSearchMatches(title || '', searchQuery);
     const contentMatches = countSearchMatches(parsedContent.body, searchQuery);
     onMatchesFound?.(headerMatches + titleMatches + contentMatches);
-  }, [searchQuery, content, title, onMatchesFound, parsedContent]);
+  }, [searchQuery, content, title, onMatchesFound, parsedContent, htmlMode]);
 
   // Scroll to current match when it changes
   useEffect(() => {
@@ -503,6 +505,30 @@ export function MACDocumentFormatter({
       </h2>
     );
   }, [parsedContent, title, searchQuery, currentMatchIndex]);
+
+  if (htmlMode) {
+    const responsiveHtml = content.replace(
+      /(<[^>]+)style\s*=\s*["']([^"']*)["']/gi,
+      (_match, tag, styles) => {
+        const cleaned = styles
+          .replace(/\b(width|min-width)\s*:\s*[^;]+;?/gi, '')
+          .trim();
+        return cleaned ? `${tag}style="${cleaned}"` : tag;
+      }
+    );
+    const displayHtml = searchQuery
+      ? highlightInHtml(responsiveHtml, searchQuery, currentMatchIndex)
+      : responsiveHtml;
+
+    return (
+      <div className="legal-document">
+        <div
+          className="legal-content legal-html-content min-w-0"
+          dangerouslySetInnerHTML={{ __html: displayHtml }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="legal-document">

@@ -1,19 +1,16 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
-import { Send, Bot, Save, Check, ChevronsUpDown, Plus, Trash2, Loader2, Edit } from "lucide-react";
+import { Send, Bot, Save, Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { toast } from "../../hooks/use-toast";
 import { useAuth } from "../../contexts/AuthContext";
-import { SystemAgent, CommentaryAgent } from "../../types";
+import { SystemAgent } from "../../types";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Input } from "../ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { cn } from "../../lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { VersionControl } from "../VersionControl";
-import { AgentVersion } from "../../types/version";
 import { versionControl } from "../../utils/versionControl";
 import { api } from "../../lib/api";
 
@@ -48,21 +45,8 @@ export function SourceAgentDetail({ agent }: SourceAgentDetailProps) {
   const [recentlySaved, setRecentlySaved] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
+  const [activeTab, setActiveTab] = useState("instructions");
 
-  // Commentary agents
-  const [commentaryAgents, setCommentaryAgents] = useState<CommentaryAgent[]>([]);
-  const [loadingCommentary, setLoadingCommentary] = useState(false);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [newAgentName, setNewAgentName] = useState("");
-  const [newAgentDescription, setNewAgentDescription] = useState("");
-  const [newAgentInstructions, setNewAgentInstructions] = useState("");
-  const [creatingAgent, setCreatingAgent] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editingAgent, setEditingAgent] = useState<CommentaryAgent | null>(null);
-  const [editAgentName, setEditAgentName] = useState("");
-  const [editAgentDescription, setEditAgentDescription] = useState("");
-  const [editAgentInstructions, setEditAgentInstructions] = useState("");
-  const [updatingAgent, setUpdatingAgent] = useState(false);
 
   // Init
   useEffect(() => {
@@ -92,21 +76,6 @@ export function SourceAgentDetail({ agent }: SourceAgentDetailProps) {
     }
   }, [selectedDocument?.id]);
 
-  const fetchCommentaryAgents = useCallback(async () => {
-    if (!agent.source_id) return;
-    setLoadingCommentary(true);
-    try {
-      const agents = await api.getSourceCommentaryAgents(agent.source_id);
-      setCommentaryAgents(agents || []);
-    } catch (error) {
-      console.error('Error fetching commentary agents:', error);
-      toast({ title: "Error", description: "Failed to load commentary agents.", variant: "destructive" });
-    } finally {
-      setLoadingCommentary(false);
-    }
-  }, [agent.source_id]);
-
-  useEffect(() => { if (agent.source_id) fetchCommentaryAgents(); }, [agent.source_id, fetchCommentaryAgents]);
 
   useEffect(() => {
     setHasChanges(JSON.stringify({ name: agentName, description, instructions }) !== JSON.stringify(originalValues));
@@ -215,271 +184,128 @@ export function SourceAgentDetail({ agent }: SourceAgentDetailProps) {
     }
   };
 
-  const handleVersionRevert = (version: AgentVersion) => {
-    setAgentName(version.name);
-    setDescription(version.description);
-    setInstructions(version.instructions);
-    setOriginalValues({ name: version.name, description: version.description, instructions: version.instructions });
-    setRecentlySaved(false);
-    setLastSavedAt(null);
-  };
-
-  const createCommentaryAgentFn = async () => {
-    if (!agent.source_id || !user?.id) return;
-    if (!newAgentName.trim() || !newAgentInstructions.trim()) {
-      toast({ title: "Validation Error", description: "Name and instructions are required.", variant: "destructive" });
-      return;
-    }
-    setCreatingAgent(true);
-    try {
-      await api.createCommentaryAgent({
-        name: newAgentName.trim(), description: newAgentDescription.trim() || newAgentInstructions.substring(0, 100) + "...",
-        instructions: newAgentInstructions.trim(), source_id: agent.source_id, user_id: user.id
-      });
-      setNewAgentName(""); setNewAgentDescription(""); setNewAgentInstructions("");
-      setCreateDialogOpen(false);
-      await fetchCommentaryAgents();
-      toast({ title: "Success", description: "Commentary agent created successfully." });
-    } catch (error) {
-      console.error('Error creating commentary agent:', error);
-      toast({ title: "Error", description: "Failed to create commentary agent.", variant: "destructive" });
-    } finally {
-      setCreatingAgent(false);
-    }
-  };
-
-  const updateCommentaryAgentFn = async (agentId: string) => {
-    const ca = commentaryAgents.find(a => a.id === agentId);
-    if (!ca || !ca.name.trim() || !ca.instructions.trim()) return;
-    try {
-      await api.updateCommentaryAgent(agentId, { name: ca.name, description: ca.instructions.substring(0, 100) + "...", instructions: ca.instructions });
-    } catch (error) {
-      console.error('Error updating commentary agent:', error);
-    }
-  };
-
-  const deleteCommentaryAgentFn = async (agentId: string) => {
-    if (!window.confirm("Are you sure you want to delete this commentary agent?")) return;
-    try {
-      await api.deleteCommentaryAgent(agentId);
-      toast({ title: "Success", description: "Commentary agent deleted successfully." });
-      fetchCommentaryAgents();
-    } catch (error) {
-      console.error('Error deleting commentary agent:', error);
-      toast({ title: "Error", description: "Failed to delete commentary agent.", variant: "destructive" });
-    }
-  };
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header with save */}
-      <div className="flex items-center justify-between mb-4 flex-shrink-0">
-        <div className="flex items-center gap-2">
-          {lastSavedAt && (
-            <span className="text-xs text-muted-foreground">
-              Last saved: {lastSavedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {lastSavedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
-            </span>
-          )}
-        </div>
-        <Button variant={hasChanges ? "default" : "secondary"} size="sm" onClick={handleSaveChanges} disabled={!hasChanges || isSaving}
-          className={cn("transition-all duration-200", !hasChanges && "opacity-60", recentlySaved && "bg-green-600 hover:bg-green-700")}>
-          {isSaving ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Saving...</>
-            : recentlySaved ? <><Check className="h-4 w-4 mr-1" />Saved!</>
-            : hasChanges ? <><Save className="h-4 w-4 mr-1" />Save Changes</>
-            : <><Save className="h-4 w-4 mr-1" />No changes</>}
-        </Button>
-      </div>
-
-      <Tabs defaultValue="instructions" className="flex-1 flex flex-col min-h-0">
-        <TabsList>
-          <TabsTrigger value="instructions">Instructions</TabsTrigger>
-          <TabsTrigger value="commentary">Commentary</TabsTrigger>
-          <TabsTrigger value="versions">Versions</TabsTrigger>
-          <TabsTrigger value="chat">Chat</TabsTrigger>
+    <div className="flex-1 flex flex-col min-h-0">
+      <Tabs defaultValue="instructions" className="flex-1 flex flex-col min-h-0" onValueChange={setActiveTab}>
+        <TabsList className="w-full justify-start rounded-none bg-transparent p-0 h-auto border-b border-border -mx-6 px-6 w-[calc(100%+3rem)]">
+          <TabsTrigger value="instructions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground px-3 pb-2 pt-1">Instructions</TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-none border-b-2 border-transparent data-[state=active]:border-shakespeare-500 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground px-3 pb-2 pt-1">Chat</TabsTrigger>
         </TabsList>
 
         {/* Instructions */}
-        <TabsContent value="instructions" className="flex-1 flex flex-col space-y-4 mt-4 overflow-y-auto">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Agent Name</label>
-            <Input value={agentName} onChange={e => setAgentName(e.target.value)} placeholder="Enter agent name..." />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Description</label>
-            <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Enter description..." className="min-h-[80px] resize-none" />
-          </div>
-          <div className="space-y-2 flex-1">
-            <label className="text-sm font-medium">Instructions</label>
-            <Textarea value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Enter detailed instructions..." className="min-h-[300px] resize-y" />
-          </div>
-        </TabsContent>
-
-        {/* Commentary */}
-        <TabsContent value="commentary" className="flex-1 flex flex-col mt-4 overflow-y-auto">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-medium">Commentary Prompts</h3>
-            <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" variant="outline"><Plus className="h-4 w-4 mr-2" />Add Prompt</Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Create Commentary Agent</DialogTitle>
-                  <DialogDescription>Create a new commentary agent for analyzing regulations.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div><label className="text-sm text-muted-foreground mb-1 block">Name</label><Input value={newAgentName} onChange={e => setNewAgentName(e.target.value)} placeholder="e.g., Legal Expert" /></div>
-                    <div><label className="text-sm text-muted-foreground mb-1 block">Description</label><Input value={newAgentDescription} onChange={e => setNewAgentDescription(e.target.value)} placeholder="Brief description..." /></div>
-                  </div>
-                  <div><label className="text-sm text-muted-foreground mb-1 block">Instructions</label><Textarea value={newAgentInstructions} onChange={e => setNewAgentInstructions(e.target.value)} placeholder="Enter instructions..." className="min-h-[300px] resize-y" /></div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setCreateDialogOpen(false)} disabled={creatingAgent}>Cancel</Button>
-                  <Button onClick={createCommentaryAgentFn} disabled={creatingAgent || !newAgentName.trim() || !newAgentInstructions.trim()}>
-                    {creatingAgent ? "Creating..." : "Create Agent"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-
-          {/* Edit Dialog */}
-          <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader><DialogTitle>Edit Commentary Agent</DialogTitle><DialogDescription>Update the commentary agent.</DialogDescription></DialogHeader>
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div><label className="text-sm text-muted-foreground mb-1 block">Name</label><Input value={editAgentName} onChange={e => setEditAgentName(e.target.value)} /></div>
-                  <div><label className="text-sm text-muted-foreground mb-1 block">Description</label><Input value={editAgentDescription} onChange={e => setEditAgentDescription(e.target.value)} /></div>
-                </div>
-                <div><label className="text-sm text-muted-foreground mb-1 block">Instructions</label><Textarea value={editAgentInstructions} onChange={e => setEditAgentInstructions(e.target.value)} className="min-h-[300px] resize-y" /></div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={updatingAgent}>Cancel</Button>
-                <Button onClick={async () => {
-                  if (!editingAgent) return;
-                  setUpdatingAgent(true);
-                  setCommentaryAgents(prev => prev.map(a => a.id === editingAgent.id ? { ...a, name: editAgentName, description: editAgentDescription, instructions: editAgentInstructions } : a));
-                  await updateCommentaryAgentFn(editingAgent.id);
-                  setUpdatingAgent(false); setEditDialogOpen(false); setEditingAgent(null);
-                }} disabled={updatingAgent || !editAgentName.trim() || !editAgentInstructions.trim()}>
-                  {updatingAgent ? "Updating..." : "Update Agent"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          <div className="space-y-3 flex-1">
-            {loadingCommentary ? (
-              <div className="text-center py-8 text-muted-foreground">Loading commentary agents...</div>
-            ) : commentaryAgents.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">No commentary prompts found. Click "Add Prompt" to create one.</div>
-            ) : (
-              commentaryAgents.map(ca => (
-                <div key={ca.id} className="border rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-medium text-sm">{ca.name}</h4>
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="sm" onClick={() => {
-                        setEditingAgent(ca); setEditAgentName(ca.name);
-                        setEditAgentDescription(ca.description || ""); setEditAgentInstructions(ca.instructions);
-                        setEditDialogOpen(true);
-                      }} className="h-8"><Edit className="h-3 w-3 mr-1" />Edit</Button>
-                      <Button variant="ghost" size="sm" onClick={() => deleteCommentaryAgentFn(ca.id)} className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive">
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
-                    {ca.instructions.length > 100 ? `${ca.instructions.substring(0, 100)}...` : ca.instructions}
-                  </div>
-                </div>
-              ))
-            )}
+        <TabsContent value="instructions" className="flex-1 overflow-y-auto min-h-0">
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Agent Name</label>
+              <Input value={agentName} onChange={e => setAgentName(e.target.value)} placeholder="Enter agent name..." />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Description</label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Enter description..." className="min-h-[80px] resize-none" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Instructions</label>
+              <Textarea value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Enter detailed instructions..." className="h-[400px] shrink-0 resize-y" />
+            </div>
           </div>
         </TabsContent>
 
-        {/* Versions */}
-        <TabsContent value="versions" className="flex-1 mt-4 overflow-y-auto">
-          <VersionControl agentId={agent.id} currentName={agentName} currentDescription={description} currentInstructions={instructions}
-            onRevert={handleVersionRevert} hasUnsavedChanges={hasChanges} />
-        </TabsContent>
 
         {/* Chat */}
-        <TabsContent value="chat" className="flex-1 flex flex-col mt-4 min-h-0">
-          <div className="flex-shrink-0 mb-4">
-            <Popover open={openDocumentSelect} onOpenChange={setOpenDocumentSelect}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" role="combobox" aria-expanded={openDocumentSelect} className="w-full justify-between">
-                  <span className="truncate">{selectedDocument ? selectedDocument.title : "Select a document..."}</span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[500px] p-0">
-                <Command filter={() => 1}>
-                  <CommandInput placeholder="Search documents..." value={documentSearch} onValueChange={setDocumentSearch} />
-                  <CommandList>
-                    <CommandEmpty>{loadingDocuments ? "Loading..." : isSearching ? `No results for "${documentSearch}"` : "No documents found."}</CommandEmpty>
-                    <CommandGroup>
-                      {documents.map(doc => (
-                        <CommandItem key={doc.id} onSelect={() => { setSelectedDocument(doc); setOpenDocumentSelect(false); }} className="py-3 px-2">
-                          <div className="flex items-start space-x-2 w-full">
-                            <Check className={cn("h-4 w-4 shrink-0", selectedDocument?.id === doc.id ? "opacity-100" : "opacity-0")} />
-                            <div className="flex flex-col space-y-1 flex-1 min-w-0">
-                              <span className="font-medium text-sm truncate">{doc.title}</span>
-                              {doc.actDescription && <span className="text-xs text-blue-600 truncate">{doc.actDescription}</span>}
-                              {doc.department && <span className="text-xs text-muted-foreground truncate">{doc.department}</span>}
-                              {doc.description && <span className="text-xs text-muted-foreground line-clamp-2">{doc.description}</span>}
+        <TabsContent value="chat" className="flex-1 overflow-hidden min-h-0">
+          <div className="flex flex-col h-full">
+            <div className="shrink-0 py-3 border-b">
+              <Popover open={openDocumentSelect} onOpenChange={setOpenDocumentSelect}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" role="combobox" aria-expanded={openDocumentSelect} className="w-full justify-between">
+                    <span className="truncate">{selectedDocument ? selectedDocument.title : "Select a document..."}</span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[500px] p-0">
+                  <Command filter={() => 1}>
+                    <CommandInput placeholder="Search documents..." value={documentSearch} onValueChange={setDocumentSearch} />
+                    <CommandList>
+                      <CommandEmpty>{loadingDocuments ? "Loading..." : isSearching ? `No results for "${documentSearch}"` : "No documents found."}</CommandEmpty>
+                      <CommandGroup>
+                        {documents.map(doc => (
+                          <CommandItem key={doc.id} onSelect={() => { setSelectedDocument(doc); setOpenDocumentSelect(false); }} className="py-3 px-2">
+                            <div className="flex items-start space-x-2 w-full">
+                              <Check className={cn("h-4 w-4 shrink-0", selectedDocument?.id === doc.id ? "opacity-100" : "opacity-0")} />
+                              <div className="flex flex-col space-y-1 flex-1 min-w-0">
+                                <span className="font-medium text-sm truncate">{doc.title}</span>
+                                {doc.actDescription && <span className="text-xs text-blue-600 truncate">{doc.actDescription}</span>}
+                                {doc.department && <span className="text-xs text-muted-foreground truncate">{doc.department}</span>}
+                                {doc.description && <span className="text-xs text-muted-foreground line-clamp-2">{doc.description}</span>}
+                              </div>
                             </div>
-                          </div>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
 
-          <div className="flex-1 overflow-y-auto space-y-4 min-h-0">
-            {messages.map(msg => (
-              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
-                  {msg.sender === 'agent' ? (
-                    <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0"><Bot className="h-5 w-5 text-primary" /></div>
-                  ) : (
-                    <Avatar className="h-8 w-8 flex-shrink-0"><AvatarFallback>U</AvatarFallback></Avatar>
-                  )}
-                  <div className={`rounded-lg p-3 max-w-full break-words ${msg.sender === 'agent' ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'}`}>
-                    {msg.content === "typing..." ? (
-                      <div className="flex items-center space-x-1">
-                        <span className="text-sm italic">Typing</span>
-                        <div className="flex space-x-1">
-                          <div className="w-1 h-1 bg-current rounded-full animate-pulse" />
-                          <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
-                          <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
+            <div className="flex-1 overflow-y-auto py-4 space-y-4">
+              {messages.map(msg => (
+                <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}>
+                    {msg.sender === 'agent' ? (
+                      <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center shrink-0"><Bot className="h-5 w-5 text-primary" /></div>
+                    ) : (
+                      <Avatar className="h-8 w-8 shrink-0"><AvatarFallback>U</AvatarFallback></Avatar>
+                    )}
+                    <div className={`rounded-lg p-3 max-w-full break-words text-sm ${msg.sender === 'agent' ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'}`}>
+                      {msg.content === "typing..." ? (
+                        <div className="flex items-center space-x-1">
+                          <span className="italic">Typing</span>
+                          <div className="flex space-x-1">
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" />
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
+                            <div className="w-1 h-1 bg-current rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
+                          </div>
                         </div>
-                      </div>
-                    ) : <div className="whitespace-pre-wrap">{msg.content}</div>}
+                      ) : <div className="whitespace-pre-wrap">{msg.content}</div>}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
 
-          <div className="border-t pt-3 mt-3 flex-shrink-0">
-            <div className="flex gap-2">
-              <Textarea placeholder="Type your message..." className="h-5 resize-none" value={message} onChange={e => setMessage(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} />
-              <Button onClick={sendMessage} className="shrink-0 h-10" disabled={isLoadingMessage || !message.trim() || !selectedDocument}>
-                {isLoadingMessage ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" /> : <Send className="h-4 w-4" />}
-              </Button>
+            <div className="shrink-0 border-t pt-3">
+              <div className="flex gap-2">
+                <Textarea placeholder="Type your message..." className="min-h-0 h-10 resize-none" value={message} onChange={e => setMessage(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} />
+                <Button onClick={sendMessage} className="shrink-0 h-10" disabled={isLoadingMessage || !message.trim() || !selectedDocument}>
+                  {isLoadingMessage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Save bar — hidden on Chat tab */}
+      {activeTab !== 'chat' && <div className="shrink-0 border-t bg-white -mx-6 px-6 py-2 flex items-center justify-between">
+        {lastSavedAt && (
+          <span className="text-xs text-muted-foreground">
+            Last saved: {lastSavedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {lastSavedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+          </span>
+        )}
+        <div className="ml-auto">
+          <Button variant={hasChanges ? "default" : "secondary"} size="sm" onClick={handleSaveChanges} disabled={!hasChanges || isSaving}
+            className={cn("transition-all duration-200", !hasChanges && "opacity-60", recentlySaved && "bg-green-600 hover:bg-green-700")}>
+            {isSaving ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Saving...</>
+              : recentlySaved ? <><Check className="h-4 w-4 mr-1" />Saved!</>
+              : hasChanges ? <><Save className="h-4 w-4 mr-1" />Save Changes</>
+              : <><Save className="h-4 w-4 mr-1" />No changes</>}
+          </Button>
+        </div>
+      </div>}
     </div>
   );
 }
