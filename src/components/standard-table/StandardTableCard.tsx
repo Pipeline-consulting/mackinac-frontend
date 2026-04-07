@@ -61,7 +61,9 @@ export function StandardTableCard<T>({
         <div className="flex-1 min-w-0 space-y-2">
           {visibleColumns.map((col) => (
             <div key={col.id} className="flex flex-col gap-0.5">
-              {showHeaders && <span className="text-xs text-muted-foreground font-medium">{col.header}</span>}
+              {showHeaders && !col.hideHeaderOnCard && (
+                <span className="text-xs text-muted-foreground font-medium">{col.header}</span>
+              )}
               <div className="text-sm">{getCellValue(col, row)}</div>
             </div>
           ))}

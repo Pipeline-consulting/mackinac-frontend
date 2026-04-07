@@ -11,6 +11,7 @@ export interface ColumnDef<T> {
   hidden?: boolean;
   className?: string;
   hideOnMobile?: boolean;
+  hideHeaderOnCard?: boolean;
 }
 
 export interface RowAction<T> {

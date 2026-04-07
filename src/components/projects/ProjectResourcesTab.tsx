@@ -68,6 +68,7 @@ interface ProjectResourcesTabProps {
   onFileRemove: (id: string) => void;
   onNoteDelete: (id: string) => void;
   onHighlightDelete: (id: string) => void;
+  onPdfFileOpen: (file: ProjectFile) => void;
 }
 
 
@@ -92,6 +93,10 @@ function getDeleteLabel(row: ResourceRow): string {
 
 function isImageFile(file: ProjectFile): boolean {
   return file.type.toLowerCase().includes("image") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
+}
+
+function isPdfFile(file: ProjectFile): boolean {
+  return file.type.toLowerCase().includes("pdf") || file.name.toLowerCase().endsWith(".pdf");
 }
 
 function matchesSearch(row: ResourceRow, normalizedQuery: string): boolean {
@@ -182,6 +187,7 @@ export function ProjectResourcesTab({
   onFileRemove,
   onNoteDelete,
   onHighlightDelete,
+  onPdfFileOpen,
 }: ProjectResourcesTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -212,7 +218,7 @@ export function ProjectResourcesTab({
       if (row.data.archiveId && onArchiveView) { onArchiveView(row.data.archiveId); } else { toast.error("No archived content available for this link yet"); }
       return;
     }
-    if (row.resourceType === "file") { isImageFile(row.data) ? onFileImageOpen(row.data) : onFileDownload(row.data.id); return; }
+    if (row.resourceType === "file") { isImageFile(row.data) ? onFileImageOpen(row.data) : isPdfFile(row.data) ? onPdfFileOpen(row.data) : onFileDownload(row.data.id); return; }
     if (row.resourceType === "screenshot") { onScreenshotOpen(row.data); return; }
     if (row.resourceType === "note") { onNoteOpen(row.data); return; }
     onHighlightOpen(row.data);

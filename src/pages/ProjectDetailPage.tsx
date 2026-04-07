@@ -17,6 +17,7 @@ import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { InboxReviewPanel } from "@/components/projects/InboxReviewPanel";
+import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
 import { Input } from "@/components/ui/input";
 import { StandardTable, type ColumnDef } from "@/components/standard-table";
 import type { ProjectDocument } from "@/contexts/ProjectsContext";
@@ -52,6 +53,7 @@ const documentColumns: ColumnDef<ProjectDocument>[] = [
   {
     id: "title",
     header: "Document",
+    hideHeaderOnCard: true,
     cell: (doc) => (
       <div className="flex items-center gap-3">
         <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -189,6 +191,7 @@ export default function ProjectDetailPage() {
   const [isCreatingNote, setIsCreatingNote] = useState(false);
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
   const [resourcesPanelDocId, setResourcesPanelDocId] = useState<string | null>(null);
+  const [openPdfFile, setOpenPdfFile] = useState<ProjectFile | null>(null);
 
   const [isDocumentsPanelCollapsed, setIsDocumentsPanelCollapsed] = useState(false);
 
@@ -308,6 +311,7 @@ export default function ProjectDetailPage() {
     setOpenScreenshot(null);
     setOpenNote(null);
     setOpenHighlight(null);
+    setOpenPdfFile(null);
     setIsCreatingNote(false);
     setResourcesPanelDocId(null);
   };
@@ -391,9 +395,16 @@ export default function ProjectDetailPage() {
     setOpenArchiveId(null);
     setOpenScreenshot(null);
     setOpenNote(null);
+    setOpenPdfFile(null);
     setIsCreatingNote(false);
     setResourcesPanelDocId(null);
     setOpenHighlight(highlight);
+    ensureResourcesPanelOpen();
+  };
+
+  const handleOpenPdfFile = (file: ProjectFile) => {
+    closePanels();
+    setOpenPdfFile(file);
     ensureResourcesPanelOpen();
   };
 
@@ -722,6 +733,7 @@ export default function ProjectDetailPage() {
         onHighlightOpen={handleOpenHighlight}
         onNoteDelete={handleDeleteNote}
         onHighlightDelete={handleDeleteHighlight}
+        onPdfFileOpen={handleOpenPdfFile}
       />
     </div>
   );
@@ -1076,7 +1088,7 @@ export default function ProjectDetailPage() {
             style={isProjectChatCollapsed && isDocumentsPanelCollapsed ? { flex: 1 } : { width: `${resourcesWidth}px`, flexShrink: 0 }}
           >
             <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
-              {resourcesPanelDocId || openArchiveId || openScreenshot || isNoteEditorOpen || openHighlight || selectedResourceInboxItem ? (
+              {resourcesPanelDocId || openArchiveId || openScreenshot || openPdfFile || isNoteEditorOpen || openHighlight || selectedResourceInboxItem ? (
                 <button
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
                   onClick={() => { closePanels(); setSelectedResourceInboxItem(null); }}
@@ -1123,6 +1135,12 @@ export default function ProjectDetailPage() {
             <div className="flex-1 min-h-0 overflow-hidden">
               {resourcesPanelDocId ? (
                 <DocumentViewerPanel docId={resourcesPanelDocId} hideSaveAction />
+              ) : openPdfFile ? (
+                <PdfViewerPanel
+                  file={openPdfFile}
+                  defaultProjectId={projectId}
+                  onDownload={() => downloadProjectFile(openPdfFile.id)}
+                />
               ) : openHighlight ? (
                 <HighlightEditorPanel
                   highlight={openHighlight}
