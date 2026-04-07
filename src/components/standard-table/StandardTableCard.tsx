@@ -40,6 +40,7 @@ export function StandardTableCard<T>({
   onSelectToggle,
 }: StandardTableCardProps<T>) {
   const visibleColumns = columns.filter((col) => !col.hidden);
+  const showHeaders = visibleColumns.length > 1;
   const visibleActions = actions?.filter((a) => !a.hidden?.(row));
   const hasActions = visibleActions && visibleActions.length > 0;
 
@@ -60,7 +61,7 @@ export function StandardTableCard<T>({
         <div className="flex-1 min-w-0 space-y-2">
           {visibleColumns.map((col) => (
             <div key={col.id} className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground font-medium">{col.header}</span>
+              {showHeaders && <span className="text-xs text-muted-foreground font-medium">{col.header}</span>}
               <div className="text-sm">{getCellValue(col, row)}</div>
             </div>
           ))}

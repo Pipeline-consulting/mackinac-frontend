@@ -67,7 +67,7 @@ const documentColumns: ColumnDef<ProjectDocument>[] = [
   {
     id: "updatedAt",
     header: "Updated",
-    className: "w-28 text-right",
+    className: "text-right whitespace-nowrap",
     hideOnMobile: true,
     cell: (doc) => (
       <span className="text-xs text-muted-foreground whitespace-nowrap">
