@@ -76,7 +76,7 @@ export function HighlightDrawer({
   // Use selectedText directly since parent now provides stable payload
   const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
-  const canSave = isEditing || note.trim().length > 0;
+  const canSave = true;
 
   useEffect(() => {
     if (existingHighlight && open) {
@@ -196,7 +196,7 @@ export function HighlightDrawer({
           {/* Note Section - fills remaining space */}
           <div className="flex-1 flex flex-col space-y-2 min-h-0">
             <Label htmlFor="note" className="text-sm font-medium">
-              Note {!isEditing && <span className="text-destructive">*</span>}
+              Note
             </Label>
             <Textarea
               id="note"

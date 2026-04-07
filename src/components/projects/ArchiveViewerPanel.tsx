@@ -26,9 +26,10 @@ interface ArchiveContent {
 
 interface ArchiveViewerPanelProps {
   archiveId: string;
+  defaultProjectId?: string;
 }
 
-export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
+export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewerPanelProps) {
   const [content, setContent] = useState<ArchiveContent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -346,6 +347,8 @@ export function ArchiveViewerPanel({ archiveId }: ArchiveViewerPanelProps) {
         selectedText={textToHighlight}
         documentId={archiveId}
         editingHighlightId={editingHighlightId}
+        defaultProjectId={defaultProjectId}
+        hideProjectSelector={!!defaultProjectId}
       />
     </div>
   );

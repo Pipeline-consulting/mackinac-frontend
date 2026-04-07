@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Save, StickyNote } from "lucide-react";
+import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TipTapEditor } from "./TipTapEditor";
 import type { ProjectNote } from "@/contexts/ProjectsContext";
@@ -11,7 +11,7 @@ interface NoteEditorPanelProps {
   onClose: () => void;
 }
 
-export function NoteEditorPanel({ note, isNew, onSave }: NoteEditorPanelProps) {
+export function NoteEditorPanel({ note, onSave }: NoteEditorPanelProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
@@ -44,25 +44,14 @@ export function NoteEditorPanel({ note, isNew, onSave }: NoteEditorPanelProps) {
 
   return (
     <div className="flex flex-col h-full bg-white">
-      {/* Title row */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
-        <StickyNote className="h-4 w-4 text-primary flex-shrink-0" />
-        <input
-          type="text"
-          placeholder={isNew ? "New Note" : "Note title..."}
-          value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
-          className="text-sm font-medium bg-transparent border-0 outline-none flex-1 min-w-0 placeholder:text-muted-foreground"
-          autoFocus={isNew}
-        />
-      </div>
-
-      {/* Editor */}
+      {/* Editor with inline title */}
       <div className="flex-1 min-h-0">
         <TipTapEditor
           content={content}
           onChange={handleContentChange}
           placeholder="Write your note..."
+          title={title}
+          onTitleChange={handleTitleChange}
         />
       </div>
 

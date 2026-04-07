@@ -35,12 +35,14 @@ interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
   hideSaveAction?: boolean;
+  defaultProjectId?: string;
 }
 
 export function DocumentViewerPanel({
   docId,
   searchQuery: initialSearchQuery = '',
   hideSaveAction = false,
+  defaultProjectId,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
@@ -525,6 +527,8 @@ export function DocumentViewerPanel({
         selectedText={textToHighlight}
         documentId={docId}
         editingHighlightId={editingHighlightId}
+        defaultProjectId={defaultProjectId}
+        hideProjectSelector={!!defaultProjectId}
       />
 
       {/* Save to Project Dialog */}

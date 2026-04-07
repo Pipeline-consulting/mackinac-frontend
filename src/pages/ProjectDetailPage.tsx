@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star, Upload, Loader2, Link as LinkIcon, Inbox, ChevronLeft, Download, Link2 } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, X, Archive, Star, Upload, Loader2, Link as LinkIcon, Inbox, ChevronLeft, Download, Link2, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
@@ -704,9 +704,31 @@ export default function ProjectDetailPage() {
             <SelectItem value="note">Notes</SelectItem>
           </SelectContent>
         </Select>
-        <Button size="icon" variant="default" className="h-9 w-9 shrink-0" onClick={() => setIsAddFileDialogOpen(true)}>
-          <Plus className="h-4 w-4" />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="default" className="h-9 w-9 shrink-0">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setIsAddFileDialogOpen(true)}>
+              <LinkIcon className="h-4 w-4 mr-2" />
+              File or Link
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => {
+              setOpenArchiveId(null);
+              setOpenScreenshot(null);
+              setOpenNote(null);
+              setOpenHighlight(null);
+              setResourcesPanelDocId(null);
+              setIsCreatingNote(true);
+              ensureResourcesPanelOpen();
+            }}>
+              <NotebookPen className="h-4 w-4 mr-2" />
+              Note
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <ProjectResourcesTab
@@ -966,6 +988,7 @@ export default function ProjectDetailPage() {
                     savingTimerRef.current = setTimeout(() => setIsSaving(false), 1500);
                   }}
                   onTitleChange={(title) => updateDocument(openDocument.id, { title })}
+                  defaultProjectId={projectId}
                 />
               ) : (
                 <div className="mt-0">
@@ -1000,7 +1023,7 @@ export default function ProjectDetailPage() {
                       </div>
                     </div>
                   ) : openDocumentId ? (
-                    <DocumentViewerPanel docId={openDocumentId} hideSaveAction />
+                    <DocumentViewerPanel docId={openDocumentId} hideSaveAction defaultProjectId={projectId} />
                   ) : (
                     <>
                       <div className="flex items-center gap-2 mb-4">
@@ -1134,7 +1157,7 @@ export default function ProjectDetailPage() {
             </div>
             <div className="flex-1 min-h-0 overflow-hidden">
               {resourcesPanelDocId ? (
-                <DocumentViewerPanel docId={resourcesPanelDocId} hideSaveAction />
+                <DocumentViewerPanel docId={resourcesPanelDocId} hideSaveAction defaultProjectId={projectId} />
               ) : openPdfFile ? (
                 <PdfViewerPanel
                   file={openPdfFile}
@@ -1152,7 +1175,7 @@ export default function ProjectDetailPage() {
                   hideHeader={true}
                 />
               ) : openArchiveId ? (
-                <ArchiveViewerPanel archiveId={openArchiveId} />
+                <ArchiveViewerPanel archiveId={openArchiveId} defaultProjectId={projectId} />
               ) : openScreenshot ? (
                 <div className="flex flex-col h-full">
                   <div className="flex-1 min-h-0 overflow-auto px-4 py-3">
