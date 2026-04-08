@@ -33,6 +33,7 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
+import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -180,7 +181,10 @@ export default function RegulationDetailsPage() {
       title: content.title || content.section_number || 'Untitled Regulation',
       regulationId: content.section_number || content._id || documentData.id || id,
       department: documentData.source || content.source || 'Unknown Department',
-      division: content.act_info?.act_description || 'Regulatory Affairs',
+      division:
+        content.act_info?.act_description ||
+        [content.article_name, content.article_title].filter(Boolean).join(' - ') ||
+        'Regulatory Affairs',
       filed: content.scraped_at ? formatLocalDate(content.scraped_at) : 'N/A',
       effective: content.is_active ? 'Active' : 'N/A',
       status: content.is_repealed ? 'Under Review' as const : 'Active' as const,
@@ -193,7 +197,7 @@ export default function RegulationDetailsPage() {
         content.source_url || documentData.source_url
       ),
       bureau: documentData.bureau,
-      section_number: documentData.section_number,
+      section_number: documentData.section_number || content.section_number || String(content.section_id || ''),
       last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
       effective_status: documentData.effective_status,
       content: documentData.content,
@@ -240,6 +244,8 @@ export default function RegulationDetailsPage() {
         raw_data: documentData || {},
         metadata: {
           title: documentData?.title || 'Untitled Document',
+          article_name: undefined,
+          article_title: undefined,
           source_url: documentData?.source_url
         }
       };
@@ -584,6 +590,16 @@ export default function RegulationDetailsPage() {
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}
                                 title={formattedDocument.metadata?.title}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : formattedDocument.metadata?.article_name || formattedDocument.metadata?.article_title ? (
+                              <ConstitutionDocumentFormatter
+                                articleName={formattedDocument.metadata?.article_name}
+                                articleTitle={formattedDocument.metadata?.article_title}
+                                title={formattedDocument.metadata?.title}
+                                content={formattedDocument.content}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}
