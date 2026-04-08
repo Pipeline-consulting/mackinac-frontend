@@ -1267,7 +1267,6 @@ export const api = {
     files?: File[],
     conversation?: Array<{ role: string; content: string }>,
     web_search?: boolean,  // Enable web search for this request
-    modelName?: string,
     onToken?: (data: any) => void,
     onStatus?: (message: string) => void,
     onFinal?: (data: any) => void,
@@ -1287,11 +1286,6 @@ export const api = {
       // Add web_search flag
       formData.append('web_search', String(web_search || false));
 
-      if (modelName && modelName.trim() !== '') {
-        // Send model selection as JSON payload while still using multipart form uploads.
-        formData.append('llm_model_config', JSON.stringify({ model: modelName.trim() }));
-      }
-      
       // Add conversation history if provided
       if (conversation && conversation.length > 0) {
         formData.append('conversation', JSON.stringify(conversation));

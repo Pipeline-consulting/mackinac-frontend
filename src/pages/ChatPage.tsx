@@ -122,11 +122,6 @@ interface Message {
   streamStartMs?: number;
 }
 
-const AVAILABLE_CHAT_MODELS = (import.meta.env.VITE_CHAT_MODELS || "openai/gpt-4.1")
-  .split(",")
-  .map((model) => model.trim())
-  .filter((model) => model.length > 0);
-
 interface ChatPageSnapshot {
   messages: Message[];
   conversationId: string;
@@ -269,9 +264,6 @@ export default function ChatPage() {
   
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
-  const [selectedChatModel, setSelectedChatModel] = useState<string>(
-    AVAILABLE_CHAT_MODELS[0] || "openai/gpt-4.1"
-  );
 
   // Text selection highlighting state
   const [selectedText, setSelectedText] = useState("");
@@ -867,7 +859,6 @@ export default function ChatPage() {
                 undefined,
                 conversationHistory.length > 0 ? conversationHistory : undefined,
                 webSearchEnabled, // Pass web search toggle state
-                selectedChatModel,
                 (data) => {
                   console.log('Auto-send token received:', data);
                   setMessages(prev => prev.map(msg => {
@@ -1331,7 +1322,6 @@ export default function ChatPage() {
           selectedFiles.length > 0 ? selectedFiles : undefined,
           conversationHistory.length > 0 ? conversationHistory : undefined,
           webSearchEnabled, // Pass web search toggle state
-          selectedChatModel,
           // onToken
           (data) => {
             console.log('Token received:', data);
@@ -1674,7 +1664,6 @@ export default function ChatPage() {
           undefined,
           undefined, // conversation history
           webSearchEnabled, // Pass web search toggle state
-          selectedChatModel,
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
@@ -1940,9 +1929,6 @@ export default function ChatPage() {
           onTemplateChange={handleTemplateChange}
           webSearchEnabled={webSearchEnabled}
           onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
-          availableChatModels={AVAILABLE_CHAT_MODELS}
-          selectedChatModel={selectedChatModel}
-          onChatModelChange={setSelectedChatModel}
         />
       ) : (
         <>
@@ -2339,23 +2325,6 @@ export default function ChatPage() {
                       </SelectContent>
                     </Select>
 
-                    <Select
-                      value={selectedChatModel}
-                      onValueChange={setSelectedChatModel}
-                      disabled={isLoading || uploadingFiles}
-                    >
-                      <SelectTrigger className="h-8 w-auto min-w-[170px] text-xs bg-background">
-                        <SelectValue placeholder="AI Model" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover z-50">
-                        {AVAILABLE_CHAT_MODELS.map((modelName) => (
-                          <SelectItem key={modelName} value={modelName} className="text-xs">
-                            {modelName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    
                     <Button 
                       onClick={handleSendMessage} 
                       disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 

@@ -18,6 +18,11 @@ interface DocumentAgentDetailProps {
 
 export function DocumentAgentDetail({ agent }: DocumentAgentDetailProps) {
   const { user } = useAuth();
+  const availableChatModels = (import.meta.env.VITE_CHAT_MODELS || "openai/gpt-4.1")
+    .split(",")
+    .map((model: string) => model.trim())
+    .filter((model: string) => model.length > 0);
+  const defaultTemplateModel = availableChatModels[0] || "openai/gpt-4.1";
 
   const defaultSystemPrompt = `You are a document generation assistant designed to help users create professional documents. Your role is to take user inputs, outlines, and notes and transform them into well-structured, coherent documents.
 
@@ -40,13 +45,25 @@ Guidelines:
   const [editableTemplateName, setEditableTemplateName] = useState('');
   const [editableTemplateDescription, setEditableTemplateDescription] = useState('');
   const [editableTemplateInstructions, setEditableTemplateInstructions] = useState('');
+  const [editableTemplateModel, setEditableTemplateModel] = useState(defaultTemplateModel);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
 
-  const isTemplateDirty = (template: PromptTemplate | null, name: string, description: string, instructions: string) => {
+  const isTemplateDirty = (
+    template: PromptTemplate | null,
+    name: string,
+    description: string,
+    instructions: string,
+    model: string
+  ) => {
     if (!template) return name.trim().length > 0 || instructions.trim().length > 0;
-    return name !== template.name || description !== template.description || instructions !== template.instructions;
+    return (
+      name !== template.name ||
+      description !== template.description ||
+      instructions !== template.instructions ||
+      model !== (template.model || defaultTemplateModel)
+    );
   };
 
   useEffect(() => {
@@ -66,10 +83,12 @@ Guidelines:
         setEditableTemplateName(nextSelected.name);
         setEditableTemplateDescription(nextSelected.description);
         setEditableTemplateInstructions(nextSelected.instructions);
+        setEditableTemplateModel(nextSelected.model || defaultTemplateModel);
       } else {
         setEditableTemplateName('');
         setEditableTemplateDescription('');
         setEditableTemplateInstructions('');
+        setEditableTemplateModel(defaultTemplateModel);
       }
       setHasUnsavedChanges(false);
     } catch (error) {
@@ -88,6 +107,7 @@ Guidelines:
       setEditableTemplateName('');
       setEditableTemplateDescription('');
       setEditableTemplateInstructions('');
+      setEditableTemplateModel(defaultTemplateModel);
       setHasUnsavedChanges(false);
       return;
     }
@@ -98,22 +118,60 @@ Guidelines:
     setEditableTemplateName(template.name);
     setEditableTemplateDescription(template.description);
     setEditableTemplateInstructions(template.instructions);
+    setEditableTemplateModel(template.model || defaultTemplateModel);
     setHasUnsavedChanges(false);
   };
 
   const handleTemplateNameChange = (value: string) => {
     setEditableTemplateName(value);
-    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, value, editableTemplateDescription, editableTemplateInstructions));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        selectedTemplate,
+        value,
+        editableTemplateDescription,
+        editableTemplateInstructions,
+        editableTemplateModel
+      )
+    );
   };
 
   const handleTemplateDescriptionChange = (value: string) => {
     setEditableTemplateDescription(value);
-    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, editableTemplateName, value, editableTemplateInstructions));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        selectedTemplate,
+        editableTemplateName,
+        value,
+        editableTemplateInstructions,
+        editableTemplateModel
+      )
+    );
   };
 
   const handleTemplateInstructionsChange = (value: string) => {
     setEditableTemplateInstructions(value);
-    setHasUnsavedChanges(isTemplateDirty(selectedTemplate, editableTemplateName, editableTemplateDescription, value));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        selectedTemplate,
+        editableTemplateName,
+        editableTemplateDescription,
+        value,
+        editableTemplateModel
+      )
+    );
+  };
+
+  const handleTemplateModelChange = (value: string) => {
+    setEditableTemplateModel(value);
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        selectedTemplate,
+        editableTemplateName,
+        editableTemplateDescription,
+        editableTemplateInstructions,
+        value
+      )
+    );
   };
 
   const handleSaveTemplate = async () => {
@@ -128,6 +186,7 @@ Guidelines:
           name: editableTemplateName.trim(),
           description: editableTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
           instructions: editableTemplateInstructions.trim(),
+          model: editableTemplateModel,
           created_by: user!.id,
         });
         await loadTemplates(newTemplate.id);
@@ -138,6 +197,7 @@ Guidelines:
           name: editableTemplateName.trim(),
           description: editableTemplateDescription.trim(),
           instructions: editableTemplateInstructions.trim(),
+          model: editableTemplateModel,
         });
         await loadTemplates(selectedTemplate.id);
         toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" updated successfully` });
@@ -157,15 +217,18 @@ Guidelines:
         setEditableTemplateName(fallback.name);
         setEditableTemplateDescription(fallback.description);
         setEditableTemplateInstructions(fallback.instructions);
+        setEditableTemplateModel(fallback.model || defaultTemplateModel);
       } else {
         setEditableTemplateName('');
         setEditableTemplateDescription('');
         setEditableTemplateInstructions('');
+        setEditableTemplateModel(defaultTemplateModel);
       }
     } else if (selectedTemplate) {
       setEditableTemplateName(selectedTemplate.name);
       setEditableTemplateDescription(selectedTemplate.description);
       setEditableTemplateInstructions(selectedTemplate.instructions);
+      setEditableTemplateModel(selectedTemplate.model || defaultTemplateModel);
     }
     setHasUnsavedChanges(false);
   };
@@ -263,6 +326,21 @@ Guidelines:
       <div className="flex-1 overflow-y-auto min-h-0">
         {selectedTemplate || isCreatingNew ? (
           <div className="flex h-full min-h-0 flex-col gap-4 py-4">
+            <div className="space-y-2 shrink-0">
+              <Label htmlFor="template-model">Model</Label>
+              <Select value={editableTemplateModel} onValueChange={handleTemplateModelChange}>
+                <SelectTrigger id="template-model">
+                  <SelectValue placeholder="Select model" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableChatModels.map((modelName) => (
+                    <SelectItem key={modelName} value={modelName}>
+                      {modelName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2 shrink-0">
               <Label htmlFor="template-name">Template Name *</Label>
               <Input

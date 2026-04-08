@@ -23,6 +23,11 @@ interface ChatAgentDetailProps {
 
 export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
   const { user } = useAuth();
+  const availableChatModels = (import.meta.env.VITE_CHAT_MODELS || "openai/gpt-4.1")
+    .split(",")
+    .map((model: string) => model.trim())
+    .filter((model: string) => model.length > 0);
+  const defaultTemplateModel = availableChatModels[0] || "openai/gpt-4.1";
 
   // Q&A Testing State
   const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
@@ -40,6 +45,7 @@ export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
   const [editableTemplateName, setEditableTemplateName] = useState('');
   const [editableTemplateDescription, setEditableTemplateDescription] = useState('');
   const [editableInstructions, setEditableInstructions] = useState('');
+  const [editableTemplateModel, setEditableTemplateModel] = useState(defaultTemplateModel);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
@@ -66,9 +72,20 @@ Guidelines:
     );
   };
 
-  const isTemplateDirty = (template: PromptTemplate | null, name: string, description: string, instructions: string) => {
+  const isTemplateDirty = (
+    template: PromptTemplate | null,
+    name: string,
+    description: string,
+    instructions: string,
+    model: string
+  ) => {
     if (!template) return name.trim().length > 0 || instructions.trim().length > 0;
-    return name !== template.name || description !== template.description || instructions !== template.instructions;
+    return (
+      name !== template.name ||
+      description !== template.description ||
+      instructions !== template.instructions ||
+      model !== (template.model || defaultTemplateModel)
+    );
   };
 
   useEffect(() => { loadTemplates(); }, []);
@@ -86,11 +103,13 @@ Guidelines:
         setEditableTemplateName(next.name);
         setEditableTemplateDescription(next.description);
         setEditableInstructions(next.instructions);
+        setEditableTemplateModel(next.model || defaultTemplateModel);
         await loadQAResultsForTemplate(next.id);
       } else {
         setEditableTemplateName('');
         setEditableTemplateDescription('');
         setEditableInstructions(defaultSystemPrompt);
+        setEditableTemplateModel(defaultTemplateModel);
         await loadQAQuestions();
       }
       setHasUnsavedChanges(false);
@@ -153,6 +172,7 @@ Guidelines:
       setEditableTemplateName('');
       setEditableTemplateDescription('');
       setEditableInstructions('');
+      setEditableTemplateModel(defaultTemplateModel);
       setHasUnsavedChanges(false);
       return;
     }
@@ -163,23 +183,61 @@ Guidelines:
     setEditableTemplateName(template.name);
     setEditableTemplateDescription(template.description);
     setEditableInstructions(template.instructions);
+    setEditableTemplateModel(template.model || defaultTemplateModel);
     setHasUnsavedChanges(false);
     loadQAResultsForTemplate(template.id);
   };
 
   const handleTemplateNameChange = (value: string) => {
     setEditableTemplateName(value);
-    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, value, editableTemplateDescription, editableInstructions));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        isCreatingNew ? null : activeTemplate,
+        value,
+        editableTemplateDescription,
+        editableInstructions,
+        editableTemplateModel
+      )
+    );
   };
 
   const handleTemplateDescriptionChange = (value: string) => {
     setEditableTemplateDescription(value);
-    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, editableTemplateName, value, editableInstructions));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        isCreatingNew ? null : activeTemplate,
+        editableTemplateName,
+        value,
+        editableInstructions,
+        editableTemplateModel
+      )
+    );
   };
 
   const handleInstructionsChange = (value: string) => {
     setEditableInstructions(value);
-    setHasUnsavedChanges(isTemplateDirty(isCreatingNew ? null : activeTemplate, editableTemplateName, editableTemplateDescription, value));
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        isCreatingNew ? null : activeTemplate,
+        editableTemplateName,
+        editableTemplateDescription,
+        value,
+        editableTemplateModel
+      )
+    );
+  };
+
+  const handleTemplateModelChange = (value: string) => {
+    setEditableTemplateModel(value);
+    setHasUnsavedChanges(
+      isTemplateDirty(
+        isCreatingNew ? null : activeTemplate,
+        editableTemplateName,
+        editableTemplateDescription,
+        editableInstructions,
+        value
+      )
+    );
   };
 
   const handleSaveTemplate = async () => {
@@ -194,6 +252,7 @@ Guidelines:
           name: editableTemplateName.trim(),
           description: editableTemplateDescription.trim() || `Template created on ${formatLocalDateTime(new Date().toISOString())}`,
           instructions: editableInstructions.trim(),
+          model: editableTemplateModel,
           created_by: user!.id,
         });
         await loadTemplates(newTemplate.id);
@@ -204,6 +263,7 @@ Guidelines:
           name: editableTemplateName.trim(),
           description: editableTemplateDescription.trim(),
           instructions: editableInstructions.trim(),
+          model: editableTemplateModel,
         });
         await loadTemplates(activeTemplate.id);
         toast({ title: "Success", description: `Template "${editableTemplateName.trim()}" updated successfully` });
@@ -223,15 +283,18 @@ Guidelines:
         setEditableTemplateName(fallback.name);
         setEditableTemplateDescription(fallback.description);
         setEditableInstructions(fallback.instructions);
+        setEditableTemplateModel(fallback.model || defaultTemplateModel);
       } else {
         setEditableTemplateName('');
         setEditableTemplateDescription('');
         setEditableInstructions(defaultSystemPrompt);
+        setEditableTemplateModel(defaultTemplateModel);
       }
     } else if (activeTemplate) {
       setEditableTemplateName(activeTemplate.name);
       setEditableTemplateDescription(activeTemplate.description);
       setEditableInstructions(activeTemplate.instructions);
+      setEditableTemplateModel(activeTemplate.model || defaultTemplateModel);
     }
     setHasUnsavedChanges(false);
   };
@@ -412,6 +475,21 @@ Guidelines:
         <TabsContent value="instructions" className="flex-1 overflow-y-auto min-h-0 mt-0">
           {activeTemplate || isCreatingNew ? (
             <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="template-model">Model</Label>
+                <Select value={editableTemplateModel} onValueChange={handleTemplateModelChange}>
+                  <SelectTrigger id="template-model">
+                    <SelectValue placeholder="Select model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableChatModels.map((modelName) => (
+                      <SelectItem key={modelName} value={modelName}>
+                        {modelName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="template-name">Template Name *</Label>
                 <Input id="template-name" value={editableTemplateName} onChange={e => handleTemplateNameChange(e.target.value)} placeholder="e.g., Customer Service Agent v2" />
