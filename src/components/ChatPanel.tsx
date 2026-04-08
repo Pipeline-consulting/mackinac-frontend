@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +65,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -151,6 +151,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
     setMessages(prev => [...prev, userMessage]);
     setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setSelectedFiles([]);
     setIsLoading(true);
 
@@ -486,21 +487,6 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
   return (
     <div className="flex flex-col h-full w-full border-l bg-background">
-      {/* Header */}
-      <div className="shrink-0 border-b border-border">
-        <div className="flex h-[52px] items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4" />
-            <span className="font-medium text-sm">AI Assistant</span>
-          </div>
-          {onToggle && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onToggle}>
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
-      </div>
-
       {/* Messages */}
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
@@ -642,7 +628,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       </ScrollArea>
 
       {/* Input area */}
-      <div className="p-4 border-t">
+      <div className="p-4">
         {selectedFiles.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {selectedFiles.map((file, index) => (
@@ -663,13 +649,22 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
         
         <div className="flex gap-2">
           <div className="flex-1 relative">
-            <Input
+            <Textarea
+              ref={textareaRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyPress={handleKeyPress}
+              onChange={(e) => {
+                setInput(e.target.value);
+                const el = textareaRef.current;
+                if (el) {
+                  el.style.height = "auto";
+                  el.style.height = `${el.scrollHeight}px`;
+                }
+              }}
+              onKeyDown={handleKeyPress}
               placeholder="Type your message..."
               disabled={isLoading || !selectedSourceId}
-              className="pr-10"
+              className="pr-10 resize-none overflow-hidden min-h-0"
+              rows={1}
             />
             <Button
               variant="ghost"

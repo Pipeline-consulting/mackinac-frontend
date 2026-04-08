@@ -27,9 +27,6 @@ import AINotesManagementPage from "./pages/AINotesManagementPage";
 
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
-import AgentDetailsPage from "./pages/AgentDetailsPage";
-import ChatAgentDetailsPage from "./pages/ChatAgentDetailsPage";
-import DocumentAgentDetailsPage from "./pages/DocumentAgentDetailsPage";
 import HistoryPage from "./pages/HistoryPage";
 import RegulationDetailsPage from "./pages/RegulationDetailsPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -40,6 +37,8 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
 import NotFound from "./pages/NotFound";
 import ArchivePage from "./pages/ArchivePage";
+import StylePage from "./pages/StylePage";
+import FeedPage from "./pages/FeedPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
@@ -79,19 +78,9 @@ const App = () => (
                               <AgentsPage />
                             </ProtectedRoute>
                           } />
-                          <Route path="agents/chat-agent" element={
-                            <ProtectedRoute requiredRole="Admin">
-                              <ChatAgentDetailsPage />
-                            </ProtectedRoute>
-                          } />
-                          <Route path="agents/document-agent" element={
-                            <ProtectedRoute requiredRole="Admin">
-                              <DocumentAgentDetailsPage />
-                            </ProtectedRoute>
-                          } />
                           <Route path="agents/:id" element={
                             <ProtectedRoute requiredRole="Admin">
-                              <AgentDetailsPage />
+                              <AgentsPage />
                             </ProtectedRoute>
                           } />
                           <Route path="projects" element={<ProjectsPage />} />
@@ -106,8 +95,10 @@ const App = () => (
                           } />
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
+                          <Route path="feed" element={<FeedPage />} />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
                           <Route path="ai-notes-management" element={<AINotesManagementPage />} />
+                          <Route path="style" element={<StylePage />} />
                         </Route>
                         {/* AI Notes with standalone mobile layout */}
                         <Route path="/ai-notes" element={<AINotesLayout />}>

@@ -8,10 +8,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon, RefreshCw } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
+import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
+import { StandardTable, type ColumnDef } from '@/components/standard-table';
 import { Badge } from "../components/ui/badge";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
 
@@ -55,6 +54,7 @@ export default function SettingsPage() {
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [updatingRole, setUpdatingRole] = useState<string | null>(null);
   const [sendingReminder, setSendingReminder] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState("");
   
   // Check if current user is admin
   const isCurrentUserAdmin = user?.roles?.includes('admin') || false;
@@ -482,19 +482,106 @@ export default function SettingsPage() {
       setSendingReminder(null);
     }
   };
-  
+
+  const memberColumns: ColumnDef<TeamMember>[] = [
+    {
+      id: 'name',
+      header: 'Name',
+      accessorKey: 'name',
+      className: 'font-medium',
+    },
+    {
+      id: 'email',
+      header: 'Email',
+      accessorKey: 'email',
+      hideOnMobile: true,
+    },
+    {
+      id: 'role',
+      header: 'Role',
+      cell: (member) => (
+        <div className="flex items-center gap-2">
+          {isCurrentUserAdmin && member.id !== user?.id ? (
+            <Select
+              value={member.isAdmin ? 'admin' : 'user'}
+              onValueChange={(value) => handleRoleChange(member.id, member.roles, value as 'admin' | 'user')}
+              disabled={updatingRole === member.id}
+            >
+              <SelectTrigger className="w-[150px]" onClick={(e) => e.stopPropagation()}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="admin">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-3 w-3" />
+                    Admin
+                  </div>
+                </SelectItem>
+                <SelectItem value="user">
+                  <div className="flex items-center gap-2">
+                    <UserIcon className="h-3 w-3" />
+                    User
+                  </div>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <Badge variant={member.isAdmin ? 'default' : 'secondary'}>
+              {member.isAdmin ? (
+                <><ShieldCheck className="h-3 w-3 mr-1" />Admin</>
+              ) : (
+                <><UserIcon className="h-3 w-3 mr-1" />User</>
+              )}
+            </Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (member) => (
+        <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+          member.status === "Active" ? "bg-shakespeare-100 text-shakespeare-800" : "bg-yellow-100 text-yellow-800"
+        }`}>
+          {member.status}
+        </span>
+      ),
+    },
+  ];
+
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
-      
+    <div>
       <Tabs defaultValue="account" className="w-full">
-        <TabsList>
-          <TabsTrigger value="account">Account</TabsTrigger>
-          {isCurrentUserAdmin && <TabsTrigger value="members">Members</TabsTrigger>}
-          <TabsTrigger value="email-templates">Email Templates</TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value="account" className="mt-6 space-y-6">
+        <div className="border-b">
+          <div className="max-w-7xl mx-auto px-6 pt-6">
+            <h1 className="text-2xl font-bold mb-4">Settings</h1>
+          <TabsList className="h-auto bg-transparent p-0 gap-6">
+            <TabsTrigger
+              value="account"
+              className="px-0 pb-3 text-sm font-medium border-b-2 border-transparent rounded-none bg-transparent data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:shadow-none text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Account
+            </TabsTrigger>
+            {isCurrentUserAdmin && (
+              <TabsTrigger
+                value="members"
+                className="px-0 pb-3 text-sm font-medium border-b-2 border-transparent rounded-none bg-transparent data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:shadow-none text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Members
+              </TabsTrigger>
+            )}
+            <TabsTrigger
+              value="email-templates"
+              className="px-0 pb-3 text-sm font-medium border-b-2 border-transparent rounded-none bg-transparent data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:shadow-none text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Email Templates
+            </TabsTrigger>
+          </TabsList>
+          </div>
+        </div>
+
+        <TabsContent value="account" className="mt-6 space-y-6 max-w-7xl mx-auto px-6">
           {/* Profile Section */}
           <Card>
             <CardHeader>
@@ -624,10 +711,18 @@ export default function SettingsPage() {
         </TabsContent>
         
         {isCurrentUserAdmin && (
-          <TabsContent value="members" className="mt-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Team Members</CardTitle>
+          <TabsContent value="members" className="mt-6 max-w-7xl mx-auto px-6">
+            <StandardTable
+              search={{ value: memberSearch, onChange: setMemberSearch, placeholder: "Search members..." }}
+              data={teamMembers.filter(member =>
+                !hiddenUserEmails.includes(member.email) &&
+                (!memberSearch || member.name.toLowerCase().includes(memberSearch.toLowerCase()) || member.email.toLowerCase().includes(memberSearch.toLowerCase()))
+              )}
+              columns={memberColumns}
+              keyField="id"
+              loading={loadingMembers}
+              emptyMessage="No team members found"
+              headerActions={
                 <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
                   <DialogTrigger asChild>
                     <Button className="flex items-center gap-2">
@@ -642,21 +737,19 @@ export default function SettingsPage() {
                         Send an invitation to join your team. They'll receive an email with a link to accept.
                       </DialogDescription>
                     </DialogHeader>
-                    
                     <form onSubmit={handleInviteMember} className="space-y-4 py-4">
                       <div className="space-y-2">
                         <label className="text-sm font-medium">Name</label>
-                        <Input 
+                        <Input
                           value={newMemberName}
                           onChange={e => setNewMemberName(e.target.value)}
                           placeholder="Enter full name"
                           required
                         />
                       </div>
-                      
                       <div className="space-y-2">
                         <label className="text-sm font-medium">Email</label>
-                        <Input 
+                        <Input
                           type="email"
                           value={newMemberEmail}
                           onChange={e => setNewMemberEmail(e.target.value)}
@@ -664,7 +757,6 @@ export default function SettingsPage() {
                           required
                         />
                       </div>
-                      
                       <div className="space-y-2">
                         <label className="text-sm font-medium">Role</label>
                         <Select value={newMemberRole} onValueChange={setNewMemberRole}>
@@ -677,7 +769,6 @@ export default function SettingsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      
                       <DialogFooter className="gap-2">
                         <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
                           <Copy size={16} />
@@ -691,145 +782,28 @@ export default function SettingsPage() {
                     </form>
                   </DialogContent>
                 </Dialog>
-              </CardHeader>
-              <CardContent>
-                <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="w-24">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {loadingMembers ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-4">
-                            <div className="flex justify-center items-center gap-2">
-                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                              Loading team members...
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ) : teamMembers.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
-                            No team members found
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        teamMembers
-                          .filter(member => !hiddenUserEmails.includes(member.email))
-                          .map((member) => (
-                        <TableRow key={member.id}>
-                          <TableCell className="font-medium">{member.name}</TableCell>
-                          <TableCell>{member.email}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              {isCurrentUserAdmin && member.id !== user?.id ? (
-                                <Select 
-                                  value={member.isAdmin ? 'admin' : 'user'} 
-                                  onValueChange={(value) => handleRoleChange(member.id, member.roles, value as 'admin' | 'user')}
-                                  disabled={updatingRole === member.id}
-                                >
-                                  <SelectTrigger className="w-[150px]">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="admin">
-                                      <div className="flex items-center gap-2">
-                                        <ShieldCheck className="h-3 w-3" />
-                                        Admin
-                                      </div>
-                                    </SelectItem>
-                                    <SelectItem value="user">
-                                      <div className="flex items-center gap-2">
-                                        <UserIcon className="h-3 w-3" />
-                                        User
-                                      </div>
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              ) : (
-                                <Badge variant={member.isAdmin ? 'default' : 'secondary'}>
-                                  {member.isAdmin ? (
-                                    <><ShieldCheck className="h-3 w-3 mr-1" />Admin</>
-                                  ) : (
-                                    <><UserIcon className="h-3 w-3 mr-1" />User</>
-                                  )}
-                                </Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                             <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
-                               member.status === "Active" ? "bg-shakespeare-100 text-shakespeare-800" : "bg-yellow-100 text-yellow-800"
-                             }`}>
-                              {member.status}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1">
-                              {/* Send Reminder button - only for Pending users */}
-                              {member.status === 'Pending' && member.id !== user?.id && (
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
-                                  className="h-8 w-8 p-0"
-                                  onClick={() => handleSendReminder(member)}
-                                  disabled={sendingReminder === member.id}
-                                  title="Send reminder email"
-                                >
-                                  <span className="sr-only">Send reminder</span>
-                                  {sendingReminder === member.id ? (
-                                    <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
-                                  ) : (
-                                    <Mail className="h-4 w-4 text-shakespeare-600" />
-                                  )}
-                                </Button>
-                              )}
-                              {/* Delete button */}
-                              {member.id !== user?.id && (
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                      <span className="sr-only">Delete member</span>
-                                      <Trash2 className="h-4 w-4 text-red-500" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        This will remove {member.name} from your team. This action cannot be undone.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                      <AlertDialogAction onClick={() => handleDeleteMember(member.id)}>
-                                        Delete
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
+              }
+              actions={[
+                {
+                  label: 'Send Reminder',
+                  icon: Mail,
+                  onClick: (member) => handleSendReminder(member),
+                  hidden: (member) => member.status !== 'Pending' || member.id === user?.id,
+                },
+                {
+                  label: 'Remove',
+                  icon: Trash2,
+                  onClick: (member) => handleDeleteMember(member.id),
+                  variant: 'destructive',
+                  hidden: (member) => member.id === user?.id,
+                },
+              ]}
+              showViewToggle={false}
+            />
           </TabsContent>
         )}
 
-        <TabsContent value="email-templates" className="mt-6">
+        <TabsContent value="email-templates" className="mt-6 max-w-7xl mx-auto px-6">
           <EmailTemplatePreview />
         </TabsContent>
       </Tabs>

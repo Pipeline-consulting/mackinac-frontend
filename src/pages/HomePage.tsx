@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSavedRegulations } from "../contexts/SavedRegulationsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "sonner";
 import { api, MAC_SOURCE_ID, MCL_SOURCE_ID, DropdownDepartment, DropdownBureau, DropdownChapter, DropdownStatute, DropdownSection } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
@@ -422,108 +421,31 @@ export default function HomePage() {
 
   const hasOpenTabs = openTabs.length > 0;
   
-  // Loading skeleton component for reuse
-  const LoadingSkeleton = () => (
-    <div className="space-y-4">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="border border-mine-shaft-100 rounded-lg p-4 bg-card my-[14px]">
-          <div className="w-full">
-            <div className="flex items-baseline gap-2 mb-1">
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-5 w-64" />
-            </div>
-            <Skeleton className="h-4 w-48 mb-2" />
-            <div className="space-y-1 mb-3">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-            <div className="flex justify-between items-center mt-3">
-              <div className="flex items-center gap-4">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-3 w-24" />
-              </div>
-              <Skeleton className="h-5 w-16 rounded-full" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
   // Document list with pagination component for reuse
   const DocumentListWithPagination = () => (
-    <>
-      <FeedDocumentTable
-        documents={filteredRegulations}
-        searchQuery={searchQuery}
-        savedRegulations={savedRegulations}
-        onSave={(id) => {
-          const isSaved = savedRegulations.includes(id);
-          if (isSaved) {
-            toast.success("Removed from saved");
-          } else {
-            toast.success("Added to saved");
-          }
-        }}
-        onDocumentClick={handleDocumentClick}
-        activeDocId={activeTabId}
-      />
-      
-      <div className="flex justify-between items-center mt-6">
-        <div className="text-sm text-muted-foreground">
-          Showing {totalCount > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount} rules
-        </div>
-        
-        <div className="flex space-x-2">
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-            <ChevronLeft className="h-4 w-4" />
-            <span className="ml-1">Previous</span>
-          </Button>
-          
-          {totalPages <= 5 ?
-            Array.from({
-              length: totalPages
-            }, (_, i) => i + 1).map(pageNum => <Button key={pageNum} variant={currentPage === pageNum ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(pageNum)} className={currentPage === pageNum ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                  {pageNum}
-                </Button>) :
-            <>
-              <Button variant={currentPage === 1 ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(1)} className={currentPage === 1 ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                1
-              </Button>
-              
-              {currentPage > 3 && <Button variant="outline" size="sm" disabled>
-                  ...
-                </Button>}
-              
-              {currentPage > 2 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage - 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  {currentPage - 1}
-                </Button>}
-              
-              {currentPage !== 1 && currentPage !== totalPages && <Button variant="default" size="sm" className="bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700">
-                  {currentPage}
-                </Button>}
-              
-              {currentPage < totalPages - 1 && <Button variant="outline" size="sm" onClick={() => setCurrentPage(currentPage + 1)} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-                  {currentPage + 1}
-                </Button>}
-              
-              {currentPage < totalPages - 2 && <Button variant="outline" size="sm" disabled>
-                  ...
-                </Button>}
-              
-              <Button variant={currentPage === totalPages ? "default" : "outline"} size="sm" onClick={() => setCurrentPage(totalPages)} className={currentPage === totalPages ? "bg-shakespeare-500 hover:bg-shakespeare-50 text-white hover:text-shakespeare-700" : "hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300"}>
-                {totalPages}
-              </Button>
-            </>}
-          
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="hover:bg-shakespeare-50 hover:text-shakespeare-700 hover:border-shakespeare-300">
-            <span className="mr-1">Next</span>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-    </>
+    <FeedDocumentTable
+      documents={filteredRegulations}
+      searchQuery={searchQuery}
+      savedRegulations={savedRegulations}
+      onSave={(id) => {
+        const isSaved = savedRegulations.includes(id);
+        if (isSaved) {
+          toast.success("Removed from saved");
+        } else {
+          toast.success("Added to saved");
+        }
+      }}
+      onDocumentClick={handleDocumentClick}
+      activeDocId={activeTabId}
+      loading={loading}
+      pagination={{
+        currentPage,
+        totalPages,
+        totalCount,
+        itemsPerPage,
+        onPageChange: setCurrentPage,
+      }}
+    />
   );
 
   // Header controls component for reuse - search only
@@ -539,175 +461,94 @@ export default function HomePage() {
     </div>
   );
 
-  // Layout when document viewer is open - two columns from the very top
-  if (hasOpenTabs) {
-    return (
-      <div className="h-screen flex bg-mine-shaft-50 overflow-hidden">
-        {/* Left Column - 30% - Header controls + Navigation + Document List */}
-        <div className="w-[30%] flex-shrink-0 flex flex-col min-h-0 overflow-hidden">
-          {/* Header with Mode Selector */}
-          <div className="border-b border-border p-4">
-            <h1 className="text-xl font-bold mb-3">{isSearching ? `Search Results` : 'Library'}</h1>
-            <ModeSelector 
-              selectedMode={libraryMode} 
-              onChange={handleLibraryModeChange} 
-            />
-          </div>
-          
-          <div className="flex-1 flex flex-col min-h-0 p-4 overflow-hidden">
-            {libraryMode === 'recent' ? (
-              <div className="flex-1 min-h-0 overflow-auto">
-                <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
-              </div>
-            ) : (
-              <>
-                {/* Search and filters - vertical layout */}
-                <div className="flex-shrink-0 mb-4">
-                  <HeaderControls vertical />
-                </div>
-                
-                {/* Browse by Structure Navigation */}
-                {isMACSource && (
-                  <div className="flex-shrink-0 mb-4">
-                    <MACNavigation
-                      departments={macDepartments}
-                      bureaus={macBureaus}
-                      selectedDepartment={selectedDepartment}
-                      selectedBureau={selectedBureau}
-                      onDepartmentChange={handleMACDepartmentChange}
-                      onBureauChange={handleMACBureauChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
-                )}
-                
-                {isMCLSource && (
-                  <div className="flex-shrink-0 mb-4">
-                    <MCLNavigation
-                      chapters={mclChapters}
-                      statutes={mclStatutes}
-                      sections={mclSections}
-                      selectedChapter={selectedChapter}
-                      selectedStatute={selectedStatute}
-                      selectedSection={selectedSection}
-                      onChapterChange={handleMCLChapterChange}
-                      onStatuteChange={handleMCLStatuteChange}
-                      onSectionChange={handleMCLSectionChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
-                )}
-                
-                {/* Document List (scrollable) */}
-                <div className="flex-1 min-h-0 overflow-auto">
-                  {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-        
-        {/* Right Column - 70% - Document Tabs + Viewer starting from very top */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 border-l border-border overflow-hidden">
-          <div className="bg-card flex flex-col flex-1 min-h-0 overflow-hidden">
-            <DocumentTabs
-              tabs={openTabs}
-              activeTabId={activeTabId}
-              onTabClick={setActiveDocTab}
-              onTabClose={closeTab}
-            />
-            {activeTabId && (
-              <div className="flex-1 min-h-0 overflow-hidden">
-                <DocumentViewerPanel 
-                  docId={activeTabId} 
-                  searchQuery={searchQuery}
-                />
-              </div>
-            )}
-          </div>
+  return (
+    <div className="h-screen flex flex-col bg-background">
+      {/* Header */}
+      <div className="px-6 pt-6 max-w-7xl mx-auto w-full">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
         </div>
       </div>
-    );
-  }
-
-  // Layout when no document is open - full width header with 30/70 split below
-  return (
-    <div className="h-screen flex flex-col bg-mine-shaft-50">
-      {/* Full-width Header - Single row with title, tabs, and search */}
-      <div className="">
-        <div className="px-6 py-4 flex items-center justify-between">
-          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
-          
-          {/* Center - Mode Selector Tabs */}
-          <ModeSelector 
-            selectedMode={libraryMode} 
-            onChange={handleLibraryModeChange} 
+      <div className="border-b">
+        <div className="px-6 max-w-7xl mx-auto">
+          <ModeSelector
+            selectedMode={libraryMode}
+            onChange={handleLibraryModeChange}
           />
-          
-          {/* Right - Search (only show when not in recent mode) */}
-          {libraryMode !== 'recent' ? (
-            <HeaderControls />
-          ) : (
-            <div className="w-64" />
-          )}
         </div>
       </div>
       
       {/* Main Content */}
-      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden">
-        {/* Recently Viewed Mode */}
+      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden max-w-7xl mx-auto w-full">
         {libraryMode === 'recent' ? (
           <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
             <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
           </div>
         ) : (
           <>
-            {/* Left Panel - Navigation (30% when MAC/MCL) */}
+            {/* Left Panel - Navigation (+ document list when doc viewer is open) */}
             {(isMACSource || isMCLSource) && (
-              <div className="w-[30%] flex-shrink-0 flex flex-col min-w-0">
-                {/* MAC Navigation */}
+              <div className="w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden">
                 {isMACSource && (
-                  <div className="flex-shrink-0">
-                    <MACNavigation
-                      departments={macDepartments}
-                      bureaus={macBureaus}
-                      selectedDepartment={selectedDepartment}
-                      selectedBureau={selectedBureau}
-                      onDepartmentChange={handleMACDepartmentChange}
-                      onBureauChange={handleMACBureauChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
-                  </div>
+                  <MACNavigation
+                    departments={macDepartments}
+                    bureaus={macBureaus}
+                    selectedDepartment={selectedDepartment}
+                    selectedBureau={selectedBureau}
+                    onDepartmentChange={handleMACDepartmentChange}
+                    onBureauChange={handleMACBureauChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                  />
                 )}
-                
-                {/* MCL Navigation */}
                 {isMCLSource && (
-                  <div className="flex-shrink-0">
-                    <MCLNavigation
-                      chapters={mclChapters}
-                      statutes={mclStatutes}
-                      sections={mclSections}
-                      selectedChapter={selectedChapter}
-                      selectedStatute={selectedStatute}
-                      selectedSection={selectedSection}
-                      onChapterChange={handleMCLChapterChange}
-                      onStatuteChange={handleMCLStatuteChange}
-                      onSectionChange={handleMCLSectionChange}
-                      isLoading={dropdownLoading}
-                      documentCount={totalCount}
-                    />
+                  <MCLNavigation
+                    chapters={mclChapters}
+                    statutes={mclStatutes}
+                    sections={mclSections}
+                    selectedChapter={selectedChapter}
+                    selectedStatute={selectedStatute}
+                    selectedSection={selectedSection}
+                    onChapterChange={handleMCLChapterChange}
+                    onStatuteChange={handleMCLStatuteChange}
+                    onSectionChange={handleMCLSectionChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                  />
+                )}
+                {hasOpenTabs && (
+                  <div className="mt-4">
+                    <DocumentListWithPagination />
                   </div>
                 )}
               </div>
             )}
 
-            {/* Right Panel - Document List (70%) */}
-            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-              {loading ? <LoadingSkeleton /> : <DocumentListWithPagination />}
-            </div>
+            {/* Right Panel - Document list (default) or Document Viewer (when open) */}
+            {hasOpenTabs ? (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden border-l pl-4">
+                <DocumentTabs
+                  tabs={openTabs}
+                  activeTabId={activeTabId}
+                  onTabClick={setActiveDocTab}
+                  onTabClose={closeTab}
+                />
+                {activeTabId && (
+                  <div className="flex-1 min-h-0 overflow-hidden">
+                    <DocumentViewerPanel
+                      docId={activeTabId}
+                      searchQuery={searchQuery}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+                <DocumentListWithPagination />
+              </div>
+            )}
           </>
         )}
       </div>

@@ -7,7 +7,6 @@ import {
   Image,
   Link2,
   Loader2,
-  MoreHorizontal,
   NotebookPen,
   Scale,
   Trash2,
@@ -16,8 +15,6 @@ import {
 } from "lucide-react";
 import { LinkedDocument, ProjectFile, ProjectLink, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import type { Highlight } from "@/contexts/HighlightsContext";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,13 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import { StandardTable, type ColumnDef, type RowAction } from "@/components/standard-table";
 import { toast } from "sonner";
 
 type ResourceRow =
@@ -77,19 +68,9 @@ interface ProjectResourcesTabProps {
   onFileRemove: (id: string) => void;
   onNoteDelete: (id: string) => void;
   onHighlightDelete: (id: string) => void;
+  onPdfFileOpen: (file: ProjectFile) => void;
 }
 
-function getFileTypeLabel(type: string): string {
-  const normalizedType = type.toLowerCase();
-  if (normalizedType.includes("pdf")) return "PDF";
-  if (normalizedType.includes("spreadsheet") || normalizedType.includes("excel") || normalizedType.includes("xls")) return "XLS";
-  if (normalizedType.includes("csv")) return "CSV";
-  if (normalizedType.includes("word") || normalizedType.includes("docx")) return "DOC";
-  if (normalizedType.includes("text") || normalizedType.includes("plain")) return "TXT";
-  if (normalizedType.includes("markdown")) return "MD";
-  if (normalizedType.includes("image")) return "IMG";
-  return "FILE";
-}
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 Bytes";
@@ -104,62 +85,6 @@ function truncateValue(value: string, maxLength = 80): string {
   return `${value.slice(0, maxLength - 3)}...`;
 }
 
-function getResourceTypeLabel(type: ResourceRow["resourceType"]): string {
-  if (type === "linkedDocument") return "Document";
-  if (type === "link") return "Link";
-  if (type === "file") return "File";
-  if (type === "screenshot") return "Screenshot";
-  if (type === "note") return "Note";
-  return "Highlight";
-}
-
-function matchesSearch(row: ResourceRow, normalizedQuery: string): boolean {
-  if (!normalizedQuery) return true;
-
-  if (row.resourceType === "linkedDocument") {
-    return (
-      row.data.title.toLowerCase().includes(normalizedQuery) ||
-      row.data.description.toLowerCase().includes(normalizedQuery)
-    );
-  }
-
-  if (row.resourceType === "link") {
-    return (
-      row.data.title.toLowerCase().includes(normalizedQuery) ||
-      row.data.url.toLowerCase().includes(normalizedQuery)
-    );
-  }
-
-  if (row.resourceType === "file") {
-    return row.data.name.toLowerCase().includes(normalizedQuery);
-  }
-
-  if (row.resourceType === "screenshot") {
-    return (
-      row.data.name.toLowerCase().includes(normalizedQuery) ||
-      (row.data.sourceUrl || "").toLowerCase().includes(normalizedQuery)
-    );
-  }
-
-  if (row.resourceType === "note") {
-    return (
-      row.data.title.toLowerCase().includes(normalizedQuery) ||
-      row.data.content.toLowerCase().includes(normalizedQuery)
-    );
-  }
-
-  return (
-    row.data.text.toLowerCase().includes(normalizedQuery) ||
-    row.data.note.toLowerCase().includes(normalizedQuery) ||
-    row.data.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
-  );
-}
-
-function matchesResourceTypeFilter(row: ResourceRow, filter: ResourceTypeFilter): boolean {
-  if (filter === "all") return true;
-  return row.resourceType === filter;
-}
-
 function getDeleteLabel(row: ResourceRow): string {
   if (row.resourceType === "highlight") return truncateValue(row.data.text, 50);
   if (row.resourceType === "file" || row.resourceType === "screenshot") return row.data.name;
@@ -167,9 +92,75 @@ function getDeleteLabel(row: ResourceRow): string {
 }
 
 function isImageFile(file: ProjectFile): boolean {
-  const byType = file.type.toLowerCase().includes("image");
-  const byExtension = /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
-  return byType || byExtension;
+  return file.type.toLowerCase().includes("image") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
+}
+
+function isPdfFile(file: ProjectFile): boolean {
+  return file.type.toLowerCase().includes("pdf") || file.name.toLowerCase().endsWith(".pdf");
+}
+
+function matchesSearch(row: ResourceRow, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  if (row.resourceType === "linkedDocument") return row.data.title.toLowerCase().includes(normalizedQuery) || row.data.description.toLowerCase().includes(normalizedQuery);
+  if (row.resourceType === "link") return row.data.title.toLowerCase().includes(normalizedQuery) || row.data.url.toLowerCase().includes(normalizedQuery);
+  if (row.resourceType === "file") return row.data.name.toLowerCase().includes(normalizedQuery);
+  if (row.resourceType === "screenshot") return row.data.name.toLowerCase().includes(normalizedQuery) || (row.data.sourceUrl || "").toLowerCase().includes(normalizedQuery);
+  if (row.resourceType === "note") return row.data.title.toLowerCase().includes(normalizedQuery) || row.data.content.toLowerCase().includes(normalizedQuery);
+  return row.data.text.toLowerCase().includes(normalizedQuery) || row.data.note.toLowerCase().includes(normalizedQuery) || row.data.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery));
+}
+
+function matchesResourceTypeFilter(row: ResourceRow, filter: ResourceTypeFilter): boolean {
+  if (filter === "all") return true;
+  return row.resourceType === filter;
+}
+
+function ResourceCell({ row }: { row: ResourceRow }) {
+  const rowIsLinkPending = row.resourceType === "link" && row.data.archiveStatus === "pending";
+
+  const icon = (() => {
+    if (row.resourceType === "linkedDocument") return row.data.sourceType === "mcl" ? <Scale className="h-4 w-4 text-primary shrink-0" /> : <FileText className="h-4 w-4 text-muted-foreground shrink-0" />;
+    if (row.resourceType === "link") return rowIsLinkPending ? <Loader2 className="h-4 w-4 text-muted-foreground animate-spin shrink-0" /> : <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />;
+    if (row.resourceType === "file") return <File className="h-4 w-4 text-muted-foreground shrink-0" />;
+    if (row.resourceType === "screenshot") return <Image className="h-4 w-4 text-muted-foreground shrink-0" />;
+    if (row.resourceType === "note") return <NotebookPen className="h-4 w-4 text-muted-foreground shrink-0" />;
+    return <Highlighter className="h-4 w-4 text-muted-foreground shrink-0" />;
+  })();
+
+  const title = (() => {
+    if (row.resourceType === "linkedDocument") return row.data.title;
+    if (row.resourceType === "link") return row.data.title;
+    if (row.resourceType === "file") return row.data.name;
+    if (row.resourceType === "screenshot") return row.data.name;
+    if (row.resourceType === "note") return row.data.title || "Untitled Note";
+    return `"${truncateValue(row.data.text, 80)}"`;
+  })();
+
+  const subtitle = (() => {
+    if (row.resourceType === "linkedDocument") return row.data.description || null;
+    if (row.resourceType === "link") return truncateValue(row.data.url);
+    if (row.resourceType === "file") return (
+      <span className="flex items-center gap-2">
+        {formatFileSize(row.data.size)}
+        {row.data.aiText && <span className="inline-flex items-center gap-1 text-primary"><Sparkles className="h-3 w-3" />AI Text</span>}
+      </span>
+    );
+    if (row.resourceType === "screenshot") return row.data.sourceUrl ? truncateValue(row.data.sourceUrl) : null;
+    if (row.resourceType === "note") return row.data.content || "No content";
+    return row.data.note || row.data.tags.join(", ") || null;
+  })();
+
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium truncate leading-tight">{title}</p>
+        {subtitle && <p className="text-xs text-muted-foreground truncate leading-tight mt-0.5">{typeof subtitle === "string" ? subtitle : subtitle}</p>}
+        <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+          {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function ProjectResourcesTab({
@@ -196,50 +187,20 @@ export function ProjectResourcesTab({
   onFileRemove,
   onNoteDelete,
   onHighlightDelete,
+  onPdfFileOpen,
 }: ProjectResourcesTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const sortedResources = useMemo(() => {
     const resources: ResourceRow[] = [
-      ...linkedDocuments.map((item) => ({
-        resourceType: "linkedDocument" as const,
-        id: item.id,
-        createdAt: item.linkedAt,
-        data: item,
-      })),
-      ...projectLinks.map((item) => ({
-        resourceType: "link" as const,
-        id: item.id,
-        createdAt: item.addedAt,
-        data: item,
-      })),
-      ...files.map((item) => ({
-        resourceType: "file" as const,
-        id: item.id,
-        createdAt: item.createdAt,
-        data: item,
-      })),
-      ...screenshots.map((item) => ({
-        resourceType: "screenshot" as const,
-        id: item.id,
-        createdAt: item.createdAt,
-        data: item,
-      })),
-      ...notes.map((item) => ({
-        resourceType: "note" as const,
-        id: item.id,
-        createdAt: item.updatedAt,
-        data: item,
-      })),
-      ...highlights.map((item) => ({
-        resourceType: "highlight" as const,
-        id: item.id,
-        createdAt: item.createdAt,
-        data: item,
-      })),
+      ...linkedDocuments.map((item) => ({ resourceType: "linkedDocument" as const, id: item.id, createdAt: item.linkedAt, data: item })),
+      ...projectLinks.map((item) => ({ resourceType: "link" as const, id: item.id, createdAt: item.addedAt, data: item })),
+      ...files.map((item) => ({ resourceType: "file" as const, id: item.id, createdAt: item.createdAt, data: item })),
+      ...screenshots.map((item) => ({ resourceType: "screenshot" as const, id: item.id, createdAt: item.createdAt, data: item })),
+      ...notes.map((item) => ({ resourceType: "note" as const, id: item.id, createdAt: item.updatedAt, data: item })),
+      ...highlights.map((item) => ({ resourceType: "highlight" as const, id: item.id, createdAt: item.createdAt, data: item })),
     ];
-
     return resources
       .filter((row) => matchesResourceTypeFilter(row, resourceTypeFilter))
       .filter((row) => matchesSearch(row, normalizedQuery))
@@ -248,271 +209,76 @@ export function ProjectResourcesTab({
 
   const totalPages = Math.max(1, Math.ceil(sortedResources.length / pageSize));
   const current = Math.min(Math.max(currentPage, 1), totalPages);
-  const startIndex = (current - 1) * pageSize;
-  const paginatedResources = sortedResources.slice(startIndex, startIndex + pageSize);
+  const paginatedResources = sortedResources.slice((current - 1) * pageSize, current * pageSize);
 
   const openResource = (row: ResourceRow) => {
-    if (row.resourceType === "linkedDocument") {
-      onLinkedDocumentView(row.data.docId);
-      return;
-    }
-
+    if (row.resourceType === "linkedDocument") { onLinkedDocumentView(row.data.docId); return; }
     if (row.resourceType === "link") {
-      const isPending = row.data.archiveStatus === "pending";
-      if (isPending) {
-        toast.message("Archive is still processing");
-        return;
-      }
-      if (row.data.archiveId && onArchiveView) {
-        onArchiveView(row.data.archiveId);
-      } else {
-        toast.error("No archived content available for this link yet");
-      }
+      if (row.data.archiveStatus === "pending") { toast.message("Archive is still processing"); return; }
+      if (row.data.archiveId && onArchiveView) { onArchiveView(row.data.archiveId); } else { toast.error("No archived content available for this link yet"); }
       return;
     }
-
-    if (row.resourceType === "file") {
-      if (isImageFile(row.data)) {
-        onFileImageOpen(row.data);
-        return;
-      }
-      onFileDownload(row.data.id);
-      return;
-    }
-
-    if (row.resourceType === "screenshot") {
-      onScreenshotOpen(row.data);
-      return;
-    }
-
-    if (row.resourceType === "note") {
-      onNoteOpen(row.data);
-      return;
-    }
-
+    if (row.resourceType === "file") { isImageFile(row.data) ? onFileImageOpen(row.data) : isPdfFile(row.data) ? onPdfFileOpen(row.data) : onFileDownload(row.data.id); return; }
+    if (row.resourceType === "screenshot") { onScreenshotOpen(row.data); return; }
+    if (row.resourceType === "note") { onNoteOpen(row.data); return; }
     onHighlightOpen(row.data);
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
-
     if (deleteTarget.resourceType === "linkedDocument") onLinkedDocumentRemove(deleteTarget.id);
     if (deleteTarget.resourceType === "link") onProjectLinkRemove(deleteTarget.id);
     if (deleteTarget.resourceType === "file") onFileRemove(deleteTarget.id);
     if (deleteTarget.resourceType === "note") onNoteDelete(deleteTarget.id);
     if (deleteTarget.resourceType === "highlight") onHighlightDelete(deleteTarget.id);
-
     setDeleteTarget(null);
   };
 
-  if (sortedResources.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
-        <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium text-foreground mb-2">No resources yet</h3>
-        <p className="text-muted-foreground text-center max-w-sm">
-          Add files or notes, and link highlights to start building your resource library.
-        </p>
-      </div>
-    );
-  }
+  const columns: ColumnDef<ResourceRow>[] = [
+    {
+      id: "resource",
+      header: "Resource",
+      cell: (row) => <ResourceCell row={row} />,
+    },
+  ];
+
+  const actions: RowAction<ResourceRow>[] = [
+    {
+      label: "Go to Link",
+      icon: ExternalLink,
+      onClick: (row) => { if (row.resourceType === "link") window.open(row.data.url, "_blank", "noopener,noreferrer"); },
+      hidden: (row) => row.resourceType !== "link",
+    },
+    {
+      label: "Delete",
+      icon: Trash2,
+      variant: "destructive",
+      onClick: (row) => {
+        setDeleteTarget({ id: row.id, resourceType: row.resourceType as DeleteTarget["resourceType"], label: getDeleteLabel(row) });
+      },
+      hidden: (row) => row.resourceType === "screenshot",
+    },
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-border overflow-hidden">
-        <Table className="w-full table-fixed">
-          <TableHeader>
-            <TableRow className="bg-white">
-              <TableHead className="w-[72px]">Type</TableHead>
-              <TableHead>Resource</TableHead>
-              <TableHead className="hidden md:table-cell w-[140px]">Added</TableHead>
-              <TableHead className="w-[110px] text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedResources.map((row) => {
-              const rowIsLinkPending = row.resourceType === "link" && row.data.archiveStatus === "pending";
-
-              return (
-                <TableRow
-                  key={`${row.resourceType}-${row.id}`}
-                  className={cn("bg-white", !rowIsLinkPending && "cursor-pointer")}
-                  onClick={() => openResource(row)}
-                >
-                  <TableCell>
-                    <div className="flex items-center justify-center md:justify-start">
-                      {row.resourceType === "linkedDocument" && (
-                        row.data.sourceType === "mcl" ? (
-                          <Scale className="h-4 w-4 text-primary" aria-label="Law document" />
-                        ) : (
-                          <FileText className="h-4 w-4 text-muted-foreground" aria-label="Code document" />
-                        )
-                      )}
-                      {row.resourceType === "link" && (
-                        row.data.archiveStatus === "pending" ? (
-                          <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" aria-label="Link processing" />
-                        ) : (
-                          <Link2 className="h-4 w-4 text-muted-foreground" aria-label="Link" />
-                        )
-                      )}
-                      {row.resourceType === "file" && (
-                        <File className="h-4 w-4 text-muted-foreground" aria-label={getFileTypeLabel(row.data.type)} />
-                      )}
-                      {row.resourceType === "screenshot" && (
-                        <Image className="h-4 w-4 text-muted-foreground" aria-label="Screenshot" />
-                      )}
-                      {row.resourceType === "note" && (
-                        <NotebookPen className="h-4 w-4 text-muted-foreground" aria-label="Note" />
-                      )}
-                      {row.resourceType === "highlight" && (
-                        <Highlighter className="h-4 w-4 text-muted-foreground" aria-label="Highlight" />
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell className="max-w-0">
-                    {row.resourceType === "linkedDocument" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title}</p>
-                        {row.data.description && (
-                          <p className="text-xs text-muted-foreground truncate">{row.data.description}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {row.resourceType === "link" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">{truncateValue(row.data.url)}</p>
-                      </div>
-                    )}
-
-                    {row.resourceType === "file" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.name}</p>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs text-muted-foreground">{formatFileSize(row.data.size)}</p>
-                          {row.data.aiText && (
-                            <span className="inline-flex items-center gap-1 text-xs text-primary">
-                              <Sparkles className="h-3 w-3" />
-                              AI Text
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {row.resourceType === "screenshot" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.name}</p>
-                        {row.data.sourceUrl && (
-                          <p className="text-xs text-muted-foreground truncate">{truncateValue(row.data.sourceUrl)}</p>
-                        )}
-                      </div>
-                    )}
-
-                    {row.resourceType === "note" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{row.data.title || "Untitled Note"}</p>
-                        <p className="text-xs text-muted-foreground truncate">{row.data.content || "No content"}</p>
-                      </div>
-                    )}
-
-                    {row.resourceType === "highlight" && (
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">"{truncateValue(row.data.text, 110)}"</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {row.data.note || row.data.tags.join(", ") || "No note"}
-                        </p>
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
-                    {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    {(row.resourceType === "linkedDocument" ||
-                      row.resourceType === "link" ||
-                      row.resourceType === "file" ||
-                      row.resourceType === "note" ||
-                      row.resourceType === "highlight") && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={(event) => event.stopPropagation()}
-                            title={`${getResourceTypeLabel(row.resourceType)} actions`}
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {row.resourceType === "link" && (
-                            <DropdownMenuItem
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                window.open(row.data.url, "_blank", "noopener,noreferrer");
-                              }}
-                            >
-                              <ExternalLink className="h-4 w-4 mr-2" />
-                              Go to Link
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setDeleteTarget({
-                                id: row.id,
-                                resourceType: row.resourceType,
-                                label: getDeleteLabel(row),
-                              });
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>
-          Showing {paginatedResources.length} of {sortedResources.length} resources
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={current <= 1}
-            onClick={() => onPageChange(current - 1)}
-          >
-            Previous
-          </Button>
-          <span>
-            Page {current} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={current >= totalPages}
-            onClick={() => onPageChange(current + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+    <>
+      <StandardTable
+        data={paginatedResources}
+        columns={columns}
+        keyField="id"
+        onRowClick={(row) => row.resourceType !== "link" || row.data.archiveStatus !== "pending" ? openResource(row) : undefined}
+        actions={actions}
+        pagination={totalPages > 1 ? {
+          currentPage: current,
+          totalPages,
+          totalCount: sortedResources.length,
+          itemsPerPage: pageSize,
+          onPageChange,
+        } : undefined}
+        emptyMessage="No resources yet"
+        emptyIcon={FileText}
+        showViewToggle={false}
+      />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
@@ -533,6 +299,6 @@ export function ProjectResourcesTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }

@@ -20,20 +20,21 @@ export function highlightSearchTerm(
 
   const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
   const parts = text.split(regex);
-  
+
   let matchCounter = matchIndexOffset;
 
   return (
     <>
       {parts.map((part, index) => {
-        if (regex.test(part)) {
+        // With a single capturing group, split() puts matches at odd indices
+        if (index % 2 === 1) {
           const thisMatchIndex = matchCounter;
           matchCounter++;
           const isActive = thisMatchIndex === currentMatchIndex;
-          
+
           return (
-            <mark 
-              key={index} 
+            <mark
+              key={index}
               data-search-match={thisMatchIndex}
               className={`${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}`}
             >

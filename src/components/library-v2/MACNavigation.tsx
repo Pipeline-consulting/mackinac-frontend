@@ -11,6 +11,7 @@ interface MACNavigationProps {
   onBureauChange: (bureau: string) => void;
   isLoading?: boolean;
   documentCount?: number;
+  searchSlot?: React.ReactNode;
 }
 
 export function MACNavigation({
@@ -21,7 +22,8 @@ export function MACNavigation({
   onDepartmentChange,
   onBureauChange,
   isLoading = false,
-  documentCount = 0
+  documentCount = 0,
+  searchSlot
 }: MACNavigationProps) {
   // Transform data for Combobox
   const departmentOptions: ComboboxOption[] = departments.map(dept => ({
@@ -37,8 +39,9 @@ export function MACNavigation({
   }));
   
   return (
-    <div className="w-full lg:w-80 xl:w-96 lg:min-w-[280px] lg:max-w-[400px] flex-shrink-0 bg-muted/50 p-6 rounded-lg space-y-4 transition-all duration-200">
-      <h3 className="font-semibold text-lg mb-4">Browse by Structure</h3>
+    <div className="w-full bg-muted/50 p-6 rounded-lg space-y-4">
+      <h3 className="font-semibold text-lg mb-3">Browse by Structure</h3>
+      {searchSlot && <div className="mb-4">{searchSlot}</div>}
       
       {isLoading && departments.length === 0 ? (
         <div className="flex items-center justify-center py-8">

@@ -76,7 +76,7 @@ export function HighlightDrawer({
   // Use selectedText directly since parent now provides stable payload
   const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
-  const canSave = isEditing || note.trim().length > 0;
+  const canSave = true;
 
   useEffect(() => {
     if (existingHighlight && open) {
@@ -167,7 +167,7 @@ export function HighlightDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white">
+      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white p-3">
         <SheetHeader className="pb-4 border-b border-border">
           <div className="flex items-center justify-between">
             <SheetTitle>{isEditing ? "Edit Highlight" : "New Highlight"}</SheetTitle>
@@ -196,7 +196,7 @@ export function HighlightDrawer({
           {/* Note Section - fills remaining space */}
           <div className="flex-1 flex flex-col space-y-2 min-h-0">
             <Label htmlFor="note" className="text-sm font-medium">
-              Note {!isEditing && <span className="text-destructive">*</span>}
+              Note
             </Label>
             <Textarea
               id="note"

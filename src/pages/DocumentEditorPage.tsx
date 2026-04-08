@@ -13,7 +13,6 @@ import {
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -114,8 +113,6 @@ export default function DocumentEditorPage() {
     );
   }
 
-  const hasContent = document.content && document.content.trim().length > 0;
-
   // Get the content to display - either a version preview or the current document
   const displayContent = previewContent !== null ? previewContent : document.content;
 
@@ -181,12 +178,7 @@ export default function DocumentEditorPage() {
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden">
       {/* Header */}
-      <div
-        className={cn(
-          "flex items-center gap-3 px-4 py-3",
-          hasContent ? "border-b border-border bg-white" : "bg-background"
-        )}
-      >
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-white">
         <Button
           variant="ghost"
           size="icon"
@@ -214,62 +206,39 @@ export default function DocumentEditorPage() {
             </p>
           )}
         </div>
-        {hasContent && (
-          <div className="flex items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" disabled={isExporting}>
-                  {isExporting ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4 mr-2" />
-                  )}
-                  Export
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={handleExportPdf} disabled={isExporting}>
-                  <FileText className="h-4 w-4 mr-2" />
-                  Export as PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExportMarkdown}>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={isExporting}>
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
                   <Download className="h-4 w-4 mr-2" />
-                  Export as Markdown
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button variant="outline" size="sm" onClick={handleShare}>
-              <Share2 className="h-4 w-4 mr-2" />
-              Share
-            </Button>
-          </div>
-        )}
+                )}
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleExportPdf} disabled={isExporting}>
+                <FileText className="h-4 w-4 mr-2" />
+                Export as PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportMarkdown}>
+                <Download className="h-4 w-4 mr-2" />
+                Export as Markdown
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Share2 className="h-4 w-4 mr-2" />
+            Share
+          </Button>
+        </div>
       </div>
 
-      {/* Content Area - Chat only or Split View */}
-      {hasContent ? (
-        <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
-          <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
-            <DocumentChat
-              document={document}
-              onSendMessage={handleSendMessage}
-              onAIResponse={handleAIResponse}
-              onSelectVersion={handleSelectVersion}
-              activeVersionId={activeVersionId}
-            />
-          </ResizablePanel>
-          
-          <ResizableHandle withHandle />
-          
-          <ResizablePanel defaultSize={65} minSize={40}>
-            <DocumentEditor
-              document={{ ...document, content: displayContent || "" }}
-              onContentChange={handleContentChange}
-            />
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      ) : (
-        <div className="flex-1 min-h-0">
+      {/* Content Area - Split View */}
+      <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
+        <ResizablePanel defaultSize={35} minSize={25} maxSize={50}>
           <DocumentChat
             document={document}
             onSendMessage={handleSendMessage}
@@ -277,8 +246,17 @@ export default function DocumentEditorPage() {
             onSelectVersion={handleSelectVersion}
             activeVersionId={activeVersionId}
           />
-        </div>
-      )}
+        </ResizablePanel>
+
+        <ResizableHandle withHandle />
+
+        <ResizablePanel defaultSize={65} minSize={40}>
+          <DocumentEditor
+            document={{ ...document, content: displayContent || "" }}
+            onContentChange={handleContentChange}
+          />
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
   );
 }

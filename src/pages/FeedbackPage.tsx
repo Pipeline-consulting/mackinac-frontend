@@ -1,16 +1,13 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { ThumbsDown, MessageSquare, User, Calendar, Eye } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ThumbsDown, MessageSquare, User, Calendar, Eye, CheckCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatLocalDateTime } from "@/utils/dateUtils";
+import { StandardTable, type ColumnDef } from '@/components/standard-table';
 
 interface FeedbackItem {
   id: string;
@@ -116,6 +113,45 @@ export default function FeedbackPage() {
   const endIndex = startIndex + itemsPerPage;
   const currentFeedback = feedback.slice(startIndex, endIndex);
 
+  const feedbackColumns: ColumnDef<FeedbackItem>[] = [
+    {
+      id: 'user',
+      header: 'User',
+      className: 'w-[200px]',
+      cell: (item) => (
+        <div className="flex items-center gap-2">
+          <User className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm">
+            {item.profiles?.name || item.profiles?.email || "Anonymous"}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'date',
+      header: 'Date',
+      className: 'w-[180px]',
+      hideOnMobile: true,
+      cell: (item) => (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Calendar className="h-4 w-4" />
+          {formatLocalDateTime(item.created_at)}
+        </div>
+      ),
+    },
+    {
+      id: 'user_message',
+      header: 'User Message',
+      cell: (item) => <p className="text-sm line-clamp-2">{item.user_message}</p>,
+    },
+    {
+      id: 'feedback_text',
+      header: 'Feedback Comment',
+      hideOnMobile: true,
+      cell: (item) => <p className="text-sm line-clamp-2">{item.feedback_text || "-"}</p>,
+    },
+  ];
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div>
@@ -138,120 +174,25 @@ export default function FeedbackPage() {
 
 
       {/* Feedback Table */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
-      ) : feedback.length === 0 ? (
-        <Card>
-          <CardContent className="text-center py-12 text-muted-foreground">
-            No feedback entries found.
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <Card>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[60px]">
-                      <span className="sr-only">Resolve</span>
-                    </TableHead>
-                    <TableHead className="w-[200px]">User</TableHead>
-                    <TableHead className="w-[180px]">Date</TableHead>
-                    <TableHead>User Message</TableHead>
-                    <TableHead>Feedback Comment</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {currentFeedback.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <div className="flex items-center justify-center">
-                          <Checkbox
-                            id={`resolve-${item.id}`}
-                            onCheckedChange={() => handleResolve(item.id)}
-                            className="h-5 w-5"
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">
-                            {item.profiles?.name || item.profiles?.email || "Anonymous"}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Calendar className="h-4 w-4" />
-                          {formatLocalDateTime(item.created_at)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <p className="text-sm line-clamp-2">
-                          {item.user_message}
-                        </p>
-                      </TableCell>
-                      <TableCell>
-                        <p className="text-sm line-clamp-2">
-                          {item.feedback_text || "-"}
-                        </p>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedFeedback(item)}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <Pagination>
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                  />
-                </PaginationItem>
-                
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <PaginationItem key={page}>
-                    <PaginationLink
-                      onClick={() => setCurrentPage(page)}
-                      isActive={currentPage === page}
-                      className="cursor-pointer"
-                    >
-                      {page}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))}
-                
-                <PaginationItem>
-                  <PaginationNext
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          )}
-        </>
-      )}
+      <StandardTable
+        data={currentFeedback}
+        columns={feedbackColumns}
+        keyField="id"
+        loading={loading}
+        emptyMessage="No feedback entries found."
+        actions={[
+          { label: 'View', icon: Eye, onClick: (item) => setSelectedFeedback(item) },
+          { label: 'Resolve', icon: CheckCircle, onClick: (item) => handleResolve(item.id) },
+        ]}
+        pagination={totalPages > 1 ? {
+          currentPage,
+          totalPages,
+          totalCount: feedback.length,
+          itemsPerPage,
+          onPageChange: setCurrentPage,
+        } : undefined}
+        showViewToggle={false}
+      />
 
       {/* Feedback Detail Dialog */}
       <Dialog open={!!selectedFeedback} onOpenChange={() => setSelectedFeedback(null)}>

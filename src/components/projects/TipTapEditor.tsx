@@ -3,7 +3,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import {
   Bold,
   Italic,
@@ -18,174 +18,260 @@ import {
   Undo,
   Redo,
   Minus,
+  Loader2,
+  Download,
+  MoreHorizontal,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 
 interface TipTapEditorProps {
   content: string;
   onChange: (content: string) => void;
   placeholder?: string;
+  title?: string;
+  onTitleChange?: (title: string) => void;
+  isSaving?: boolean;
+  onClose?: () => void;
 }
 
-function EditorToolbar({ editor }: { editor: Editor | null }) {
-  if (!editor) return null;
+type ToolbarBtn = {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  isToggle?: boolean;
+  onClick: () => void;
+};
+type ToolbarDef = ToolbarBtn | { key: string; isSep: true };
+
+// Estimated widths for overflow calculation (px)
+const BTN_W = 34; // 32px button + 2px gap
+const SEP_W = 11; // separator with mx-1 margins + gap
+const DOWNLOAD_W = 126; // "Download" button width
+const ELLIPSIS_W = 36; // "..." button width
+
+function EditorToolbar({ editor, isSaving, title }: { editor: Editor | null; isSaving?: boolean; title?: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(9999);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
+    ro.observe(el);
+    setContainerWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
 
   const addLink = useCallback(() => {
-    const previousUrl = editor.getAttributes("link").href;
-    const url = window.prompt("URL", previousUrl);
-    
+    if (!editor) return;
+    const url = window.prompt("URL", editor.getAttributes("link").href);
     if (url === null) return;
-    
     if (url === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
       return;
     }
-    
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }, [editor]);
 
+  if (!editor) return null;
+
+  const filename = title || "document";
+
+  const downloadTxt = () => {
+    const blob = new Blob([editor.getText()], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadPdf = () => {
+    const html = editor.getHTML();
+    const win = window.open("", "_blank");
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html><head><title>${filename}</title><style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111;}h1,h2,h3{margin-top:1.5em;}@media print{body{margin:0;}}</style></head><body>${html}</body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+    win.close();
+  };
+
+  const downloadDocx = async () => {
+    const json = editor.getJSON();
+    const paragraphs: Paragraph[] = [];
+    for (const node of json.content ?? []) {
+      if (node.type === "heading") {
+        const level = node.attrs?.level ?? 1;
+        const text = node.content?.map((c: any) => c.text ?? "").join("") ?? "";
+        paragraphs.push(new Paragraph({
+          text,
+          heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
+        }));
+      } else if (node.type === "paragraph") {
+        const runs: TextRun[] = (node.content ?? []).map((c: any) => new TextRun({
+          text: c.text ?? "",
+          bold: c.marks?.some((m: any) => m.type === "bold"),
+          italics: c.marks?.some((m: any) => m.type === "italic"),
+          underline: c.marks?.some((m: any) => m.type === "underline") ? {} : undefined,
+        }));
+        paragraphs.push(new Paragraph({ children: runs.length ? runs : [new TextRun("")] }));
+      } else if (node.type === "bulletList" || node.type === "orderedList") {
+        for (const item of node.content ?? []) {
+          const text = item.content?.flatMap((p: any) => p.content?.map((c: any) => c.text ?? "") ?? []).join("") ?? "";
+          paragraphs.push(new Paragraph({ text, bullet: { level: 0 } }));
+        }
+      }
+    }
+    const doc = new Document({ sections: [{ children: paragraphs }] });
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const items: ToolbarDef[] = [
+    { key: "undo", label: "Undo", icon: <Undo className="h-4 w-4" />, disabled: !editor.can().undo(), onClick: () => editor.chain().focus().undo().run() },
+    { key: "redo", label: "Redo", icon: <Redo className="h-4 w-4" />, disabled: !editor.can().redo(), onClick: () => editor.chain().focus().redo().run() },
+    { key: "sep1", isSep: true },
+    { key: "bold", label: "Bold", icon: <Bold className="h-4 w-4" />, active: editor.isActive("bold"), isToggle: true, onClick: () => editor.chain().focus().toggleBold().run() },
+    { key: "italic", label: "Italic", icon: <Italic className="h-4 w-4" />, active: editor.isActive("italic"), isToggle: true, onClick: () => editor.chain().focus().toggleItalic().run() },
+    { key: "underline", label: "Underline", icon: <UnderlineIcon className="h-4 w-4" />, active: editor.isActive("underline"), isToggle: true, onClick: () => editor.chain().focus().toggleUnderline().run() },
+    { key: "sep2", isSep: true },
+    { key: "h1", label: "Heading 1", icon: <Heading1 className="h-4 w-4" />, active: editor.isActive("heading", { level: 1 }), isToggle: true, onClick: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+    { key: "h2", label: "Heading 2", icon: <Heading2 className="h-4 w-4" />, active: editor.isActive("heading", { level: 2 }), isToggle: true, onClick: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { key: "h3", label: "Heading 3", icon: <Heading3 className="h-4 w-4" />, active: editor.isActive("heading", { level: 3 }), isToggle: true, onClick: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { key: "sep3", isSep: true },
+    { key: "bullet", label: "Bullet List", icon: <List className="h-4 w-4" />, active: editor.isActive("bulletList"), isToggle: true, onClick: () => editor.chain().focus().toggleBulletList().run() },
+    { key: "ordered", label: "Numbered List", icon: <ListOrdered className="h-4 w-4" />, active: editor.isActive("orderedList"), isToggle: true, onClick: () => editor.chain().focus().toggleOrderedList().run() },
+    { key: "sep4", isSep: true },
+    { key: "blockquote", label: "Blockquote", icon: <Quote className="h-4 w-4" />, active: editor.isActive("blockquote"), isToggle: true, onClick: () => editor.chain().focus().toggleBlockquote().run() },
+    { key: "link", label: "Link", icon: <LinkIcon className="h-4 w-4" />, active: editor.isActive("link"), isToggle: true, onClick: addLink },
+    { key: "sep5", isSep: true },
+    { key: "hr", label: "Divider", icon: <Minus className="h-4 w-4" />, onClick: () => editor.chain().focus().setHorizontalRule().run() },
+  ];
+
+  // Compute which items fit before overflowing into "..."
+  const widths = items.map((item) => ("isSep" in item ? SEP_W : BTN_W));
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  // Reserve space for: 32px padding + 8px gap before right section + download button
+  const reserved = 32 + 8 + DOWNLOAD_W;
+  const available = containerWidth - reserved;
+  const needsEllipsis = totalW > available;
+  const effectiveAvailable = needsEllipsis ? available - ELLIPSIS_W : available;
+
+  let cutoffIndex = items.length;
+  if (needsEllipsis) {
+    let cum = 0;
+    for (let i = 0; i < items.length; i++) {
+      cum += widths[i];
+      if (cum > effectiveAvailable) {
+        cutoffIndex = i;
+        // Don't end on a separator
+        while (cutoffIndex > 0 && "isSep" in items[cutoffIndex - 1]) cutoffIndex--;
+        break;
+      }
+    }
+  }
+
+  const visibleItems = items.slice(0, cutoffIndex);
+  const overflowItems = items.slice(cutoffIndex).filter((item): item is ToolbarBtn => !("isSep" in item));
+
   return (
-    <div className="flex items-center gap-0.5 px-4 py-2 border-b border-border flex-wrap">
-      {/* Undo/Redo */}
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => editor.chain().focus().undo().run()}
-        disabled={!editor.can().undo()}
-        className="h-8 w-8 p-0"
-      >
-        <Undo className="h-4 w-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => editor.chain().focus().redo().run()}
-        disabled={!editor.can().redo()}
-        className="h-8 w-8 p-0"
-      >
-        <Redo className="h-4 w-4" />
-      </Button>
+    <div ref={containerRef} className="flex items-center gap-0.5 px-4 py-2 border-b border-border overflow-hidden">
+      {visibleItems.map((item) => {
+        if ("isSep" in item) {
+          return <Separator key={item.key} orientation="vertical" className="h-6 mx-1" />;
+        }
+        if (item.isToggle) {
+          return (
+            <Toggle
+              key={item.key}
+              size="sm"
+              pressed={item.active ?? false}
+              onPressedChange={item.onClick}
+              disabled={item.disabled}
+              aria-label={item.label}
+              className="h-8 w-8 p-0"
+            >
+              {item.icon}
+            </Toggle>
+          );
+        }
+        return (
+          <Button
+            key={item.key}
+            variant="ghost"
+            size="sm"
+            onClick={item.onClick}
+            disabled={item.disabled}
+            aria-label={item.label}
+            className="h-8 w-8 p-0"
+          >
+            {item.icon}
+          </Button>
+        );
+      })}
 
-      <Separator orientation="vertical" className="h-6 mx-1" />
+      {needsEllipsis && overflowItems.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" aria-label="More options">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {overflowItems.map((item) => (
+              <DropdownMenuItem
+                key={item.key}
+                onClick={item.onClick}
+                disabled={item.disabled}
+                className={item.active ? "bg-accent" : ""}
+              >
+                <span className="mr-2 flex items-center">{item.icon}</span>
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
-      {/* Text formatting */}
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("bold")}
-        onPressedChange={() => editor.chain().focus().toggleBold().run()}
-        aria-label="Bold"
-        className="h-8 w-8 p-0"
-      >
-        <Bold className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("italic")}
-        onPressedChange={() => editor.chain().focus().toggleItalic().run()}
-        aria-label="Italic"
-        className="h-8 w-8 p-0"
-      >
-        <Italic className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("underline")}
-        onPressedChange={() => editor.chain().focus().toggleUnderline().run()}
-        aria-label="Underline"
-        className="h-8 w-8 p-0"
-      >
-        <UnderlineIcon className="h-4 w-4" />
-      </Toggle>
-
-      <Separator orientation="vertical" className="h-6 mx-1" />
-
-      {/* Headings */}
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("heading", { level: 1 })}
-        onPressedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-        aria-label="Heading 1"
-        className="h-8 w-8 p-0"
-      >
-        <Heading1 className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("heading", { level: 2 })}
-        onPressedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-        aria-label="Heading 2"
-        className="h-8 w-8 p-0"
-      >
-        <Heading2 className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("heading", { level: 3 })}
-        onPressedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-        aria-label="Heading 3"
-        className="h-8 w-8 p-0"
-      >
-        <Heading3 className="h-4 w-4" />
-      </Toggle>
-
-      <Separator orientation="vertical" className="h-6 mx-1" />
-
-      {/* Lists */}
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("bulletList")}
-        onPressedChange={() => editor.chain().focus().toggleBulletList().run()}
-        aria-label="Bullet List"
-        className="h-8 w-8 p-0"
-      >
-        <List className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("orderedList")}
-        onPressedChange={() => editor.chain().focus().toggleOrderedList().run()}
-        aria-label="Numbered List"
-        className="h-8 w-8 p-0"
-      >
-        <ListOrdered className="h-4 w-4" />
-      </Toggle>
-
-      <Separator orientation="vertical" className="h-6 mx-1" />
-
-      {/* Blockquote and Link */}
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("blockquote")}
-        onPressedChange={() => editor.chain().focus().toggleBlockquote().run()}
-        aria-label="Blockquote"
-        className="h-8 w-8 p-0"
-      >
-        <Quote className="h-4 w-4" />
-      </Toggle>
-      <Toggle
-        size="sm"
-        pressed={editor.isActive("link")}
-        onPressedChange={addLink}
-        aria-label="Link"
-        className="h-8 w-8 p-0"
-      >
-        <LinkIcon className="h-4 w-4" />
-      </Toggle>
-
-      <Separator orientation="vertical" className="h-6 mx-1" />
-
-      {/* Horizontal rule */}
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-        className="h-8 w-8 p-0"
-      >
-        <Minus className="h-4 w-4" />
-      </Button>
+      <div className="flex items-center gap-1 ml-auto pl-2 shrink-0">
+        {isSaving && (
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-1">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Saving...
+          </span>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" className="h-8 gap-1.5">
+              <Download className="h-4 w-4" />
+              Download
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={downloadTxt}>Download as TXT</DropdownMenuItem>
+            <DropdownMenuItem onClick={downloadPdf}>Download as PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={downloadDocx}>Download as DOCX</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }
@@ -360,7 +446,9 @@ function htmlToMarkdown(html: string): string {
   return markdown;
 }
 
-export function TipTapEditor({ content, onChange, placeholder = "Start writing..." }: TipTapEditorProps) {
+export function TipTapEditor({ content, onChange, placeholder = "Start writing...", title, onTitleChange, isSaving, onClose }: TipTapEditorProps) {
+  const lastEmitted = useRef<string>(content);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -383,6 +471,7 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
       const markdown = htmlToMarkdown(html);
+      lastEmitted.current = markdown;
       onChange(markdown);
     },
     editorProps: {
@@ -392,18 +481,27 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     },
   });
 
-  // Update editor content when prop changes (e.g., version selection)
+  // Only sync content from outside (e.g. version selection), not our own onChange emissions
   useEffect(() => {
-    if (editor && content !== htmlToMarkdown(editor.getHTML())) {
-      const html = markdownToHtml(content);
-      editor.commands.setContent(html);
+    if (editor && content !== lastEmitted.current) {
+      lastEmitted.current = content;
+      editor.commands.setContent(markdownToHtml(content));
     }
   }, [content, editor]);
 
   return (
     <div className="flex flex-col h-full">
-      <EditorToolbar editor={editor} />
+      <EditorToolbar editor={editor} isSaving={isSaving} title={title} />
       <div className="flex-1 overflow-auto">
+        {onTitleChange !== undefined && (
+          <input
+            type="text"
+            value={title ?? ""}
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder="Untitled"
+            className="w-full px-6 pt-6 pb-2 text-2xl font-bold bg-transparent outline-none placeholder:text-muted-foreground/40"
+          />
+        )}
         <EditorContent editor={editor} className="h-full" />
       </div>
     </div>

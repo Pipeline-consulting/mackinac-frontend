@@ -20,14 +20,12 @@ import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
-import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
-import { useSavedFolders } from "@/contexts/SavedFoldersContext";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -37,15 +35,16 @@ interface DocumentViewerPanelProps {
   docId: string;
   searchQuery?: string;
   hideSaveAction?: boolean;
+  defaultProjectId?: string;
 }
 
 export function DocumentViewerPanel({
   docId,
   searchQuery: initialSearchQuery = '',
   hideSaveAction = false,
+  defaultProjectId,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
-  const { isSaved } = useSavedRegulations();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
 
@@ -67,13 +66,8 @@ export function DocumentViewerPanel({
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("original");
   
-  // Text settings state
-  const [fontSize, setFontSize] = useState(16);
-  const [fontFamily, setFontFamily] = useState("Georgia, serif");
-  
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const originalContentRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -303,7 +297,7 @@ export function DocumentViewerPanel({
         >
           <div className="w-full">
             {formattedDocument ? (
-              <div className="mx-auto w-full max-w-[1000px] min-w-0 overflow-x-hidden break-words [overflow-wrap:anywhere]">
+              <div className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
                 {formattedDocument.source === 'Michigan Administrative Code' ? (
                   <MACDocumentFormatter 
                     content={formattedDocument.content}
@@ -395,9 +389,37 @@ export function DocumentViewerPanel({
 
   return (
     <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
+      {/* Search - always visible at top */}
+      <div className="px-3 pt-2 pb-1 bg-white shrink-0">
+        <DocumentSearch
+          searchQuery={searchQueryLocal}
+          onSearchChange={(query) => {
+            setSearchQueryLocal(query);
+            setCurrentMatchIndex(0);
+          }}
+          matchCount={matchCount}
+          currentMatch={currentMatchIndex}
+          onPrevious={() => {
+            setCurrentMatchIndex((prev) =>
+              prev > 0 ? prev - 1 : matchCount - 1
+            );
+          }}
+          onNext={() => {
+            setCurrentMatchIndex((prev) =>
+              prev < matchCount - 1 ? prev + 1 : 0
+            );
+          }}
+          onClear={() => {
+            setSearchQueryLocal("");
+            setCurrentMatchIndex(0);
+            setMatchCount(0);
+          }}
+        />
+      </div>
+
       {/* Header - slides up/down based on scroll */}
-      <div 
-        className={`p-4 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+      <div
+        className={`px-3 py-2 bg-white shrink-0 transition-all duration-300 ease-out overflow-hidden ${
           isHeaderVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 py-0'
         }`}
       >
@@ -431,12 +453,6 @@ export function DocumentViewerPanel({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <TextSettingsPopover
-              fontSize={fontSize}
-              fontFamily={fontFamily}
-              onFontSizeChange={setFontSize}
-              onFontFamilyChange={setFontFamily}
-            />
             {!hideSaveAction && (
               <Button 
                 variant="outline"
@@ -456,52 +472,35 @@ export function DocumentViewerPanel({
         </div>
       </div>
 
-      {/* Search */}
-      <div className="p-3 bg-white shrink-0">
-        <DocumentSearch
-          searchQuery={searchQueryLocal}
-          onSearchChange={(query) => {
-            setSearchQueryLocal(query);
-            setCurrentMatchIndex(0);
-          }}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={() => {
-            setCurrentMatchIndex((prev) => 
-              prev > 0 ? prev - 1 : matchCount - 1
-            );
-          }}
-          onNext={() => {
-            setCurrentMatchIndex((prev) => 
-              prev < matchCount - 1 ? prev + 1 : 0
-            );
-          }}
-          onClear={() => {
-            setSearchQueryLocal("");
-            setCurrentMatchIndex(0);
-            setMatchCount(0);
-          }}
-        />
-      </div>
-
       {/* Content */}
       <ScrollArea className="flex-1 min-h-0 min-w-0" ref={scrollAreaRef}>
-        <div
-          className="min-w-0"
-          style={{
-            fontSize: `${fontSize}px`,
-            fontFamily,
-            '--doc-font-size': `${fontSize}px`,
-            '--doc-font-family': fontFamily,
-          } as React.CSSProperties}
-        >
-          <RegulationTabs
-            tabs={tabs}
-            defaultValue="original"
-            onValueChange={setActiveTab}
-          />
+        <div className="min-w-0">
+          {hideSaveAction ? (
+            <div className="px-3 py-2">{tabs[0].content}</div>
+          ) : (
+            <RegulationTabs
+              tabs={tabs}
+              defaultValue="original"
+              onValueChange={setActiveTab}
+            />
+          )}
         </div>
       </ScrollArea>
+
+      {/* Footer — resources panel mode */}
+      {hideSaveAction && transformedRegulation.sourceUrl && (
+        <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end">
+          <a
+            href={transformedRegulation.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Source
+          </a>
+        </div>
+      )}
 
       {/* Text Selection Tooltip */}
       {selectedText && selectionPosition && activeTab === "original" && (
@@ -528,6 +527,8 @@ export function DocumentViewerPanel({
         selectedText={textToHighlight}
         documentId={docId}
         editingHighlightId={editingHighlightId}
+        defaultProjectId={defaultProjectId}
+        hideProjectSelector={!!defaultProjectId}
       />
 
       {/* Save to Project Dialog */}

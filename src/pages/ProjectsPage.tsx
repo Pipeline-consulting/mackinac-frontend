@@ -1,67 +1,109 @@
 import { useState, useEffect } from "react";
-import { Plus, FolderOpen } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { Plus, FolderOpen, FileText } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/contexts/ProjectsContext";
-import { ProjectCard } from "@/components/projects/ProjectCard";
 import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
+import { PageHeader } from "@/components/PageHeader";
+import { StandardTable, type ColumnDef } from "@/components/standard-table";
+import { formatDistanceToNow } from "date-fns";
+import type { Project } from "@/contexts/ProjectsContext";
 
 export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const { projects, getProjectDocuments } = useProjects();
   const location = useLocation();
+  const navigate = useNavigate();
 
-  // Auto-open create dialog when navigated with openCreateDialog state
   useEffect(() => {
     if (location.state?.openCreateDialog) {
       setIsCreateDialogOpen(true);
-      // Clear the state to prevent re-opening on refresh
       window.history.replaceState({}, document.title);
     }
   }, [location.state]);
-  // Sort projects by most recently updated
-  const sortedProjects = [...projects].sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-  );
+
+  const sortedProjects = [...projects]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .filter((p) => p.title.toLowerCase().includes(search.toLowerCase()));
+
+  const columns: ColumnDef<Project & { documentCount: number }>[] = [
+    {
+      id: "project",
+      header: "Project",
+      cell: (row) => (
+        <div className="flex items-center gap-3">
+          {row.coverImageUrl ? (
+            <div className="h-10 w-14 flex-shrink-0 overflow-hidden rounded">
+              <img src={row.coverImageUrl} alt={row.title} className="w-full h-full object-cover" />
+            </div>
+          ) : (
+            <div className="h-10 w-14 flex-shrink-0 rounded bg-muted flex items-center justify-center">
+              <FileText className="h-4 w-4 text-muted-foreground" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="font-semibold text-sm line-clamp-1">{row.title}</div>
+            {row.description && (
+              <div className="text-xs text-muted-foreground line-clamp-1">{row.description}</div>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "documents",
+      header: "Documents",
+      className: "w-36",
+      hideOnMobile: true,
+      cell: (row) => (
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <FileText className="h-4 w-4" />
+          {row.documentCount} {row.documentCount === 1 ? "document" : "documents"}
+        </div>
+      ),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      className: "w-44",
+      hideOnMobile: true,
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {formatDistanceToNow(new Date(row.updatedAt), { addSuffix: true })}
+        </span>
+      ),
+    },
+  ];
+
+  const data = sortedProjects.map((p) => ({
+    ...p,
+    documentCount: getProjectDocuments(p.id).length,
+  }));
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Projects</h1>
-          <p className="text-muted-foreground">
-            Organize your research and analysis
-          </p>
-        </div>
-        <Button onClick={() => setIsCreateDialogOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Project
-        </Button>
-      </div>
-
-      {sortedProjects.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-96 border-2 border-dashed border-border rounded-lg">
-          <FolderOpen className="h-16 w-16 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium text-foreground mb-2">No projects yet</h3>
-          <p className="text-muted-foreground text-center mb-4 max-w-sm">
-            Create your first project to start organizing your research and generating documents.
-          </p>
+      <PageHeader
+        title="Projects"
+        subtitle="Organize your research and analysis"
+        actions={
           <Button onClick={() => setIsCreateDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Create your first project
+            New Project
           </Button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sortedProjects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              documentCount={getProjectDocuments(project.id).length}
-            />
-          ))}
-        </div>
-      )}
+        }
+      />
+
+      <StandardTable
+        data={data}
+        columns={columns}
+        keyField="id"
+        search={{ value: search, onChange: setSearch, placeholder: "Search projects..." }}
+        onRowClick={(row) => navigate(`/projects/${row.id}`)}
+        emptyMessage="No projects yet"
+        emptyIcon={FolderOpen}
+        showViewToggle={false}
+      />
 
       <CreateProjectDialog
         open={isCreateDialogOpen}

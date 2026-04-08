@@ -39,6 +39,7 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
   const [chatLoaded, setChatLoaded] = useState(false);
   const [templateInstructions, setTemplateInstructions] = useState<string | null>(null);
   const [isTemplateLoading, setIsTemplateLoading] = useState(false);
+  const [typedGreeting, setTypedGreeting] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const { data: profile } = useProfile(user?.id);
@@ -160,14 +161,34 @@ export function DocumentChat({ document, onSendMessage, onAIResponse, onSelectVe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [document.id]);
 
+  // ─── Typewriter greeting for templateless new documents ──────────────────
+  useEffect(() => {
+    if (!chatLoaded) return;
+    if (!isNewDocument) return;
+    if (document.templateId) return;
+    if (localMessages.length > 0) return;
+
+    const message = "How can I help you with this document?";
+    let i = 0;
+    setTypedGreeting("");
+    const interval = setInterval(() => {
+      i++;
+      setTypedGreeting(message.slice(0, i));
+      if (i >= message.length) clearInterval(interval);
+    }, 30);
+
+    return () => clearInterval(interval);
+  }, [chatLoaded, isNewDocument, document.templateId, localMessages.length]);
+
   // ─── Initialize Q&A for brand-new documents (no conversation yet) ──────────
   useEffect(() => {
     if (!chatLoaded) return; // wait for load to finish
     if (!isNewDocument) return;
+    if (!document.templateId) return; // handled by typewriter greeting above
     if (localMessages.length > 0) return; // already have messages (restored)
     if (isLoading) return;
     if (summaryGenerated) return;
-    if (document.templateId && isTemplateLoading) return;
+    if (isTemplateLoading) return;
 
     const initializeChat = async () => {
       try {
@@ -521,6 +542,13 @@ ${summary}`;
       {/* Message history */}
       <div className="flex-1 overflow-y-auto min-h-0">
         <div className="max-w-3xl mx-auto p-4 space-y-4">
+          {isNewDocument && !document.templateId && localMessages.length === 0 && (
+            <ChatMessageBubble
+              role="assistant"
+              content={typedGreeting}
+              isStreaming={typedGreeting.length < "How can I help you with this document?".length}
+            />
+          )}
           {displayMessages.map((msg, index) => {
             const options =
               isNewDocument && msg.role === "assistant"

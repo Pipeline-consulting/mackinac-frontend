@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Save, StickyNote } from "lucide-react";
+import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TipTapEditor } from "./TipTapEditor";
 import type { ProjectNote } from "@/contexts/ProjectsContext";
@@ -11,12 +11,11 @@ interface NoteEditorPanelProps {
   onClose: () => void;
 }
 
-export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPanelProps) {
+export function NoteEditorPanel({ note, onSave }: NoteEditorPanelProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Reset form when note changes
   useEffect(() => {
     if (note) {
       setTitle(note.title);
@@ -43,64 +42,33 @@ export function NoteEditorPanel({ note, isNew, onSave, onClose }: NoteEditorPane
     setHasChanges(false);
   };
 
-  const handleClose = () => {
-    onClose();
-  };
-
   return (
     <div className="flex flex-col h-full bg-white">
-      {/* Header with inline title editing */}
-      <div className="flex items-center justify-between p-3 border-b border-border bg-white">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <StickyNote className="h-4 w-4 text-primary flex-shrink-0" />
-          <input
-            type="text"
-            placeholder={isNew ? "New Note" : "Note title..."}
-            value={title}
-            onChange={(e) => handleTitleChange(e.target.value)}
-            className="text-sm font-medium bg-transparent border-0 outline-none flex-1 min-w-0 placeholder:text-muted-foreground"
-            autoFocus={isNew}
-          />
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <Button
-            variant="default"
-            size="sm"
-            onClick={handleSave}
-            disabled={!title.trim() && !content.trim()}
-            className="h-7"
-          >
-            <Save className="h-3.5 w-3.5 mr-1.5" />
-            Save
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={handleClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* TipTap Editor */}
+      {/* Editor with inline title */}
       <div className="flex-1 min-h-0">
         <TipTapEditor
           content={content}
           onChange={handleContentChange}
           placeholder="Write your note..."
+          title={title}
+          onTitleChange={handleTitleChange}
         />
       </div>
 
-      {/* Footer with status */}
-      {hasChanges && (
-        <div className="px-4 py-2 border-t border-border bg-white">
-          <p className="text-xs text-muted-foreground">
-            Unsaved changes
-          </p>
-        </div>
-      )}
+      {/* Footer */}
+      <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-between">
+        <span className="text-xs text-muted-foreground">
+          {hasChanges ? "Unsaved changes" : ""}
+        </span>
+        <Button
+          size="sm"
+          onClick={handleSave}
+          disabled={!hasChanges || (!title.trim() && !content.trim())}
+        >
+          <Save className="h-3.5 w-3.5 mr-1.5" />
+          Save
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,6 @@ import {
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
-import { TextSettingsPopover } from "@/components/feed/TextSettingsPopover";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
@@ -136,10 +135,6 @@ export default function RegulationDetailsPage() {
 
   // Save to project state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  
-  // Text settings state
-  const [fontSize, setFontSize] = useState(16);
-  const [fontFamily, setFontFamily] = useState("Georgia, serif");
   
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
@@ -508,12 +503,6 @@ export default function RegulationDetailsPage() {
 
             {/* Right: Save and Chat buttons */}
             <div className="flex items-center gap-2">
-              <TextSettingsPopover
-                fontSize={fontSize}
-                fontFamily={fontFamily}
-                onFontSizeChange={setFontSize}
-                onFontFamilyChange={setFontFamily}
-              />
               <Button 
                 variant="outline"
                 size="sm"
@@ -566,14 +555,7 @@ export default function RegulationDetailsPage() {
               />
             </div>
           
-          <div
-            style={{
-              fontSize: `${fontSize}px`,
-              fontFamily,
-              '--doc-font-size': `${fontSize}px`,
-              '--doc-font-family': fontFamily,
-            } as React.CSSProperties}
-          >
+          <div>
             <RegulationTabs
               tabs={[
                 {
@@ -597,7 +579,7 @@ export default function RegulationDetailsPage() {
                             <Skeleton className="h-4 w-4/5" />
                           </div>
                         ) : formattedDocument ? (
-                          <div className="mx-auto w-full max-w-[1000px] overflow-x-auto">
+                          <div className="mx-auto w-full max-w-[1000px]">
                             {formattedDocument.source === 'Michigan Administrative Code' ? (
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}
