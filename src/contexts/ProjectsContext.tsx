@@ -650,6 +650,20 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     if (updates.status !== undefined) dbUpdates.status = updates.status;
     if (updates.wordCount !== undefined) dbUpdates.word_count = updates.wordCount;
 
+    // Optimistic update: reflect changes in local state immediately so the editor
+    // doesn't see stale content during the async network round-trip.
+    setDocuments(prev =>
+      prev.map(d => {
+        if (d.id === id) {
+          const wordCount = updates.content !== undefined
+            ? updates.content.trim().split(/\s+/).filter(Boolean).length
+            : d.wordCount;
+          return { ...d, ...updates, wordCount, updatedAt: new Date().toISOString() };
+        }
+        return d;
+      })
+    );
+
     try {
       const { error } = await supabase
         .from('project_documents')
@@ -657,18 +671,6 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         .eq('id', id);
 
       if (error) throw error;
-
-      setDocuments(prev =>
-        prev.map(d => {
-          if (d.id === id) {
-            const wordCount = updates.content !== undefined
-              ? updates.content.trim().split(/\s+/).filter(Boolean).length
-              : d.wordCount;
-            return { ...d, ...updates, wordCount, updatedAt: new Date().toISOString() };
-          }
-          return d;
-        })
-      );
     } catch (error) {
       console.error('Error updating document:', error);
       toast.error('Failed to update document');
