@@ -30,10 +30,6 @@ interface ChatWelcomeScreenProps {
   // Web search toggle
   webSearchEnabled?: boolean;
   onWebSearchToggle?: () => void;
-  // Model selector
-  availableChatModels?: string[];
-  selectedChatModel?: string;
-  onChatModelChange?: (model: string) => void;
 }
 
 const SUGGESTIONS = [
@@ -85,9 +81,6 @@ export function ChatWelcomeScreen({
   onTemplateChange,
   webSearchEnabled = false,
   onWebSearchToggle,
-  availableChatModels = [],
-  selectedChatModel,
-  onChatModelChange,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -237,25 +230,6 @@ export function ChatWelcomeScreen({
                   </Select>
                 )}
 
-                {availableChatModels.length > 1 && onChatModelChange && (
-                  <Select
-                    value={selectedChatModel}
-                    onValueChange={onChatModelChange}
-                    disabled={isLoading || uploadingFiles}
-                  >
-                    <SelectTrigger className="h-8 w-auto min-w-[170px] text-xs bg-background">
-                      <SelectValue placeholder="AI Model" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-popover z-50">
-                      {availableChatModels.map((modelName) => (
-                        <SelectItem key={modelName} value={modelName} className="text-xs">
-                          {modelName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                
                 <Button
                   onClick={onSend}
                   disabled={

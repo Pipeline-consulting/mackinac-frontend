@@ -200,6 +200,7 @@ export interface PromptTemplate {
   name: string;
   description: string;
   instructions: string;
+  model?: string;
   is_active: boolean;
   date_created: string;
   date_updated: string;
@@ -215,6 +216,7 @@ export interface CreatePromptTemplateRequest {
   name: string;
   description: string;
   instructions: string;
+  model?: string;
   created_by: string;
 }
 
@@ -222,6 +224,7 @@ export interface UpdatePromptTemplateRequest {
   name: string;
   description: string;
   instructions: string;
+  model?: string;
 }
 
 // Q&A Questions types
