@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, ChevronLeft, Download, Link2, NotebookPen, FolderClosed } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
@@ -9,14 +9,11 @@ import { EditProjectDialog } from "@/components/projects/EditProjectDialog";
 import { ProjectResourcesTab } from "@/components/projects/ProjectResourcesTab";
 import { ProjectAutomationsTab } from "@/components/projects/ProjectAutomationsTab";
 import { ProjectAutomationCreatePanel, type AutomationEditorValues } from "@/components/projects/ProjectAutomationCreatePanel";
-import { DocumentEditor } from "@/components/projects/DocumentEditor";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
-import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
-import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
-import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
-import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { ChatPanel } from "@/components/ChatPanel";
-import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
+import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
+import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
+import { useResourceTabs } from "@/hooks/useResourceTabs";
 import { Input } from "@/components/ui/input";
 import type { ProjectDocument } from "@/contexts/ProjectsContext";
 import {
@@ -181,18 +178,21 @@ export default function ProjectDetailPage() {
     },
   ]);
   const [activeAutomationDraft, setActiveAutomationDraft] = useState<AutomationEditorValues | undefined>(undefined);
-  const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [openArchiveId, setOpenArchiveId] = useState<string | null>(null);
-  const [openScreenshot, setOpenScreenshot] = useState<{ name: string; imageUrl: string } | null>(null);
-  const [openNote, setOpenNote] = useState<ProjectNote | null>(null);
-  const [openHighlight, setOpenHighlight] = useState<Highlight | null>(null);
-  const [isCreatingNote, setIsCreatingNote] = useState(false);
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
-  const [resourcesPanelDocId, setResourcesPanelDocId] = useState<string | null>(null);
-  const [openPdfFile, setOpenPdfFile] = useState<ProjectFile | null>(null);
   const [newFolderTrigger, setNewFolderTrigger] = useState(0);
+
+  const {
+    tabs,
+    activeTabId,
+    activeTab,
+    openTab,
+    closeTab,
+    reorderTabs,
+    updateTabTitle,
+    setActiveTab,
+  } = useResourceTabs();
 
   // Left panel state
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>("assistant");
@@ -242,56 +242,28 @@ export default function ProjectDetailPage() {
   }, [clampChatWidth, isResizingChat]);
 
 
-  const isNoteEditorOpen = openNote || isCreatingNote;
-
-  const closePanels = () => {
-    setOpenArchiveId(null);
-    setOpenScreenshot(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setOpenPdfFile(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenDocumentId(null);
-  };
-
   const handleOpenLinkedDocInResourcesPanel = (docId: string) => {
-    setOpenArchiveId(null);
-    setOpenScreenshot(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(docId);
+    const linked = linkedDocuments.find((d) => d.docId === docId);
+    openTab({ id: `linkedDoc:${docId}`, type: "linkedDoc", title: linked?.title || "Linked Document", documentId: docId });
   };
-
 
   const handleOpenDocument = (docId: string) => {
-    setOpenArchiveId(null);
-    setOpenScreenshot(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setOpenPdfFile(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenDocumentId(docId);
+    const doc = documents.find((d) => d.id === docId);
+    openTab({ id: `document:${docId}`, type: "document", title: doc?.title || "Document", documentId: docId });
   };
 
   const handleOpenArchive = (archiveId: string) => {
-    setOpenScreenshot(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenArchiveId(archiveId);
+    const link = projectLinks.find((l) => l.archiveId === archiveId);
+    openTab({ id: `archive:${archiveId}`, type: "archive", title: link?.title || link?.url || "Archive", archiveId });
   };
 
   const handleOpenScreenshot = (screenshot: ScreenshotFile) => {
-    setOpenArchiveId(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenScreenshot({ name: screenshot.name, imageUrl: screenshot.publicUrl });
+    openTab({
+      id: `screenshot:${screenshot.name}`,
+      type: "screenshot",
+      title: screenshot.name,
+      screenshot: { name: screenshot.name, imageUrl: screenshot.publicUrl },
+    });
   };
 
   const handleOpenFileImage = async (file: ProjectFile) => {
@@ -304,87 +276,74 @@ export default function ProjectDetailPage() {
       return;
     }
 
-    setOpenArchiveId(null);
-    setOpenNote(null);
-    setOpenHighlight(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenScreenshot({ name: file.name, imageUrl: data.signedUrl });
+    openTab({
+      id: `screenshot:${file.id}`,
+      type: "screenshot",
+      title: file.name,
+      screenshot: { name: file.name, imageUrl: data.signedUrl },
+    });
   };
 
   const handleOpenNote = (note: ProjectNote) => {
-    setOpenArchiveId(null);
-    setOpenScreenshot(null);
-    setOpenHighlight(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenNote(note);
+    openTab({ id: `note:${note.id}`, type: "note", title: note.title || "Note", note });
   };
 
   const handleOpenHighlight = (highlight: Highlight) => {
-    setOpenArchiveId(null);
-    setOpenScreenshot(null);
-    setOpenNote(null);
-    setOpenPdfFile(null);
-    setIsCreatingNote(false);
-    setResourcesPanelDocId(null);
-    setOpenHighlight(highlight);
+    const title = highlight.text?.trim().slice(0, 60) || "Highlight";
+    openTab({ id: `highlight:${highlight.id}`, type: "highlight", title, highlight });
   };
 
   const handleOpenPdfFile = (file: ProjectFile) => {
-    closePanels();
-    setOpenPdfFile(file);
+    openTab({ id: `pdf:${file.id}`, type: "pdf", title: file.name, pdfFile: file });
   };
 
-  const handleSaveHighlight = async (updates: { note: string; color: Highlight['color']; tags: string[]; projectId: string | null }) => {
-    if (openHighlight) {
-      await updateHighlight(openHighlight.id, updates);
-      setOpenHighlight({ ...openHighlight, ...updates });
+  const handleSaveHighlight = async (updates: { note: string; color: Highlight["color"]; tags: string[]; projectId: string | null }) => {
+    if (activeTab?.highlight) {
+      await updateHighlight(activeTab.highlight.id, updates);
     }
   };
 
   const handleDeleteHighlight = async (highlightId: string) => {
     await deleteHighlight(highlightId);
-    if (openHighlight?.id === highlightId) {
-      closePanels();
-    }
+    const tabId = `highlight:${highlightId}`;
+    closeTab(tabId);
   };
 
   const handleOpenHighlightSource = () => {
-    if (!openHighlight) return;
+    if (!activeTab?.highlight) return;
+    const hl = activeTab.highlight;
 
-    const isConversationHighlight = openHighlight.sourceType === 'conversation' ||
-      openHighlight.documentId?.startsWith('conversation:') ||
-      !!openHighlight.conversationId;
+    const isConversationHighlight = hl.sourceType === "conversation" ||
+      hl.documentId?.startsWith("conversation:") ||
+      !!hl.conversationId;
 
     if (isConversationHighlight) {
-      const convId = openHighlight.conversationId || openHighlight.documentId?.replace('conversation:', '');
+      const convId = hl.conversationId || hl.documentId?.replace("conversation:", "");
       if (convId) {
         navigate(`/chat?conversation=${convId}`);
       }
     } else {
-      handleOpenDocument(openHighlight.documentId);
+      handleOpenDocument(hl.documentId);
     }
   };
 
   const handleSaveNote = async (title: string, content: string) => {
     if (!projectId) return;
 
-    if (isCreatingNote) {
+    if (activeTab?.isNewNote) {
       await createNote(projectId, title, content);
       toast.success("Note created");
-    } else if (openNote) {
-      await updateNote(openNote.id, { title, content });
+    } else if (activeTab?.note) {
+      await updateNote(activeTab.note.id, { title, content });
       toast.success("Note saved");
     }
-    closePanels();
+    if (activeTab) closeTab(activeTab.id);
   };
 
   const handleDeleteNote = async (noteId: string) => {
     await deleteNote(noteId);
-    if (openNote?.id === noteId) {
-      closePanels();
-    }
+    const tabId = `note:${noteId}`;
+    closeTab(tabId);
     toast.success("Note deleted");
   };
 
@@ -410,18 +369,13 @@ export default function ProjectDetailPage() {
     () => [...documents].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
     [documents]
   );
-  const openDocument = useMemo(
-    () => (openDocumentId ? documents.find((doc) => doc.id === openDocumentId) : null),
-    [documents, openDocumentId]
-  );
-
   useEffect(() => {
     const requestedDocumentId = searchParams.get("openDocumentId");
     if (!requestedDocumentId) return;
-    if (openDocumentId === requestedDocumentId) return;
+    if (activeTab?.documentId === requestedDocumentId) return;
     if (!documents.some((doc) => doc.id === requestedDocumentId)) return;
     handleOpenDocument(requestedDocumentId);
-  }, [documents, openDocumentId, searchParams]);
+  }, [documents, activeTab, searchParams]);
 
 
   if (!project) {
@@ -637,14 +591,7 @@ export default function ProjectDetailPage() {
               Add a new resource
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
-              setOpenArchiveId(null);
-              setOpenScreenshot(null);
-              setOpenNote(null);
-              setOpenHighlight(null);
-              setOpenPdfFile(null);
-              setResourcesPanelDocId(null);
-              setOpenDocumentId(null);
-              setIsCreatingNote(true);
+              openTab({ id: "note:new", type: "note", title: "New Note", note: null, isNewNote: true });
             }}>
               <NotebookPen className="h-4 w-4 mr-2" />
               Write
@@ -781,29 +728,32 @@ export default function ProjectDetailPage() {
             style={{ width: `${chatWidth}px`, flexShrink: 0 }}
           >
             {/* Left panel tab bar */}
-            <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
-              <div className="flex border border-border rounded-md overflow-hidden shrink-0">
-                <button
-                  onClick={() => setLeftPanelTab("assistant")}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    leftPanelTab === "assistant" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  AI Assistant
-                </button>
-                <button
-                  onClick={() => setLeftPanelTab("automations")}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors border-l border-border",
-                    leftPanelTab === "automations" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Automations
-                </button>
-              </div>
+            <div className="shrink-0 border-b border-border flex items-stretch h-[40px] bg-muted/30">
               <button
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => setLeftPanelTab("assistant")}
+                className={cn(
+                  "flex items-center px-4 text-xs font-medium border-r border-border transition-colors shrink-0",
+                  leftPanelTab === "assistant"
+                    ? "bg-background text-foreground shadow-[inset_0_-1px_0_hsl(var(--primary))]"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                )}
+              >
+                AI Assistant
+              </button>
+              <button
+                onClick={() => setLeftPanelTab("automations")}
+                className={cn(
+                  "flex items-center px-4 text-xs font-medium border-r border-border transition-colors shrink-0",
+                  leftPanelTab === "automations"
+                    ? "bg-background text-foreground shadow-[inset_0_-1px_0_hsl(var(--primary))]"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                )}
+              >
+                Automations
+              </button>
+              <div className="flex-1" />
+              <button
+                className="px-3 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
                 onClick={() => setIsProjectChatCollapsed(true)}
               >
                 close
@@ -853,96 +803,37 @@ export default function ProjectDetailPage() {
         {/* Right panel — Resources */}
         <div
           ref={resourcesPanelRef}
-          className="hidden lg:flex flex-col border-l border-border bg-background"
+          className="hidden lg:flex flex-col border-l border-border bg-background min-w-0"
           style={{ flex: 1 }}
         >
-            <div className="shrink-0 border-b border-border flex h-[52px] items-center justify-between px-4">
-              {openDocumentId || resourcesPanelDocId || openArchiveId || openScreenshot || openPdfFile || isNoteEditorOpen || openHighlight ? (
-                <button
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                  onClick={closePanels}
-                >
-                  <ChevronLeft className="h-3 w-3" />
-                  All Resources
-                </button>
-              ) : (
-                <span className="text-xs font-medium">Resources</span>
-              )}
-            </div>
+            <ResourceTabBar
+              tabs={tabs}
+              activeTabId={activeTabId}
+              onTabClick={setActiveTab}
+              onTabClose={closeTab}
+              onReorder={reorderTabs}
+              onShowAllResources={() => setActiveTab(null)}
+            />
             <div className="flex-1 min-h-0 overflow-hidden">
-              {openDocument ? (
-                <DocumentEditor
-                  document={openDocument}
+              {activeTab ? (
+                <ResourceTabContent
+                  tab={activeTab}
+                  projectId={project.id}
+                  documents={documents}
                   isSaving={isSaving}
-                  onClose={closePanels}
-                  onContentChange={(content) => {
-                    updateDocument(openDocument.id, { content, status: "complete" });
+                  allTags={getAllTags()}
+                  onClose={() => closeTab(activeTab.id)}
+                  onContentChange={(docId, content) => {
+                    updateDocument(docId, { content, status: "complete" });
                     setIsSaving(true);
                     if (savingTimerRef.current) clearTimeout(savingTimerRef.current);
                     savingTimerRef.current = setTimeout(() => setIsSaving(false), 1500);
                   }}
-                  onTitleChange={(title) => updateDocument(openDocument.id, { title })}
-                  defaultProjectId={projectId}
-                />
-              ) : openDocumentId ? (
-                <DocumentViewerPanel docId={openDocumentId} hideSaveAction defaultProjectId={projectId} />
-              ) : resourcesPanelDocId ? (
-                <DocumentViewerPanel docId={resourcesPanelDocId} hideSaveAction defaultProjectId={projectId} />
-              ) : openPdfFile ? (
-                <PdfViewerPanel
-                  file={openPdfFile}
-                  defaultProjectId={projectId}
-                  onDownload={() => downloadProjectFile(openPdfFile.id)}
-                />
-              ) : openHighlight ? (
-                <HighlightEditorPanel
-                  highlight={openHighlight}
-                  existingTags={getAllTags()}
-                  onSave={handleSaveHighlight}
-                  onDelete={() => handleDeleteHighlight(openHighlight.id)}
-                  onClose={closePanels}
-                  hideProjectSelector={true}
-                  hideHeader={true}
-                />
-              ) : openArchiveId ? (
-                <ArchiveViewerPanel archiveId={openArchiveId} defaultProjectId={projectId} />
-              ) : openScreenshot ? (
-                <div className="flex flex-col h-full">
-                  <div className="flex-1 min-h-0 overflow-auto px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-3 truncate">{openScreenshot.name}</p>
-                    <img
-                      src={openScreenshot.imageUrl}
-                      alt={openScreenshot.name}
-                      className="w-full object-contain"
-                    />
-                  </div>
-                  <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end gap-2">
-                    <button
-                      className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                      title="Copy link"
-                      onClick={() => {
-                        navigator.clipboard.writeText(openScreenshot.imageUrl);
-                        toast.success("Link copied");
-                      }}
-                    >
-                      <Link2 className="h-3.5 w-3.5" />
-                    </button>
-                    <a
-                      href={openScreenshot.imageUrl}
-                      download={openScreenshot.name}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download
-                    </a>
-                  </div>
-                </div>
-              ) : isNoteEditorOpen ? (
-                <NoteEditorPanel
-                  note={openNote}
-                  isNew={isCreatingNote}
-                  onSave={handleSaveNote}
-                  onClose={closePanels}
+                  onTitleChange={(docId, title) => { updateDocument(docId, { title }); if (activeTab) updateTabTitle(activeTab.id, title || "Untitled"); }}
+                  onSaveNote={handleSaveNote}
+                  onSaveHighlight={handleSaveHighlight}
+                  onDeleteHighlight={handleDeleteHighlight}
+                  onDownloadFile={downloadProjectFile}
                 />
               ) : (
                 resourcesContent
