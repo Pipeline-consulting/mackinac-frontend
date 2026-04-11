@@ -4,6 +4,7 @@ import { useHighlights } from "@/contexts/HighlightsContext";
 import { DocumentEditor } from "@/components/projects/DocumentEditor";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
+import { WebsiteViewerPanel } from "@/components/projects/WebsiteViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
@@ -66,7 +67,7 @@ export default function ResourcePopoutPage() {
   if (type === "archive" && id) {
     return (
       <div className="h-screen">
-        <ArchiveViewerPanel archiveId={id} defaultProjectId={projectId} />
+        <WebsiteViewerPanel archiveId={id} defaultProjectId={projectId} />
       </div>
     );
   }

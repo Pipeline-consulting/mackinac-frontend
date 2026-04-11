@@ -11,7 +11,7 @@ import { ProjectAutomationsTab, type AutomationRun, type RecurringAutomation } f
 import { ProjectAutomationCreatePanel } from "@/components/projects/ProjectAutomationCreatePanel";
 import { AutomationCreateForm } from "@/components/projects/AutomationCreateForm";
 import { RecurringEditPanel } from "@/components/projects/RecurringEditPanel";
-import { AddFileDialog } from "@/components/projects/AddFileDialog";
+import { AddFileDialog, type TabType as AddFileTab } from "@/components/projects/AddFileDialog";
 import { ChatPanel } from "@/components/ChatPanel";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
 import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
@@ -88,6 +88,7 @@ export default function ProjectDetailPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
+  const [addFileDefaultTab, setAddFileDefaultTab] = useState<AddFileTab>('library');
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourceTypeFilter, setResourceTypeFilter] = useState<"all" | "document" | "link" | "screenshot" | "highlight" | "note">("all");
   const [isCreatingAutomation, setIsCreatingAutomation] = useState(false);
@@ -175,7 +176,7 @@ export default function ProjectDetailPage() {
 
   const handleOpenArchive = (archiveId: string) => {
     const link = projectLinks.find((l) => l.archiveId === archiveId);
-    openTab({ id: `archive:${archiveId}`, type: "archive", title: link?.title || link?.url || "Archive", archiveId });
+    openTab({ id: `archive:${archiveId}`, type: "archive", title: link?.title || link?.url || "Archive", archiveId, url: link?.url });
   };
 
   const handleOpenScreenshot = (screenshot: ScreenshotFile) => {
@@ -567,9 +568,17 @@ export default function ProjectDetailPage() {
               <FileText className="h-4 w-4 mr-2" />
               New Document
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setIsAddFileDialogOpen(true)}>
+            <DropdownMenuItem onClick={() => { setAddFileDefaultTab('library'); setIsAddFileDialogOpen(true); }}>
+              <Search className="h-4 w-4 mr-2" />
+              Search Library
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => { setAddFileDefaultTab('url'); setIsAddFileDialogOpen(true); }}>
               <LinkIcon className="h-4 w-4 mr-2" />
-              Add a new resource
+              Add URL
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => { setAddFileDefaultTab('upload'); setIsAddFileDialogOpen(true); }}>
+              <Upload className="h-4 w-4 mr-2" />
+              Upload File
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
               openTab({ id: "note:new", type: "note", title: "New Note", note: null, isNewNote: true });
@@ -864,6 +873,7 @@ export default function ProjectDetailPage() {
       <AddFileDialog
         open={isAddFileDialogOpen}
         onOpenChange={setIsAddFileDialogOpen}
+        defaultTab={addFileDefaultTab}
         projectId={project.id}
         existingDocIds={linkedDocuments.map(d => d.docId)}
         onLibraryDocumentAdd={handleLibraryDocumentAdd}

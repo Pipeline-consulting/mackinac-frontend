@@ -16,6 +16,7 @@ interface ArchiveContent {
   archivedAt: string;
   title: string;
   textContent: string;
+  htmlStoragePath?: string;
   metadata: {
     author?: string;
     publishedDate?: string;
@@ -509,27 +510,67 @@ function cleanContent(rawContent: string): string {
   return normalizeExtractedContent(rawContent);
 }
 
-async function fetchHtml(url: string): Promise<string | null> {
+function injectBaseTag(html: string, url: string): string {
+  const baseTag = `<base href="${url}">`;
+  if (html.includes('<head>')) {
+    return html.replace('<head>', `<head>${baseTag}`);
+  } else if (html.includes('<html')) {
+    return html.replace(/(<html[^>]*>)/, `$1<head>${baseTag}</head>`);
+  }
+  return `<head>${baseTag}</head>${html}`;
+}
+
+async function fetchRenderedHtml(url: string): Promise<string | null> {
+  const browserlessKey = Deno.env.get("BROWSERLESS_API_KEY");
+
+  // Try Browserless first (headless Chrome - renders JS, bypasses bot protection)
+  if (browserlessKey) {
+    try {
+      console.log("Calling Browserless for:", url);
+      const response = await fetch(
+        `https://production-sfo.browserless.io/content?token=${browserlessKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+          body: JSON.stringify({
+            url,
+            bestAttempt: true,
+            gotoOptions: { waitUntil: "networkidle2", timeout: 15000 },
+          }),
+          signal: AbortSignal.timeout(25000),
+        }
+      );
+
+      if (response.ok) {
+        const html = await response.text();
+        if (html && html.length > 200) {
+          console.log(`Browserless succeeded: ${html.length} chars`);
+          return injectBaseTag(html, url);
+        }
+      }
+      console.warn("Browserless failed:", response.status, await response.text().catch(() => ""));
+    } catch (err) {
+      console.warn("Browserless error:", err);
+    }
+  } else {
+    console.warn("No BROWSERLESS_API_KEY set");
+  }
+
+  // Fallback: direct fetch (works for simple static sites)
   try {
     const response = await fetch(url, {
       headers: {
         "Accept": "text/html,application/xhtml+xml",
-        "User-Agent": "Mozilla/5.0 (compatible; MackinawArchiveBot/1.0)",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       },
       redirect: "follow",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(10000),
     });
-
-    if (!response.ok) {
-      return null;
-    }
-
+    if (!response.ok) return null;
     const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().includes("text/html")) {
-      return null;
-    }
-
-    return await response.text();
+    if (!contentType.toLowerCase().includes("text/html")) return null;
+    const html = await response.text();
+    return injectBaseTag(html, url);
   } catch (error) {
     console.warn("HTML fetch failed:", error);
     return null;
@@ -588,7 +629,7 @@ Deno.serve(async (req) => {
     // Fetch both source HTML and Jina extraction in parallel.
     const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
     const [htmlContent, jinaResponse] = await Promise.all([
-      fetchHtml(url),
+      fetchRenderedHtml(url),
       fetch(jinaUrl, {
         headers: {
           "Accept": "text/plain",
@@ -615,7 +656,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    const domExtraction = htmlContent ? extractBodyFromHtml(htmlContent) : null;
+    let domExtraction: ReturnType<typeof extractBodyFromHtml> = null;
+    try {
+      domExtraction = htmlContent ? extractBodyFromHtml(htmlContent) : null;
+    } catch (err) {
+      console.warn("DOM extraction failed (DOMParser may not be available):", err);
+    }
     const domContent = domExtraction?.content ?? "";
     const domScore = domExtraction?.score ?? 0;
     const domWords = countWords(domContent);
@@ -643,7 +689,7 @@ Deno.serve(async (req) => {
       extractionMode = jinaContent ? "jina-safety-net" : (domExtraction?.mode ?? "none");
     }
 
-    if (!content) {
+    if (!content && !htmlContent) {
       let errorMessage = "Failed to extract usable body content from this page.";
       if (jinaStatus === 451) {
         errorMessage = "This website blocks content extraction. Try a different source.";
@@ -670,19 +716,47 @@ Deno.serve(async (req) => {
       domDiagnostics: domExtraction?.diagnostics ?? null,
     });
 
+    // If text extraction failed but we have HTML, use a placeholder
+    if (!content && htmlContent) {
+      content = "(Website content available in rendered view)";
+      extractionMode = "html-only";
+    }
+
     const finalTitle = providedTitle || domExtraction?.title || extractedTitle;
     const wordCount = content.split(/\s+/).filter(Boolean).length;
 
     // Generate archive ID
     const archiveId = crypto.randomUUID();
     const storagePath = `${user.id}/${archiveId}.json`;
+    const htmlStoragePath = `${user.id}/${archiveId}.html`;
 
-    // Create archive content object
+    const serviceClient = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Upload self-contained HTML as a separate file
+    let savedHtmlStoragePath: string | undefined;
+    if (htmlContent) {
+      const { error: htmlUploadError } = await serviceClient.storage
+        .from('archives')
+        .upload(htmlStoragePath, htmlContent, {
+          contentType: 'text/html',
+          upsert: false,
+        });
+
+      if (!htmlUploadError) {
+        savedHtmlStoragePath = htmlStoragePath;
+        console.log(`HTML stored: ${htmlStoragePath} (${(htmlContent.length / 1024).toFixed(0)}KB)`);
+      } else {
+        console.warn('HTML upload failed:', htmlUploadError);
+      }
+    }
+
+    // Create archive content object (JSON stays small — no HTML embedded)
     const archiveContent: ArchiveContent = {
       originalUrl: url,
       archivedAt: new Date().toISOString(),
       title: finalTitle,
       textContent: content,
+      htmlStoragePath: savedHtmlStoragePath,
       metadata: {
         author: metadata['author'] || metadata['by'] || undefined,
         publishedDate: metadata['published'] || metadata['date'] || undefined,
@@ -691,9 +765,6 @@ Deno.serve(async (req) => {
       }
     };
 
-    // Upload to storage using service role client for storage operations
-    const serviceClient = createClient(supabaseUrl, supabaseServiceKey);
-    
     const { error: uploadError } = await serviceClient.storage
       .from('archives')
       .upload(storagePath, JSON.stringify(archiveContent, null, 2), {
@@ -703,6 +774,10 @@ Deno.serve(async (req) => {
 
     if (uploadError) {
       console.error('Storage upload error:', uploadError);
+      // Clean up HTML file if JSON upload failed
+      if (savedHtmlStoragePath) {
+        await serviceClient.storage.from('archives').remove([savedHtmlStoragePath]);
+      }
       return new Response(
         JSON.stringify({ error: 'Failed to store archive' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -726,8 +801,9 @@ Deno.serve(async (req) => {
 
     if (dbError) {
       console.error('Database insert error:', dbError);
-      // Try to clean up the uploaded file
-      await serviceClient.storage.from('archives').remove([storagePath]);
+      const filesToRemove = [storagePath];
+      if (savedHtmlStoragePath) filesToRemove.push(savedHtmlStoragePath);
+      await serviceClient.storage.from('archives').remove(filesToRemove);
       return new Response(
         JSON.stringify({ error: 'Failed to create archive record' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

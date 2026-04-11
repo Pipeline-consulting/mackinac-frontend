@@ -16,6 +16,7 @@ export interface ResourceTab {
   title: string;
   documentId?: string;
   archiveId?: string;
+  url?: string;
   screenshot?: { name: string; imageUrl: string };
   note?: ProjectNote | null;
   isNewNote?: boolean;

@@ -4,6 +4,7 @@ import type { Highlight } from "@/contexts/HighlightsContext";
 import { DocumentEditor } from "@/components/projects/DocumentEditor";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
+import { WebsiteViewerPanel } from "@/components/projects/WebsiteViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
@@ -87,7 +88,7 @@ export function ResourceTabContent({
   }
 
   if (tab.type === "archive" && tab.archiveId) {
-    return <ArchiveViewerPanel archiveId={tab.archiveId} defaultProjectId={projectId} />;
+    return <WebsiteViewerPanel archiveId={tab.archiveId} url={tab.url} defaultProjectId={projectId} />;
   }
 
   if (tab.type === "screenshot" && tab.screenshot) {
