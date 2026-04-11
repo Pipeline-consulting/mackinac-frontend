@@ -7,8 +7,10 @@ import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { EditProjectDialog } from "@/components/projects/EditProjectDialog";
 import { ProjectResourcesTab } from "@/components/projects/ProjectResourcesTab";
-import { ProjectAutomationsTab } from "@/components/projects/ProjectAutomationsTab";
-import { ProjectAutomationCreatePanel, type AutomationEditorValues } from "@/components/projects/ProjectAutomationCreatePanel";
+import { ProjectAutomationsTab, type AutomationRun, type RecurringAutomation } from "@/components/projects/ProjectAutomationsTab";
+import { ProjectAutomationCreatePanel } from "@/components/projects/ProjectAutomationCreatePanel";
+import { AutomationCreateForm } from "@/components/projects/AutomationCreateForm";
+import { RecurringEditPanel } from "@/components/projects/RecurringEditPanel";
 import { AddFileDialog } from "@/components/projects/AddFileDialog";
 import { ChatPanel } from "@/components/ChatPanel";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
@@ -89,95 +91,14 @@ export default function ProjectDetailPage() {
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourceTypeFilter, setResourceTypeFilter] = useState<"all" | "document" | "link" | "screenshot" | "highlight" | "note">("all");
   const [isCreatingAutomation, setIsCreatingAutomation] = useState(false);
-  const [savedAutomations, setSavedAutomations] = useState<AutomationEditorValues[]>([
-    {
-      id: "demo-1",
-      status: "in_queue",
-      name: "Weekly Regulation Summary",
-      hasTrigger: true,
-      triggerType: "time",
-      scheduleEvery: "1",
-      schedulePeriod: "week",
-      scheduleDayOfWeek: "monday",
-      scheduleTime: "09:00",
-      agentPersona: "Regulatory Analyst",
-      agentTask: "Summarize new Michigan regulation changes",
-      agentGoal: "Keep team informed of weekly updates",
-      prompt: "Review all regulation changes from the past 7 days and produce a concise bullet-point summary organized by agency.",
-      tools: ["email", "document"],
-      emailRecipient: "team@mackinawcenter.org",
-      emailSubject: "Weekly Regulation Update",
-      emailNotes: "Send every Monday at 9am",
-      documentTitle: "Weekly Regulation Summary",
-      documentType: "summary",
-      documentDetails: "Bullet-point format, organized by agency",
-    },
-    {
-      id: "demo-2",
-      status: "in_process",
-      name: "Environmental Rule Change Alert",
-      hasTrigger: true,
-      triggerType: "document_updated",
-      triggerDocumentTarget: "EPA Administrative Rules",
-      scheduleEvery: "1",
-      schedulePeriod: "day",
-      scheduleTime: "08:00",
-      agentPersona: "Environmental Policy Analyst",
-      agentTask: "Detect and flag changes to EPA rules",
-      agentGoal: "Alert stakeholders to rule amendments",
-      prompt: "Compare the updated EPA Administrative Rules document against the previous version. Highlight any additions, deletions, or modifications to rule language.",
-      tools: ["email"],
-      emailRecipient: "policy@mackinawcenter.org",
-      emailSubject: "EPA Rule Change Detected",
-      emailNotes: "Trigger immediately on document update",
-      documentTitle: "",
-      documentType: "",
-      documentDetails: "",
-    },
-    {
-      id: "demo-3",
-      status: "ready_review",
-      name: "Q1 Compliance Report",
-      hasTrigger: false,
-      scheduleEvery: "3",
-      schedulePeriod: "month",
-      scheduleDayOfMonth: "1",
-      scheduleTime: "07:00",
-      agentPersona: "Compliance Specialist",
-      agentTask: "Generate quarterly compliance status report",
-      agentGoal: "Produce a report suitable for board review",
-      prompt: "Compile all regulation changes from the past quarter affecting Michigan businesses. Assess compliance risk and recommend action items for each affected area.",
-      tools: ["document", "email"],
-      emailRecipient: "board@mackinawcenter.org",
-      emailSubject: "Q1 2026 Compliance Report",
-      emailNotes: "Deliver first business day of each quarter",
-      documentTitle: "Q1 2026 Compliance Report",
-      documentType: "report",
-      documentDetails: "Include executive summary, risk matrix, and action items",
-    },
-    {
-      id: "demo-4",
-      status: "done",
-      name: "Annual Regulatory Index",
-      hasTrigger: true,
-      triggerType: "time",
-      scheduleEvery: "1",
-      schedulePeriod: "once",
-      scheduleTime: "06:00",
-      agentPersona: "Research Analyst",
-      agentTask: "Build full-year index of regulation changes",
-      agentGoal: "Create a searchable reference document for the year",
-      prompt: "Compile every regulation added, amended, or repealed in Michigan during 2025 into a structured index sorted by agency and effective date.",
-      tools: ["document"],
-      emailRecipient: "",
-      emailSubject: "",
-      emailNotes: "",
-      documentTitle: "2025 Michigan Regulatory Index",
-      documentType: "index",
-      documentDetails: "Sorted by agency, includes effective dates and MCL citations",
-    },
-  ]);
-  const [activeAutomationDraft, setActiveAutomationDraft] = useState<AutomationEditorValues | undefined>(undefined);
+  const [automationRuns, setAutomationRuns] = useState<AutomationRun[]>([]);
+  const [recurringAutomations, setRecurringAutomations] = useState<RecurringAutomation[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | undefined>(undefined);
+  const [activeRecurring, setActiveRecurring] = useState<RecurringAutomation | undefined>(undefined);
+  const activeAutomationRun = useMemo(
+    () => automationRuns.find((r) => r.id === activeRunId),
+    [automationRuns, activeRunId]
+  );
   const [isSaving, setIsSaving] = useState(false);
   const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
@@ -483,48 +404,108 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleCreateAutomationOpen = (automation?: AutomationEditorValues) => {
+  const handleCreateAutomationOpen = () => {
     setLeftPanelTab("automations");
-    if (isProjectChatCollapsed) {
-      setIsProjectChatCollapsed(false);
-    }
-    setActiveAutomationDraft(automation);
+    if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
+    setActiveRunId(undefined);
+    setActiveRecurring(undefined);
     setIsCreatingAutomation(true);
   };
 
-  const handleSaveAutomation = (automation: AutomationEditorValues) => {
-    const timestamp = new Date().toISOString();
-    setSavedAutomations((current) => {
-      const existingId = automation.id;
-      if (existingId && current.some((item) => item.id === existingId)) {
-        return current.map((item) =>
-          item.id === existingId
-            ? { ...automation, id: existingId, updatedAt: timestamp, status: automation.status || item.status || "in_queue" }
-            : item
-        );
-      }
-
-      return [{ ...automation, id: `automation-${Date.now()}`, updatedAt: timestamp, status: "in_queue" }, ...current];
-    });
-    setIsCreatingAutomation(false);
-    setActiveAutomationDraft(undefined);
-    toast.success("Automation saved");
+  const handleOpenAutomationRun = (run: AutomationRun) => {
+    setLeftPanelTab("automations");
+    if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
+    setActiveRunId(run.id);
+    setActiveRecurring(undefined);
+    setIsCreatingAutomation(true);
   };
 
-  const handleMarkAutomationDone = (automationId: string) => {
-    setSavedAutomations((current) =>
-      current.map((automation) =>
-        automation.id === automationId ? { ...automation, status: "done" as const } : automation
+  const handleOpenRecurring = (recurring: RecurringAutomation) => {
+    setLeftPanelTab("automations");
+    if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
+    setActiveRecurring(recurring);
+    setActiveRunId(undefined);
+    setIsCreatingAutomation(true);
+  };
+
+  const handleUpdateRecurring = (id: string, updates: Partial<Pick<RecurringAutomation, "name" | "prompt" | "period">>) => {
+    setRecurringAutomations((current) =>
+      current.map((r) => r.id === id ? { ...r, ...updates } : r)
+    );
+    toast.success("Recurring task updated");
+  };
+
+  const handleRunAutomation = (name: string, type: "document" | "resource_finder", prompt: string) => {
+    const newRun: AutomationRun = {
+      id: `run-${Date.now()}`,
+      name,
+      prompt,
+      type,
+      createdAt: new Date().toISOString(),
+    };
+    setAutomationRuns((current) => [newRun, ...current]);
+    setIsCreatingAutomation(false);
+    setActiveRunId(undefined);
+    toast.success("Task queued");
+  };
+
+  const handleSaveAsRecurring = (runId: string, period: "daily" | "weekly" | "monthly") => {
+    const run = automationRuns.find((r) => r.id === runId);
+    if (!run) return;
+    const recurring: RecurringAutomation = {
+      id: `recurring-${Date.now()}`,
+      name: run.name,
+      prompt: run.prompt,
+      type: run.type,
+      period,
+    };
+    setRecurringAutomations((current) => [recurring, ...current]);
+    toast.success(`Saved as ${period} task`);
+  };
+
+  const handleDeleteRecurring = (id: string) => {
+    setRecurringAutomations((current) => current.filter((r) => r.id !== id));
+  };
+
+  const handleApproveResource = async (runId: string, resourceId: string) => {
+    const run = automationRuns.find((r) => r.id === runId);
+    const resource = run?.foundResources?.find((r) => r.id === resourceId);
+    if (!resource || !projectId) return;
+    await addProjectLink(projectId, resource.url, resource.title);
+    setAutomationRuns((current) =>
+      current.map((r) =>
+        r.id === runId
+          ? {
+              ...r,
+              foundResources: r.foundResources?.map((res) =>
+                res.id === resourceId ? { ...res, status: "approved" as const } : res
+              ),
+            }
+          : r
+      )
+    );
+    toast.success("Added to resources");
+  };
+
+  const handleRejectResource = (runId: string, resourceId: string) => {
+    setAutomationRuns((current) =>
+      current.map((r) =>
+        r.id === runId
+          ? {
+              ...r,
+              foundResources: r.foundResources?.map((res) =>
+                res.id === resourceId ? { ...res, status: "rejected" as const } : res
+              ),
+            }
+          : r
       )
     );
   };
 
-  const handleDeleteAutomation = () => {
-    if (activeAutomationDraft?.id) {
-      setSavedAutomations((current) => current.filter((a) => a.id !== activeAutomationDraft.id));
-    }
+  const handleDeleteAutomationRun = (runId: string) => {
+    setAutomationRuns((current) => current.filter((r) => r.id !== runId));
     setIsCreatingAutomation(false);
-    setActiveAutomationDraft(undefined);
+    setActiveRunId(undefined);
     toast.success("Automation deleted");
   };
 
@@ -636,19 +617,46 @@ export default function ProjectDetailPage() {
     </div>
   );
 
+  const handleClosePanel = () => {
+    setIsCreatingAutomation(false);
+    setActiveRunId(undefined);
+    setActiveRecurring(undefined);
+  };
+
   const automationsContent = isCreatingAutomation ? (
-    <ProjectAutomationCreatePanel
-      initialValues={activeAutomationDraft}
-      onSave={handleSaveAutomation}
-      onDelete={handleDeleteAutomation}
-      availableDocuments={documents.map((doc) => doc.title)}
-    />
+    activeRecurring ? (
+      <RecurringEditPanel
+        key={activeRecurring.id}
+        recurring={activeRecurring}
+        onUpdate={handleUpdateRecurring}
+        onDelete={handleDeleteRecurring}
+        onClose={handleClosePanel}
+      />
+    ) : activeAutomationRun ? (
+      <ProjectAutomationCreatePanel
+        key={activeAutomationRun.id}
+        run={activeAutomationRun}
+        onSaveAsRecurring={handleSaveAsRecurring}
+        onApproveResource={handleApproveResource}
+        onRejectResource={handleRejectResource}
+        onDelete={handleDeleteAutomationRun}
+        onClose={handleClosePanel}
+      />
+    ) : (
+      <AutomationCreateForm
+        onSave={handleRunAutomation}
+        onClose={handleClosePanel}
+      />
+    )
   ) : (
     <ProjectAutomationsTab
-      automations={savedAutomations}
-      onCreateAutomation={() => handleCreateAutomationOpen(undefined)}
-      onOpenAutomation={handleCreateAutomationOpen}
-      onMarkAutomationDone={handleMarkAutomationDone}
+      runs={automationRuns}
+      recurringAutomations={recurringAutomations}
+      onCreateAutomation={handleCreateAutomationOpen}
+      onOpenRun={handleOpenAutomationRun}
+      onOpenRecurring={handleOpenRecurring}
+      onSetRecurring={handleSaveAsRecurring}
+      onDeleteRecurring={handleDeleteRecurring}
     />
   );
 
@@ -749,7 +757,7 @@ export default function ProjectDetailPage() {
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                 )}
               >
-                Automations
+                Tasks
               </button>
               <div className="flex-1" />
               <button
@@ -765,7 +773,7 @@ export default function ProjectDetailPage() {
               {leftPanelTab === "assistant" ? (
                 <ChatPanel isCollapsed={false} onToggle={() => setIsProjectChatCollapsed(true)} />
               ) : (
-                <div className="h-full overflow-auto p-4">
+                <div className="h-full overflow-hidden">
                   {automationsContent}
                 </div>
               )}
@@ -779,7 +787,7 @@ export default function ProjectDetailPage() {
               onClick={() => setIsProjectChatCollapsed(false)}
             >
               <span className="-rotate-90 block text-xs font-medium whitespace-nowrap">
-                {leftPanelTab === "assistant" ? "AI Assistant" : "Automations"}
+                {leftPanelTab === "assistant" ? "AI Assistant" : "Tasks"}
               </span>
             </Button>
           </div>

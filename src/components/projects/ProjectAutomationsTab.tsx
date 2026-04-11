@@ -1,278 +1,205 @@
 import { useMemo, useState } from "react";
-import { Check, CheckCircle2, Plus, Search } from "lucide-react";
+import { MoreHorizontal, Plus, RefreshCw, Search, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
-import type { AutomationEditorValues } from "@/components/projects/ProjectAutomationCreatePanel";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-interface ProjectAutomationsTabProps {
-  automations: AutomationEditorValues[];
-  onCreateAutomation?: () => void;
-  onOpenAutomation?: (automation: AutomationEditorValues) => void;
-  onMarkAutomationDone?: (automationId: string) => void;
+export interface FoundResource {
+  id: string;
+  url: string;
+  title: string;
+  description?: string;
+  status: "pending" | "approved" | "rejected";
 }
 
-const KANBAN_COLUMNS: {
-  status: "in_queue" | "in_process" | "ready_review";
-  label: string;
-}[] = [
-  { status: "in_queue", label: "In Queue" },
-  { status: "in_process", label: "In Process" },
-  { status: "ready_review", label: "Ready Review" },
-];
+export interface AutomationRun {
+  id: string;
+  name: string;
+  prompt: string;
+  type: "document" | "resource_finder";
+  createdAt: string;
+  outcomeDocumentId?: string;
+  outcomeDocumentTitle?: string;
+  foundResources?: FoundResource[];
+}
+
+export interface RecurringAutomation {
+  id: string;
+  name: string;
+  prompt: string;
+  type: "document" | "resource_finder";
+  period: "daily" | "weekly" | "monthly";
+}
+
+const PERIOD_LABELS: Record<string, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  document: "Doc",
+  resource_finder: "Resources",
+};
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+interface ProjectAutomationsTabProps {
+  runs: AutomationRun[];
+  recurringAutomations: RecurringAutomation[];
+  onCreateAutomation: () => void;
+  onOpenRun: (run: AutomationRun) => void;
+  onOpenRecurring: (recurring: RecurringAutomation) => void;
+  onSetRecurring: (runId: string, period: "daily" | "weekly" | "monthly") => void;
+  onDeleteRecurring: (id: string) => void;
+}
 
 export function ProjectAutomationsTab({
-  automations,
+  runs,
+  recurringAutomations,
   onCreateAutomation,
-  onOpenAutomation,
-  onMarkAutomationDone,
+  onOpenRun,
+  onOpenRecurring,
+  onSetRecurring,
+  onDeleteRecurring,
 }: ProjectAutomationsTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [rerunTargetName, setRerunTargetName] = useState<string | null>(null);
-  const [rerunPrompt, setRerunPrompt] = useState("");
 
-  const filteredAutomations = useMemo(() => {
-    const normalized = searchQuery.trim().toLowerCase();
-    if (!normalized) return automations;
-
-    return automations.filter((automation) => {
-      return (
-        automation.name.toLowerCase().includes(normalized) ||
-        automation.prompt.toLowerCase().includes(normalized)
-      );
-    });
-  }, [automations, searchQuery]);
-
-  const groupedAutomations = useMemo(
-    () =>
-      KANBAN_COLUMNS.map((column) => ({
-        ...column,
-        items: filteredAutomations.filter((automation) => (automation.status || "in_queue") === column.status),
-      })),
-    [filteredAutomations]
-  );
-
-  const completedAutomations = useMemo(
-    () => filteredAutomations.filter((automation) => automation.status === "done"),
-    [filteredAutomations]
-  );
-
-  const getNextProgressDate = (automation: AutomationEditorValues): Date | null => {
-    if (automation.triggerType === "document_updated") {
-      return null;
-    }
-    const every = Math.max(1, Number(automation.scheduleEvery || "1"));
-    const [h, m] = (automation.scheduleTime || "09:00").split(":");
-    const hour = Number(h || 9);
-    const minute = Number(m || 0);
-    const now = new Date();
-
-    if (automation.schedulePeriod === "once") {
-      const next = new Date(now);
-      next.setHours(hour, minute, 0, 0);
-      if (next <= now) {
-        next.setDate(next.getDate() + 1);
-      }
-      return next;
-    }
-
-    if (automation.schedulePeriod === "hour") {
-      const next = new Date(now);
-      next.setHours(next.getHours() + every, 0, 0, 0);
-      return next;
-    }
-
-    if (automation.schedulePeriod === "day") {
-      const next = new Date(now);
-      next.setHours(hour, minute, 0, 0);
-      while (next <= now) {
-        next.setDate(next.getDate() + every);
-      }
-      return next;
-    }
-
-    if (automation.schedulePeriod === "week") {
-      const dayMap: Record<string, number> = {
-        sunday: 0,
-        monday: 1,
-        tuesday: 2,
-        wednesday: 3,
-        thursday: 4,
-        friday: 5,
-        saturday: 6,
-      };
-      const targetDay = dayMap[(automation.scheduleDayOfWeek || "monday").toLowerCase()] ?? 1;
-      const next = new Date(now);
-      next.setHours(hour, minute, 0, 0);
-      const delta = (targetDay - next.getDay() + 7) % 7;
-      next.setDate(next.getDate() + delta);
-      while (next <= now) {
-        next.setDate(next.getDate() + every * 7);
-      }
-      return next;
-    }
-
-    if (automation.schedulePeriod === "month") {
-      const day = Math.max(1, Math.min(31, Number(automation.scheduleDayOfMonth || "1")));
-      const next = new Date(now.getFullYear(), now.getMonth(), 1, hour, minute, 0, 0);
-      const setDay = () => {
-        const daysInMonth = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-        next.setDate(Math.min(day, daysInMonth));
-      };
-      setDay();
-      while (next <= now) {
-        next.setMonth(next.getMonth() + every, 1);
-        setDay();
-      }
-      return next;
-    }
-
-    return null;
-  };
-
-  const openRerunModal = (name: string) => {
-    setRerunTargetName(name);
-    setRerunPrompt("");
-  };
+  const filteredRuns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return runs;
+    return runs.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.prompt.toLowerCase().includes(q)
+    );
+  }, [runs, searchQuery]);
 
   return (
-    <>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Automations</h2>
-          <Button size="sm" className="h-8 px-3 text-sm" onClick={onCreateAutomation}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            New
-          </Button>
-        </div>
-
-        <div className="relative w-full sm:w-80">
+    <div className="flex flex-col h-full">
+      <div className="shrink-0 flex items-center gap-2 px-4 pt-4 pb-2">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search automations..."
+            placeholder="Search tasks..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9 h-9 text-sm"
           />
         </div>
-
-        <div className="space-y-1">
-          {groupedAutomations.map((column) => (
-            <div key={column.status}>
-              <div className="flex items-center gap-2 py-1.5 px-1">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{column.label}</span>
-                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{column.items.length}</span>
-              </div>
-
-              {column.items.length > 0 ? (
-                <div className="space-y-1.5">
-                  {column.items.map((automation) => {
-                    const nextProgressDate = column.status === "in_queue" ? getNextProgressDate(automation) : null;
-                    const reviewHref = `data:text/plain;charset=utf-8,${encodeURIComponent(`${automation.name}\n\n${automation.prompt || "No output details available yet."}`)}`;
-                    return (
-                      <Card
-                        key={automation.id || `${automation.name}-${automation.updatedAt || "automation"}`}
-                        className={column.status === "in_queue" ? "cursor-pointer transition-colors hover:bg-muted/20" : undefined}
-                        onClick={column.status === "in_queue" ? () => onOpenAutomation?.(automation) : undefined}
-                      >
-                        <CardContent className="p-2.5 space-y-1.5">
-                          <p className="text-xs font-medium line-clamp-2">{automation.name}</p>
-                          {column.status === "in_queue" && nextProgressDate && (
-                            <p className="text-[11px] text-muted-foreground">
-                              Due {nextProgressDate.toLocaleString(undefined, { month: "short", day: "numeric" })} at {nextProgressDate.toLocaleString(undefined, { hour: "numeric", hour12: true }).replace(" ", "").toLowerCase()}
-                            </p>
-                          )}
-                          {column.status === "in_queue" && !nextProgressDate && automation.triggerType === "document_updated" && (
-                            <p className="text-[11px] text-muted-foreground">
-                              Waiting on <span className="font-medium text-foreground">{automation.triggerDocumentTarget || "document"}</span>
-                            </p>
-                          )}
-                          {column.status === "ready_review" && (
-                            <>
-                              <a href={reviewHref} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-primary hover:underline">View output</a>
-                              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                                <Button type="button" variant="outline" size="sm" className="h-6 text-[11px] px-2"
-                                  onClick={() => { if (!automation.id) return; onMarkAutomationDone?.(automation.id); toast.success("Done"); }}>
-                                  <Check className="h-3 w-3 mr-1" />It's done
-                                </Button>
-                                <Button type="button" size="sm" className="h-6 text-[11px] px-2" onClick={() => openRerunModal(automation.name)}>Rerun</Button>
-                              </div>
-                            </>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-[11px] text-muted-foreground px-1 pb-1">No automations</p>
-              )}
-            </div>
-          ))}
-
-          {completedAutomations.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 py-1.5 px-1">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Completed</span>
-                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{completedAutomations.length}</span>
-              </div>
-              <div className="space-y-1.5">
-                {completedAutomations.map((automation) => (
-                  <Card key={automation.id || automation.name}>
-                    <CardContent className="p-2.5 flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium line-clamp-2 text-muted-foreground">{automation.name}</p>
-                      <Badge variant="secondary" className="shrink-0 gap-1 text-[10px] text-emerald-600 bg-emerald-50 border-emerald-200">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Done
-                      </Badge>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <Button size="icon" className="h-9 w-9 shrink-0" onClick={onCreateAutomation}>
+          <Plus className="h-4 w-4" />
+        </Button>
       </div>
-      <Dialog open={!!rerunTargetName} onOpenChange={(open) => !open && setRerunTargetName(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Re-run automation</DialogTitle>
-            <DialogDescription>
-              {rerunTargetName ? `Describe what should change for "${rerunTargetName}".` : "Describe what should change."}
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            value={rerunPrompt}
-            onChange={(event) => setRerunPrompt(event.target.value)}
-            placeholder="Example: Focus only on energy policy updates and shorten to 5 bullet points."
-            className="min-h-[120px] text-sm"
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRerunTargetName(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                setRerunTargetName(null);
-                setRerunPrompt("");
-              }}
+
+      <div className="shrink-0">
+        <div className="grid px-4 py-1 text-[11px] font-semibold text-muted-foreground/60 uppercase tracking-wide" style={{ gridTemplateColumns: "minmax(0,1fr) 3.5rem 3.5rem 1.5rem" }}>
+          <span>Name</span>
+          <span className="text-right">Type</span>
+          <span className="text-right">Date</span>
+          <span />
+        </div>
+        <div className="mx-4 border-b border-border/50" />
+      </div>
+
+      <div className="flex-1 overflow-y-auto py-1">
+        {recurringAutomations.length > 0 && (
+          <>
+            <p className="px-4 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Recurring
+            </p>
+            {recurringAutomations.map((r) => (
+              <div
+                key={r.id}
+                className="group grid items-center h-7 px-4 hover:bg-muted/60 cursor-pointer text-xs rounded-sm"
+                style={{ gridTemplateColumns: "minmax(0,1fr) 3.5rem 3.5rem 1.5rem" }}
+                onClick={() => onOpenRecurring(r)}
+              >
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <RefreshCw className="h-3 w-3 shrink-0 text-muted-foreground/60" />
+                  <span className="truncate">{r.name}</span>
+                </div>
+                <span className="text-right text-muted-foreground/60">{PERIOD_LABELS[r.period]}</span>
+                <span />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                    <button className="flex items-center justify-center opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground rounded transition-opacity">
+                      <MoreHorizontal className="h-3.5 w-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="text-xs">
+                    <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onOpenRecurring(r); }}>
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={(e) => { e.stopPropagation(); onDeleteRecurring(r.id); }}
+                    >
+                      Remove recurring
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ))}
+            <p className="px-4 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              History
+            </p>
+          </>
+        )}
+
+        {filteredRuns.length === 0 ? (
+          <p className="py-6 text-center text-xs text-muted-foreground">No tasks yet</p>
+        ) : (
+          filteredRuns.map((run) => (
+            <div
+              key={run.id}
+              className="group grid items-center h-7 px-4 hover:bg-muted/60 cursor-pointer text-xs rounded-sm"
+              style={{ gridTemplateColumns: "minmax(0,1fr) 3.5rem 3.5rem 1.5rem" }}
+              onClick={() => onOpenRun(run)}
             >
-              Re-run
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+              <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                <Zap className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                <span className="truncate">{run.name}</span>
+              </div>
+              <span className="text-right text-muted-foreground/60">{TYPE_LABELS[run.type]}</span>
+              <span className="text-right text-muted-foreground/60">{formatDate(run.createdAt)}</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                  <button className="flex items-center justify-center opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground rounded transition-opacity">
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="text-xs">
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>Set as recurring</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onSetRecurring(run.id, "daily"); }}>
+                        Daily
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onSetRecurring(run.id, "weekly"); }}>
+                        Weekly
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onSetRecurring(run.id, "monthly"); }}>
+                        Monthly
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
