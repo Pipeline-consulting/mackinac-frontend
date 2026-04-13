@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Search, Plus, Loader2, FileText, Scale, Link2, Upload, Archive } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,12 @@ interface SearchResult {
   description: string;
 }
 
-type TabType = 'library' | 'url' | 'upload';
+export type TabType = 'library' | 'url' | 'upload';
 
 interface AddFileDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultTab?: TabType;
   projectId: string;
   existingDocIds: string[];
   onLibraryDocumentAdd: (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
@@ -51,6 +52,7 @@ interface AddFileDialogProps {
 export function AddFileDialog({
   open,
   onOpenChange,
+  defaultTab,
   projectId,
   existingDocIds,
   onLibraryDocumentAdd,
@@ -59,7 +61,13 @@ export function AddFileDialog({
   onUrlArchiveFailed,
   onFilesAdd,
 }: AddFileDialogProps) {
-  const [activeTab, setActiveTab] = useState<TabType>('library');
+  const [activeTab, setActiveTab] = useState<TabType>(defaultTab || 'library');
+
+  // Sync activeTab when dialog opens with a new defaultTab
+  useEffect(() => {
+    if (open && defaultTab) setActiveTab(defaultTab);
+  }, [open, defaultTab]);
+
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -77,7 +85,7 @@ export function AddFileDialog({
     setHasSearched(false);
     setUrlInput("");
     setUrlTitle("");
-    setActiveTab('library');
+    setActiveTab(defaultTab || 'library');
   };
 
   const handleOpenChange = (newOpen: boolean) => {
@@ -267,39 +275,14 @@ export function AddFileDialog({
 
   const isAlreadyLinked = (docId: string) => existingDocIds.includes(docId);
 
-  const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: 'library', label: 'Search Library', icon: <Search className="h-4 w-4" /> },
-    { id: 'url', label: 'Add URL/Link', icon: <Link2 className="h-4 w-4" /> },
-    { id: 'upload', label: 'Upload File', icon: <Upload className="h-4 w-4" /> },
-  ];
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl h-[min(90vh,760px)] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-lg max-h-[min(70vh,520px)] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle>Add File</DialogTitle>
+          <DialogTitle>
+            {activeTab === 'library' ? 'Search Library' : activeTab === 'url' ? 'Add URL' : 'Upload File'}
+          </DialogTitle>
         </DialogHeader>
-
-        {/* Tab Selector */}
-        <div className="rounded-lg bg-muted p-1 overflow-x-auto">
-          <div className="flex min-w-max gap-1">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "flex min-w-[180px] items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  activeTab === tab.id
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Tab Content */}
         <div className="flex min-h-0 flex-1 flex-col w-full">

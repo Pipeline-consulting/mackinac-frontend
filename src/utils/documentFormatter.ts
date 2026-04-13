@@ -21,6 +21,12 @@ interface DocumentData {
   is_repealed?: boolean;
   source_url?: string;
   section_number?: string;
+  article_name?: string;
+  article_number?: string;
+  article_title?: string;
+  section_id?: string | number;
+  proposal_id?: string | number;
+  text_content?: string;
   [key: string]: any;
 }
 
@@ -34,6 +40,11 @@ interface FormattedDocument {
     department?: string;
     bureau?: string;
     section_number?: string;
+    article_name?: string;
+    article_number?: string;
+    article_title?: string;
+    section_id?: string;
+    proposal_id?: string;
     last_updated?: string;
     effective_status?: string;
     source_url?: string;
@@ -75,6 +86,21 @@ function isMACSource(docData: DocumentData): boolean {
     source === 'mac' ||
     source.includes('administrative code')
   );
+}
+
+function isMichiganConstitutionArchiveSource(docData: DocumentData): boolean {
+  const source = normalizeSource(docData.source);
+  return (
+    source.includes('michigan constitution archive') ||
+    (hasValue(docData.article_name) && hasValue(docData.article_title))
+  );
+}
+
+function cleanConstitutionContent(content?: string): string {
+  if (!content) return '';
+  return content
+    .replace(/^\s*\{\s*/, '')
+    .trim();
 }
 
 function parseWrappedActInfo(rawActInfo: string): Record<string, string> {
@@ -272,6 +298,33 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       )
     };
 
+  } else if (isMichiganConstitutionArchiveSource({ ...rawData, ...doc_data, source })) {
+    const articleName = String(pickFirst(doc_data.article_name, rawData?.article_name) || '');
+    const articleTitle = String(pickFirst(doc_data.article_title, rawData?.article_title) || '');
+
+    const cleanedMainContent = cleanConstitutionContent(
+      String(pickFirst(doc_data.content, rawData?.content) || '')
+    );
+    const cleanedTextContent = cleanConstitutionContent(
+      String(pickFirst(doc_data.text_content, rawData?.text_content) || '')
+    );
+    const bodyContent = cleanedMainContent || cleanedTextContent || 'No content available';
+
+    const title = String(pickFirst(doc_data.title, rawData?.title) || baseTitle);
+
+    content = bodyContent;
+
+    metadata = {
+      title,
+      article_name: articleName || undefined,
+      article_title: articleTitle || undefined,
+      source_url: constructSourceUrl(
+        source,
+        String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+        String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
+      )
+    };
+
   } else {
     // Default format for other sources
     const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
@@ -328,7 +381,8 @@ export function getRawDataFields(doc_data: DocumentData): Array<{key: string, va
   // Common fields that should be displayed prominently
   const importantFields = [
     'title', 'section_number', 'department', 'bureau', 'content', 
-    'source_url', 'last_updated', 'scraped_at', 'is_active', 'is_repealed'
+    'source_url', 'last_updated', 'scraped_at', 'is_active', 'is_repealed',
+    'article_name', 'article_number', 'article_title', 'section_id', 'proposal_id', 'text_content'
   ];
   
   // Add important fields first
