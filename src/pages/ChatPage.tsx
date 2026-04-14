@@ -199,6 +199,7 @@ const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
       typeof (tab as DocumentTab).regulationId === "string"
   );
 };
+
 export default function ChatPage() {
   const {
     user
@@ -2305,7 +2306,7 @@ export default function ChatPage() {
                     </TooltipProvider>
                   </div>
                   
-                  {/* Right: Model Dropdown + Send */}
+                  {/* Right: Prompt Template + Model + Send */}
                   <div className="flex items-center gap-2">
                     <Select
                       value={selectedTemplateId}
@@ -2323,7 +2324,7 @@ export default function ChatPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                    
+
                     <Button 
                       onClick={handleSendMessage} 
                       disabled={isLoading || uploadingFiles || !input.trim() && selectedFiles.length === 0 || isLoadingTemplates} 

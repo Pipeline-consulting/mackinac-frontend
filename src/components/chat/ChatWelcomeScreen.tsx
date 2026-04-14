@@ -218,7 +218,7 @@ export function ChatWelcomeScreen({
                     disabled={isLoadingTemplates || isLoading}
                   >
                     <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs bg-background">
-                      <SelectValue placeholder="Model" />
+                      <SelectValue placeholder="Template" />
                     </SelectTrigger>
                     <SelectContent className="bg-popover z-50">
                       {templates.map((template) => (
@@ -229,7 +229,7 @@ export function ChatWelcomeScreen({
                     </SelectContent>
                   </Select>
                 )}
-                
+
                 <Button
                   onClick={onSend}
                   disabled={

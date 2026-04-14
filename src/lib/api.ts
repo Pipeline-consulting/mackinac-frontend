@@ -1285,7 +1285,7 @@ export const api = {
       
       // Add web_search flag
       formData.append('web_search', String(web_search || false));
-      
+
       // Add conversation history if provided
       if (conversation && conversation.length > 0) {
         formData.append('conversation', JSON.stringify(conversation));
