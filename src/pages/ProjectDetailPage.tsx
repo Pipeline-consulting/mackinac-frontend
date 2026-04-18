@@ -45,6 +45,8 @@ import {
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { tasksApi, type TaskRecord, type TaskOutcomeRecord, isTaskInFlight } from "@/lib/tasksApi";
+import { useAuth } from "@/contexts/AuthContext";
 
 
 export default function ProjectDetailPage() {
@@ -82,6 +84,7 @@ export default function ProjectDetailPage() {
     createDocument,
   } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
+  const { user } = useAuth();
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
@@ -92,10 +95,72 @@ export default function ProjectDetailPage() {
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourceTypeFilter, setResourceTypeFilter] = useState<"all" | "document" | "link" | "screenshot" | "highlight" | "note">("all");
   const [isCreatingAutomation, setIsCreatingAutomation] = useState(false);
-  const [automationRuns, setAutomationRuns] = useState<AutomationRun[]>([]);
-  const [recurringAutomations, setRecurringAutomations] = useState<RecurringAutomation[]>([]);
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [outcomesByTaskId, setOutcomesByTaskId] = useState<Record<string, TaskOutcomeRecord | undefined>>({});
+  const [rejectedResourceIds, setRejectedResourceIds] = useState<Record<string, Set<string>>>({});
+  const [approvedResourceIds, setApprovedResourceIds] = useState<Record<string, Set<string>>>({});
   const [activeRunId, setActiveRunId] = useState<string | undefined>(undefined);
   const [activeRecurring, setActiveRecurring] = useState<RecurringAutomation | undefined>(undefined);
+
+  const buildFoundResources = useCallback(
+    (taskId: string, outcome: TaskOutcomeRecord | undefined): AutomationRun["foundResources"] => {
+      if (!outcome || !outcome.resources_payload) return [];
+      const approved = approvedResourceIds[taskId] ?? new Set<string>();
+      const rejected = rejectedResourceIds[taskId] ?? new Set<string>();
+      return outcome.resources_payload.map((resource, index) => {
+        const id = `${outcome.id}:${index}`;
+        const status: "pending" | "approved" | "rejected" = approved.has(id)
+          ? "approved"
+          : rejected.has(id)
+          ? "rejected"
+          : "pending";
+        return {
+          id,
+          url: resource.url || "",
+          title: resource.title || resource.url || "Resource",
+          description: resource.description,
+          status,
+        };
+      });
+    },
+    [approvedResourceIds, rejectedResourceIds]
+  );
+
+  const automationRuns = useMemo<AutomationRun[]>(() => {
+    return tasks
+      .filter((task) => !task.is_recurring)
+      .map((task) => {
+        const outcome = outcomesByTaskId[task.id];
+        return {
+          id: task.id,
+          name: task.name,
+          prompt: task.prompt,
+          type: task.type,
+          createdAt: task.created_at,
+          status: task.status,
+          summary: outcome?.summary,
+          outcomeId: outcome?.id,
+          outcomeStatus: outcome?.status,
+          documentContent: outcome?.document_payload?.content,
+          outcomeDocumentTitle: outcome?.document_payload?.title,
+          foundResources: buildFoundResources(task.id, outcome),
+          citations: outcome?.citations || [],
+        };
+      });
+  }, [tasks, outcomesByTaskId, buildFoundResources]);
+
+  const recurringAutomations = useMemo<RecurringAutomation[]>(() => {
+    return tasks
+      .filter((task) => task.is_recurring && task.recurrence)
+      .map((task) => ({
+        id: task.id,
+        name: task.name,
+        prompt: task.prompt,
+        type: task.type,
+        period: task.recurrence as "daily" | "weekly" | "monthly",
+      }));
+  }, [tasks]);
+
   const activeAutomationRun = useMemo(
     () => automationRuns.find((r) => r.id === activeRunId),
     [automationRuns, activeRunId]
@@ -131,6 +196,56 @@ export default function ProjectDetailPage() {
   const clampChatWidth = useCallback((width: number) => {
     return Math.max(MIN_CHAT_WIDTH, Math.min(MAX_CHAT_WIDTH, width));
   }, []);
+
+  const refreshTasks = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      const nextTasks = await tasksApi.listTasks(projectId);
+      setTasks(nextTasks);
+
+      const outcomeEntries = await Promise.all(
+        nextTasks.map(async (task) => {
+          try {
+            const outcomes = await tasksApi.listTaskOutcomes(projectId, task.id);
+            return [task.id, outcomes[0]] as const;
+          } catch (error) {
+            console.error("Failed to load outcomes for task", task.id, error);
+            return [task.id, undefined] as const;
+          }
+        })
+      );
+
+      setOutcomesByTaskId((prev) => {
+        const next = { ...prev };
+        for (const [taskId, outcome] of outcomeEntries) {
+          next[taskId] = outcome;
+        }
+        const validIds = new Set(nextTasks.map((t) => t.id));
+        for (const key of Object.keys(next)) {
+          if (!validIds.has(key)) delete next[key];
+        }
+        return next;
+      });
+    } catch (error) {
+      console.error("Failed to load project tasks", error);
+      toast.error("Unable to load tasks");
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    void refreshTasks();
+  }, [projectId, refreshTasks]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const hasInFlight = tasks.some(isTaskInFlight);
+    if (!hasInFlight) return;
+    const interval = setInterval(() => {
+      void refreshTasks();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [projectId, tasks, refreshTasks]);
 
   const handleStartResize = () => {
     setIsResizingChat(true);
@@ -429,85 +544,188 @@ export default function ProjectDetailPage() {
     setIsCreatingAutomation(true);
   };
 
-  const handleUpdateRecurring = (id: string, updates: Partial<Pick<RecurringAutomation, "name" | "prompt" | "period">>) => {
-    setRecurringAutomations((current) =>
-      current.map((r) => r.id === id ? { ...r, ...updates } : r)
-    );
-    toast.success("Recurring task updated");
+  const handleUpdateRecurring = async (
+    id: string,
+    updates: Partial<Pick<RecurringAutomation, "name" | "prompt" | "period">>
+  ) => {
+    if (!projectId) return;
+    try {
+      await tasksApi.updateTask(projectId, id, {
+        name: updates.name,
+        prompt: updates.prompt,
+        recurrence: updates.period ?? undefined,
+      });
+      await refreshTasks();
+      toast.success("Recurring task updated");
+    } catch (error) {
+      console.error("Failed to update recurring task", error);
+      toast.error(error instanceof Error ? error.message : "Update failed");
+    }
   };
 
-  const handleRunAutomation = (name: string, type: "document" | "resource_finder", prompt: string) => {
-    const newRun: AutomationRun = {
-      id: `run-${Date.now()}`,
-      name,
-      prompt,
-      type,
-      createdAt: new Date().toISOString(),
-    };
-    setAutomationRuns((current) => [newRun, ...current]);
-    setIsCreatingAutomation(false);
-    setActiveRunId(undefined);
-    toast.success("Task queued");
+  const handleRunAutomation = async (
+    name: string,
+    type: "document" | "resource_finder",
+    prompt: string
+  ) => {
+    if (!projectId) return;
+    try {
+      const task = await tasksApi.createTask(projectId, {
+        name,
+        type,
+        prompt,
+        is_recurring: false,
+      });
+      await tasksApi.runTask(projectId, task.id);
+      setIsCreatingAutomation(false);
+      setActiveRunId(undefined);
+      toast.success("Task queued");
+      await refreshTasks();
+    } catch (error) {
+      console.error("Failed to create/run task", error);
+      toast.error(error instanceof Error ? error.message : "Failed to run task");
+    }
   };
 
-  const handleSaveAsRecurring = (runId: string, period: "daily" | "weekly" | "monthly") => {
+  const handleSaveAsRecurring = async (
+    runId: string,
+    period: "daily" | "weekly" | "monthly"
+  ) => {
+    if (!projectId) return;
     const run = automationRuns.find((r) => r.id === runId);
     if (!run) return;
-    const recurring: RecurringAutomation = {
-      id: `recurring-${Date.now()}`,
-      name: run.name,
-      prompt: run.prompt,
-      type: run.type,
-      period,
-    };
-    setRecurringAutomations((current) => [recurring, ...current]);
-    toast.success(`Saved as ${period} task`);
+    try {
+      await tasksApi.createTask(projectId, {
+        name: run.name,
+        type: run.type,
+        prompt: run.prompt,
+        is_recurring: true,
+        recurrence: period,
+      });
+      await refreshTasks();
+      toast.success(`Saved as ${period} task`);
+    } catch (error) {
+      console.error("Failed to save recurring task", error);
+      toast.error(error instanceof Error ? error.message : "Save failed");
+    }
   };
 
-  const handleDeleteRecurring = (id: string) => {
-    setRecurringAutomations((current) => current.filter((r) => r.id !== id));
+  const handleDeleteRecurring = async (id: string) => {
+    if (!projectId) return;
+    try {
+      await tasksApi.deleteTask(projectId, id);
+      await refreshTasks();
+    } catch (error) {
+      console.error("Failed to delete recurring task", error);
+      toast.error(error instanceof Error ? error.message : "Delete failed");
+    }
+  };
+
+  const approveOutcomeIfNeeded = async (taskId: string, outcomeId?: string) => {
+    if (!projectId || !outcomeId) return;
+    const outcome = outcomesByTaskId[taskId];
+    if (!outcome || outcome.status !== "pending_approval") return;
+    try {
+      const updated = await tasksApi.approveOutcome(projectId, outcomeId, user?.id);
+      setOutcomesByTaskId((prev) => ({ ...prev, [taskId]: updated }));
+    } catch (error) {
+      console.error("Failed to approve outcome", error);
+    }
   };
 
   const handleApproveResource = async (runId: string, resourceId: string) => {
     const run = automationRuns.find((r) => r.id === runId);
     const resource = run?.foundResources?.find((r) => r.id === resourceId);
     if (!resource || !projectId) return;
-    await addProjectLink(projectId, resource.url, resource.title);
-    setAutomationRuns((current) =>
-      current.map((r) =>
-        r.id === runId
-          ? {
-              ...r,
-              foundResources: r.foundResources?.map((res) =>
-                res.id === resourceId ? { ...res, status: "approved" as const } : res
-              ),
-            }
-          : r
-      )
-    );
-    toast.success("Added to resources");
+    if (!resource.url) {
+      toast.error("Resource has no URL to add");
+      return;
+    }
+    try {
+      await addProjectLink(projectId, resource.url, resource.title);
+      setApprovedResourceIds((prev) => {
+        const next = { ...prev };
+        const set = new Set(next[runId] ?? []);
+        set.add(resourceId);
+        next[runId] = set;
+        return next;
+      });
+      setRejectedResourceIds((prev) => {
+        if (!prev[runId]) return prev;
+        const set = new Set(prev[runId]);
+        set.delete(resourceId);
+        return { ...prev, [runId]: set };
+      });
+      await approveOutcomeIfNeeded(runId, run?.outcomeId);
+      toast.success("Added to resources");
+    } catch (error) {
+      console.error("Failed to approve resource", error);
+      toast.error(error instanceof Error ? error.message : "Failed to add resource");
+    }
   };
 
   const handleRejectResource = (runId: string, resourceId: string) => {
-    setAutomationRuns((current) =>
-      current.map((r) =>
-        r.id === runId
-          ? {
-              ...r,
-              foundResources: r.foundResources?.map((res) =>
-                res.id === resourceId ? { ...res, status: "rejected" as const } : res
-              ),
-            }
-          : r
-      )
-    );
+    setRejectedResourceIds((prev) => {
+      const next = { ...prev };
+      const set = new Set(next[runId] ?? []);
+      set.add(resourceId);
+      next[runId] = set;
+      return next;
+    });
+    setApprovedResourceIds((prev) => {
+      if (!prev[runId]) return prev;
+      const set = new Set(prev[runId]);
+      set.delete(resourceId);
+      return { ...prev, [runId]: set };
+    });
   };
 
-  const handleDeleteAutomationRun = (runId: string) => {
-    setAutomationRuns((current) => current.filter((r) => r.id !== runId));
-    setIsCreatingAutomation(false);
-    setActiveRunId(undefined);
-    toast.success("Automation deleted");
+  const handleApproveDocumentOutcome = async (runId: string) => {
+    if (!projectId) return;
+    const run = automationRuns.find((r) => r.id === runId);
+    if (!run || run.type !== "document" || !run.outcomeId) return;
+    const title = run.outcomeDocumentTitle || run.name || "Generated Document";
+    const content = run.documentContent || run.summary || "";
+    try {
+      const documentId = await createDocument(projectId, title, content);
+      if (documentId) {
+        handleOpenDocument(documentId);
+      }
+      await tasksApi.approveOutcome(projectId, run.outcomeId, user?.id);
+      await refreshTasks();
+      toast.success("Document added to project");
+    } catch (error) {
+      console.error("Failed to approve document outcome", error);
+      toast.error(error instanceof Error ? error.message : "Approval failed");
+    }
+  };
+
+  const handleRejectDocumentOutcome = async (runId: string) => {
+    if (!projectId) return;
+    const run = automationRuns.find((r) => r.id === runId);
+    if (!run?.outcomeId) return;
+    try {
+      await tasksApi.rejectOutcome(projectId, run.outcomeId, user?.id);
+      await refreshTasks();
+      toast.success("Outcome rejected");
+    } catch (error) {
+      console.error("Failed to reject outcome", error);
+      toast.error(error instanceof Error ? error.message : "Reject failed");
+    }
+  };
+
+  const handleDeleteAutomationRun = async (runId: string) => {
+    if (!projectId) return;
+    try {
+      await tasksApi.deleteTask(projectId, runId);
+      setIsCreatingAutomation(false);
+      setActiveRunId(undefined);
+      await refreshTasks();
+      toast.success("Task deleted");
+    } catch (error) {
+      console.error("Failed to delete task", error);
+      toast.error(error instanceof Error ? error.message : "Delete failed");
+    }
   };
 
   const resourcesContent = (
@@ -648,6 +866,8 @@ export default function ProjectDetailPage() {
         onSaveAsRecurring={handleSaveAsRecurring}
         onApproveResource={handleApproveResource}
         onRejectResource={handleRejectResource}
+        onApproveDocument={handleApproveDocumentOutcome}
+        onRejectDocument={handleRejectDocumentOutcome}
         onDelete={handleDeleteAutomationRun}
         onClose={handleClosePanel}
       />

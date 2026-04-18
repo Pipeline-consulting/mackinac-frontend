@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Check, FileText, Globe, Trash2, X } from "lucide-react";
+import { Check, FileText, Globe, Loader2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,6 +36,8 @@ interface ProjectAutomationCreatePanelProps {
   onSaveAsRecurring: (runId: string, period: "daily" | "weekly" | "monthly") => void;
   onApproveResource: (runId: string, resourceId: string) => void;
   onRejectResource: (runId: string, resourceId: string) => void;
+  onApproveDocument?: (runId: string) => void | Promise<void>;
+  onRejectDocument?: (runId: string) => void | Promise<void>;
   onDelete: (runId: string) => void;
   onClose: () => void;
 }
@@ -43,9 +47,14 @@ export function ProjectAutomationCreatePanel({
   onSaveAsRecurring,
   onApproveResource,
   onRejectResource,
+  onApproveDocument,
+  onRejectDocument,
   onDelete,
   onClose,
 }: ProjectAutomationCreatePanelProps) {
+  const isInFlight = run.status === "queued" || run.status === "running";
+  const hasOutcome = Boolean(run.outcomeId);
+  const outcomeStatus = run.outcomeStatus;
   const [showRecurringDialog, setShowRecurringDialog] = useState(false);
   const [recurringPeriod, setRecurringPeriod] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -67,18 +76,79 @@ export function ProjectAutomationCreatePanel({
           </section>
 
           <section className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Outcome</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Outcome</p>
+              {isInFlight && (
+                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  {run.status === "queued" ? "Queued" : "Researching…"}
+                </span>
+              )}
+              {run.status === "failed" && (
+                <span className="text-[11px] text-destructive">Failed</span>
+              )}
+              {outcomeStatus === "approved" && (
+                <span className="text-[11px] text-emerald-600">Approved</span>
+              )}
+              {outcomeStatus === "rejected" && (
+                <span className="text-[11px] text-muted-foreground">Rejected</span>
+              )}
+            </div>
+
+            {run.error && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+                {run.error}
+              </p>
+            )}
+
+            {run.summary && !isInFlight && (
+              <p className="text-sm text-muted-foreground leading-relaxed">{run.summary}</p>
+            )}
 
             {run.type === "document" && (
-              run.outcomeDocumentId ? (
-                <a
-                  href="#"
-                  className="flex items-center gap-2 text-sm text-primary hover:underline"
-                  onClick={(e) => e.preventDefault()}
-                >
-                  <FileText className="h-4 w-4 shrink-0" />
-                  {run.outcomeDocumentTitle || "View document"}
-                </a>
+              isInFlight ? (
+                <p className="text-sm text-muted-foreground">Draft in progress…</p>
+              ) : hasOutcome ? (
+                <div className="space-y-3">
+                  {run.outcomeDocumentTitle && (
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{run.outcomeDocumentTitle}</span>
+                    </div>
+                  )}
+                  {run.documentContent && (
+                    <div className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-3 text-sm">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {run.documentContent}
+                      </ReactMarkdown>
+                    </div>
+                  )}
+                  {outcomeStatus === "pending_approval" && (onApproveDocument || onRejectDocument) && (
+                    <div className="flex items-center gap-2 pt-1">
+                      {onApproveDocument && (
+                        <Button
+                          size="sm"
+                          onClick={() => onApproveDocument(run.id)}
+                          className="gap-1.5"
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          Add to project
+                        </Button>
+                      )}
+                      {onRejectDocument && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onRejectDocument(run.id)}
+                          className="gap-1.5"
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" />
+                          Reject
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">No document generated yet.</p>
               )
@@ -87,7 +157,11 @@ export function ProjectAutomationCreatePanel({
             {run.type === "resource_finder" && (
               <div className="space-y-2">
                 {(run.foundResources ?? []).length === 0 && (
-                  <p className="text-sm text-muted-foreground">No resources found.</p>
+                  isInFlight ? (
+                    <p className="text-sm text-muted-foreground">Searching for resources…</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No resources found.</p>
+                  )
                 )}
                 {(run.foundResources ?? []).map((resource) => (
                   <div
