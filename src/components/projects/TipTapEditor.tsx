@@ -3,6 +3,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
+import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { useEffect, useCallback, useRef, useState } from "react";
 import {
   Bold,
@@ -276,12 +277,59 @@ function EditorToolbar({ editor, isSaving, title }: { editor: Editor | null; isS
   );
 }
 
-// Convert Markdown to HTML for TipTap (improved: code blocks, inline code, list wrapping)
+// Render simple inline markdown (bold, italic, inline code, links) inside a
+// single line of text. Used for table cell contents where we don't want the
+// full block-level pipeline to run.
+function renderInlineMarkdown(text: string): string {
+  let out = text;
+  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+  out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/\*(.+?)\*/g, "<em>$1</em>");
+  out = out.replace(/__(.+?)__/g, "<strong>$1</strong>");
+  out = out.replace(/_(.+?)_/g, "<em>$1</em>");
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  return out;
+}
+
+// Convert a GFM-style markdown table into an HTML <table>. Expects the block
+// to already be isolated: a header row, a separator row like |---|---|, then
+// zero or more body rows.
+function convertMarkdownTable(block: string): string {
+  const rows = block.split("\n").filter((l) => l.trim().length > 0);
+  if (rows.length < 2) return block;
+  const splitRow = (row: string) => {
+    let trimmed = row.trim();
+    if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+    if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+    return trimmed.split("|").map((c) => c.trim());
+  };
+  const header = splitRow(rows[0]);
+  const bodyRows = rows.slice(2).map(splitRow);
+  const thead = `<thead><tr>${header
+    .map((c) => `<th>${renderInlineMarkdown(c)}</th>`)
+    .join("")}</tr></thead>`;
+  const tbody = bodyRows.length
+    ? `<tbody>${bodyRows
+        .map(
+          (cells) =>
+            `<tr>${cells
+              .map((c) => `<td>${renderInlineMarkdown(c)}</td>`)
+              .join("")}</tr>`
+        )
+        .join("")}</tbody>`
+    : "";
+  return `<table>${thead}${tbody}</table>`;
+}
+
+// Convert Markdown to HTML for TipTap (improved: code blocks, inline code, list wrapping, tables)
 function markdownToHtml(markdown: string): string {
   if (!markdown) return "";
 
   const codeBlocks: string[] = [];
   const CODE_PLACEHOLDER = "\x00CODEBLOCK\x00";
+  const tables: string[] = [];
+  const TABLE_PLACEHOLDER = "\x00TABLE\x00";
 
   // 1. Protect fenced code blocks so they are not mangled by bold/italic
   let html = markdown.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
@@ -289,6 +337,18 @@ function markdownToHtml(markdown: string): string {
     codeBlocks.push(code.replace(/</g, "&lt;").replace(/>/g, "&gt;"));
     return `${CODE_PLACEHOLDER}${idx}`;
   });
+
+  // 1b. Detect and extract GFM tables (header row + |---| separator + body
+  // rows). Replacing with a placeholder keeps the other transforms from
+  // mangling pipe characters, bold markers, etc. inside table cells.
+  html = html.replace(
+    /(^|\n)((?:[ \t]*\|[^\n]*\|[ \t]*\n)(?:[ \t]*\|[ \t:\-|]+\|[ \t]*\n)(?:[ \t]*\|[^\n]*\|[ \t]*(?:\n|$))+)/g,
+    (_match, lead, block) => {
+      const idx = tables.length;
+      tables.push(convertMarkdownTable(block));
+      return `${lead}${TABLE_PLACEHOLDER}${idx}\n`;
+    }
+  );
 
   // 2. Inline code (before bold/italic so * inside code is preserved)
   html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -361,12 +421,20 @@ function markdownToHtml(markdown: string): string {
       trimmed.startsWith("<ol") ||
       trimmed.startsWith("<pre") ||
       trimmed.startsWith("<code") ||
-      trimmed.startsWith("</")
+      trimmed.startsWith("<table") ||
+      trimmed.startsWith("</") ||
+      trimmed.startsWith(TABLE_PLACEHOLDER)
     ) {
       return line;
     }
     return `<p>${trimmed}</p>`;
   }).join("\n");
+
+  // 11. Restore tables (after paragraph wrapping so they aren't wrapped in <p>)
+  html = html.replace(new RegExp(`${TABLE_PLACEHOLDER}(\\d+)`, "g"), (_, idx) => {
+    const table = tables[parseInt(idx, 10)];
+    return table != null ? table : "";
+  });
 
   return html;
 }
@@ -432,6 +500,33 @@ function htmlToMarkdown(html: string): string {
         if (parentTag === "pre") return children; // pre will wrap with ```
         return "`" + children.replace(/`/g, "\\`") + "`";
       }
+      case "table": {
+        const rows = Array.from(element.querySelectorAll("tr"));
+        if (rows.length === 0) return "";
+        const renderRow = (tr: Element) =>
+          Array.from(tr.children).map((cell) =>
+            Array.from(cell.childNodes).map(processNode).join("").trim().replace(/\|/g, "\\|")
+          );
+        const firstRow = renderRow(rows[0]);
+        const firstHasTh = Array.from(rows[0].children).some(
+          (c) => c.tagName.toLowerCase() === "th"
+        );
+        const header = firstRow;
+        const bodyRows = (firstHasTh ? rows.slice(1) : rows.slice(1)).map(renderRow);
+        // If the first row is not a header, synthesize an empty header so the
+        // resulting markdown is still valid GFM.
+        const headerLine = `| ${header.join(" | ")} |`;
+        const separator = `| ${header.map(() => "---").join(" | ")} |`;
+        const bodyLines = bodyRows.map((r) => `| ${r.join(" | ")} |`);
+        return `\n${headerLine}\n${separator}\n${bodyLines.join("\n")}\n\n`;
+      }
+      case "thead":
+      case "tbody":
+      case "tr":
+      case "th":
+      case "td":
+        // Handled inside the "table" case above.
+        return "";
       default:
         return children;
     }
@@ -466,6 +561,16 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
       Placeholder.configure({
         placeholder,
       }),
+      Table.configure({
+        resizable: false,
+        HTMLAttributes: {
+          class:
+            "w-full my-4 border-collapse text-sm [&_th]:border [&_th]:border-border [&_th]:bg-muted/50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2",
+        },
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: markdownToHtml(content),
     onUpdate: ({ editor }) => {

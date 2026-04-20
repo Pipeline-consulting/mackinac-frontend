@@ -642,7 +642,7 @@ export default function ProjectDetailPage() {
       return;
     }
     try {
-      await addProjectLink(projectId, resource.url, resource.title);
+      const linkId = await addProjectLink(projectId, resource.url, resource.title);
       setApprovedResourceIds((prev) => {
         const next = { ...prev };
         const set = new Set(next[runId] ?? []);
@@ -658,6 +658,40 @@ export default function ProjectDetailPage() {
       });
       await approveOutcomeIfNeeded(runId, run?.outcomeId);
       toast.success("Added to resources");
+
+      // Kick off archiving in the background so the link doesn't stay stuck
+      // on `archive_status = 'pending'` (which shows a perpetual spinner).
+      if (linkId) {
+        void (async () => {
+          try {
+            const { data, error } = await supabase.functions.invoke('archive-url', {
+              body: {
+                url: resource.url,
+                projectId,
+                title: resource.title || undefined,
+              },
+            });
+            if (error || !data?.archiveId) {
+              console.error('Archive error for approved resource:', error);
+              await updateProjectLink(linkId, { archiveStatus: 'failed' });
+              toast.warning('Archiving failed', {
+                description: "The link was saved but couldn't be archived.",
+              });
+            } else {
+              await updateProjectLink(linkId, {
+                archiveId: data.archiveId,
+                archiveStatus: 'success',
+              });
+            }
+          } catch (err) {
+            console.error('Archive request error for approved resource:', err);
+            await updateProjectLink(linkId, { archiveStatus: 'failed' });
+            toast.warning('Archiving failed', {
+              description: "The link was saved but couldn't be archived.",
+            });
+          }
+        })();
+      }
     } catch (error) {
       console.error("Failed to approve resource", error);
       toast.error(error instanceof Error ? error.message : "Failed to add resource");
@@ -685,10 +719,20 @@ export default function ProjectDetailPage() {
     const run = automationRuns.find((r) => r.id === runId);
     if (!run || run.type !== "document" || !run.outcomeId) return;
     const title = run.outcomeDocumentTitle || run.name || "Generated Document";
-    const content = run.documentContent || run.summary || "";
+    const rawContent = run.documentContent || run.summary || "";
+    // The editor already renders the document's title separately, so strip a
+    // leading H1 from the generated markdown to avoid the heading showing up
+    // twice.
+    const content = rawContent.replace(/^\s*#\s+[^\n]*\n+/, "");
     try {
-      const documentId = await createDocument(projectId, title, content);
+      // createDocument hard-codes `content: ''` and only stores the 3rd arg in
+      // the `description` column, so we write the generated markdown into the
+      // actual `content` field with a follow-up update.
+      const documentId = await createDocument(projectId, title, "");
       if (documentId) {
+        if (content) {
+          await updateDocument(documentId, { content, status: "complete" });
+        }
         handleOpenDocument(documentId);
       }
       await tasksApi.approveOutcome(projectId, run.outcomeId, user?.id);
