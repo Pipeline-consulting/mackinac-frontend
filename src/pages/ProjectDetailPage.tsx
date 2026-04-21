@@ -82,6 +82,8 @@ export default function ProjectDetailPage() {
     updateDocument,
     toggleProjectStar,
     createDocument,
+    getDocument,
+    applyRemoteDocumentUpdate,
   } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
   const { user } = useAuth();
@@ -180,6 +182,37 @@ export default function ProjectDetailPage() {
     updateTabTitle,
     setActiveTab,
   } = useResourceTabs();
+
+  // Assistant context derived from whichever document tab is currently open.
+  // Versions are already loaded eagerly in ProjectsContext, so we just map them
+  // for the ChatPanel dropdown — no extra network fetch.
+  const activeDocumentForAssistant = useMemo(() => {
+    if (activeTab?.type !== "document" || !activeTab.documentId) return null;
+    const doc = getDocument(activeTab.documentId);
+    if (!doc) return null;
+    return doc;
+  }, [activeTab, getDocument]);
+
+  const openedDocumentForChat = useMemo(() => {
+    if (!activeDocumentForAssistant) return null;
+    return {
+      id: activeDocumentForAssistant.id,
+      title: activeDocumentForAssistant.title,
+      content: activeDocumentForAssistant.content || "",
+    };
+  }, [activeDocumentForAssistant]);
+
+  const openedDocumentVersions = useMemo(() => {
+    if (!activeDocumentForAssistant) return [];
+    const { versions, currentVersionIndex } = activeDocumentForAssistant;
+    return versions.map((v, idx) => ({
+      id: v.id,
+      version_number: v.versionNumber,
+      change_description: v.changeDescription || null,
+      created_at: v.createdAt,
+      is_current: idx === currentVersionIndex,
+    }));
+  }, [activeDocumentForAssistant]);
 
   // Left panel state
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>("assistant");
@@ -1044,7 +1077,31 @@ export default function ProjectDetailPage() {
             {/* Left panel content */}
             <div className="flex-1 min-h-0 overflow-hidden">
               {leftPanelTab === "assistant" ? (
-                <ChatPanel isCollapsed={false} onToggle={() => setIsProjectChatCollapsed(true)} />
+                <ChatPanel
+                  isCollapsed={false}
+                  onToggle={() => setIsProjectChatCollapsed(true)}
+                  projectId={project.id}
+                  openedDocument={openedDocumentForChat}
+                  openedDocumentVersions={openedDocumentVersions}
+                  onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
+                    applyRemoteDocumentUpdate(documentId, {
+                      content,
+                      wordCount,
+                      versionId,
+                      versionNumber,
+                      changeDescription: changeSummary,
+                    });
+                  }}
+                  onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
+                    applyRemoteDocumentUpdate(documentId, {
+                      content,
+                      wordCount,
+                      versionId,
+                      versionNumber,
+                      changeDescription: `Restored version`,
+                    });
+                  }}
+                />
               ) : (
                 <div className="h-full overflow-hidden">
                   {automationsContent}

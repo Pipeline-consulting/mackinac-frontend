@@ -124,6 +124,7 @@ interface ProjectsContextType {
   getDocument: (id: string) => ProjectDocument | undefined;
   addChatMessage: (documentId: string, role: "user" | "assistant", content: string) => Promise<void>;
   addDocumentVersion: (documentId: string, content: string, changeDescription: string) => Promise<void>;
+  applyRemoteDocumentUpdate: (documentId: string, update: { content: string; wordCount: number; versionId: string; versionNumber: number; changeDescription?: string; createdAt?: string }) => void;
   addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => Promise<void>;
   removeLinkedDocument: (id: string) => Promise<void>;
   getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
@@ -734,6 +735,36 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Applied after the backend writes a new version row + updated content.
+  // This updates local state only (no DB writes), keeping the UI in sync.
+  const applyRemoteDocumentUpdate = (
+    documentId: string,
+    update: { content: string; wordCount: number; versionId: string; versionNumber: number; changeDescription?: string; createdAt?: string }
+  ) => {
+    setDocuments(prev =>
+      prev.map(d => {
+        if (d.id !== documentId) return d;
+        const newVersion: DocumentVersion = {
+          id: update.versionId,
+          versionNumber: update.versionNumber,
+          content: update.content,
+          changeDescription: update.changeDescription || '',
+          createdAt: update.createdAt || new Date().toISOString(),
+        };
+        const versions = [...d.versions.filter(v => v.id !== update.versionId), newVersion]
+          .sort((a, b) => a.versionNumber - b.versionNumber);
+        return {
+          ...d,
+          content: update.content,
+          wordCount: update.wordCount,
+          versions,
+          currentVersionIndex: versions.findIndex(v => v.id === update.versionId),
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+  };
+
   const addDocumentVersion = async (documentId: string, content: string, changeDescription: string) => {
     if (!user) return;
 
@@ -1162,6 +1193,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         getDocument,
         addChatMessage,
         addDocumentVersion,
+        applyRemoteDocumentUpdate,
         addLinkedDocument,
         removeLinkedDocument,
         getProjectLinkedDocuments,

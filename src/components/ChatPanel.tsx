@@ -3,11 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink } from "lucide-react";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
+import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem } from "../lib/projectAssistantApi";
 import type { APISource } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -21,6 +23,13 @@ interface FileAttachment {
   type: string;
   url: string;
   previewUrl?: string;
+}
+
+interface DocumentUpdateBadge {
+  documentId: string;
+  documentTitle: string;
+  changeSummary: string;
+  versionNumber: number;
 }
 
 interface Message {
@@ -37,6 +46,13 @@ interface Message {
   sources?: any[];
   metadata?: any;
   references?: string | null;
+  documentUpdate?: DocumentUpdateBadge;
+}
+
+export interface OpenedDocumentForChat {
+  id: string;
+  title: string;
+  content: string;
 }
 
 interface ChatPanelProps {
@@ -46,11 +62,40 @@ interface ChatPanelProps {
     regulationId: string;
     sourceId?: string;
   };
+  projectId?: string;
+  openedDocument?: OpenedDocumentForChat | null;
+  openedDocumentVersions?: DocumentVersionListItem[];
+  onDocumentUpdated?: (update: {
+    documentId: string;
+    content: string;
+    wordCount: number;
+    versionId: string;
+    versionNumber: number;
+    changeSummary: string;
+  }) => void;
+  onVersionRestored?: (update: {
+    documentId: string;
+    content: string;
+    wordCount: number;
+    versionId: string;
+    versionNumber: number;
+  }) => void;
   isCollapsed?: boolean;
   onToggle?: () => void;
 }
 
-export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPanelProps) {
+export function ChatPanel({
+  regulation,
+  projectId,
+  openedDocument,
+  openedDocumentVersions,
+  onDocumentUpdated,
+  onVersionRestored,
+  isCollapsed = false,
+  onToggle,
+}: ChatPanelProps) {
+  const versions = openedDocumentVersions ?? [];
+  const projectMode = Boolean(projectId);
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -60,6 +105,9 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Versions come directly from ProjectsContext via props (already loaded — no fetch).
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -93,6 +141,22 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
   // Load sources and initialize chat
   useEffect(() => {
+    if (projectMode) {
+      // Project-aware assistant: no sources needed, no regulation greeting.
+      setConversationId(`asst_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+      setMessages([
+        {
+          id: "ai-greeting",
+          content:
+            "Hi! I'm your project assistant. I can answer questions using this project's files, notes, and linked law — and when you have a document open I can edit it for you directly.",
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+      setIsLoadingSources(false);
+      return;
+    }
+
     const loadSources = async () => {
       try {
         const sourcesData = await api.getSources();
@@ -135,11 +199,40 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
       }
     };
     loadSources();
-  }, [regulation]);
+  }, [regulation, projectMode]);
+
+  const handleRestoreVersion = async (version: DocumentVersionListItem) => {
+    if (!openedDocument?.id) return;
+    setRestoringVersionId(version.id);
+    try {
+      const res = await projectAssistantApi.restoreVersion(openedDocument.id, version.id);
+      onVersionRestored?.({
+        documentId: res.document_id,
+        content: res.content,
+        wordCount: res.word_count,
+        versionId: res.new_version.id,
+        versionNumber: res.new_version.version_number,
+      });
+      toast({
+        title: "Version restored",
+        description: `Restored version ${version.version_number} as a new version.`,
+      });
+    } catch (err) {
+      console.error("Failed to restore version:", err);
+      toast({
+        title: "Restore failed",
+        description: "Could not restore that version.",
+        variant: "destructive",
+      });
+    } finally {
+      setRestoringVersionId(null);
+    }
+  };
 
   // Handle sending messages
   const handleSendMessage = async () => {
-    if (!input.trim() || !selectedSourceId || !user?.id || isLoading) return;
+    if (!input.trim() || !user?.id || isLoading) return;
+    if (!projectMode && !selectedSourceId) return;
 
     const userMessage: Message = {
       id: `user-${Date.now()}`,
@@ -165,6 +258,90 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
     };
 
     setMessages(prev => [...prev, aiMessage]);
+
+    // Project-aware assistant path (auto-applies document updates + versions)
+    if (projectMode && projectId) {
+      try {
+        const history = messages
+          .filter((m) => m.id !== "ai-greeting" && !m.isStreaming)
+          .slice(-20)
+          .map((m) => ({
+            role: (m.sender === "ai" ? "assistant" : "user") as "assistant" | "user",
+            content: m.content,
+          }));
+
+        const res = await projectAssistantApi.chat(projectId, {
+          user_id: user.id,
+          message: userMessage.content,
+          conversation_id: conversationId || undefined,
+          history,
+          opened_document: openedDocument
+            ? {
+                id: openedDocument.id,
+                title: openedDocument.title,
+                content: openedDocument.content,
+              }
+            : undefined,
+        });
+
+        if (res.conversation_id && res.conversation_id !== conversationId) {
+          setConversationId(res.conversation_id);
+        }
+
+        let badge: DocumentUpdateBadge | undefined;
+        if (res.action && res.action.type === "document_update") {
+          const action: DocumentUpdateAction = res.action;
+          onDocumentUpdated?.({
+            documentId: action.document_id,
+            content: action.updated_content,
+            wordCount: action.word_count,
+            versionId: action.version.id,
+            versionNumber: action.version.version_number,
+            changeSummary: action.change_summary,
+          });
+          badge = {
+            documentId: action.document_id,
+            documentTitle: openedDocument?.title || "document",
+            changeSummary: action.change_summary,
+            versionNumber: action.version.version_number,
+          };
+          toast({
+            title: "Document updated",
+            description: `Saved as version ${action.version.version_number}.`,
+          });
+        }
+
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMessageId
+              ? {
+                  ...msg,
+                  content: res.reply,
+                  isStreaming: false,
+                  documentUpdate: badge,
+                }
+              : msg,
+          ),
+        );
+      } catch (error) {
+        console.error("Project assistant error:", error);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMessageId
+              ? { ...msg, content: "Sorry, something went wrong. Please try again.", isStreaming: false }
+              : msg,
+          ),
+        );
+        toast({
+          title: "Assistant error",
+          description: "Failed to get a response. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
 
     try {
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/chat`, {
@@ -487,6 +664,82 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
 
   return (
     <div className="flex flex-col h-full w-full border-l bg-background">
+      {/* Project mode header — shows open document + version history */}
+      {projectMode && (
+        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 bg-muted/30">
+          <div className="flex items-center gap-2 min-w-0">
+            <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <span className="text-xs text-muted-foreground truncate">
+              {openedDocument ? (
+                <>
+                  Editing <span className="font-medium text-foreground">{openedDocument.title || "Untitled"}</span>
+                </>
+              ) : (
+                "No document open — open one to edit"
+              )}
+            </span>
+          </div>
+
+          {openedDocument && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
+                  <History className="h-3.5 w-3.5" />
+                  {versions.length > 0
+                    ? `v${versions.find((v) => v.is_current)?.version_number ?? versions.length}`
+                    : "Versions"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
+                <DropdownMenuLabel className="text-xs">Version history</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {versions.length === 0 ? (
+                  <div className="px-2 py-3 text-xs text-muted-foreground text-center">
+                    No versions yet. Ask the assistant to make an edit.
+                  </div>
+                ) : (
+                  [...versions]
+                    .sort((a, b) => b.version_number - a.version_number)
+                    .map((v) => (
+                      <DropdownMenuItem
+                        key={v.id}
+                        className="flex flex-col items-start gap-0.5 py-2 cursor-pointer"
+                        disabled={v.is_current || restoringVersionId !== null}
+                        onClick={() => !v.is_current && handleRestoreVersion(v)}
+                      >
+                        <div className="flex items-center gap-2 w-full">
+                          <span className="text-xs font-medium">v{v.version_number}</span>
+                          {v.is_current && (
+                            <span className="text-[10px] uppercase tracking-wide text-primary flex items-center gap-0.5">
+                              <Check className="h-3 w-3" /> current
+                            </span>
+                          )}
+                          {restoringVersionId === v.id && (
+                            <Loader2 className="h-3 w-3 animate-spin ml-auto" />
+                          )}
+                          <span className="text-[10px] text-muted-foreground ml-auto">
+                            {new Date(v.created_at).toLocaleString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        {v.change_description && (
+                          <span className="text-[11px] text-muted-foreground line-clamp-2">
+                            {v.change_description}
+                          </span>
+                        )}
+                      </DropdownMenuItem>
+                    ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      )}
+
       {/* Messages */}
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
@@ -527,6 +780,15 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                         {message.content}
                       </ReactMarkdown>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}
+                      {message.documentUpdate && (
+                        <div className="mt-2 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/30 px-2 py-1.5 text-xs">
+                          <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                          <span className="text-emerald-900 dark:text-emerald-200 truncate">
+                            Applied to <span className="font-medium">{message.documentUpdate.documentTitle}</span>{" "}
+                            — saved as v{message.documentUpdate.versionNumber}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <p className="text-sm">{message.content}</p>
@@ -661,9 +923,15 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
                 }
               }}
               onKeyDown={handleKeyPress}
-              placeholder="Type your message..."
-              disabled={isLoading || !selectedSourceId}
-              className="pr-10 resize-none overflow-hidden min-h-0"
+              placeholder={
+                projectMode
+                  ? openedDocument
+                    ? "Ask or edit this document…"
+                    : "Ask about this project…"
+                  : "Type your message..."
+              }
+              disabled={isLoading || (!projectMode && !selectedSourceId)}
+              className="pr-10 resize-none overflow-hidden min-h-0 text-sm leading-5 py-2"
               rows={1}
             />
             <Button
@@ -678,7 +946,7 @@ export function ChatPanel({ regulation, isCollapsed = false, onToggle }: ChatPan
           </div>
           <Button
             onClick={handleSendMessage}
-            disabled={!input.trim() || isLoading || !selectedSourceId}
+            disabled={!input.trim() || isLoading || (!projectMode && !selectedSourceId)}
             size="sm"
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
