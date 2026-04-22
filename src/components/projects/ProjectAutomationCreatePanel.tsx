@@ -40,6 +40,7 @@ interface ProjectAutomationCreatePanelProps {
   onRejectDocument?: (runId: string) => void | Promise<void>;
   onDelete: (runId: string) => void;
   onClose: () => void;
+  isLoadingOutcome?: boolean;
 }
 
 export function ProjectAutomationCreatePanel({
@@ -51,6 +52,7 @@ export function ProjectAutomationCreatePanel({
   onRejectDocument,
   onDelete,
   onClose,
+  isLoadingOutcome = false,
 }: ProjectAutomationCreatePanelProps) {
   const isInFlight = run.status === "queued" || run.status === "running";
   const hasOutcome = Boolean(run.outcomeId);
@@ -78,6 +80,12 @@ export function ProjectAutomationCreatePanel({
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Outcome</p>
+              {isLoadingOutcome && !isInFlight && (
+                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Loading outcome…
+                </span>
+              )}
               {isInFlight && (
                 <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Loader2 className="h-3 w-3 animate-spin" />

@@ -65,6 +65,17 @@ export function RecurringEditPanel({ recurring, onUpdate, onDelete, onClose }: R
               </SelectContent>
             </Select>
             <p className="text-[11px] text-muted-foreground">Runs at 9:00 AM Eastern Time.</p>
+            {recurring.nextRunAt ? (
+              <p className="text-[11px] text-muted-foreground">
+                Next run: {new Date(recurring.nextRunAt).toLocaleString(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">

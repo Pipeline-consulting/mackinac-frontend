@@ -77,6 +77,13 @@ export interface TaskOutcomeRecord {
 export interface TaskListResponse {
   tasks: TaskRecord[];
   total_count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ListTasksOptions {
+  limit?: number;
+  offset?: number;
 }
 
 export interface TaskRunListResponse {
@@ -121,12 +128,27 @@ async function handleJson<T>(response: Response, context: string): Promise<T> {
 }
 
 export const tasksApi = {
-  async listTasks(projectId: string): Promise<TaskRecord[]> {
-    const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tasks`, {
+  async listTasks(
+    projectId: string,
+    options: ListTasksOptions = {},
+  ): Promise<TaskListResponse> {
+    const params = new URLSearchParams();
+    if (options.limit !== undefined) params.set('limit', String(options.limit));
+    if (options.offset !== undefined) params.set('offset', String(options.offset));
+    const qs = params.toString();
+    const url = qs
+      ? `${API_BASE_URL}/projects/${projectId}/tasks?${qs}`
+      : `${API_BASE_URL}/projects/${projectId}/tasks`;
+    const response = await fetch(url, {
       headers: { accept: 'application/json' },
     });
     const data = await handleJson<TaskListResponse>(response, 'List tasks');
-    return data.tasks || [];
+    return {
+      tasks: data.tasks || [],
+      total_count: data.total_count ?? (data.tasks?.length || 0),
+      limit: data.limit ?? options.limit ?? 25,
+      offset: data.offset ?? options.offset ?? 0,
+    };
   },
 
   async getTask(projectId: string, taskId: string): Promise<TaskRecord> {

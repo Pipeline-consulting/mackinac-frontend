@@ -92,6 +92,7 @@ interface ProjectResourcesTabProps {
   onLinkedDocumentRemove: (id: string) => void;
   onProjectLinkRemove: (id: string) => void;
   onFileRemove: (id: string) => void;
+  onDocumentDelete: (id: string) => void;
   onNoteDelete: (id: string) => void;
   onHighlightDelete: (id: string) => void;
   onPdfFileOpen: (file: ProjectFile) => void;
@@ -203,6 +204,7 @@ export function ProjectResourcesTab({
   onLinkedDocumentRemove,
   onProjectLinkRemove,
   onFileRemove,
+  onDocumentDelete,
   onNoteDelete,
   onHighlightDelete,
   onPdfFileOpen,
@@ -278,7 +280,8 @@ export function ProjectResourcesTab({
     if (!deleteTarget) return;
     if (deleteTarget.kind === "folder") { deleteFolder(deleteTarget.id); }
     else {
-      if (deleteTarget.resourceType === "linkedDocument") onLinkedDocumentRemove(deleteTarget.id);
+      if (deleteTarget.resourceType === "document") onDocumentDelete(deleteTarget.id);
+      else if (deleteTarget.resourceType === "linkedDocument") onLinkedDocumentRemove(deleteTarget.id);
       else if (deleteTarget.resourceType === "link") onProjectLinkRemove(deleteTarget.id);
       else if (deleteTarget.resourceType === "file") onFileRemove(deleteTarget.id);
       else if (deleteTarget.resourceType === "note") onNoteDelete(deleteTarget.id);

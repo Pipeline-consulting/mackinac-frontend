@@ -82,6 +82,7 @@ export default function ProjectDetailPage() {
     updateDocument,
     toggleProjectStar,
     createDocument,
+    deleteDocument,
     getDocument,
     applyRemoteDocumentUpdate,
   } = useProjects();
@@ -97,7 +98,13 @@ export default function ProjectDetailPage() {
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourceTypeFilter, setResourceTypeFilter] = useState<"all" | "document" | "link" | "screenshot" | "highlight" | "note">("all");
   const [isCreatingAutomation, setIsCreatingAutomation] = useState(false);
+  const TASKS_PAGE_SIZE = 25;
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [totalTasks, setTotalTasks] = useState(0);
+  const [tasksPage, setTasksPage] = useState(0);
+  const [isLoadingTasks, setIsLoadingTasks] = useState(true);
+  const [isPagingTasks, setIsPagingTasks] = useState(false);
+  const [loadingOutcomeForTaskId, setLoadingOutcomeForTaskId] = useState<string | null>(null);
   const [outcomesByTaskId, setOutcomesByTaskId] = useState<Record<string, TaskOutcomeRecord | undefined>>({});
   const [rejectedResourceIds, setRejectedResourceIds] = useState<Record<string, Set<string>>>({});
   const [approvedResourceIds, setApprovedResourceIds] = useState<Record<string, Set<string>>>({});
@@ -160,6 +167,7 @@ export default function ProjectDetailPage() {
         prompt: task.prompt,
         type: task.type,
         period: task.recurrence as "daily" | "weekly" | "monthly",
+        nextRunAt: task.next_run_at,
       }));
   }, [tasks]);
 
@@ -230,55 +238,123 @@ export default function ProjectDetailPage() {
     return Math.max(MIN_CHAT_WIDTH, Math.min(MAX_CHAT_WIDTH, width));
   }, []);
 
-  const refreshTasks = useCallback(async () => {
-    if (!projectId) return;
-    try {
-      const nextTasks = await tasksApi.listTasks(projectId);
-      setTasks(nextTasks);
+  // Fetch a specific page of tasks. Outcomes are NOT prefetched — they're
+  // loaded on-demand when the user opens a task (see handleOpenAutomationRun).
+  const refreshTasks = useCallback(
+    async (targetPage: number = tasksPage) => {
+      if (!projectId) return;
+      try {
+        const res = await tasksApi.listTasks(projectId, {
+          limit: TASKS_PAGE_SIZE,
+          offset: targetPage * TASKS_PAGE_SIZE,
+        });
 
-      const outcomeEntries = await Promise.all(
-        nextTasks.map(async (task) => {
-          try {
-            const outcomes = await tasksApi.listTaskOutcomes(projectId, task.id);
-            return [task.id, outcomes[0]] as const;
-          } catch (error) {
-            console.error("Failed to load outcomes for task", task.id, error);
-            return [task.id, undefined] as const;
+        // Detect tasks whose status changed since the previous snapshot so we
+        // can invalidate their outcome cache. This is critical: without it, a
+        // task opened while still "running" caches `undefined` for its outcome
+        // and never refetches after it completes — the user would see
+        // "No document generated yet" even though the outcome exists.
+        setTasks((prev) => {
+          const prevById = new Map(prev.map((t) => [t.id, t]));
+          const changedIds: string[] = [];
+          for (const task of res.tasks) {
+            const prior = prevById.get(task.id);
+            if (prior && prior.status !== task.status) {
+              changedIds.push(task.id);
+            }
           }
-        })
-      );
-
-      setOutcomesByTaskId((prev) => {
-        const next = { ...prev };
-        for (const [taskId, outcome] of outcomeEntries) {
-          next[taskId] = outcome;
-        }
-        const validIds = new Set(nextTasks.map((t) => t.id));
-        for (const key of Object.keys(next)) {
-          if (!validIds.has(key)) delete next[key];
-        }
-        return next;
-      });
-    } catch (error) {
-      console.error("Failed to load project tasks", error);
-      toast.error("Unable to load tasks");
-    }
-  }, [projectId]);
+          if (changedIds.length > 0) {
+            setOutcomesByTaskId((cache) => {
+              let next = cache;
+              for (const id of changedIds) {
+                if (id in next) {
+                  if (next === cache) next = { ...cache };
+                  delete next[id];
+                }
+              }
+              return next;
+            });
+          }
+          return res.tasks;
+        });
+        setTotalTasks(res.total_count);
+      } catch (error) {
+        console.error("Failed to load project tasks", error);
+        toast.error("Unable to load tasks");
+      } finally {
+        setIsLoadingTasks(false);
+        setIsPagingTasks(false);
+      }
+    },
+    [projectId, tasksPage]
+  );
 
   useEffect(() => {
     if (!projectId) return;
-    void refreshTasks();
-  }, [projectId, refreshTasks]);
+    setIsLoadingTasks(true);
+    setTasksPage(0);
+    void refreshTasks(0);
+    // Intentionally exclude refreshTasks so project switches reset cleanly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
+  // When the user clicks a page number, fetch that page.
+  useEffect(() => {
+    if (!projectId) return;
+    if (isLoadingTasks) return; // initial effect already handled page 0
+    setIsPagingTasks(true);
+    void refreshTasks(tasksPage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasksPage]);
+
+  // Poll every 4s whenever the currently-visible page has an in-flight task.
+  // This refreshes just the visible page — cheap compared to the old 1+N fan-out.
   useEffect(() => {
     if (!projectId) return;
     const hasInFlight = tasks.some(isTaskInFlight);
     if (!hasInFlight) return;
     const interval = setInterval(() => {
-      void refreshTasks();
+      void refreshTasks(tasksPage);
     }, 4000);
     return () => clearInterval(interval);
-  }, [projectId, tasks, refreshTasks]);
+  }, [projectId, tasks, tasksPage, refreshTasks]);
+
+  // If the currently-visible page becomes empty (e.g. after a delete) but the
+  // list isn't actually empty, drop back to the previous page automatically.
+  useEffect(() => {
+    if (isLoadingTasks) return;
+    if (tasks.length === 0 && tasksPage > 0 && totalTasks > 0) {
+      setTasksPage((p) => Math.max(0, p - 1));
+    }
+  }, [tasks.length, tasksPage, totalTasks, isLoadingTasks]);
+
+  // When a task the user is currently viewing transitions to "completed" /
+  // "failed" and we don't have its outcome cached, fetch it automatically so
+  // the panel shows the result without requiring a close/reopen.
+  useEffect(() => {
+    if (!projectId || !activeRunId) return;
+    const activeTask = tasks.find((t) => t.id === activeRunId);
+    if (!activeTask) return;
+    const isDone =
+      activeTask.status === "completed" || activeTask.status === "failed";
+    if (!isDone) return;
+    if (activeRunId in outcomesByTaskId) return; // already resolved or in cache
+    if (loadingOutcomeForTaskId === activeRunId) return;
+
+    setLoadingOutcomeForTaskId(activeRunId);
+    const taskId = activeRunId;
+    tasksApi
+      .listTaskOutcomes(projectId, taskId)
+      .then((outcomes) => {
+        setOutcomesByTaskId((prev) => ({ ...prev, [taskId]: outcomes[0] }));
+      })
+      .catch((error) => {
+        console.error("Failed to auto-load outcome for task", taskId, error);
+      })
+      .finally(() => {
+        setLoadingOutcomeForTaskId((prev) => (prev === taskId ? null : prev));
+      });
+  }, [projectId, activeRunId, tasks, outcomesByTaskId, loadingOutcomeForTaskId]);
 
   const handleStartResize = () => {
     setIsResizingChat(true);
@@ -561,12 +637,28 @@ export default function ProjectDetailPage() {
     setIsCreatingAutomation(true);
   };
 
-  const handleOpenAutomationRun = (run: AutomationRun) => {
+  const handleOpenAutomationRun = async (run: AutomationRun) => {
     setLeftPanelTab("automations");
     if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
     setActiveRunId(run.id);
     setActiveRecurring(undefined);
     setIsCreatingAutomation(true);
+
+    // Lazy-load the outcome only if we don't have it cached yet.
+    // Use `in` so a task with no outcome (cached as undefined) isn't refetched.
+    if (!projectId) return;
+    if (run.id in outcomesByTaskId) return;
+
+    setLoadingOutcomeForTaskId(run.id);
+    try {
+      const outcomes = await tasksApi.listTaskOutcomes(projectId, run.id);
+      setOutcomesByTaskId((prev) => ({ ...prev, [run.id]: outcomes[0] }));
+    } catch (error) {
+      // Don't cache on error so the user can retry by re-opening.
+      console.error("Failed to load outcome for task", run.id, error);
+    } finally {
+      setLoadingOutcomeForTaskId((prev) => (prev === run.id ? null : prev));
+    }
   };
 
   const handleOpenRecurring = (recurring: RecurringAutomation) => {
@@ -647,6 +739,12 @@ export default function ProjectDetailPage() {
     if (!projectId) return;
     try {
       await tasksApi.deleteTask(projectId, id);
+      setOutcomesByTaskId((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       await refreshTasks();
     } catch (error) {
       console.error("Failed to delete recurring task", error);
@@ -797,6 +895,12 @@ export default function ProjectDetailPage() {
       await tasksApi.deleteTask(projectId, runId);
       setIsCreatingAutomation(false);
       setActiveRunId(undefined);
+      setOutcomesByTaskId((prev) => {
+        if (!(runId in prev)) return prev;
+        const next = { ...prev };
+        delete next[runId];
+        return next;
+      });
       await refreshTasks();
       toast.success("Task deleted");
     } catch (error) {
@@ -906,6 +1010,7 @@ export default function ProjectDetailPage() {
         onFileDownload={downloadProjectFile}
         onFileImageOpen={handleOpenFileImage}
         onFileRemove={handleFileRemove}
+        onDocumentDelete={deleteDocument}
         onLinkedDocumentRemove={removeLinkedDocument}
         onLinkedDocumentView={handleOpenLinkedDocInResourcesPanel}
         onProjectLinkRemove={removeProjectLink}
@@ -927,7 +1032,12 @@ export default function ProjectDetailPage() {
     setActiveRecurring(undefined);
   };
 
-  const automationsContent = isCreatingAutomation ? (
+  const automationsContent = isLoadingTasks && !isCreatingAutomation ? (
+    <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+      <Loader2 className="h-5 w-5 animate-spin" />
+      <span className="text-xs">Loading tasks…</span>
+    </div>
+  ) : isCreatingAutomation ? (
     activeRecurring ? (
       <RecurringEditPanel
         key={activeRecurring.id}
@@ -947,6 +1057,7 @@ export default function ProjectDetailPage() {
         onRejectDocument={handleRejectDocumentOutcome}
         onDelete={handleDeleteAutomationRun}
         onClose={handleClosePanel}
+        isLoadingOutcome={loadingOutcomeForTaskId === activeAutomationRun.id}
       />
     ) : (
       <AutomationCreateForm
@@ -963,6 +1074,11 @@ export default function ProjectDetailPage() {
       onOpenRecurring={handleOpenRecurring}
       onSetRecurring={handleSaveAsRecurring}
       onDeleteRecurring={handleDeleteRecurring}
+      page={tasksPage}
+      pageSize={TASKS_PAGE_SIZE}
+      totalCount={totalTasks}
+      onPageChange={setTasksPage}
+      isPaging={isPagingTasks}
     />
   );
 
