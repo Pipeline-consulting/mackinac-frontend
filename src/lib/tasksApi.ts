@@ -5,8 +5,10 @@
  * `backend/tasks/router.py` and backed by Supabase.
  */
 
+import { env } from './env';
+
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+  env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 
 export type TaskType = 'document' | 'resource_finder';
 export type TaskStatus = 'queued' | 'running' | 'completed' | 'failed';

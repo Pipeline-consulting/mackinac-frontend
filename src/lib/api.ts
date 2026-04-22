@@ -18,11 +18,12 @@ import type {
   ExecuteQATestsResponse,
   TemplateWithResultsResponse
 } from '../types';
+import { env } from './env';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+const API_BASE_URL = env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
 // The dropdown/documents API uses the same base URL when running locally, or the research API in production
-const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+const RESEARCH_API_BASE_URL = env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 // const RESEARCH_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
 
 // Source IDs for Michigan laws
@@ -132,7 +133,7 @@ class WebSocketManager {
     this.isConnecting = true;
     // Use the research API URL for WebSocket
     // const wsUrl = 'wss://mackinac-research-api-production.up.railway.app';
-    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8001';
+    const wsUrl = env.VITE_WS_URL || 'ws://localhost:8001';
     
     try {
       this.ws = new WebSocket(`${wsUrl}/ws/chat`);

@@ -2,6 +2,7 @@ import { createContext, useContext, useState, ReactNode, useEffect, useCallback 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
 import { toast } from "sonner";
+import { env } from "@/lib/env";
 
 export interface ChatMessage {
   id: string;
@@ -1065,7 +1066,9 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       try {
         // Set to processing immediately
         setProjectFiles(prev => prev.map(f => f.id === fileId ? { ...f, aiStatus: 'processing' } : f));
-        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/projects/${projectId}/files/process`, {
+        const apiBaseUrl =
+          env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
+        const response = await fetch(`${apiBaseUrl}/projects/${projectId}/files/process`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
