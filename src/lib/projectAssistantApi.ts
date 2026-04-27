@@ -38,10 +38,19 @@ export interface DocumentUpdateAction {
   version: DocumentVersionRef;
 }
 
+export interface TaskProposalAction {
+  type: "task_proposal";
+  name: string;
+  task_type: "document" | "resource_finder";
+  prompt: string;
+}
+
+export type AssistantChatAction = DocumentUpdateAction | TaskProposalAction;
+
 export interface AssistantChatResponse {
   conversation_id: string;
   reply: string;
-  action: DocumentUpdateAction | null;
+  action: AssistantChatAction | null;
 }
 
 export interface DocumentVersionListItem {

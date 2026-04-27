@@ -3,13 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check } from "lucide-react";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
-import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem } from "../lib/projectAssistantApi";
+import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem, type TaskProposalAction } from "../lib/projectAssistantApi";
 import type { APISource } from "../types";
 import { env } from "@/lib/env";
 import ReactMarkdown from "react-markdown";
@@ -33,6 +33,15 @@ interface DocumentUpdateBadge {
   versionNumber: number;
 }
 
+interface TaskProposalCard {
+  name: string;
+  taskType: "document" | "resource_finder";
+  prompt: string;
+  status: "pending" | "approving" | "approved" | "rejected";
+  createdTaskId?: string;
+  errorMessage?: string;
+}
+
 interface Message {
   id: string;
   content: string;
@@ -48,6 +57,7 @@ interface Message {
   metadata?: any;
   references?: string | null;
   documentUpdate?: DocumentUpdateBadge;
+  taskProposal?: TaskProposalCard;
 }
 
 export interface OpenedDocumentForChat {
@@ -81,6 +91,11 @@ interface ChatPanelProps {
     versionId: string;
     versionNumber: number;
   }) => void;
+  onTaskProposalApproved?: (proposal: {
+    name: string;
+    taskType: "document" | "resource_finder";
+    prompt: string;
+  }) => Promise<{ taskId: string } | void>;
   isCollapsed?: boolean;
   onToggle?: () => void;
 }
@@ -92,6 +107,7 @@ export function ChatPanel({
   openedDocumentVersions,
   onDocumentUpdated,
   onVersionRestored,
+  onTaskProposalApproved,
   isCollapsed = false,
   onToggle,
 }: ChatPanelProps) {
@@ -202,6 +218,62 @@ export function ChatPanel({
     loadSources();
   }, [regulation, projectMode]);
 
+  const updateTaskProposal = (
+    messageId: string,
+    updates: Partial<TaskProposalCard>,
+  ) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === messageId && msg.taskProposal
+          ? { ...msg, taskProposal: { ...msg.taskProposal, ...updates } }
+          : msg,
+      ),
+    );
+  };
+
+  const handleApproveTaskProposal = async (messageId: string) => {
+    const message = messages.find((m) => m.id === messageId);
+    const proposal = message?.taskProposal;
+    if (!proposal || proposal.status !== "pending") return;
+    if (!onTaskProposalApproved) {
+      toast({
+        title: "Can't create task",
+        description: "Task creation isn't available in this context.",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateTaskProposal(messageId, { status: "approving", errorMessage: undefined });
+    try {
+      const result = await onTaskProposalApproved({
+        name: proposal.name,
+        taskType: proposal.taskType,
+        prompt: proposal.prompt,
+      });
+      updateTaskProposal(messageId, {
+        status: "approved",
+        createdTaskId: result?.taskId,
+      });
+    } catch (err) {
+      console.error("Failed to approve task proposal:", err);
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to create task.";
+      updateTaskProposal(messageId, { status: "pending", errorMessage });
+      toast({
+        title: "Failed to create task",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRejectTaskProposal = (messageId: string) => {
+    const message = messages.find((m) => m.id === messageId);
+    const proposal = message?.taskProposal;
+    if (!proposal || proposal.status !== "pending") return;
+    updateTaskProposal(messageId, { status: "rejected" });
+  };
+
   const handleRestoreVersion = async (version: DocumentVersionListItem) => {
     if (!openedDocument?.id) return;
     setRestoringVersionId(version.id);
@@ -290,6 +362,7 @@ export function ChatPanel({
         }
 
         let badge: DocumentUpdateBadge | undefined;
+        let taskProposal: TaskProposalCard | undefined;
         if (res.action && res.action.type === "document_update") {
           const action: DocumentUpdateAction = res.action;
           onDocumentUpdated?.({
@@ -310,6 +383,14 @@ export function ChatPanel({
             title: "Document updated",
             description: `Saved as version ${action.version.version_number}.`,
           });
+        } else if (res.action && res.action.type === "task_proposal") {
+          const action: TaskProposalAction = res.action;
+          taskProposal = {
+            name: action.name,
+            taskType: action.task_type,
+            prompt: action.prompt,
+            status: "pending",
+          };
         }
 
         setMessages((prev) =>
@@ -320,6 +401,7 @@ export function ChatPanel({
                   content: res.reply,
                   isStreaming: false,
                   documentUpdate: badge,
+                  taskProposal,
                 }
               : msg,
           ),
@@ -790,6 +872,75 @@ export function ChatPanel({
                             Applied to <span className="font-medium">{message.documentUpdate.documentTitle}</span>{" "}
                             — saved as v{message.documentUpdate.versionNumber}
                           </span>
+                        </div>
+                      )}
+                      {message.taskProposal && (
+                        <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/30 p-3">
+                          <div className="flex items-start gap-2">
+                            <ListChecks className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-blue-900 dark:text-blue-200">
+                                  Proposed task
+                                </span>
+                                <span className="text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
+                                  {message.taskProposal.taskType === "document"
+                                    ? "Document"
+                                    : "Resource finder"}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-sm font-medium text-blue-950 dark:text-blue-100 break-words">
+                                {message.taskProposal.name}
+                              </p>
+                              <p className="mt-1 text-xs text-blue-900/80 dark:text-blue-200/80 whitespace-pre-wrap break-words">
+                                {message.taskProposal.prompt}
+                              </p>
+                              {message.taskProposal.errorMessage && (
+                                <p className="mt-2 text-xs text-red-700 dark:text-red-300">
+                                  {message.taskProposal.errorMessage}
+                                </p>
+                              )}
+                              <div className="mt-3 flex items-center gap-2">
+                                {message.taskProposal.status === "pending" && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      className="h-7 px-3 text-xs"
+                                      onClick={() => handleApproveTaskProposal(message.id)}
+                                    >
+                                      Approve & run
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 px-3 text-xs"
+                                      onClick={() => handleRejectTaskProposal(message.id)}
+                                    >
+                                      Reject
+                                    </Button>
+                                  </>
+                                )}
+                                {message.taskProposal.status === "approving" && (
+                                  <span className="inline-flex items-center gap-1.5 text-xs text-blue-900 dark:text-blue-200">
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    Creating task…
+                                  </span>
+                                )}
+                                {message.taskProposal.status === "approved" && (
+                                  <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                                    <Check className="h-3.5 w-3.5" />
+                                    Task created and running
+                                  </span>
+                                )}
+                                {message.taskProposal.status === "rejected" && (
+                                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                                    <X className="h-3.5 w-3.5" />
+                                    Rejected
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>

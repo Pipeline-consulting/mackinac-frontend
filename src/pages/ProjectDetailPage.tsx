@@ -712,6 +712,29 @@ export default function ProjectDetailPage() {
     }
   };
 
+  // Approve a task proposed by the chat assistant — same flow as the manual
+  // "Run task" form, plus a tab switch so the user can see it run.
+  const handleApproveTaskProposal = async (proposal: {
+    name: string;
+    taskType: "document" | "resource_finder";
+    prompt: string;
+  }): Promise<{ taskId: string }> => {
+    if (!projectId) {
+      throw new Error("No active project");
+    }
+    const task = await tasksApi.createTask(projectId, {
+      name: proposal.name,
+      type: proposal.taskType,
+      prompt: proposal.prompt,
+      is_recurring: false,
+    });
+    await tasksApi.runTask(projectId, task.id);
+    toast.success("Task queued");
+    await refreshTasks();
+    setLeftPanelTab("automations");
+    return { taskId: task.id };
+  };
+
   const handleSaveAsRecurring = async (
     runId: string,
     period: "daily" | "weekly" | "monthly"
@@ -1217,6 +1240,7 @@ export default function ProjectDetailPage() {
                       changeDescription: `Restored version`,
                     });
                   }}
+                  onTaskProposalApproved={handleApproveTaskProposal}
                 />
               ) : (
                 <div className="h-full overflow-hidden">
