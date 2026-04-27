@@ -16,6 +16,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { useStarredConversations } from "../contexts/StarredConversationsContext";
 import { api } from "../lib/api";
+import { env } from "@/lib/env";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -1392,7 +1393,7 @@ export default function ChatPage() {
         );
       } else {
         // Fallback to legacy implementation
-        const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
+        const API_BASE_URL = env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
         const response = await fetch(`${API_BASE_URL}/chat-stream`, {
           method: 'POST',
           headers: {

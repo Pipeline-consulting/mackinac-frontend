@@ -3,7 +3,6 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { useEffect, useCallback, useRef, useState } from "react";
 import {
   Bold,
@@ -561,16 +560,6 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
       Placeholder.configure({
         placeholder,
       }),
-      Table.configure({
-        resizable: false,
-        HTMLAttributes: {
-          class:
-            "w-full my-4 border-collapse text-sm [&_th]:border [&_th]:border-border [&_th]:bg-muted/50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2",
-        },
-      }),
-      TableRow,
-      TableHeader,
-      TableCell,
     ],
     content: markdownToHtml(content),
     onUpdate: ({ editor }) => {

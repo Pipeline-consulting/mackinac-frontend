@@ -1,5 +1,7 @@
+import { env } from "./env";
+
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
+  env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
 
 export interface AssistantChatMessage {
   role: "user" | "assistant";
