@@ -1213,9 +1213,13 @@ export default function ProjectDetailPage() {
               </button>
             </div>
 
-            {/* Left panel content */}
-            <div className="flex-1 min-h-0 overflow-hidden">
-              {leftPanelTab === "assistant" ? (
+            {/* Left panel content — both tabs stay mounted so their state
+                (chat history, draft input, task proposals) survives tab
+                switches. The inactive one is hidden via CSS. */}
+            <div className="flex-1 min-h-0 overflow-hidden relative">
+              <div
+                className={`absolute inset-0 ${leftPanelTab === "assistant" ? "" : "hidden"}`}
+              >
                 <ChatPanel
                   isCollapsed={false}
                   onToggle={() => setIsProjectChatCollapsed(true)}
@@ -1242,11 +1246,12 @@ export default function ProjectDetailPage() {
                   }}
                   onTaskProposalApproved={handleApproveTaskProposal}
                 />
-              ) : (
-                <div className="h-full overflow-hidden">
-                  {automationsContent}
-                </div>
-              )}
+              </div>
+              <div
+                className={`absolute inset-0 overflow-hidden ${leftPanelTab === "assistant" ? "hidden" : ""}`}
+              >
+                {automationsContent}
+              </div>
             </div>
           </div>
         ) : (
