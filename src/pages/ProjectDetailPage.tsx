@@ -1065,6 +1065,7 @@ export default function ProjectDetailPage() {
       <RecurringEditPanel
         key={activeRecurring.id}
         recurring={activeRecurring}
+        projectId={projectId ?? ""}
         onUpdate={handleUpdateRecurring}
         onDelete={handleDeleteRecurring}
         onClose={handleClosePanel}
