@@ -2,6 +2,22 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.1 (2026-04-30)
+
+### Highlights
+- Recurring tasks: show runs history in the outcome section.
+- Recurring tasks: allow setting recurring status via Projects chat.
+
+### Technical details
+- Full commit range: `v0.2.0..v0.2.1`
+- Diff summary: 5 files changed, 473 insertions(+), 16 deletions(-)
+
+### Commits
+- 9d148e9 — set recurring status via projects chat
+- 9614d48 — add runs history to the outcome section
+
+---
+
 ## v0.2.0 (2026-04-27)
 
 ### Highlights
