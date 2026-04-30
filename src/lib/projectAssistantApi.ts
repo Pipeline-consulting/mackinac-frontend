@@ -43,6 +43,8 @@ export interface TaskProposalAction {
   name: string;
   task_type: "document" | "resource_finder";
   prompt: string;
+  is_recurring?: boolean;
+  recurrence?: "daily" | "weekly" | "monthly" | null;
 }
 
 export type AssistantChatAction = DocumentUpdateAction | TaskProposalAction;

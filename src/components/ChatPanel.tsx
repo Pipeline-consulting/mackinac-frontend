@@ -2,8 +2,16 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks } from "lucide-react";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,10 +41,14 @@ interface DocumentUpdateBadge {
   versionNumber: number;
 }
 
+type TaskRecurrence = "daily" | "weekly" | "monthly";
+
 interface TaskProposalCard {
   name: string;
   taskType: "document" | "resource_finder";
   prompt: string;
+  isRecurring: boolean;
+  recurrence: TaskRecurrence;
   status: "pending" | "approving" | "approved" | "rejected";
   createdTaskId?: string;
   errorMessage?: string;
@@ -95,6 +107,8 @@ interface ChatPanelProps {
     name: string;
     taskType: "document" | "resource_finder";
     prompt: string;
+    isRecurring: boolean;
+    recurrence: TaskRecurrence | null;
   }) => Promise<{ taskId: string } | void>;
   isCollapsed?: boolean;
   onToggle?: () => void;
@@ -249,6 +263,8 @@ export function ChatPanel({
         name: proposal.name,
         taskType: proposal.taskType,
         prompt: proposal.prompt,
+        isRecurring: proposal.isRecurring,
+        recurrence: proposal.isRecurring ? proposal.recurrence : null,
       });
       updateTaskProposal(messageId, {
         status: "approved",
@@ -385,10 +401,19 @@ export function ChatPanel({
           });
         } else if (res.action && res.action.type === "task_proposal") {
           const action: TaskProposalAction = res.action;
+          const isRecurring = Boolean(action.is_recurring);
+          const recurrence: TaskRecurrence =
+            action.recurrence === "daily" ||
+            action.recurrence === "weekly" ||
+            action.recurrence === "monthly"
+              ? action.recurrence
+              : "weekly";
           taskProposal = {
             name: action.name,
             taskType: action.task_type,
             prompt: action.prompt,
+            isRecurring,
+            recurrence,
             status: "pending",
           };
         }
@@ -888,6 +913,12 @@ export function ChatPanel({
                                     ? "Document"
                                     : "Resource finder"}
                                 </span>
+                                {message.taskProposal.isRecurring && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
+                                    <Repeat className="h-2.5 w-2.5" />
+                                    {message.taskProposal.recurrence}
+                                  </span>
+                                )}
                               </div>
                               <p className="mt-1 text-sm font-medium text-blue-950 dark:text-blue-100 break-words">
                                 {message.taskProposal.name}
@@ -895,6 +926,52 @@ export function ChatPanel({
                               <p className="mt-1 text-xs text-blue-900/80 dark:text-blue-200/80 whitespace-pre-wrap break-words">
                                 {message.taskProposal.prompt}
                               </p>
+                              {message.taskProposal.status === "pending" && (
+                                <div className="mt-3 space-y-2 rounded-md bg-white/40 dark:bg-blue-900/20 p-2">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <Repeat className="h-3.5 w-3.5 text-blue-700 dark:text-blue-300" />
+                                      <span className="text-xs font-medium text-blue-900 dark:text-blue-100">
+                                        Recurring
+                                      </span>
+                                    </div>
+                                    <Switch
+                                      checked={message.taskProposal.isRecurring}
+                                      onCheckedChange={(checked) =>
+                                        updateTaskProposal(message.id, {
+                                          isRecurring: checked,
+                                          recurrence:
+                                            message.taskProposal?.recurrence ?? "weekly",
+                                        })
+                                      }
+                                    />
+                                  </div>
+                                  {message.taskProposal.isRecurring && (
+                                    <div className="space-y-1.5">
+                                      <Select
+                                        value={message.taskProposal.recurrence}
+                                        onValueChange={(v) =>
+                                          updateTaskProposal(message.id, {
+                                            recurrence: v as TaskRecurrence,
+                                          })
+                                        }
+                                      >
+                                        <SelectTrigger className="h-7 text-xs">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="daily">Daily</SelectItem>
+                                          <SelectItem value="weekly">Weekly</SelectItem>
+                                          <SelectItem value="monthly">Monthly</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                      <p className="text-[10px] text-blue-900/70 dark:text-blue-200/70">
+                                        Runs at 9:00 AM Eastern. The first run will also start now on approve.
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                               {message.taskProposal.errorMessage && (
                                 <p className="mt-2 text-xs text-red-700 dark:text-red-300">
                                   {message.taskProposal.errorMessage}
@@ -908,7 +985,9 @@ export function ChatPanel({
                                       className="h-7 px-3 text-xs"
                                       onClick={() => handleApproveTaskProposal(message.id)}
                                     >
-                                      Approve & run
+                                      {message.taskProposal.isRecurring
+                                        ? "Approve & schedule"
+                                        : "Approve & run"}
                                     </Button>
                                     <Button
                                       size="sm"
@@ -929,7 +1008,9 @@ export function ChatPanel({
                                 {message.taskProposal.status === "approved" && (
                                   <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
                                     <Check className="h-3.5 w-3.5" />
-                                    Task created and running
+                                    {message.taskProposal.isRecurring
+                                      ? `Recurring task saved — first run started`
+                                      : "Task created and running"}
                                   </span>
                                 )}
                                 {message.taskProposal.status === "rejected" && (
