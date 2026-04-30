@@ -713,23 +713,34 @@ export default function ProjectDetailPage() {
   };
 
   // Approve a task proposed by the chat assistant — same flow as the manual
-  // "Run task" form, plus a tab switch so the user can see it run.
+  // "Run task" form, plus a tab switch so the user can see it run. Recurring
+  // proposals are persisted with a schedule and ALSO triggered immediately so
+  // the user gets a first run right away (the scheduler then takes over for
+  // subsequent runs at next_run_at).
   const handleApproveTaskProposal = async (proposal: {
     name: string;
     taskType: "document" | "resource_finder";
     prompt: string;
+    isRecurring: boolean;
+    recurrence: "daily" | "weekly" | "monthly" | null;
   }): Promise<{ taskId: string }> => {
     if (!projectId) {
       throw new Error("No active project");
     }
+    const recurrence = proposal.isRecurring ? proposal.recurrence ?? "weekly" : null;
     const task = await tasksApi.createTask(projectId, {
       name: proposal.name,
       type: proposal.taskType,
       prompt: proposal.prompt,
-      is_recurring: false,
+      is_recurring: proposal.isRecurring,
+      recurrence,
     });
     await tasksApi.runTask(projectId, task.id);
-    toast.success("Task queued");
+    toast.success(
+      proposal.isRecurring
+        ? `Saved as ${recurrence} task — first run queued`
+        : "Task queued"
+    );
     await refreshTasks();
     setLeftPanelTab("automations");
     return { taskId: task.id };
