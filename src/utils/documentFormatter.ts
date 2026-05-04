@@ -28,6 +28,7 @@ interface DocumentData {
   proposal_id?: string | number;
   text_content?: string;
   authorlist?: string | string[];
+  medialist?: string | string[];
   [key: string]: any;
 }
 
@@ -117,6 +118,49 @@ function normalizeAuthorList(value: unknown): string[] {
       .filter(item => item.length > 0);
   }
   return [];
+}
+
+function normalizeMediaList(value: unknown): string[] {
+  if (!hasValue(value)) return [];
+  if (Array.isArray(value)) {
+    return value
+      .map(item => (typeof item === 'string' ? item.trim() : ''))
+      .filter(item => item.length > 0);
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(/[\s,;]+/)
+      .map(item => item.trim())
+      .filter(item => item.length > 0);
+  }
+  return [];
+}
+
+const MACKINAC_BASE_URL = 'https://www.mackinac.org';
+
+function resolveMackinacMediaUrls(html: string, mediaList: string[]): string {
+  if (!html) return html;
+
+  const lookup = new Map<string, string>();
+  for (const url of mediaList) {
+    try {
+      const parsed = new URL(url);
+      lookup.set(parsed.pathname, url);
+    } catch {
+      lookup.set(url, url);
+    }
+  }
+
+  return html.replace(/(<img\b[^>]*\bsrc\s*=\s*["'])([^"']+)(["'])/gi, (_match, prefix, src, suffix) => {
+    if (/^https?:\/\//i.test(src) || src.startsWith('data:')) {
+      return `${prefix}${src}${suffix}`;
+    }
+
+    const normalizedSrc = src.startsWith('/') ? src : `/${src}`;
+    const matched = lookup.get(normalizedSrc);
+    const resolved = matched || `${MACKINAC_BASE_URL}${normalizedSrc}`;
+    return `${prefix}${resolved}${suffix}`;
+  });
 }
 
 function cleanConstitutionContent(content?: string): string {
@@ -300,9 +344,17 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
   } else if (isMACSource({ ...rawData, ...doc_data, source })) {
     // Michigan Administrative Code format: use HTML when available for proper rendering
-    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content) || {};
-    const rawContent = htmlContent.html_content || htmlContent.text_content || doc_data.content || 'No content available';
-    
+    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content);
+    let rawContent: string;
+    if (typeof htmlContent === 'string') {
+      rawContent = htmlContent;
+    } else if (htmlContent && typeof htmlContent === 'object') {
+      rawContent = htmlContent.html_content || htmlContent.text_content || '';
+    } else {
+      rawContent = '';
+    }
+    rawContent = rawContent || doc_data.content || 'No content available';
+
     content = rawContent.trim();
 
     metadata = {
@@ -333,7 +385,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       rawHtml = String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
     }
 
-    content = rawHtml.trim();
+    const mediaList = normalizeMediaList(pickFirst(doc_data.medialist, rawData?.medialist));
+    content = resolveMackinacMediaUrls(rawHtml.trim(), mediaList);
 
     metadata = {
       title: baseTitle,
