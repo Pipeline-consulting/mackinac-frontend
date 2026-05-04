@@ -9,7 +9,7 @@ interface DocumentData {
   act_info?: any;
   department?: string;
   bureau?: string;
-  html_content?: {
+  html_content?: string | {
     text_content?: string;
     html_content?: string;
   };
@@ -27,6 +27,7 @@ interface DocumentData {
   section_id?: string | number;
   proposal_id?: string | number;
   text_content?: string;
+  authorlist?: string | string[];
   [key: string]: any;
 }
 
@@ -48,6 +49,7 @@ interface FormattedDocument {
     last_updated?: string;
     effective_status?: string;
     source_url?: string;
+    authors?: string[];
   };
 }
 
@@ -94,6 +96,27 @@ function isMichiganConstitutionArchiveSource(docData: DocumentData): boolean {
     source.includes('michigan constitution archive') ||
     (hasValue(docData.article_name) && hasValue(docData.article_title))
   );
+}
+
+function isMackinacWebsiteSource(docData: DocumentData): boolean {
+  const source = normalizeSource(docData.source);
+  return source.includes('mackinac website');
+}
+
+function normalizeAuthorList(value: unknown): string[] {
+  if (!hasValue(value)) return [];
+  if (Array.isArray(value)) {
+    return value
+      .map(item => (typeof item === 'string' ? item.trim() : ''))
+      .filter(item => item.length > 0);
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(/,|;/)
+      .map(item => item.trim())
+      .filter(item => item.length > 0);
+  }
+  return [];
 }
 
 function cleanConstitutionContent(content?: string): string {
@@ -296,6 +319,29 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
         String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
       )
+    };
+
+  } else if (isMackinacWebsiteSource({ ...rawData, ...doc_data, source })) {
+    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content);
+    let rawHtml = '';
+    if (typeof htmlContent === 'string') {
+      rawHtml = htmlContent;
+    } else if (htmlContent && typeof htmlContent === 'object') {
+      rawHtml = htmlContent.html_content || htmlContent.text_content || '';
+    }
+    if (!rawHtml) {
+      rawHtml = String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
+    }
+
+    content = rawHtml.trim();
+
+    metadata = {
+      title: baseTitle,
+      authors: normalizeAuthorList(pickFirst(doc_data.authorlist, rawData?.authorlist)),
+      last_updated: pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)
+        ? formatLocalDate(String(pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)))
+        : undefined,
+      source_url: String(pickFirst(doc_data.source_url, rawData?.source_url) || '') || undefined,
     };
 
   } else if (isMichiganConstitutionArchiveSource({ ...rawData, ...doc_data, source })) {
