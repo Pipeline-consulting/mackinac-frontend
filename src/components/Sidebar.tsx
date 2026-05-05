@@ -9,12 +9,12 @@ import {
   StarIcon,
   CalendarDaysIcon,
   Cog6ToothIcon,
-  LightBulbIcon,
   UserIcon,
   ArrowRightStartOnRectangleIcon,
   PlusIcon,
   NewspaperIcon,
 } from "@heroicons/react/24/solid";
+import { MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -27,6 +27,7 @@ import {
   HoverCardTrigger,
 } from "./ui/hover-card";
 import MackniacLogo from "@/assets/MackniacLogo.svg";
+import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 import { useProjects, Project } from "@/contexts/ProjectsContext";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
@@ -39,6 +40,7 @@ export function Sidebar() {
   const { starredConversations, toggleStar } = useStarredConversations();
   const { getStarredProjects, toggleProjectStar } = useProjects();
   const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
+  const [submitFeedbackOpen, setSubmitFeedbackOpen] = useState(false);
   
   const starredProjects = getStarredProjects();
   
@@ -171,7 +173,42 @@ export function Sidebar() {
 
           {/* Feedback - positioned at bottom of nav, above user section */}
           <div className="mt-auto flex flex-col items-center">
-            <NavItem to="/ideas" icon={<LightBulbIcon className="h-5 w-5" />} label="Feedback" isActive={isActive("/ideas")} />
+            <HoverCard openDelay={100} closeDelay={200}>
+              <HoverCardTrigger asChild>
+                <div className="w-full flex justify-center mb-2 cursor-pointer">
+                  <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
+                    isActive("/ideas") ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
+                  }`}>
+                    <div className={`p-2.5 rounded-xl transition-colors ${
+                      isActive("/ideas") ? 'bg-mine-shaft-900' : 'hover:bg-mine-shaft-900/50'
+                    }`}>
+                      <MessageSquarePlus className="h-5 w-5" />
+                    </div>
+                    <span className="text-[10px] font-medium">Feedback</span>
+                  </div>
+                </div>
+              </HoverCardTrigger>
+              <HoverCardContent
+                side="right"
+                align="end"
+                className="w-44 bg-mine-shaft-900 border-mine-shaft-700 p-2"
+              >
+                <button
+                  onClick={() => navigate('/ideas')}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  All Feedback
+                </button>
+                <button
+                  onClick={() => setSubmitFeedbackOpen(true)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  Submit
+                </button>
+              </HoverCardContent>
+            </HoverCard>
           </div>
         </nav>
 
@@ -181,9 +218,13 @@ export function Sidebar() {
         </div>
       </div>
 
-      <WorkspaceSwitcherDialog 
-        open={workspaceSwitcherOpen} 
-        onOpenChange={setWorkspaceSwitcherOpen} 
+      <WorkspaceSwitcherDialog
+        open={workspaceSwitcherOpen}
+        onOpenChange={setWorkspaceSwitcherOpen}
+      />
+      <SubmitIdeaDialog
+        open={submitFeedbackOpen}
+        onOpenChange={setSubmitFeedbackOpen}
       />
     </>
   );

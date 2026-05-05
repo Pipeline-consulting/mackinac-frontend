@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
+import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
@@ -289,15 +289,7 @@ export default function ChatPage() {
   // Chat history drawer state
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
 
-  // Feedback state
-  const [feedbackDialog, setFeedbackDialog] = useState<{
-    open: boolean;
-    messageId: string | null;
-  }>({
-    open: false,
-    messageId: null
-  });
-  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const {
     toast
   } = useToast();
@@ -1525,56 +1517,7 @@ export default function ChatPage() {
         ? { ...msg, feedback: { ...msg.feedback, liked: false } }
         : msg
     ));
-    setFeedbackDialog({ open: true, messageId });
-  };
-  const handleFeedbackSubmit = async () => {
-    if (!feedbackDialog.messageId || !user?.id) return;
-    
-    const message = messages.find(m => m.id === feedbackDialog.messageId);
-    if (!message) return;
-
-    // Find the corresponding user message
-    const messageIndex = messages.findIndex(m => m.id === feedbackDialog.messageId);
-    const userMessage = messages[messageIndex - 1]; // User message should be before AI message
-
-    if (!userMessage || userMessage.sender !== "user") return;
-
-    try {
-      const { error } = await supabase.from("message_feedback").insert({
-        user_id: user.id,
-        conversation_id: conversationId,
-        user_message: userMessage.content,
-        agent_response: message.content,
-        feedback_type: message.feedback?.liked === true ? "positive" : "negative",
-        feedback_text: feedbackText.trim() || null,
-      });
-
-      if (error) throw error;
-
-      // Update local state with feedback text
-      if (feedbackText.trim()) {
-        setMessages(prev => prev.map(msg => 
-          msg.id === feedbackDialog.messageId 
-            ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
-            : msg
-        ));
-      }
-
-      toast({
-        title: "Feedback submitted",
-        description: "Thank you for your feedback!",
-      });
-      
-      setFeedbackDialog({ open: false, messageId: null });
-      setFeedbackText("");
-    } catch (error) {
-      console.error("Error submitting feedback:", error);
-      toast({
-        title: "Error",
-        description: "Failed to submit feedback. Please try again.",
-        variant: "destructive",
-      });
-    }
+    setFeedbackOpen(true);
   };
   const handleCopyMessage = async (content: string) => {
     try {
@@ -2421,37 +2364,7 @@ export default function ChatPage() {
         )}
       </div>
 
-      {/* Feedback Dialog */}
-      <Dialog open={feedbackDialog.open} onOpenChange={open => setFeedbackDialog({
-      open,
-      messageId: feedbackDialog.messageId
-    })}>
-        <DialogContent className="sm:max-w-[525px]">
-          <DialogHeader>
-            <DialogTitle>Provide Feedback</DialogTitle>
-            <DialogDescription>
-              Help us improve by telling us what should have happened instead.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <Textarea placeholder="Please describe what you expected or what could be improved..." value={feedbackText} onChange={e => setFeedbackText(e.target.value)} className="min-h-[120px] resize-none" />
-          </div>
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => {
-            setFeedbackDialog({
-              open: false,
-              messageId: null
-            });
-            setFeedbackText("");
-          }}>
-              Cancel
-            </Button>
-            <Button onClick={handleFeedbackSubmit} disabled={!feedbackText.trim()}>
-              Submit Feedback
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       {/* Text Selection Tooltip for Highlighting */}
       {selectionPosition && selectedText && (
