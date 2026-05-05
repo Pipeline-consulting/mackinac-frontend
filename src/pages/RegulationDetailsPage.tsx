@@ -34,6 +34,7 @@ import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -590,6 +591,15 @@ export default function RegulationDetailsPage() {
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}
                                 title={formattedDocument.metadata?.title}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : formattedDocument.source?.toLowerCase().includes('mackinac website') ? (
+                              <MackinacArticleFormatter
+                                content={formattedDocument.content}
+                                title={formattedDocument.metadata?.title}
+                                authors={formattedDocument.metadata?.authors}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}
