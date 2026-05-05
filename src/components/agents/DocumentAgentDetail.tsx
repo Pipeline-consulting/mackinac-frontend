@@ -11,6 +11,7 @@ import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { PromptTemplate, SystemAgent } from "../../types";
 import { formatLocalDateTime } from "../../utils/dateUtils";
+import { env } from "@/lib/env";
 
 interface DocumentAgentDetailProps {
   agent: SystemAgent;
@@ -18,7 +19,7 @@ interface DocumentAgentDetailProps {
 
 export function DocumentAgentDetail({ agent }: DocumentAgentDetailProps) {
   const { user } = useAuth();
-  const availableChatModels = (import.meta.env.VITE_CHAT_MODELS || "openai/gpt-4.1")
+  const availableChatModels = (env.VITE_CHAT_MODELS || "openai/gpt-4.1")
     .split(",")
     .map((model: string) => model.trim())
     .filter((model: string) => model.length > 0);

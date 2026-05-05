@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../ui/alert-dialog";
 import { QATest, PromptTemplate, QAQuestion, ExecuteQATestsRequest, SystemAgent } from "../../types/index";
 import { formatLocalDateTime, parseUTCDate } from "../../utils/dateUtils";
+import { env } from "@/lib/env";
 
 interface ChatAgentDetailProps {
   agent: SystemAgent;
@@ -23,7 +24,7 @@ interface ChatAgentDetailProps {
 
 export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
   const { user } = useAuth();
-  const availableChatModels = (import.meta.env.VITE_CHAT_MODELS || "openai/gpt-4.1")
+  const availableChatModels = (env.VITE_CHAT_MODELS || "openai/gpt-4.1")
     .split(",")
     .map((model: string) => model.trim())
     .filter((model: string) => model.length > 0);
