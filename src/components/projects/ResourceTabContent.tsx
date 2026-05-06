@@ -8,6 +8,7 @@ import { WebsiteViewerPanel } from "@/components/projects/WebsiteViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
+import { CandidateResourcePanel } from "@/components/projects/CandidateResourcePanel";
 import { Download, Link2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,6 +25,8 @@ interface ResourceTabContentProps {
   onSaveHighlight: (updates: { note: string; color: Highlight["color"]; tags: string[]; projectId: string | null }) => void;
   onDeleteHighlight: (id: string) => void;
   onDownloadFile: (fileId: string) => void;
+  onApproveCandidate?: (runId: string, resourceId: string) => void;
+  onRejectCandidate?: (runId: string, resourceId: string) => void;
 }
 
 export function ResourceTabContent({
@@ -39,6 +42,8 @@ export function ResourceTabContent({
   onSaveHighlight,
   onDeleteHighlight,
   onDownloadFile,
+  onApproveCandidate,
+  onRejectCandidate,
 }: ResourceTabContentProps) {
   if (tab.type === "document") {
     const doc = documents.find((d) => d.id === tab.documentId);
@@ -128,6 +133,24 @@ export function ResourceTabContent({
         note={tab.note}
         isNew={!!tab.isNewNote}
         onSave={onSaveNote}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (tab.type === "candidateResource" && tab.candidate) {
+    const handleApprove = (runId: string, resourceId: string) => {
+      onApproveCandidate?.(runId, resourceId);
+    };
+    const handleReject = (runId: string, resourceId: string) => {
+      onRejectCandidate?.(runId, resourceId);
+    };
+    return (
+      <CandidateResourcePanel
+        candidate={tab.candidate}
+        projectId={projectId}
+        onApprove={handleApprove}
+        onReject={handleReject}
         onClose={onClose}
       />
     );

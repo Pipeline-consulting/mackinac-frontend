@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, FileText, Globe, Loader2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, FileText, Globe, Loader2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ interface ProjectAutomationCreatePanelProps {
   onSaveAsRecurring: (runId: string, period: "daily" | "weekly" | "monthly") => void;
   onApproveResource: (runId: string, resourceId: string) => void;
   onRejectResource: (runId: string, resourceId: string) => void;
+  onOpenResource?: (runId: string, resourceId: string) => void;
+  activeResourceId?: string;
   onApproveDocument?: (runId: string) => void | Promise<void>;
   onRejectDocument?: (runId: string) => void | Promise<void>;
   onDelete: (runId: string) => void;
@@ -48,6 +50,8 @@ export function ProjectAutomationCreatePanel({
   onSaveAsRecurring,
   onApproveResource,
   onRejectResource,
+  onOpenResource,
+  activeResourceId,
   onApproveDocument,
   onRejectDocument,
   onDelete,
@@ -171,57 +175,93 @@ export function ProjectAutomationCreatePanel({
                     <p className="text-sm text-muted-foreground">No resources found.</p>
                   )
                 )}
-                {(run.foundResources ?? []).map((resource) => (
-                  <div
-                    key={resource.id}
-                    className={cn(
-                      "flex items-start gap-2 rounded-md border px-3 py-2",
-                      resource.status === "rejected" && "opacity-40"
-                    )}
-                  >
-                    <Globe className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium truncate">{resource.title}</p>
-                      <a
-                        href={resource.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] text-muted-foreground hover:text-foreground truncate block"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {resource.url}
-                      </a>
-                      {resource.description && (
-                        <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
-                          {resource.description}
+                {(run.foundResources ?? []).map((resource) => {
+                  const canPreview = Boolean(onOpenResource && resource.url);
+                  const isActive = activeResourceId === resource.id;
+                  return (
+                    <div
+                      key={resource.id}
+                      role={canPreview ? "button" : undefined}
+                      tabIndex={canPreview ? 0 : undefined}
+                      onClick={
+                        canPreview
+                          ? () => onOpenResource!(run.id, resource.id)
+                          : undefined
+                      }
+                      onKeyDown={
+                        canPreview
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                onOpenResource!(run.id, resource.id);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={cn(
+                        "flex items-start gap-2 rounded-md border px-3 py-2 transition-colors",
+                        canPreview && "cursor-pointer hover:bg-muted/50",
+                        isActive && "border-primary/60 bg-muted/60",
+                        resource.status === "rejected" && "opacity-40"
+                      )}
+                      title={canPreview ? "Open preview" : undefined}
+                    >
+                      <Globe className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium truncate">{resource.title}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {resource.url}
                         </p>
+                        {resource.description && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
+                            {resource.description}
+                          </p>
+                        )}
+                      </div>
+                      {resource.url && (
+                        <a
+                          href={resource.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center justify-center h-6 w-6 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+                          title="Open in new tab"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      {resource.status === "pending" && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onApproveResource(run.id, resource.id);
+                            }}
+                            className="flex items-center justify-center h-6 w-6 rounded text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            title="Add to resources"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRejectResource(run.id, resource.id);
+                            }}
+                            className="flex items-center justify-center h-6 w-6 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors"
+                            title="Reject"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      {resource.status === "approved" && (
+                        <span className="text-[10px] text-emerald-600 shrink-0 pt-0.5">Added</span>
                       )}
                     </div>
-                    {resource.status === "pending" && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onApproveResource(run.id, resource.id)}
-                          className="flex items-center justify-center h-6 w-6 rounded text-emerald-600 hover:bg-emerald-50 transition-colors"
-                          title="Add to resources"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onRejectResource(run.id, resource.id)}
-                          className="flex items-center justify-center h-6 w-6 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors"
-                          title="Reject"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                    {resource.status === "approved" && (
-                      <span className="text-[10px] text-emerald-600 shrink-0 pt-0.5">Added</span>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

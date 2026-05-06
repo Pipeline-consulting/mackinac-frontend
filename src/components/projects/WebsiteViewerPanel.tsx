@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Globe, FileText, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,56 +11,44 @@ interface WebsiteViewerPanelProps {
 }
 
 export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: WebsiteViewerPanelProps) {
-  const [htmlContent, setHtmlContent] = useState<string | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(url || null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isResolvingUrl, setIsResolvingUrl] = useState(!url);
   const [viewMode, setViewMode] = useState<"website" | "text">("website");
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
+  // Backfill the live URL from the archive record if a `url` prop wasn't
+  // supplied. Rendering the live page is preferred over the captured HTML
+  // because modern SPAs (Next.js, Nuxt, etc.) can't bootstrap inside a
+  // sandboxed `srcDoc` iframe — they throw `localStorage` / `cookie`
+  // SecurityErrors and surface their own "Application error" overlay.
   useEffect(() => {
-    async function loadArchive() {
+    if (originalUrl) {
+      setIsResolvingUrl(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setIsResolvingUrl(true);
       try {
         const { data: record } = await supabase
           .from("url_archives")
-          .select("storage_path, original_url")
+          .select("original_url")
           .eq("id", archiveId)
           .single();
-
-        if (!record) {
-          setIsLoading(false);
-          return;
-        }
-
-        if (!originalUrl) setOriginalUrl(record.original_url);
-
-        // Fetch the JSON to get the htmlStoragePath
-        const { data: fileData } = await supabase.storage
-          .from("archives")
-          .download(record.storage_path);
-
-        if (fileData) {
-          const parsed = JSON.parse(await fileData.text());
-          const htmlPath = parsed.htmlStoragePath;
-          if (htmlPath) {
-            const { data: htmlFile } = await supabase.storage
-              .from("archives")
-              .download(htmlPath);
-            if (htmlFile) {
-              setHtmlContent(await htmlFile.text());
-            }
-          }
-        }
+        if (cancelled) return;
+        if (record?.original_url) setOriginalUrl(record.original_url);
       } catch (err) {
-        console.error("Failed to load archive:", err);
+        console.error("Failed to resolve archive URL:", err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsResolvingUrl(false);
       }
-    }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [archiveId, originalUrl]);
 
-    loadArchive();
-  }, [archiveId]);
-
-  if (isLoading) {
+  if (isResolvingUrl) {
     return (
       <div className="flex items-center justify-center h-full">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -68,8 +56,8 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
     );
   }
 
-  // No HTML stored (old archive) — fall back to text view
-  if (!htmlContent) {
+  // No usable live URL — fall back to the readable archived text view.
+  if (!originalUrl) {
     return <ArchiveViewerPanel archiveId={archiveId} defaultProjectId={defaultProjectId} />;
   }
 
@@ -82,7 +70,10 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
             variant={viewMode === "website" ? "secondary" : "ghost"}
             size="sm"
             className="h-7 text-xs gap-1.5"
-            onClick={() => { setViewMode("website"); setIframeLoaded(false); }}
+            onClick={() => {
+              setViewMode("website");
+              setIframeLoaded(false);
+            }}
           >
             <Globe className="h-3.5 w-3.5" />
             Website
@@ -97,17 +88,15 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
             Text
           </Button>
         </div>
-        {originalUrl && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs text-muted-foreground gap-1"
-            onClick={() => window.open(originalUrl, "_blank")}
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Open original
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 text-xs text-muted-foreground gap-1"
+          onClick={() => window.open(originalUrl, "_blank", "noreferrer")}
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          Open original
+        </Button>
       </div>
 
       {/* Content */}
@@ -120,9 +109,12 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
               </div>
             )}
             <iframe
-              srcDoc={htmlContent}
-              sandbox="allow-scripts allow-popups"
-              className="w-full h-full border-0"
+              key={originalUrl}
+              src={originalUrl}
+              title="Website preview"
+              sandbox="allow-scripts allow-popups allow-forms allow-same-origin"
+              referrerPolicy="no-referrer"
+              className="w-full h-full border-0 bg-background"
               onLoad={() => setIframeLoaded(true)}
             />
           </>
