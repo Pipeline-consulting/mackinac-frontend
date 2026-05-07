@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Globe, FileText, ExternalLink, Loader2 } from "lucide-react";
+import {
+  Globe,
+  FileText,
+  ExternalLink,
+  Loader2,
+  Highlighter,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
+import { IframeArchivedView } from "@/components/projects/IframeArchivedView";
 
 interface WebsiteViewerPanelProps {
   archiveId: string;
@@ -10,10 +17,16 @@ interface WebsiteViewerPanelProps {
   defaultProjectId?: string;
 }
 
-export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: WebsiteViewerPanelProps) {
+type ViewMode = "website" | "saved" | "text";
+
+export function WebsiteViewerPanel({
+  archiveId,
+  url,
+  defaultProjectId,
+}: WebsiteViewerPanelProps) {
   const [originalUrl, setOriginalUrl] = useState<string | null>(url || null);
   const [isResolvingUrl, setIsResolvingUrl] = useState(!url);
-  const [viewMode, setViewMode] = useState<"website" | "text">("website");
+  const [viewMode, setViewMode] = useState<ViewMode>("website");
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
   // Backfill the live URL from the archive record if a `url` prop wasn't
@@ -48,6 +61,12 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
     };
   }, [archiveId, originalUrl]);
 
+  // If the saved snapshot can't be loaded (e.g. older archives without an
+  // HTML file), gracefully fall back to the readable Text view.
+  const handleSnapshotUnavailable = useCallback(() => {
+    setViewMode((mode) => (mode === "saved" ? "text" : mode));
+  }, []);
+
   if (isResolvingUrl) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -58,7 +77,12 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
 
   // No usable live URL — fall back to the readable archived text view.
   if (!originalUrl) {
-    return <ArchiveViewerPanel archiveId={archiveId} defaultProjectId={defaultProjectId} />;
+    return (
+      <ArchiveViewerPanel
+        archiveId={archiveId}
+        defaultProjectId={defaultProjectId}
+      />
+    );
   }
 
   return (
@@ -77,6 +101,16 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
           >
             <Globe className="h-3.5 w-3.5" />
             Website
+          </Button>
+          <Button
+            variant={viewMode === "saved" ? "secondary" : "ghost"}
+            size="sm"
+            className="h-7 text-xs gap-1.5"
+            onClick={() => setViewMode("saved")}
+            title="Highlightable saved snapshot"
+          >
+            <Highlighter className="h-3.5 w-3.5" />
+            Saved
           </Button>
           <Button
             variant={viewMode === "text" ? "secondary" : "ghost"}
@@ -99,6 +133,25 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
         </Button>
       </div>
 
+      {/* Hint shown only on the live website view, where cross-origin
+          restrictions prevent text selection/highlighting. */}
+      {viewMode === "website" && (
+        <div className="shrink-0 border-b border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground bg-muted/30 flex items-center gap-2">
+          <Highlighter className="h-3 w-3" />
+          <span>
+            To highlight text from this page, switch to the{" "}
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:text-foreground"
+              onClick={() => setViewMode("saved")}
+            >
+              Saved
+            </button>{" "}
+            view.
+          </span>
+        </div>
+      )}
+
       {/* Content */}
       <div className="flex-1 min-h-0 relative">
         {viewMode === "website" ? (
@@ -118,8 +171,17 @@ export function WebsiteViewerPanel({ archiveId, url, defaultProjectId }: Website
               onLoad={() => setIframeLoaded(true)}
             />
           </>
+        ) : viewMode === "saved" ? (
+          <IframeArchivedView
+            archiveId={archiveId}
+            defaultProjectId={defaultProjectId}
+            onSnapshotUnavailable={handleSnapshotUnavailable}
+          />
         ) : (
-          <ArchiveViewerPanel archiveId={archiveId} defaultProjectId={defaultProjectId} />
+          <ArchiveViewerPanel
+            archiveId={archiveId}
+            defaultProjectId={defaultProjectId}
+          />
         )}
       </div>
     </div>
