@@ -8,7 +8,17 @@ export type ResourceTabType =
   | "screenshot"
   | "note"
   | "highlight"
-  | "pdf";
+  | "pdf"
+  | "candidateResource";
+
+export interface CandidateResource {
+  runId: string;
+  resourceId: string;
+  url: string;
+  title: string;
+  description?: string;
+  status: "pending" | "approved" | "rejected";
+}
 
 export interface ResourceTab {
   id: string;
@@ -22,4 +32,5 @@ export interface ResourceTab {
   isNewNote?: boolean;
   highlight?: Highlight;
   pdfFile?: ProjectFile;
+  candidate?: CandidateResource;
 }
