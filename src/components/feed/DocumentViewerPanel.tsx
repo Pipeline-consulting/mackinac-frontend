@@ -16,6 +16,7 @@ import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
@@ -243,7 +244,8 @@ export function DocumentViewerPanel({
           title: documentData?.title || 'Untitled Document',
           article_name: undefined,
           article_title: undefined,
-          source_url: documentData?.source_url
+          source_url: documentData?.source_url,
+          authors: undefined
         }
       };
     }
@@ -308,6 +310,15 @@ export function DocumentViewerPanel({
                   <MACDocumentFormatter 
                     content={formattedDocument.content}
                     title={formattedDocument.metadata?.title}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : formattedDocument.source?.toLowerCase().includes('mackinac website') ? (
+                  <MackinacArticleFormatter
+                    content={formattedDocument.content}
+                    title={formattedDocument.metadata?.title}
+                    authors={formattedDocument.metadata?.authors}
                     searchQuery={searchQueryLocal}
                     currentMatchIndex={currentMatchIndex}
                     onMatchesFound={setMatchCount}
