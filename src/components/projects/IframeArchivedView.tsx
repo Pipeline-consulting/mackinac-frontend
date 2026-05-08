@@ -1,0 +1,384 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, ShieldAlert } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import {
+  useHighlights,
+  type Highlight,
+} from "@/contexts/HighlightsContext";
+import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
+import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+
+const HIGHLIGHT_ATTR = "data-mc-highlight-id";
+
+const HIGHLIGHT_COLOR_VALUES: Record<Highlight["color"], string> = {
+  green: "rgb(167, 243, 208)",
+  blue: "rgb(191, 219, 254)",
+  red: "rgb(254, 202, 202)",
+  purple: "rgb(221, 214, 254)",
+  yellow: "rgb(254, 240, 138)",
+};
+
+interface IframeArchivedViewProps {
+  archiveId: string;
+  defaultProjectId?: string;
+  /** Invoked when no rendered HTML snapshot is available so the parent can fall
+   *  back to a different view (e.g. the readable text view). */
+  onSnapshotUnavailable?: () => void;
+}
+
+/**
+ * Renders an archived web page snapshot inside a same-origin iframe (`srcDoc`)
+ * and bridges text selection to the existing `TextSelectionTooltip` /
+ * `HighlightDrawer` / `HighlightsContext` pipeline.
+ *
+ * The iframe is sandboxed with `allow-same-origin` (no scripts) so:
+ *   - The parent can read/mutate the iframe DOM (highlight `<mark>` injection).
+ *   - The archived page's own scripts can't run and interfere with selections.
+ */
+export function IframeArchivedView({
+  archiveId,
+  defaultProjectId,
+  onSnapshotUnavailable,
+}: IframeArchivedViewProps) {
+  const { getHighlightsForDocument } = useHighlights();
+  const documentHighlights = getHighlightsForDocument(archiveId);
+  // Stable reference for effects: highlights array identity changes on every
+  // render of the context provider, but we only want to re-apply when the
+  // actual highlight set changes.
+  const highlightsKey = useMemo(
+    () =>
+      documentHighlights
+        .map((h) => `${h.id}:${h.color}:${h.text.length}`)
+        .join("|"),
+    [documentHighlights],
+  );
+
+  const [snapshotHtml, setSnapshotHtml] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [iframeReady, setIframeReady] = useState(false);
+
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const [selectedText, setSelectedText] = useState("");
+  const [tooltipPosition, setTooltipPosition] =
+    useState<{ x: number; y: number } | null>(null);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [textToHighlight, setTextToHighlight] = useState("");
+  const [editingHighlightId, setEditingHighlightId] =
+    useState<string | null>(null);
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Load the archived HTML snapshot from Supabase storage.
+  // ────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+    setSnapshotHtml(null);
+    setIframeReady(false);
+
+    (async () => {
+      try {
+        const { data: record, error: recordError } = await supabase
+          .from("url_archives")
+          .select("storage_path")
+          .eq("id", archiveId)
+          .single();
+        if (cancelled) return;
+        if (recordError || !record?.storage_path) {
+          throw new Error(recordError?.message || "Archive metadata missing.");
+        }
+
+        const { data: jsonFile, error: jsonError } = await supabase.storage
+          .from("archives")
+          .download(record.storage_path);
+        if (cancelled) return;
+        if (jsonError || !jsonFile) {
+          throw new Error(
+            jsonError?.message || "Could not download archive metadata.",
+          );
+        }
+
+        const parsed = JSON.parse(await jsonFile.text());
+        const htmlPath: string | undefined = parsed.htmlStoragePath;
+        if (!htmlPath) {
+          onSnapshotUnavailable?.();
+          throw new Error(
+            "No saved snapshot is available for this resource yet.",
+          );
+        }
+
+        const { data: htmlFile, error: htmlError } = await supabase.storage
+          .from("archives")
+          .download(htmlPath);
+        if (cancelled) return;
+        if (htmlError || !htmlFile) {
+          throw new Error(
+            htmlError?.message || "Could not download saved snapshot.",
+          );
+        }
+
+        setSnapshotHtml(await htmlFile.text());
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load saved snapshot.",
+        );
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [archiveId, onSnapshotUnavailable]);
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Re-apply persisted highlights into the iframe DOM whenever the highlight
+  // set or iframe document changes.
+  // ────────────────────────────────────────────────────────────────────────
+  const applyHighlightsToDoc = useCallback(
+    (doc: Document) => {
+      // Strip any existing highlight wrappers so we can re-apply cleanly. This
+      // is what allows colour/text edits and deletions to take effect.
+      doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`).forEach((el) => {
+        const parent = el.parentNode;
+        if (!parent) return;
+        while (el.firstChild) parent.insertBefore(el.firstChild, el);
+        parent.removeChild(el);
+      });
+      doc.body?.normalize();
+
+      documentHighlights.forEach((h) => {
+        const target = h.text.replace(/\s+/g, " ").trim();
+        if (!target) return;
+
+        const walker = doc.createTreeWalker(
+          doc.body,
+          NodeFilter.SHOW_TEXT,
+          null,
+        );
+        let node: Text | null;
+        while ((node = walker.nextNode() as Text | null)) {
+          const normalized = (node.textContent ?? "").replace(/\s+/g, " ");
+          const idx = normalized.indexOf(target);
+          if (idx === -1) continue;
+          try {
+            const range = doc.createRange();
+            range.setStart(node, idx);
+            range.setEnd(
+              node,
+              Math.min(idx + target.length, node.textContent?.length ?? 0),
+            );
+            const mark = doc.createElement("mark");
+            mark.setAttribute(HIGHLIGHT_ATTR, h.id);
+            mark.style.backgroundColor = HIGHLIGHT_COLOR_VALUES[h.color];
+            mark.style.padding = "0.1em 0.2em";
+            mark.style.borderRadius = "0.2em";
+            mark.style.cursor = "pointer";
+            range.surroundContents(mark);
+          } catch {
+            // surroundContents throws when the range partially covers a
+            // non-text node — give up on this match silently.
+          }
+          break; // only highlight the first occurrence per saved highlight
+        }
+      });
+    },
+    [documentHighlights],
+  );
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Iframe event bridges: forward selection / clicks to the parent UI.
+  // ────────────────────────────────────────────────────────────────────────
+  const handleIframeMouseUp = useCallback(() => {
+    if (drawerOpen) return;
+
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    if (!iframe || !doc) return;
+
+    const selection = doc.getSelection();
+    const text = selection?.toString().trim() ?? "";
+    if (!text || !selection || selection.rangeCount === 0) {
+      setSelectedText("");
+      setTooltipPosition(null);
+      return;
+    }
+
+    // The selection rect is in the iframe's viewport coordinates.
+    // Translate to parent viewport so the fixed-positioned tooltip lands
+    // exactly above the highlighted text.
+    const selectionRect = selection.getRangeAt(0).getBoundingClientRect();
+    const iframeRect = iframe.getBoundingClientRect();
+
+    setSelectedText(text);
+    setTooltipPosition({
+      x: iframeRect.left + selectionRect.left + selectionRect.width / 2,
+      y: iframeRect.top + selectionRect.top - 10,
+    });
+  }, [drawerOpen]);
+
+  const handleIframeMouseDown = useCallback((event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const markEl = target?.closest?.(
+      `[${HIGHLIGHT_ATTR}]`,
+    ) as HTMLElement | null;
+    if (!markEl) return;
+
+    const id = markEl.getAttribute(HIGHLIGHT_ATTR);
+    if (!id) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    setEditingHighlightId(id);
+    setSelectedText("");
+    setTooltipPosition(null);
+    setDrawerOpen(true);
+  }, []);
+
+  const dismissTooltip = useCallback(() => {
+    setSelectedText("");
+    setTooltipPosition(null);
+    iframeRef.current?.contentDocument?.getSelection()?.removeAllRanges();
+  }, []);
+
+  const handleIframeScroll = useCallback(() => {
+    // Tooltip coordinates were captured at selection time — invalidate them
+    // on scroll instead of trying to re-track.
+    dismissTooltip();
+  }, [dismissTooltip]);
+
+  // Wire up listeners + apply highlights once the iframe document is ready
+  // and re-run whenever highlights or the document instance change.
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    if (!iframe || !doc || !iframeReady) return;
+
+    applyHighlightsToDoc(doc);
+
+    doc.addEventListener("mouseup", handleIframeMouseUp);
+    doc.addEventListener("mousedown", handleIframeMouseDown);
+    iframe.contentWindow?.addEventListener(
+      "scroll",
+      handleIframeScroll,
+      true,
+    );
+
+    return () => {
+      doc.removeEventListener("mouseup", handleIframeMouseUp);
+      doc.removeEventListener("mousedown", handleIframeMouseDown);
+      iframe.contentWindow?.removeEventListener(
+        "scroll",
+        handleIframeScroll,
+        true,
+      );
+    };
+    // `highlightsKey` is in the dep list so listeners + marks refresh whenever
+    // the persisted highlight set actually changes (vs. on every render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    iframeReady,
+    highlightsKey,
+    applyHighlightsToDoc,
+    handleIframeMouseUp,
+    handleIframeMouseDown,
+    handleIframeScroll,
+  ]);
+
+  // Closing the parent drawer should clear any leftover selection/tooltip.
+  useEffect(() => {
+    if (!drawerOpen) {
+      iframeRef.current?.contentDocument?.getSelection()?.removeAllRanges();
+    }
+  }, [drawerOpen]);
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Tooltip → drawer transition handlers
+  // ────────────────────────────────────────────────────────────────────────
+  const openDrawerForNewHighlight = () => {
+    setTextToHighlight(selectedText);
+    setSelectedText("");
+    setTooltipPosition(null);
+    iframeRef.current?.contentDocument?.getSelection()?.removeAllRanges();
+    setDrawerOpen(true);
+  };
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Render
+  // ────────────────────────────────────────────────────────────────────────
+  if (isLoading) {
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+        <Loader2 className="h-6 w-6 animate-spin" />
+        <span className="text-xs">Loading saved snapshot…</span>
+      </div>
+    );
+  }
+
+  if (error || !snapshotHtml) {
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <ShieldAlert className="h-6 w-6 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground max-w-sm">
+          {error ?? "Saved snapshot is not available."}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Switch to the Text view to highlight the readable extracted content.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full h-full">
+      <iframe
+        ref={iframeRef}
+        key={archiveId}
+        srcDoc={snapshotHtml}
+        title="Saved snapshot (highlightable)"
+        // `allow-same-origin` (without `allow-scripts`) keeps the iframe in
+        // the parent's origin so we can read the DOM while preventing any
+        // archived scripts from running and interfering with our selection
+        // bridge or highlight wrappers.
+        sandbox="allow-same-origin"
+        className="w-full h-full border-0 bg-background"
+        onLoad={() => setIframeReady(true)}
+      />
+
+      {selectedText && tooltipPosition && (
+        <div data-selection-tooltip>
+          <TextSelectionTooltip
+            selectedText={selectedText}
+            position={tooltipPosition}
+            onHighlight={openDrawerForNewHighlight}
+            onDismiss={dismissTooltip}
+          />
+        </div>
+      )}
+
+      <HighlightDrawer
+        open={drawerOpen}
+        onOpenChange={(open) => {
+          setDrawerOpen(open);
+          if (!open) {
+            setTextToHighlight("");
+            setEditingHighlightId(null);
+          }
+        }}
+        selectedText={textToHighlight}
+        documentId={archiveId}
+        editingHighlightId={editingHighlightId}
+        defaultProjectId={defaultProjectId}
+        hideProjectSelector={!!defaultProjectId}
+      />
+    </div>
+  );
+}

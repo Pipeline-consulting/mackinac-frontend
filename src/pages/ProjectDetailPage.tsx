@@ -445,6 +445,33 @@ export default function ProjectDetailPage() {
     openTab({ id: `pdf:${file.id}`, type: "pdf", title: file.name, pdfFile: file });
   };
 
+  const candidateTabId = (runId: string, resourceId: string) =>
+    `candidate:${runId}:${resourceId}`;
+
+  const handleOpenCandidateResource = (runId: string, resourceId: string) => {
+    const run = automationRuns.find((r) => r.id === runId);
+    const resource = run?.foundResources?.find((r) => r.id === resourceId);
+    if (!run || !resource) return;
+    if (!resource.url) {
+      toast.error("Resource has no URL to preview");
+      return;
+    }
+    const previewTitle = resource.title || resource.url || "Resource";
+    openTab({
+      id: candidateTabId(runId, resourceId),
+      type: "candidateResource",
+      title: previewTitle,
+      candidate: {
+        runId,
+        resourceId,
+        url: resource.url,
+        title: previewTitle,
+        description: resource.description,
+        status: resource.status,
+      },
+    });
+  };
+
   const handleSaveHighlight = async (updates: { note: string; color: Highlight["color"]; tags: string[]; projectId: string | null }) => {
     if (activeTab?.highlight) {
       await updateHighlight(activeTab.highlight.id, updates);
@@ -824,6 +851,7 @@ export default function ProjectDetailPage() {
         return { ...prev, [runId]: set };
       });
       await approveOutcomeIfNeeded(runId, run?.outcomeId);
+      closeTab(candidateTabId(runId, resourceId));
       toast.success("Added to resources");
 
       // Kick off archiving in the background so the link doesn't stay stuck
@@ -879,6 +907,7 @@ export default function ProjectDetailPage() {
       set.delete(resourceId);
       return { ...prev, [runId]: set };
     });
+    closeTab(candidateTabId(runId, resourceId));
   };
 
   const handleApproveDocumentOutcome = async (runId: string) => {
@@ -937,6 +966,12 @@ export default function ProjectDetailPage() {
         delete next[runId];
         return next;
       });
+      // Close any open candidate-resource preview tabs that belong to this run.
+      tabs
+        .filter(
+          (t) => t.type === "candidateResource" && t.candidate?.runId === runId
+        )
+        .forEach((t) => closeTab(t.id));
       await refreshTasks();
       toast.success("Task deleted");
     } catch (error) {
@@ -1090,6 +1125,13 @@ export default function ProjectDetailPage() {
         onSaveAsRecurring={handleSaveAsRecurring}
         onApproveResource={handleApproveResource}
         onRejectResource={handleRejectResource}
+        onOpenResource={handleOpenCandidateResource}
+        activeResourceId={
+          activeTab?.type === "candidateResource" &&
+          activeTab.candidate?.runId === activeAutomationRun.id
+            ? activeTab.candidate.resourceId
+            : undefined
+        }
         onApproveDocument={handleApproveDocumentOutcome}
         onRejectDocument={handleRejectDocumentOutcome}
         onDelete={handleDeleteAutomationRun}
@@ -1341,6 +1383,8 @@ export default function ProjectDetailPage() {
                   onSaveHighlight={handleSaveHighlight}
                   onDeleteHighlight={handleDeleteHighlight}
                   onDownloadFile={downloadProjectFile}
+                  onApproveCandidate={handleApproveResource}
+                  onRejectCandidate={handleRejectResource}
                 />
               ) : (
                 resourcesContent
