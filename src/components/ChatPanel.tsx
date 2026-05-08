@@ -11,14 +11,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
+import { Bot, User, Loader2, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
+import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem, type TaskProposalAction } from "../lib/projectAssistantApi";
-import type { APISource } from "../types";
+import type { APISource, PromptTemplate } from "../types";
 import { env } from "@/lib/env";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -144,7 +145,10 @@ export function ChatPanel({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<StandardChatInputRef>(null);
+
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -231,6 +235,30 @@ export function ChatPanel({
     };
     loadSources();
   }, [regulation, projectMode]);
+
+  useEffect(() => {
+    const loadTemplates = async () => {
+      try {
+        const response = await api.getPromptTemplates();
+        setTemplates(response.templates);
+        const active = response.templates.find((t) => t.is_active);
+        setSelectedTemplateId(active?.id ?? response.templates[0]?.id ?? "");
+      } catch {
+        // templates are optional; silently ignore
+      }
+    };
+    loadTemplates();
+  }, []);
+
+  const handleTemplateChange = async (templateId: string) => {
+    try {
+      await api.activatePromptTemplate(templateId);
+      setSelectedTemplateId(templateId);
+      setTemplates((prev) => prev.map((t) => ({ ...t, is_active: t.id === templateId })));
+    } catch {
+      // ignore
+    }
+  };
 
   const updateTaskProposal = (
     messageId: string,
@@ -333,7 +361,6 @@ export function ChatPanel({
 
     setMessages(prev => [...prev, userMessage]);
     setInput("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setSelectedFiles([]);
     setIsLoading(true);
 
@@ -536,14 +563,6 @@ export function ChatPanel({
       });
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  // Handle key press
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
     }
   };
 
@@ -1144,59 +1163,35 @@ export function ChatPanel({
           </div>
         )}
         
-        <div className="flex gap-2">
-          <div className="flex-1 relative">
-            <Textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                const el = textareaRef.current;
-                if (el) {
-                  el.style.height = "auto";
-                  el.style.height = `${el.scrollHeight}px`;
-                }
-              }}
-              onKeyDown={handleKeyPress}
-              placeholder={
-                projectMode
-                  ? openedDocument
-                    ? "Ask or edit this document…"
-                    : "Ask about this project…"
-                  : "Type your message..."
-              }
-              disabled={isLoading || (!projectMode && !selectedSourceId)}
-              className="pr-10 resize-none overflow-hidden min-h-0 text-sm leading-5 py-2"
-              rows={1}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoading}
-            >
-              <Paperclip className="h-3 w-3" />
-            </Button>
-          </div>
-          <Button
-            onClick={handleSendMessage}
-            disabled={!input.trim() || isLoading || (!projectMode && !selectedSourceId)}
-            size="sm"
-          >
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
-        </div>
-        
+        <StandardChatInput
+          ref={textareaRef}
+          value={input}
+          onChange={setInput}
+          onSubmit={handleSendMessage}
+          placeholder={
+            projectMode
+              ? openedDocument
+                ? "Ask or edit this document…"
+                : "Ask about this project…"
+              : "Type your message..."
+          }
+          disabled={isLoading || (!projectMode && !selectedSourceId)}
+          isLoading={isLoading}
+          showAttachment
+          onAttachmentClick={() => fileInputRef.current?.click()}
+          showVoice
+          templates={templates}
+          selectedTemplateId={selectedTemplateId}
+          onTemplateChange={handleTemplateChange}
+        />
+
         <input
           ref={fileInputRef}
           type="file"
           multiple
           className="hidden"
           onChange={(e) => {
-            if (e.target.files) {
-              setSelectedFiles(Array.from(e.target.files));
-            }
+            if (e.target.files) setSelectedFiles(Array.from(e.target.files));
           }}
         />
       </div>
