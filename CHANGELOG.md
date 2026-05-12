@@ -2,6 +2,31 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.2 (2026-05-08)
+
+### Highlights
+- Archived web resources: updated archiving flow and viewer; clearer resource links and loading from the resource section.
+- Archived web resources: removed the live website iframe from the archived resource viewer.
+- Regulation pages: Mackinac Center articles show with correct images and author line; improved HTML display for that content.
+- Chat: Mackinac Center articles opened from chat references display correctly.
+
+### Technical details
+- Full commit range: `v0.2.1..v0.2.2`
+- Diff summary: 12 files changed, 1326 insertions(+), 906 deletions(-)
+
+### Commits
+- f39be01 — Show Mackinac website articles correctly when opened from chat references
+- 0385dd9 — Merge pull request #2 from Pipeline-consulting/improve/url-archiving
+- 48a86d4 — Remove live website iframe from archived resource viewer
+- 5cda8ac — Merge pull request #1 from Pipeline-consulting/improve/url-archiving
+- 386cc5d — changes for the new url archiving flow
+- 4396936 — fix readability for the outcome resource link + website loading from the resource section
+- 95f584a — Merge pull request #69 from dbirmler/improvement/regulation-page
+- b3239c5 — Show Mackinac website articles on regulation pages with correct images and author line
+- 7aa529d — update logic for displaying html content from the mackinac website
+
+---
+
 ## v0.2.1 (2026-04-30)
 
 ### Highlights
