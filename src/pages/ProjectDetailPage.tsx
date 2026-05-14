@@ -748,6 +748,7 @@ export default function ProjectDetailPage() {
     name: string;
     taskType: "document" | "resource_finder";
     prompt: string;
+    outputInstructions?: string;
     isRecurring: boolean;
     recurrence: "daily" | "weekly" | "monthly" | null;
   }): Promise<{ taskId: string }> => {
@@ -759,6 +760,7 @@ export default function ProjectDetailPage() {
       name: proposal.name,
       type: proposal.taskType,
       prompt: proposal.prompt,
+      output_instructions: proposal.outputInstructions ?? null,
       is_recurring: proposal.isRecurring,
       recurrence,
     });

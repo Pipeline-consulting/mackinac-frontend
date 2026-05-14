@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem, type TaskProposalAction } from "../lib/projectAssistantApi";
-import type { APISource } from "../types";
+import type { APISource, PromptTemplate } from "../types";
 import { env } from "@/lib/env";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -47,6 +47,7 @@ interface TaskProposalCard {
   name: string;
   taskType: "document" | "resource_finder";
   prompt: string;
+  outputInstructions?: string;
   isRecurring: boolean;
   recurrence: TaskRecurrence;
   status: "pending" | "approving" | "approved" | "rejected";
@@ -107,6 +108,7 @@ interface ChatPanelProps {
     name: string;
     taskType: "document" | "resource_finder";
     prompt: string;
+    outputInstructions?: string;
     isRecurring: boolean;
     recurrence: TaskRecurrence | null;
   }) => Promise<{ taskId: string } | void>;
@@ -135,6 +137,8 @@ export function ChatPanel({
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const [documentTemplates, setDocumentTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedDocumentTemplateId, setSelectedDocumentTemplateId] = useState<string>("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Versions come directly from ProjectsContext via props (already loaded — no fetch).
@@ -232,6 +236,28 @@ export function ChatPanel({
     loadSources();
   }, [regulation, projectMode]);
 
+  useEffect(() => {
+    if (!projectMode) return;
+    const loadDocumentTemplates = async () => {
+      try {
+        const res = await api.getDocumentPromptTemplates(1, 100);
+        const templates = res.templates || [];
+        setDocumentTemplates(templates);
+        const active = templates.find((template) => template.is_active);
+        if (active) {
+          setSelectedDocumentTemplateId(active.id);
+        } else if (templates.length > 0) {
+          setSelectedDocumentTemplateId(templates[0].id);
+        } else {
+          setSelectedDocumentTemplateId("");
+        }
+      } catch (error) {
+        console.error("Failed to load document templates:", error);
+      }
+    };
+    void loadDocumentTemplates();
+  }, [projectMode, projectId]);
+
   const updateTaskProposal = (
     messageId: string,
     updates: Partial<TaskProposalCard>,
@@ -263,6 +289,7 @@ export function ChatPanel({
         name: proposal.name,
         taskType: proposal.taskType,
         prompt: proposal.prompt,
+        outputInstructions: proposal.outputInstructions,
         isRecurring: proposal.isRecurring,
         recurrence: proposal.isRecurring ? proposal.recurrence : null,
       });
@@ -363,6 +390,7 @@ export function ChatPanel({
           user_id: user.id,
           message: userMessage.content,
           conversation_id: conversationId || undefined,
+          document_prompt_template_id: selectedDocumentTemplateId || undefined,
           history,
           opened_document: openedDocument
             ? {
@@ -412,6 +440,7 @@ export function ChatPanel({
             name: action.name,
             taskType: action.task_type,
             prompt: action.prompt,
+            outputInstructions: action.output_instructions || undefined,
             isRecurring,
             recurrence,
             status: "pending",
@@ -789,64 +818,87 @@ export function ChatPanel({
               )}
             </span>
           </div>
-
-          {openedDocument && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
-                  <History className="h-3.5 w-3.5" />
-                  {versions.length > 0
-                    ? `v${versions.find((v) => v.is_current)?.version_number ?? versions.length}`
-                    : "Versions"}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
-                <DropdownMenuLabel className="text-xs">Version history</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {versions.length === 0 ? (
-                  <div className="px-2 py-3 text-xs text-muted-foreground text-center">
-                    No versions yet. Ask the assistant to make an edit.
-                  </div>
+          <div className="flex items-center gap-2">
+            <Select
+              value={selectedDocumentTemplateId || "__none__"}
+              onValueChange={(value) =>
+                setSelectedDocumentTemplateId(value === "__none__" ? "" : value)
+              }
+            >
+              <SelectTrigger className="h-7 min-w-[170px] text-xs">
+                <SelectValue placeholder="Output template" />
+              </SelectTrigger>
+              <SelectContent>
+                {documentTemplates.length === 0 ? (
+                  <SelectItem value="__none__">No template</SelectItem>
                 ) : (
-                  [...versions]
-                    .sort((a, b) => b.version_number - a.version_number)
-                    .map((v) => (
-                      <DropdownMenuItem
-                        key={v.id}
-                        className="flex flex-col items-start gap-0.5 py-2 cursor-pointer"
-                        disabled={v.is_current || restoringVersionId !== null}
-                        onClick={() => !v.is_current && handleRestoreVersion(v)}
-                      >
-                        <div className="flex items-center gap-2 w-full">
-                          <span className="text-xs font-medium">v{v.version_number}</span>
-                          {v.is_current && (
-                            <span className="text-[10px] uppercase tracking-wide text-primary flex items-center gap-0.5">
-                              <Check className="h-3 w-3" /> current
+                  documentTemplates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+
+            {openedDocument && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
+                    <History className="h-3.5 w-3.5" />
+                    {versions.length > 0
+                      ? `v${versions.find((v) => v.is_current)?.version_number ?? versions.length}`
+                      : "Versions"}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
+                  <DropdownMenuLabel className="text-xs">Version history</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {versions.length === 0 ? (
+                    <div className="px-2 py-3 text-xs text-muted-foreground text-center">
+                      No versions yet. Ask the assistant to make an edit.
+                    </div>
+                  ) : (
+                    [...versions]
+                      .sort((a, b) => b.version_number - a.version_number)
+                      .map((v) => (
+                        <DropdownMenuItem
+                          key={v.id}
+                          className="flex flex-col items-start gap-0.5 py-2 cursor-pointer"
+                          disabled={v.is_current || restoringVersionId !== null}
+                          onClick={() => !v.is_current && handleRestoreVersion(v)}
+                        >
+                          <div className="flex items-center gap-2 w-full">
+                            <span className="text-xs font-medium">v{v.version_number}</span>
+                            {v.is_current && (
+                              <span className="text-[10px] uppercase tracking-wide text-primary flex items-center gap-0.5">
+                                <Check className="h-3 w-3" /> current
+                              </span>
+                            )}
+                            {restoringVersionId === v.id && (
+                              <Loader2 className="h-3 w-3 animate-spin ml-auto" />
+                            )}
+                            <span className="text-[10px] text-muted-foreground ml-auto">
+                              {new Date(v.created_at).toLocaleString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                          {v.change_description && (
+                            <span className="text-[11px] text-muted-foreground line-clamp-2">
+                              {v.change_description}
                             </span>
                           )}
-                          {restoringVersionId === v.id && (
-                            <Loader2 className="h-3 w-3 animate-spin ml-auto" />
-                          )}
-                          <span className="text-[10px] text-muted-foreground ml-auto">
-                            {new Date(v.created_at).toLocaleString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        {v.change_description && (
-                          <span className="text-[11px] text-muted-foreground line-clamp-2">
-                            {v.change_description}
-                          </span>
-                        )}
-                      </DropdownMenuItem>
-                    ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                        </DropdownMenuItem>
+                      ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
       )}
 

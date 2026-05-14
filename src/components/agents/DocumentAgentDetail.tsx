@@ -289,8 +289,11 @@ Guidelines:
                       <button
                         type="button"
                         className="ml-auto shrink-0 text-xs font-medium text-muted-foreground opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-data-[highlighted]:opacity-100 group-data-[highlighted]:pointer-events-auto hover:text-shakespeare-600 hover:underline"
-                        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); }}
-                        onClick={e => { e.preventDefault(); e.stopPropagation(); handleActivateTemplate(t.id); }}
+                        onPointerDown={e => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void handleActivateTemplate(t.id);
+                        }}
                       >
                         Set Default
                       </button>
