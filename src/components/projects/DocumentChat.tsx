@@ -3,7 +3,7 @@ import { History, ChevronDown, ChevronUp, AlertCircle, Sparkles, Loader2, Rotate
 import { ProjectDocument } from "@/contexts/ProjectsContext";
 import { VersionCard } from "./VersionCard";
 import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
-import { ChatInputArea } from "@/components/chat/ChatInputArea";
+import { StandardChatInput } from "@/components/chat/StandardChatInput";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { toast } from "sonner";
@@ -671,12 +671,11 @@ ${summary}`;
       )}
 
       {/* Input - pinned at bottom */}
-      <div className={cn(isNewDocument ? "bg-background" : "border-t border-border")}>
-        <ChatInputArea
+      <div className={cn("px-4 py-3", isNewDocument ? "bg-background" : "border-t border-border")}>
+        <StandardChatInput
           value={input}
           onChange={setInput}
           onSubmit={() => handleSubmit()}
-          className={cn(isNewDocument && "bg-background")}
           placeholder={
             isNewDocument
               ? summaryGenerated
@@ -686,6 +685,7 @@ ${summary}`;
           }
           isLoading={isLoading}
           disabled={isNewDocument && summaryGenerated}
+          showVoice
         />
       </div>
     </div>

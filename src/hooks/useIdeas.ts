@@ -17,11 +17,8 @@ export interface Idea {
   author_avatar: string | null;
 }
 
-export type FilterType = 'all' | 'my_ideas' | 'board';
+export type FilterType = 'all' | 'my_ideas';
 export type SortType = 'newest' | 'oldest' | 'most_voted';
-
-// Statuses to show in the board view (excluding 'new' and 'declined')
-export const BOARD_STATUSES = ['under_review', 'planned', 'in_progress', 'completed'] as const;
 
 export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', search: string = '') {
   const { user } = useAuth();
@@ -84,13 +81,6 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         enrichedIdeas = enrichedIdeas.filter(idea =>
           idea.title.toLowerCase().includes(searchLower) ||
           (idea.description?.toLowerCase().includes(searchLower) ?? false)
-        );
-      }
-
-      // Filter for board view (only show specific statuses)
-      if (filter === 'board') {
-        enrichedIdeas = enrichedIdeas.filter(idea => 
-          BOARD_STATUSES.includes(idea.status as typeof BOARD_STATUSES[number])
         );
       }
 

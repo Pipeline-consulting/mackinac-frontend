@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Loader2, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { formatLocalTime } from "@/utils/dateUtils";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { StandardChatInput } from "@/components/chat/StandardChatInput";
 
 interface ChatMessage {
   id: string;
@@ -95,13 +94,6 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
-
   const formatTime = (date: Date) => {
     return formatLocalTime(date);
   };
@@ -153,23 +145,14 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
             </div>
           </ScrollArea>
           
-          <div className="flex gap-2">
-            <Input
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="Ask a question about this regulation..."
-              disabled={isLoading}
-              className="flex-1"
-            />
-            <Button
-              onClick={sendMessage}
-              disabled={!inputValue.trim() || isLoading}
-              size="sm"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
+          <StandardChatInput
+            value={inputValue}
+            onChange={setInputValue}
+            onSubmit={sendMessage}
+            placeholder="Ask a question about this regulation..."
+            isLoading={isLoading}
+            showVoice
+          />
         </div>
       </DialogContent>
     </Dialog>

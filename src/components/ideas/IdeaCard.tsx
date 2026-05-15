@@ -6,6 +6,17 @@ import { formatDistanceToNow } from 'date-fns';
 import { highlightSearchTerm } from '@/utils/textHighlighter';
 import type { Idea } from '@/hooks/useIdeas';
 
+function getDisplayText(description: string | null): string {
+  if (!description) return '';
+  let text = description;
+  const cut = Math.min(
+    text.includes('**Screen Recording:**') ? text.indexOf('**Screen Recording:**') : Infinity,
+    text.includes('**Screenshots:**') ? text.indexOf('**Screenshots:**') : Infinity,
+    text.includes('**Page:**') ? text.indexOf('**Page:**') : Infinity,
+  );
+  return (cut < Infinity ? text.slice(0, cut) : text).trim();
+}
+
 interface IdeaCardProps {
   idea: Idea;
   onClick: () => void;
@@ -27,17 +38,11 @@ export function IdeaCard({ idea, onClick, searchQuery = '' }: IdeaCardProps) {
         
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-medium text-base line-clamp-2">
-              {highlightSearchTerm(idea.title, searchQuery)}
-            </h3>
+            <p className="text-sm line-clamp-3 flex-1">
+              {highlightSearchTerm(getDisplayText(idea.description), searchQuery)}
+            </p>
             <StatusBadge status={idea.status} />
           </div>
-          
-          {idea.description && (
-            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-              {highlightSearchTerm(idea.description, searchQuery)}
-            </p>
-          )}
           
           <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
             <div className="flex items-center gap-1.5">
