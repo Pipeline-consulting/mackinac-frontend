@@ -37,6 +37,7 @@ export interface ProjectDocument {
 
 export interface Project {
   id: string;
+  userId: string;
   title: string;
   description: string;
   coverImageUrl: string | null;
@@ -157,8 +158,9 @@ const PROJECT_FILES_DB_TABLE = "project_files";
 const PROJECT_FILES_STORAGE_BUCKET = "project-files";
 
 // Helper to convert DB rows to interfaces
-const dbProjectToProject = (row: { id: string; title: string; description?: string; cover_image_url?: string | null; starred?: boolean | null; created_at: string; updated_at: string }): Project => ({
+const dbProjectToProject = (row: { id: string; user_id: string; title: string; description?: string; cover_image_url?: string | null; starred?: boolean | null; created_at: string; updated_at: string }): Project => ({
   id: row.id,
+  userId: row.user_id,
   title: row.title,
   description: row.description || '',
   coverImageUrl: row.cover_image_url || null,
