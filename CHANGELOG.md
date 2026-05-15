@@ -2,6 +2,26 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.3 (2026-05-16)
+
+### Highlights
+- Projects chat and tasks now use agent templates, including template-based output flow updates.
+- Fixed default template selection behavior in the projects assistant flow.
+- Added schema support for task output instruction columns used by the template-driven task pipeline.
+
+### Technical details
+- Full commit range: `main..staging`
+- Diff summary: 8 files changed, 264 insertions(+), 96 deletions(-)
+
+### Commits
+- 82f8e9d — Merge branch 'main' into staging
+- bc5aa07 — Merge pull request #5 from Pipeline-consulting/feat/projects-chat-template
+- 9f8e142 — fix set template default issue
+- 5db2dd5 — enable agent templates for the projects ai assistant and tasks
+- 4346b9a — update changelog
+
+---
+
 ## v0.2.2 (2026-05-08)
 
 ### Highlights
