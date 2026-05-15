@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, MessageSquarePlus } from "lucide-react";
+import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { Button } from "@/components/ui/button";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
@@ -89,6 +90,7 @@ export default function ProjectDetailPage() {
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
   const { user } = useAuth();
 
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -1192,6 +1194,16 @@ export default function ProjectDetailPage() {
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <Button
               variant="ghost"
+              size="sm"
+              onClick={() => setFeedbackOpen(true)}
+              className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
+            >
+              <MessageSquarePlus className="h-4 w-4 mr-1.5" />
+              Feedback
+            </Button>
+
+            <Button
+              variant="ghost"
               size="icon"
               onClick={() => toggleProjectStar(project.id)}
               className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
@@ -1384,6 +1396,7 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* Dialogs */}
+      <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <CreateDocumentDialog
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}

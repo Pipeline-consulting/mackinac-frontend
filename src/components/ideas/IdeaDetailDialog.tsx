@@ -36,19 +36,29 @@ interface IdeaDetailDialogProps {
 }
 
 const SCREENSHOTS_MARKER = '**Screenshots:**';
+const RECORDING_MARKER = '**Screen Recording:**';
+const TRANSCRIPTION_MARKER = '**Transcription:**';
 
-function parseBugDescription(raw: string): { text: string; screenshotUrls: string[] } {
-  const idx = raw.indexOf(SCREENSHOTS_MARKER);
-  if (idx === -1) return { text: raw, screenshotUrls: [] };
+function parseDescription(raw: string): { text: string; screenshotUrls: string[]; recordingUrl: string | null; transcription: string | null } {
+  const recIdx = raw.indexOf(RECORDING_MARKER);
+  const transIdx = raw.indexOf(TRANSCRIPTION_MARKER);
+  const ssIdx = raw.indexOf(SCREENSHOTS_MARKER);
 
-  const text = raw.slice(0, idx).trim();
-  const screenshotUrls = raw
-    .slice(idx + SCREENSHOTS_MARKER.length)
-    .split('\n')
-    .map((l) => l.replace(/^\d+\.\s*/, '').trim())
-    .filter((u) => /^https?:\/\//.test(u));
+  const sortedPositions = [recIdx, transIdx, ssIdx].filter((i) => i !== -1).sort((a, b) => a - b);
+  const sectionEnd = (start: number) => sortedPositions.find((p) => p > start) ?? raw.length;
+  const sectionBody = (start: number, markerLen: number) => raw.slice(start + markerLen, sectionEnd(start)).trim();
 
-  return { text, screenshotUrls };
+  const text = (sortedPositions[0] !== undefined ? raw.slice(0, sortedPositions[0]) : raw).trim();
+  const recordingUrl = recIdx === -1 ? null : (sectionBody(recIdx, RECORDING_MARKER.length).split(/\s/)[0] || null);
+  const transcription = transIdx === -1 ? null : (sectionBody(transIdx, TRANSCRIPTION_MARKER.length) || null);
+  const screenshotUrls = ssIdx === -1
+    ? []
+    : sectionBody(ssIdx, SCREENSHOTS_MARKER.length)
+        .split('\n')
+        .map((l) => l.replace(/^\d+\.\s*/, '').trim())
+        .filter((u) => /^https?:\/\//.test(u));
+
+  return { text, screenshotUrls, recordingUrl, transcription };
 }
 
 export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogProps) {
@@ -61,6 +71,7 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   const [editDescription, setEditDescription] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [recordingTab, setRecordingTab] = useState<'recording' | 'transcription'>('recording');
 
   const isAdmin = user?.roles?.includes('admin');
   const isOwner = user?.id === idea?.user_id;
@@ -69,9 +80,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
 
   if (!idea) return null;
 
-  const { text: descriptionText, screenshotUrls } = idea.description
-    ? parseBugDescription(idea.description)
-    : { text: '', screenshotUrls: [] };
+  const { text: descriptionText, screenshotUrls, recordingUrl, transcription } = idea.description
+    ? parseDescription(idea.description)
+    : { text: '', screenshotUrls: [], recordingUrl: null, transcription: null };
 
   const handleStartEdit = () => {
     setEditTitle(idea.title);
@@ -121,7 +132,7 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-start gap-4">
               <VoteButtons
@@ -156,12 +167,44 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
                   </div>
                 ) : (
                   <>
-                    <DialogTitle className="pr-8">{idea.title}</DialogTitle>
+                    <DialogTitle className="sr-only">{idea.title}</DialogTitle>
 
                     {descriptionText && (
-                      <p className="text-sm text-muted-foreground mt-2 whitespace-pre-line">
+                      <p className="text-sm whitespace-pre-line">
                         {descriptionText}
                       </p>
+                    )}
+
+                    {recordingUrl && (
+                      <div className="mt-3 space-y-2">
+                        <div className="flex items-center gap-4 border-b">
+                          {(['recording', 'transcription'] as const).map((tab) => (
+                            <button
+                              key={tab}
+                              type="button"
+                              onClick={() => setRecordingTab(tab)}
+                              className={`pb-1.5 text-xs font-medium capitalize transition-colors ${
+                                recordingTab === tab
+                                  ? 'border-b-2 border-foreground text-foreground'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                        {recordingTab === 'recording' ? (
+                          <video src={recordingUrl} controls className="w-full rounded-md border bg-black" />
+                        ) : (
+                          <div className="min-h-[80px] rounded-md border bg-muted/30 p-3">
+                            {transcription ? (
+                              <p className="text-xs text-foreground whitespace-pre-wrap">{transcription}</p>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">No transcription available.</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {screenshotUrls.length > 0 && (

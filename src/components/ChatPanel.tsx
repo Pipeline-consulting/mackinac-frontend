@@ -139,6 +139,8 @@ export function ChatPanel({
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [documentTemplates, setDocumentTemplates] = useState<PromptTemplate[]>([]);
   const [selectedDocumentTemplateId, setSelectedDocumentTemplateId] = useState<string>("");
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Versions come directly from ProjectsContext via props (already loaded — no fetch).
@@ -257,6 +259,44 @@ export function ChatPanel({
     };
     void loadDocumentTemplates();
   }, [projectMode, projectId]);
+
+  useEffect(() => {
+    if (projectMode) return;
+
+    const loadTemplates = async () => {
+      try {
+        const response = await api.getPromptTemplates();
+        const nextTemplates = response.templates || [];
+        setTemplates(nextTemplates);
+        const active = nextTemplates.find((template) => template.is_active);
+        setSelectedTemplateId(active?.id ?? nextTemplates[0]?.id ?? "");
+      } catch {
+        // Optional feature; ignore fetch failures.
+      }
+    };
+
+    void loadTemplates();
+  }, [projectMode]);
+
+  const handleTemplateChange = async (templateId: string) => {
+    if (!templateId) {
+      setSelectedTemplateId("");
+      return;
+    }
+
+    try {
+      await api.activatePromptTemplate(templateId);
+      setSelectedTemplateId(templateId);
+      setTemplates((prev) =>
+        prev.map((template) => ({
+          ...template,
+          is_active: template.id === templateId,
+        })),
+      );
+    } catch {
+      // Optional feature; ignore activation failures.
+    }
+  };
 
   const updateTaskProposal = (
     messageId: string,
@@ -493,6 +533,7 @@ export function ChatPanel({
           query: userMessage.content,
           conversation_id: conversationId,
           source_id: selectedSourceId,
+          prompt_template_id: selectedTemplateId || undefined,
           attachments: userMessage.attachments
         })
       });
@@ -1178,6 +1219,29 @@ export function ChatPanel({
 
       {/* Input area */}
       <div className="p-4">
+        {!projectMode && (
+          <div className="mb-2">
+            <Select
+              value={selectedTemplateId || "__none__"}
+              onValueChange={(value) =>
+                void handleTemplateChange(value === "__none__" ? "" : value)
+              }
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue placeholder="Prompt template (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No template</SelectItem>
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         {selectedFiles.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {selectedFiles.map((file, index) => (
