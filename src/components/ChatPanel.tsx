@@ -11,8 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Bot, User, Loader2, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
-import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -48,6 +47,7 @@ interface TaskProposalCard {
   name: string;
   taskType: "document" | "resource_finder";
   prompt: string;
+  outputInstructions?: string;
   isRecurring: boolean;
   recurrence: TaskRecurrence;
   status: "pending" | "approving" | "approved" | "rejected";
@@ -108,6 +108,7 @@ interface ChatPanelProps {
     name: string;
     taskType: "document" | "resource_finder";
     prompt: string;
+    outputInstructions?: string;
     isRecurring: boolean;
     recurrence: TaskRecurrence | null;
   }) => Promise<{ taskId: string } | void>;
@@ -136,6 +137,10 @@ export function ChatPanel({
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const [documentTemplates, setDocumentTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedDocumentTemplateId, setSelectedDocumentTemplateId] = useState<string>("");
+  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Versions come directly from ProjectsContext via props (already loaded — no fetch).
@@ -145,10 +150,7 @@ export function ChatPanel({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<StandardChatInputRef>(null);
-
-  const [templates, setTemplates] = useState<PromptTemplate[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Feedback state
   const [feedbackDialog, setFeedbackDialog] = useState<{
@@ -237,26 +239,62 @@ export function ChatPanel({
   }, [regulation, projectMode]);
 
   useEffect(() => {
+    if (!projectMode) return;
+    const loadDocumentTemplates = async () => {
+      try {
+        const res = await api.getDocumentPromptTemplates(1, 100);
+        const templates = res.templates || [];
+        setDocumentTemplates(templates);
+        const active = templates.find((template) => template.is_active);
+        if (active) {
+          setSelectedDocumentTemplateId(active.id);
+        } else if (templates.length > 0) {
+          setSelectedDocumentTemplateId(templates[0].id);
+        } else {
+          setSelectedDocumentTemplateId("");
+        }
+      } catch (error) {
+        console.error("Failed to load document templates:", error);
+      }
+    };
+    void loadDocumentTemplates();
+  }, [projectMode, projectId]);
+
+  useEffect(() => {
+    if (projectMode) return;
+
     const loadTemplates = async () => {
       try {
         const response = await api.getPromptTemplates();
-        setTemplates(response.templates);
-        const active = response.templates.find((t) => t.is_active);
-        setSelectedTemplateId(active?.id ?? response.templates[0]?.id ?? "");
+        const nextTemplates = response.templates || [];
+        setTemplates(nextTemplates);
+        const active = nextTemplates.find((template) => template.is_active);
+        setSelectedTemplateId(active?.id ?? nextTemplates[0]?.id ?? "");
       } catch {
-        // templates are optional; silently ignore
+        // Optional feature; ignore fetch failures.
       }
     };
-    loadTemplates();
-  }, []);
+
+    void loadTemplates();
+  }, [projectMode]);
 
   const handleTemplateChange = async (templateId: string) => {
+    if (!templateId) {
+      setSelectedTemplateId("");
+      return;
+    }
+
     try {
       await api.activatePromptTemplate(templateId);
       setSelectedTemplateId(templateId);
-      setTemplates((prev) => prev.map((t) => ({ ...t, is_active: t.id === templateId })));
+      setTemplates((prev) =>
+        prev.map((template) => ({
+          ...template,
+          is_active: template.id === templateId,
+        })),
+      );
     } catch {
-      // ignore
+      // Optional feature; ignore activation failures.
     }
   };
 
@@ -291,6 +329,7 @@ export function ChatPanel({
         name: proposal.name,
         taskType: proposal.taskType,
         prompt: proposal.prompt,
+        outputInstructions: proposal.outputInstructions,
         isRecurring: proposal.isRecurring,
         recurrence: proposal.isRecurring ? proposal.recurrence : null,
       });
@@ -361,6 +400,7 @@ export function ChatPanel({
 
     setMessages(prev => [...prev, userMessage]);
     setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setSelectedFiles([]);
     setIsLoading(true);
 
@@ -390,6 +430,7 @@ export function ChatPanel({
           user_id: user.id,
           message: userMessage.content,
           conversation_id: conversationId || undefined,
+          document_prompt_template_id: selectedDocumentTemplateId || undefined,
           history,
           opened_document: openedDocument
             ? {
@@ -439,6 +480,7 @@ export function ChatPanel({
             name: action.name,
             taskType: action.task_type,
             prompt: action.prompt,
+            outputInstructions: action.output_instructions || undefined,
             isRecurring,
             recurrence,
             status: "pending",
@@ -491,6 +533,7 @@ export function ChatPanel({
           query: userMessage.content,
           conversation_id: conversationId,
           source_id: selectedSourceId,
+          prompt_template_id: selectedTemplateId || undefined,
           attachments: userMessage.attachments
         })
       });
@@ -563,6 +606,14 @@ export function ChatPanel({
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Handle key press
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
     }
   };
 
@@ -808,64 +859,87 @@ export function ChatPanel({
               )}
             </span>
           </div>
-
-          {openedDocument && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
-                  <History className="h-3.5 w-3.5" />
-                  {versions.length > 0
-                    ? `v${versions.find((v) => v.is_current)?.version_number ?? versions.length}`
-                    : "Versions"}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
-                <DropdownMenuLabel className="text-xs">Version history</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {versions.length === 0 ? (
-                  <div className="px-2 py-3 text-xs text-muted-foreground text-center">
-                    No versions yet. Ask the assistant to make an edit.
-                  </div>
+          <div className="flex items-center gap-2">
+            <Select
+              value={selectedDocumentTemplateId || "__none__"}
+              onValueChange={(value) =>
+                setSelectedDocumentTemplateId(value === "__none__" ? "" : value)
+              }
+            >
+              <SelectTrigger className="h-7 min-w-[170px] text-xs">
+                <SelectValue placeholder="Output template" />
+              </SelectTrigger>
+              <SelectContent>
+                {documentTemplates.length === 0 ? (
+                  <SelectItem value="__none__">No template</SelectItem>
                 ) : (
-                  [...versions]
-                    .sort((a, b) => b.version_number - a.version_number)
-                    .map((v) => (
-                      <DropdownMenuItem
-                        key={v.id}
-                        className="flex flex-col items-start gap-0.5 py-2 cursor-pointer"
-                        disabled={v.is_current || restoringVersionId !== null}
-                        onClick={() => !v.is_current && handleRestoreVersion(v)}
-                      >
-                        <div className="flex items-center gap-2 w-full">
-                          <span className="text-xs font-medium">v{v.version_number}</span>
-                          {v.is_current && (
-                            <span className="text-[10px] uppercase tracking-wide text-primary flex items-center gap-0.5">
-                              <Check className="h-3 w-3" /> current
+                  documentTemplates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+
+            {openedDocument && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
+                    <History className="h-3.5 w-3.5" />
+                    {versions.length > 0
+                      ? `v${versions.find((v) => v.is_current)?.version_number ?? versions.length}`
+                      : "Versions"}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
+                  <DropdownMenuLabel className="text-xs">Version history</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {versions.length === 0 ? (
+                    <div className="px-2 py-3 text-xs text-muted-foreground text-center">
+                      No versions yet. Ask the assistant to make an edit.
+                    </div>
+                  ) : (
+                    [...versions]
+                      .sort((a, b) => b.version_number - a.version_number)
+                      .map((v) => (
+                        <DropdownMenuItem
+                          key={v.id}
+                          className="flex flex-col items-start gap-0.5 py-2 cursor-pointer"
+                          disabled={v.is_current || restoringVersionId !== null}
+                          onClick={() => !v.is_current && handleRestoreVersion(v)}
+                        >
+                          <div className="flex items-center gap-2 w-full">
+                            <span className="text-xs font-medium">v{v.version_number}</span>
+                            {v.is_current && (
+                              <span className="text-[10px] uppercase tracking-wide text-primary flex items-center gap-0.5">
+                                <Check className="h-3 w-3" /> current
+                              </span>
+                            )}
+                            {restoringVersionId === v.id && (
+                              <Loader2 className="h-3 w-3 animate-spin ml-auto" />
+                            )}
+                            <span className="text-[10px] text-muted-foreground ml-auto">
+                              {new Date(v.created_at).toLocaleString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                          {v.change_description && (
+                            <span className="text-[11px] text-muted-foreground line-clamp-2">
+                              {v.change_description}
                             </span>
                           )}
-                          {restoringVersionId === v.id && (
-                            <Loader2 className="h-3 w-3 animate-spin ml-auto" />
-                          )}
-                          <span className="text-[10px] text-muted-foreground ml-auto">
-                            {new Date(v.created_at).toLocaleString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        {v.change_description && (
-                          <span className="text-[11px] text-muted-foreground line-clamp-2">
-                            {v.change_description}
-                          </span>
-                        )}
-                      </DropdownMenuItem>
-                    ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                        </DropdownMenuItem>
+                      ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
       )}
 
@@ -1145,6 +1219,29 @@ export function ChatPanel({
 
       {/* Input area */}
       <div className="p-4">
+        {!projectMode && (
+          <div className="mb-2">
+            <Select
+              value={selectedTemplateId || "__none__"}
+              onValueChange={(value) =>
+                void handleTemplateChange(value === "__none__" ? "" : value)
+              }
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue placeholder="Prompt template (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No template</SelectItem>
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         {selectedFiles.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {selectedFiles.map((file, index) => (
@@ -1163,35 +1260,59 @@ export function ChatPanel({
           </div>
         )}
         
-        <StandardChatInput
-          ref={textareaRef}
-          value={input}
-          onChange={setInput}
-          onSubmit={handleSendMessage}
-          placeholder={
-            projectMode
-              ? openedDocument
-                ? "Ask or edit this document…"
-                : "Ask about this project…"
-              : "Type your message..."
-          }
-          disabled={isLoading || (!projectMode && !selectedSourceId)}
-          isLoading={isLoading}
-          showAttachment
-          onAttachmentClick={() => fileInputRef.current?.click()}
-          showVoice
-          templates={templates}
-          selectedTemplateId={selectedTemplateId}
-          onTemplateChange={handleTemplateChange}
-        />
-
+        <div className="flex gap-2">
+          <div className="flex-1 relative">
+            <Textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                const el = textareaRef.current;
+                if (el) {
+                  el.style.height = "auto";
+                  el.style.height = `${el.scrollHeight}px`;
+                }
+              }}
+              onKeyDown={handleKeyPress}
+              placeholder={
+                projectMode
+                  ? openedDocument
+                    ? "Ask or edit this document…"
+                    : "Ask about this project…"
+                  : "Type your message..."
+              }
+              disabled={isLoading || (!projectMode && !selectedSourceId)}
+              className="pr-10 resize-none overflow-hidden min-h-0 text-sm leading-5 py-2"
+              rows={1}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+            >
+              <Paperclip className="h-3 w-3" />
+            </Button>
+          </div>
+          <Button
+            onClick={handleSendMessage}
+            disabled={!input.trim() || isLoading || (!projectMode && !selectedSourceId)}
+            size="sm"
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </Button>
+        </div>
+        
         <input
           ref={fileInputRef}
           type="file"
           multiple
           className="hidden"
           onChange={(e) => {
-            if (e.target.files) setSelectedFiles(Array.from(e.target.files));
+            if (e.target.files) {
+              setSelectedFiles(Array.from(e.target.files));
+            }
           }}
         />
       </div>

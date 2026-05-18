@@ -21,6 +21,8 @@ export interface TaskRecord {
   name: string;
   type: TaskType;
   prompt: string;
+  output_instructions: string | null;
+  document_prompt_template_id: string | null;
   status: TaskStatus;
   is_recurring: boolean;
   recurrence: TaskRecurrence | null;
@@ -102,6 +104,8 @@ export interface CreateTaskInput {
   name: string;
   type: TaskType;
   prompt: string;
+  output_instructions?: string | null;
+  document_prompt_template_id?: string | null;
   is_recurring?: boolean;
   recurrence?: TaskRecurrence | null;
 }
@@ -169,6 +173,8 @@ export const tasksApi = {
         name: input.name,
         type: input.type,
         prompt: input.prompt,
+        output_instructions: input.output_instructions ?? null,
+        document_prompt_template_id: input.document_prompt_template_id ?? null,
         is_recurring: Boolean(input.is_recurring),
         recurrence: input.is_recurring ? input.recurrence ?? null : null,
       }),

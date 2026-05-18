@@ -18,6 +18,7 @@ export interface AssistantChatRequest {
   user_id: string;
   message: string;
   conversation_id?: string;
+  document_prompt_template_id?: string;
   opened_document?: OpenedDocumentContext;
   history?: AssistantChatMessage[];
 }
@@ -43,6 +44,7 @@ export interface TaskProposalAction {
   name: string;
   task_type: "document" | "resource_finder";
   prompt: string;
+  output_instructions?: string | null;
   is_recurring?: boolean;
   recurrence?: "daily" | "weekly" | "monthly" | null;
 }
