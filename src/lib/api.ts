@@ -87,6 +87,24 @@ export interface FilteredDocumentsResponse {
   total_pages: number;
 }
 
+export interface ConversationSummary {
+  conversation_id: string;
+  last_updated?: string;
+  last_message_preview?: string;
+  source_id?: string;
+  doc_id?: string;
+}
+
+export interface UserConversationsResponse {
+  conversations: ConversationSummary[];
+  pagination?: {
+    limit: number;
+    returned_count: number;
+    has_more: boolean;
+    next_cursor: string | null;
+  };
+}
+
 interface WebSocketMessage {
   user_id: string;
   query: string;
@@ -739,7 +757,13 @@ export const api = {
   },
 
   // Get user conversations
-  async getUserConversations(userId: string, sourceId?: string, docId?: string): Promise<any> {
+  async getUserConversations(
+    userId: string,
+    sourceId?: string,
+    docId?: string,
+    limit: number = 50,
+    beforeLastUpdated?: string
+  ): Promise<UserConversationsResponse> {
     try {
       const url = new URL(`${API_BASE_URL}/conversations/${userId}`);
       if (sourceId) {
@@ -747,6 +771,10 @@ export const api = {
       }
       if (docId) {
         url.searchParams.append('doc_id', docId);
+      }
+      url.searchParams.append('limit', String(limit));
+      if (beforeLastUpdated) {
+        url.searchParams.append('before_last_updated', beforeLastUpdated);
       }
       
       const response = await fetch(url.toString(), {
