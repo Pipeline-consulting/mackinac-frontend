@@ -34,8 +34,11 @@ interface ConversationHistoryPanelProps {
   conversationId: string;
   sortedConversationHistory: Conversation[];
   isLoadingConversationHistory: boolean;
+  hasMoreConversations: boolean;
+  isLoadingMoreConversations: boolean;
   isStarred: (id: string) => boolean;
   onLoadConversation: (conversation: Conversation) => void;
+  onLoadMoreConversations: () => void;
   onToggleStar: (id: string, title: string) => void;
   onDeleteConversation: (id: string) => void;
   onRenameConversation: (id: string, newTitle: string) => void;
@@ -96,8 +99,11 @@ export function ConversationHistoryPanel({
   conversationId,
   sortedConversationHistory,
   isLoadingConversationHistory,
+  hasMoreConversations,
+  isLoadingMoreConversations,
   isStarred,
   onLoadConversation,
+  onLoadMoreConversations,
   onToggleStar,
   onDeleteConversation,
   onRenameConversation,
@@ -106,7 +112,6 @@ export function ConversationHistoryPanel({
   onMouseLeave,
 }: ConversationHistoryPanelProps) {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [displayedConversations, setDisplayedConversations] = useState(50);
   const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -178,7 +183,7 @@ export function ConversationHistoryPanel({
                     {groupName}
                   </div>
                   <div className="space-y-0.5">
-                    {conversations.slice(0, displayedConversations).map((conversation) => (
+                    {conversations.map((conversation) => (
                       <div
                         key={conversation.id}
                         className={`group flex items-center gap-1 p-2 rounded-md cursor-pointer transition-colors ${
@@ -291,19 +296,17 @@ export function ConversationHistoryPanel({
           )}
 
           {!isLoadingConversationHistory &&
-            filteredConversations.length > displayedConversations && (
+            hasMoreConversations &&
+            !normalizedSearchTerm && (
               <div className="flex justify-center py-2">
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    setDisplayedConversations((prev) =>
-                      Math.min(prev + 20, filteredConversations.length)
-                    )
-                  }
+                  onClick={onLoadMoreConversations}
+                  disabled={isLoadingMoreConversations}
                   className="text-xs"
                 >
-                  Load more
+                  {isLoadingMoreConversations ? "Loading..." : "Load more"}
                 </Button>
               </div>
             )}

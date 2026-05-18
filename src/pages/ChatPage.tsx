@@ -124,6 +124,16 @@ interface Message {
   streamStartMs?: number;
 }
 
+type ConversationHistoryItem = {
+  id: string;
+  title: string;
+  date: string;
+  templateName?: string;
+  messages: Message[];
+  pinned?: boolean;
+  external_conversation_id?: string;
+};
+
 interface ChatPageSnapshot {
   messages: Message[];
   conversationId: string;
@@ -218,9 +228,12 @@ export default function ChatPage() {
   const [conversationId, setConversationId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
-  const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
+  const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [isLoadingConversationHistory, setIsLoadingConversationHistory] = useState(false);
+  const [isLoadingMoreConversationHistory, setIsLoadingMoreConversationHistory] = useState(false);
+  const [conversationHistoryCursor, setConversationHistoryCursor] = useState<string | null>(null);
+  const [hasMoreConversationHistory, setHasMoreConversationHistory] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
@@ -244,15 +257,7 @@ export default function ChatPage() {
   }, [conversationId]);
 
   // Conversation history state
-  const [conversationHistory, setConversationHistory] = useState<Array<{
-    id: string;
-    title: string;
-    date: string;
-    templateName?: string;
-    messages: Message[];
-    pinned?: boolean;
-    external_conversation_id?: string;
-  }>>([]);
+  const [conversationHistory, setConversationHistory] = useState<ConversationHistoryItem[]>([]);
 
   // Typing animation state
 
@@ -279,10 +284,10 @@ export default function ChatPage() {
   const { highlights, getHighlightsForConversation } = useHighlights();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
-    if (!isLoadingTemplates && !uploadingFiles && chatInputRef.current && messages.length > 0) {
+    if (!uploadingFiles && chatInputRef.current && messages.length > 0) {
       chatInputRef.current.focus();
     }
-  }, [isLoadingTemplates, uploadingFiles, messages.length]);
+  }, [uploadingFiles, messages.length]);
 
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
@@ -557,107 +562,113 @@ export default function ChatPage() {
     setInput(suggestion);
   };
 
+  const normalizeConversationHistoryPage = (
+    rawConversations: any[],
+    dbRecords: Array<{ external_conversation_id: string | null; pinned: boolean | null; title: string | null }>
+  ): ConversationHistoryItem[] => {
+    const dbLookup = new Map(
+      dbRecords
+        .filter((record) => !!record.external_conversation_id)
+        .map((record) => [record.external_conversation_id as string, record])
+    );
+
+    return rawConversations.map((conv: any) => {
+      const dbRecord = dbLookup.get(conv.conversation_id);
+      return {
+        id: conv.conversation_id,
+        title: dbRecord?.title || (conv.last_message_preview?.slice(0, 50) + "...") || "New Conversation",
+        date: conv.last_updated,
+        templateName: conv.template_name,
+        messages: [],
+        pinned: dbRecord?.pinned || false,
+        external_conversation_id: conv.conversation_id,
+      };
+    });
+  };
+
+  const mergeConversationHistory = (
+    existing: ConversationHistoryItem[],
+    incoming: ConversationHistoryItem[]
+  ): ConversationHistoryItem[] => {
+    const merged = [...existing];
+    const seen = new Set(existing.map((conversation) => conversation.id));
+
+    for (const conversation of incoming) {
+      if (!seen.has(conversation.id)) {
+        merged.push(conversation);
+        seen.add(conversation.id);
+      }
+    }
+
+    return merged;
+  };
+
   // Load conversation history from API
   useEffect(() => {
     const loadConversationHistory = async () => {
       if (!user?.id) {
         setIsLoadingConversationHistory(false);
+        setHasMoreConversationHistory(false);
+        setConversationHistoryCursor(null);
         return;
       }
       
       setIsLoadingConversationHistory(true);
       try {
         console.log('[ChatPage] Loading conversation history for user:', user.id);
-        // Get all conversations (not filtered by source anymore)
-        const response = await api.getUserConversations(user.id);
-        console.log('[ChatPage] Conversation history response:', response);
-        
-        // Also get all starred conversations from Supabase
-        const { data: starredFromDb } = await supabase
-          .from('agent_conversations')
-          .select('external_conversation_id, pinned, conversation_url, title, updated_at')
-          .eq('user_id', user.id)
-          .eq('pinned', true);
-        
-        if (response.conversations && Array.isArray(response.conversations)) {
-          const allConversations = response.conversations.map((conv: any) => ({
-            id: conv.conversation_id,
-            title: conv.last_message_preview?.slice(0, 50) + "..." || "New Conversation",
-            date: conv.last_updated,
-            templateName: conv.template_name,
-            messages: [],
-            pinned: false
-          }));
+        const [response, starredResult] = await Promise.all([
+          api.getUserConversations(user.id, undefined, undefined, 50),
+          supabase
+            .from('agent_conversations')
+            .select('external_conversation_id, pinned, conversation_url, title, updated_at')
+            .eq('user_id', user.id)
+            .eq('pinned', true),
+        ]);
 
-          // Get pinned status from Supabase for API conversations
-          const conversationIds = allConversations.map(c => c.id);
-          let updatedConversations = allConversations;
-          
-          if (conversationIds.length > 0) {
-            const { data: chatHistoryData } = await supabase
+        const apiConversations = response.conversations ?? [];
+        const conversationIds = apiConversations.map((conversation) => conversation.conversation_id);
+        const { data: chatHistoryData } = conversationIds.length > 0
+          ? await supabase
               .from('agent_conversations')
               .select('external_conversation_id, pinned, conversation_url, title')
               .in('external_conversation_id', conversationIds)
-              .eq('user_id', user.id);
+              .eq('user_id', user.id)
+          : { data: [] as any[] };
 
-            updatedConversations = allConversations.map(conv => {
-              const dbRecord = chatHistoryData?.find(ch => ch.external_conversation_id === conv.id);
-              return {
-                ...conv,
-                external_conversation_id: conv.id,
-                pinned: dbRecord?.pinned || false,
-                title: dbRecord?.title || conv.title
-              };
-            });
-          }
-          
-          // Merge starred conversations that aren't in the API response
-          if (starredFromDb && starredFromDb.length > 0) {
-            const existingIds = new Set(updatedConversations.map(c => c.id));
-            const missingStarred = starredFromDb
-              .filter(s => s.external_conversation_id && !existingIds.has(s.external_conversation_id))
-              .map(s => ({
-                id: s.external_conversation_id!,
-                title: s.title || 'Untitled Conversation',
-                date: s.updated_at || new Date().toISOString(),
-                templateName: undefined,
-                messages: [],
-                pinned: true,
-                external_conversation_id: s.external_conversation_id
-              }));
-            
-            if (missingStarred.length > 0) {
-              console.log('[ChatPage] Adding', missingStarred.length, 'starred conversations from Supabase');
-              updatedConversations = [...updatedConversations, ...missingStarred];
-            }
-          }
-            
-          console.log('[ChatPage] Setting conversation history:', updatedConversations.length, 'conversations');
-          setConversationHistory(updatedConversations);
-        } else {
-          // No API conversations, but might have starred ones in Supabase
-          if (starredFromDb && starredFromDb.length > 0) {
-            const starredConvs = starredFromDb
-              .filter(s => s.external_conversation_id)
-              .map(s => ({
-                id: s.external_conversation_id!,
-                title: s.title || 'Untitled Conversation',
-                date: s.updated_at || new Date().toISOString(),
-                templateName: undefined,
-                messages: [],
-                pinned: true,
-                external_conversation_id: s.external_conversation_id
-              }));
-            console.log('[ChatPage] Setting', starredConvs.length, 'starred conversations from Supabase only');
-            setConversationHistory(starredConvs);
-          } else {
-            console.log('[ChatPage] No conversations found in response');
-            setConversationHistory([]);
-          }
+        let updatedConversations = normalizeConversationHistoryPage(
+          apiConversations,
+          chatHistoryData || []
+        );
+        const starredFromDb = starredResult.data || [];
+
+        if (starredFromDb.length > 0) {
+          const existingIds = new Set(updatedConversations.map((conversation) => conversation.id));
+          const missingStarred = starredFromDb
+            .filter((starredConversation) =>
+              starredConversation.external_conversation_id &&
+              !existingIds.has(starredConversation.external_conversation_id)
+            )
+            .map((starredConversation) => ({
+              id: starredConversation.external_conversation_id!,
+              title: starredConversation.title || 'Untitled Conversation',
+              date: starredConversation.updated_at || new Date().toISOString(),
+              templateName: undefined,
+              messages: [],
+              pinned: true,
+              external_conversation_id: starredConversation.external_conversation_id!,
+            }));
+
+          updatedConversations = [...updatedConversations, ...missingStarred];
         }
+
+        setConversationHistory(updatedConversations);
+        setConversationHistoryCursor(response.pagination?.next_cursor ?? null);
+        setHasMoreConversationHistory(Boolean(response.pagination?.has_more));
       } catch (error) {
         console.error('[ChatPage] Error loading conversation history:', error);
         setConversationHistory([]);
+        setConversationHistoryCursor(null);
+        setHasMoreConversationHistory(false);
       } finally {
         console.log('[ChatPage] Finished loading conversation history');
         setIsLoadingConversationHistory(false);
@@ -666,17 +677,64 @@ export default function ChatPage() {
     loadConversationHistory();
   }, [user?.id]);
 
+  const loadMoreConversationHistory = useCallback(async () => {
+    if (!user?.id || !hasMoreConversationHistory || !conversationHistoryCursor || isLoadingMoreConversationHistory) {
+      return;
+    }
+
+    setIsLoadingMoreConversationHistory(true);
+    try {
+      const response = await api.getUserConversations(
+        user.id,
+        undefined,
+        undefined,
+        50,
+        conversationHistoryCursor
+      );
+      const apiConversations = response.conversations ?? [];
+      const conversationIds = apiConversations.map((conversation) => conversation.conversation_id);
+      const { data: chatHistoryData } = conversationIds.length > 0
+        ? await supabase
+            .from('agent_conversations')
+            .select('external_conversation_id, pinned, conversation_url, title')
+            .in('external_conversation_id', conversationIds)
+            .eq('user_id', user.id)
+        : { data: [] as any[] };
+
+      const normalizedConversations = normalizeConversationHistoryPage(
+        apiConversations,
+        chatHistoryData || []
+      );
+
+      setConversationHistory((currentHistory) =>
+        mergeConversationHistory(currentHistory, normalizedConversations)
+      );
+      setConversationHistoryCursor(response.pagination?.next_cursor ?? null);
+      setHasMoreConversationHistory(Boolean(response.pagination?.has_more));
+    } catch (error) {
+      console.error('[ChatPage] Error loading more conversation history:', error);
+    } finally {
+      setIsLoadingMoreConversationHistory(false);
+    }
+  }, [
+    user?.id,
+    hasMoreConversationHistory,
+    conversationHistoryCursor,
+    isLoadingMoreConversationHistory,
+    normalizeConversationHistoryPage,
+    mergeConversationHistory,
+  ]);
+
   // Load sources and templates on component mount
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Load sources (for display purposes)
-        const sourcesData = await api.getSources();
-        setSources(sourcesData);
-        setIsLoadingSources(false);
+        const [sourcesData, templatesResponse] = await Promise.all([
+          api.getSources(),
+          api.getPromptTemplates(),
+        ]);
 
-        // Load templates
-        const templatesResponse = await api.getPromptTemplates();
+        setSources(sourcesData);
         setTemplates(templatesResponse.templates);
         
         // Set the active template as default
@@ -686,18 +744,15 @@ export default function ChatPage() {
         } else if (templatesResponse.templates.length > 0) {
           setSelectedTemplateId(templatesResponse.templates[0].id);
         }
-        setIsLoadingTemplates(false);
-
-        // Welcome screen will show by default when no messages
-        // No need to set a greeting message anymore
       } catch (error) {
         console.error('Failed to load data:', error);
+      } finally {
         setIsLoadingSources(false);
         setIsLoadingTemplates(false);
       }
     };
     loadData();
-  }, [searchParams]);
+  }, []);
 
   // Handle template change
   const handleTemplateChange = async (templateId: string) => {
@@ -1851,11 +1906,7 @@ export default function ChatPage() {
         )}
       
       {/* Welcome Screen or Chat Messages */}
-      {isLoadingConversation && messages.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : showWelcomeScreen ? (
+      {showWelcomeScreen ? (
         <ChatWelcomeScreen
           userName={user?.name || ""}
           input={input}
@@ -1880,6 +1931,12 @@ export default function ChatPage() {
           <div className="flex-1 relative">
             <div ref={chatContainerRef} className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
               <div className="max-w-3xl mx-auto p-4 space-y-4">
+            {isLoadingConversation && messages.length === 0 && (
+              <div className="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading conversation history...
+              </div>
+            )}
             {messages.map(message => <div
               key={message.id} 
               data-message-id={message.id}
@@ -2197,7 +2254,7 @@ export default function ChatPage() {
                 onChange={setInput}
                 onSubmit={handleSendMessage}
                 placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."}
-                disabled={uploadingFiles || isLoadingTemplates}
+                disabled={uploadingFiles}
                 isLoading={isLoading}
                 showAttachment
                 onAttachmentClick={() => fileInputRef.current?.click()}
@@ -2247,8 +2304,11 @@ export default function ChatPage() {
             conversationId={conversationId}
             sortedConversationHistory={sortedConversationHistory}
             isLoadingConversationHistory={isLoadingConversationHistory}
+            hasMoreConversations={hasMoreConversationHistory}
+            isLoadingMoreConversations={isLoadingMoreConversationHistory}
             isStarred={isStarred}
             onLoadConversation={loadConversation}
+            onLoadMoreConversations={loadMoreConversationHistory}
             onToggleStar={toggleStar}
             onDeleteConversation={deleteConversation}
             onRenameConversation={handleRenameConversation}
