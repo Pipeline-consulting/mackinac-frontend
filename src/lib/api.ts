@@ -95,6 +95,33 @@ export interface ConversationSummary {
   doc_id?: string;
 }
 
+export interface ConversationMessageRecord {
+  role: string;
+  content: string;
+  timestamp: string;
+  sources?: any[];
+  references?: any[];
+  metadata?: Record<string, any>;
+}
+
+export interface ConversationDetailResponse {
+  conversation_id: string;
+  user_id: string;
+  owner_user_id?: string;
+  messages: ConversationMessageRecord[];
+  last_updated?: string;
+  source_id?: string;
+  doc_id?: string;
+  is_shared?: boolean;
+}
+
+export interface ShareConversationResponse {
+  conversation_id: string;
+  user_id: string;
+  is_shared: boolean;
+  shared_at?: string;
+}
+
 export interface UserConversationsResponse {
   conversations: ConversationSummary[];
   pagination?: {
@@ -796,7 +823,7 @@ export const api = {
   },
 
   // Get specific conversation details
-  async getConversation(userId: string, conversationId: string): Promise<any> {
+  async getConversation(userId: string, conversationId: string): Promise<ConversationDetailResponse> {
     try {
       const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
         method: 'GET',
@@ -812,6 +839,27 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error fetching conversation:', error);
+      throw error;
+    }
+  },
+
+  // Mark a conversation as shareable for link-based access
+  async shareConversation(userId: string, conversationId: string): Promise<ShareConversationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}/share`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error sharing conversation:', error);
       throw error;
     }
   },
