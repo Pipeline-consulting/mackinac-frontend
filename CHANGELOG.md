@@ -2,6 +2,35 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.4 (2026-05-21)
+
+### Highlights
+- Sharing: users can share projects and conversations.
+- Notifications: added an in-app notifications popout from the sidebar bell icon.
+- Chat performance: startup is faster with paginated history loading and a non-blocking composer.
+- Project access stability: updated project table policies to fix visibility and selection behavior.
+
+### Database migrations
+- `supabase/migrations/20260515110000_project_sharing.sql`
+- `supabase/migrations/20260515120000_create_notifications_table.sql`
+- `supabase/migrations/20260515130000_conversation_sharing.sql`
+- `supabase/migrations/20260520030000_fix_project_select_rls_visibility.sql`
+
+### Technical details
+- Full commit range: `main..staging`
+- Diff summary: 23 files changed, 1388 insertions(+), 294 deletions(-)
+
+### Commits
+- 4ae00dd — Merge incoming sharing and notifications work; reconcile migrations with prod
+- ea3a2a2 — Merge pull request #9 from Pipeline-consulting/fix/new-project-issue
+- db18bc7 — fix policies around project tables
+- c42cf55 — Merge pull request #8 from Pipeline-consulting/improvement/chathistory-loading
+- 8c8ba74 — Speed up chat startup with paginated history, non-blocking composer, and server-backed load more
+- 502622d — Allow projects and conversations to be shared (#73)
+- 862906d — Add in-app notification system with bell icon in sidebar (#72)
+
+---
+
 ## v0.2.3 (2026-05-16)
 
 ### Highlights

@@ -31,6 +31,7 @@ import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 import { useProjects, Project } from "@/contexts/ProjectsContext";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
+import { NotificationsPopout } from "./NotificationsPopout";
 
 export function Sidebar() {
   const location = useLocation();
@@ -171,8 +172,9 @@ export function Sidebar() {
             )}
           </div>
 
-          {/* Feedback - positioned at bottom of nav, above user section */}
+          {/* Notifications + Feedback - positioned at bottom of nav, above user section */}
           <div className="mt-auto flex flex-col items-center">
+            <NotificationsPopout />
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>
                 <div className="w-full flex justify-center mb-2 cursor-pointer">

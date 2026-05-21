@@ -1,0 +1,6 @@
+-- Conversation sharing (agent_conversations.is_shared column and RLS policies
+-- on agent_conversations / agent_messages) was applied directly to the remote
+-- database before this file existed.
+--
+-- Marked as applied via:
+--   supabase migration repair --status applied 20260515130000

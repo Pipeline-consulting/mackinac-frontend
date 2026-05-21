@@ -76,10 +76,10 @@ export function ChatWelcomeScreen({
   const inputRef = useRef<StandardChatInputRef>(null);
 
   useEffect(() => {
-    if (!isLoadingTemplates && !uploadingFiles) {
+    if (!uploadingFiles) {
       inputRef.current?.focus();
     }
-  }, [isLoadingTemplates, uploadingFiles]);
+  }, [uploadingFiles]);
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 bg-background">
@@ -126,7 +126,7 @@ export function ChatWelcomeScreen({
             onChange={onInputChange}
             onSubmit={onSend}
             placeholder={isLoadingTemplates ? "Loading templates..." : "What would you like to know?"}
-            disabled={uploadingFiles || isLoadingTemplates}
+            disabled={uploadingFiles}
             isLoading={isLoading}
             showAttachment
             onAttachmentClick={() => fileInputRef.current?.click()}
@@ -154,7 +154,7 @@ export function ChatWelcomeScreen({
             <button
               key={suggestion}
               onClick={() => onSuggestionClick(suggestion)}
-              disabled={isLoading || isLoadingTemplates}
+              disabled={isLoading}
               className="px-4 py-2 text-sm bg-muted hover:bg-muted/80 text-foreground rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {suggestion}

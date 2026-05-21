@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, MessageSquarePlus } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, MessageSquarePlus, Users } from "lucide-react";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { CreateDocumentDialog } from "@/components/projects/CreateDocumentDialog";
 import { EditProjectDialog } from "@/components/projects/EditProjectDialog";
+import { ShareProjectDialog } from "@/components/projects/ShareProjectDialog";
 import { ProjectResourcesTab } from "@/components/projects/ProjectResourcesTab";
 import { ProjectAutomationsTab, type AutomationRun, type RecurringAutomation } from "@/components/projects/ProjectAutomationsTab";
 import { ProjectAutomationCreatePanel } from "@/components/projects/ProjectAutomationCreatePanel";
@@ -48,6 +50,7 @@ import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { tasksApi, type TaskRecord, type TaskOutcomeRecord, isTaskInFlight } from "@/lib/tasksApi";
 import { useAuth } from "@/contexts/AuthContext";
+import { useProjectMembers } from "@/hooks/useProjectMembers";
 
 
 export default function ProjectDetailPage() {
@@ -523,6 +526,20 @@ export default function ProjectDetailPage() {
   };
 
   const project = projectId ? getProject(projectId) : undefined;
+  const { members: projectMembers, isLoading: membersLoading, addMember, removeMember } = useProjectMembers(projectId);
+  const [ownerAvatar, setOwnerAvatar] = useState<{ name: string; avatarUrl: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!project?.userId) return;
+    supabase
+      .from("profiles")
+      .select("name, email, avatar_url")
+      .eq("id", project.userId)
+      .single()
+      .then(({ data }) => {
+        if (data) setOwnerAvatar({ name: data.name || data.email || "?", avatarUrl: data.avatar_url || null });
+      });
+  }, [project?.userId]);
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
   const projectLinks = projectId ? getProjectLinks(projectId) : [];
@@ -1202,6 +1219,59 @@ export default function ProjectDetailPage() {
               Feedback
             </Button>
 
+            <ShareProjectDialog
+              projectId={project.id}
+              ownerId={project.userId}
+              members={projectMembers}
+              isLoadingMembers={membersLoading}
+              addMember={addMember}
+              removeMember={removeMember}
+            >
+              {projectMembers.length > 0 ? (
+                <button
+                  className={cn(
+                    "flex items-center -space-x-1.5 rounded-md px-1 py-1 hover:opacity-80 transition-opacity",
+                    project.coverImageUrl && "bg-black/40 hover:bg-black/60"
+                  )}
+                >
+                  {(() => {
+                    const all = [
+                      { key: "owner", avatarUrl: ownerAvatar?.avatarUrl ?? null, name: ownerAvatar?.name ?? "?" },
+                      ...projectMembers.map((m) => ({ key: m.userId, avatarUrl: m.avatarUrl, name: m.name })),
+                    ];
+                    const visible = all.slice(0, 4);
+                    const overflow = all.length - 4;
+                    return (
+                      <>
+                        {visible.map((p) => (
+                          <Avatar key={p.key} className="h-6 w-6 ring-2 ring-black/40">
+                            {p.avatarUrl && <AvatarImage src={p.avatarUrl} className="object-cover" />}
+                            <AvatarFallback className="text-[10px] bg-muted">
+                              {p.name[0]?.toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                        ))}
+                        {overflow > 0 && (
+                          <div className="h-6 w-6 ring-2 ring-black/40 rounded-full bg-muted flex items-center justify-center text-[10px] font-medium text-muted-foreground">
+                            +{overflow}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
+                >
+                  <Users className="h-4 w-4 mr-1.5" />
+                  Share
+                </Button>
+              )}
+            </ShareProjectDialog>
+
             <Button
               variant="ghost"
               size="icon"
@@ -1211,30 +1281,32 @@ export default function ProjectDetailPage() {
               <Star className={cn("h-5 w-5", project.starred && "fill-yellow-400 text-yellow-400")} />
             </Button>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
-                >
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit Project
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={() => setIsDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Project
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {user?.id === project.userId && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
+                  >
+                    <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Edit Project
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => setIsDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Project
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
