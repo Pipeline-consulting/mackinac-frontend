@@ -2,6 +2,22 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.5 (2026-05-21)
+
+### Highlights
+- Conversation sharing now activates through the backend share endpoint before copying the chat link.
+- Shared conversation loading now relies on backend response metadata (`is_shared`, `owner_user_id`) instead of the prior Supabase pre-check path.
+- Shared-view state handling was tightened in chat load/error paths so read-only mode is consistently set for logged-in viewers.
+
+### Technical details
+- Full commit range: `v0.2.4..v0.2.5`
+- Diff summary: 2 files changed, 58 insertions(+), 34 deletions(-)
+
+### Commits
+- 2b7a05b — Update chat sharing to use backend share access flow.
+
+---
+
 ## v0.2.4 (2026-05-21)
 
 ### Highlights

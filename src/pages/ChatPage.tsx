@@ -812,38 +812,8 @@ export default function ChatPage() {
     // More defensive check - don't reload if already loading or if it's the same conversation
     if (conversationParam && user?.id && !isLoadingConversation &&
         conversationParam !== conversationId) {
-      (async () => {
-        const { data: conv } = await supabase
-          .from('agent_conversations')
-          .select('id, user_id, title, is_shared')
-          .eq('external_conversation_id', conversationParam)
-          .maybeSingle();
-
-        if (conv && conv.user_id !== user.id && conv.is_shared) {
-          // Non-owner viewing a shared conversation — load from Supabase
-          setIsLoadingConversation(true);
-          const { data: msgs } = await supabase
-            .from('agent_messages')
-            .select('sender, content, created_at, metadata')
-            .eq('conversation_id', conv.id)
-            .order('created_at', { ascending: true });
-          const converted: Message[] = (msgs || []).map((m, i) => ({
-            id: `shared-${i}`,
-            content: m.content,
-            sender: m.sender === 'user' ? 'user' : 'ai',
-            timestamp: new Date(m.created_at),
-            metadata: m.metadata,
-          }));
-          setMessages(converted);
-          setConversationId(conversationParam);
-          setConversationTitle(conv.title || 'Shared Conversation');
-          setIsSharedView(true);
-          setIsLoadingConversation(false);
-        } else {
-          setIsSharedView(false);
-          loadConversationFromAPI(conversationParam);
-        }
-      })();
+      setIsSharedView(false);
+      loadConversationFromAPI(conversationParam);
     }
 
     // Handle doc_id parameter first - set it before sending message
@@ -1067,6 +1037,8 @@ export default function ChatPage() {
       
       if (conversation && conversation.messages) {
         console.log('✅ [loadConversationFromAPI] Processing', conversation.messages.length, 'messages');
+        const ownerId = conversation.owner_user_id || conversation.user_id;
+        const sharedView = Boolean(conversation.is_shared && ownerId && ownerId !== user.id);
         
         // Convert API messages to local Message format
         const convertedMessages: Message[] = conversation.messages.map((msg: any, index: number) => ({
@@ -1091,10 +1063,12 @@ export default function ChatPage() {
         console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
         setMessages(convertedMessages);
         setConversationId(conversationId);
+        setIsSharedView(sharedView);
         console.log('✅ [loadConversationFromAPI] Successfully loaded conversation');
       } else {
         console.error('❌ [loadConversationFromAPI] No conversation data returned');
         console.log('❌ [loadConversationFromAPI] Response was:', conversation);
+        setIsSharedView(false);
         toast({
           title: "Conversation not found",
           description: "This conversation could not be loaded.",
@@ -1104,6 +1078,7 @@ export default function ChatPage() {
     } catch (error) {
       console.error('❌ [loadConversationFromAPI] Error loading conversation:', error);
       console.error('❌ [loadConversationFromAPI] Error details:', JSON.stringify(error, null, 2));
+      setIsSharedView(false);
       toast({
         title: "Failed to load conversation",
         description: "There was an error loading this conversation. Please try again.",
@@ -1119,6 +1094,7 @@ export default function ChatPage() {
     if (!user?.id || !conversationId) return;
     try {
       const convUrl = `${window.location.origin}/chat?conversation=${conversationId}`;
+      await api.shareConversation(user.id, conversationId);
       await supabase.from('agent_conversations').upsert({
         user_id: user.id,
         external_conversation_id: conversationId,
@@ -1127,7 +1103,7 @@ export default function ChatPage() {
         is_shared: true,
       }, { onConflict: 'user_id,external_conversation_id' });
       await navigator.clipboard.writeText(convUrl);
-      toast({ title: "Link copied", description: "Anyone with this link can view the conversation." });
+      toast({ title: "Link copied", description: "Any logged-in user with this link can view the conversation." });
     } catch {
       toast({ title: "Failed to share", variant: "destructive" });
     }
