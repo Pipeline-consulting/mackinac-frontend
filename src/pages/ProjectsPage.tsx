@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { Plus, FolderOpen, FileText } from "lucide-react";
+import { Plus, FolderOpen, FileText, Users } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { StandardTable, type ColumnDef } from "@/components/standard-table";
@@ -13,6 +15,7 @@ export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
   const { projects, getProjectDocuments } = useProjects();
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -43,7 +46,15 @@ export default function ProjectsPage() {
             </div>
           )}
           <div className="min-w-0">
-            <div className="font-semibold text-sm line-clamp-1">{row.title}</div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm line-clamp-1">{row.title}</span>
+              {row.userId !== user?.id && (
+                <Badge variant="secondary" className="shrink-0 text-xs py-0 px-1.5 gap-1">
+                  <Users className="h-3 w-3" />
+                  Shared
+                </Badge>
+              )}
+            </div>
             {row.description && (
               <div className="text-xs text-muted-foreground line-clamp-1">{row.description}</div>
             )}

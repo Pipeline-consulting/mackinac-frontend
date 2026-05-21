@@ -1,0 +1,10 @@
+-- Project sharing schema (project_members table, is_project_member function,
+-- and RLS rewrites across project_* and task_* tables) was applied directly
+-- to the remote database before this file existed.
+--
+-- Marked as applied via:
+--   supabase migration repair --status applied 20260515110000
+--
+-- Do not re-run: re-creating the policies here would regress the project-create
+-- fix in 20260520030000_fix_project_select_rls_visibility.sql by removing the
+-- "auth.uid() = user_id" clause from the projects SELECT policy.

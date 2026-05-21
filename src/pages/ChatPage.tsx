@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -226,6 +226,7 @@ export default function ChatPage() {
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [conversationId, setConversationId] = useState<string>("");
+  const [isSharedView, setIsSharedView] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
@@ -809,9 +810,40 @@ export default function ChatPage() {
     
     // Auto-restore conversation if URL has conversation ID and either no messages or different conversation
     // More defensive check - don't reload if already loading or if it's the same conversation
-    if (conversationParam && user?.id && !isLoadingConversation && 
+    if (conversationParam && user?.id && !isLoadingConversation &&
         conversationParam !== conversationId) {
-      loadConversationFromAPI(conversationParam);
+      (async () => {
+        const { data: conv } = await supabase
+          .from('agent_conversations')
+          .select('id, user_id, title, is_shared')
+          .eq('external_conversation_id', conversationParam)
+          .maybeSingle();
+
+        if (conv && conv.user_id !== user.id && conv.is_shared) {
+          // Non-owner viewing a shared conversation — load from Supabase
+          setIsLoadingConversation(true);
+          const { data: msgs } = await supabase
+            .from('agent_messages')
+            .select('sender, content, created_at, metadata')
+            .eq('conversation_id', conv.id)
+            .order('created_at', { ascending: true });
+          const converted: Message[] = (msgs || []).map((m, i) => ({
+            id: `shared-${i}`,
+            content: m.content,
+            sender: m.sender === 'user' ? 'user' : 'ai',
+            timestamp: new Date(m.created_at),
+            metadata: m.metadata,
+          }));
+          setMessages(converted);
+          setConversationId(conversationParam);
+          setConversationTitle(conv.title || 'Shared Conversation');
+          setIsSharedView(true);
+          setIsLoadingConversation(false);
+        } else {
+          setIsSharedView(false);
+          loadConversationFromAPI(conversationParam);
+        }
+      })();
     }
 
     // Handle doc_id parameter first - set it before sending message
@@ -1080,6 +1112,76 @@ export default function ChatPage() {
     } finally {
       setIsLoadingConversation(false);
       console.log('🔍 [loadConversationFromAPI] Finished loading attempt');
+    }
+  };
+
+  const shareConversation = async () => {
+    if (!user?.id || !conversationId) return;
+    try {
+      const convUrl = `${window.location.origin}/chat?conversation=${conversationId}`;
+      await supabase.from('agent_conversations').upsert({
+        user_id: user.id,
+        external_conversation_id: conversationId,
+        conversation_url: convUrl,
+        title: conversationTitle || 'Untitled Conversation',
+        is_shared: true,
+      }, { onConflict: 'user_id,external_conversation_id' });
+      await navigator.clipboard.writeText(convUrl);
+      toast({ title: "Link copied", description: "Anyone with this link can view the conversation." });
+    } catch {
+      toast({ title: "Failed to share", variant: "destructive" });
+    }
+  };
+
+  const copySharedConversation = async () => {
+    if (!user?.id || !conversationId) return;
+    try {
+      // Find the original conversation record in Supabase
+      const { data: original } = await supabase
+        .from('agent_conversations')
+        .select('id, title')
+        .eq('external_conversation_id', conversationId)
+        .eq('is_shared', true)
+        .single();
+      if (!original) throw new Error('Conversation not found');
+
+      // Create a new conversation for the current user
+      const newExternalId = crypto.randomUUID();
+      const { data: newConv, error: convError } = await supabase
+        .from('agent_conversations')
+        .insert({
+          user_id: user.id,
+          external_conversation_id: newExternalId,
+          conversation_url: `${window.location.origin}/chat?conversation=${newExternalId}`,
+          title: `Copy of ${original.title || 'Conversation'}`,
+          is_shared: false,
+        })
+        .select('id')
+        .single();
+      if (convError || !newConv) throw convError;
+
+      // Copy all messages
+      const { data: srcMessages } = await supabase
+        .from('agent_messages')
+        .select('sender, content, created_at, metadata')
+        .eq('conversation_id', original.id)
+        .order('created_at', { ascending: true });
+
+      if (srcMessages && srcMessages.length > 0) {
+        await supabase.from('agent_messages').insert(
+          srcMessages.map((m) => ({
+            conversation_id: newConv.id,
+            sender: m.sender,
+            content: m.content,
+            metadata: m.metadata,
+          }))
+        );
+      }
+
+      toast({ title: "Copied to your conversations" });
+      navigate(`/chat?conversation=${newExternalId}`);
+    } catch {
+      toast({ title: "Failed to copy conversation", variant: "destructive" });
     }
   };
 
@@ -2248,24 +2350,34 @@ export default function ChatPage() {
                 </div>
               </div>}
 
-              <StandardChatInput
-                ref={chatInputRef}
-                value={input}
-                onChange={setInput}
-                onSubmit={handleSendMessage}
-                placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."}
-                disabled={uploadingFiles}
-                isLoading={isLoading}
-                showAttachment
-                onAttachmentClick={() => fileInputRef.current?.click()}
-                showVoice
-                showWebSearch
-                webSearchEnabled={webSearchEnabled}
-                onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
-                templates={templates}
-                selectedTemplateId={selectedTemplateId}
-                onTemplateChange={handleTemplateChange}
-              />
+              {isSharedView ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
+                  <p className="text-sm text-muted-foreground">This is a shared conversation — read only.</p>
+                  <Button size="sm" onClick={copySharedConversation}>
+                    <CopyPlus className="h-3.5 w-3.5 mr-1.5" />
+                    Copy to my conversations
+                  </Button>
+                </div>
+              ) : (
+                <StandardChatInput
+                  ref={chatInputRef}
+                  value={input}
+                  onChange={setInput}
+                  onSubmit={handleSendMessage}
+                  placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."}
+                  disabled={uploadingFiles || isLoadingTemplates}
+                  isLoading={isLoading}
+                  showAttachment
+                  onAttachmentClick={() => fileInputRef.current?.click()}
+                  showVoice
+                  showWebSearch
+                  webSearchEnabled={webSearchEnabled}
+                  onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
+                  templates={templates}
+                  selectedTemplateId={selectedTemplateId}
+                  onTemplateChange={handleTemplateChange}
+                />
+              )}
 
               {/* Hidden File Input */}
               <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.txt" />
@@ -2280,7 +2392,18 @@ export default function ChatPage() {
     <div className="h-screen flex bg-background overflow-hidden">
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
-          <div className="absolute right-4 top-4 z-[70]">
+          <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
+            {conversationId && !isSharedView && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-background/90 shadow-sm backdrop-blur"
+                onClick={shareConversation}
+              >
+                <Share2 className="h-3.5 w-3.5 mr-1.5" />
+                Share
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
