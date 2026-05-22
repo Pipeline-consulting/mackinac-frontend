@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ export default function IdeasPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<Idea['status'] | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
-  const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
+  const [selectedIdeaId, setSelectedIdeaId] = useState<string | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
   const { data: ideas, isLoading } = useIdeas(filter, 'most_voted', search);
@@ -32,12 +32,22 @@ export default function IdeasPage() {
   const filteredIdeas = statusFilter
     ? (ideas ?? []).filter((i) => i.status === statusFilter)
     : (ideas ?? []);
+  const selectedIdea = selectedIdeaId
+    ? (ideas ?? []).find((idea) => idea.id === selectedIdeaId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (detailDialogOpen && selectedIdeaId && !selectedIdea && !isLoading) {
+      setDetailDialogOpen(false);
+      setSelectedIdeaId(null);
+    }
+  }, [detailDialogOpen, selectedIdeaId, selectedIdea, isLoading]);
 
   const countByStatus = (status: Idea['status'] | null) =>
     status ? (ideas ?? []).filter((i) => i.status === status).length : (ideas ?? []).length;
 
   const handleIdeaClick = (idea: Idea) => {
-    setSelectedIdea(idea);
+    setSelectedIdeaId(idea.id);
     setDetailDialogOpen(true);
   };
 
@@ -161,7 +171,7 @@ export default function IdeasPage() {
         open={detailDialogOpen}
         onOpenChange={(open) => {
           setDetailDialogOpen(open);
-          if (!open) setSelectedIdea(null);
+          if (!open) setSelectedIdeaId(null);
         }}
       />
     </div>
