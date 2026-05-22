@@ -144,14 +144,15 @@ export function useCreateIdea() {
 
 export function useUpdateIdea() {
   const queryClient = useQueryClient();
+  type UpdateIdeaInput = {
+    id: string;
+    title?: string;
+    description?: string;
+    status?: Idea['status'];
+  };
 
   return useMutation({
-    mutationFn: async ({ id, title, description, status }: { 
-      id: string; 
-      title?: string; 
-      description?: string; 
-      status?: Idea['status'];
-    }) => {
+    mutationFn: async ({ id, title, description, status }: UpdateIdeaInput) => {
       const updates: Record<string, unknown> = {};
       if (title !== undefined) updates.title = title;
       if (description !== undefined) updates.description = description;
@@ -167,7 +168,40 @@ export function useUpdateIdea() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onMutate: async (updates: UpdateIdeaInput) => {
+      await queryClient.cancelQueries({ queryKey: ['ideas'] });
+
+      const previousIdeas = queryClient.getQueriesData<Idea[]>({
+        queryKey: ['ideas'],
+      });
+
+      queryClient.setQueriesData<Idea[]>(
+        { queryKey: ['ideas'] },
+        (currentIdeas) => {
+          if (!currentIdeas) return currentIdeas;
+
+          return currentIdeas.map((idea) => {
+            if (idea.id !== updates.id) return idea;
+
+            return {
+              ...idea,
+              ...(updates.title !== undefined ? { title: updates.title } : {}),
+              ...(updates.description !== undefined ? { description: updates.description } : {}),
+              ...(updates.status !== undefined ? { status: updates.status } : {}),
+              updated_at: new Date().toISOString(),
+            };
+          });
+        }
+      );
+
+      return { previousIdeas };
+    },
+    onError: (_error, _updates, context) => {
+      context?.previousIdeas.forEach(([queryKey, ideas]) => {
+        queryClient.setQueryData(queryKey, ideas);
+      });
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['ideas'] });
     },
   });
