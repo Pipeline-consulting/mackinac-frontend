@@ -101,15 +101,14 @@ export function HighlightDrawer({
 
   const handleSave = () => {
     if (isEditing && editingHighlightId) {
-      updateHighlight(editingHighlightId, {
+      void updateHighlight(editingHighlightId, {
         note,
         color,
         tags,
         projectId: selectedProject || null,
       });
-      toast.success("Highlight updated");
     } else {
-      createHighlight({
+      void createHighlight({
         documentId: isConversationHighlight ? `conversation:${conversationId}` : documentId,
         text: selectedText,
         note,
@@ -120,7 +119,6 @@ export function HighlightDrawer({
         conversationId: conversationId || undefined,
         messageId: messageId || undefined,
       });
-      toast.success("Highlight saved");
     }
     handleClose();
   };
@@ -166,8 +164,8 @@ export function HighlightDrawer({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white p-3">
+    <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
+      <SheetContent className="w-full sm:max-w-md flex flex-col bg-white p-3 data-[state=closed]:duration-150 data-[state=open]:duration-200">
         <SheetHeader className="pb-4 border-b border-border">
           <div className="flex items-center justify-between">
             <SheetTitle>{isEditing ? "Edit Highlight" : "New Highlight"}</SheetTitle>
