@@ -165,7 +165,65 @@ export function ChatPanel({
     feedbackType: null
   });
   const [feedbackText, setFeedbackText] = useState("");
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const { toast } = useToast();
+
+  const findPairedUserMessage = (
+    messageList: Message[],
+    aiMessageId: string,
+  ): { aiMessage: Message; userMessage: Message } | null => {
+    const messageIndex = messageList.findIndex((m) => m.id === aiMessageId);
+    const aiMessage = messageList[messageIndex];
+    if (!aiMessage || aiMessage.sender !== "ai" || aiMessage.isStreaming) {
+      return null;
+    }
+
+    let userIndex = messageIndex - 1;
+    while (userIndex >= 0 && messageList[userIndex].sender !== "user") {
+      userIndex -= 1;
+    }
+    const userMessage = messageList[userIndex];
+    if (!userMessage || userMessage.sender !== "user") {
+      return null;
+    }
+
+    return { aiMessage, userMessage };
+  };
+
+  const persistMessageFeedback = async (
+    feedbackType: "positive" | "negative",
+    userMessage: Message,
+    aiMessage: Message,
+  ): Promise<string> => {
+    if (!user?.id) {
+      throw new Error("You must be signed in to submit feedback.");
+    }
+    if (!conversationId) {
+      throw new Error("Conversation is not ready yet. Send a message and try again.");
+    }
+
+    const feedbackId = crypto.randomUUID();
+    const { error } = await supabase.from("message_feedback").insert({
+      id: feedbackId,
+      user_id: user.id,
+      conversation_id: conversationId,
+      user_message: userMessage.content,
+      agent_response: aiMessage.content,
+      feedback_type: feedbackType,
+      feedback_text: null,
+    });
+
+    if (error) throw error;
+    return feedbackId;
+  };
+
+  const clearMessageFeedback = (messageId: string) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === messageId ? { ...msg, feedback: undefined } : msg,
+      ),
+    );
+  };
 
   // Auto-scroll to bottom
   const scrollToBottom = () => {
@@ -669,150 +727,152 @@ export function ChatPanel({
     return attachments;
   };
 
-  // Handle feedback - Phase 1: Immediate save to database
-  const handleThumbsUp = async (messageId: string) => {
-    if (!user?.id) return;
-    
-    // Update UI immediately
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId 
-        ? { ...msg, feedback: { ...msg.feedback, liked: true } }
-        : msg
-    ));
+  const handleThumbFeedback = async (
+    messageId: string,
+    feedbackType: "positive" | "negative",
+  ) => {
+    if (!user?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Sign in to leave feedback on assistant answers.",
+        variant: "destructive",
+      });
+      return;
+    }
 
-    // Find the message and corresponding user message
-    const messageIndex = messages.findIndex(m => m.id === messageId);
-    const aiMessage = messages[messageIndex];
-    const userMessage = messages[messageIndex - 1];
+    const paired = findPairedUserMessage(messages, messageId);
+    if (!paired) {
+      toast({
+        title: "Cannot save feedback",
+        description: "Feedback is only available for assistant replies to your messages.",
+        variant: "destructive",
+      });
+      return;
+    }
 
-    if (!aiMessage || !userMessage || userMessage.sender !== "user") return;
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === messageId
+          ? {
+              ...msg,
+              feedback: {
+                ...msg.feedback,
+                liked: feedbackType === "positive",
+              },
+            }
+          : msg,
+      ),
+    );
 
     try {
-      // Immediately save feedback to database
-      const { data, error } = await supabase.from("message_feedback").insert({
-        user_id: user.id,
-        conversation_id: conversationId,
-        user_message: userMessage.content,
-        agent_response: aiMessage.content,
-        feedback_type: "positive",
-        feedback_text: null,
-      }).select().single();
+      const feedbackId = await persistMessageFeedback(
+        feedbackType,
+        paired.userMessage,
+        paired.aiMessage,
+      );
 
-      if (error) throw error;
-
-      // Show confirmation and open dialog for optional comment
       toast({
         title: "Feedback recorded",
         description: "Thank you! You can add a comment if you'd like.",
       });
 
-      setFeedbackDialog({ 
-        open: true, 
-        messageId, 
-        feedbackId: data.id,
-        feedbackType: 'positive'
+      setFeedbackDialog({
+        open: true,
+        messageId,
+        feedbackId,
+        feedbackType,
       });
     } catch (error) {
       console.error("Error saving feedback:", error);
+      clearMessageFeedback(messageId);
       toast({
-        title: "Error",
-        description: "Failed to save feedback. Please try again.",
+        title: "Could not save feedback",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again.",
         variant: "destructive",
       });
     }
   };
 
-  const handleThumbsDown = async (messageId: string) => {
-    if (!user?.id) return;
-    
-    // Update UI immediately
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId 
-        ? { ...msg, feedback: { ...msg.feedback, liked: false } }
-        : msg
-    ));
-
-    // Find the message and corresponding user message
-    const messageIndex = messages.findIndex(m => m.id === messageId);
-    const aiMessage = messages[messageIndex];
-    const userMessage = messages[messageIndex - 1];
-
-    if (!aiMessage || !userMessage || userMessage.sender !== "user") return;
-
-    try {
-      // Immediately save feedback to database
-      const { data, error } = await supabase.from("message_feedback").insert({
-        user_id: user.id,
-        conversation_id: conversationId,
-        user_message: userMessage.content,
-        agent_response: aiMessage.content,
-        feedback_type: "negative",
-        feedback_text: null,
-      }).select().single();
-
-      if (error) throw error;
-
-      // Show confirmation and open dialog for optional comment
-      toast({
-        title: "Feedback recorded",
-        description: "Thank you! You can add a comment if you'd like.",
-      });
-
-      setFeedbackDialog({ 
-        open: true, 
-        messageId, 
-        feedbackId: data.id,
-        feedbackType: 'negative'
-      });
-    } catch (error) {
-      console.error("Error saving feedback:", error);
-      toast({
-        title: "Error",
-        description: "Failed to save feedback. Please try again.",
-        variant: "destructive",
-      });
-    }
+  const handleThumbsUp = (messageId: string) => {
+    void handleThumbFeedback(messageId, "positive");
   };
 
-  // Phase 2: Optional comment addition (UPDATE existing feedback)
+  const handleThumbsDown = (messageId: string) => {
+    void handleThumbFeedback(messageId, "negative");
+  };
+
   const handleFeedbackSubmit = async () => {
     if (!feedbackDialog.feedbackId || !feedbackText.trim()) {
-      // Close dialog without updating if no comment provided
-      setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
+      setFeedbackDialog({
+        open: false,
+        messageId: null,
+        feedbackId: null,
+        feedbackType: null,
+      });
       setFeedbackText("");
       return;
     }
 
+    if (!user?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Sign in to submit feedback comments.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmittingFeedback(true);
     try {
-      // Update existing feedback record with comment
       const { error } = await supabase
         .from("message_feedback")
         .update({ feedback_text: feedbackText.trim() })
-        .eq('id', feedbackDialog.feedbackId);
+        .eq("id", feedbackDialog.feedbackId)
+        .eq("user_id", user.id);
 
       if (error) throw error;
 
-      // Update local state with feedback text
-      setMessages(prev => prev.map(msg => 
-        msg.id === feedbackDialog.messageId 
-          ? { ...msg, feedback: { ...msg.feedback, feedbackText: feedbackText.trim() } }
-          : msg
-      ));
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === feedbackDialog.messageId
+            ? {
+                ...msg,
+                feedback: {
+                  ...msg.feedback,
+                  feedbackText: feedbackText.trim(),
+                },
+              }
+            : msg,
+        ),
+      );
 
       toast({
-        title: "Comment added",
+        title: "Feedback submitted",
         description: "Thank you for your detailed feedback!",
       });
-      
-      setFeedbackDialog({ open: false, messageId: null, feedbackId: null, feedbackType: null });
+
+      setFeedbackDialog({
+        open: false,
+        messageId: null,
+        feedbackId: null,
+        feedbackType: null,
+      });
       setFeedbackText("");
     } catch (error) {
       console.error("Error updating feedback:", error);
       toast({
-        title: "Error",
-        description: "Failed to add comment. Please try again.",
+        title: "Could not submit comment",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsSubmittingFeedback(false);
     }
   };
 
@@ -1348,11 +1408,18 @@ export function ChatPanel({
             >
               Skip
             </Button>
-            <Button 
-              onClick={handleFeedbackSubmit}
-              disabled={!feedbackText.trim()}
+            <Button
+              onClick={() => void handleFeedbackSubmit()}
+              disabled={!feedbackText.trim() || isSubmittingFeedback}
             >
-              Add Comment
+              {isSubmittingFeedback ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Add Comment"
+              )}
             </Button>
           </div>
         </DialogContent>
