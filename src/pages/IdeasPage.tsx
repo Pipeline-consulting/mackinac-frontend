@@ -7,17 +7,9 @@ import { IdeaCard } from '@/components/ideas/IdeaCard';
 import { IdeaDetailDialog } from '@/components/ideas/IdeaDetailDialog';
 import { SubmitIdeaDialog } from '@/components/ideas/SubmitIdeaDialog';
 import { useIdeas, type Idea, type FilterType } from '@/hooks/useIdeas';
+import { IDEA_STATUS_FILTERS } from '@/constants/ideaStatus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-
-const STATUS_FILTERS: { label: string; value: Idea['status'] | null; dot?: string }[] = [
-  { label: 'All', value: null },
-  { label: 'New', value: 'new', dot: 'bg-blue-500' },
-  { label: 'Under Review', value: 'under_review', dot: 'bg-yellow-500' },
-  { label: 'In Progress', value: 'in_progress', dot: 'bg-orange-500' },
-  { label: 'Completed', value: 'completed', dot: 'bg-green-500' },
-  { label: 'Declined', value: 'declined', dot: 'bg-red-500' },
-];
 
 export default function IdeasPage() {
   const [filter, setFilter] = useState<FilterType>('all');
@@ -133,7 +125,7 @@ export default function IdeasPage() {
                 </Button>
               )}
             </div>
-            {STATUS_FILTERS.map(({ label, value, dot }) => {
+            {IDEA_STATUS_FILTERS.map(({ label, value, dot }) => {
               const count = countByStatus(value);
               const active = statusFilter === value;
               return (
