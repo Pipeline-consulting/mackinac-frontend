@@ -13,15 +13,11 @@ import {
 } from "lucide-react";
 import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
-import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
-import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
-import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
-import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { RegulationTabs } from "@/components/RegulationTabs";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
-import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { DocumentViewerOriginalContent } from "@/components/feed/DocumentViewerOriginalContent";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
@@ -38,19 +34,6 @@ interface DocumentViewerPanelProps {
   searchQuery?: string;
   hideSaveAction?: boolean;
   defaultProjectId?: string;
-}
-
-function isSelectionWithinElement(
-  selection: Selection | null,
-  element: HTMLElement | null
-): boolean {
-  if (!selection || !element || selection.isCollapsed) return false;
-
-  const anchor = selection.anchorNode;
-  const focus = selection.focusNode;
-  if (!anchor || !focus) return false;
-
-  return element.contains(anchor) && element.contains(focus);
 }
 
 export function DocumentViewerPanel({
@@ -83,7 +66,7 @@ export function DocumentViewerPanel({
   
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const viewerContentRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -141,59 +124,80 @@ export function DocumentViewerPanel({
     return () => viewport.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
 
-  // Handle text selection in original tab (document pane only)
-  const handleTextSelection = useCallback(() => {
-    if (activeTab !== "original") return;
-
-    const selection = window.getSelection();
-    const panel = panelRef.current;
-
-    if (!isSelectionWithinElement(selection, panel)) {
-      setSelectedText("");
-      setSelectionPosition(null);
-      return;
-    }
-
-    const text = selection?.toString().trim();
-
-    if (text && text.length > 0) {
-      const range = selection?.getRangeAt(0);
-      const rect = range?.getBoundingClientRect();
-
-      if (rect) {
-        setSelectedText(text);
-        setSelectionPosition({
-          x: rect.left + rect.width / 2,
-          y: rect.top - 10,
-        });
-      }
-    } else {
-      setSelectedText("");
-      setSelectionPosition(null);
-    }
-  }, [activeTab]);
-
-  const handleClickOutside = useCallback((e: MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("[data-selection-tooltip]")) return;
-    if (panelRef.current?.contains(target)) return;
-
+  const clearTextSelection = useCallback(() => {
     setSelectedText("");
     setSelectionPosition(null);
   }, []);
 
+  const handleHighlightMarkClick = useCallback((highlightId: string) => {
+    setEditingHighlightId(highlightId);
+    setIsHighlightDrawerOpen(true);
+  }, []);
+
+  // Update tooltip state without re-rendering the document body (deferred to next frame).
+  const handleTextSelectionMouseUp = useCallback(() => {
+    if (activeTab !== "original") return;
+
+    requestAnimationFrame(() => {
+      const container = viewerContentRef.current;
+      const selection = window.getSelection();
+      if (!container || !selection || selection.rangeCount === 0) {
+        clearTextSelection();
+        return;
+      }
+
+      const anchor = selection.anchorNode;
+      if (!anchor || !container.contains(anchor)) {
+        clearTextSelection();
+        return;
+      }
+
+      const text = selection.toString().trim();
+      if (!text) {
+        clearTextSelection();
+        return;
+      }
+
+      const range = selection.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        clearTextSelection();
+        return;
+      }
+
+      setSelectedText(text);
+      setSelectionPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top - 10,
+      });
+    });
+  }, [activeTab, clearTextSelection]);
+
   useEffect(() => {
-    document.addEventListener('mouseup', handleTextSelection);
-    document.addEventListener('mousedown', handleClickOutside);
-    
-    return () => {
-      document.removeEventListener('mouseup', handleTextSelection);
-      document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mouseup", handleTextSelectionMouseUp);
+    return () => document.removeEventListener("mouseup", handleTextSelectionMouseUp);
+  }, [handleTextSelectionMouseUp]);
+
+  useEffect(() => {
+    const scrollRoot = scrollAreaRef.current;
+    if (!scrollRoot) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("[data-selection-tooltip]")) return;
+      if (viewerContentRef.current?.contains(target)) return;
+      clearTextSelection();
     };
-  }, [handleTextSelection, handleClickOutside]);
+
+    scrollRoot.addEventListener("pointerdown", handlePointerDown);
+    return () => scrollRoot.removeEventListener("pointerdown", handlePointerDown);
+  }, [clearTextSelection]);
 
   const handleHighlightClick = () => {
-    setTextToHighlight(selectedText); // Preserve the text before clearing selection
+    setTextToHighlight(selectedText);
+    setSelectedText("");
+    setSelectionPosition(null);
+    window.getSelection()?.removeAllRanges();
     setIsHighlightDrawerOpen(true);
   };
 
@@ -305,132 +309,101 @@ export function DocumentViewerPanel({
     );
   }
 
-  // Build tabs content
-  const tabs = [
-    {
-      value: 'original',
-      label: 'Original',
-      content: (
-        <HighlightedContent 
-          documentId={docId}
-          onHighlightClick={(highlightId) => {
-            setEditingHighlightId(highlightId);
-            setIsHighlightDrawerOpen(true);
-          }}
-        >
-          <div className="w-full">
-            {formattedDocument ? (
-              <div className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
-                {formattedDocument.source === 'Michigan Administrative Code' ? (
-                  <MACDocumentFormatter 
-                    content={formattedDocument.content}
-                    title={formattedDocument.metadata?.title}
-                    searchQuery={searchQueryLocal}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
-                ) : formattedDocument.source?.toLowerCase().includes('mackinac website') ? (
-                  <MackinacArticleFormatter
-                    content={formattedDocument.content}
-                    title={formattedDocument.metadata?.title}
-                    authors={formattedDocument.metadata?.authors}
-                    searchQuery={searchQueryLocal}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
-                ) : formattedDocument.metadata?.article_name || formattedDocument.metadata?.article_title ? (
-                  <ConstitutionDocumentFormatter
-                    articleName={formattedDocument.metadata?.article_name}
-                    articleTitle={formattedDocument.metadata?.article_title}
-                    title={formattedDocument.metadata?.title}
-                    content={formattedDocument.content}
-                    searchQuery={searchQueryLocal}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
-                ) : formattedDocument.source === 'Michigan Compiled Laws' || 
-                   formattedDocument.raw_data?.chapter || 
-                   formattedDocument.raw_data?.act_info ? (
-                  <MCLDocumentFormatter 
-                    content={formattedDocument.content}
-                    title={formattedDocument.metadata?.title}
-                    actDescription={formattedDocument.raw_data?.act_info?.act_description || formattedDocument.raw_data?.act_info?.description}
-                    actDocument={formattedDocument.raw_data?.act_info?.act_document || formattedDocument.raw_data?.act_info?.act_number}
-                    searchQuery={searchQueryLocal}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
+  const originalTabContent = useMemo(
+    () => (
+      <DocumentViewerOriginalContent
+        docId={docId}
+        formattedDocument={formattedDocument}
+        searchQuery={searchQueryLocal}
+        currentMatchIndex={currentMatchIndex}
+        contentRef={viewerContentRef}
+        onMatchesFound={setMatchCount}
+        onHighlightMarkClick={handleHighlightMarkClick}
+      />
+    ),
+    [
+      docId,
+      formattedDocument,
+      searchQueryLocal,
+      currentMatchIndex,
+      handleHighlightMarkClick,
+    ]
+  );
+
+  const summaryTabContent = useMemo(
+    () => (
+      <div className="space-y-6">
+        <Card className="border-0 shadow-none p-0">
+          <CardHeader className="p-0 pb-3">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-lg">AI Summary</CardTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleGenerateSummary}
+                disabled={isLoadingSummaryQuery}
+                className="flex items-center gap-2"
+              >
+                {isLoadingSummaryQuery ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ContentParser 
-                    content={formattedDocument.content}
-                    searchQuery={searchQueryLocal}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchesFound={setMatchCount}
-                  />
+                  <RefreshCw className="h-4 w-4" />
                 )}
+                {summaryGenerated ? "Regenerate" : "Generate"}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {isLoadingSummaryQuery ? (
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
               </div>
+            ) : summaryData?.summary ? (
+              <ContentParser
+                content={summaryData.summary}
+                searchQuery={searchQueryLocal}
+                currentMatchIndex={currentMatchIndex}
+                onMatchesFound={setMatchCount}
+              />
             ) : (
-              <div className="text-center py-8">
-                <p className="text-sm text-muted-foreground">No original documentation available.</p>
+              <div className="text-center py-8 text-muted-foreground">
+                <p className="text-sm">Click "Generate" to create an AI summary.</p>
               </div>
             )}
-          </div>
-        </HighlightedContent>
-      )
-    },
-    {
-      value: 'summary',
-      label: 'Summary',
-      content: (
-        <div className="space-y-6">
-          <Card className="border-0 shadow-none p-0">
-            <CardHeader className="p-0 pb-3">
-              <div className="flex items-center justify-between gap-3">
-                <CardTitle className="text-lg">AI Summary</CardTitle>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleGenerateSummary}
-                  disabled={isLoadingSummaryQuery}
-                  className="flex items-center gap-2"
-                >
-                  {isLoadingSummaryQuery ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
-                  {summaryGenerated ? "Regenerate" : "Generate"}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {isLoadingSummaryQuery ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-3/4" />
-                </div>
-              ) : summaryData?.summary ? (
-                <ContentParser 
-                  content={summaryData.summary}
-                  searchQuery={searchQueryLocal}
-                  currentMatchIndex={currentMatchIndex}
-                  onMatchesFound={setMatchCount}
-                />
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p className="text-sm">Click "Generate" to create an AI summary.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )
-    }
-  ];
+          </CardContent>
+        </Card>
+      </div>
+    ),
+    [
+      handleGenerateSummary,
+      isLoadingSummaryQuery,
+      summaryGenerated,
+      summaryData?.summary,
+      searchQueryLocal,
+      currentMatchIndex,
+    ]
+  );
+
+  const tabs = useMemo(
+    () => [
+      {
+        value: "original",
+        label: "Original",
+        content: originalTabContent,
+      },
+      {
+        value: "summary",
+        label: "Summary",
+        content: summaryTabContent,
+      },
+    ],
+    [originalTabContent, summaryTabContent]
+  );
 
   return (
-    <div ref={panelRef} className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
+    <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
       {/* Search - always visible at top */}
       <div className="px-3 pt-2 pb-1 bg-white shrink-0">
         <DocumentSearch
@@ -546,7 +519,7 @@ export function DocumentViewerPanel({
 
       {/* Text Selection Tooltip */}
       {selectedText && selectionPosition && activeTab === "original" && (
-        <div data-selection-tooltip>
+        <div data-selection-tooltip className="pointer-events-none">
           <TextSelectionTooltip
             selectedText={selectedText}
             position={selectionPosition}
@@ -564,6 +537,8 @@ export function DocumentViewerPanel({
           if (!open) {
             setTextToHighlight("");
             setEditingHighlightId(null);
+            clearTextSelection();
+            window.getSelection()?.removeAllRanges();
           }
         }}
         selectedText={textToHighlight}

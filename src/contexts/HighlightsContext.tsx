@@ -1,4 +1,13 @@
-import { createContext, useContext, useState, ReactNode, useEffect, useCallback } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useEffect,
+  useCallback,
+  useMemo,
+  startTransition,
+} from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
 import { toast } from "sonner";
@@ -138,7 +147,7 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [isAuthenticated, user, fetchHighlights, migrateLocalStorageHighlights]);
 
-  const createHighlight = async (highlight: Omit<Highlight, 'id' | 'createdAt' | 'sourceType'> & { sourceType?: 'document' | 'conversation' }) => {
+  const createHighlight = useCallback(async (highlight: Omit<Highlight, 'id' | 'createdAt' | 'sourceType'> & { sourceType?: 'document' | 'conversation' }) => {
     if (!user) {
       toast.error('You must be logged in to create highlights');
       return;
@@ -168,15 +177,17 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
-      setHighlights(prev => [dbRowToHighlight(data), ...prev]);
+      startTransition(() => {
+        setHighlights((prev) => [dbRowToHighlight(data), ...prev]);
+      });
       toast.success('Highlight saved');
     } catch (error) {
       console.error('Error creating highlight:', error);
       toast.error('Failed to save highlight');
     }
-  };
+  }, [user]);
 
-  const updateHighlight = async (id: string, updates: Partial<Highlight>) => {
+  const updateHighlight = useCallback(async (id: string, updates: Partial<Highlight>) => {
     if (!user) return;
 
     // Convert to DB format
@@ -195,17 +206,19 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
-      setHighlights(prev => prev.map(h => 
-        h.id === id ? { ...h, ...updates } : h
-      ));
+      startTransition(() => {
+        setHighlights((prev) =>
+          prev.map((h) => (h.id === id ? { ...h, ...updates } : h))
+        );
+      });
       toast.success('Highlight updated');
     } catch (error) {
       console.error('Error updating highlight:', error);
       toast.error('Failed to update highlight');
     }
-  };
+  }, [user]);
 
-  const deleteHighlight = async (id: string) => {
+  const deleteHighlight = useCallback(async (id: string) => {
     if (!user) return;
 
     try {
@@ -216,37 +229,45 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
-      setHighlights(prev => prev.filter(h => h.id !== id));
+      startTransition(() => {
+        setHighlights((prev) => prev.filter((h) => h.id !== id));
+      });
       toast.success('Highlight deleted');
     } catch (error) {
       console.error('Error deleting highlight:', error);
       toast.error('Failed to delete highlight');
     }
-  };
+  }, [user]);
 
-  const getHighlightsForDocument = (documentId: string): Highlight[] => {
-    return highlights.filter(h => h.documentId === documentId);
-  };
+  const getHighlightsForDocument = useCallback(
+    (documentId: string): Highlight[] => highlights.filter((h) => h.documentId === documentId),
+    [highlights]
+  );
 
-  const getHighlightsForConversation = (conversationId: string): Highlight[] => {
-    return highlights.filter(h => h.sourceType === 'conversation' && h.conversationId === conversationId);
-  };
+  const getHighlightsForConversation = useCallback(
+    (conversationId: string): Highlight[] =>
+      highlights.filter(
+        (h) => h.sourceType === "conversation" && h.conversationId === conversationId
+      ),
+    [highlights]
+  );
 
-  const getHighlightsForProject = (projectId: string): Highlight[] => {
-    return highlights.filter(h => h.projectId === projectId);
-  };
+  const getHighlightsForProject = useCallback(
+    (projectId: string): Highlight[] => highlights.filter((h) => h.projectId === projectId),
+    [highlights]
+  );
 
-  const getAllTags = (): string[] => {
-    const allTags = highlights.flatMap(h => h.tags);
+  const getAllTags = useCallback((): string[] => {
+    const allTags = highlights.flatMap((h) => h.tags);
     return [...new Set(allTags)].sort();
-  };
+  }, [highlights]);
 
-  const refreshHighlights = async () => {
+  const refreshHighlights = useCallback(async () => {
     await fetchHighlights();
-  };
+  }, [fetchHighlights]);
 
-  return (
-    <HighlightsContext.Provider value={{
+  const contextValue = useMemo(
+    () => ({
       highlights,
       isLoading,
       createHighlight,
@@ -257,7 +278,23 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
       getHighlightsForProject,
       getAllTags,
       refreshHighlights,
-    }}>
+    }),
+    [
+      highlights,
+      isLoading,
+      createHighlight,
+      updateHighlight,
+      deleteHighlight,
+      getHighlightsForDocument,
+      getHighlightsForConversation,
+      getHighlightsForProject,
+      getAllTags,
+      refreshHighlights,
+    ]
+  );
+
+  return (
+    <HighlightsContext.Provider value={contextValue}>
       {children}
     </HighlightsContext.Provider>
   );
