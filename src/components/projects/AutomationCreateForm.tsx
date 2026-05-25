@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Globe, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,19 +7,40 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 interface AutomationCreateFormProps {
+  title?: string;
+  submitLabel?: string;
+  initialValues?: {
+    name: string;
+    type: "document" | "resource_finder";
+    prompt: string;
+  };
   onSave: (name: string, type: "document" | "resource_finder", prompt: string) => void;
   onClose: () => void;
 }
 
-export function AutomationCreateForm({ onSave, onClose }: AutomationCreateFormProps) {
-  const [name, setName] = useState("");
-  const [type, setType] = useState<"document" | "resource_finder">("document");
-  const [prompt, setPrompt] = useState("");
+export function AutomationCreateForm({
+  title = "New Task",
+  submitLabel = "Run task",
+  initialValues,
+  onSave,
+  onClose,
+}: AutomationCreateFormProps) {
+  const [name, setName] = useState(initialValues?.name ?? "");
+  const [type, setType] = useState<"document" | "resource_finder">(
+    initialValues?.type ?? "document"
+  );
+  const [prompt, setPrompt] = useState(initialValues?.prompt ?? "");
+
+  useEffect(() => {
+    setName(initialValues?.name ?? "");
+    setType(initialValues?.type ?? "document");
+    setPrompt(initialValues?.prompt ?? "");
+  }, [initialValues]);
 
   return (
     <div className="flex flex-col h-full">
       <div className="shrink-0 flex items-center justify-between gap-3 border-b border-border px-4 h-[52px]">
-        <span className="text-lg font-semibold">New Task</span>
+        <span className="text-lg font-semibold">{title}</span>
         <Button variant="ghost" size="sm" onClick={onClose} className="h-7 w-7 p-0">
           <X className="h-4 w-4" />
         </Button>
@@ -81,7 +102,7 @@ export function AutomationCreateForm({ onSave, onClose }: AutomationCreateFormPr
           disabled={!prompt.trim()}
           onClick={() => onSave(name.trim() || "New Task", type, prompt.trim())}
         >
-          Run task
+          {submitLabel}
         </Button>
       </div>
     </div>

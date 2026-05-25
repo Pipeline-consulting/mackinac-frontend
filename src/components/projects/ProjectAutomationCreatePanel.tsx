@@ -34,6 +34,8 @@ import type { AutomationRun } from "./ProjectAutomationsTab";
 interface ProjectAutomationCreatePanelProps {
   run: AutomationRun;
   onSaveAsRecurring: (runId: string, period: "daily" | "weekly" | "monthly") => void;
+  onRerun?: (runId: string) => void;
+  onModifyAndRun?: (runId: string) => void;
   onApproveResource: (runId: string, resourceId: string) => void;
   onRejectResource: (runId: string, resourceId: string) => void;
   onOpenResource?: (runId: string, resourceId: string) => void;
@@ -48,6 +50,8 @@ interface ProjectAutomationCreatePanelProps {
 export function ProjectAutomationCreatePanel({
   run,
   onSaveAsRecurring,
+  onRerun,
+  onModifyAndRun,
   onApproveResource,
   onRejectResource,
   onOpenResource,
@@ -136,26 +140,72 @@ export function ProjectAutomationCreatePanel({
                     </div>
                   )}
                   {outcomeStatus === "pending_approval" && (onApproveDocument || onRejectDocument) && (
-                    <div className="flex items-center gap-2 pt-1">
-                      {onApproveDocument && (
-                        <Button
-                          size="sm"
-                          onClick={() => onApproveDocument(run.id)}
-                          className="gap-1.5"
-                        >
-                          <ThumbsUp className="h-3.5 w-3.5" />
-                          Add to project
-                        </Button>
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        {onApproveDocument && (
+                          <Button
+                            size="sm"
+                            onClick={() => onApproveDocument(run.id)}
+                            className="gap-1.5"
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            Add to project
+                          </Button>
+                        )}
+                        {onRejectDocument && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onRejectDocument(run.id)}
+                            className="gap-1.5"
+                          >
+                            <ThumbsDown className="h-3.5 w-3.5" />
+                            Reject
+                          </Button>
+                        )}
+                      </div>
+                      {(onRerun || onModifyAndRun) && (
+                        <div className="flex items-center gap-2">
+                          {onRerun && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onRerun(run.id)}
+                            >
+                              Re-run
+                            </Button>
+                          )}
+                          {onModifyAndRun && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onModifyAndRun(run.id)}
+                            >
+                              Modify &amp; Run
+                            </Button>
+                          )}
+                        </div>
                       )}
-                      {onRejectDocument && (
+                    </div>
+                  )}
+                  {outcomeStatus !== "pending_approval" && (onRerun || onModifyAndRun) && (
+                    <div className="flex items-center gap-2 pt-1">
+                      {onRerun && (
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => onRejectDocument(run.id)}
-                          className="gap-1.5"
+                          onClick={() => onRerun(run.id)}
                         >
-                          <ThumbsDown className="h-3.5 w-3.5" />
-                          Reject
+                          Re-run
+                        </Button>
+                      )}
+                      {onModifyAndRun && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onModifyAndRun(run.id)}
+                        >
+                          Modify &amp; Run
                         </Button>
                       )}
                     </div>
