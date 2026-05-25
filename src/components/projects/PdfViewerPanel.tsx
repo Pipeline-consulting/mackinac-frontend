@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import "@/lib/pdfWorker";
+import { Document, Page } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,11 +11,6 @@ import { TextSelectionTooltip } from "@/components/highlights/TextSelectionToolt
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import type { ProjectFile } from "@/contexts/ProjectsContext";
-
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
 
 interface PdfViewerPanelProps {
   file: ProjectFile;
