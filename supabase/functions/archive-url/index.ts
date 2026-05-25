@@ -36,6 +36,7 @@ interface BackendRenderResponse {
   extractionMode?: string;
   storagePath?: string;
   htmlStoragePath?: string;
+  pdfStoragePath?: string;
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -173,6 +174,7 @@ Deno.serve(async (req) => {
         wordCount: payload.wordCount,
         archivedAt: payload.archivedAt,
         extractionMode: payload.extractionMode,
+        pdfStoragePath: payload.pdfStoragePath,
       },
       200,
     );

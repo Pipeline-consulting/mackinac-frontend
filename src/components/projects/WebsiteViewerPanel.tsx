@@ -4,10 +4,12 @@ import {
   Globe,
   FileText,
   ExternalLink,
+  File,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArchiveViewerPanel } from "@/components/projects/ArchiveViewerPanel";
 import { IframeArchivedView } from "@/components/projects/IframeArchivedView";
+import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPanel";
 
 interface WebsiteViewerPanelProps {
   archiveId: string;
@@ -17,7 +19,7 @@ interface WebsiteViewerPanelProps {
 
 // "saved" backs the highlightable snapshot view; the user-facing label is
 // "Website" since the live cross-origin iframe view has been removed.
-type ViewMode = "saved" | "text";
+type ViewMode = "saved" | "text" | "pdf";
 
 export function WebsiteViewerPanel({
   archiveId,
@@ -25,23 +27,40 @@ export function WebsiteViewerPanel({
   defaultProjectId,
 }: WebsiteViewerPanelProps) {
   const [originalUrl, setOriginalUrl] = useState<string | null>(url || null);
+  const [archiveTitle, setArchiveTitle] = useState<string | null>(null);
+  const [pdfStoragePath, setPdfStoragePath] = useState<string | null>(null);
+  const [pdfLoadError, setPdfLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("saved");
 
-  // Backfill the live URL from the archive record if a `url` prop wasn't
-  // supplied. The URL is only used to power the top-right "Open original"
-  // link now — rendering of the panel no longer waits on it.
+  // Load archive metadata once and opportunistically switch to PDF mode when
+  // the archive JSON contains `pdfStoragePath`.
   useEffect(() => {
-    if (originalUrl) return;
     let cancelled = false;
     (async () => {
       try {
-        const { data: record } = await supabase
+        const { data: record, error: recordError } = await supabase
           .from("url_archives")
-          .select("original_url")
+          .select("original_url,title,storage_path")
           .eq("id", archiveId)
           .single();
-        if (cancelled) return;
-        if (record?.original_url) setOriginalUrl(record.original_url);
+        if (recordError || !record) return;
+        if (record.original_url && !originalUrl && !cancelled) {
+          setOriginalUrl(record.original_url);
+        }
+        if (!cancelled) {
+          setArchiveTitle(record.title || null);
+        }
+        const { data: fileData, error: fileError } = await supabase.storage
+          .from("archives")
+          .download(record.storage_path);
+        if (fileError || !fileData || cancelled) return;
+        const raw = await fileData.text();
+        const parsed = JSON.parse(raw) as { pdfStoragePath?: unknown };
+        if (typeof parsed.pdfStoragePath === "string" && parsed.pdfStoragePath.trim()) {
+          setPdfStoragePath(parsed.pdfStoragePath);
+          setViewMode((mode) => (mode === "saved" ? "pdf" : mode));
+          setPdfLoadError(null);
+        }
       } catch (err) {
         console.error("Failed to resolve archive URL:", err);
       }
@@ -55,6 +74,11 @@ export function WebsiteViewerPanel({
   // HTML file), gracefully fall back to the readable Text view.
   const handleSnapshotUnavailable = useCallback(() => {
     setViewMode((mode) => (mode === "saved" ? "text" : mode));
+  }, []);
+
+  const handlePdfUnavailable = useCallback(() => {
+    setPdfLoadError("Archived PDF unavailable. Showing website/text fallback.");
+    setViewMode((mode) => (mode === "pdf" ? "saved" : mode));
   }, []);
 
   return (
@@ -80,6 +104,20 @@ export function WebsiteViewerPanel({
             <FileText className="h-3.5 w-3.5" />
             Text
           </Button>
+          {pdfStoragePath && (
+            <Button
+              variant={viewMode === "pdf" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              onClick={() => {
+                setPdfLoadError(null);
+                setViewMode("pdf");
+              }}
+            >
+              <File className="h-3.5 w-3.5" />
+              PDF
+            </Button>
+          )}
         </div>
         {originalUrl && (
           <Button
@@ -96,7 +134,20 @@ export function WebsiteViewerPanel({
 
       {/* Content */}
       <div className="flex-1 min-h-0 relative">
-        {viewMode === "saved" ? (
+        {pdfLoadError && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 rounded-md border bg-background px-3 py-1 text-xs text-muted-foreground">
+            {pdfLoadError}
+          </div>
+        )}
+        {viewMode === "pdf" && pdfStoragePath ? (
+          <ArchivePdfViewerPanel
+            archiveId={archiveId}
+            pdfStoragePath={pdfStoragePath}
+            title={archiveTitle}
+            defaultProjectId={defaultProjectId}
+            onLoadError={handlePdfUnavailable}
+          />
+        ) : viewMode === "saved" ? (
           <IframeArchivedView
             archiveId={archiveId}
             defaultProjectId={defaultProjectId}
