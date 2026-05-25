@@ -57,16 +57,31 @@ export function WebsiteViewerPanel({
           .download(record.storage_path);
         if (fileError || !fileData || cancelled) return;
         const raw = await fileData.text();
-        const parsed = JSON.parse(raw) as { pdfStoragePath?: unknown; captureFormat?: unknown };
-        if (typeof parsed.pdfStoragePath === "string" && parsed.pdfStoragePath.trim()) {
+        const parsed = JSON.parse(raw) as {
+          pdfStoragePath?: unknown;
+          captureFormat?: unknown;
+        };
+        if (
+          typeof parsed.pdfStoragePath === "string" &&
+          parsed.pdfStoragePath.trim()
+        ) {
           setPdfStoragePath(parsed.pdfStoragePath);
-          setViewMode((mode) => (mode === "saved" ? "pdf" : mode));
           setPdfLoadError(null);
         }
         if (typeof parsed.captureFormat === "string") {
           setCaptureFormat(parsed.captureFormat);
-          if (parsed.captureFormat === "source-pdf" && typeof parsed.pdfStoragePath === "string") {
+          if (
+            parsed.captureFormat === "source-pdf" &&
+            typeof parsed.pdfStoragePath === "string"
+          ) {
             setViewMode("pdf");
+          } else if (
+            typeof parsed.pdfStoragePath === "string" &&
+            !cancelled
+          ) {
+            // Rendered HTML archives that also captured a PDF default to the
+            // snapshot view but make the PDF toggle available.
+            setViewMode((mode) => (mode === "saved" ? "saved" : mode));
           }
         }
       } catch (err) {
@@ -85,9 +100,10 @@ export function WebsiteViewerPanel({
   }, []);
 
   const handlePdfUnavailable = useCallback(() => {
-    setPdfLoadError("Archived PDF unavailable. Showing website/text fallback.");
-    setViewMode((mode) => (mode === "pdf" ? "saved" : mode));
+    setPdfLoadError("Archived PDF unavailable.");
   }, []);
+
+  const showPdfPanel = viewMode === "pdf" && !!pdfStoragePath;
 
   return (
     <div className="flex flex-col h-full">
@@ -161,20 +177,12 @@ export function WebsiteViewerPanel({
             {pdfLoadError}
           </div>
         )}
-        {isSourcePdfArchive && pdfStoragePath ? (
+        {showPdfPanel ? (
           <ArchivePdfViewerPanel
             archiveId={archiveId}
-            pdfStoragePath={pdfStoragePath}
+            pdfStoragePath={pdfStoragePath!}
             title={archiveTitle}
-            defaultProjectId={defaultProjectId}
-            onLoadError={handlePdfUnavailable}
-          />
-        ) : viewMode === "pdf" && pdfStoragePath ? (
-          <ArchivePdfViewerPanel
-            archiveId={archiveId}
-            pdfStoragePath={pdfStoragePath}
-            title={archiveTitle}
-            defaultProjectId={defaultProjectId}
+            originalUrl={originalUrl}
             onLoadError={handlePdfUnavailable}
           />
         ) : viewMode === "saved" ? (

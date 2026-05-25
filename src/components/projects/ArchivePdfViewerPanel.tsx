@@ -1,125 +1,77 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
-import "react-pdf/dist/Page/TextLayer.css";
-import "react-pdf/dist/Page/AnnotationLayer.css";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { FileText, Loader2 } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
-import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
-import { HighlightedContent } from "@/components/highlights/HighlightedContent";
-
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+import { FileText, Loader2, ExternalLink, Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface ArchivePdfViewerPanelProps {
   archiveId: string;
   pdfStoragePath: string;
   title?: string | null;
-  defaultProjectId?: string;
+  originalUrl?: string | null;
   onLoadError?: () => void;
 }
 
+// Renders archived PDFs through the browser's native <iframe> viewer using a
+// short-lived Supabase signed URL. Native rendering is dramatically more
+// resilient than react-pdf for arbitrary source PDFs (no worker setup, no
+// Vite asset path coupling, and the same defaults users already trust in
+// their browser). We intentionally do NOT initialize `pdfjs` here — having
+// two modules touch `pdfjs.GlobalWorkerOptions.workerSrc` was racing with
+// react-pdf's own default and silently breaking the uploaded-file PDF view.
 export function ArchivePdfViewerPanel({
-  archiveId,
+  archiveId: _archiveId,
   pdfStoragePath,
   title,
-  defaultProjectId,
+  originalUrl,
   onLoadError,
 }: ArchivePdfViewerPanelProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [numPages, setNumPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedText, setSelectedText] = useState("");
-  const [textToHighlight, setTextToHighlight] = useState("");
-  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
-  const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
-  const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const documentId = archiveId;
-
   useEffect(() => {
-    let activeUrl: string | null = null;
     let cancelled = false;
+    let revokeUrl: string | null = null;
+
     async function loadPdf() {
       setIsLoading(true);
       setError(null);
 
-      // Prefer signed URLs (same path used by existing PdfViewerPanel) for
-      // maximum compatibility with pdf.js. Fall back to blob download.
       const { data: signedData, error: signedError } = await supabase.storage
         .from("archives")
         .createSignedUrl(pdfStoragePath, 3600);
-      if (!signedError && signedData?.signedUrl) {
-        if (!cancelled) {
-          setPdfUrl(signedData.signedUrl);
-          setIsLoading(false);
-        }
+      if (!cancelled && !signedError && signedData?.signedUrl) {
+        setPdfUrl(signedData.signedUrl);
+        setIsLoading(false);
         return;
       }
 
       const { data, error: downloadError } = await supabase.storage
         .from("archives")
         .download(pdfStoragePath);
+      if (cancelled) return;
       if (downloadError || !data) {
-        if (!cancelled) {
-          setError("Failed to load archived PDF");
-          setIsLoading(false);
-          onLoadError?.();
-        }
+        console.error("Archive PDF download failed", {
+          path: pdfStoragePath,
+          signedError,
+          downloadError,
+        });
+        setError("Archived PDF unavailable");
+        setIsLoading(false);
+        onLoadError?.();
         return;
       }
-      activeUrl = URL.createObjectURL(data);
-      if (!cancelled) {
-        setPdfUrl(activeUrl);
-        setIsLoading(false);
-      }
+      revokeUrl = URL.createObjectURL(data);
+      setPdfUrl(revokeUrl);
+      setIsLoading(false);
     }
+
     loadPdf();
     return () => {
       cancelled = true;
-      if (activeUrl) URL.revokeObjectURL(activeUrl);
+      if (revokeUrl) URL.revokeObjectURL(revokeUrl);
     };
   }, [pdfStoragePath, onLoadError]);
-
-  const handleTextSelection = useCallback(() => {
-    if (isHighlightDrawerOpen) return;
-    const selection = window.getSelection();
-    const text = selection?.toString().trim();
-    if (!text) {
-      setSelectedText("");
-      setSelectionPosition(null);
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    setSelectedText(text);
-    setSelectionPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top - 10,
-    });
-  }, [isHighlightDrawerOpen]);
-
-  const handleClickOutside = useCallback((e: MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("[data-selection-tooltip]")) return;
-    setSelectedText("");
-    setSelectionPosition(null);
-  }, []);
-
-  useEffect(() => {
-    document.addEventListener("mouseup", handleTextSelection);
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mouseup", handleTextSelection);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [handleTextSelection, handleClickOutside]);
 
   if (isLoading) {
     return (
@@ -134,95 +86,50 @@ export function ArchivePdfViewerPanel({
 
   if (error || !pdfUrl) {
     return (
-      <div className="flex items-center justify-center h-full px-6">
-        <p className="text-sm text-muted-foreground">{error || "Archived PDF unavailable"}</p>
+      <div className="flex flex-col items-center justify-center h-full gap-3 p-6">
+        <FileText className="h-12 w-12 text-muted-foreground/50" />
+        <p className="text-muted-foreground text-sm">{error || "Archived PDF unavailable"}</p>
+        {originalUrl && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => window.open(originalUrl, "_blank", "noreferrer")}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open original
+          </Button>
+        )}
       </div>
     );
   }
 
+  const downloadName = title?.trim() || "archived.pdf";
+
   return (
     <div className="flex flex-col h-full">
-      <div className="shrink-0 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div className="shrink-0 border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
           <p className="text-sm font-medium truncate">{title || "Archived PDF"}</p>
         </div>
-        {numPages > 0 && (
-          <p className="text-xs text-muted-foreground mt-1">
-            {numPages} {numPages === 1 ? "page" : "pages"}
-          </p>
-        )}
+        <a
+          href={pdfUrl}
+          download={downloadName}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <Download className="h-3.5 w-3.5" />
+          Download
+        </a>
       </div>
-      <ScrollArea className="flex-1">
-        <div ref={containerRef} className="px-4 py-3">
-          <HighlightedContent
-            documentId={documentId}
-            onHighlightClick={(highlightId) => {
-              setEditingHighlightId(highlightId);
-              setIsHighlightDrawerOpen(true);
-            }}
-          >
-            <Document
-              file={pdfUrl}
-              onLoadSuccess={({ numPages: pageCount }) => setNumPages(pageCount)}
-              onLoadError={() => {
-                setError("Failed to render archived PDF");
-                onLoadError?.();
-              }}
-              loading={
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                </div>
-              }
-            >
-              {Array.from({ length: numPages }, (_, i) => (
-                <Page
-                  key={i}
-                  pageNumber={i + 1}
-                  renderTextLayer
-                  renderAnnotationLayer={false}
-                  width={containerRef.current?.clientWidth ? containerRef.current.clientWidth - 32 : undefined}
-                  className="mb-4"
-                />
-              ))}
-            </Document>
-          </HighlightedContent>
-        </div>
-      </ScrollArea>
-      {selectedText && selectionPosition && (
-        <div data-selection-tooltip>
-          <TextSelectionTooltip
-            selectedText={selectedText}
-            position={selectionPosition}
-            onHighlight={() => {
-              setTextToHighlight(selectedText);
-              setSelectedText("");
-              setSelectionPosition(null);
-              window.getSelection()?.removeAllRanges();
-              setIsHighlightDrawerOpen(true);
-            }}
-            onDismiss={() => {
-              setSelectedText("");
-              setSelectionPosition(null);
-              window.getSelection()?.removeAllRanges();
-            }}
-          />
-        </div>
-      )}
-      <HighlightDrawer
-        open={isHighlightDrawerOpen}
-        onOpenChange={(open) => {
-          setIsHighlightDrawerOpen(open);
-          if (!open) {
-            setTextToHighlight("");
-            setEditingHighlightId(null);
-          }
-        }}
-        selectedText={textToHighlight}
-        documentId={documentId}
-        editingHighlightId={editingHighlightId}
-        defaultProjectId={defaultProjectId}
-      />
+      <div className="flex-1 min-h-0 bg-muted/30">
+        <iframe
+          key={pdfUrl}
+          src={pdfUrl}
+          title={title || "Archived PDF"}
+          className="w-full h-full border-0"
+        />
+      </div>
     </div>
   );
 }
