@@ -1,0 +1,75 @@
+name: Deploy Production
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  validate-secrets:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate Required Secrets
+        run: |
+          [ -n "${{ secrets.SUPABASE_ACCESS_TOKEN }}" ] || (echo "❌ Missing SUPABASE_ACCESS_TOKEN" && exit 1)
+          [ -n "${{ secrets.SUPABASE_DB_PASSWORD }}" ] || (echo "❌ Missing SUPABASE_DB_PASSWORD" && exit 1)
+          [ -n "${{ secrets.SUPABASE_PROJECT_ID }}" ] || (echo "❌ Missing SUPABASE_PROJECT_ID" && exit 1)
+          [ -n "${{ secrets.NETLIFY_AUTH_TOKEN }}" ] || (echo "❌ Missing NETLIFY_AUTH_TOKEN" && exit 1)
+          [ -n "${{ secrets.NETLIFY_SITE_ID_PRODUCTION }}" ] || (echo "❌ Missing NETLIFY_SITE_ID_PRODUCTION" && exit 1)
+          echo "✅ Production secrets present"
+
+  deploy-backend-production:
+    needs: validate-secrets
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase Project
+        working-directory: services/mackinac-backend
+        run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+      - name: Run Database Migrations
+        working-directory: services/mackinac-backend
+        run: supabase db push -p "$SUPABASE_DB_PASSWORD"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      - name: Deploy Edge Functions
+        working-directory: services/mackinac-backend
+        run: |
+          FUNCTIONS=$(ls -d supabase/functions/*/ | grep -v "_shared" | grep -v "__tests__" | xargs -n 1 basename)
+          for func in $FUNCTIONS; do
+            supabase functions deploy "$func"
+          done
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+  deploy-web-production:
+    needs: validate-secrets
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci --workspaces=false --include-workspace-root=false
+      - name: Build web app
+        working-directory: apps/web
+        run: npm run build
+      - name: Install Netlify CLI
+        run: npm install -g netlify-cli
+      - name: Deploy to Netlify Production
+        run: netlify deploy --filter=apps/web --no-build --dir=apps/web/dist --site=${{ secrets.NETLIFY_SITE_ID_PRODUCTION }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }} --prod --message "production deploy ${{ github.sha }}"
