@@ -40,6 +40,19 @@ interface DocumentViewerPanelProps {
   defaultProjectId?: string;
 }
 
+function isSelectionWithinElement(
+  selection: Selection | null,
+  element: HTMLElement | null
+): boolean {
+  if (!selection || !element || selection.isCollapsed) return false;
+
+  const anchor = selection.anchorNode;
+  const focus = selection.focusNode;
+  if (!anchor || !focus) return false;
+
+  return element.contains(anchor) && element.contains(focus);
+}
+
 export function DocumentViewerPanel({
   docId,
   searchQuery: initialSearchQuery = '',
@@ -70,6 +83,7 @@ export function DocumentViewerPanel({
   
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -127,17 +141,25 @@ export function DocumentViewerPanel({
     return () => viewport.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
 
-  // Handle text selection in original tab
+  // Handle text selection in original tab (document pane only)
   const handleTextSelection = useCallback(() => {
     if (activeTab !== "original") return;
-    
+
     const selection = window.getSelection();
+    const panel = panelRef.current;
+
+    if (!isSelectionWithinElement(selection, panel)) {
+      setSelectedText("");
+      setSelectionPosition(null);
+      return;
+    }
+
     const text = selection?.toString().trim();
-    
+
     if (text && text.length > 0) {
       const range = selection?.getRangeAt(0);
       const rect = range?.getBoundingClientRect();
-      
+
       if (rect) {
         setSelectedText(text);
         setSelectionPosition({
@@ -151,20 +173,13 @@ export function DocumentViewerPanel({
     }
   }, [activeTab]);
 
-  // Clear selection when clicking outside
   const handleClickOutside = useCallback((e: MouseEvent) => {
     const target = e.target as HTMLElement;
-    // Don't clear if clicking on the tooltip itself
-    if (target.closest('[data-selection-tooltip]')) return;
-    
-    // Small delay to allow tooltip clicks to register
-    setTimeout(() => {
-      const selection = window.getSelection();
-      if (!selection?.toString().trim()) {
-        setSelectedText("");
-        setSelectionPosition(null);
-      }
-    }, 100);
+    if (target.closest("[data-selection-tooltip]")) return;
+    if (panelRef.current?.contains(target)) return;
+
+    setSelectedText("");
+    setSelectionPosition(null);
   }, []);
 
   useEffect(() => {
@@ -415,7 +430,7 @@ export function DocumentViewerPanel({
   ];
 
   return (
-    <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
+    <div ref={panelRef} className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
       {/* Search - always visible at top */}
       <div className="px-3 pt-2 pb-1 bg-white shrink-0">
         <DocumentSearch
