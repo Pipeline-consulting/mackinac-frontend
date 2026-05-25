@@ -183,6 +183,7 @@ export function WebsiteViewerPanel({
             pdfStoragePath={pdfStoragePath!}
             title={archiveTitle}
             originalUrl={originalUrl}
+            defaultProjectId={defaultProjectId}
             onLoadError={handlePdfUnavailable}
           />
         ) : viewMode === "saved" ? (
