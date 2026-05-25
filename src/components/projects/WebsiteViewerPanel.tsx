@@ -29,8 +29,10 @@ export function WebsiteViewerPanel({
   const [originalUrl, setOriginalUrl] = useState<string | null>(url || null);
   const [archiveTitle, setArchiveTitle] = useState<string | null>(null);
   const [pdfStoragePath, setPdfStoragePath] = useState<string | null>(null);
+  const [captureFormat, setCaptureFormat] = useState<string | null>(null);
   const [pdfLoadError, setPdfLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("saved");
+  const isSourcePdfArchive = captureFormat === "source-pdf";
 
   // Load archive metadata once and opportunistically switch to PDF mode when
   // the archive JSON contains `pdfStoragePath`.
@@ -55,11 +57,17 @@ export function WebsiteViewerPanel({
           .download(record.storage_path);
         if (fileError || !fileData || cancelled) return;
         const raw = await fileData.text();
-        const parsed = JSON.parse(raw) as { pdfStoragePath?: unknown };
+        const parsed = JSON.parse(raw) as { pdfStoragePath?: unknown; captureFormat?: unknown };
         if (typeof parsed.pdfStoragePath === "string" && parsed.pdfStoragePath.trim()) {
           setPdfStoragePath(parsed.pdfStoragePath);
           setViewMode((mode) => (mode === "saved" ? "pdf" : mode));
           setPdfLoadError(null);
+        }
+        if (typeof parsed.captureFormat === "string") {
+          setCaptureFormat(parsed.captureFormat);
+          if (parsed.captureFormat === "source-pdf" && typeof parsed.pdfStoragePath === "string") {
+            setViewMode("pdf");
+          }
         }
       } catch (err) {
         console.error("Failed to resolve archive URL:", err);
@@ -85,40 +93,54 @@ export function WebsiteViewerPanel({
     <div className="flex flex-col h-full">
       {/* Top bar */}
       <div className="shrink-0 border-b border-border px-3 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 bg-muted rounded-md p-0.5">
-          <Button
-            variant={viewMode === "saved" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={() => setViewMode("saved")}
-          >
-            <Globe className="h-3.5 w-3.5" />
-            Website
-          </Button>
-          <Button
-            variant={viewMode === "text" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={() => setViewMode("text")}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            Text
-          </Button>
-          {pdfStoragePath && (
+        {isSourcePdfArchive ? (
+          <div className="flex items-center gap-1 bg-muted rounded-md p-0.5">
             <Button
-              variant={viewMode === "pdf" ? "secondary" : "ghost"}
+              variant="secondary"
               size="sm"
               className="h-7 text-xs gap-1.5"
-              onClick={() => {
-                setPdfLoadError(null);
-                setViewMode("pdf");
-              }}
+              onClick={() => setViewMode("pdf")}
             >
               <File className="h-3.5 w-3.5" />
               PDF
             </Button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1 bg-muted rounded-md p-0.5">
+            <Button
+              variant={viewMode === "saved" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              onClick={() => setViewMode("saved")}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Website
+            </Button>
+            <Button
+              variant={viewMode === "text" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              onClick={() => setViewMode("text")}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Text
+            </Button>
+            {pdfStoragePath && (
+              <Button
+                variant={viewMode === "pdf" ? "secondary" : "ghost"}
+                size="sm"
+                className="h-7 text-xs gap-1.5"
+                onClick={() => {
+                  setPdfLoadError(null);
+                  setViewMode("pdf");
+                }}
+              >
+                <File className="h-3.5 w-3.5" />
+                PDF
+              </Button>
+            )}
+          </div>
+        )}
         {originalUrl && (
           <Button
             variant="ghost"
@@ -139,7 +161,15 @@ export function WebsiteViewerPanel({
             {pdfLoadError}
           </div>
         )}
-        {viewMode === "pdf" && pdfStoragePath ? (
+        {isSourcePdfArchive && pdfStoragePath ? (
+          <ArchivePdfViewerPanel
+            archiveId={archiveId}
+            pdfStoragePath={pdfStoragePath}
+            title={archiveTitle}
+            defaultProjectId={defaultProjectId}
+            onLoadError={handlePdfUnavailable}
+          />
+        ) : viewMode === "pdf" && pdfStoragePath ? (
           <ArchivePdfViewerPanel
             archiveId={archiveId}
             pdfStoragePath={pdfStoragePath}
