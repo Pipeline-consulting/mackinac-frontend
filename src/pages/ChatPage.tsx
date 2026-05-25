@@ -2041,7 +2041,7 @@ export default function ChatPage() {
                         rehypePlugins={[rehypeRaw]}
                         components={{
                           a: ({node, href, children, ...props}) => {
-                            const transformedHref = normalizeInternalLinks(href || '');
+                            const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';
                             const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
                             
                             if (isInternal) {
