@@ -2,6 +2,39 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.6 (2026-05-25)
+
+### Highlights
+- Improved feedback review UX by keeping status changes visible instantly and aligning status filters with ticket options.
+- Added feedback recording download support in the reviewer detail flow.
+- Fixed project assistant answer-feedback failures.
+- Improved document highlight behavior by scoping selection popups to the viewer and preserving scroll responsiveness while selecting/saving highlights.
+
+### Database migrations
+- `supabase/migrations/20260525100000_restore_message_feedback_user_policies.sql`
+
+### Technical details
+- Full commit range: `v0.2.5..v0.2.6`
+- Diff summary: 17 files changed, 934 insertions(+), 561 deletions(-)
+
+### Commits
+- 1934f48 - Keep feedback status changes visible instantly while reviewing.
+- 63d1a72 - Merge pull request #12 from Pipeline-consulting/fix/feedback-status-live-update
+- d9d2c70 - Limit highlight popup to the document viewer pane.
+- 9415394 - chore: update package-lock.json
+- a685ecc - Keep document scrolling responsive when selecting and saving highlights.
+- 5541348 - Fix project assistant answer feedback failing for users.
+- 8154f2a - Let reviewers download feedback screen recordings from the detail view.
+- 9e656be - Align feedback status filters with ticket status options.
+- eb76090 - Merge pull request #13 from Pipeline-consulting/fix/PIP-360-chat-selection-popup
+- 32142a4 - Merge branch 'staging' into fix/PIP-359-scroll-lock-on-highlight
+- d3176c8 - Merge pull request #14 from Pipeline-consulting/fix/PIP-359-scroll-lock-on-highlight
+- 6b9b228 - Merge pull request #15 from Pipeline-consulting/fix/PIP-288-feedback-error-banner
+- 89ce07e - Merge pull request #16 from Pipeline-consulting/brian/pip-285-improvement-add-download-button-for-user-submitted-feedback
+- ea9381c - Merge pull request #17 from Pipeline-consulting/brian/pip-283-improvement-feedback-status-options-are-misaligned
+
+---
+
 ## v0.2.5 (2026-05-21)
 
 ### Highlights
