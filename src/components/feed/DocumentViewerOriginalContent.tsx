@@ -1,0 +1,105 @@
+import { memo, useCallback, type RefObject } from "react";
+import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
+import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
+import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
+import { ContentParser } from "@/components/ContentParser";
+import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { formatDocumentBySource } from "@/utils/documentFormatter";
+
+type FormattedDocument = NonNullable<ReturnType<typeof formatDocumentBySource>>;
+
+interface DocumentViewerOriginalContentProps {
+  docId: string;
+  formattedDocument: FormattedDocument | null;
+  searchQuery: string;
+  currentMatchIndex: number;
+  contentRef: RefObject<HTMLDivElement>;
+  onMatchesFound: (count: number) => void;
+  onHighlightMarkClick: (highlightId: string) => void;
+}
+
+export const DocumentViewerOriginalContent = memo(function DocumentViewerOriginalContent({
+  docId,
+  formattedDocument,
+  searchQuery,
+  currentMatchIndex,
+  contentRef,
+  onMatchesFound,
+  onHighlightMarkClick,
+}: DocumentViewerOriginalContentProps) {
+  const handleHighlightClick = useCallback(
+    (highlightId: string) => onHighlightMarkClick(highlightId),
+    [onHighlightMarkClick]
+  );
+
+  if (!formattedDocument) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-sm text-muted-foreground">No original documentation available.</p>
+      </div>
+    );
+  }
+
+  return (
+    <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick}>
+      <div ref={contentRef} className="w-full">
+        <div className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
+          {formattedDocument.source === "Michigan Administrative Code" ? (
+            <MACDocumentFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : formattedDocument.source?.toLowerCase().includes("mackinac website") ? (
+            <MackinacArticleFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              authors={formattedDocument.metadata?.authors}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : formattedDocument.metadata?.article_name || formattedDocument.metadata?.article_title ? (
+            <ConstitutionDocumentFormatter
+              articleName={formattedDocument.metadata?.article_name}
+              articleTitle={formattedDocument.metadata?.article_title}
+              title={formattedDocument.metadata?.title}
+              content={formattedDocument.content}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : formattedDocument.source === "Michigan Compiled Laws" ||
+            formattedDocument.raw_data?.chapter ||
+            formattedDocument.raw_data?.act_info ? (
+            <MCLDocumentFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              actDescription={
+                formattedDocument.raw_data?.act_info?.act_description ||
+                formattedDocument.raw_data?.act_info?.description
+              }
+              actDocument={
+                formattedDocument.raw_data?.act_info?.act_document ||
+                formattedDocument.raw_data?.act_info?.act_number
+              }
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : (
+            <ContentParser
+              content={formattedDocument.content}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          )}
+        </div>
+      </div>
+    </HighlightedContent>
+  );
+});
