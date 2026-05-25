@@ -1,143 +1,177 @@
 # 08 — Railway Service Coordination
 
-## Background
+## Infrastructure Discovery (2026-05-25)
 
-Mackinac's REST API (`https://mackinac-backend-production.up.railway.app`) is part of the same `mackinac-backend` repository but is NOT yet imported into the monorepo. This document covers how to bring it under the monorepo's CI/CD control.
+Railway GraphQL API queried with project token. Infrastructure layout confirmed:
 
-## Target Structure
+### Railway Project: `mackinac`
 
-```txt
-services/mackinac-api/
-  package.json                # Railway service dependencies and scripts
-  src/
-    index.ts or index.js      # Entry point (TBD from source repo)
-    ...routes, middleware, etc
-  tsconfig.json               # If TypeScript
-  Dockerfile                  # If Railway uses custom build
-  .railway/                   # Railway config (if present in source)
-```
+- **Project ID:** `21ed0b2a-23e4-4d68-bdb5-100f667bd6ed`
+- **URL:** https://mackinac-backend-production.up.railway.app
 
-## Import Steps
+### Environments
 
-1. **Clone or inspect the external repo:**
-   ```bash
-   git clone https://github.com/Pipeline-consulting/mackinac-backend /tmp/mackinac-backend-source
-   ```
+| Environment | ID | Note |
+|-------------|-----|------|
+| `staging` | `3d2e5688-318f-49f4-b33a-43696d0884c1` | Active |
+| `production` | `5ab47c11-0454-4d60-b9cb-1064271f8ef2` | Active |
 
-2. **Identify Railway-specific files:**
-   - `package.json` and `package-lock.json` or `yarn.lock`
-   - `src/` or `dist/` directory
-   - `Dockerfile` or `railway.toml`
-   - Environment variable references (`.env.example` or docs)
-   - Any build scripts or health check endpoints
+### Services
 
-3. **Copy into monorepo:**
-   - Copy the Railway service code into `services/mackinac-api/`
-   - Do NOT copy Supabase files (those stay in `services/mackinac-backend/`)
-   - Do NOT copy `.git/`, `node_modules/`, `.github/workflows/` from old repo
-   - Update any relative path references if needed
+| Service | ID | Purpose | Dockerfile | Retire? |
+|---------|-----|---------|------------|---------|
+| `Mackinac-backend` | `a5e767f4-572e-433b-a952-b044718f0dbe` | FastAPI REST API | `Dockerfile` | Keep |
+| `Mackinac Worker` | `8b100940-2881-4506-bb71-07dff168062e` | Background task worker | `Dockerfile.tasks_worker` | Keep |
+| `mackinaw-center` | `b25378b1-1037-4a0f-9476-a1d2bc5cf188` | Frontend (Vite) staging | Native Node build | **RETIRE** |
 
-4. **Root workspace inclusion:**
-   - Ensure `package.json` in `services/mackinac-api/` exists
-   - Root `package.json` workspaces already covers `services/*`
-   - Run `npm install` at root to hoist shared deps (if applicable)
+### Deploy History
 
-## Railway Deploy Strategy
+- `Mackinac-backend` last deploy: 2026-05-25 15:54 UTC ✅
+- `Mackinac Worker` last deploy: 2026-05-25 15:54 UTC ✅
+- `mackinaw-center` last deploy: 2026-05-25 17:02 UTC ✅ (final deploy before retirement)
 
-### Method: GitHub Actions → Railway CLI
+---
 
-We will deploy via Railway CLI inside GitHub Actions (not via Railway auto-deploy from git). This gives us:
-- Trunk-based control (push to `main` → staging, release → production)
-- Explicit staging vs production service targeting
-- No ambiguity about monorepo subdirectory deploy
+## Target Deploy Model
 
-### Required Secrets (per GitHub Environment)
+### GitHub Actions → Railway CLI (v3+)
 
-| Secret | Staging Value | Production Value |
-|--------|---------------|------------------|
-| `RAILWAY_TOKEN` | Railway personal token | Railway personal token |
-| `RAILWAY_SERVICE_ID` | Staging service ID | Production service ID |
-
-Alternative: use `RAILWAY_PROJECT_ID` + service name if IDs are hard to manage.
-
-### Install Railway CLI in Actions
-
-```yaml
-- name: Install Railway CLI
-  run: npm install -g @railway/cli
-```
-
-### Deploy Command
+**Deploy commands:**
 
 ```bash
-railway up --service "$RAILWAY_SERVICE_ID" --dir services/mackinac-api --no-git
+# API Service
+railway up services/backend --path-as-root \
+  --service a5e767f4-572e-433b-a952-b044718f0dbe \
+  --environment staging \
+  --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed \
+  --message "staging deploy $GITHUB_SHA"
+
+# Worker Service
+railway up services/backend --path-as-root \
+  --service 8b100940-2881-4506-bb71-07dff168062e \
+  --environment staging \
+  --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed
 ```
 
-Or if using project + service name:
-```bash
-railway up --project "$RAILWAY_PROJECT_ID" --service "mackinac-api" --dir services/mackinac-api --no-git
-```
+### Why `--path-as-root`?
 
-## Railway Staging Service Setup
+Without `--path-as-root`, Railway uploads the entire monorepo root and looks for `Dockerfile` there. Since our Dockerfiles moved to `services/backend/`, we need `--path-as-root` so Railway treats `services/backend/` as the archive root.
 
-1. Create a new Railway project (or service within existing project) for staging.
-2. Set the deploy source to "CLI" (disable auto-deploy from git if enabled).
-3. Configure environment variables on the Railway staging service:
-   - `SUPABASE_URL` (staging Supabase URL)
-   - `SUPABASE_SERVICE_ROLE_KEY` (staging)
-   - Any other API-required env vars
-4. Set `RAILWAY_ROOT_DIR` or ensure the service knows to build from the `services/mackinac-api/` subdirectory.
-5. Test a manual deploy from local to verify:
-   ```bash
-   cd /path/to/monorepo
-   railway login
-   railway up --service <staging-id> --dir services/mackinac-api
-   ```
+---
 
-## Railway Production Service Setup
+## Required Secrets (GitHub Environments)
 
-1. Existing production service is `mackinac-backend-production.up.railway.app`.
-2. If Railway project auto-deploys from the old `mackinac-backend` repo:
-   - Temporarily disable auto-deploy
-   - Switch to CLI-only deploys
-   - Ensure `RAILWAY_TOKEN` has access
-3. Configure production env vars matching current production settings.
-4. After first successful monorepo deploy, retire the old git connection.
+| Secret | Environment | Value Source |
+|--------|-------------|--------------|
+| `RAILWAY_TOKEN` | `staging` + `production` | Personal token from https://railway.app/account/tokens |
+| `RAILWAY_SERVICE_ID_API` | `staging` + `production` | `a5e767f4-572e-433b-a952-b044718f0dbe` |
+| `RAILWAY_SERVICE_ID_WORKER` | `staging` + `production` | `8b100940-2881-4506-bb71-07dff168062e` |
+| `SUPABASE_ACCESS_TOKEN` | `staging` + `production` | Supabase personal access token |
+| `SUPABASE_PROJECT_ID` | `staging` | `cbhbaoloniafavgnqcqv` |
+| `SUPABASE_PROJECT_ID` | `production` | `jcfjsvbdugtabrvrbvgk` |
+| `SUPABASE_DB_PASSWORD` | `staging` + `production` | Project-specific DB password |
+| `NETLIFY_AUTH_TOKEN` | `staging` + `production` | Netlify personal token |
+| `NETLIFY_SITE_ID_STAGING` | `staging` | Netlify staging site ID |
+| `NETLIFY_SITE_ID_PRODUCTION` | `production` | Netlify production site ID |
+
+---
+
+## Pre-Cutover Actions
+
+### 1. Disable Railway Auto-Deploy
+
+In Railway dashboard → `mackinac` project:
+- `Mackinac-backend` → Settings → Disable auto-deploy
+- `Mackinac Worker` → Settings → Disable auto-deploy
+- `mackinaw-center` → Settings → Disable auto-deploy (or delete service after Netlify staging confirmed)
+
+### 2. Generate Personal Token
+
+1. Go to https://railway.app/account/tokens
+2. Create token named `mackinac-github-actions`
+3. Copy token value (shown once only)
+4. Add to GitHub secrets (both `staging` and `production` environments)
+
+### 3. Verify Service Dockerfile Paths
+
+In Railway dashboard:
+- `Mackinac-backend` → Settings → Build → Confirm Dockerfile path = `./Dockerfile`
+- `Mackinac Worker` → Settings → Build → Confirm Dockerfile path = `./Dockerfile.tasks_worker`
+
+With `--path-as-root services/backend`, Railway will find these files at the archive root.
+
+### 4. Set Staging Env Vars
+
+Ensure `Mackinac-backend` staging environment has:
+- `SUPABASE_URL` → staging Supabase URL
+- `SUPABASE_KEY` → staging anon key
+- `SUPABASE_SERVICE_ROLE_KEY` → staging service role key
+- `OPENAI_API_KEY`
+- `ANTHROPIC_API_KEY`
+- `PINECONE_API_KEY`
+- Other API-required vars
+
+---
 
 ## Monorepo Workflow Integration
 
-### In deploy-staging.yml
+### Deploy Staging
 
 ```yaml
   deploy-api-staging:
-    needs: validate-api-secrets
+    needs: validate-staging-secrets
     runs-on: ubuntu-latest
     environment: staging
     steps:
       - uses: actions/checkout@v4
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-      - name: Deploy to Railway Staging
-        run: railway up --service "${{ secrets.RAILWAY_SERVICE_ID_STAGING }}" --dir services/mackinac-api --no-git
+      - run: npm install -g @railway/cli
+      - run: |
+          railway up services/backend --path-as-root \
+            --service "${{ secrets.RAILWAY_SERVICE_ID_API }}" \
+            --environment staging \
+            --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed \
+            --message "staging deploy ${{ github.sha }}"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  deploy-worker-staging:
+    needs: validate-staging-secrets
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @railway/cli
+      - run: |
+          railway up services/backend --path-as-root \
+            --service "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" \
+            --environment staging \
+            --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed \
+            --message "staging deploy ${{ github.sha }}"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 ```
 
-### In deploy-production.yml
+### Deploy Production
 
-Same pattern but with `RAILWAY_SERVICE_ID_PRODUCTION`. Deploy this job inside the `production` environment so it waits for manual approval.
+Same pattern but `--environment production`, gated by manual approval.
+
+---
 
 ## Fallback / Rollback
 
-- Railway dashboard can trigger manual rollbacks to previous deployments.
-- Keep old `mackinac-backend` repo deployable until 2 successful Railway deploys from monorepo.
-- If Railway CLI deploy fails, the service continues running the last successful deployment.
+| Scenario | Action |
+|----------|--------|
+| Railway deploy fails | Last successful deployment remains running. Fix code, push new PR, retry. |
+| Manual rollback | Railway dashboard → service → select previous deployment → "Redeploy". |
+| Emergency revert | Revert commit on `main`, push, staging redeploys automatically. |
+| Old repo fallback | Re-enable Railway auto-deploy on old `mackinac-backend` repo temporarily. |
 
-## Open Questions (to resolve before cutover)
+---
 
-1. What is the Railway service stack? (Node/Express/Fastify? TypeScript?)
-2. Does the Railway service have a Dockerfile or use a standard Node build?
-3. What env vars does the Railway service need at runtime?
-4. Does the Railway service have a `/health` endpoint we can use for smoke tests?
-5. Is the Railway project one project with two services (staging + prod), or two separate projects?
-6. Does Railway auto-deploy from the old repo right now? If so, disable it before cutover.
+## Retirement Checklist
+
+After 2 successful monorepo deploys:
+- [ ] Archive old `Pipeline-consulting/mackinac-backend` repo
+- [ ] Delete `mackinaw-center` Railway service (if not already done)
+- [ ] Delete Railway auto-deploy git connection to old repo
+- [ ] Update `CLAUDE.md` with new service names

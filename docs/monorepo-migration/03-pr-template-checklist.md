@@ -81,11 +81,12 @@ This PR consolidates:
 ### Staging secrets
 - [ ] `SUPABASE_ACCESS_TOKEN`
 - [ ] `SUPABASE_DB_PASSWORD` (staging project)
-- [ ] `SUPABASE_PROJECT_ID` (staging ref)
+- [ ] `SUPABASE_PROJECT_ID` (staging ref: `cbhbaoloniafavgnqcqv`)
 - [ ] `NETLIFY_AUTH_TOKEN`
 - [ ] `NETLIFY_SITE_ID_STAGING`
 - [ ] `RAILWAY_TOKEN`
-- [ ] `RAILWAY_SERVICE_ID_STAGING` (or project-level mapping)
+- [ ] `RAILWAY_SERVICE_ID_API` (`a5e767f4-572e-433b-a952-b044718f0dbe`)
+- [ ] `RAILWAY_SERVICE_ID_WORKER` (`8b100940-2881-4506-bb71-07dff168062e`)
 
 ### Production secrets
 - [ ] `SUPABASE_ACCESS_TOKEN`
@@ -94,7 +95,8 @@ This PR consolidates:
 - [ ] `NETLIFY_AUTH_TOKEN`
 - [ ] `NETLIFY_SITE_ID_PRODUCTION`
 - [ ] `RAILWAY_TOKEN`
-- [ ] `RAILWAY_SERVICE_ID_PRODUCTION` (or project-level mapping)
+- [ ] `RAILWAY_SERVICE_ID_API` (`a5e767f4-572e-433b-a952-b044718f0dbe`)
+- [ ] `RAILWAY_SERVICE_ID_WORKER` (`8b100940-2881-4506-bb71-07dff168062e`)
 
 ---
 

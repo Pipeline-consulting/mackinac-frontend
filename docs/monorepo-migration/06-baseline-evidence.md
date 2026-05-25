@@ -80,23 +80,33 @@ Result: TBD — will be captured after `deno.json` is scaffolded.
 
 ## D) Railway API Baseline Checks
 
-### Source repo
+### Railway Project: `mackinac`
 
-- URL: `https://github.com/Pipeline-consulting/mackinac-backend`
-- Production URL: `https://mackinac-backend-production.up.railway.app`
+- URL: `https://mackinac-backend-production.up.railway.app`
+- Project ID: `21ed0b2a-23e4-4d68-bdb5-100f667bd6ed`
+
+### Services
+
+| Service | ID | Purpose | Environments |
+|---------|-----|---------|------------|
+| `Mackinac-backend` | `a5e767f4-572e-433b-a952-b044718f0dbe` | FastAPI REST API | staging, production |
+| `Mackinac Worker` | `8b100940-2881-4506-bb71-07dff168062e` | Background task worker | staging, production |
+| `mackinaw-center` | `b25378b1-1037-4a0f-9476-a1d2bc5cf188` | **LEGACY** Frontend staging (being retired) | staging |
 
 ### Current deploy method
 
-- TBD — needs inspection of `mackinac-backend` repo
-- Likely: git-based auto-deploy from Git → Railway
-- To transition to: GitHub Actions → Railway CLI
+- Git-based auto-deploy from old `Pipeline-consulting/mackinac-backend` repo
+- `Mackinac-backend` service uses `Dockerfile`
+- `Mackinac Worker` service uses `Dockerfile.tasks_worker`
+- `mackinaw-center` service deployed from repo root (Vite frontend) — **RETIRING**
 
-### Required for import
+### Target deploy method
 
-- Identify stack (Node? Express? Fastify? TypeScript?)
-- Identify entry point
-- Identify build command and dependencies
-- Snapshot `package.json` and `src/` structure
+- GitHub Actions → Railway CLI (`railway up`) with `--service`, `--environment`, `--project` flags
+- Monorepo subdirectory: `services/backend/`
+- `--path-as-root` to treat `services/backend/` as archive root
+- Staging: push to `main` → `--environment staging`
+- Production: release publish → `--environment production`
 
 ---
 
@@ -104,39 +114,57 @@ Result: TBD — will be captured after `deno.json` is scaffolded.
 
 ### `.github/workflows/pr-check.yml`
 - Trigger: `pull_request` on `main`
-- Jobs: frontend lint + build (unconditional, no path filters)
-- Backend check: `supabase db lint` on `services/mackinac-backend`
-- **Missing:** Deno lint, migration conflict detection, Railway checks
+- Jobs:
+  1. `changes` — `dorny/paths-filter` detects web/supabase/backend changes
+  2. `web-lint-build` — conditional on `apps/web/**` changes
+  3. `supabase-lint-migrations` — conditional on `services/supabase/**` changes
+  4. `backend-check` — conditional on `services/backend/**` changes (Python flake8 + mypy + pytest)
 
 ### `.github/workflows/deploy-staging.yml`
 - Trigger: `push` on `main`, `workflow_dispatch`
 - Jobs:
-  1. Validate secrets
-  2. Deploy backend staging (Supabase migrations + edge functions)
-  3. Deploy web staging (Netlify via CLI)
-- **Risk:** uses repo-level secrets. No staging Supabase project defined yet.
-- **Missing:** Railway deploy, backend lint/test gate before deploy
+  1. `supabase-lint` — Deno lint gate on edge functions
+  2. `backend-lint-test` — Python flake8 + pytest gate
+  3. `validate-staging-secrets` — needs both lint/test jobs
+  4. `deploy-supabase-staging` — Supabase migrations + edge functions
+  5. `deploy-api-staging` — Railway API service to staging env
+  6. `deploy-worker-staging` — Railway Worker service to staging env
+  7. `deploy-web-staging` — Netlify deploy with `--alias=dev`
 
 ### `.github/workflows/deploy-production.yml`
 - Trigger: `release.published`, `workflow_dispatch`
 - Jobs:
-  1. Validate secrets
-  2. Deploy backend production (Supabase migrations + edge functions)
-  3. Deploy web production (Netlify via CLI)
-- **Missing:** Railway deploy, manual approval gate (environment may not be configured)
+  1. `supabase-lint`
+  2. `backend-lint-test`
+  3. `validate-production-secrets` — gated by manual approval
+  4. `deploy-supabase-production`
+  5. `deploy-api-production`
+  6. `deploy-worker-production`
+  7. `deploy-web-production` — Netlify deploy with `--prod`
 
 ---
 
 ## F) Netlify Baseline
 
-Known URLs:
-- Production: TBD
-- Staging: TBD
+### Netlify Known URLs
 
-Target-state change (planned):
-- Keep Netlify hosting
-- Move deploy orchestration to GitHub Actions
-- Disable Netlify auto git deploy after successful GH-driven validation
+| Env | URL | Status |
+|-----|-----|--------|
+| Production | TBD | Served by current Railway setup — being migrated to Netlify |
+| Staging | TBD | `mackinaw-center` Railway service exists but is being retired |
+
+### Railway Frontend Service (LegacY)
+
+- Service: `mackinaw-center` (`b25378b1-1037-4a0f-9476-a1d2bc5cf188`)
+- Last deploy: 2026-05-25 17:02 UTC (SUCCESS)
+- **Status:** Will be retired after Netlify staging is confirmed working
+
+### Target-state deploy source
+
+- Frontend: GitHub Actions → Netlify CLI
+- Supabase: GitHub Actions → Supabase CLI
+- Railway API/Worker: GitHub Actions → Railway CLI
+- Disable all Railway auto-deploy from Git after cutover
 
 ---
 
@@ -148,24 +176,30 @@ Target-state change (planned):
 | FE build | PASS | Verify actual run before cutover |
 | Backend deno lint | TBD | Needs `deno.json` added first |
 | Backend tests | N/A | No tests present |
+| Backend Python lint | TBD | flake8 + mypy via Poetry |
+| Backend tests | TBD | pytest in `tests/` (needs env vars) |
 | Migration timestamps unique | PASS | 34 migrations, no duplicates |
-| Railway API build | TBD | Needs repo inspection |
+| Railway project discovered | PASS | 1 project, 2 envs, 3 services |
+| Railway service IDs confirmed | PASS | API + Worker IDs known |
 | CI workflow inventory captured | YES | 3 files documented above |
-| Netlify config captured | PENDING | Need staging + prod site IDs |
-| Railway service config captured | PENDING | Need staging + prod service IDs |
+| Netlify site IDs captured | PENDING | Need staging + prod IDs |
+| GitHub Environments configured | PENDING | Need staging + prod setup |
+| Railway auto-deploy disabled | PENDING | After first GH deploy succeeds |
 
 ---
 
 ## H) Acceptance Gate for Starting Migration
 
 Before structural moves or CI changes:
-- [x] Supabase code already present in `services/mackinac-backend/`
+  - `services/mackinac-backend/` → renamed to `services/supabase/`
 - [x] FE already present in `apps/web/`
-- [ ] `deno.json` added and backend lint passes
-- [ ] Railway API repo inspected and import plan locked
+- [ ] `deno.json` added to `services/supabase/` and lint passes
+- [x] Railway API imported into `services/backend/` (Python FastAPI + scrapers + notebooks + tests)
 - [ ] Staging Supabase project created and linked
 - [ ] Railway staging service configured
-- [ ] GitHub Environments (`staging`, `production`) configured with all secrets
+- [ ] GitHub Environments (`staging`, `production`) configured with all secrets (Supabase + Netlify + Railway)
 - [ ] Netlify staging + production site IDs confirmed
+- [ ] Railway service IDs confirmed (API + Worker staging + production)
+- [ ] `mackinaw-center` Railway staging frontend retired (Netlify staging replaces it)
 
 Once all boxes checked, migration is ready for Phase 5 (CI/CD consolidation).

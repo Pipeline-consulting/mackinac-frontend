@@ -49,7 +49,8 @@ jobs:
           [ -n "${{ secrets.NETLIFY_AUTH_TOKEN }}" ] || (echo "❌ Missing NETLIFY_AUTH_TOKEN" && exit 1)
           [ -n "${{ secrets.NETLIFY_SITE_ID_PRODUCTION }}" ] || (echo "❌ Missing NETLIFY_SITE_ID_PRODUCTION" && exit 1)
           [ -n "${{ secrets.RAILWAY_TOKEN }}" ] || (echo "❌ Missing RAILWAY_TOKEN" && exit 1)
-          [ -n "${{ secrets.RAILWAY_SERVICE_ID_PRODUCTION }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_PRODUCTION" && exit 1)
+          [ -n "${{ secrets.RAILWAY_SERVICE_ID_API }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_API" && exit 1)
+          [ -n "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_WORKER" && exit 1)
           echo "✅ Production secrets present"
 
   deploy-supabase-production:
@@ -87,16 +88,27 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
-  deploy-backend-production:
+  deploy-api-production:
     needs: validate-production-secrets
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-      - name: Deploy to Railway Production
-        run: railway up --service "${{ secrets.RAILWAY_SERVICE_ID_PRODUCTION }}" --dir services/backend --no-git
+      - run: npm install -g @railway/cli
+      - name: Deploy API to Railway Production
+        run: railway up services/backend --path-as-root --service "${{ secrets.RAILWAY_SERVICE_ID_API }}" --environment production --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed --message "production deploy ${{ github.sha }}"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  deploy-worker-production:
+    needs: validate-production-secrets
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @railway/cli
+      - name: Deploy Worker to Railway Production
+        run: railway up services/backend --path-as-root --service "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" --environment production --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed --message "production deploy ${{ github.sha }}"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 

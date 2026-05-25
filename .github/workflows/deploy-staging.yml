@@ -50,7 +50,8 @@ jobs:
           [ -n "${{ secrets.NETLIFY_AUTH_TOKEN }}" ] || (echo "❌ Missing NETLIFY_AUTH_TOKEN" && exit 1)
           [ -n "${{ secrets.NETLIFY_SITE_ID_STAGING }}" ] || (echo "❌ Missing NETLIFY_SITE_ID_STAGING" && exit 1)
           [ -n "${{ secrets.RAILWAY_TOKEN }}" ] || (echo "❌ Missing RAILWAY_TOKEN" && exit 1)
-          [ -n "${{ secrets.RAILWAY_SERVICE_ID_STAGING }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_STAGING" && exit 1)
+          [ -n "${{ secrets.RAILWAY_SERVICE_ID_API }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_API" && exit 1)
+          [ -n "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_WORKER" && exit 1)
           echo "✅ Staging secrets present"
 
   deploy-supabase-staging:
@@ -88,16 +89,28 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
-  deploy-backend-staging:
+  deploy-api-staging:
     needs: validate-staging-secrets
     runs-on: ubuntu-latest
     environment: staging
     steps:
       - uses: actions/checkout@v4
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-      - name: Deploy to Railway Staging
-        run: railway up --service "${{ secrets.RAILWAY_SERVICE_ID_STAGING }}" --dir services/backend --no-git
+      - run: npm install -g @railway/cli
+      - name: Deploy API to Railway Staging
+        run: railway up services/backend --path-as-root --service "${{ secrets.RAILWAY_SERVICE_ID_API }}" --environment staging --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed --message "staging deploy ${{ github.sha }}"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  deploy-worker-staging:
+    needs: validate-staging-secrets
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @railway/cli
+      - name: Deploy Worker to Railway Staging
+        # Uses Dockerfile.tasks_worker configured in Railway dashboard for this service
+        run: railway up services/backend --path-as-root --service "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" --environment staging --project 21ed0b2a-23e4-4d68-bdb5-100f667bd6ed --message "staging deploy ${{ github.sha }}"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
