@@ -47,7 +47,6 @@ jobs:
           [ -n "${{ secrets.SUPABASE_DB_PASSWORD }}" ] || (echo "❌ Missing SUPABASE_DB_PASSWORD" && exit 1)
           [ -n "${{ secrets.SUPABASE_PROJECT_ID }}" ] || (echo "❌ Missing SUPABASE_PROJECT_ID" && exit 1)
           [ -n "${{ secrets.NETLIFY_AUTH_TOKEN }}" ] || (echo "❌ Missing NETLIFY_AUTH_TOKEN" && exit 1)
-          [ -n "${{ secrets.NETLIFY_SITE_ID_PRODUCTION }}" ] || (echo "❌ Missing NETLIFY_SITE_ID_PRODUCTION" && exit 1)
           [ -n "${{ secrets.RAILWAY_TOKEN }}" ] || (echo "❌ Missing RAILWAY_TOKEN" && exit 1)
           [ -n "${{ secrets.RAILWAY_SERVICE_ID_API }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_API" && exit 1)
           [ -n "${{ secrets.RAILWAY_SERVICE_ID_WORKER }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_WORKER" && exit 1)
@@ -132,4 +131,12 @@ jobs:
       - name: Install Netlify CLI
         run: npm install -g netlify-cli
       - name: Deploy to Netlify Production
-        run: netlify deploy --filter=apps/web --no-build --dir=apps/web/dist --site=${{ secrets.NETLIFY_SITE_ID_PRODUCTION }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }} --prod --message "production deploy ${{ github.sha }}"
+        run: |
+          netlify deploy \
+            --filter=apps/web \
+            --no-build \
+            --dir=apps/web/dist \
+            --site=56f3e098-3366-4204-9f56-e2ac01a9518d \
+            --auth=${{ secrets.NETLIFY_AUTH_TOKEN }} \
+            --prod \
+            --message "production deploy ${{ github.sha }}"

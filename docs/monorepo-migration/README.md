@@ -59,9 +59,11 @@ This folder contains the planning and execution docs for migrating Mackinac into
 
 | Service | Staging | Production |
 |---------|---------|------------|
-| Frontend | Netlify staging site | Netlify production site |
+| Frontend | Netlify branch deploy (`--alias=dev`) | Netlify production deploy (`--prod`) |
+| Netlify Site | `56f3e098-3366-4204-9f56-e2ac01a9518d` (same site for both) | Same site |
 | Supabase | `cbhbaoloniafavgnqcqv` | `jcfjsvbdugtabrvrbvgk` |
-| Railway API | TBD (Railway staging service) | `https://mackinac-backend-production.up.railway.app` |
+| Railway API | `Mackinac-backend` service, staging env | `Mackinac-backend` service, production env |
+| Railway Worker | `Mackinac Worker` service, staging env | `Mackinac Worker` service, production env |
 
 ## Decision Log
 
