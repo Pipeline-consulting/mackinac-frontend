@@ -33,6 +33,7 @@ export function ArchivePdfViewerPanel({
   const [numPages, setNumPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [renderFailed, setRenderFailed] = useState(false);
 
   const [selectedText, setSelectedText] = useState("");
   const [textToHighlight, setTextToHighlight] = useState("");
@@ -49,6 +50,21 @@ export function ArchivePdfViewerPanel({
     async function loadPdf() {
       setIsLoading(true);
       setError(null);
+      setRenderFailed(false);
+
+      // Prefer signed URLs (same path used by existing PdfViewerPanel) for
+      // maximum compatibility with pdf.js. Fall back to blob download.
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from("archives")
+        .createSignedUrl(pdfStoragePath, 3600);
+      if (!signedError && signedData?.signedUrl) {
+        if (!cancelled) {
+          setPdfUrl(signedData.signedUrl);
+          setIsLoading(false);
+        }
+        return;
+      }
+
       const { data, error: downloadError } = await supabase.storage
         .from("archives")
         .download(pdfStoragePath);
@@ -141,6 +157,13 @@ export function ArchivePdfViewerPanel({
       </div>
       <ScrollArea className="flex-1">
         <div ref={containerRef} className="px-4 py-3">
+          {renderFailed ? (
+            <iframe
+              src={pdfUrl}
+              title={title || "Archived PDF"}
+              className="w-full min-h-[80vh] border rounded-md bg-background"
+            />
+          ) : (
           <HighlightedContent
             documentId={documentId}
             onHighlightClick={(highlightId) => {
@@ -152,8 +175,9 @@ export function ArchivePdfViewerPanel({
               file={pdfUrl}
               onLoadSuccess={({ numPages: pageCount }) => setNumPages(pageCount)}
               onLoadError={() => {
-                setError("Failed to render archived PDF");
-                onLoadError?.();
+                // Some PDFs fail parsing in pdf.js but still render fine in
+                // the browser's native PDF viewer. Keep the user on PDF mode.
+                setRenderFailed(true);
               }}
               loading={
                 <div className="flex items-center justify-center py-12">
@@ -173,6 +197,7 @@ export function ArchivePdfViewerPanel({
               ))}
             </Document>
           </HighlightedContent>
+          )}
         </div>
       </ScrollArea>
       {selectedText && selectionPosition && (
