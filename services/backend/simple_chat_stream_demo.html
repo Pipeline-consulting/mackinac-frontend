@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Chat Stream Demo - DSPy Streaming</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        select:disabled {
+            background-color: #f8f9fa;
+            color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        
+        button {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .response-section {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .response-section h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .streaming-response {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            min-height: 100px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .status-message {
+            background-color: #e8f4f8;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            color: #0c5460;
+            font-style: italic;
+        }
+        
+        .token-answer {
+            color: #2c3e50;
+            font-weight: normal;
+        }
+        
+        .token-references {
+            color: #8e44ad;
+            font-weight: bold;
+        }
+        
+        .error-message {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            color: #721c24;
+        }
+        
+        .completion-info {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            color: #155724;
+            font-size: 14px;
+        }
+        
+        .file-upload {
+            margin-top: 10px;
+        }
+        
+        .file-info {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Simple Chat Stream Demo - DSPy Streaming</h1>
+        <p style="text-align: center; color: #7f8c8d; margin-bottom: 30px;">
+            Test the new streaming simple chat endpoint with real-time token streaming
+        </p>
+        
+        <form id="chatForm">
+            <div class="form-group">
+                <label for="userId">User ID:</label>
+                <input type="text" id="userId" value="demo_user_123" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="query">Question:</label>
+                <textarea id="query" placeholder="Ask a question about Michigan policy documents..." required>What are the requirements for obtaining a business license in Michigan?</textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="conversationId">Conversation ID (optional):</label>
+                <input type="text" id="conversationId" placeholder="Leave empty for new conversation">
+            </div>
+            
+            <div class="form-group">
+                <label for="sourceId">Source ID (optional):</label>
+                <select id="sourceId">
+                    <option value="">Loading sources...</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="files">Upload Files (optional):</label>
+                <input type="file" id="files" multiple accept=".png,.jpg,.jpeg,.pdf">
+                <div class="file-info" id="fileInfo" style="display: none;"></div>
+            </div>
+            
+            <button type="submit" id="submitBtn">Send Question</button>
+            <button type="button" id="clearBtn" style="margin-left: 10px; background-color: #e74c3c;">Clear Response</button>
+        </form>
+        
+        <div class="response-section">
+            <h3>Streaming Response:</h3>
+            <div id="response" class="streaming-response">Ready to receive streaming response...</div>
+            <div id="stats" class="stats" style="display: none;">
+                <span id="tokenCount">Tokens: 0</span>
+                <span id="statusInfo">Status: Ready</span>
+                <span id="timeInfo">Time: --</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('chatForm');
+        const responseDiv = document.getElementById('response');
+        const submitBtn = document.getElementById('submitBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const fileInput = document.getElementById('files');
+        const fileInfo = document.getElementById('fileInfo');
+        const statsDiv = document.getElementById('stats');
+        const tokenCount = document.getElementById('tokenCount');
+        const statusInfo = document.getElementById('statusInfo');
+        const timeInfo = document.getElementById('timeInfo');
+
+        let tokenCounter = 0;
+        let startTime = null;
+        let referencesStarted = false;
+
+        // Load sources on page load
+        async function loadSources() {
+            try {
+                const sourceSelect = document.getElementById('sourceId');
+                sourceSelect.innerHTML = '<option value="">Loading sources...</option>';
+                sourceSelect.disabled = true;
+                
+                const response = await fetch('/sources');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                sourceSelect.innerHTML = '<option value="">Default Source</option>';
+                
+                if (data.sources && data.sources.length > 0) {
+                    data.sources.forEach(source => {
+                        const option = document.createElement('option');
+                        option.value = source.id;
+                        option.textContent = source.name || `Source ${source.id}`;
+                        sourceSelect.appendChild(option);
+                    });
+                    console.log('Sources loaded:', data.sources.length);
+                } else {
+                    const option = document.createElement('option');
+                    option.value = "";
+                    option.textContent = "No sources available";
+                    sourceSelect.appendChild(option);
+                }
+                
+                sourceSelect.disabled = false;
+            } catch (error) {
+                console.error('Error loading sources:', error);
+                const sourceSelect = document.getElementById('sourceId');
+                sourceSelect.innerHTML = '<option value="">Error loading sources</option>';
+                sourceSelect.disabled = false;
+            }
+        }
+
+        // Load sources when page loads
+        document.addEventListener('DOMContentLoaded', loadSources);
+
+        // File upload handling
+        fileInput.addEventListener('change', function() {
+            const files = this.files;
+            if (files.length > 0) {
+                let fileList = 'Selected files:\n';
+                for (let file of files) {
+                    fileList += `• ${file.name} (${(file.size / 1024).toFixed(1)} KB)\n`;
+                }
+                fileInfo.textContent = fileList;
+                fileInfo.style.display = 'block';
+            } else {
+                fileInfo.style.display = 'none';
+            }
+        });
+
+        // Clear response
+        clearBtn.addEventListener('click', function() {
+            responseDiv.innerHTML = 'Ready to receive streaming response...';
+            statsDiv.style.display = 'none';
+            tokenCounter = 0;
+            referencesStarted = false;
+        });
+
+        // Form submission
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            
+            const userId = document.getElementById('userId').value;
+            const query = document.getElementById('query').value;
+            const conversationId = document.getElementById('conversationId').value;
+            const sourceId = document.getElementById('sourceId').value;
+            const files = document.getElementById('files').files;
+            
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="loading"></span> Streaming...';
+            responseDiv.innerHTML = '';
+            statsDiv.style.display = 'flex';
+            tokenCounter = 0;
+            referencesStarted = false;
+            startTime = Date.now();
+            
+            // Create FormData
+            const formData = new FormData();
+            formData.append('user_id', userId);
+            formData.append('query', query);
+            if (conversationId) formData.append('conversation_id', conversationId);
+            if (sourceId) formData.append('source_id', sourceId);
+            
+            // Add files if any
+            for (let file of files) {
+                formData.append('files', file);
+            }
+            
+            try {
+                // Use fetch with streaming for POST requests
+                const response = await fetch('/simple_chat_stream', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop(); // Keep incomplete line in buffer
+                    
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.slice(6));
+                                handleStreamData(data);
+                            } catch (e) {
+                                console.error('Error parsing JSON:', e);
+                            }
+                        }
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                responseDiv.innerHTML += `<div class="error-message">Error: ${error.message}</div>`;
+                statusInfo.textContent = 'Status: Error';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Send Question';
+            }
+        });
+        
+        function handleStreamData(data) {
+            const currentTime = Date.now();
+            const elapsed = startTime ? ((currentTime - startTime) / 1000).toFixed(1) : '0.0';
+            timeInfo.textContent = `Time: ${elapsed}s`;
+            
+            switch (data.type) {
+                case 'token':
+                    tokenCounter++;
+                    const tokenClass = data.field === 'answer' ? 'token-answer' : 'token-references';
+                    
+                    // Only add [Ref] prefix once at the start of references
+                    let tokenPrefix = '';
+                    if (data.field === 'references' && !referencesStarted) {
+                        tokenPrefix = '[Ref] ';
+                        referencesStarted = true;
+                    }
+                    
+                    responseDiv.innerHTML += `<span class="${tokenClass}">${tokenPrefix}${data.content}</span>`;
+                    tokenCount.textContent = `Tokens: ${tokenCounter}`;
+                    statusInfo.textContent = `Status: Streaming ${data.field}`;
+                    break;
+                    
+                case 'status':
+                    responseDiv.innerHTML += `<div class="status-message">${data.message}</div>`;
+                    statusInfo.textContent = 'Status: Processing';
+                    break;
+                    
+                case 'final':
+                    responseDiv.innerHTML += `<div class="completion-info">✅ Final Response Received</div>`;
+                    statusInfo.textContent = 'Status: Complete';
+                    break;
+                    
+                case 'completion':
+                    responseDiv.innerHTML += `<div class="completion-info">
+                        🎉 Streaming Complete!<br>
+                        Answer Length: ${data.answer_length} characters<br>
+                        References Length: ${data.references_length} characters<br>
+                        Total Time: ${data.total_time.toFixed(2)} seconds
+                    </div>`;
+                    statusInfo.textContent = 'Status: Complete';
+                    break;
+                    
+                case 'error':
+                    responseDiv.innerHTML += `<div class="error-message">❌ Error: ${data.error}</div>`;
+                    statusInfo.textContent = 'Status: Error';
+                    break;
+            }
+            
+            // Auto-scroll to bottom
+            responseDiv.scrollTop = responseDiv.scrollHeight;
+        }
+    </script>
+</body>
+</html>

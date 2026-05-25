@@ -1,0 +1,65 @@
+FROM python:3.11-slim as builder
+
+# Install build dependencies required by Python packages.
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Poetry
+RUN pip install poetry
+
+# Configure Poetry
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VENV_IN_PROJECT=1 \
+    POETRY_CACHE_DIR=/opt/poetry_cache
+
+WORKDIR /app
+
+# Copy dependency files
+COPY pyproject.toml poetry.lock* ./
+COPY requirements.tasks_worker.txt ./
+
+# Install runtime dependencies into a project-local venv
+RUN python -m venv .venv && \
+    . .venv/bin/activate && \
+    poetry install --only=main && \
+    pip install --no-cache-dir -r requirements.tasks_worker.txt && \
+    rm -rf $POETRY_CACHE_DIR
+
+FROM python:3.11-slim as runtime
+
+# Runtime utilities (curl is used for healthcheck)
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r appuser && useradd -r -g appuser -m -d /home/appuser appuser
+
+WORKDIR /app
+
+ENV VIRTUAL_ENV=/app/.venv
+COPY --from=builder ${VIRTUAL_ENV} ${VIRTUAL_ENV}
+ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+
+# Copy backend source required by worker app
+COPY backend/ ./backend/
+
+# Worker defaults (override in deployment environment)
+ENV PYTHONUNBUFFERED=1 \
+    SUPABASE_URL="" \
+    SUPABASE_KEY="" \
+    OPENAI_API_KEY="" \
+    OPENAI_WEB_SEARCH_MODEL="gpt-4o" \
+    TASKS_WORKER_PORT="8010"
+
+RUN chown -R appuser:appuser /app /home/appuser
+USER appuser
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:${TASKS_WORKER_PORT}/worker/health || exit 1
+
+EXPOSE 8010
+
+CMD ["sh", "-c", "uvicorn backend.tasks.worker_app:app --host 0.0.0.0 --port ${TASKS_WORKER_PORT}"]

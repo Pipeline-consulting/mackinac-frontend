@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install Python deps for MCL scraper and Playwright browser/runtime deps.
+RUN pip install --no-cache-dir playwright beautifulsoup4 python-dotenv pymongo && \
+    playwright install --with-deps chromium
+
+# Copy scraper source.
+COPY scrapers/ ./scrapers/
+
+WORKDIR /app/scrapers
+
+# Run hierarchical MCL scraper for all chapters in headless mode.
+CMD ["python", "mcl_hierarchical.py", "--max-chapters", "0", "--headless"]

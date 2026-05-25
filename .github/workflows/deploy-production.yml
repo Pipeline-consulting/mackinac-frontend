@@ -6,7 +6,38 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate-secrets:
+  supabase-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Lint Supabase functions
+        working-directory: services/supabase
+        run: deno lint supabase/functions/
+
+  backend-lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install dependencies
+        working-directory: services/backend
+        run: poetry install --only=main,dev
+      - name: Lint with flake8
+        working-directory: services/backend
+        run: poetry run flake8 backend/ --max-line-length=88 --extend-ignore=E203
+      - name: Run tests
+        working-directory: services/backend
+        run: poetry run pytest tests/ -x || echo "⚠️ Tests optional for deploy gate"
+
+  validate-production-secrets:
+    needs: [supabase-lint, backend-lint-test]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -17,10 +48,12 @@ jobs:
           [ -n "${{ secrets.SUPABASE_PROJECT_ID }}" ] || (echo "❌ Missing SUPABASE_PROJECT_ID" && exit 1)
           [ -n "${{ secrets.NETLIFY_AUTH_TOKEN }}" ] || (echo "❌ Missing NETLIFY_AUTH_TOKEN" && exit 1)
           [ -n "${{ secrets.NETLIFY_SITE_ID_PRODUCTION }}" ] || (echo "❌ Missing NETLIFY_SITE_ID_PRODUCTION" && exit 1)
+          [ -n "${{ secrets.RAILWAY_TOKEN }}" ] || (echo "❌ Missing RAILWAY_TOKEN" && exit 1)
+          [ -n "${{ secrets.RAILWAY_SERVICE_ID_PRODUCTION }}" ] || (echo "❌ Missing RAILWAY_SERVICE_ID_PRODUCTION" && exit 1)
           echo "✅ Production secrets present"
 
-  deploy-backend-production:
-    needs: validate-secrets
+  deploy-supabase-production:
+    needs: validate-production-secrets
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -28,32 +61,47 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-
       - name: Link Supabase Project
-        working-directory: services/mackinac-backend
+        working-directory: services/supabase
         run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
       - name: Run Database Migrations
-        working-directory: services/mackinac-backend
+        working-directory: services/supabase
         run: supabase db push -p "$SUPABASE_DB_PASSWORD"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-
       - name: Deploy Edge Functions
-        working-directory: services/mackinac-backend
+        working-directory: services/supabase
         run: |
           FUNCTIONS=$(ls -d supabase/functions/*/ | grep -v "_shared" | grep -v "__tests__" | xargs -n 1 basename)
+          NO_JWT="send-welcome-email send-password-reset send-contact-email send-invite-email send-reminder-email test-resend send-otp verify-otp groq-transcribe groq-analyze-answers send-meeting-notes get-source-structure archive-url"
           for func in $FUNCTIONS; do
-            supabase functions deploy "$func"
+            if echo "$NO_JWT" | grep -qw "$func"; then
+              supabase functions deploy "$func" --no-verify-jwt
+            else
+              supabase functions deploy "$func"
+            fi
           done
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
+  deploy-backend-production:
+    needs: validate-production-secrets
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+      - name: Deploy to Railway Production
+        run: railway up --service "${{ secrets.RAILWAY_SERVICE_ID_PRODUCTION }}" --dir services/backend --no-git
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
   deploy-web-production:
-    needs: validate-secrets
+    needs: validate-production-secrets
     runs-on: ubuntu-latest
     environment: production
     steps:

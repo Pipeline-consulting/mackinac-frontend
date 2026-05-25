@@ -3,11 +3,15 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "services/*"
+    "services/*",
+    "packages/*"
   ],
   "scripts": {
     "web:dev": "npm run dev -w apps/web",
     "web:build": "npm run build -w apps/web",
-    "web:lint": "npm run lint -w apps/web"
+    "web:lint": "npm run lint -w apps/web",
+    "supabase:lint": "cd services/supabase && deno lint supabase/functions/",
+    "supabase:functions": "cd services/supabase && supabase functions serve",
+    "supabase:deploy": "cd services/supabase && supabase functions deploy"
   }
 }

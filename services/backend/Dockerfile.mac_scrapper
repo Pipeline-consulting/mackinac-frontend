@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install Python deps for Michigan Admin Code scraper and Playwright browser/runtime deps.
+RUN pip install --no-cache-dir playwright beautifulsoup4 python-dotenv pymongo && \
+    playwright install --with-deps chromium
+
+# Copy scraper source.
+COPY scrapers/ ./scrapers/
+
+WORKDIR /app/scrapers
+
+# Run Michigan Administrative Code scraper in headless mode by default.
+CMD ["python", "michigan_admin_code.py", "--headless"]
