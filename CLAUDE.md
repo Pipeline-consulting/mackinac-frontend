@@ -4,35 +4,54 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Mackinaw Center is a React-based regulatory compliance platform for tracking Michigan state regulations with AI-powered assistance. Built with React 18, TypeScript, Vite, and Supabase for authentication and database.
+Mackinaw Center is a React-based regulatory compliance platform. This is a **monorepo** following a trunk-based deployment model:
+- **Frontend**: `apps/web` (Vite + React 18 + TS)
+- **Backend**: `services/mackinac-backend` (Supabase Edge Functions + migrations)
 
 ## Commands
 
-### Development
+### Development (Monorepo)
+```bash
+npm install          # Install dependencies at root
+npm run web:dev      # Start frontend dev server
+npm run web:build    # Build frontend
+npm run web:lint     # Run ESLint on frontend
+```
+
+### Frontend Specific (in apps/web)
 ```bash
 npm run dev          # Start development server on port 8080
 npm run build        # Production build
 npm run build:dev    # Development build
 npm run lint         # Run ESLint
-npm run preview      # Preview production build
 ```
 
-### Docker
+### Backend Specific (in services/mackinac-backend)
 ```bash
-# Development mode with hot reload
-docker compose -f docker-compose.dev.yml up --build
-
-# Production mode
-docker compose up --build
+supabase start       # Start local Supabase
+supabase functions serve # Serve edge functions locally
 ```
 
 ## Architecture
 
 ### Application Structure
 
-**Frontend Framework**: React 18 with TypeScript, using Vite as the build tool
+**Frontend**: `apps/web`
+**Backend**: `services/mackinac-backend` (Supabase)
 
-**Routing**: React Router DOM with protected routes based on user roles (Admin role required for agent management)
+### Deployment Workflow (Trunk-Based)
+
+- **PRs to main**: Triggers `pr-check.yml` (linting, build verification)
+- **Push to main**: Triggers `deploy-staging.yml` (Deploys to Staging Supabase and Netlify)
+- **GitHub Release**: Triggers `deploy-production.yml` (Deploys to Production Supabase and Netlify)
+
+Required Secrets in GitHub:
+- `SUPABASE_ACCESS_TOKEN`
+- `SUPABASE_DB_PASSWORD`
+- `SUPABASE_PROJECT_ID` (Different for Staging/Production)
+- `NETLIFY_AUTH_TOKEN`
+- `NETLIFY_SITE_ID_STAGING`
+- `NETLIFY_SITE_ID_PRODUCTION`
 
 **State Management**:
 - React Context API for global state (Auth, SavedFolders, SavedRegulations)

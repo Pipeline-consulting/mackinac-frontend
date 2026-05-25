@@ -35,3 +35,9 @@ verify_jwt = false
 
 [functions.send-meeting-notes]
 verify_jwt = false
+
+[functions.get-source-structure]
+verify_jwt = false
+
+[functions.archive-url]
+verify_jwt = false

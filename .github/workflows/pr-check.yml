@@ -1,0 +1,107 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      supabase: ${{ steps.filter.outputs.supabase }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+            supabase:
+              - 'services/supabase/**'
+            backend:
+              - 'services/backend/**'
+
+  web-lint-build:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci --workspaces=false --include-workspace-root=false
+      - name: Lint frontend
+        working-directory: apps/web
+        run: npm run lint
+      - name: Build frontend
+        working-directory: apps/web
+        run: npm run build
+
+  supabase-lint-migrations:
+    needs: changes
+    if: needs.changes.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Lint Supabase functions
+        working-directory: services/supabase
+        run: deno lint supabase/functions/
+      - name: Check for migration conflicts
+        run: |
+          CHANGED_MIGRATIONS=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- 'services/supabase/supabase/migrations/*.sql' || true)
+          if [ -z "$CHANGED_MIGRATIONS" ]; then
+            echo "No migration changes detected."
+            exit 0
+          fi
+          echo "Changed migrations:"
+          echo "$CHANGED_MIGRATIONS"
+          TIMESTAMPS=$(ls services/supabase/supabase/migrations/*.sql 2>/dev/null | xargs -n1 basename | cut -c1-14 | sort)
+          DUPLICATES=$(echo "$TIMESTAMPS" | uniq -d)
+          if [ -n "$DUPLICATES" ]; then
+            echo "ERROR: Duplicate migration timestamps detected:"
+            echo "$DUPLICATES"
+            exit 1
+          fi
+          echo "Migration validation passed."
+
+  backend-check:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install dependencies
+        working-directory: services/backend
+        run: poetry install --only=main,dev
+      - name: Lint with flake8
+        working-directory: services/backend
+        run: poetry run flake8 backend/ --max-line-length=120 --extend-ignore=E203,F541
+      - name: Type check with mypy
+        working-directory: services/backend
+        run: poetry run mypy backend/
+      - name: Run tests
+        working-directory: services/backend
+        run: poetry run pytest tests/ -x

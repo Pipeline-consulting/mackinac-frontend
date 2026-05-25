@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install Python dependencies for initial Pinecone push script.
+RUN pip install --no-cache-dir dspy pinecone pymongo python-dotenv openai
+
+# Copy backend source.
+COPY backend/ ./backend/
+
+WORKDIR /app/backend
+
+# Run the initial Mongo -> Pinecone sync script.
+CMD ["python", "initial_push_to_pinecone.py"]

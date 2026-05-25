@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install Python dependencies for sync_data script.
+RUN pip install --no-cache-dir dspy pinecone pymongo python-dotenv openai beautifulsoup4
+
+# Copy backend source.
+COPY backend/ ./backend/
+
+WORKDIR /app/backend
+
+# Run the Mongo -> Pinecone sync script in dry-run mode by default.
+CMD ["python", "sync_data.py", "--dry-run"]

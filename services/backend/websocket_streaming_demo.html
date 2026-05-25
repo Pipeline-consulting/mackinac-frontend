@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Streaming Chat Demo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 70vh;
+        }
+        
+        .messages-area {
+            flex: 1;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            margin-bottom: 20px;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        
+        .user-message {
+            background: #007bff;
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+        
+        .assistant-message {
+            background: #e9ecef;
+            color: #333;
+            border-left: 4px solid #007bff;
+        }
+        
+        .streaming-message {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            position: relative;
+        }
+        
+        .typing-indicator {
+            display: inline-block;
+            position: relative;
+        }
+        
+        .typing-indicator::after {
+            content: '';
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #007bff;
+            animation: pulse 1.5s infinite;
+            margin-left: 5px;
+        }
+        
+        @keyframes pulse {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.5; }
+        }
+        
+        .input-area {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+        
+        .input-group {
+            flex: 1;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            box-sizing: border-box;
+        }
+        
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        
+        textarea {
+            height: 60px;
+            resize: vertical;
+            font-family: inherit;
+        }
+        
+        .send-btn {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+            height: fit-content;
+        }
+        
+        .send-btn:hover:not(:disabled) {
+            background: linear-gradient(45deg, #0056b3, #004085);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,123,255,0.4);
+        }
+        
+        .send-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .status {
+            text-align: center;
+            margin: 15px 0;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.connecting {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .metadata {
+            background: #e7f3ff;
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-size: 0.9em;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        .sources {
+            background: #d1ecf1;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        .sources h4 {
+            margin: 0 0 10px 0;
+            color: #0c5460;
+        }
+        
+        .source-item {
+            margin: 5px 0;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border-left: 3px solid #17a2b8;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 10px 0;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .form-row .input-group {
+            flex: 1;
+        }
+        
+        .form-row .input-group.small {
+            flex: 0 0 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 WebSocket Streaming Chat</h1>
+        <p class="subtitle">Real-time AI chat with WebSocket streaming - Experience instant responses!</p>
+        
+        <div class="status" id="connectionStatus">
+            <span id="statusText">Click Connect to start</span>
+        </div>
+        
+        <div class="chat-container">
+            <div class="messages-area" id="messagesArea">
+                <div class="message assistant-message">
+                    <strong>AI Assistant:</strong> Hello! I'm ready to help you with questions about Michigan's administrative code and other topics. Click "Connect" and then send me a message!
+                </div>
+            </div>
+            
+            <div class="input-area">
+                <div class="input-group">
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="userId">User ID:</label>
+                            <input type="text" id="userId" value="demo_user" required>
+                        </div>
+                        <div class="input-group small">
+                            <label for="sourceId">Source ID (optional):</label>
+                            <input type="text" id="sourceId" placeholder="Leave empty for default">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="messageInput">Your Message:</label>
+                            <textarea id="messageInput" placeholder="Ask me anything about Michigan's administrative code..." required></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button id="connectBtn" class="send-btn">Connect</button>
+                    <button id="sendBtn" class="send-btn" disabled>Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class StreamingChatClient {
+            constructor() {
+                this.ws = null;
+                this.isConnected = false;
+                this.currentConversationId = null;
+                this.currentStreamingMessage = null;
+                
+                this.connectBtn = document.getElementById('connectBtn');
+                this.sendBtn = document.getElementById('sendBtn');
+                this.messageInput = document.getElementById('messageInput');
+                this.messagesArea = document.getElementById('messagesArea');
+                this.statusText = document.getElementById('statusText');
+                this.connectionStatus = document.getElementById('connectionStatus');
+                
+                this.setupEventListeners();
+            }
+            
+            setupEventListeners() {
+                this.connectBtn.addEventListener('click', () => {
+                    if (this.isConnected) {
+                        this.disconnect();
+                    } else {
+                        this.connect();
+                    }
+                });
+                
+                this.sendBtn.addEventListener('click', () => this.sendMessage());
+                
+                this.messageInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.sendMessage();
+                    }
+                });
+            }
+            
+            connect() {
+                this.updateStatus('connecting', 'Connecting to WebSocket...');
+                this.connectBtn.disabled = true;
+                
+                try {
+                    this.ws = new WebSocket('wss://mackinac-research-api-production.up.railway.app/ws/chat');
+                    
+                    this.ws.onopen = () => {
+                        this.isConnected = true;
+                        this.updateStatus('connected', '✅ Connected to WebSocket');
+                        this.connectBtn.textContent = 'Disconnect';
+                        this.connectBtn.disabled = false;
+                        this.sendBtn.disabled = false;
+                        this.messageInput.focus();
+                    };
+                    
+                    this.ws.onmessage = (event) => {
+                        this.handleMessage(JSON.parse(event.data));
+                    };
+                    
+                    this.ws.onclose = () => {
+                        this.isConnected = false;
+                        this.updateStatus('disconnected', '❌ Disconnected from WebSocket');
+                        this.connectBtn.textContent = 'Connect';
+                        this.connectBtn.disabled = false;
+                        this.sendBtn.disabled = true;
+                        this.currentStreamingMessage = null;
+                    };
+                    
+                    this.ws.onerror = (error) => {
+                        console.error('WebSocket error:', error);
+                        this.addErrorMessage('WebSocket connection error. Make sure the server is running on staging.');
+                    };
+                    
+                } catch (error) {
+                    console.error('Connection error:', error);
+                    this.updateStatus('disconnected', '❌ Connection failed');
+                    this.connectBtn.disabled = false;
+                    this.addErrorMessage('Failed to connect. Make sure the server is running on staging.');
+                }
+            }
+            
+            disconnect() {
+                if (this.ws) {
+                    this.ws.close();
+                }
+            }
+            
+            sendMessage() {
+                if (!this.isConnected || !this.messageInput.value.trim()) {
+                    return;
+                }
+                
+                const message = {
+                    user_id: document.getElementById('userId').value || 'demo_user',
+                    query: this.messageInput.value.trim(),
+                    conversation_id: this.currentConversationId,
+                    source_id: document.getElementById('sourceId').value || null
+                };
+                
+                // Add user message to chat
+                this.addUserMessage(message.query);
+                
+                // Send via WebSocket
+                this.ws.send(JSON.stringify(message));
+                
+                // Clear input and prepare for streaming response
+                this.messageInput.value = '';
+                this.currentStreamingMessage = this.addStreamingMessage();
+                this.sendBtn.disabled = true;
+            }
+            
+            handleMessage(data) {
+                switch (data.type) {
+                    case 'metadata':
+                        this.currentConversationId = data.conversation_id;
+                        this.addMetadata(`Conversation: ${data.conversation_id}`, `Time: ${new Date(data.timestamp).toLocaleString()}`);
+                        break;
+                        
+                    case 'content':
+                        // Debug: Log chunk reception
+                        console.log(`Chunk ${data.chunk_number || '?'}: "${data.content}"`);
+                        if (this.currentStreamingMessage) {
+                            this.appendToStreamingMessage(data.content);
+                        }
+                        break;
+                        
+                    case 'sources':
+                        this.addSources(data.sources);
+                        break;
+                        
+                    case 'done':
+                        this.finishStreamingMessage();
+                        this.addStats(`Total chunks: ${data.total_chunks}`, `Response length: ${data.response_length} chars`);
+                        this.sendBtn.disabled = false;
+                        break;
+                        
+                    case 'error':
+                        this.addErrorMessage(data.error);
+                        this.finishStreamingMessage();
+                        this.sendBtn.disabled = false;
+                        break;
+                }
+            }
+            
+            updateStatus(type, message) {
+                this.connectionStatus.className = `status ${type}`;
+                this.statusText.textContent = message;
+            }
+            
+            addUserMessage(content) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = 'message user-message';
+                messageDiv.innerHTML = `<strong>You:</strong> ${this.escapeHtml(content)}`;
+                this.messagesArea.appendChild(messageDiv);
+                this.scrollToBottom();
+            }
+            
+            addStreamingMessage() {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = 'message streaming-message';
+                messageDiv.innerHTML = '<strong>AI Assistant:</strong> <span class="content"></span><span class="typing-indicator"></span>';
+                this.messagesArea.appendChild(messageDiv);
+                this.scrollToBottom();
+                return messageDiv;
+            }
+            
+            appendToStreamingMessage(content) {
+                if (this.currentStreamingMessage) {
+                    const contentSpan = this.currentStreamingMessage.querySelector('.content');
+                    contentSpan.textContent += content;
+                    
+                    // Force immediate DOM update and scroll
+                    contentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    this.scrollToBottom();
+                    
+                    // Force a repaint to ensure smooth streaming visualization
+                    contentSpan.offsetHeight;
+                }
+            }
+            
+            finishStreamingMessage() {
+                if (this.currentStreamingMessage) {
+                    // Remove typing indicator and change styling
+                    const typingIndicator = this.currentStreamingMessage.querySelector('.typing-indicator');
+                    if (typingIndicator) {
+                        typingIndicator.remove();
+                    }
+                    this.currentStreamingMessage.className = 'message assistant-message';
+                    this.currentStreamingMessage = null;
+                }
+            }
+            
+            addMetadata(...items) {
+                const metadataDiv = document.createElement('div');
+                metadataDiv.className = 'metadata';
+                metadataDiv.innerHTML = items.join(' • ');
+                this.messagesArea.appendChild(metadataDiv);
+                this.scrollToBottom();
+            }
+            
+            addSources(sources) {
+                if (!sources || sources.length === 0) return;
+                
+                const sourcesDiv = document.createElement('div');
+                sourcesDiv.className = 'sources';
+                
+                let html = `<h4>📚 Sources (${sources.length}):</h4>`;
+                sources.forEach((source, index) => {
+                    html += `
+                        <div class="source-item">
+                            <strong>${index + 1}. ${this.escapeHtml(source.title || 'Untitled')}</strong>
+                            ${source.score ? `<span style="float: right; color: #666;">Score: ${source.score.toFixed(3)}</span>` : ''}
+                            ${source.content ? `<br><small>${this.escapeHtml(source.content)}</small>` : ''}
+                        </div>
+                    `;
+                });
+                
+                sourcesDiv.innerHTML = html;
+                this.messagesArea.appendChild(sourcesDiv);
+                this.scrollToBottom();
+            }
+            
+            addStats(...items) {
+                const statsDiv = document.createElement('div');
+                statsDiv.className = 'stats';
+                statsDiv.innerHTML = items.join(' • ');
+                this.messagesArea.appendChild(statsDiv);
+                this.scrollToBottom();
+            }
+            
+            addErrorMessage(error) {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'error';
+                errorDiv.innerHTML = `<strong>Error:</strong> ${this.escapeHtml(error)}`;
+                this.messagesArea.appendChild(errorDiv);
+                this.scrollToBottom();
+            }
+            
+            scrollToBottom() {
+                this.messagesArea.scrollTop = this.messagesArea.scrollHeight;
+            }
+            
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        }
+        
+        // Initialize the chat client when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new StreamingChatClient();
+        });
+    </script>
+</body>
+</html>
