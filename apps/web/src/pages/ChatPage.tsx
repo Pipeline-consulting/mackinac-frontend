@@ -34,7 +34,6 @@ import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocument
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { cn } from "@/lib/utils";
-import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
@@ -273,16 +272,12 @@ export default function ChatPage() {
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
-  // Text selection highlighting state
-  const [selectedText, setSelectedText] = useState("");
-  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
-  const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null);
   // Stable payload states for the drawer (prevents race condition)
   const [textToHighlight, setTextToHighlight] = useState("");
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
-  const { highlights, getHighlightsForConversation } = useHighlights();
+  const { highlights } = useHighlights();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -448,48 +443,6 @@ export default function ChatPage() {
   const toggleHistoryPanel = () => {
     setIsHistoryPanelOpen((prev) => !prev);
   };
-
-  // Handle text selection in AI messages for highlighting
-  const handleTextSelection = useCallback((e: React.MouseEvent, messageId: string) => {
-    // Small delay to let the selection finalize
-    setTimeout(() => {
-      const selection = window.getSelection();
-      const text = selection?.toString().trim();
-      
-      if (text && text.length > 0) {
-        const range = selection?.getRangeAt(0);
-        if (range) {
-          const rect = range.getBoundingClientRect();
-          setSelectedText(text);
-          setHighlightMessageId(messageId);
-          setSelectionPosition({
-            x: rect.left + rect.width / 2,
-            y: rect.top - 10, // Position above the selection
-          });
-        }
-      }
-    }, 10);
-  }, []);
-
-  const handleDismissTooltip = useCallback(() => {
-    setSelectionPosition(null);
-    setSelectedText("");
-    setHighlightMessageId(null);
-    window.getSelection()?.removeAllRanges();
-  }, []);
-
-  const handleOpenHighlightDrawer = useCallback(() => {
-    // Snapshot the selection into stable states BEFORE anything clears
-    setTextToHighlight(selectedText);
-    setMessageIdToHighlight(highlightMessageId);
-    // Hide tooltip and open drawer
-    setSelectionPosition(null);
-    setIsHighlightDrawerOpen(true);
-    // Clear transient tooltip states (drawer uses the snapshot)
-    setSelectedText("");
-    setHighlightMessageId(null);
-    window.getSelection()?.removeAllRanges();
-  }, [selectedText, highlightMessageId]);
 
   const handleScroll = useCallback(() => {
     if (chatContainerRef.current) {
@@ -2081,10 +2034,7 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <div 
-                    className="prose prose-sm max-w-none dark:prose-invert"
-                    onMouseUp={(e) => handleTextSelection(e, message.id)}
-                  >
+                  <div className="prose prose-sm max-w-none dark:prose-invert">
                     <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
                       <ReactMarkdown 
                         remarkPlugins={[remarkGfm]} 
@@ -2453,16 +2403,6 @@ export default function ChatPage() {
       </div>
 
       <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-
-      {/* Text Selection Tooltip for Highlighting */}
-      {selectionPosition && selectedText && (
-        <TextSelectionTooltip
-          selectedText={selectedText}
-          position={selectionPosition}
-          onHighlight={handleOpenHighlightDrawer}
-          onDismiss={handleDismissTooltip}
-        />
-      )}
 
       {/* Highlight Drawer */}
       <HighlightDrawer

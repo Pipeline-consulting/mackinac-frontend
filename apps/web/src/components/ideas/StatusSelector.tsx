@@ -5,21 +5,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { IDEA_STATUS_OPTIONS, type IdeaStatus } from '@/constants/ideaStatus';
 
 interface StatusSelectorProps {
-  status: 'new' | 'under_review' | 'planned' | 'in_progress' | 'completed' | 'declined';
-  onStatusChange: (status: 'new' | 'under_review' | 'planned' | 'in_progress' | 'completed' | 'declined') => void;
+  status: IdeaStatus;
+  onStatusChange: (status: IdeaStatus) => void;
   disabled?: boolean;
 }
-
-const statusOptions = [
-  { value: 'new', label: 'New' },
-  { value: 'under_review', label: 'Under Review' },
-  { value: 'planned', label: 'Planned' },
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'declined', label: 'Declined' },
-];
 
 export function StatusSelector({ status, onStatusChange, disabled }: StatusSelectorProps) {
   return (
@@ -28,7 +20,7 @@ export function StatusSelector({ status, onStatusChange, disabled }: StatusSelec
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {statusOptions.map(option => (
+        {IDEA_STATUS_OPTIONS.map(option => (
           <SelectItem key={option.value} value={option.value} className="text-xs">
             {option.label}
           </SelectItem>

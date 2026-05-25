@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2, Pencil, X, Check } from 'lucide-react';
+import { Trash2, Pencil, X, Check, Download, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -61,6 +61,17 @@ function parseDescription(raw: string): { text: string; screenshotUrls: string[]
   return { text, screenshotUrls, recordingUrl, transcription };
 }
 
+function getRecordingFilename(url: string, ideaId: string): string {
+  try {
+    const basename = new URL(url).pathname.split('/').pop();
+    if (basename && /\.(webm|mp4)$/i.test(basename)) return basename;
+  } catch {
+    // fall through to default name
+  }
+  const ext = url.includes('.mp4') ? 'mp4' : 'webm';
+  return `feedback-recording-${ideaId.slice(0, 8)}.${ext}`;
+}
+
 export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogProps) {
   const { user } = useAuth();
   const updateIdea = useUpdateIdea();
@@ -72,6 +83,7 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [recordingTab, setRecordingTab] = useState<'recording' | 'transcription'>('recording');
+  const [isDownloadingRecording, setIsDownloadingRecording] = useState(false);
 
   const isAdmin = user?.roles?.includes('admin');
   const isOwner = user?.id === idea?.user_id;
@@ -129,6 +141,29 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
     }
   };
 
+  const handleDownloadRecording = async () => {
+    if (!recordingUrl) return;
+
+    setIsDownloadingRecording(true);
+    try {
+      const response = await fetch(recordingUrl);
+      if (!response.ok) throw new Error('Download failed');
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = getRecordingFilename(recordingUrl, idea.id);
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+      toast.success('Recording downloaded');
+    } catch {
+      toast.error('Failed to download recording');
+    } finally {
+      setIsDownloadingRecording(false);
+    }
+  };
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -177,21 +212,40 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
 
                     {recordingUrl && (
                       <div className="mt-3 space-y-2">
-                        <div className="flex items-center gap-4 border-b">
-                          {(['recording', 'transcription'] as const).map((tab) => (
-                            <button
-                              key={tab}
+                        <div className="flex items-center justify-between gap-2 border-b">
+                          <div className="flex items-center gap-4">
+                            {(['recording', 'transcription'] as const).map((tab) => (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => setRecordingTab(tab)}
+                                className={`pb-1.5 text-xs font-medium capitalize transition-colors ${
+                                  recordingTab === tab
+                                    ? 'border-b-2 border-foreground text-foreground'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                          {recordingTab === 'recording' && (
+                            <Button
                               type="button"
-                              onClick={() => setRecordingTab(tab)}
-                              className={`pb-1.5 text-xs font-medium capitalize transition-colors ${
-                                recordingTab === tab
-                                  ? 'border-b-2 border-foreground text-foreground'
-                                  : 'text-muted-foreground hover:text-foreground'
-                              }`}
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1.5 px-2 text-xs shrink-0"
+                              onClick={() => void handleDownloadRecording()}
+                              disabled={isDownloadingRecording}
                             >
-                              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                            </button>
-                          ))}
+                              {isDownloadingRecording ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Download className="h-3.5 w-3.5" />
+                              )}
+                              Download
+                            </Button>
+                          )}
                         </div>
                         {recordingTab === 'recording' ? (
                           <video src={recordingUrl} controls className="w-full rounded-md border bg-black" />

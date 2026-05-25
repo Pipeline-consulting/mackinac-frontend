@@ -32,13 +32,14 @@ export function TextSelectionTooltip({
 
   return (
     <div
-      className="fixed z-50 bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1"
+      className="fixed z-50 pointer-events-none"
       style={{
         left: position.x,
         top: position.y,
         transform: "translateX(-50%)",
       }}
     >
+      <div className="pointer-events-auto bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1">
       <button
         onClick={handleHighlight}
         className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-foreground hover:bg-muted rounded-md transition-colors"
@@ -54,6 +55,7 @@ export function TextSelectionTooltip({
         <Copy className="h-4 w-4" />
         <span>Copy</span>
       </button>
+      </div>
     </div>
   );
 }
