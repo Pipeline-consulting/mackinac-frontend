@@ -148,6 +148,7 @@ export function DocumentViewerPanel({
 
       const anchor = selection.anchorNode;
       if (!anchor || !container.contains(anchor)) {
+        clearTextSelection();
         return;
       }
 
