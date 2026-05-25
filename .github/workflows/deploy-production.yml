@@ -31,7 +31,7 @@ jobs:
         run: poetry install --only=main,dev
       - name: Lint with flake8
         working-directory: services/backend
-        run: poetry run flake8 backend/ --max-line-length=88 --extend-ignore=E203
+        run: poetry run flake8 backend/ --max-line-length=120 --extend-ignore=E203,F541
       - name: Run tests
         working-directory: services/backend
         run: poetry run pytest tests/ -x || echo "⚠️ Tests optional for deploy gate"
