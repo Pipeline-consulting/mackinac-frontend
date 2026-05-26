@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useHighlights } from "@/contexts/HighlightsContext";
 import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { StandardTable, type ColumnDef } from "@/components/standard-table";
@@ -14,7 +15,16 @@ import type { Project } from "@/contexts/ProjectsContext";
 export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { projects, getProjectDocuments } = useProjects();
+  const {
+    projects,
+    getProjectDocuments,
+    getProjectFiles,
+    getProjectLinkedDocuments,
+    getProjectLinks,
+    getProjectScreenshots,
+    getProjectNotes,
+  } = useProjects();
+  const { getHighlightsForProject } = useHighlights();
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -30,7 +40,15 @@ export default function ProjectsPage() {
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .filter((p) => p.title.toLowerCase().includes(search.toLowerCase()));
 
-  const columns: ColumnDef<Project & { documentCount: number }>[] = [
+  const columns: ColumnDef<
+    Project & {
+      docCount: number;
+      linkCount: number;
+      fileCount: number;
+      highlightsCount: number;
+      notesCount: number;
+    }
+  >[] = [
     {
       id: "project",
       header: "Project",
@@ -63,16 +81,39 @@ export default function ProjectsPage() {
       ),
     },
     {
-      id: "documents",
-      header: "Documents",
-      className: "w-36",
+      id: "doc",
+      header: "Doc",
+      className: "w-24",
       hideOnMobile: true,
-      cell: (row) => (
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <FileText className="h-4 w-4" />
-          {row.documentCount} {row.documentCount === 1 ? "document" : "documents"}
-        </div>
-      ),
+      cell: (row) => <span className="text-sm text-muted-foreground">{row.docCount}</span>,
+    },
+    {
+      id: "link",
+      header: "Link",
+      className: "w-24",
+      hideOnMobile: true,
+      cell: (row) => <span className="text-sm text-muted-foreground">{row.linkCount}</span>,
+    },
+    {
+      id: "file",
+      header: "File",
+      className: "w-24",
+      hideOnMobile: true,
+      cell: (row) => <span className="text-sm text-muted-foreground">{row.fileCount}</span>,
+    },
+    {
+      id: "highlights",
+      header: "Highlights",
+      className: "w-24",
+      hideOnMobile: true,
+      cell: (row) => <span className="text-sm text-muted-foreground">{row.highlightsCount}</span>,
+    },
+    {
+      id: "notes",
+      header: "Notes",
+      className: "w-24",
+      hideOnMobile: true,
+      cell: (row) => <span className="text-sm text-muted-foreground">{row.notesCount}</span>,
     },
     {
       id: "updated",
@@ -89,7 +130,11 @@ export default function ProjectsPage() {
 
   const data = sortedProjects.map((p) => ({
     ...p,
-    documentCount: getProjectDocuments(p.id).length,
+    docCount: getProjectDocuments(p.id).length + getProjectLinkedDocuments(p.id).length,
+    linkCount: getProjectLinks(p.id).length,
+    fileCount: getProjectFiles(p.id).length + getProjectScreenshots(p.id).length,
+    highlightsCount: getHighlightsForProject(p.id).length,
+    notesCount: getProjectNotes(p.id).length,
   }));
 
   return (

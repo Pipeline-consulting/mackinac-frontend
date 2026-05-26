@@ -83,6 +83,8 @@ interface ProjectAutomationsTabProps {
   recurringAutomations: RecurringAutomation[];
   onCreateAutomation: () => void;
   onOpenRun: (run: AutomationRun) => void;
+  onRerun: (runId: string) => void;
+  onModifyAndRun: (runId: string) => void;
   onOpenRecurring: (recurring: RecurringAutomation) => void;
   onSetRecurring: (runId: string, period: "daily" | "weekly" | "monthly") => void;
   onDeleteRecurring: (id: string) => void;
@@ -117,6 +119,8 @@ export function ProjectAutomationsTab({
   recurringAutomations,
   onCreateAutomation,
   onOpenRun,
+  onRerun,
+  onModifyAndRun,
   onOpenRecurring,
   onSetRecurring,
   onDeleteRecurring,
@@ -239,6 +243,13 @@ export function ProjectAutomationsTab({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="text-xs">
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onRerun(run.id); }}>
+                    Re-run
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onModifyAndRun(run.id); }}>
+                    Modify &amp; Run
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger>Set as recurring</DropdownMenuSubTrigger>
                     <DropdownMenuSubContent>

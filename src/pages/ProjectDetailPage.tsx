@@ -115,6 +115,7 @@ export default function ProjectDetailPage() {
   const [approvedResourceIds, setApprovedResourceIds] = useState<Record<string, Set<string>>>({});
   const [activeRunId, setActiveRunId] = useState<string | undefined>(undefined);
   const [activeRecurring, setActiveRecurring] = useState<RecurringAutomation | undefined>(undefined);
+  const [modifySourceTaskId, setModifySourceTaskId] = useState<string | undefined>(undefined);
 
   const buildFoundResources = useCallback(
     (taskId: string, outcome: TaskOutcomeRecord | undefined): AutomationRun["foundResources"] => {
@@ -179,6 +180,10 @@ export default function ProjectDetailPage() {
   const activeAutomationRun = useMemo(
     () => automationRuns.find((r) => r.id === activeRunId),
     [automationRuns, activeRunId]
+  );
+  const modifySourceTask = useMemo(
+    () => tasks.find((task) => task.id === modifySourceTaskId && !task.is_recurring),
+    [tasks, modifySourceTaskId]
   );
   const [isSaving, setIsSaving] = useState(false);
   const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -680,6 +685,7 @@ export default function ProjectDetailPage() {
     if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
     setActiveRunId(undefined);
     setActiveRecurring(undefined);
+    setModifySourceTaskId(undefined);
     setIsCreatingAutomation(true);
   };
 
@@ -688,6 +694,7 @@ export default function ProjectDetailPage() {
     if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
     setActiveRunId(run.id);
     setActiveRecurring(undefined);
+    setModifySourceTaskId(undefined);
     setIsCreatingAutomation(true);
 
     // Lazy-load the outcome only if we don't have it cached yet.
@@ -712,6 +719,7 @@ export default function ProjectDetailPage() {
     if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
     setActiveRecurring(recurring);
     setActiveRunId(undefined);
+    setModifySourceTaskId(undefined);
     setIsCreatingAutomation(true);
   };
 
@@ -750,12 +758,57 @@ export default function ProjectDetailPage() {
       await tasksApi.runTask(projectId, task.id);
       setIsCreatingAutomation(false);
       setActiveRunId(undefined);
+      setModifySourceTaskId(undefined);
       toast.success("Task queued");
       await refreshTasks();
     } catch (error) {
       console.error("Failed to create/run task", error);
       toast.error(error instanceof Error ? error.message : "Failed to run task");
     }
+  };
+
+  const handleRerunAutomation = async (runId: string) => {
+    if (!projectId) return;
+    const sourceTask = tasks.find((task) => task.id === runId && !task.is_recurring);
+    if (!sourceTask) {
+      toast.error("Task not found on the current page");
+      return;
+    }
+    try {
+      const clonedTask = await tasksApi.createTask(projectId, {
+        name: sourceTask.name,
+        type: sourceTask.type,
+        prompt: sourceTask.prompt,
+        output_instructions:
+          sourceTask.type === "document" ? sourceTask.output_instructions : null,
+        document_prompt_template_id:
+          sourceTask.type === "document"
+            ? sourceTask.document_prompt_template_id
+            : null,
+        is_recurring: false,
+      });
+      await tasksApi.runTask(projectId, clonedTask.id);
+      toast.success("Task re-run queued");
+      setLeftPanelTab("automations");
+      await refreshTasks();
+    } catch (error) {
+      console.error("Failed to re-run task", error);
+      toast.error(error instanceof Error ? error.message : "Failed to re-run task");
+    }
+  };
+
+  const handleModifyAndRun = (runId: string) => {
+    const sourceTask = tasks.find((task) => task.id === runId && !task.is_recurring);
+    if (!sourceTask) {
+      toast.error("Task not found on the current page");
+      return;
+    }
+    setLeftPanelTab("automations");
+    if (isProjectChatCollapsed) setIsProjectChatCollapsed(false);
+    setModifySourceTaskId(sourceTask.id);
+    setActiveRunId(undefined);
+    setActiveRecurring(undefined);
+    setIsCreatingAutomation(true);
   };
 
   // Approve a task proposed by the chat assistant — same flow as the manual
@@ -1120,6 +1173,7 @@ export default function ProjectDetailPage() {
     setIsCreatingAutomation(false);
     setActiveRunId(undefined);
     setActiveRecurring(undefined);
+    setModifySourceTaskId(undefined);
   };
 
   const automationsContent = isLoadingTasks && !isCreatingAutomation ? (
@@ -1142,6 +1196,8 @@ export default function ProjectDetailPage() {
         key={activeAutomationRun.id}
         run={activeAutomationRun}
         onSaveAsRecurring={handleSaveAsRecurring}
+        onRerun={handleRerunAutomation}
+        onModifyAndRun={handleModifyAndRun}
         onApproveResource={handleApproveResource}
         onRejectResource={handleRejectResource}
         onOpenResource={handleOpenCandidateResource}
@@ -1159,6 +1215,18 @@ export default function ProjectDetailPage() {
       />
     ) : (
       <AutomationCreateForm
+        key={modifySourceTask?.id ?? "new-task"}
+        title={modifySourceTask ? "Modify Task" : "New Task"}
+        submitLabel={modifySourceTask ? "Run as new task" : "Run task"}
+        initialValues={
+          modifySourceTask
+            ? {
+                name: modifySourceTask.name,
+                type: modifySourceTask.type,
+                prompt: modifySourceTask.prompt,
+              }
+            : undefined
+        }
         onSave={handleRunAutomation}
         onClose={handleClosePanel}
       />
@@ -1169,6 +1237,8 @@ export default function ProjectDetailPage() {
       recurringAutomations={recurringAutomations}
       onCreateAutomation={handleCreateAutomationOpen}
       onOpenRun={handleOpenAutomationRun}
+      onRerun={handleRerunAutomation}
+      onModifyAndRun={handleModifyAndRun}
       onOpenRecurring={handleOpenRecurring}
       onSetRecurring={handleSaveAsRecurring}
       onDeleteRecurring={handleDeleteRecurring}

@@ -2,6 +2,51 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.8 (2026-05-26)
+
+### Highlights
+- Added rerun/modify outcome flows in project task history to speed up iteration on previous runs.
+- Updated project list resource-type counters for clearer at-a-glance project inventory visibility.
+- Expanded archived PDF support: URL archives now render as PDF-first resources with stronger fallback handling and restored worker/module loading reliability.
+
+### Technical details
+- Full commit range: `v0.2.7..v0.2.8`
+- Diff summary: 11 files changed, 624 insertions(+), 66 deletions(-)
+
+### Commits
+- 729d600 - Add rerun and modify flows for task history outcomes.
+- 89e98a1 - Merge pull request #21 from Pipeline-consulting/hassan/pip-342-rerun-modify-history-tasks-frontend
+- 4af7046 - Update project row resource count columns.
+- e27d68d - Merge pull request #22 from Pipeline-consulting/hassan/pip-212-project-row-type-counts
+- 2c1c794 - Add archived PDF rendering support for URL archives.
+- cfad759 - Merge pull request #23 from Pipeline-consulting/pip-209-full-pdf-archive-frontend
+- be228a3 - Harden archived PDF rendering fallback behavior.
+- d8606e0 - Merge pull request #25 from Pipeline-consulting/pip-209-full-pdf-archive-frontend
+- d63b617 - Treat source-PDF URL archives as file-like PDF-only views.
+- f53e568 - Merge pull request #26 from Pipeline-consulting/pip-209-full-pdf-archive-followup
+- 8cabd5b - Render archived PDFs in native iframe to fix worker race.
+- 09a1c65 - Merge pull request #27 from Pipeline-consulting/pip-209-full-pdf-archive-followup
+- de8617d - Serve .mjs as JS module and restore react-pdf archive viewer.
+- ebcfb6d - Merge pull request #28 from Pipeline-consulting/pip-209-full-pdf-archive-followup
+
+---
+
+## v0.2.7 (2026-05-25)
+
+### Highlights
+- This mini release resolves a white-screen crash that could occur when opening citation links from chat.
+- Improves reliability when reviewing referenced content from chat conversations.
+
+### Technical details
+- Full commit range: `v0.2.6..v0.2.7`
+- Diff summary: 2 files changed, 39 insertions(+), 36 deletions(-)
+
+### Commits
+- f64fbdf - Fix white screen when opening chat citation links.
+- 4d69760 - Merge pull request #19 from Pipeline-consulting/brian/pip-364-chat-crash-fix
+
+---
+
 ## v0.2.6 (2026-05-25)
 
 ### Highlights
