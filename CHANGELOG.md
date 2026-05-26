@@ -2,7 +2,7 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
-## v0.2.7 (2026-05-26)
+## v0.2.8 (2026-05-26)
 
 ### Highlights
 - Added rerun/modify outcome flows in project task history to speed up iteration on previous runs.
@@ -10,7 +10,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Expanded archived PDF support: URL archives now render as PDF-first resources with stronger fallback handling and restored worker/module loading reliability.
 
 ### Technical details
-- Full commit range: `v0.2.6..v0.2.7`
+- Full commit range: `v0.2.7..v0.2.8`
 - Diff summary: 11 files changed, 624 insertions(+), 66 deletions(-)
 
 ### Commits
@@ -28,6 +28,22 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - 09a1c65 - Merge pull request #27 from Pipeline-consulting/pip-209-full-pdf-archive-followup
 - de8617d - Serve .mjs as JS module and restore react-pdf archive viewer.
 - ebcfb6d - Merge pull request #28 from Pipeline-consulting/pip-209-full-pdf-archive-followup
+
+---
+
+## v0.2.7 (2026-05-25)
+
+### Highlights
+- This mini release resolves a white-screen crash that could occur when opening citation links from chat.
+- Improves reliability when reviewing referenced content from chat conversations.
+
+### Technical details
+- Full commit range: `v0.2.6..v0.2.7`
+- Diff summary: 2 files changed, 39 insertions(+), 36 deletions(-)
+
+### Commits
+- f64fbdf - Fix white screen when opening chat citation links.
+- 4d69760 - Merge pull request #19 from Pipeline-consulting/brian/pip-364-chat-crash-fix
 
 ---
 
