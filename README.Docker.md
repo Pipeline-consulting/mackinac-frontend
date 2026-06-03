@@ -120,4 +120,4 @@ This ensures that:
 - Gzip compression is enabled for better performance
 - Security headers are configured
 - Static assets are cached for 1 year
-- Server binds to 0.0.0.0:8080 making it accessible from any network interface
+- Server binds to 0.0.0.0:8080 making it accessible from any network interface.
