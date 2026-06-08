@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import type { CandidateResource } from "@/types/resourceTab";
@@ -18,6 +19,18 @@ import type { CandidateResource } from "@/types/resourceTab";
 const IFRAME_LOAD_TIMEOUT_MS = 4000;
 
 type ViewMode = "website" | "archived";
+
+// Cheap, sync detection of URLs that are almost certainly PDFs. We use this to
+// skip the live cross-origin iframe (which Chrome blocks for PDFs anyway) and
+// jump directly to the archived-PDF fallback rendered with react-pdf.
+function isLikelyPdfUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    return u.pathname.toLowerCase().endsWith(".pdf");
+  } catch {
+    return false;
+  }
+}
 
 interface CandidateResourcePanelProps {
   candidate: CandidateResource;
@@ -35,13 +48,18 @@ export function CandidateResourcePanel({
   onClose,
 }: CandidateResourcePanelProps) {
   const { runId, resourceId, url, title, description, status } = candidate;
+  const isPdfUrl = isLikelyPdfUrl(url);
 
-  const [viewMode, setViewMode] = useState<ViewMode>("website");
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    isPdfUrl ? "archived" : "website"
+  );
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeBlocked, setIframeBlocked] = useState(false);
 
+  const [archiveId, setArchiveId] = useState<string | null>(null);
   const [archiveHtml, setArchiveHtml] = useState<string | null>(null);
   const [archiveText, setArchiveText] = useState<string | null>(null);
+  const [archivePdfPath, setArchivePdfPath] = useState<string | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [isArchiving, setIsArchiving] = useState(false);
   const archiveRequestedRef = useRef(false);
@@ -49,11 +67,13 @@ export function CandidateResourcePanel({
   // Reset transient state whenever the candidate URL changes (e.g., user
   // opens a different resource into the same tab id slot).
   useEffect(() => {
-    setViewMode("website");
+    setViewMode(isLikelyPdfUrl(url) ? "archived" : "website");
     setIframeLoaded(false);
     setIframeBlocked(false);
+    setArchiveId(null);
     setArchiveHtml(null);
     setArchiveText(null);
+    setArchivePdfPath(null);
     setArchiveError(null);
     setIsArchiving(false);
     archiveRequestedRef.current = false;
@@ -61,7 +81,10 @@ export function CandidateResourcePanel({
 
   // Auto-detect iframe blocking. If `onLoad` doesn't fire within the timeout,
   // assume the site refuses to embed and switch to the archived fallback.
+  // Known-PDF URLs skip this entirely because they default to archived mode
+  // and never mount the live iframe.
   useEffect(() => {
+    if (isPdfUrl) return;
     if (viewMode !== "website") return;
     if (iframeLoaded || iframeBlocked) return;
     const timer = setTimeout(() => {
@@ -72,12 +95,12 @@ export function CandidateResourcePanel({
       });
     }, IFRAME_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [viewMode, iframeLoaded, iframeBlocked]);
+  }, [viewMode, iframeLoaded, iframeBlocked, isPdfUrl]);
 
   // Lazily archive the URL the first time the user lands in archived mode.
   useEffect(() => {
     if (viewMode !== "archived") return;
-    if (archiveHtml || archiveText) return;
+    if (archivePdfPath || archiveHtml || archiveText) return;
     if (archiveRequestedRef.current) return;
     archiveRequestedRef.current = true;
 
@@ -99,6 +122,7 @@ export function CandidateResourcePanel({
             error?.message || "Could not archive this URL for preview."
           );
         }
+        setArchiveId(data.archiveId);
 
         const { data: record, error: recordError } = await supabase
           .from("url_archives")
@@ -119,9 +143,21 @@ export function CandidateResourcePanel({
         }
 
         const parsed = JSON.parse(await file.text());
+        const pdfPath: string | undefined =
+          typeof parsed.pdfStoragePath === "string" && parsed.pdfStoragePath.trim()
+            ? parsed.pdfStoragePath
+            : undefined;
         const htmlPath: string | undefined = parsed.htmlStoragePath;
         const fallbackText: string =
           typeof parsed.textContent === "string" ? parsed.textContent : "";
+
+        // PDFs take priority — the dedicated react-pdf viewer handles them
+        // far better than the HTML/text fallbacks (and Chrome blocks raw
+        // iframe embeds of cross-origin PDFs).
+        if (pdfPath) {
+          setArchivePdfPath(pdfPath);
+          return;
+        }
 
         if (htmlPath) {
           const { data: htmlFile } = await supabase.storage
@@ -152,7 +188,7 @@ export function CandidateResourcePanel({
     return () => {
       cancelled = true;
     };
-  }, [viewMode, archiveHtml, archiveText, url, projectId, title]);
+  }, [viewMode, archivePdfPath, archiveHtml, archiveText, url, projectId, title]);
 
   const handleApprove = () => onApprove(runId, resourceId);
   const handleReject = () => onReject(runId, resourceId);
@@ -168,18 +204,20 @@ export function CandidateResourcePanel({
           <p className="truncate text-[11px] text-muted-foreground">{url}</p>
         </div>
         <div className="shrink-0 flex items-center gap-1 bg-muted rounded-md p-0.5">
-          <Button
-            variant={viewMode === "website" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={() => {
-              setViewMode("website");
-              setIframeLoaded(false);
-            }}
-          >
-            <Globe className="h-3.5 w-3.5" />
-            Website
-          </Button>
+          {!isPdfUrl && (
+            <Button
+              variant={viewMode === "website" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              onClick={() => {
+                setViewMode("website");
+                setIframeLoaded(false);
+              }}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Website
+            </Button>
+          )}
           <Button
             variant={viewMode === "archived" ? "secondary" : "ghost"}
             size="sm"
@@ -187,7 +225,7 @@ export function CandidateResourcePanel({
             onClick={() => setViewMode("archived")}
           >
             <FileText className="h-3.5 w-3.5" />
-            Archived
+            {isPdfUrl ? "PDF" : "Archived"}
           </Button>
         </div>
         <Button
@@ -241,11 +279,18 @@ export function CandidateResourcePanel({
             isLoading={isArchiving}
             html={archiveHtml}
             text={archiveText}
+            pdfStoragePath={archivePdfPath}
+            archiveId={archiveId}
+            originalUrl={url}
+            title={title}
+            projectId={projectId}
             error={archiveError}
             onRetry={() => {
               archiveRequestedRef.current = false;
+              setArchiveId(null);
               setArchiveHtml(null);
               setArchiveText(null);
+              setArchivePdfPath(null);
               setArchiveError(null);
             }}
           />
@@ -300,11 +345,27 @@ interface ArchivedViewProps {
   isLoading: boolean;
   html: string | null;
   text: string | null;
+  pdfStoragePath: string | null;
+  archiveId: string | null;
+  originalUrl: string;
+  title: string;
+  projectId: string;
   error: string | null;
   onRetry: () => void;
 }
 
-function ArchivedView({ isLoading, html, text, error, onRetry }: ArchivedViewProps) {
+function ArchivedView({
+  isLoading,
+  html,
+  text,
+  pdfStoragePath,
+  archiveId,
+  originalUrl,
+  title,
+  projectId,
+  error,
+  onRetry,
+}: ArchivedViewProps) {
   if (isLoading) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -323,6 +384,21 @@ function ArchivedView({ isLoading, html, text, error, onRetry }: ArchivedViewPro
           Try again
         </Button>
       </div>
+    );
+  }
+
+  // PDFs win over HTML/text — same react-pdf viewer the Resources tab uses,
+  // giving us inline rendering, text selection, and highlight support.
+  if (pdfStoragePath && archiveId) {
+    return (
+      <ArchivePdfViewerPanel
+        archiveId={archiveId}
+        pdfStoragePath={pdfStoragePath}
+        title={title}
+        originalUrl={originalUrl}
+        defaultProjectId={projectId}
+        onLoadError={onRetry}
+      />
     );
   }
 
