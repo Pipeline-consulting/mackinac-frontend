@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.2.9 (2026-06-09)
+
+### Highlights
+- Fixed PDF preview in the project outcome section: candidate resources that point to PDF URLs now open directly in the archived PDF viewer instead of a blocked live iframe.
+- PDF candidate resources skip the website tab and use the same react-pdf viewer as the Resources tab, with text selection and highlight support.
+- Archived PDF artifacts from URL archiving are now prioritized over HTML/text fallbacks when previewing candidate resources.
+
+### Technical details
+- Full commit range: `v0.2.8..v0.2.9`
+- Diff summary: 3 files changed, 96 insertions(+), 21 deletions(-)
+
+### Commits
+- 7d05f94 - fix the pdf viewer in outcome section
+- b85e901 - Merge pull request #30 from Pipeline-consulting/improvement/PIP-438/pdf-viewer-blocked
+- d31ddd8 - docs: fix punctuation in Docker README nginx section
+- dc24d09 - test: Docker README staging deploy check
+
+---
+
 ## v0.2.8 (2026-05-26)
 
 ### Highlights
