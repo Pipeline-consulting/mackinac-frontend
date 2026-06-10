@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Sentry } from "@/lib/sentry";
 import { AuthProvider } from "./contexts/AuthContext";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
@@ -44,6 +45,7 @@ import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
 const queryClient = new QueryClient();
+const SentryRoutes = Sentry.withSentryReactRouterV6Routing(Routes);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -59,7 +61,7 @@ const App = () => (
                 <SavedRegulationsProvider>
                   <HighlightsProvider>
                     <ProjectsProvider>
-                      <Routes>
+                      <SentryRoutes>
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/setup-account" element={<SetupAccountPage />} />
@@ -108,7 +110,7 @@ const App = () => (
                           <Route path=":eventId" element={<EventDetailPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />
-                      </Routes>
+                      </SentryRoutes>
                     </ProjectsProvider>
                   </HighlightsProvider>
                 </SavedRegulationsProvider>
