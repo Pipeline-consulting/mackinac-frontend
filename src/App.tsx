@@ -65,7 +65,7 @@ const App = () => (
                         <Route path="/setup-account" element={<SetupAccountPage />} />
                         <Route path="/verify-otp" element={<OTPVerificationPage />} />
                         <Route
-                          path="/privacy-policy/chrome-extension"
+                          path="/privacy/mackinac-notes"
                           element={<ChromeExtensionPrivacyPolicyPage />}
                         />
                         <Route path="/" element={<MainLayout />}>
