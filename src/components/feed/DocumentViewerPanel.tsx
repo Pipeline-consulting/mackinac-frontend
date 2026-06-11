@@ -21,6 +21,8 @@ import { DocumentViewerOriginalContent } from "@/components/feed/DocumentViewerO
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
+import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
+import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
@@ -50,10 +52,17 @@ export function DocumentViewerPanel({
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
   const { data: summaryData, isLoading: isLoadingSummaryQuery, refetch: fetchSummary } = useSummary(docId, { enabled: false });
 
-  // State
-  const [searchQueryLocal, setSearchQueryLocal] = useState(initialSearchQuery);
-  const [matchCount, setMatchCount] = useState(0);
-  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const {
+    searchQuery: searchQueryLocal,
+    matchCount,
+    currentMatchIndex,
+    setSearchQuery: setSearchQueryLocal,
+    setMatchCount,
+    clear: clearSearch,
+    next: nextMatch,
+    previous: previousMatch,
+  } = useDocumentTextSearch(initialSearchQuery);
+
   const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
@@ -67,6 +76,10 @@ export function DocumentViewerPanel({
   const lastScrollTop = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const viewerContentRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const viewerContainerRef = useRef<HTMLDivElement>(null);
+
+  useInDocumentSearchShortcut(viewerContainerRef, searchInputRef);
 
   // Handle scroll to show/hide header
   const handleScroll = useCallback((e: Event) => {
@@ -403,32 +416,18 @@ export function DocumentViewerPanel({
   );
 
   return (
-    <div className="h-full min-w-0 flex flex-col bg-white overflow-hidden">
+    <div ref={viewerContainerRef} tabIndex={-1} className="h-full min-w-0 flex flex-col bg-white overflow-hidden outline-none">
       {/* Search - always visible at top */}
       <div className="px-3 pt-2 pb-1 bg-white shrink-0">
         <DocumentSearch
+          inputRef={searchInputRef}
           searchQuery={searchQueryLocal}
-          onSearchChange={(query) => {
-            setSearchQueryLocal(query);
-            setCurrentMatchIndex(0);
-          }}
+          onSearchChange={setSearchQueryLocal}
           matchCount={matchCount}
           currentMatch={currentMatchIndex}
-          onPrevious={() => {
-            setCurrentMatchIndex((prev) =>
-              prev > 0 ? prev - 1 : matchCount - 1
-            );
-          }}
-          onNext={() => {
-            setCurrentMatchIndex((prev) =>
-              prev < matchCount - 1 ? prev + 1 : 0
-            );
-          }}
-          onClear={() => {
-            setSearchQueryLocal("");
-            setCurrentMatchIndex(0);
-            setMatchCount(0);
-          }}
+          onPrevious={previousMatch}
+          onNext={nextMatch}
+          onClear={clearSearch}
         />
       </div>
 
