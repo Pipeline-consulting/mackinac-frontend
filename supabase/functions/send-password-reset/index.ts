@@ -1,5 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,6 +51,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
   } catch (error: any) {
     console.error("Error in password reset flow:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {

@@ -3,6 +3,9 @@ import { Resend } from "npm:resend@4.0.0";
 import { renderToString } from "npm:react-dom@18.3.1/server";
 import React from "npm:react@18.3.1";
 import { WelcomeEmail } from "../_shared/WelcomeEmail.tsx";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -45,6 +48,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
   } catch (error: any) {
     console.error("Error sending welcome email:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {

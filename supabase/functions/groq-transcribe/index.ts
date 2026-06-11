@@ -1,4 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -75,6 +78,7 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Error in groq-transcribe:', error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       { 

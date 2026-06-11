@@ -3,6 +3,9 @@ import { Resend } from "npm:resend@2.0.0";
 import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { ReminderEmail } from "../_shared/ReminderEmail.tsx";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -51,6 +54,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
   } catch (error: any) {
     console.error("Error in send-reminder-email function:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
