@@ -1,5 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from "npm:resend@4.0.0";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -75,6 +78,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
   } catch (error: any) {
     console.error("Error sending test email:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ 
         success: false,

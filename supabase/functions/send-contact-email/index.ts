@@ -4,6 +4,9 @@ import { renderToString } from "npm:react-dom@18.3.1/server";
 import React from "npm:react@18.3.1";
 import { ContactConfirmationEmail } from "../_shared/ContactConfirmationEmail.tsx";
 import { ContactNotificationEmail } from "../_shared/ContactNotificationEmail.tsx";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -64,6 +67,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
   } catch (error: any) {
     console.error("Error sending contact emails:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
