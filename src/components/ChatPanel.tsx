@@ -24,6 +24,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 
 interface FileAttachment {
   id: string;
@@ -1023,15 +1024,15 @@ export function ChatPanel({
                     : "bg-muted"
                 }`}>
                   {message.sender === "ai" ? (
-                    <div className="prose prose-sm max-w-none">
-                      <ReactMarkdown 
+                    <DocumentLinkWrapper className="prose prose-sm max-w-none">
+                      <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
                           a: ({ children, href, ...props }) => (
-                            <a 
-                              href={normalizeInternalLinks(href)} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
+                            <a
+                              href={normalizeInternalLinks(href)}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="text-blue-600 dark:text-blue-400 underline"
                               {...props}
                             >
@@ -1177,13 +1178,13 @@ export function ChatPanel({
                           </div>
                         </div>
                       )}
-                    </div>
+                    </DocumentLinkWrapper>
                   ) : (
                     <p className="text-sm">{message.content}</p>
                   )}
                   
                   {message.attachments && message.attachments.length > 0 && (
-                    <div className="mt-3">
+                    <DocumentLinkWrapper className="mt-3">
                       <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2'}`}>
                         {message.attachments.map((attachment) => {
                           const isImage = attachment.type.startsWith('image/');
@@ -1230,10 +1231,10 @@ export function ChatPanel({
                           );
                         })}
                       </div>
-                    </div>
+                    </DocumentLinkWrapper>
                   )}
                 </div>
-                
+
                 {message.sender === "ai" && !message.isStreaming && (
                   <div className="flex items-center gap-1">
                     <Button

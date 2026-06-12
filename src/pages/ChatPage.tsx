@@ -40,6 +40,7 @@ import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedC
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -1985,7 +1986,7 @@ export default function ChatPage() {
               {message.sender === "user" ? <div className="flex items-start gap-3 max-w-2xl p-3 rounded-lg bg-muted">
                 <div className="flex-1">
                   {message.content && <p className="text-sm text-foreground">{message.content}</p>}
-                  {message.attachments && message.attachments.length > 0 && <div className={`${message.content ? 'mt-3' : ''}`}>
+                  {message.attachments && message.attachments.length > 0 && <DocumentLinkWrapper className={`${message.content ? 'mt-3' : ''}`}>
                     <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {message.attachments.map(attachment => {
                         const FileIcon = getFileIcon(attachment.type);
@@ -2007,7 +2008,7 @@ export default function ChatPage() {
                         </a>;
                       })}
                     </div>
-                  </div>}
+                  </DocumentLinkWrapper>}
                 </div>
                 <Avatar className="w-8 h-8 flex-shrink-0">
                   <AvatarImage src={profile?.avatar_url || "/default-avatar.jpg"} alt="User" />
@@ -2035,9 +2036,9 @@ export default function ChatPage() {
                   }}
                 >
                   <div className="prose prose-sm max-w-none dark:prose-invert">
-                    <div className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
-                      <ReactMarkdown 
-                        remarkPlugins={[remarkGfm]} 
+                    <DocumentLinkWrapper className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
                         rehypePlugins={[rehypeRaw]}
                         components={{
                           a: ({node, href, children, ...props}) => {
@@ -2117,7 +2118,7 @@ export default function ChatPage() {
                       >
                         {message.streamingAnswer || message.content}
                       </ReactMarkdown>
-                    </div>
+                    </DocumentLinkWrapper>
                   </div>
                 </ChatHighlightedContent>}
                 
@@ -2126,9 +2127,11 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     References
                   </summary>
-                  <div className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground" dangerouslySetInnerHTML={{
-                    __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
-                  }} />
+                  <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground">
+                    <div dangerouslySetInnerHTML={{
+                      __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
+                    }} />
+                  </DocumentLinkWrapper>
                 </details>}
                 
                 {message.sources && message.sources.length > 0 && <details className="mt-3 group">
@@ -2136,7 +2139,7 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     Sources ({message.sources.length})
                   </summary>
-                  <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
+                  <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {message.sources.map((source: any, idx: number) => {
                       const sourceUrl = source.document_url || source.url;
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
@@ -2172,9 +2175,9 @@ export default function ChatPage() {
                         </div>
                       );
                     })}
-                  </div>
+                  </DocumentLinkWrapper>
                 </details>}
-                
+
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">
                   {/* Version Navigation - only show if multiple versions exist */}
