@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { PdfTextSearch } from "@/components/projects/PdfTextSearch";
 
 interface ArchivePdfViewerPanelProps {
   archiveId: string;
@@ -164,6 +165,7 @@ export function ArchivePdfViewerPanel({
           </p>
         )}
       </div>
+      <PdfTextSearch containerRef={containerRef} contentVersion={numPages} />
       <ScrollArea className="flex-1">
         <div ref={containerRef} className="px-4 py-3">
           <HighlightedContent

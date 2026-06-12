@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { PdfTextSearch } from "@/components/projects/PdfTextSearch";
 import type { ProjectFile } from "@/contexts/ProjectsContext";
 
 interface PdfViewerPanelProps {
@@ -153,6 +154,8 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
           <p className="text-xs text-muted-foreground mt-1">{numPages} {numPages === 1 ? "page" : "pages"}</p>
         )}
       </div>
+
+      <PdfTextSearch containerRef={containerRef} contentVersion={numPages} />
 
       {/* PDF Content */}
       <ScrollArea className="flex-1">
