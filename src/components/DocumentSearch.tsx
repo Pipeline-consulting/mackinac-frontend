@@ -11,6 +11,7 @@ interface DocumentSearchProps {
   onPrevious: () => void;
   onNext: () => void;
   onClear: () => void;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 export function DocumentSearch({
@@ -21,12 +22,14 @@ export function DocumentSearch({
   onPrevious,
   onNext,
   onClear,
+  inputRef,
 }: DocumentSearchProps) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className={`relative flex-1 ${searchQuery ? 'max-w-md' : ''}`}>
         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
+          ref={inputRef}
           type="text"
           placeholder="Search document..."
           value={searchQuery}

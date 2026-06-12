@@ -8,6 +8,14 @@ import {
 } from "@/contexts/HighlightsContext";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
+import { DocumentSearch } from "@/components/DocumentSearch";
+import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
+import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
+import {
+  applyIframeSearchHighlight,
+  clearIframeSearchMarks,
+  scrollToIframeSearchMatch,
+} from "@/utils/iframeSearchHighlight";
 
 const HIGHLIGHT_ATTR = "data-mc-highlight-id";
 
@@ -60,6 +68,21 @@ export function IframeArchivedView({
   const [iframeReady, setIframeReady] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const viewerContainerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const {
+    searchQuery,
+    matchCount,
+    currentMatchIndex,
+    setSearchQuery,
+    setMatchCount,
+    clear: clearSearch,
+    next: nextMatch,
+    previous: previousMatch,
+  } = useDocumentTextSearch();
+
+  useInDocumentSearchShortcut(viewerContainerRef, searchInputRef);
 
   const [selectedText, setSelectedText] = useState("");
   const [tooltipPosition, setTooltipPosition] =
@@ -196,6 +219,23 @@ export function IframeArchivedView({
     [documentHighlights],
   );
 
+  const applySearchToDoc = useCallback(
+    (doc: Document) => {
+      const count = applyIframeSearchHighlight(
+        doc,
+        searchQuery,
+        currentMatchIndex
+      );
+      setMatchCount(count);
+      if (searchQuery && currentMatchIndex >= 0) {
+        requestAnimationFrame(() =>
+          scrollToIframeSearchMatch(doc, currentMatchIndex)
+        );
+      }
+    },
+    [searchQuery, currentMatchIndex, setMatchCount]
+  );
+
   // ────────────────────────────────────────────────────────────────────────
   // Iframe event bridges: forward selection / clicks to the parent UI.
   // ────────────────────────────────────────────────────────────────────────
@@ -294,6 +334,7 @@ export function IframeArchivedView({
     if (!iframe || !doc || !iframeReady) return;
 
     applyHighlightsToDoc(doc);
+    applySearchToDoc(doc);
 
     doc.addEventListener("mouseup", handleIframeMouseUp);
     doc.addEventListener("mousedown", handleIframeMouseDown);
@@ -305,6 +346,7 @@ export function IframeArchivedView({
     );
 
     return () => {
+      clearIframeSearchMarks(doc);
       doc.removeEventListener("mouseup", handleIframeMouseUp);
       doc.removeEventListener("mousedown", handleIframeMouseDown);
       doc.removeEventListener("click", handleIframeClick);
@@ -321,11 +363,18 @@ export function IframeArchivedView({
     iframeReady,
     highlightsKey,
     applyHighlightsToDoc,
+    applySearchToDoc,
     handleIframeMouseUp,
     handleIframeMouseDown,
     handleIframeClick,
     handleIframeScroll,
   ]);
+
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !iframeReady) return;
+    applySearchToDoc(doc);
+  }, [iframeReady, searchQuery, currentMatchIndex, applySearchToDoc]);
 
   // Closing the parent drawer should clear any leftover selection/tooltip.
   useEffect(() => {
@@ -384,7 +433,20 @@ export function IframeArchivedView({
   }
 
   return (
-    <div className="relative w-full h-full">
+    <div ref={viewerContainerRef} tabIndex={-1} className="relative w-full h-full flex flex-col outline-none">
+      <div className="shrink-0 px-3 pt-2 pb-1 bg-background border-b border-border">
+        <DocumentSearch
+          inputRef={searchInputRef}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          matchCount={matchCount}
+          currentMatch={currentMatchIndex}
+          onPrevious={previousMatch}
+          onNext={nextMatch}
+          onClear={clearSearch}
+        />
+      </div>
+      <div className="flex-1 min-h-0 relative">
       <iframe
         ref={iframeRef}
         key={archiveId}
@@ -398,6 +460,7 @@ export function IframeArchivedView({
         className="w-full h-full border-0 bg-background"
         onLoad={() => setIframeReady(true)}
       />
+      </div>
 
       {linkTooltip && (
         <div

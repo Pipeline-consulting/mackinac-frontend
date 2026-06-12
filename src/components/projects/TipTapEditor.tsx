@@ -4,6 +4,11 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { useEffect, useCallback, useRef, useState } from "react";
+import { DocumentSearch } from "@/components/DocumentSearch";
+import { SearchHighlight, updateSearchHighlight } from "./tiptapSearchHighlight";
+import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
+import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
+import { scrollToMatch } from "@/utils/textHighlighter";
 import {
   Bold,
   Italic,
@@ -542,6 +547,21 @@ function htmlToMarkdown(html: string): string {
 
 export function TipTapEditor({ content, onChange, placeholder = "Start writing...", title, onTitleChange, isSaving, onClose }: TipTapEditorProps) {
   const lastEmitted = useRef<string>(content);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const {
+    searchQuery,
+    matchCount,
+    currentMatchIndex,
+    setSearchQuery,
+    setMatchCount,
+    clear: clearSearch,
+    next: nextMatch,
+    previous: previousMatch,
+  } = useDocumentTextSearch();
+
+  useInDocumentSearchShortcut(containerRef, searchInputRef);
 
   const editor = useEditor({
     extensions: [
@@ -560,6 +580,7 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
       Placeholder.configure({
         placeholder,
       }),
+      SearchHighlight,
     ],
     content: markdownToHtml(content),
     onUpdate: ({ editor }) => {
@@ -583,9 +604,33 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     }
   }, [content, editor]);
 
+  useEffect(() => {
+    if (!editor) return;
+    updateSearchHighlight(editor, searchQuery, currentMatchIndex, setMatchCount);
+  }, [editor, searchQuery, currentMatchIndex, setMatchCount]);
+
+  useEffect(() => {
+    if (searchQuery && currentMatchIndex >= 0) {
+      const timer = setTimeout(() => scrollToMatch(currentMatchIndex), 50);
+      return () => clearTimeout(timer);
+    }
+  }, [currentMatchIndex, searchQuery]);
+
   return (
-    <div className="flex flex-col h-full">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col h-full outline-none">
       <EditorToolbar editor={editor} isSaving={isSaving} title={title} />
+      <div className="shrink-0 px-3 pt-2 pb-1 bg-card border-b border-border">
+        <DocumentSearch
+          inputRef={searchInputRef}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          matchCount={matchCount}
+          currentMatch={currentMatchIndex}
+          onPrevious={previousMatch}
+          onNext={nextMatch}
+          onClear={clearSearch}
+        />
+      </div>
       <div className="flex-1 overflow-auto">
         {onTitleChange !== undefined && (
           <input
