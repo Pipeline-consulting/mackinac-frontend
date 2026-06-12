@@ -1,5 +1,6 @@
 import { FileText, Inbox, Link as LinkIcon, ThumbsUp, ThumbsDown, ChevronLeft, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
@@ -74,11 +75,11 @@ export function InboxReviewPanel({
             via {openItem.automationName} · {formatDistanceToNow(new Date(openItem.generatedAt), { addSuffix: true })}
           </p>
           {openItem.content ? (
-            <div className="prose prose-sm max-w-none text-foreground">
+            <DocumentLinkWrapper className="prose prose-sm max-w-none text-foreground">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
                 {openItem.content}
               </ReactMarkdown>
-            </div>
+            </DocumentLinkWrapper>
           ) : itemUrl ? (
             <div className="rounded-lg border border-border bg-muted/30 p-4">
               <p className="text-sm text-muted-foreground leading-relaxed">{openItem.summary}</p>
