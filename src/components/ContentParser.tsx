@@ -2,6 +2,7 @@ import React, { useMemo, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { SmartTable } from './SmartTable';
+import { DocumentLinkWrapper } from './DocumentLinkWrapper';
 
 interface ParsedTableData {
   headers: string[];
@@ -302,14 +303,14 @@ export function ContentParser({
         </div>
       ))}
       {remainingContent && (
-        <div className={className}>
-          <ReactMarkdown 
+        <DocumentLinkWrapper className={className}>
+          <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={markdownComponents}
           >
             {remainingContent}
           </ReactMarkdown>
-        </div>
+        </DocumentLinkWrapper>
       )}
     </div>
   );

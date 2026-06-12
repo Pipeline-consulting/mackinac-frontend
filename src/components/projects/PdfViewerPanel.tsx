@@ -10,6 +10,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { PdfTextSearch } from "@/components/projects/PdfTextSearch";
 import type { ProjectFile } from "@/contexts/ProjectsContext";
 
 interface PdfViewerPanelProps {
@@ -154,6 +156,8 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
         )}
       </div>
 
+      <PdfTextSearch containerRef={containerRef} contentVersion={numPages} />
+
       {/* PDF Content */}
       <ScrollArea className="flex-1">
         <div ref={containerRef} className="px-4 py-3">
@@ -161,27 +165,29 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
             documentId={documentId}
             onHighlightClick={handleHighlightClick}
           >
-            <Document
-              file={pdfUrl}
-              onLoadSuccess={({ numPages: n }) => setNumPages(n)}
-              onLoadError={() => setError("Failed to render PDF")}
-              loading={
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                </div>
-              }
-            >
-              {Array.from({ length: numPages }, (_, i) => (
-                <Page
-                  key={i}
-                  pageNumber={i + 1}
-                  renderTextLayer={true}
-                  renderAnnotationLayer={false}
-                  width={containerRef.current?.clientWidth ? containerRef.current.clientWidth - 32 : undefined}
-                  className="mb-4"
-                />
-              ))}
-            </Document>
+            <DocumentLinkWrapper>
+              <Document
+                file={pdfUrl}
+                onLoadSuccess={({ numPages: n }) => setNumPages(n)}
+                onLoadError={() => setError("Failed to render PDF")}
+                loading={
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                }
+              >
+                {Array.from({ length: numPages }, (_, i) => (
+                  <Page
+                    key={i}
+                    pageNumber={i + 1}
+                    renderTextLayer={true}
+                    renderAnnotationLayer={true}
+                    width={containerRef.current?.clientWidth ? containerRef.current.clientWidth - 32 : undefined}
+                    className="mb-4"
+                  />
+                ))}
+              </Document>
+            </DocumentLinkWrapper>
           </HighlightedContent>
         </div>
       </ScrollArea>

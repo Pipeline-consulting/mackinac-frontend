@@ -16,6 +16,9 @@
 // Optional:
 //   - MACKINAC_RESEARCH_API_TIMEOUT_MS (default 120_000)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -180,6 +183,7 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error("Archive error:", error);
+    await reportError(error);
     return jsonResponse({ error: "Internal server error" }, 500);
   }
 });

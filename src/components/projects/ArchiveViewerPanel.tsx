@@ -9,7 +9,9 @@ import { DocumentSearch } from "@/components/DocumentSearch";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
-import { highlightSearchTerm } from "@/utils/textHighlighter";
+import { highlightSearchTerm, scrollToMatch } from "@/utils/textHighlighter";
+import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
+import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 
 interface ArchiveContent {
   originalUrl: string;
@@ -33,11 +35,22 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
   const [content, setContent] = useState<ArchiveContent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
-  // Search state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [matchCount, setMatchCount] = useState(0);
-  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+
+  const {
+    searchQuery,
+    matchCount,
+    currentMatchIndex,
+    setSearchQuery,
+    setMatchCount,
+    clear: clearSearch,
+    next: nextMatch,
+    previous: previousMatch,
+  } = useDocumentTextSearch();
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const viewerContainerRef = useRef<HTMLDivElement>(null);
+
+  useInDocumentSearchShortcut(viewerContainerRef, searchInputRef);
   
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
@@ -109,6 +122,13 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
     const matches = content.textContent.match(regex);
     setMatchCount(matches?.length || 0);
   }, [content?.textContent, searchQuery]);
+
+  useEffect(() => {
+    if (searchQuery && currentMatchIndex >= 0) {
+      const timer = setTimeout(() => scrollToMatch(currentMatchIndex), 50);
+      return () => clearTimeout(timer);
+    }
+  }, [currentMatchIndex, searchQuery]);
 
   // Text selection handler
   const handleTextSelection = useCallback(() => {
@@ -230,24 +250,18 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div ref={viewerContainerRef} tabIndex={-1} className="flex flex-col h-full outline-none">
       {/* Search Bar - Sticky at top */}
       <div className="px-3 pt-2 pb-1 bg-background">
         <DocumentSearch
+          inputRef={searchInputRef}
           searchQuery={searchQuery}
-          onSearchChange={(query) => {
-            setSearchQuery(query);
-            setCurrentMatchIndex(0);
-          }}
+          onSearchChange={setSearchQuery}
           matchCount={matchCount}
           currentMatch={currentMatchIndex}
-          onPrevious={() => setCurrentMatchIndex(prev => prev > 0 ? prev - 1 : matchCount - 1)}
-          onNext={() => setCurrentMatchIndex(prev => prev < matchCount - 1 ? prev + 1 : 0)}
-          onClear={() => {
-            setSearchQuery("");
-            setCurrentMatchIndex(0);
-            setMatchCount(0);
-          }}
+          onPrevious={previousMatch}
+          onNext={nextMatch}
+          onClear={clearSearch}
         />
       </div>
 

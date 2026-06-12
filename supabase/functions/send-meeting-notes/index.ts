@@ -3,6 +3,9 @@ import { Resend } from "npm:resend@2.0.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import * as ReactDOMServer from "npm:react-dom@18.3.1/server";
 import { MeetingNotesEmail } from "../_shared/MeetingNotesEmail.tsx";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -130,6 +133,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
   } catch (error: any) {
     console.error("Error in send-meeting-notes function:", error);
+    await reportError(error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
