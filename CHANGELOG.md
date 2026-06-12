@@ -2,6 +2,36 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.0 (2026-06-13)
+
+### Highlights
+- Added Sentry error and performance monitoring to the React frontend and all Supabase edge functions.
+- Added scoped in-document search (Cmd/Ctrl+F) to project resource viewers — PDF, TipTap editor, and archived iframe content — with match navigation and highlight styling.
+- Document and external links embedded in project content, chat, and document viewers now open in a dedicated popup/browser window instead of navigating away from the current view.
+
+### Technical details
+- Full commit range: `v0.2.9..v0.3.0`
+- Diff summary: 46 files changed, 2330 insertions(+), 381 deletions(-)
+
+### Commits
+- 7c544c4 - Add Sentry error monitoring to the Mackinac frontend
+- bb897df - Add Sentry error monitoring to Mackinac Supabase edge functions
+- 1f99507 - Merge pull request #32 from Pipeline-consulting/feat/sentry-integration
+- 34ba43b - Merge pull request #33 from Pipeline-consulting/feat/sentry-integration
+- 91401ba - Add scoped in-document search to project resource viewers
+- b285e4d - Merge pull request #34 from Pipeline-consulting/hassan/pip-341-feature-in-resource-text-search
+- d2173ad - updated the color-filling logic for the text search
+- 6f1e5f5 - implmeneted the embedded documents and links popup in a new browser
+- 867fd35 - Merge pull request #35 from Pipeline-consulting/feat/embedded-link-popup
+- cc70e80 - Merge pull request #36 from Pipeline-consulting/staging (production release)
+
+### Deployment notes
+- Set `VITE_SENTRY_DSN` (and related Sentry env vars) in frontend runtime config.
+- Set `SENTRY_DSN` in Supabase edge function secrets for monitored functions.
+- Redeploy edge functions after merge.
+
+---
+
 ## v0.2.9 (2026-06-09)
 
 ### Highlights
