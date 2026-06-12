@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert, ExternalLink, X } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -92,6 +92,8 @@ export function IframeArchivedView({
   const [textToHighlight, setTextToHighlight] = useState("");
   const [editingHighlightId, setEditingHighlightId] =
     useState<string | null>(null);
+
+  const [linkTooltip, setLinkTooltip] = useState<{ href: string; x: number; y: number } | null>(null);
 
   // ────────────────────────────────────────────────────────────────────────
   // Load the archived HTML snapshot from Supabase storage.
@@ -265,8 +267,37 @@ export function IframeArchivedView({
     });
   }, [drawerOpen]);
 
+  const handleIframeClick = useCallback((event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const linkEl = target?.closest?.("a") as HTMLAnchorElement | null;
+    if (!linkEl) return;
+    const rawHref = linkEl.getAttribute("href");
+    if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript")) return;
+    // Prevent the iframe from navigating itself when a link is clicked.
+    event.preventDefault();
+  }, []);
+
   const handleIframeMouseDown = useCallback((event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
+
+    const linkEl = target?.closest?.("a") as HTMLAnchorElement | null;
+    if (linkEl) {
+      const href = linkEl.href;
+      const rawHref = linkEl.getAttribute("href");
+      if (href && rawHref && !rawHref.startsWith("#") && !rawHref.startsWith("javascript")) {
+        event.preventDefault();
+        event.stopPropagation();
+        const iframe = iframeRef.current;
+        const iframeRect = iframe?.getBoundingClientRect();
+        setLinkTooltip({
+          href,
+          x: (iframeRect?.left ?? 0) + event.clientX,
+          y: (iframeRect?.top ?? 0) + event.clientY,
+        });
+        return;
+      }
+    }
+
     const markEl = target?.closest?.(
       `[${HIGHLIGHT_ATTR}]`,
     ) as HTMLElement | null;
@@ -307,6 +338,7 @@ export function IframeArchivedView({
 
     doc.addEventListener("mouseup", handleIframeMouseUp);
     doc.addEventListener("mousedown", handleIframeMouseDown);
+    doc.addEventListener("click", handleIframeClick);
     iframe.contentWindow?.addEventListener(
       "scroll",
       handleIframeScroll,
@@ -317,6 +349,7 @@ export function IframeArchivedView({
       clearIframeSearchMarks(doc);
       doc.removeEventListener("mouseup", handleIframeMouseUp);
       doc.removeEventListener("mousedown", handleIframeMouseDown);
+      doc.removeEventListener("click", handleIframeClick);
       iframe.contentWindow?.removeEventListener(
         "scroll",
         handleIframeScroll,
@@ -333,6 +366,7 @@ export function IframeArchivedView({
     applySearchToDoc,
     handleIframeMouseUp,
     handleIframeMouseDown,
+    handleIframeClick,
     handleIframeScroll,
   ]);
 
@@ -348,6 +382,18 @@ export function IframeArchivedView({
       iframeRef.current?.contentDocument?.getSelection()?.removeAllRanges();
     }
   }, [drawerOpen]);
+
+  // Dismiss link tooltip on outside click.
+  useEffect(() => {
+    if (!linkTooltip) return;
+    const dismiss = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-link-tooltip]")) {
+        setLinkTooltip(null);
+      }
+    };
+    document.addEventListener("mousedown", dismiss);
+    return () => document.removeEventListener("mousedown", dismiss);
+  }, [linkTooltip]);
 
   // ────────────────────────────────────────────────────────────────────────
   // Tooltip → drawer transition handlers
@@ -415,6 +461,34 @@ export function IframeArchivedView({
         onLoad={() => setIframeReady(true)}
       />
       </div>
+
+      {linkTooltip && (
+        <div
+          data-link-tooltip
+          className="fixed z-50 pointer-events-none"
+          style={{ left: linkTooltip.x, top: linkTooltip.y, transform: "translateX(-50%)" }}
+        >
+          <div className="pointer-events-auto bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1">
+            <button
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-foreground hover:bg-muted rounded-md transition-colors"
+              onClick={() => {
+                window.open(linkTooltip.href, "_blank", "noopener,noreferrer");
+                setLinkTooltip(null);
+              }}
+            >
+              <ExternalLink className="h-4 w-4" />
+              <span>Open in new tab</span>
+            </button>
+            <div className="w-px h-5 bg-border" />
+            <button
+              className="flex items-center px-1.5 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+              onClick={() => setLinkTooltip(null)}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {selectedText && tooltipPosition && (
         <div data-selection-tooltip>

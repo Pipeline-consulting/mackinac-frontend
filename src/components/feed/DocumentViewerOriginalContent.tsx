@@ -5,6 +5,7 @@ import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocument
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 
 type FormattedDocument = NonNullable<ReturnType<typeof formatDocumentBySource>>;
@@ -44,7 +45,7 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
   return (
     <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick}>
       <div ref={contentRef} className="w-full">
-        <div className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
+        <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
           {formattedDocument.source === "Michigan Administrative Code" ? (
             <MACDocumentFormatter
               content={formattedDocument.content}
@@ -98,7 +99,7 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               onMatchesFound={onMatchesFound}
             />
           )}
-        </div>
+        </DocumentLinkWrapper>
       </div>
     </HighlightedContent>
   );

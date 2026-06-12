@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ExternalLink, FileText, Globe, Loader2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -133,11 +134,11 @@ export function ProjectAutomationCreatePanel({
                     </div>
                   )}
                   {run.documentContent && (
-                    <div className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-3 text-sm">
+                    <DocumentLinkWrapper className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-3 text-sm">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {run.documentContent}
                       </ReactMarkdown>
-                    </div>
+                    </DocumentLinkWrapper>
                   )}
                   {outcomeStatus === "pending_approval" && (onApproveDocument || onRejectDocument) && (
                     <div className="space-y-2 pt-1">

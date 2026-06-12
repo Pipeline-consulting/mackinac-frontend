@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 
 interface ChatMessageBubbleProps {
   role: "user" | "assistant";
@@ -65,9 +66,9 @@ export function ChatMessageBubble({
         {isStreaming && !content ? (
           <StreamingTimer isRunning={true} />
         ) : (
-          <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-semibold prose-p:leading-relaxed">
+          <DocumentLinkWrapper className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-semibold prose-p:leading-relaxed">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-          </div>
+          </DocumentLinkWrapper>
         )}
       </div>
     </div>
