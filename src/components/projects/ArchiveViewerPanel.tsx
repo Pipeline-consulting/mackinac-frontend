@@ -9,9 +9,41 @@ import { DocumentSearch } from "@/components/DocumentSearch";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
+import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { ZoomControls } from "@/components/ZoomControls";
 import { highlightSearchTerm, scrollToMatch } from "@/utils/textHighlighter";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
+
+const URL_REGEX = /https?:\/\/[^\s<>"'()[\]{}]+/g;
+
+function linkifyText(text: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  URL_REGEX.lastIndex = 0;
+
+  while ((match = URL_REGEX.exec(text)) !== null) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    const url = match[0];
+    // Truncate long URLs for display: show host + short path hint
+    let display = url;
+    try {
+      const { host, pathname } = new URL(url);
+      const path = pathname.length > 20 ? pathname.slice(0, 18) + "…" : pathname;
+      display = host + (path === "/" ? "" : path);
+    } catch { /* malformed url — show as-is */ }
+    parts.push(
+      <a key={match.index} href={url} className="text-primary underline break-all">
+        {display}
+      </a>
+    );
+    last = match.index + url.length;
+  }
+
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : parts;
+}
 
 interface ArchiveContent {
   originalUrl: string;
@@ -52,10 +84,12 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
 
   useInDocumentSearchShortcut(viewerContainerRef, searchInputRef);
   
+  const [zoom, setZoom] = useState(1.0);
+
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
   const [textToHighlight, setTextToHighlight] = useState("");
-  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number; yBottom?: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   
@@ -145,7 +179,8 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
         setSelectedText(text);
         setSelectionPosition({
           x: rect.left + rect.width / 2,
-          y: rect.top - 10,
+          y: rect.top,
+          yBottom: rect.bottom,
         });
       }
     } else {
@@ -192,37 +227,25 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
     window.getSelection()?.removeAllRanges();
   };
 
-  // Render paragraph with optional search highlighting
+  const renderInline = (text: string) =>
+    searchQuery ? highlightSearchTerm(text, searchQuery) : linkifyText(text);
+
   const renderParagraph = (text: string, key: number) => {
     const trimmed = text.trim();
     if (!trimmed) return null;
-    
-    const content = searchQuery ? highlightSearchTerm(trimmed, searchQuery) : trimmed;
-    
-    // Handle markdown headers
-    if (trimmed.startsWith('# ')) {
-      return <h1 key={key} className="text-xl font-bold mt-6 mb-3">{searchQuery ? highlightSearchTerm(trimmed.slice(2), searchQuery) : trimmed.slice(2)}</h1>;
-    }
-    if (trimmed.startsWith('## ')) {
-      return <h2 key={key} className="text-lg font-semibold mt-5 mb-2">{searchQuery ? highlightSearchTerm(trimmed.slice(3), searchQuery) : trimmed.slice(3)}</h2>;
-    }
-    if (trimmed.startsWith('### ')) {
-      return <h3 key={key} className="text-base font-medium mt-4 mb-2">{searchQuery ? highlightSearchTerm(trimmed.slice(4), searchQuery) : trimmed.slice(4)}</h3>;
-    }
-    
-    // Handle list items
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      return (
-        <li key={key} className="ml-4 text-foreground/90 text-sm">
-          {searchQuery ? highlightSearchTerm(trimmed.slice(2), searchQuery) : trimmed.slice(2)}
-        </li>
-      );
-    }
-    
-    // Regular paragraphs
+
+    if (trimmed.startsWith("# "))
+      return <h1 key={key} className="text-xl font-bold mt-6 mb-3">{renderInline(trimmed.slice(2))}</h1>;
+    if (trimmed.startsWith("## "))
+      return <h2 key={key} className="text-lg font-semibold mt-5 mb-2">{renderInline(trimmed.slice(3))}</h2>;
+    if (trimmed.startsWith("### "))
+      return <h3 key={key} className="text-base font-medium mt-4 mb-2">{renderInline(trimmed.slice(4))}</h3>;
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* "))
+      return <li key={key} className="ml-4 text-foreground/90 text-sm">{renderInline(trimmed.slice(2))}</li>;
+
     return (
       <p key={key} className="mb-3 text-foreground/90 leading-relaxed text-sm">
-        {content}
+        {renderInline(trimmed)}
       </p>
     );
   };
@@ -251,22 +274,31 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
 
   return (
     <div ref={viewerContainerRef} tabIndex={-1} className="flex flex-col h-full outline-none">
-      {/* Search Bar - Sticky at top */}
-      <div className="px-3 pt-2 pb-1 bg-background">
-        <DocumentSearch
-          inputRef={searchInputRef}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={previousMatch}
-          onNext={nextMatch}
-          onClear={clearSearch}
+      {/* Search + Zoom bar */}
+      <div className="px-3 pt-2 pb-1 bg-background flex items-center gap-2 shrink-0 border-b border-border">
+        <div className="flex-1">
+          <DocumentSearch
+            inputRef={searchInputRef}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            matchCount={matchCount}
+            currentMatch={currentMatchIndex}
+            onPrevious={previousMatch}
+            onNext={nextMatch}
+            onClear={clearSearch}
+          />
+        </div>
+        <ZoomControls
+          zoom={zoom}
+          onZoomIn={() => setZoom(z => Math.min(+(z + 0.25).toFixed(2), 2.0))}
+          onZoomOut={() => setZoom(z => Math.max(+(z - 0.25).toFixed(2), 0.5))}
+          onReset={() => setZoom(1.0)}
         />
       </div>
 
       <ScrollArea className="flex-1">
-        <div ref={contentRef} className="px-4 py-3 bg-background">
+        <DocumentLinkWrapper>
+        <div ref={contentRef} className="px-4 py-3 bg-background" style={{ zoom }}>
           {/* Header */}
           <div className="mb-6">
             <Badge variant="secondary" className="text-xs mb-3">
@@ -321,6 +353,7 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
             </div>
           </HighlightedContent>
         </div>
+        </DocumentLinkWrapper>
       </ScrollArea>
 
       {/* Footer */}
