@@ -17,6 +17,10 @@ import {
   clearIframeSearchMarks,
   scrollToIframeSearchMatch,
 } from "@/utils/iframeSearchHighlight";
+import {
+  prepareSnapshotHtml,
+  safeRemoveEventListener,
+} from "@/utils/iframeSnapshotUtils";
 
 const HIGHLIGHT_ATTR = "data-mc-highlight-id";
 
@@ -148,7 +152,7 @@ export function IframeArchivedView({
           );
         }
 
-        setSnapshotHtml(await htmlFile.text());
+        setSnapshotHtml(prepareSnapshotHtml(await htmlFile.text()));
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -342,22 +346,20 @@ export function IframeArchivedView({
     doc.addEventListener("mouseup", handleIframeMouseUp);
     doc.addEventListener("mousedown", handleIframeMouseDown);
     doc.addEventListener("click", handleIframeClick);
-    iframe.contentWindow?.addEventListener(
-      "scroll",
-      handleIframeScroll,
-      true,
-    );
+    // Listen on the iframe document (not contentWindow) so cleanup stays
+    // same-origin even if the frame later navigates cross-origin.
+    doc.addEventListener("scroll", handleIframeScroll, true);
 
     return () => {
-      clearIframeSearchMarks(doc);
-      doc.removeEventListener("mouseup", handleIframeMouseUp);
-      doc.removeEventListener("mousedown", handleIframeMouseDown);
-      doc.removeEventListener("click", handleIframeClick);
-      iframe.contentWindow?.removeEventListener(
-        "scroll",
-        handleIframeScroll,
-        true,
-      );
+      try {
+        clearIframeSearchMarks(doc);
+      } catch {
+        // Frame may have navigated away from the srcDoc snapshot.
+      }
+      safeRemoveEventListener(doc, "mouseup", handleIframeMouseUp);
+      safeRemoveEventListener(doc, "mousedown", handleIframeMouseDown);
+      safeRemoveEventListener(doc, "click", handleIframeClick);
+      safeRemoveEventListener(doc, "scroll", handleIframeScroll, true);
     };
     // `highlightsKey` is in the dep list so listeners + marks refresh whenever
     // the persisted highlight set actually changes (vs. on every render).
