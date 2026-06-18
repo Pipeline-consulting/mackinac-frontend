@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FileText, Loader2, ExternalLink, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ZoomControls } from "@/components/ZoomControls";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
@@ -38,9 +39,10 @@ export function ArchivePdfViewerPanel({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [scale, setScale] = useState(1.0);
   const [selectedText, setSelectedText] = useState("");
   const [textToHighlight, setTextToHighlight] = useState("");
-  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number; yBottom?: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
 
@@ -92,7 +94,7 @@ export function ArchivePdfViewerPanel({
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
     setSelectedText(text);
-    setSelectionPosition({ x: rect.left + rect.width / 2, y: rect.top - 10 });
+    setSelectionPosition({ x: rect.left + rect.width / 2, y: rect.top, yBottom: rect.bottom });
   }, [isHighlightDrawerOpen]);
 
   const handleClickOutside = useCallback((e: MouseEvent) => {
@@ -150,14 +152,22 @@ export function ArchivePdfViewerPanel({
             <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
             <p className="text-sm font-medium truncate">{title || "Archived PDF"}</p>
           </div>
-          <a
-            href={pdfUrl}
-            download={(title?.trim() || "archived") + ".pdf"}
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download
-          </a>
+          <div className="flex items-center gap-2 shrink-0">
+            <ZoomControls
+              zoom={scale}
+              onZoomIn={() => setScale(s => Math.min(+(s + 0.25).toFixed(2), 2.0))}
+              onZoomOut={() => setScale(s => Math.max(+(s - 0.25).toFixed(2), 0.5))}
+              onReset={() => setScale(1.0)}
+            />
+            <a
+              href={pdfUrl}
+              download={(title?.trim() || "archived") + ".pdf"}
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download
+            </a>
+          </div>
         </div>
         {numPages > 0 && (
           <p className="text-xs text-muted-foreground mt-1">
@@ -197,7 +207,7 @@ export function ArchivePdfViewerPanel({
                   renderAnnotationLayer={false}
                   width={
                     containerRef.current?.clientWidth
-                      ? containerRef.current.clientWidth - 32
+                      ? (containerRef.current.clientWidth - 32) * scale
                       : undefined
                   }
                   className="mb-4"

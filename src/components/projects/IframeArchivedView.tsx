@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, ShieldAlert, ExternalLink, X } from "lucide-react";
+import { ZoomControls } from "@/components/ZoomControls";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -16,6 +17,10 @@ import {
   clearIframeSearchMarks,
   scrollToIframeSearchMatch,
 } from "@/utils/iframeSearchHighlight";
+import {
+  prepareSnapshotHtml,
+  safeRemoveEventListener,
+} from "@/utils/iframeSnapshotUtils";
 
 const HIGHLIGHT_ATTR = "data-mc-highlight-id";
 
@@ -86,7 +91,7 @@ export function IframeArchivedView({
 
   const [selectedText, setSelectedText] = useState("");
   const [tooltipPosition, setTooltipPosition] =
-    useState<{ x: number; y: number } | null>(null);
+    useState<{ x: number; y: number; yBottom?: number } | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [textToHighlight, setTextToHighlight] = useState("");
@@ -94,6 +99,7 @@ export function IframeArchivedView({
     useState<string | null>(null);
 
   const [linkTooltip, setLinkTooltip] = useState<{ href: string; x: number; y: number } | null>(null);
+  const [zoom, setZoom] = useState(1.0);
 
   // ────────────────────────────────────────────────────────────────────────
   // Load the archived HTML snapshot from Supabase storage.
@@ -146,7 +152,7 @@ export function IframeArchivedView({
           );
         }
 
-        setSnapshotHtml(await htmlFile.text());
+        setSnapshotHtml(prepareSnapshotHtml(await htmlFile.text()));
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -263,7 +269,8 @@ export function IframeArchivedView({
     setSelectedText(text);
     setTooltipPosition({
       x: iframeRect.left + selectionRect.left + selectionRect.width / 2,
-      y: iframeRect.top + selectionRect.top - 10,
+      y: iframeRect.top + selectionRect.top,
+      yBottom: iframeRect.top + selectionRect.bottom,
     });
   }, [drawerOpen]);
 
@@ -339,22 +346,20 @@ export function IframeArchivedView({
     doc.addEventListener("mouseup", handleIframeMouseUp);
     doc.addEventListener("mousedown", handleIframeMouseDown);
     doc.addEventListener("click", handleIframeClick);
-    iframe.contentWindow?.addEventListener(
-      "scroll",
-      handleIframeScroll,
-      true,
-    );
+    // Listen on the iframe document (not contentWindow) so cleanup stays
+    // same-origin even if the frame later navigates cross-origin.
+    doc.addEventListener("scroll", handleIframeScroll, true);
 
     return () => {
-      clearIframeSearchMarks(doc);
-      doc.removeEventListener("mouseup", handleIframeMouseUp);
-      doc.removeEventListener("mousedown", handleIframeMouseDown);
-      doc.removeEventListener("click", handleIframeClick);
-      iframe.contentWindow?.removeEventListener(
-        "scroll",
-        handleIframeScroll,
-        true,
-      );
+      try {
+        clearIframeSearchMarks(doc);
+      } catch {
+        // Frame may have navigated away from the srcDoc snapshot.
+      }
+      safeRemoveEventListener(doc, "mouseup", handleIframeMouseUp);
+      safeRemoveEventListener(doc, "mousedown", handleIframeMouseDown);
+      safeRemoveEventListener(doc, "click", handleIframeClick);
+      safeRemoveEventListener(doc, "scroll", handleIframeScroll, true);
     };
     // `highlightsKey` is in the dep list so listeners + marks refresh whenever
     // the persisted highlight set actually changes (vs. on every render).
@@ -382,6 +387,19 @@ export function IframeArchivedView({
       iframeRef.current?.contentDocument?.getSelection()?.removeAllRanges();
     }
   }, [drawerOpen]);
+
+  // Inject CSS zoom inside the iframe document so coordinates stay unaffected.
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !iframeReady) return;
+    let styleEl = doc.getElementById("mc-zoom") as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = doc.createElement("style") as HTMLStyleElement;
+      styleEl.id = "mc-zoom";
+      doc.head?.appendChild(styleEl);
+    }
+    styleEl.textContent = `:root { zoom: ${zoom} !important; }`;
+  }, [zoom, iframeReady]);
 
   // Dismiss link tooltip on outside click.
   useEffect(() => {
@@ -434,16 +452,24 @@ export function IframeArchivedView({
 
   return (
     <div ref={viewerContainerRef} tabIndex={-1} className="relative w-full h-full flex flex-col outline-none">
-      <div className="shrink-0 px-3 pt-2 pb-1 bg-background border-b border-border">
-        <DocumentSearch
-          inputRef={searchInputRef}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={previousMatch}
-          onNext={nextMatch}
-          onClear={clearSearch}
+      <div className="shrink-0 px-3 pt-2 pb-1 bg-background border-b border-border flex items-center gap-2">
+        <div className="flex-1">
+          <DocumentSearch
+            inputRef={searchInputRef}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            matchCount={matchCount}
+            currentMatch={currentMatchIndex}
+            onPrevious={previousMatch}
+            onNext={nextMatch}
+            onClear={clearSearch}
+          />
+        </div>
+        <ZoomControls
+          zoom={zoom}
+          onZoomIn={() => setZoom(z => Math.min(+(z + 0.25).toFixed(2), 2.0))}
+          onZoomOut={() => setZoom(z => Math.max(+(z - 0.25).toFixed(2), 0.5))}
+          onReset={() => setZoom(1.0)}
         />
       </div>
       <div className="flex-1 min-h-0 relative">

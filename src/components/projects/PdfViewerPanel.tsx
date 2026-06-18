@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FileText, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ZoomControls } from "@/components/ZoomControls";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
@@ -25,11 +26,12 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
   const [numPages, setNumPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [scale, setScale] = useState(1.0);
 
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
   const [textToHighlight, setTextToHighlight] = useState("");
-  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
+  const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number; yBottom?: number } | null>(null);
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
 
@@ -74,7 +76,8 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
         setSelectedText(text);
         setSelectionPosition({
           x: rect.left + rect.width / 2,
-          y: rect.top - 10,
+          y: rect.top,
+          yBottom: rect.bottom,
         });
       }
     } else {
@@ -147,9 +150,17 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="shrink-0 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-          <p className="text-sm font-medium truncate">{file.name}</p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+            <p className="text-sm font-medium truncate">{file.name}</p>
+          </div>
+          <ZoomControls
+            zoom={scale}
+            onZoomIn={() => setScale(s => Math.min(+(s + 0.25).toFixed(2), 2.0))}
+            onZoomOut={() => setScale(s => Math.max(+(s - 0.25).toFixed(2), 0.5))}
+            onReset={() => setScale(1.0)}
+          />
         </div>
         {numPages > 0 && (
           <p className="text-xs text-muted-foreground mt-1">{numPages} {numPages === 1 ? "page" : "pages"}</p>
@@ -182,7 +193,7 @@ export function PdfViewerPanel({ file, defaultProjectId, onDownload }: PdfViewer
                     pageNumber={i + 1}
                     renderTextLayer={true}
                     renderAnnotationLayer={true}
-                    width={containerRef.current?.clientWidth ? containerRef.current.clientWidth - 32 : undefined}
+                    width={containerRef.current?.clientWidth ? (containerRef.current.clientWidth - 32) * scale : undefined}
                     className="mb-4"
                   />
                 ))}
