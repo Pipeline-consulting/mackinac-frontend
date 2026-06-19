@@ -298,42 +298,21 @@ export function DocumentViewerPanel({
     navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${docId}&from=regulation`);
   };
 
-  if (isLoadingDocument) {
-    return (
-      <div className="h-full flex flex-col">
-        <div className="p-4 border-b border-border">
-          <Skeleton className="h-6 w-48 mb-2" />
-          <Skeleton className="h-4 w-32" />
-        </div>
-        <div className="flex-1 p-4">
-          <Skeleton className="h-full" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!transformedRegulation) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <div className="text-center text-muted-foreground">
-          <p>Document not found</p>
-        </div>
-      </div>
-    );
-  }
-
   const originalTabContent = useMemo(
-    () => (
-      <DocumentViewerOriginalContent
-        docId={docId}
-        formattedDocument={formattedDocument}
-        searchQuery={searchQueryLocal}
-        currentMatchIndex={currentMatchIndex}
-        contentRef={viewerContentRef}
-        onMatchesFound={setMatchCount}
-        onHighlightMarkClick={handleHighlightMarkClick}
-      />
-    ),
+    () => {
+      if (!formattedDocument) return null;
+      return (
+        <DocumentViewerOriginalContent
+          docId={docId}
+          formattedDocument={formattedDocument}
+          searchQuery={searchQueryLocal}
+          currentMatchIndex={currentMatchIndex}
+          contentRef={viewerContentRef}
+          onMatchesFound={setMatchCount}
+          onHighlightMarkClick={handleHighlightMarkClick}
+        />
+      );
+    },
     [
       docId,
       formattedDocument,
@@ -414,6 +393,30 @@ export function DocumentViewerPanel({
     ],
     [originalTabContent, summaryTabContent]
   );
+
+  if (isLoadingDocument) {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="p-4 border-b border-border">
+          <Skeleton className="h-6 w-48 mb-2" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <div className="flex-1 p-4">
+          <Skeleton className="h-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!transformedRegulation) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <div className="text-center text-muted-foreground">
+          <p>Document not found</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={viewerContainerRef} tabIndex={-1} className="h-full min-w-0 flex flex-col bg-white overflow-hidden outline-none">
