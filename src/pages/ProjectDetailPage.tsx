@@ -749,13 +749,13 @@ export default function ProjectDetailPage() {
   ) => {
     if (!projectId) return;
     try {
-      const task = await tasksApi.createTask(projectId, {
+      await tasksApi.createTask(projectId, {
         name,
         type,
         prompt,
         is_recurring: false,
+        auto_run: true,
       });
-      await tasksApi.runTask(projectId, task.id);
       setIsCreatingAutomation(false);
       setActiveRunId(undefined);
       setModifySourceTaskId(undefined);
@@ -775,7 +775,7 @@ export default function ProjectDetailPage() {
       return;
     }
     try {
-      const clonedTask = await tasksApi.createTask(projectId, {
+      await tasksApi.createTask(projectId, {
         name: sourceTask.name,
         type: sourceTask.type,
         prompt: sourceTask.prompt,
@@ -786,8 +786,8 @@ export default function ProjectDetailPage() {
             ? sourceTask.document_prompt_template_id
             : null,
         is_recurring: false,
+        auto_run: true,
       });
-      await tasksApi.runTask(projectId, clonedTask.id);
       toast.success("Task re-run queued");
       setLeftPanelTab("automations");
       await refreshTasks();
@@ -835,8 +835,8 @@ export default function ProjectDetailPage() {
       output_instructions: proposal.outputInstructions ?? null,
       is_recurring: proposal.isRecurring,
       recurrence,
+      auto_run: true,
     });
-    await tasksApi.runTask(projectId, task.id);
     toast.success(
       proposal.isRecurring
         ? `Saved as ${recurrence} task — first run queued`
@@ -861,6 +861,7 @@ export default function ProjectDetailPage() {
         prompt: run.prompt,
         is_recurring: true,
         recurrence: period,
+        auto_run: true,
       });
       await refreshTasks();
       toast.success(`Saved as ${period} task`);

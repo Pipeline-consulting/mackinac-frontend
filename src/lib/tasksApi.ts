@@ -108,6 +108,7 @@ export interface CreateTaskInput {
   document_prompt_template_id?: string | null;
   is_recurring?: boolean;
   recurrence?: TaskRecurrence | null;
+  auto_run?: boolean;
 }
 
 export interface UpdateTaskInput {
@@ -177,6 +178,7 @@ export const tasksApi = {
         document_prompt_template_id: input.document_prompt_template_id ?? null,
         is_recurring: Boolean(input.is_recurring),
         recurrence: input.is_recurring ? input.recurrence ?? null : null,
+        ...(input.auto_run ? { auto_run: true } : {}),
       }),
     });
     return handleJson<TaskRecord>(response, 'Create task');
