@@ -835,8 +835,8 @@ export default function ProjectDetailPage() {
       output_instructions: proposal.outputInstructions ?? null,
       is_recurring: proposal.isRecurring,
       recurrence,
+      auto_run: true,
     });
-    await tasksApi.runTask(projectId, task.id);
     toast.success(
       proposal.isRecurring
         ? `Saved as ${recurrence} task — first run queued`
