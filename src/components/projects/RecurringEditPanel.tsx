@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -219,14 +220,16 @@ function RunHistoryRow({ run, outcome, expanded, onToggle }: RunHistoryRowProps)
                 {citations.map((citation, idx) => (
                   <li key={`${run.id}-citation-${idx}`} className="text-[11px] truncate">
                     {citation.url ? (
-                      <a
-                        href={citation.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        {citation.title || citation.url}
-                      </a>
+                      <CitationHoverCard title={citation.title || citation.url} url={citation.url}>
+                        <a
+                          href={citation.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          {citation.title || citation.url}
+                        </a>
+                      </CitationHoverCard>
                     ) : (
                       <span className="text-muted-foreground">{citation.title}</span>
                     )}

@@ -10,6 +10,7 @@ import { TextSelectionTooltip } from "@/components/highlights/TextSelectionToolt
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 import { ZoomControls } from "@/components/ZoomControls";
 import { highlightSearchTerm, scrollToMatch } from "@/utils/textHighlighter";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
@@ -17,31 +18,34 @@ import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut
 
 const URL_REGEX = /https?:\/\/[^\s<>"'()[\]{}]+/g;
 
-function linkifyText(text: string): React.ReactNode {
+function linkifyText(text: string, searchQuery?: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
   URL_REGEX.lastIndex = 0;
 
+  const renderText = (s: string) => searchQuery ? highlightSearchTerm(s, searchQuery) : s;
+
   while ((match = URL_REGEX.exec(text)) !== null) {
-    if (match.index > last) parts.push(text.slice(last, match.index));
+    if (match.index > last) parts.push(renderText(text.slice(last, match.index)));
     const url = match[0];
-    // Truncate long URLs for display: show host + short path hint
     let display = url;
     try {
       const { host, pathname } = new URL(url);
       const path = pathname.length > 20 ? pathname.slice(0, 18) + "…" : pathname;
       display = host + (path === "/" ? "" : path);
-    } catch { /* malformed url — show as-is */ }
+    } catch { /* malformed url */ }
     parts.push(
-      <a key={match.index} href={url} className="text-primary underline break-all">
-        {display}
-      </a>
+      <CitationHoverCard key={match.index} title={display} url={url}>
+        <a href={url} target="_blank" rel="noreferrer" className="text-primary underline break-all" onClick={(e) => e.stopPropagation()}>
+          {display}
+        </a>
+      </CitationHoverCard>
     );
     last = match.index + url.length;
   }
 
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < text.length) parts.push(renderText(text.slice(last)));
   return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : parts;
 }
 
@@ -227,8 +231,7 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
     window.getSelection()?.removeAllRanges();
   };
 
-  const renderInline = (text: string) =>
-    searchQuery ? highlightSearchTerm(text, searchQuery) : linkifyText(text);
+  const renderInline = (text: string) => linkifyText(text, searchQuery || undefined);
 
   const renderParagraph = (text: string, key: number) => {
     const trimmed = text.trim();

@@ -41,6 +41,7 @@ import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -2134,41 +2135,43 @@ export default function ChatPage() {
                   </DocumentLinkWrapper>
                 </details>}
                 
-                {message.sources && message.sources.length > 0 && <details className="mt-3 group">
+                {message.sources?.some((s: any) => s.type !== 'context_reuse') && <details className="mt-3 group">
                   <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-                    Sources ({message.sources.length})
+                    Sources ({message.sources!.filter((s: any) => s.type !== 'context_reuse').length})
                   </summary>
                   <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
-                    {message.sources.map((source: any, idx: number) => {
-                      const sourceUrl = source.document_url || source.url;
+                    {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
+                      const sourceUrl = source.document_url || source.url ||
+                        (source.id && /^[0-9a-f]{24}$/i.test(source.id) ? `/regulation/${source.id}` : undefined);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
+                      const relevanceScore = source.relevance_score ?? source.score;
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
-                          {sourceUrl ? <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                            const transformedUrl = normalizeInternalLinks(sourceUrl);
-                            if (transformedUrl.startsWith('/')) {
-                              e.preventDefault();
-                              const docInfo = extractDocIdFromUrl(transformedUrl);
-                              if (docInfo) {
-                                // Open in side panel tab
-                                openDocumentTab({
-                                  id: docInfo.docId,
-                                  title: sourceTitle,
-                                  regulationId: sourceTitle,
-                                });
-                              } else {
-                                const separator = transformedUrl.includes('?') ? '&' : '?';
-                                navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
-                              }
-                            }
-                          }}>
-                            {sourceTitle}
-                            <ExternalLink className="h-3 w-3" />
-                          </a> : <span className="font-medium">{sourceTitle}</span>}
-                          {source.relevance_score && <div className="text-[10px] text-muted-foreground mt-0.5">
-                            Relevance: {(source.relevance_score * 100).toFixed(0)}%
-                          </div>}
+                          {sourceUrl ? (
+                            <CitationHoverCard title={sourceTitle} url={sourceUrl} snippet={source.content} relevanceScore={relevanceScore}>
+                              <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
+                                const transformedUrl = normalizeInternalLinks(sourceUrl);
+                                if (transformedUrl.startsWith('/')) {
+                                  e.preventDefault();
+                                  const docInfo = extractDocIdFromUrl(transformedUrl);
+                                  if (docInfo) {
+                                    openDocumentTab({
+                                      id: docInfo.docId,
+                                      title: sourceTitle,
+                                      regulationId: sourceTitle,
+                                    });
+                                  } else {
+                                    const separator = transformedUrl.includes('?') ? '&' : '?';
+                                    navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
+                                  }
+                                }
+                              }}>
+                                {sourceTitle}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </CitationHoverCard>
+                          ) : <span className="font-medium">{sourceTitle}</span>}
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
                             {source.content.slice(0, 150)}...
                           </div>}
