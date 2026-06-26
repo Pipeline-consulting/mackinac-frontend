@@ -15,6 +15,10 @@ import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPan
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import type { CandidateResource } from "@/types/resourceTab";
+import {
+  isIframeFramingBlocked,
+  isIframeIntermediateLoad,
+} from "@/utils/iframeEmbedDetection";
 
 const IFRAME_LOAD_TIMEOUT_MS = 4000;
 
@@ -192,6 +196,20 @@ export function CandidateResourcePanel({
 
   const handleApprove = () => onApprove(runId, resourceId);
   const handleReject = () => onReject(runId, resourceId);
+  const openOriginal = () => window.open(url, "_blank", "noreferrer");
+
+  const handleIframeLoad = (iframe: HTMLIFrameElement) => {
+    if (isIframeIntermediateLoad(iframe)) return;
+    if (isIframeFramingBlocked(iframe)) {
+      setIframeBlocked(true);
+      setViewMode("archived");
+      toast.message("This site blocks embedding", {
+        description: "Showing an archived snapshot instead.",
+      });
+      return;
+    }
+    setIframeLoaded(true);
+  };
 
   const isPending = status === "pending";
 
@@ -232,7 +250,7 @@ export function CandidateResourcePanel({
           variant="ghost"
           size="sm"
           className="shrink-0 h-7 text-xs text-muted-foreground gap-1"
-          onClick={() => window.open(url, "_blank", "noreferrer")}
+          onClick={openOriginal}
         >
           <ExternalLink className="h-3.5 w-3.5" />
           Open original
@@ -271,7 +289,7 @@ export function CandidateResourcePanel({
               sandbox="allow-scripts allow-popups allow-forms allow-same-origin"
               referrerPolicy="no-referrer"
               className="w-full h-full border-0 bg-background"
-              onLoad={() => setIframeLoaded(true)}
+              onLoad={(e) => handleIframeLoad(e.currentTarget)}
             />
           </>
         ) : (
@@ -285,6 +303,8 @@ export function CandidateResourcePanel({
             title={title}
             projectId={projectId}
             error={archiveError}
+            embedBlocked={iframeBlocked}
+            onOpenOriginal={openOriginal}
             onRetry={() => {
               archiveRequestedRef.current = false;
               setArchiveId(null);
@@ -351,6 +371,8 @@ interface ArchivedViewProps {
   title: string;
   projectId: string;
   error: string | null;
+  embedBlocked?: boolean;
+  onOpenOriginal?: () => void;
   onRetry: () => void;
 }
 
@@ -364,6 +386,8 @@ function ArchivedView({
   title,
   projectId,
   error,
+  embedBlocked = false,
+  onOpenOriginal,
   onRetry,
 }: ArchivedViewProps) {
   if (isLoading) {
@@ -379,10 +403,27 @@ function ArchivedView({
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
         <ShieldAlert className="h-6 w-6 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          Try again
-        </Button>
+        {embedBlocked ? (
+          <>
+            <p className="text-sm font-medium text-foreground">
+              This site can&apos;t be previewed here
+            </p>
+            <p className="text-xs text-muted-foreground max-w-sm">{error}</p>
+            {onOpenOriginal && (
+              <Button size="sm" className="gap-1.5" onClick={onOpenOriginal}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open in new tab
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
+            <Button size="sm" variant="outline" onClick={onRetry}>
+              Try again
+            </Button>
+          </>
+        )}
       </div>
     );
   }
