@@ -21,6 +21,7 @@ import {
 } from "@/utils/iframeEmbedDetection";
 
 const IFRAME_LOAD_TIMEOUT_MS = 4000;
+const ARCHIVE_TIMEOUT_MS = 45000;
 
 type ViewMode = "website" | "archived";
 
@@ -166,9 +167,18 @@ export function CandidateResourcePanel({
     archiveRequestedRef.current = true;
 
     let cancelled = false;
+    let archiveTimeoutId: ReturnType<typeof setTimeout> | undefined;
+
     (async () => {
       setIsArchiving(true);
       setArchiveError(null);
+
+      archiveTimeoutId = setTimeout(() => {
+        cancelled = true;
+        setIsArchiving(false);
+        setArchiveError("This page is taking too long to load.");
+      }, ARCHIVE_TIMEOUT_MS);
+
       try {
         const { data, error } = await supabase.functions.invoke("archive-url", {
           body: {
@@ -242,12 +252,14 @@ export function CandidateResourcePanel({
           err instanceof Error ? err.message : "Failed to load archived preview.";
         setArchiveError(message);
       } finally {
-        if (!cancelled) setIsArchiving(false);
+        clearTimeout(archiveTimeoutId);
+        setIsArchiving(false);
       }
     })();
 
     return () => {
       cancelled = true;
+      clearTimeout(archiveTimeoutId);
     };
   }, [viewMode, archivePdfPath, archiveHtml, archiveText, url, projectId, title]);
 
