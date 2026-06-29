@@ -135,6 +135,8 @@ export default function ProjectDetailPage() {
           title: resource.title || resource.url || "Resource",
           description: resource.description,
           status,
+          archiveId: resource.archiveId,
+          archiveStatus: resource.archiveStatus,
         };
       });
     },
@@ -476,6 +478,8 @@ export default function ProjectDetailPage() {
         title: previewTitle,
         description: resource.description,
         status: resource.status,
+        archiveId:
+          resource.archiveStatus === "success" ? resource.archiveId : undefined,
       },
     });
   };
@@ -927,9 +931,16 @@ export default function ProjectDetailPage() {
       closeTab(candidateTabId(runId, resourceId));
       toast.success("Added to resources");
 
-      // Kick off archiving in the background so the link doesn't stay stuck
-      // on `archive_status = 'pending'` (which shows a perpetual spinner).
-      if (linkId) {
+      // The task may have already pre-archived this link. If so, reuse that
+      // snapshot instead of paying for another Playwright render.
+      if (linkId && resource.archiveStatus === 'success' && resource.archiveId) {
+        void updateProjectLink(linkId, {
+          archiveId: resource.archiveId,
+          archiveStatus: 'success',
+        });
+      } else if (linkId) {
+        // Kick off archiving in the background so the link doesn't stay stuck
+        // on `archive_status = 'pending'` (which shows a perpetual spinner).
         void (async () => {
           try {
             const { data, error } = await supabase.functions.invoke('archive-url', {

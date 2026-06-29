@@ -268,6 +268,11 @@ export function ProjectAutomationCreatePanel({
                             {resource.description}
                           </p>
                         )}
+                        {resource.archiveStatus === "failed" && (
+                          <p className="mt-0.5 text-[10px] text-amber-600">
+                            Preview unavailable — opens on click
+                          </p>
+                        )}
                       </div>
                       {resource.url && (
                         <a

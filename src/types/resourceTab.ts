@@ -18,6 +18,8 @@ export interface CandidateResource {
   title: string;
   description?: string;
   status: "pending" | "approved" | "rejected";
+  /** Pre-archived snapshot id from the task run, if archiving has completed. */
+  archiveId?: string;
 }
 
 export interface ResourceTab {

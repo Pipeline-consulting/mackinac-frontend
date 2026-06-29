@@ -19,6 +19,8 @@ export interface FoundResource {
   title: string;
   description?: string;
   status: "pending" | "approved" | "rejected";
+  archiveId?: string;
+  archiveStatus?: "pending" | "success" | "failed";
 }
 
 export type AutomationRunStatus = "queued" | "running" | "completed" | "failed";
