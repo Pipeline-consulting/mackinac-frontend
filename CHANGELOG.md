@@ -2,6 +2,41 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.2 (2026-06-20)
+
+### Highlights
+- Tasks created from the project Tasks tab now start running immediately instead of staying queued.
+- AI-proposed tasks sent with `auto_run` when the user approves them, matching backend one-shot auto-run behavior.
+
+### Technical details
+- Full commit range: `v0.3.1..v0.3.2`
+- Diff summary: 3 files changed, 18 insertions(+), 2 deletions(-)
+
+### Commits
+- 8db503b - Start tasks immediately when created from the Tasks tab.
+- 0b25e71 - Use auto_run when approving AI-proposed tasks.
+- 63eb3dc - Merge pull request #41 from Pipeline-consulting/fix/pip-557-tasks-auto-run
+
+---
+
+## v0.3.1 (2026-06-18)
+
+### Highlights
+- Improved reading and annotation in project resource viewers: zoom controls on PDF, archived PDF, and archived web snapshots; smarter highlight/copy tooltip placement; clickable links in archived text content.
+- Fixed a crash when archived web snapshots navigate cross-origin inside the viewer.
+
+### Technical details
+- Full commit range: `v0.3.0..v0.3.1`
+- Diff summary: 7 files changed, 271 insertions(+), 109 deletions(-)
+
+### Commits
+- 4d0730f - fixed the reading and annotaions for the mackinac
+- 6d06fd1 - Merge pull request #38 from Pipeline-consulting/saud/pip-207-reading-annotation
+- fb8bffc - Fix SecurityError when archived iframe navigates cross-origin.
+- c2bc640 - Merge pull request #39 from Pipeline-consulting/fix/iframe-cross-origin-security-error
+
+---
+
 ## v0.3.0 (2026-06-13)
 
 ### Highlights

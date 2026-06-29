@@ -15,10 +15,38 @@ import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPan
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import type { CandidateResource } from "@/types/resourceTab";
+import {
+  isIframeFramingBlocked,
+  isIframeIntermediateLoad,
+} from "@/utils/iframeEmbedDetection";
 
 const IFRAME_LOAD_TIMEOUT_MS = 4000;
 
 type ViewMode = "website" | "archived";
+
+/** Session cache so revisiting the same URL skips a second edge-function call. */
+const embeddableByUrl = new Map<string, boolean>();
+
+async function fetchEmbeddable(url: string): Promise<boolean> {
+  const cached = embeddableByUrl.get(url);
+  if (cached !== undefined) return cached;
+
+  try {
+    const { data, error } = await supabase.functions.invoke("check-embeddable", {
+      body: { url },
+    });
+    if (error) {
+      embeddableByUrl.set(url, true);
+      return true;
+    }
+    const embeddable = data?.embeddable !== false;
+    embeddableByUrl.set(url, embeddable);
+    return embeddable;
+  } catch {
+    embeddableByUrl.set(url, true);
+    return true;
+  }
+}
 
 // Cheap, sync detection of URLs that are almost certainly PDFs. We use this to
 // skip the live cross-origin iframe (which Chrome blocks for PDFs anyway) and
@@ -55,6 +83,10 @@ export function CandidateResourcePanel({
   );
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeBlocked, setIframeBlocked] = useState(false);
+  /** null = pre-flight header check in flight; true/false = check settled */
+  const [liveEmbedAllowed, setLiveEmbedAllowed] = useState<boolean | null>(
+    isPdfUrl ? false : null
+  );
 
   const [archiveId, setArchiveId] = useState<string | null>(null);
   const [archiveHtml, setArchiveHtml] = useState<string | null>(null);
@@ -67,9 +99,11 @@ export function CandidateResourcePanel({
   // Reset transient state whenever the candidate URL changes (e.g., user
   // opens a different resource into the same tab id slot).
   useEffect(() => {
-    setViewMode(isLikelyPdfUrl(url) ? "archived" : "website");
+    const pdf = isLikelyPdfUrl(url);
+    setViewMode(pdf ? "archived" : "website");
     setIframeLoaded(false);
     setIframeBlocked(false);
+    setLiveEmbedAllowed(pdf ? false : null);
     setArchiveId(null);
     setArchiveHtml(null);
     setArchiveText(null);
@@ -79,6 +113,32 @@ export function CandidateResourcePanel({
     archiveRequestedRef.current = false;
   }, [url]);
 
+  // Pre-flight framing header check before mounting the live iframe.
+  useEffect(() => {
+    if (isPdfUrl) return;
+
+    let cancelled = false;
+    setLiveEmbedAllowed(null);
+
+    (async () => {
+      const embeddable = await fetchEmbeddable(url);
+      if (cancelled) return;
+
+      setLiveEmbedAllowed(embeddable);
+      if (!embeddable) {
+        setIframeBlocked(true);
+        setViewMode("archived");
+        toast.message("This site blocks embedding", {
+          description: "Showing an archived snapshot instead.",
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [url, isPdfUrl]);
+
   // Auto-detect iframe blocking. If `onLoad` doesn't fire within the timeout,
   // assume the site refuses to embed and switch to the archived fallback.
   // Known-PDF URLs skip this entirely because they default to archived mode
@@ -86,6 +146,7 @@ export function CandidateResourcePanel({
   useEffect(() => {
     if (isPdfUrl) return;
     if (viewMode !== "website") return;
+    if (liveEmbedAllowed !== true) return;
     if (iframeLoaded || iframeBlocked) return;
     const timer = setTimeout(() => {
       setIframeBlocked(true);
@@ -95,7 +156,7 @@ export function CandidateResourcePanel({
       });
     }, IFRAME_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [viewMode, iframeLoaded, iframeBlocked, isPdfUrl]);
+  }, [viewMode, liveEmbedAllowed, iframeLoaded, iframeBlocked, isPdfUrl]);
 
   // Lazily archive the URL the first time the user lands in archived mode.
   useEffect(() => {
@@ -192,6 +253,20 @@ export function CandidateResourcePanel({
 
   const handleApprove = () => onApprove(runId, resourceId);
   const handleReject = () => onReject(runId, resourceId);
+  const openOriginal = () => window.open(url, "_blank", "noreferrer");
+
+  const handleIframeLoad = (iframe: HTMLIFrameElement) => {
+    if (isIframeIntermediateLoad(iframe)) return;
+    if (isIframeFramingBlocked(iframe)) {
+      setIframeBlocked(true);
+      setViewMode("archived");
+      toast.message("This site blocks embedding", {
+        description: "Showing an archived snapshot instead.",
+      });
+      return;
+    }
+    setIframeLoaded(true);
+  };
 
   const isPending = status === "pending";
 
@@ -210,6 +285,10 @@ export function CandidateResourcePanel({
               size="sm"
               className="h-7 text-xs gap-1.5"
               onClick={() => {
+                if (embeddableByUrl.get(url) === false) {
+                  setViewMode("archived");
+                  return;
+                }
                 setViewMode("website");
                 setIframeLoaded(false);
               }}
@@ -232,7 +311,7 @@ export function CandidateResourcePanel({
           variant="ghost"
           size="sm"
           className="shrink-0 h-7 text-xs text-muted-foreground gap-1"
-          onClick={() => window.open(url, "_blank", "noreferrer")}
+          onClick={openOriginal}
         >
           <ExternalLink className="h-3.5 w-3.5" />
           Open original
@@ -258,21 +337,23 @@ export function CandidateResourcePanel({
       <div className="flex-1 min-h-0 relative">
         {viewMode === "website" ? (
           <>
-            {!iframeLoaded && !iframeBlocked && (
+            {(!iframeLoaded && !iframeBlocked) || liveEmbedAllowed === null ? (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <span className="text-xs">Loading {new URL(url).hostname}…</span>
               </div>
+            ) : null}
+            {liveEmbedAllowed === true && (
+              <iframe
+                key={url}
+                src={url}
+                title={title}
+                sandbox="allow-scripts allow-popups allow-forms allow-same-origin"
+                referrerPolicy="no-referrer"
+                className="w-full h-full border-0 bg-background"
+                onLoad={(e) => handleIframeLoad(e.currentTarget)}
+              />
             )}
-            <iframe
-              key={url}
-              src={url}
-              title={title}
-              sandbox="allow-scripts allow-popups allow-forms allow-same-origin"
-              referrerPolicy="no-referrer"
-              className="w-full h-full border-0 bg-background"
-              onLoad={() => setIframeLoaded(true)}
-            />
           </>
         ) : (
           <ArchivedView
@@ -285,6 +366,8 @@ export function CandidateResourcePanel({
             title={title}
             projectId={projectId}
             error={archiveError}
+            embedBlocked={iframeBlocked}
+            onOpenOriginal={openOriginal}
             onRetry={() => {
               archiveRequestedRef.current = false;
               setArchiveId(null);
@@ -351,6 +434,8 @@ interface ArchivedViewProps {
   title: string;
   projectId: string;
   error: string | null;
+  embedBlocked?: boolean;
+  onOpenOriginal?: () => void;
   onRetry: () => void;
 }
 
@@ -364,6 +449,8 @@ function ArchivedView({
   title,
   projectId,
   error,
+  embedBlocked = false,
+  onOpenOriginal,
   onRetry,
 }: ArchivedViewProps) {
   if (isLoading) {
@@ -379,10 +466,27 @@ function ArchivedView({
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
         <ShieldAlert className="h-6 w-6 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          Try again
-        </Button>
+        {embedBlocked ? (
+          <>
+            <p className="text-sm font-medium text-foreground">
+              This site can&apos;t be previewed here
+            </p>
+            <p className="text-xs text-muted-foreground max-w-sm">{error}</p>
+            {onOpenOriginal && (
+              <Button size="sm" className="gap-1.5" onClick={onOpenOriginal}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open in new tab
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
+            <Button size="sm" variant="outline" onClick={onRetry}>
+              Try again
+            </Button>
+          </>
+        )}
       </div>
     );
   }

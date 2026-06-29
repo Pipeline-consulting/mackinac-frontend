@@ -2,58 +2,114 @@ const ChromeExtensionPrivacyPolicyPage = () => {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-3xl px-6 py-12">
-        <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Mackinac Center Chrome Extension
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Effective date: March 17, 2026
-        </p>
+        <div className="mb-8 flex justify-center">
+          <img
+            src="/lovable-uploads/logo.svg"
+            alt="Mackinac Center Logo"
+            className="h-auto w-48"
+          />
+        </div>
+
+        <h1 className="text-3xl font-bold tracking-tight">
+          Privacy Policy — Mackinac Notes Chrome Extension
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated: June 2026</p>
 
         <section className="mt-8 space-y-4">
           <h2 className="text-xl font-semibold">Overview</h2>
           <p className="leading-7">
-            This extension allows Mackinac Center researchers to save web page
-            links to their projects directly from the browser. Users can quickly
-            bookmark and organize URLs they find while researching, associating
-            each saved link with a specific project for easy retrieval later.
+            Mackinac Notes is a Chrome browser extension developed by Pipeline.app on
+            behalf of Mackinac Center for Public Policy. This policy explains what data
+            the extension accesses, how it is used, and how it is stored.
           </p>
         </section>
 
         <section className="mt-8 space-y-4">
-          <h2 className="text-xl font-semibold">Information We Collect</h2>
+          <h2 className="text-xl font-semibold">Data collected</h2>
           <p className="leading-7">
-            The extension stores the links that a signed-in user chooses to save
-            and the selected project association for each saved link.
+            The extension accesses the following data only when you take an explicit
+            action:
           </p>
+          <ul className="list-disc space-y-2 pl-6 leading-7">
+            <li>Current tab URL and page title (to save the page to your project)</li>
+            <li>Selected text (when you choose Save highlight)</li>
+            <li>Visible screenshot (when you choose Take screenshot)</li>
+            <li>Email and password (used once to authenticate)</li>
+          </ul>
           <p className="leading-7">
-            The extension does not sell personal information and does not collect
-            browsing history beyond the pages a user explicitly chooses to save.
-          </p>
-        </section>
-
-        <section className="mt-8 space-y-4">
-          <h2 className="text-xl font-semibold">How We Use Information</h2>
-          <p className="leading-7">
-            Saved links are used only to help users organize research sources
-            within Mackinac Center projects and make those sources available for
-            later review.
+            The extension does not collect browsing history, read page content
+            passively, track activity across sites, or share data with advertisers.
           </p>
         </section>
 
         <section className="mt-8 space-y-4">
-          <h2 className="text-xl font-semibold">Data Sharing</h2>
+          <h2 className="text-xl font-semibold">Data storage</h2>
           <p className="leading-7">
-            We do not sell or rent saved link data. Information is shared only as
-            needed to operate and secure the Mackinac Center platform.
+            All data is stored in your Mackinac Center account hosted on Supabase. Your
+            login session token is stored in Chrome&apos;s local extension storage and
+            is not transmitted to any third party.
+          </p>
+        </section>
+
+        <section className="mt-8 space-y-4">
+          <h2 className="text-xl font-semibold">Data sharing</h2>
+          <p className="leading-7">
+            Saved pages, highlights, and screenshots are stored exclusively in your
+            Mackinac Center project. Pipeline.app employees do not access your data
+            except for technical support at your request. No data is sold or shared with
+            advertisers.
+          </p>
+        </section>
+
+        <section className="mt-8 space-y-4">
+          <h2 className="text-xl font-semibold">Data deletion</h2>
+          <p className="leading-7">
+            You may delete any saved item from within Mackinac Center at any time. To
+            request full account deletion contact{" "}
+            <a
+              href="mailto:support@pipeline.app"
+              className="text-primary underline underline-offset-4 hover:text-primary/80"
+            >
+              support@pipeline.app
+            </a>
+            .
+          </p>
+        </section>
+
+        <section className="mt-8 space-y-4">
+          <h2 className="text-xl font-semibold">Changes to this policy</h2>
+          <p className="leading-7">
+            If this policy changes materially we will update the Last updated date and
+            notify active users by email.
           </p>
         </section>
 
         <section className="mt-8 space-y-4">
           <h2 className="text-xl font-semibold">Contact</h2>
           <p className="leading-7">
-            If you have questions about this privacy policy, contact Mackinac
-            Center through your organization&apos;s standard support channel.
+            Pipeline.app ·{" "}
+            <a
+              href="mailto:brian@pipeline.app"
+              className="text-primary underline underline-offset-4 hover:text-primary/80"
+            >
+              brian@pipeline.app
+            </a>{" "}
+            ·{" "}
+            <a
+              href="tel:+12566065885"
+              className="text-primary underline underline-offset-4 hover:text-primary/80"
+            >
+              (256) 606-5885
+            </a>{" "}
+            ·{" "}
+            <a
+              href="https://research.mackinac.org"
+              className="text-primary underline underline-offset-4 hover:text-primary/80"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              research.mackinac.org
+            </a>
           </p>
         </section>
       </div>

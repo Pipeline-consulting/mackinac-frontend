@@ -6,6 +6,13 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 
 const MOBILE_BREAKPOINT = 768;
 
+const isPublicPath = (pathname: string) =>
+  pathname === "/login" ||
+  pathname === "/reset-password" ||
+  pathname === "/setup-account" ||
+  pathname === "/verify-otp" ||
+  pathname.startsWith("/privacy");
+
 interface User {
   id: string;
   name: string;
@@ -69,8 +76,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(null);
           setIsAuthenticated(false);
           
-          // If no session and not on login, reset-password, setup-account, or verify-otp page, redirect to login
-          if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
+          if (!isPublicPath(location.pathname)) {
             navigate("/login");
           }
         }
@@ -79,8 +85,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         
-        // On error, redirect to login if not already there or on reset-password, setup-account, or verify-otp page
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
+        if (!isPublicPath(location.pathname)) {
           navigate("/login");
         }
       } finally {
@@ -138,7 +143,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAuthenticated(false);
         setLoading(false);
-        if (location.pathname !== "/login" && location.pathname !== "/reset-password" && location.pathname !== "/setup-account" && location.pathname !== "/verify-otp") {
+        if (!isPublicPath(location.pathname)) {
           navigate("/login");
         }
       }
