@@ -49,6 +49,10 @@ export interface TaskOutcomeResource {
   url: string;
   description?: string;
   status?: 'pending' | 'approved' | 'rejected';
+  /** Snapshot id once the task has pre-archived this link. */
+  archiveId?: string;
+  /** Progress of the background pre-archive for this link. */
+  archiveStatus?: 'pending' | 'success' | 'failed';
 }
 
 export interface TaskOutcomeDocument {
