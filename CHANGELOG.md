@@ -2,6 +2,26 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.3 (2026-06-30)
+
+### Highlights
+- Resource finder and find similar results now open in archived snapshots instead of live iframes, fixing "refused to connect" and blank preview errors from sites that block embedding.
+- Link previews appear as soon as a task completes — no more endless "Preparing preview…" spinners while archives are created on click.
+- When a link was already archived during the task, adding it to project resources reuses that snapshot instead of archiving again.
+
+### Technical details
+- Full commit range: `v0.3.2..v0.3.3`
+- Diff summary: 6 files changed, 125 insertions(+), 199 deletions(-)
+
+### Commits
+- 3716e65 - Fix resource finder previews by using pre-archived snapshots instead of live iframes.
+- a7c592f - Merge pull request #46 from Pipeline-consulting/fix/resource-finder-link-preview
+
+### Deployment notes
+- Deploy with backend v0.3.4 or later so resource_finder tasks pre-archive links before completion.
+
+---
+
 ## v0.3.2 (2026-06-20)
 
 ### Highlights
