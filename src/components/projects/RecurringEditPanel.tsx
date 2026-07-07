@@ -164,7 +164,16 @@ function RunHistoryRow({ run, outcome, expanded, onToggle }: RunHistoryRowProps)
               )}
               {document.content && (
                 <DocumentLinkWrapper className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-2.5 text-xs">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                    a: ({ children, href, ...props }) => {
+                      const linkTitle = String(children) || href || '';
+                      return (
+                        <CitationHoverCard title={linkTitle} url={href}>
+                          <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
+                        </CitationHoverCard>
+                      );
+                    }
+                  }}>
                     {document.content}
                   </ReactMarkdown>
                 </DocumentLinkWrapper>

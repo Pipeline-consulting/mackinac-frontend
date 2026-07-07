@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { BookOpen, ExternalLink } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 
 interface CitationHoverCardProps {
@@ -20,7 +20,8 @@ function getDomain(url: string): string | null {
 
 export function CitationHoverCard({ title, url, snippet, relevanceScore, children }: CitationHoverCardProps) {
   const [open, setOpen] = useState(false);
-  const domain = url ? getDomain(url) : null;
+  const isInternal = Boolean(url && !url.startsWith("http"));
+  const domain = url && !isInternal ? getDomain(url) : null;
 
   return (
     <HoverCard open={open} onOpenChange={setOpen} openDelay={300} closeDelay={100}>
@@ -32,14 +33,19 @@ export function CitationHoverCard({ title, url, snippet, relevanceScore, childre
       }}>{children}</HoverCardTrigger>
       <HoverCardContent className="w-80 p-3 space-y-2" side="top" align="start">
         <p className="text-sm font-semibold leading-snug">{title}</p>
-        {(domain || relevanceScore !== undefined) && (
+        {(domain || isInternal || relevanceScore !== undefined) && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {domain && (
+            {isInternal ? (
+              <>
+                <BookOpen className="h-3 w-3 shrink-0" />
+                <span className="truncate">Michigan Law</span>
+              </>
+            ) : domain ? (
               <>
                 <ExternalLink className="h-3 w-3 shrink-0" />
                 <span className="truncate">{domain}</span>
               </>
-            )}
+            ) : null}
             {relevanceScore !== undefined && (
               <span className="ml-auto shrink-0 bg-primary/10 text-primary rounded px-1.5 py-0.5 text-[10px] font-medium">
                 {(relevanceScore * 100).toFixed(0)}% match
@@ -47,11 +53,9 @@ export function CitationHoverCard({ title, url, snippet, relevanceScore, childre
             )}
           </div>
         )}
-        {snippet && (
-          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-5">
-            {snippet}
-          </p>
-        )}
+        <p className="text-xs text-muted-foreground leading-relaxed line-clamp-5">
+          {snippet || <span className="italic opacity-60">No preview available.</span>}
+        </p>
       </HoverCardContent>
     </HoverCard>
   );

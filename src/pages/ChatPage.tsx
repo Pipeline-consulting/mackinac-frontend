@@ -2045,47 +2045,49 @@ export default function ChatPage() {
                           a: ({node, href, children, ...props}) => {
                             const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';
                             const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
-                            
+                            const linkTitle = String(children) || href || '';
+
                             if (isInternal) {
                               const docInfo = extractDocIdFromUrl(transformedHref);
                               return (
-                                <a 
-                                  href={transformedHref} 
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    if (docInfo) {
-                                      // Open in side panel tab
-                                      openDocumentTab({
-                                        id: docInfo.docId,
-                                        title: String(children) || docInfo.title,
-                                        regulationId: String(children) || docInfo.title,
-                                      });
-                                    } else {
-                                      // Fallback to navigation for non-document internal links
-                                      const separator = transformedHref.includes('?') ? '&' : '?';
-                                      const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
-                                      navigate(returnUrl);
-                                    }
-                                  }}
-                                  className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                <CitationHoverCard title={linkTitle} url={transformedHref}>
+                                  <a
+                                    href={transformedHref}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      if (docInfo) {
+                                        openDocumentTab({
+                                          id: docInfo.docId,
+                                          title: linkTitle || docInfo.title,
+                                          regulationId: linkTitle || docInfo.title,
+                                        });
+                                      } else {
+                                        const separator = transformedHref.includes('?') ? '&' : '?';
+                                        navigate(`${transformedHref}${separator}from=chat&conversation=${conversationId}`);
+                                      }
+                                    }}
+                                    className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                    {...props}
+                                  >
+                                    {children}
+                                  </a>
+                                </CitationHoverCard>
+                              );
+                            }
+
+                            return (
+                              <CitationHoverCard title={linkTitle} url={transformedHref}>
+                                <a
+                                  href={transformedHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
                                   {...props}
                                 >
                                   {children}
+                                  <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
                                 </a>
-                              );
-                            }
-                            
-                            return (
-                              <a 
-                                href={transformedHref} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
-                                {...props}
-                              >
-                                {children}
-                                <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
-                              </a>
+                              </CitationHoverCard>
                             );
                           },
                           table: ({node, ...props}) => (

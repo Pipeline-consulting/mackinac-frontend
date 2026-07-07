@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, ExternalLink, FileText, Globe, Loader2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -135,7 +136,16 @@ export function ProjectAutomationCreatePanel({
                   )}
                   {run.documentContent && (
                     <DocumentLinkWrapper className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-3 text-sm">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                        a: ({ children, href, ...props }) => {
+                          const linkTitle = String(children) || href || '';
+                          return (
+                            <CitationHoverCard title={linkTitle} url={href}>
+                              <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
+                            </CitationHoverCard>
+                          );
+                        }
+                      }}>
                         {run.documentContent}
                       </ReactMarkdown>
                     </DocumentLinkWrapper>
