@@ -10,7 +10,6 @@ import { TextSelectionTooltip } from "@/components/highlights/TextSelectionToolt
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
-import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 import { ZoomControls } from "@/components/ZoomControls";
 import { highlightSearchTerm, scrollToMatch } from "@/utils/textHighlighter";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
@@ -36,11 +35,9 @@ function linkifyText(text: string, searchQuery?: string): React.ReactNode {
       display = host + (path === "/" ? "" : path);
     } catch { /* malformed url */ }
     parts.push(
-      <CitationHoverCard key={match.index} title={display} url={url}>
-        <a href={url} target="_blank" rel="noreferrer" className="text-primary underline break-all" onClick={(e) => e.stopPropagation()}>
-          {display}
-        </a>
-      </CitationHoverCard>
+      <a key={match.index} href={url} target="_blank" rel="noreferrer" className="text-primary underline break-all" onClick={(e) => e.stopPropagation()}>
+        {display}
+      </a>
     );
     last = match.index + url.length;
   }
