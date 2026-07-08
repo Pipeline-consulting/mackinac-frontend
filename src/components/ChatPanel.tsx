@@ -25,7 +25,6 @@ import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
-import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 
 interface FileAttachment {
   id: string;
@@ -1031,19 +1030,16 @@ export function ChatPanel({
                         components={{
                           a: ({ children, href, ...props }) => {
                             const transformedHref = normalizeInternalLinks(href || '');
-                            const linkTitle = String(children) || href || '';
                             return (
-                              <CitationHoverCard title={linkTitle} url={transformedHref}>
-                                <a
-                                  href={transformedHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-600 dark:text-blue-400 underline"
-                                  {...props}
-                                >
-                                  {children}
-                                </a>
-                              </CitationHoverCard>
+                              <a
+                                href={transformedHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 dark:text-blue-400 underline"
+                                {...props}
+                              >
+                                {children}
+                              </a>
                             );
                           }
                         }}

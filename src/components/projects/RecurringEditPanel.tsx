@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
-import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -164,16 +163,7 @@ function RunHistoryRow({ run, outcome, expanded, onToggle }: RunHistoryRowProps)
               )}
               {document.content && (
                 <DocumentLinkWrapper className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-2.5 text-xs">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-                    a: ({ children, href, ...props }) => {
-                      const linkTitle = String(children) || href || '';
-                      return (
-                        <CitationHoverCard title={linkTitle} url={href}>
-                          <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
-                        </CitationHoverCard>
-                      );
-                    }
-                  }}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
                     {document.content}
                   </ReactMarkdown>
                 </DocumentLinkWrapper>
@@ -229,16 +219,14 @@ function RunHistoryRow({ run, outcome, expanded, onToggle }: RunHistoryRowProps)
                 {citations.map((citation, idx) => (
                   <li key={`${run.id}-citation-${idx}`} className="text-[11px] truncate">
                     {citation.url ? (
-                      <CitationHoverCard title={citation.title || citation.url} url={citation.url}>
-                        <a
-                          href={citation.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          {citation.title || citation.url}
-                        </a>
-                      </CitationHoverCard>
+                      <a
+                        href={citation.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        {citation.title || citation.url}
+                      </a>
                     ) : (
                       <span className="text-muted-foreground">{citation.title}</span>
                     )}

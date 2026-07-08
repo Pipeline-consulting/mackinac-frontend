@@ -41,7 +41,6 @@ import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
-import { CitationHoverCard } from "@/components/chat/CitationHoverCard";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -2050,44 +2049,40 @@ export default function ChatPage() {
                             if (isInternal) {
                               const docInfo = extractDocIdFromUrl(transformedHref);
                               return (
-                                <CitationHoverCard title={linkTitle} url={transformedHref}>
-                                  <a
-                                    href={transformedHref}
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      if (docInfo) {
-                                        openDocumentTab({
-                                          id: docInfo.docId,
-                                          title: linkTitle || docInfo.title,
-                                          regulationId: linkTitle || docInfo.title,
-                                        });
-                                      } else {
-                                        const separator = transformedHref.includes('?') ? '&' : '?';
-                                        navigate(`${transformedHref}${separator}from=chat&conversation=${conversationId}`);
-                                      }
-                                    }}
-                                    className="text-primary hover:text-primary/80 underline underline-offset-2"
-                                    {...props}
-                                  >
-                                    {children}
-                                  </a>
-                                </CitationHoverCard>
+                                <a
+                                  href={transformedHref}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    if (docInfo) {
+                                      openDocumentTab({
+                                        id: docInfo.docId,
+                                        title: linkTitle || docInfo.title,
+                                        regulationId: linkTitle || docInfo.title,
+                                      });
+                                    } else {
+                                      const separator = transformedHref.includes('?') ? '&' : '?';
+                                      navigate(`${transformedHref}${separator}from=chat&conversation=${conversationId}`);
+                                    }
+                                  }}
+                                  className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                  {...props}
+                                >
+                                  {children}
+                                </a>
                               );
                             }
 
                             return (
-                              <CitationHoverCard title={linkTitle} url={transformedHref}>
-                                <a
-                                  href={transformedHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
-                                  {...props}
-                                >
-                                  {children}
-                                  <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
-                                </a>
-                              </CitationHoverCard>
+                              <a
+                                href={transformedHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
+                                {...props}
+                              >
+                                {children}
+                                <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
+                              </a>
                             );
                           },
                           table: ({node, ...props}) => (
@@ -2151,28 +2146,26 @@ export default function ChatPage() {
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
                           {sourceUrl ? (
-                            <CitationHoverCard title={sourceTitle} url={sourceUrl} snippet={source.content} relevanceScore={relevanceScore}>
-                              <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                                const transformedUrl = normalizeInternalLinks(sourceUrl);
-                                if (transformedUrl.startsWith('/')) {
-                                  e.preventDefault();
-                                  const docInfo = extractDocIdFromUrl(transformedUrl);
-                                  if (docInfo) {
-                                    openDocumentTab({
-                                      id: docInfo.docId,
-                                      title: sourceTitle,
-                                      regulationId: sourceTitle,
-                                    });
-                                  } else {
-                                    const separator = transformedUrl.includes('?') ? '&' : '?';
-                                    navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
-                                  }
+                            <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
+                              const transformedUrl = normalizeInternalLinks(sourceUrl);
+                              if (transformedUrl.startsWith('/')) {
+                                e.preventDefault();
+                                const docInfo = extractDocIdFromUrl(transformedUrl);
+                                if (docInfo) {
+                                  openDocumentTab({
+                                    id: docInfo.docId,
+                                    title: sourceTitle,
+                                    regulationId: sourceTitle,
+                                  });
+                                } else {
+                                  const separator = transformedUrl.includes('?') ? '&' : '?';
+                                  navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
                                 }
-                              }}>
-                                {sourceTitle}
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            </CitationHoverCard>
+                              }
+                            }}>
+                              {sourceTitle}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
                             {source.content.slice(0, 150)}...
