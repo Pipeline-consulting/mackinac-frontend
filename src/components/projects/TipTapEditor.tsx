@@ -31,6 +31,7 @@ import {
   MoreHorizontal,
   BookOpen,
   ExternalLink,
+  Highlighter,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
@@ -695,6 +696,16 @@ function extractDocId(url: string): string | null {
   return match ? match[2] : null;
 }
 
+function extractResourcePopout(url: string): { type: string; id: string } | null {
+  try {
+    const u = new URL(url, "https://x");
+    const type = u.searchParams.get("type");
+    const id = u.searchParams.get("id");
+    if (type && id && u.pathname.includes("resource-popout")) return { type, id };
+  } catch { /* ignore */ }
+  return null;
+}
+
 type DocMeta = { title: string; date: string; snippet: string };
 const docMetaCache = new Map<string, DocMeta | null>();
 
@@ -721,6 +732,25 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
       docMetaCache.set(url, null);
       return null;
     }
+  }
+
+  const popout = extractResourcePopout(url);
+  if (popout?.type === "highlight") {
+    try {
+      const { data } = await supabase
+        .from("highlights")
+        .select("text, note")
+        .eq("id", popout.id)
+        .maybeSingle();
+      if (data) {
+        const snippet = data.text?.trim().slice(0, 220) ?? "";
+        const meta: DocMeta = { title: "", date: "", snippet };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
   }
 
   if (url.startsWith("http")) {
@@ -765,8 +795,10 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const popout = extractResourcePopout(url);
+  const isHighlight = popout?.type === "highlight";
   const isInternal = Boolean(extractDocId(url)) || Boolean(url && !url.startsWith("http"));
-  const domain = !isInternal ? getDomain(url) : null;
+  const domain = !isInternal && !isHighlight ? getDomain(url) : null;
 
   useEffect(() => {
     if (!url) return;
@@ -801,7 +833,9 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
         <>
           <p className="text-sm font-semibold leading-snug line-clamp-2">{displayTitle}</p>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {isInternal ? (
+            {isHighlight ? (
+              <><Highlighter className="h-3 w-3 shrink-0" /><span className="truncate">Highlight</span></>
+            ) : isInternal ? (
               <><BookOpen className="h-3 w-3 shrink-0" /><span className="truncate">Michigan Law</span></>
             ) : domain ? (
               <><ExternalLink className="h-3 w-3 shrink-0" /><span className="truncate">{domain}</span></>
@@ -809,7 +843,9 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
             {dateStr && <span className="ml-auto shrink-0 text-[10px]">{dateStr}</span>}
           </div>
           {meta?.snippet && (
-            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">{meta.snippet}</p>
+            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">
+              {isHighlight ? <><em>"{meta.snippet}"</em></> : meta.snippet}
+            </p>
           )}
         </>
       )}
