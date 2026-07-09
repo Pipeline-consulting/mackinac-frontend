@@ -32,6 +32,7 @@ import {
   BookOpen,
   ExternalLink,
   Highlighter,
+  FileText,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
@@ -753,6 +754,24 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
     return null;
   }
 
+  if (popout?.type === "pdf") {
+    try {
+      const { data } = await supabase
+        .from("project_files")
+        .select("name, created_at, ai_text")
+        .eq("id", popout.id)
+        .maybeSingle();
+      if (data) {
+        const snippet = data.ai_text?.trim().slice(0, 220) ?? "";
+        const meta: DocMeta = { title: data.name ?? "", date: data.created_at ?? "", snippet };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
+  }
+
   if (url.startsWith("http")) {
     let baseUrl = url;
     try {
@@ -797,8 +816,9 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
 
   const popout = extractResourcePopout(url);
   const isHighlight = popout?.type === "highlight";
+  const isPdf = popout?.type === "pdf";
   const isInternal = Boolean(extractDocId(url)) || Boolean(url && !url.startsWith("http"));
-  const domain = !isInternal && !isHighlight ? getDomain(url) : null;
+  const domain = !isInternal && !isHighlight && !isPdf ? getDomain(url) : null;
 
   useEffect(() => {
     if (!url) return;
@@ -835,6 +855,8 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {isHighlight ? (
               <><Highlighter className="h-3 w-3 shrink-0" /><span className="truncate">Highlight</span></>
+            ) : isPdf ? (
+              <><FileText className="h-3 w-3 shrink-0" /><span className="truncate">PDF</span></>
             ) : isInternal ? (
               <><BookOpen className="h-3 w-3 shrink-0" /><span className="truncate">Michigan Law</span></>
             ) : domain ? (
