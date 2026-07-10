@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Sentry } from "@/lib/sentry";
 import { AuthProvider } from "./contexts/AuthContext";
+import { InactivityMonitor } from "@/components/InactivityMonitor";
 import { SavedFoldersProvider } from "./contexts/SavedFoldersContext";
 import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
@@ -54,6 +55,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <InactivityMonitor />
           <WorkspaceProvider>
             <ViewHistoryProvider>
               <StarredConversationsProvider>
