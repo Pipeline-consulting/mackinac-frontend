@@ -26,6 +26,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import {
+  CHAT_PROSE_CLASSES,
+  isStorageOrSignedUrl,
+  labelForStorageUrl,
+  sanitizeChatMarkdown,
+} from "@/utils/chatMarkdown";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
 import { useProfile } from "@/hooks/useProfile";
@@ -2035,91 +2041,100 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <div className="prose prose-sm max-w-none dark:prose-invert">
-                    <DocumentLinkWrapper className="prose prose-sm max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-primary hover:prose-a:text-primary/80 dark:prose-invert">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        rehypePlugins={[rehypeRaw]}
-                        components={{
-                          a: ({node, href, children, ...props}) => {
-                            const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';
-                            const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
-                            
-                            if (isInternal) {
-                              const docInfo = extractDocIdFromUrl(transformedHref);
-                              return (
-                                <a 
-                                  href={transformedHref} 
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    if (docInfo) {
-                                      // Open in side panel tab
-                                      openDocumentTab({
-                                        id: docInfo.docId,
-                                        title: String(children) || docInfo.title,
-                                        regulationId: String(children) || docInfo.title,
-                                      });
-                                    } else {
-                                      // Fallback to navigation for non-document internal links
-                                      const separator = transformedHref.includes('?') ? '&' : '?';
-                                      const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
-                                      navigate(returnUrl);
-                                    }
-                                  }}
-                                  className="text-primary hover:text-primary/80 underline underline-offset-2"
-                                  {...props}
-                                >
-                                  {children}
-                                </a>
-                              );
-                            }
-                            
+                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      rehypePlugins={[rehypeRaw]}
+                      components={{
+                        a: ({node, href, children, ...props}) => {
+                          const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';
+                          const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
+                          const childText = typeof children === 'string'
+                            ? children
+                            : Array.isArray(children)
+                              ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
+                              : '';
+                          const linkLabel =
+                            childText && !/^https?:\/\//i.test(childText.trim())
+                              ? children
+                              : isStorageOrSignedUrl(transformedHref)
+                                ? labelForStorageUrl(transformedHref)
+                                : children;
+
+                          if (isInternal) {
+                            const docInfo = extractDocIdFromUrl(transformedHref);
                             return (
                               <a 
                                 href={transformedHref} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                className="text-primary hover:text-primary/80 underline underline-offset-2 inline-flex items-center gap-0.5"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  if (docInfo) {
+                                    // Open in side panel tab
+                                    openDocumentTab({
+                                      id: docInfo.docId,
+                                      title: childText || docInfo.title,
+                                      regulationId: childText || docInfo.title,
+                                    });
+                                  } else {
+                                    // Fallback to navigation for non-document internal links
+                                    const separator = transformedHref.includes('?') ? '&' : '?';
+                                    const returnUrl = `${transformedHref}${separator}from=chat&conversation=${conversationId}`;
+                                    navigate(returnUrl);
+                                  }
+                                }}
+                                className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
                               >
-                                {children}
-                                <ExternalLink className="h-3 w-3 inline-block ml-0.5" />
+                                {linkLabel}
                               </a>
                             );
-                          },
-                          table: ({node, ...props}) => (
-                            <div className="overflow-x-auto my-4">
-                              <table className="min-w-full border-collapse border border-border" {...props} />
-                            </div>
-                          ),
-                          thead: ({node, ...props}) => (
-                            <thead className="bg-muted" {...props} />
-                          ),
-                          th: ({node, ...props}) => (
-                            <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
-                          ),
-                          td: ({node, ...props}) => (
-                            <td className="border border-border px-3 py-2" {...props} />
-                          ),
-                          code: ({node, className, children, ...props}) => {
-                            const match = /language-(\w+)/.exec(className || '');
-                            const isInline = !match;
-                            return isInline ? (
-                              <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
-                                {children}
-                              </code>
-                            ) : (
-                              <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
-                                {children}
-                              </code>
-                            );
                           }
-                        }}
-                      >
-                        {message.streamingAnswer || message.content}
-                      </ReactMarkdown>
-                    </DocumentLinkWrapper>
-                  </div>
+                          
+                          return (
+                            <a 
+                              href={transformedHref} 
+                              title={isStorageOrSignedUrl(transformedHref) ? undefined : transformedHref}
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-primary hover:text-primary/80 underline underline-offset-2"
+                              {...props}
+                            >
+                              {linkLabel}
+                            </a>
+                          );
+                        },
+                        table: ({node, ...props}) => (
+                          <div className="overflow-x-auto my-4">
+                            <table className="min-w-full border-collapse border border-border" {...props} />
+                          </div>
+                        ),
+                        thead: ({node, ...props}) => (
+                          <thead className="bg-muted" {...props} />
+                        ),
+                        th: ({node, ...props}) => (
+                          <th className="border border-border px-3 py-2 text-left font-semibold" {...props} />
+                        ),
+                        td: ({node, ...props}) => (
+                          <td className="border border-border px-3 py-2" {...props} />
+                        ),
+                        code: ({node, className, children, ...props}) => {
+                          const match = /language-(\w+)/.exec(className || '');
+                          const isInline = !match;
+                          return isInline ? (
+                            <code className="bg-muted px-1 py-0.5 rounded text-sm" {...props}>
+                              {children}
+                            </code>
+                          ) : (
+                            <code className={`${className} block bg-muted p-3 rounded overflow-x-auto`} {...props}>
+                              {children}
+                            </code>
+                          );
+                        }
+                      }}
+                    >
+                      {sanitizeChatMarkdown(message.streamingAnswer || message.content)}
+                    </ReactMarkdown>
+                  </DocumentLinkWrapper>
                 </ChatHighlightedContent>}
                 
                 {(message.references || message.streamingReferences) && <details className="mt-3 group">
