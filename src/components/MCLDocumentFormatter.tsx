@@ -132,6 +132,9 @@ export function MCLDocumentFormatter({
     );
   }
 
+  // Plain-text MCL content does not carry excerpt/act headers the HTML path can
+  // duplicate, so the showFullCitationHeader / showMclOnlyHeader dedup logic
+  // above does not apply — render CitationHeader whenever citation fields exist.
   return (
     <div className="legal-document">
       {(actDescription || actDocument || sectionNumber) && (

@@ -526,6 +526,8 @@ export function MACDocumentFormatter({
       </div>
     </div>
   ) : null;
+  const rangeAlreadyPresent =
+    !!macCodeRange && content.toLowerCase().includes(macCodeRange.toLowerCase());
 
   if (htmlMode) {
     const responsiveHtml = content.replace(
@@ -540,8 +542,6 @@ export function MACDocumentFormatter({
     const displayHtml = searchQuery
       ? highlightInHtml(responsiveHtml, searchQuery, currentMatchIndex)
       : responsiveHtml;
-    const rangeAlreadyPresent =
-      !!macCodeRange && content.toLowerCase().includes(macCodeRange.toLowerCase());
 
     return (
       <div className="legal-document">
@@ -556,7 +556,7 @@ export function MACDocumentFormatter({
 
   return (
     <div className="legal-document">
-      {macRangeHeader}
+      {!rangeAlreadyPresent && macRangeHeader}
       {titleElement}
       <div className="legal-content">
         {formattedContent}

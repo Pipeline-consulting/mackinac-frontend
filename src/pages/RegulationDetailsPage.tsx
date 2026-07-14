@@ -251,7 +251,6 @@ export default function RegulationDetailsPage() {
           section_number: documentData?.section_number || documentData?.raw_data?.section_number,
           rule_start: documentData?.raw_data?.start || documentData?.start,
           rule_end: documentData?.raw_data?.end || documentData?.end,
-          authors: undefined,
         }
       };
     }
