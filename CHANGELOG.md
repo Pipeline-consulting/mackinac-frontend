@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.5 (2026-07-14)
+
+### Highlights
+- **Inactivity auto log-off (PIP-407):** Users are signed out automatically after a period of inactivity, with a warning modal and **Stay signed in** option to extend the session.
+- **Chat rendering cleanup (PIP-729 / PIP-730):** Chat answers render with cleaner markdown; uploaded file links show readable titles instead of long raw storage URLs; shared `chatMarkdown` utility sanitizes assistant output.
+- **Citation hover previews in project documents (PIP-299):** Hover over links in project docs (TipTap editor) to preview title, source type (Michigan Law, PDF, highlight, external site), date, and a text snippet before clicking.
+
+### Technical details
+- Full commit range: `v0.3.3..v0.3.5`
+- File scope: `src/utils/chatMarkdown.ts`, `src/pages/ChatPage.tsx`, `src/components/ChatPanel.tsx`, `src/components/chat/ChatMessageBubble.tsx`, `src/components/InactivityMonitor.tsx`, `src/hooks/useInactivityTimeout.ts`, `src/components/projects/TipTapEditor.tsx`, `src/components/chat/CitationHoverCard.tsx`, `src/components/ui/hover-card.tsx`, `src/components/projects/ArchiveViewerPanel.tsx`
+- Diff summary: 13 files changed, 884 insertions(+), 140 deletions(-)
+
+### Commits
+- `482adf8` - Add inactivity auto log-off with configurable timeout.
+- `09eff23` - Fix PIP-729/PIP-730: clean chat markdown rendering and hide raw storage URLs.
+- `3b33aca` / `41b1bea` - PIP-299: citation hover previews in project documents (TipTap link preview cards).
+- `2d1ea20` - Merge pull request #48 (PIP-407 inactivity).
+- `a689554` - Merge pull request #50 (PIP-729/PIP-730 chat rendering).
+- `41b1bea` - Merge pull request #43 (PIP-299 hover previews).
+
+### Deployment notes
+- Optional env vars: `VITE_INACTIVITY_TIMEOUT_MINUTES` (default: 60); `VITE_INACTIVITY_WARNING_MINUTES` (default: 5).
+- Deploy with backend **v0.3.6** for consistent chat citation formatting end-to-end.
+- No database migrations required.
+
+---
+
 ## v0.3.4 (2026-07-09)
 
 ### Highlights
