@@ -25,6 +25,12 @@ import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import {
+  CHAT_PROSE_CLASSES,
+  isStorageOrSignedUrl,
+  labelForStorageUrl,
+  sanitizeChatMarkdown,
+} from "@/utils/chatMarkdown";
 
 interface FileAttachment {
   id: string;
@@ -1024,27 +1030,33 @@ export function ChatPanel({
                     : "bg-muted"
                 }`}>
                   {message.sender === "ai" ? (
-                    <DocumentLinkWrapper className="prose prose-sm max-w-none">
+                    <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
                           a: ({ children, href, ...props }) => {
-                            const transformedHref = normalizeInternalLinks(href || '');
+                            const childText = typeof children === "string" ? children : "";
+                            const linkLabel =
+                              childText && !/^https?:\/\//i.test(childText.trim())
+                                ? children
+                                : isStorageOrSignedUrl(href)
+                                  ? labelForStorageUrl(href || "")
+                                  : children;
                             return (
                               <a
-                                href={transformedHref}
+                                href={normalizeInternalLinks(href)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-blue-600 dark:text-blue-400 underline"
+                                className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
                               >
-                                {children}
+                                {linkLabel}
                               </a>
                             );
                           }
                         }}
                       >
-                        {message.content}
+                        {sanitizeChatMarkdown(message.content)}
                       </ReactMarkdown>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}
                       {message.documentUpdate && (
