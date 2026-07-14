@@ -6,6 +6,12 @@ import remarkGfm from "remark-gfm";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import {
+  CHAT_PROSE_CLASSES,
+  isStorageOrSignedUrl,
+  labelForStorageUrl,
+  sanitizeChatMarkdown,
+} from "@/utils/chatMarkdown";
 
 interface ChatMessageBubbleProps {
   role: "user" | "assistant";
@@ -66,8 +72,34 @@ export function ChatMessageBubble({
         {isStreaming && !content ? (
           <StreamingTimer isRunning={true} />
         ) : (
-          <DocumentLinkWrapper className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-semibold prose-p:leading-relaxed">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+          <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                a: ({ href, children, ...props }) => {
+                  const childText = typeof children === "string" ? children : "";
+                  const linkLabel =
+                    childText && !/^https?:\/\//i.test(childText.trim())
+                      ? children
+                      : isStorageOrSignedUrl(href)
+                        ? labelForStorageUrl(href || "")
+                        : children;
+                  return (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:text-primary/80 underline underline-offset-2"
+                      {...props}
+                    >
+                      {linkLabel}
+                    </a>
+                  );
+                },
+              }}
+            >
+              {sanitizeChatMarkdown(content)}
+            </ReactMarkdown>
           </DocumentLinkWrapper>
         )}
       </div>
