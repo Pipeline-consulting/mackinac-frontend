@@ -1,4 +1,7 @@
+import { createPortal } from "react-dom";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
+import { env } from "@/lib/env";
+import { supabase } from "@/integrations/supabase/client";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
@@ -26,6 +29,10 @@ import {
   Loader2,
   Download,
   MoreHorizontal,
+  BookOpen,
+  ExternalLink,
+  Highlighter,
+  FileText,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
@@ -550,6 +557,30 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const [linkPreview, setLinkPreview] = useState<{ title: string; url: string; rect: DOMRect } | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelClose = useCallback(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+  }, []);
+
+  const scheduleClose = useCallback(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => setLinkPreview(null), 150);
+  }, []);
+
+  const handleEditorMouseOver = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const anchor = (e.target as HTMLElement).closest('a');
+    if (!anchor) {
+      scheduleClose();
+      return;
+    }
+    cancelClose();
+    const url = anchor.getAttribute('href') || '';
+    const title = anchor.textContent?.trim() || url;
+    setLinkPreview({ title, url, rect: anchor.getBoundingClientRect() });
+  }, [cancelClose, scheduleClose]);
+
   const {
     searchQuery,
     matchCount,
@@ -631,7 +662,7 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
           onClear={clearSearch}
         />
       </div>
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto" onMouseOver={handleEditorMouseOver} onMouseLeave={scheduleClose}>
         {onTitleChange !== undefined && (
           <input
             type="text"
@@ -643,6 +674,203 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
         )}
         <EditorContent editor={editor} className="h-full" />
       </div>
+      {linkPreview && createPortal(
+        <LinkPreviewCard
+          title={linkPreview.title}
+          url={linkPreview.url}
+          rect={linkPreview.rect}
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+        />,
+        document.body
+      )}
+    </div>
+  );
+}
+
+function getDomain(url: string): string | null {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return null; }
+}
+
+function extractDocId(url: string): string | null {
+  const match = url.match(/\/(regulation|document)\/([a-f0-9]{24})/i);
+  return match ? match[2] : null;
+}
+
+function extractResourcePopout(url: string): { type: string; id: string } | null {
+  try {
+    const u = new URL(url, "https://x");
+    const type = u.searchParams.get("type");
+    const id = u.searchParams.get("id");
+    if (type && id && u.pathname.includes("resource-popout")) return { type, id };
+  } catch { /* ignore */ }
+  return null;
+}
+
+type DocMeta = { title: string; date: string; snippet: string };
+const docMetaCache = new Map<string, DocMeta | null>();
+
+async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
+  if (docMetaCache.has(url)) return docMetaCache.get(url) ?? null;
+
+  const docId = extractDocId(url);
+
+  if (docId) {
+    const base = env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
+    try {
+      const res = await fetch(`${base}/documents/${docId}`);
+      if (!res.ok) { docMetaCache.set(url, null); return null; }
+      const data = await res.json();
+      const raw = data.raw_data || {};
+      const title = raw.title || raw.Title || "";
+      const date = raw.last_updated || raw.date || raw.updated_at || "";
+      const rawContent = typeof raw.content === "string" ? raw.content : "";
+      const snippet = rawContent.replace(/<[^>]*>/g, "").trim().slice(0, 220);
+      const meta: DocMeta = { title, date, snippet };
+      docMetaCache.set(url, meta);
+      return meta;
+    } catch {
+      docMetaCache.set(url, null);
+      return null;
+    }
+  }
+
+  const popout = extractResourcePopout(url);
+  if (popout?.type === "highlight") {
+    try {
+      const { data } = await supabase
+        .from("highlights")
+        .select("text, note")
+        .eq("id", popout.id)
+        .maybeSingle();
+      if (data) {
+        const snippet = data.text?.trim().slice(0, 220) ?? "";
+        const meta: DocMeta = { title: "", date: "", snippet };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
+  }
+
+  if (popout?.type === "pdf") {
+    try {
+      const { data } = await supabase
+        .from("project_files")
+        .select("name, created_at, ai_text")
+        .eq("id", popout.id)
+        .maybeSingle();
+      if (data) {
+        const snippet = data.ai_text?.trim().slice(0, 220) ?? "";
+        const meta: DocMeta = { title: data.name ?? "", date: data.created_at ?? "", snippet };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
+  }
+
+  if (url.startsWith("http")) {
+    let baseUrl = url;
+    try {
+      const u = new URL(url);
+      baseUrl = u.origin + u.pathname;
+    } catch { /* keep original */ }
+    try {
+      const { data, error } = await supabase
+        .from("project_links")
+        .select("title, added_at")
+        .ilike("url", `${baseUrl}%`)
+        .limit(1);
+      const row = !error && Array.isArray(data) ? data[0] ?? null : null;
+      if (row) {
+        const meta: DocMeta = { title: row.title, date: row.added_at, snippet: "" };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
+  }
+
+  return null;
+}
+
+function formatDate(raw: string): string {
+  if (!raw) return "";
+  try {
+    return new Date(raw).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  } catch {
+    return raw;
+  }
+}
+
+function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
+  title: string; url: string; rect: DOMRect;
+  onMouseEnter: () => void; onMouseLeave: () => void;
+}) {
+  const [meta, setMeta] = useState<DocMeta | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const popout = extractResourcePopout(url);
+  const isHighlight = popout?.type === "highlight";
+  const isPdf = popout?.type === "pdf";
+  const isInternal = Boolean(extractDocId(url)) || Boolean(url && !url.startsWith("http"));
+  const domain = !isInternal && !isHighlight && !isPdf ? getDomain(url) : null;
+
+  useEffect(() => {
+    if (!url) return;
+    setLoading(true);
+    fetchLinkMeta(url).then((m) => { setMeta(m); setLoading(false); });
+  }, [url]);
+
+  const displayTitle = meta?.title || title;
+  const dateStr = meta?.date ? formatDate(meta.date) : "";
+  const left = Math.min(rect.left, window.innerWidth - 336);
+
+  return (
+    <div
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      style={{
+        position: "fixed",
+        left,
+        top: rect.top,
+        transform: "translateY(calc(-100% - 8px))",
+        zIndex: 9999,
+        width: "320px",
+      }}
+      className="rounded-md border bg-popover text-popover-foreground shadow-md p-3 space-y-2"
+    >
+      {loading ? (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground py-1">
+          <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+          <span>Loading preview…</span>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm font-semibold leading-snug line-clamp-2">{displayTitle}</p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {isHighlight ? (
+              <><Highlighter className="h-3 w-3 shrink-0" /><span className="truncate">Highlight</span></>
+            ) : isPdf ? (
+              <><FileText className="h-3 w-3 shrink-0" /><span className="truncate">PDF</span></>
+            ) : isInternal ? (
+              <><BookOpen className="h-3 w-3 shrink-0" /><span className="truncate">Michigan Law</span></>
+            ) : domain ? (
+              <><ExternalLink className="h-3 w-3 shrink-0" /><span className="truncate">{domain}</span></>
+            ) : null}
+            {dateStr && <span className="ml-auto shrink-0 text-[10px]">{dateStr}</span>}
+          </div>
+          {meta?.snippet && (
+            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">
+              {isHighlight ? <><em>"{meta.snippet}"</em></> : meta.snippet}
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }
