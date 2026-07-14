@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { countSearchMatches, highlightSearchTerm, scrollToMatch } from '@/utils/textHighlighter';
 
 interface MCLDocumentFormatterProps {
@@ -6,6 +6,7 @@ interface MCLDocumentFormatterProps {
   title?: string;
   actDescription?: string;
   actDocument?: string;
+  sectionNumber?: string;
   searchQuery?: string;
   currentMatchIndex?: number;
   onMatchesFound?: (count: number) => void;
@@ -34,16 +35,49 @@ function injectHighlights(html: string, searchQuery: string, currentMatchIndex: 
   });
 }
 
+function CitationHeader({
+  actDescription,
+  actDocument,
+  sectionNumber,
+}: {
+  actDescription?: string;
+  actDocument?: string;
+  sectionNumber?: string;
+}) {
+  if (!actDescription && !actDocument && !sectionNumber) return null;
+
+  return (
+    <div className="legal-content legal-html-content">
+      <div className="excerpt" style={{ textAlign: 'center', fontWeight: 'bold' }}>
+        {actDescription && <h1 className="h2">{actDescription}</h1>}
+        {actDocument && (
+          <>
+            <br />
+            <h1 className="h3">{actDocument}</h1>
+          </>
+        )}
+        {sectionNumber && (
+          <>
+            <br />
+            <h1 className="h3">MCL {sectionNumber}</h1>
+          </>
+        )}
+      </div>
+      <br />
+    </div>
+  );
+}
+
 export function MCLDocumentFormatter({
   content,
   title,
   actDescription,
   actDocument,
+  sectionNumber,
   searchQuery = '',
   currentMatchIndex = 0,
   onMatchesFound,
 }: MCLDocumentFormatterProps) {
-  // Count matches and report to parent
   useEffect(() => {
     if (!onMatchesFound) return;
     const textContent = isHtmlContent(content)
@@ -52,36 +86,43 @@ export function MCLDocumentFormatter({
     onMatchesFound(countSearchMatches(textContent, searchQuery));
   }, [content, searchQuery, onMatchesFound]);
 
-  // Scroll to active match
   useEffect(() => {
     if (searchQuery) scrollToMatch(currentMatchIndex);
   }, [currentMatchIndex, searchQuery]);
 
   if (!content) return null;
 
+  const mclLabel = sectionNumber ? `MCL ${sectionNumber}` : '';
+  const lowerContent = content.toLowerCase();
+  const hasExcerptHeading =
+    lowerContent.includes('class="excerpt"') || lowerContent.includes("class='excerpt'");
+  const hasActDescription =
+    !!actDescription && lowerContent.includes(actDescription.toLowerCase());
+  const hasActDocument = !!actDocument && lowerContent.includes(actDocument.toLowerCase());
+  const hasMclLabel = !!mclLabel && lowerContent.includes(mclLabel.toLowerCase());
+  const actAlreadyInContent =
+    hasExcerptHeading || (hasActDescription && hasActDocument);
+
+  // Always surface Act + title + MCL together when we have structured citation fields.
+  // If the HTML already has an excerpt with Act info, still inject MCL when missing.
+  const showFullCitationHeader =
+    !actAlreadyInContent && !!(actDescription || actDocument || sectionNumber);
+  const showMclOnlyHeader = actAlreadyInContent && !!sectionNumber && !hasMclLabel;
+
   if (isHtmlContent(content)) {
     const highlighted = injectHighlights(content, searchQuery, currentMatchIndex);
-    const lowerContent = content.toLowerCase();
-    const hasExcerptHeading = lowerContent.includes('class="excerpt"') || lowerContent.includes("class='excerpt'");
-    const hasActDescription = !!actDescription && lowerContent.includes(actDescription.toLowerCase());
-    const hasActDocument = !!actDocument && lowerContent.includes(actDocument.toLowerCase());
-    const shouldRenderFallbackHeading = (actDescription || actDocument) && !(hasExcerptHeading || (hasActDescription && hasActDocument));
 
     return (
       <div className="legal-document">
-        {shouldRenderFallbackHeading && (
-          <div className="legal-content legal-html-content">
-            <div className="excerpt" style={{ textAlign: "center", fontWeight: "bold" }}>
-              {actDescription && <h1 className="h2">{actDescription}</h1>}
-              {actDocument && (
-                <>
-                  <br />
-                  <h1 className="h3">{actDocument}</h1>
-                </>
-              )}
-            </div>
-            <br />
-          </div>
+        {showFullCitationHeader && (
+          <CitationHeader
+            actDescription={actDescription}
+            actDocument={actDocument}
+            sectionNumber={sectionNumber}
+          />
+        )}
+        {showMclOnlyHeader && (
+          <CitationHeader sectionNumber={sectionNumber} />
         )}
         <div
           className="legal-content legal-html-content min-w-0"
@@ -93,6 +134,13 @@ export function MCLDocumentFormatter({
 
   return (
     <div className="legal-document">
+      {(actDescription || actDocument || sectionNumber) && (
+        <CitationHeader
+          actDescription={actDescription}
+          actDocument={actDocument}
+          sectionNumber={sectionNumber}
+        />
+      )}
       {title && <h2 className="legal-heading-main">{title}</h2>}
       <div className="legal-content">
         <p className="legal-paragraph whitespace-pre-line">
