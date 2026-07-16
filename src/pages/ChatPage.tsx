@@ -47,6 +47,8 @@ import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { useResourcePanel } from "@/contexts/ResourcePanelContext";
+import { isExternalHttpUrl } from "@/utils/resourceUrl";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -285,6 +287,7 @@ export default function ChatPage() {
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const { highlights } = useHighlights();
+  const { openResource } = useResourcePanel();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -2160,7 +2163,8 @@ export default function ChatPage() {
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
                           {sourceUrl ? (
                             <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                              const transformedUrl = normalizeInternalLinks(sourceUrl);
+                              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                              const transformedUrl = normalizeInternalLinks(sourceUrl) ?? sourceUrl;
                               if (transformedUrl.startsWith('/')) {
                                 e.preventDefault();
                                 const docInfo = extractDocIdFromUrl(transformedUrl);
@@ -2174,6 +2178,11 @@ export default function ChatPage() {
                                   const separator = transformedUrl.includes('?') ? '&' : '?';
                                   navigate(`${transformedUrl}${separator}from=chat&conversation=${conversationId}`);
                                 }
+                                return;
+                              }
+                              if (isExternalHttpUrl(transformedUrl)) {
+                                e.preventDefault();
+                                openResource({ url: transformedUrl, title: sourceTitle });
                               }
                             }}>
                               {sourceTitle}
