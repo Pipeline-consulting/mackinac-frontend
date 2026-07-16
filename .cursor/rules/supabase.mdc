@@ -1,0 +1,37 @@
+---
+description: Supabase migrations, edge functions, and generated types
+globs: supabase/**,src/integrations/supabase/**
+alwaysApply: false
+---
+
+# Supabase
+
+## Layout
+
+- `supabase/migrations/` — Postgres schema migrations
+- `supabase/functions/` — Deno edge functions (OTP, email, roles, archive, groq)
+- `supabase/functions/_shared/` — shared helpers (Sentry, email templates)
+- `src/integrations/supabase/types.ts` — **generated**; do not hand-edit
+- `src/integrations/supabase/client.ts` — typed re-export of Supabase client
+
+## Edge functions
+
+- Auth-sensitive flows: `send-otp`, `verify-otp`, `send-password-reset`, `manage-user-roles`
+- Shared Sentry init: `supabase/functions/_shared/sentry.ts`
+- Local secrets: `supabase/.env.local.example` (not committed)
+
+## Conventions
+
+- Roles are lowercase in the database (`admin`); `ProtectedRoute` compares against lowercase.
+- RLS policies apply to all user-facing tables — test with non-admin users when changing access.
+- Regenerate TypeScript types after schema changes (Supabase CLI), then commit the updated `types.ts`.
+
+## Do not
+
+- Hand-edit `src/integrations/supabase/types.ts`.
+- Bypass RLS with service-role keys in frontend code.
+- Add edge functions without updating AGENTS.md if they introduce new env vars or auth flows.
+
+## Reference
+
+See [STORAGE_SETUP.md](../../STORAGE_SETUP.md) for avatars bucket setup and [src/contexts/AuthContext.tsx](../../src/contexts/AuthContext.tsx) for session and role loading.
