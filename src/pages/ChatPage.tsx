@@ -39,6 +39,7 @@ import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryP
 import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
+import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
 import { cn } from "@/lib/utils";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
@@ -208,14 +209,15 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
 
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
-  return rawTabs.filter(
-    (tab): tab is DocumentTab =>
-      !!tab &&
-      typeof tab === "object" &&
-      typeof (tab as DocumentTab).id === "string" &&
-      typeof (tab as DocumentTab).title === "string" &&
-      typeof (tab as DocumentTab).regulationId === "string"
-  );
+  return rawTabs.filter((tab): tab is DocumentTab => {
+    if (!tab || typeof tab !== "object") return false;
+    const candidate = tab as Record<string, unknown>;
+    if (typeof candidate.id !== "string" || typeof candidate.title !== "string") return false;
+    if (candidate.kind === "file") {
+      return typeof candidate.fileUrl === "string" && typeof candidate.fileName === "string";
+    }
+    return typeof candidate.regulationId === "string";
+  });
 };
 
 export default function ChatPage() {
@@ -306,6 +308,7 @@ export default function ChatPage() {
   // Document tabs for side panel
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
+  const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
   const isRestoringSnapshotRef = useRef(false);
   const snapshotStorageKey = user?.id
@@ -2087,6 +2090,35 @@ export default function ChatPage() {
                             );
                           }
 
+                          if (isStorageOrSignedUrl(transformedHref)) {
+                            const fileName = childText || labelForStorageUrl(transformedHref);
+                            let tabId = transformedHref;
+                            try {
+                              tabId = new URL(transformedHref).pathname;
+                            } catch {
+                              // Fall back to the raw href if it isn't a parseable absolute URL.
+                            }
+                            return (
+                              <a
+                                href={transformedHref}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  openDocumentTab({
+                                    id: `file:${tabId}`,
+                                    title: fileName,
+                                    kind: 'file',
+                                    fileUrl: transformedHref,
+                                    fileName,
+                                  });
+                                }}
+                                className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                {...props}
+                              >
+                                {linkLabel}
+                              </a>
+                            );
+                          }
+
                           return (
                             <a
                               href={transformedHref}
@@ -2403,7 +2435,11 @@ export default function ChatPage() {
                 />
                 {activeTabId && (
                   <div className="flex-1 overflow-hidden">
-                    <DocumentViewerPanel docId={activeTabId} />
+                    {activeTab?.kind === 'file' ? (
+                      <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
+                    ) : (
+                      <DocumentViewerPanel docId={activeTabId} />
+                    )}
                   </div>
                 )}
               </div>
