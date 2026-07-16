@@ -1,0 +1,42 @@
+---
+description: API clients, hooks, and context data-fetching conventions
+globs: src/lib/**,src/hooks/**,src/contexts/**
+alwaysApply: false
+---
+
+# API and data
+
+## Client layout
+
+| File | Backend | Domain |
+|------|---------|--------|
+| `src/lib/api.ts` | Railway REST + WebSocket | Chat, sources, agents, conversations, documents |
+| `src/lib/tasksApi.ts` | Railway REST | Project tasks, automations, inbox review |
+| `src/lib/projectAssistantApi.ts` | Railway REST | In-project AI assistant |
+| `src/lib/supabase.ts` | Supabase | Auth client init |
+| `src/contexts/*.tsx` | Supabase (mostly) | Domain state shared across routes |
+| `src/hooks/use*.ts` | Mixed | Feature hooks; prefer TanStack Query for new server state |
+
+## Patterns
+
+- Read env via `src/lib/env.ts` — not raw `import.meta.env` in new code.
+- Railway requests pass `user_id` in body/query; no Bearer header on those clients.
+- Extend existing clients before adding parallel fetch wrappers.
+- Newer clients use typed records and shared `handleJson` helpers — follow `tasksApi.ts`.
+- WebSocket chat: reuse `webSocketManager` from `api.ts`; keep-alive ping every 30s.
+
+## TanStack Query
+
+- QueryClient is wired in `src/App.tsx`.
+- Use for new read-heavy server state instead of `useEffect` + manual fetch.
+- Invalidate related queries after mutations.
+
+## Do not
+
+- Duplicate endpoint URLs — centralize in the relevant `src/lib/` client.
+- Add SWR or axios unless explicitly requested — codebase uses plain `fetch`.
+- Put UI rendering logic in `src/lib/` — keep clients thin.
+
+## Reference
+
+See `src/lib/tasksApi.ts` for the preferred client pattern and `src/contexts/ProjectsContext.tsx` for large domain context scope.

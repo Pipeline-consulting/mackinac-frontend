@@ -1,0 +1,38 @@
+---
+description: React component and page conventions for src/**/*.tsx
+globs: src/**/*.tsx
+alwaysApply: false
+---
+
+# React components
+
+## Layout
+
+- `src/pages/` — route screens (`*Page.tsx`, default export)
+- `src/components/` — feature components (named exports)
+- `src/components/ui/` — shadcn primitives; regenerate via CLI rather than heavy hand-edits
+- `src/layouts/` — shell layouts with React Router `<Outlet />`
+
+## Patterns
+
+- Gate Admin routes with `ProtectedRoute` and `requiredRole="Admin"`.
+- Use `cn()` from `@/lib/utils` for conditional Tailwind classes.
+- Loading states: Lucide `Loader2` + `animate-spin`.
+- User feedback: `sonner` `toast` — not ad-hoc alerts.
+- Prefer extending existing feature components over parallel implementations.
+
+## Styling
+
+- Tailwind only; brand palettes defined in `tailwind.config.ts` (`calypso`, `mine-shaft`, `shakespeare`).
+- Rich text: TipTap in `src/components/projects/TipTapEditor.tsx`.
+- Legal document rendering: formatters in `src/utils/` and `src/components/projects/`.
+
+## Do not
+
+- Add Next.js-specific patterns (RSC, `use server`, App Router).
+- Introduce new global state libraries — use Context or TanStack Query.
+- Create pages outside `src/pages/` or routes outside `src/App.tsx` without updating the route table.
+
+## Reference
+
+See `src/hooks/useIdeas.ts` for TanStack Query usage and `src/components/ProtectedRoute.tsx` for role gating.

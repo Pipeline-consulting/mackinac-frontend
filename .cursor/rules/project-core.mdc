@@ -1,0 +1,29 @@
+---
+description: Core project standards — stack, boundaries, minimal-diff principle
+alwaysApply: true
+---
+
+# Project core
+
+Read [AGENTS.md](../../AGENTS.md) for the full baseline. Key rules:
+
+## Stack
+
+Vite 5, React 18, TypeScript, React Router v6, TanStack Query v5, shadcn/ui + Tailwind, Supabase Auth. Client-only SPA — no Server Components.
+
+## Change discipline
+
+- Smallest correct diff; no unrelated edits.
+- Match surrounding code style (ESLint, existing naming patterns).
+- Do not refactor code outside the task scope.
+
+## Boundaries
+
+- Never commit `.env` or secrets.
+- Never hardcode Railway API or WebSocket URLs — use `src/lib/env.ts`.
+- Do not create git commits unless the user explicitly asks.
+- Ask before adding npm dependencies or changing Supabase migrations/edge functions.
+
+## Verification
+
+Run `npm run lint` on touched files before finishing bug fixes and features.

@@ -24,7 +24,8 @@ dist-ssr
 *.sw?
 
 .env
-.cursor/
+.cursor/*
+!.cursor/rules/
 test/
 tests/
 
