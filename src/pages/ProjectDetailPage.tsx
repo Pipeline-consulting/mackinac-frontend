@@ -19,6 +19,7 @@ import { ChatPanel } from "@/components/ChatPanel";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
 import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
 import { useResourceTabs } from "@/hooks/useResourceTabs";
+import { useResourceSync } from "@/hooks/useResourceSync";
 import { Input } from "@/components/ui/input";
 import type { ProjectDocument } from "@/contexts/ProjectsContext";
 import {
@@ -89,9 +90,16 @@ export default function ProjectDetailPage() {
     deleteDocument,
     getDocument,
     applyRemoteDocumentUpdate,
+    syncProjectResources,
   } = useProjects();
-  const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
+  const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags, syncHighlightsForProject } = useHighlights();
   const { user } = useAuth();
+
+  // Sync resources saved elsewhere (browser extension, another tab) on
+  // mount and whenever this tab regains focus, so they appear without a
+  // page reload.
+  useResourceSync(projectId, syncProjectResources);
+  useResourceSync(projectId, syncHighlightsForProject);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
