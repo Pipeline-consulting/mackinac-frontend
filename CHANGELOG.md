@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.6 (2026-07-18)
+
+### Highlights
+- **In-app resource side panel (PIP-724):** Linked resources open in a side panel so researchers can preview statutes, PDFs, and archives without leaving chat or project context.
+- **Project resources auto-update (PIP-659):** Saved resources and highlights appear in project lists automatically via sync instead of manual refresh or polling.
+- **Chat uploaded-file viewer (PIP-727):** Uploaded files open in a dedicated in-chat viewer tab; filenames display correctly instead of long signed URLs, and viewer state resets cleanly when files change.
+
+### Technical details
+- Full commit range: `v0.3.5..v0.3.6`
+- File scope: `src/components/ResourcePanel.tsx`, `src/contexts/ResourcePanelContext.tsx`, `src/utils/resourceUrl.ts`, `src/components/feed/ChatFileViewerPanel.tsx`, `src/hooks/useResourceSync.ts`, `src/contexts/ProjectsContext.tsx`, `src/contexts/HighlightsContext.tsx`, `src/utils/mergeById.ts`, `src/pages/ChatPage.tsx`, `src/components/feed/useDocumentTabs.ts`
+- Diff summary: 17 files changed, 714 insertions(+), 202 deletions(-)
+
+### Commits
+- `205f7f5` - Open linked resources in an in-app side panel (PIP-724).
+- `b22d6bf` - Add ChatFileViewerPanel for rendering uploaded files in chat.
+- `477d975` - Reset viewer state on file URL/name change; improve signed-URL tab handling.
+- `0c5ce2a` / `daa0629` - Add resource syncing for projects and highlights (PIP-659).
+- `07de4ab` - Fix: display correct filenames for uploaded files in chat (PIP-727).
+- `f86572a` - Merge pull request #55 (PIP-659).
+- `a557bfa` - Merge pull request #54 (PIP-727).
+
+### Deployment notes
+- Deploy with backend **v0.3.9** for consistent uploaded-file citation formatting end-to-end.
+- No database migrations required.
+
+---
+
 ## v0.3.5 (2026-07-14)
 
 ### Highlights
