@@ -14,10 +14,12 @@ import {
   Trash2,
   ExternalLink,
   Pencil,
+  BookOpen,
 } from "lucide-react";
 import { LinkedDocument, ProjectFile, ProjectLink, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
 import type { ProjectDocument } from "@/contexts/ProjectsContext";
 import type { Highlight } from "@/contexts/HighlightsContext";
+import { BulkLinkSectionsDialog } from "@/components/projects/BulkLinkSectionsDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -106,7 +108,11 @@ function formatDate(dateStr: string): string {
 
 function typeLabel(row: ResourceRow): string {
   if (row.resourceType === "document") return "Doc";
-  if (row.resourceType === "linkedDocument") return row.data.sourceType === "mcl" ? "MCL" : "MAC";
+  if (row.resourceType === "linkedDocument") {
+    if (row.data.linkScope === "chapter") return "MCL Chapter";
+    if (row.data.linkScope === "act") return "Public Act";
+    return row.data.sourceType === "mcl" ? "MCL" : "MAC";
+  }
   if (row.resourceType === "link") return "Link";
   if (row.resourceType === "file") return "File";
   if (row.resourceType === "screenshot") return "Img";
@@ -130,7 +136,14 @@ function isPdfFile(f: ProjectFile) { return f.type.toLowerCase().includes("pdf")
 function matchesSearch(row: ResourceRow, q: string): boolean {
   if (!q) return true;
   if (row.resourceType === "document") return row.data.title.toLowerCase().includes(q) || row.data.content.toLowerCase().includes(q);
-  if (row.resourceType === "linkedDocument") return row.data.title.toLowerCase().includes(q) || row.data.description.toLowerCase().includes(q);
+  if (row.resourceType === "linkedDocument") {
+    return (
+      row.data.title.toLowerCase().includes(q) ||
+      row.data.description.toLowerCase().includes(q) ||
+      (row.data.chapter || "").toLowerCase().includes(q) ||
+      (row.data.actName || "").toLowerCase().includes(q)
+    );
+  }
   if (row.resourceType === "link") return row.data.title.toLowerCase().includes(q) || row.data.url.toLowerCase().includes(q);
   if (row.resourceType === "file") return row.data.name.toLowerCase().includes(q);
   if (row.resourceType === "screenshot") return row.data.name.toLowerCase().includes(q) || (row.data.sourceUrl || "").toLowerCase().includes(q);
@@ -141,7 +154,12 @@ function matchesSearch(row: ResourceRow, q: string): boolean {
 function ResourceIcon({ row }: { row: ResourceRow }) {
   const base = "h-3.5 w-3.5 shrink-0";
   if (row.resourceType === "document") return <FileText className={cn(base, "text-blue-400")} />;
-  if (row.resourceType === "linkedDocument") return row.data.sourceType === "mcl" ? <Scale className={cn(base, "text-violet-400")} /> : <Scale className={cn(base, "text-violet-300")} />;
+  if (row.resourceType === "linkedDocument") {
+    if (row.data.linkScope === "chapter" || row.data.linkScope === "act") {
+      return <BookOpen className={cn(base, "text-violet-400")} />;
+    }
+    return row.data.sourceType === "mcl" ? <Scale className={cn(base, "text-violet-400")} /> : <Scale className={cn(base, "text-violet-300")} />;
+  }
   if (row.resourceType === "link") return row.data.archiveStatus === "pending" ? <Loader2 className={cn(base, "text-cyan-400 animate-spin")} /> : <Link2 className={cn(base, "text-cyan-400")} />;
   if (row.resourceType === "file") return <File className={cn(base, "text-orange-400")} />;
   if (row.resourceType === "screenshot") return <Camera className={cn(base, "text-pink-400")} />;
@@ -218,6 +236,7 @@ export function ProjectResourcesTab({
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"type" | "date">("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [bulkLinkedDoc, setBulkLinkedDoc] = useState<LinkedDocument | null>(null);
 
   const toggleSort = (col: "type" | "date") => {
     if (sortBy === col) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -264,7 +283,14 @@ export function ProjectResourcesTab({
 
   const openResource = (row: ResourceRow) => {
     if (row.resourceType === "document") { onDocumentOpen(row.data); return; }
-    if (row.resourceType === "linkedDocument") { onLinkedDocumentView(row.data.docId); return; }
+    if (row.resourceType === "linkedDocument") {
+      if (row.data.linkScope !== "section" || !row.data.docId) {
+        setBulkLinkedDoc(row.data);
+        return;
+      }
+      onLinkedDocumentView(row.data.docId);
+      return;
+    }
     if (row.resourceType === "link") {
       if (row.data.archiveStatus === "pending") { toast.message("Archive is still processing"); return; }
       if (row.data.archiveId && onArchiveView) { onArchiveView(row.data.archiveId); } else { toast.error("No archived content available"); }
@@ -572,6 +598,15 @@ export function ProjectResourcesTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {bulkLinkedDoc && (
+        <BulkLinkSectionsDialog
+          open={!!bulkLinkedDoc}
+          onOpenChange={(open) => { if (!open) setBulkLinkedDoc(null); }}
+          linkedDoc={bulkLinkedDoc}
+          onSectionView={onLinkedDocumentView}
+        />
+      )}
     </>
   );
 }

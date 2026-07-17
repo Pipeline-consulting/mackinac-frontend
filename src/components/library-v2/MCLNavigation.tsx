@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Combobox } from "@/components/ui/combobox";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Bookmark, Loader2 } from "lucide-react";
 import { DropdownChapter, DropdownStatute, DropdownSection } from "@/lib/api";
 
 interface MCLNavigationProps {
@@ -16,6 +17,8 @@ interface MCLNavigationProps {
   isLoading?: boolean;
   documentCount?: number;
   searchSlot?: React.ReactNode;
+  onSaveChapter?: () => void;
+  onSaveStatute?: () => void;
 }
 
 export function MCLNavigation({
@@ -30,7 +33,9 @@ export function MCLNavigation({
   onSectionChange,
   isLoading = false,
   documentCount = 0,
-  searchSlot
+  searchSlot,
+  onSaveChapter,
+  onSaveStatute,
 }: MCLNavigationProps) {
   // Transform chapters into options
   const chapterOptions = useMemo(() => {
@@ -81,6 +86,17 @@ export function MCLNavigation({
               placeholder="Select Chapter..."
               emptyMessage="No chapters found"
             />
+            {selectedChapter && !selectedStatute && onSaveChapter && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full justify-start"
+                onClick={onSaveChapter}
+              >
+                <Bookmark className="h-4 w-4" />
+                Save chapter to project
+              </Button>
+            )}
           </div>
 
           {selectedChapter && (
@@ -94,6 +110,17 @@ export function MCLNavigation({
                 emptyMessage={isLoading ? "Loading statutes..." : "No statutes found"}
                 disabled={isLoading}
               />
+              {selectedStatute && onSaveStatute && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start"
+                  onClick={onSaveStatute}
+                >
+                  <Bookmark className="h-4 w-4" />
+                  Save Public Act to project
+                </Button>
+              )}
             </div>
           )}
 

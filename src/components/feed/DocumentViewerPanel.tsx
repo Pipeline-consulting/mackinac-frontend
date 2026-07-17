@@ -555,15 +555,17 @@ export function DocumentViewerPanel({
         <SaveToProjectDialog
           open={saveDialogOpen}
           onOpenChange={setSaveDialogOpen}
-          documentId={docId}
-          documentTitle={transformedRegulation.title}
-          documentSource={
-            transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
-            transformedRegulation.sourceName === 'Michigan Administrative Code'
-              ? 'mac'
-              : 'mcl'
-          }
-          sectionNumber={transformedRegulation.section_number}
+          target={{
+            kind: 'section',
+            docId,
+            title: transformedRegulation.title,
+            sourceType:
+              transformedRegulation.sourceName?.toLowerCase().includes('administrative') ||
+              transformedRegulation.sourceName === 'Michigan Administrative Code'
+                ? 'mac'
+                : 'mcl',
+            sectionNumber: transformedRegulation.section_number,
+          }}
         />
       )}
     </div>

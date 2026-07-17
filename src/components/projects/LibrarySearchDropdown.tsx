@@ -134,6 +134,7 @@ export function LibrarySearchDropdown({ projectId, existingDocIds, onDocumentAdd
       ruleStart: result.ruleStart,
       ruleEnd: result.ruleEnd,
       description: result.description,
+      linkScope: 'section',
     });
     setQuery("");
     setResults([]);

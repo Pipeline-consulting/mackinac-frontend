@@ -1566,7 +1566,7 @@ export default function ProjectDetailPage() {
         onOpenChange={setIsAddFileDialogOpen}
         defaultTab={addFileDefaultTab}
         projectId={project.id}
-        existingDocIds={linkedDocuments.map(d => d.docId)}
+        existingDocIds={linkedDocuments.map(d => d.docId).filter((id): id is string => !!id)}
         onLibraryDocumentAdd={handleLibraryDocumentAdd}
         onUrlAdd={handleUrlAdd}
         onUrlArchiveComplete={handleUrlArchiveComplete}

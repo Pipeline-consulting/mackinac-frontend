@@ -898,13 +898,17 @@ export type Database = {
       }
       project_linked_documents: {
         Row: {
+          act_name: string | null
+          chapter: string | null
           description: string | null
-          doc_id: string
+          doc_id: string | null
           id: string
+          link_scope: string
           linked_at: string
           project_id: string
           rule_end: string | null
           rule_start: string | null
+          section_count: number | null
           section_number: string | null
           source_id: string
           source_type: string
@@ -912,13 +916,17 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          act_name?: string | null
+          chapter?: string | null
           description?: string | null
-          doc_id: string
+          doc_id?: string | null
           id?: string
+          link_scope?: string
           linked_at?: string
           project_id: string
           rule_end?: string | null
           rule_start?: string | null
+          section_count?: number | null
           section_number?: string | null
           source_id: string
           source_type: string
@@ -926,13 +934,17 @@ export type Database = {
           user_id: string
         }
         Update: {
+          act_name?: string | null
+          chapter?: string | null
           description?: string | null
-          doc_id?: string
+          doc_id?: string | null
           id?: string
+          link_scope?: string
           linked_at?: string
           project_id?: string
           rule_end?: string | null
           rule_start?: string | null
+          section_count?: number | null
           section_number?: string | null
           source_id?: string
           source_type?: string
