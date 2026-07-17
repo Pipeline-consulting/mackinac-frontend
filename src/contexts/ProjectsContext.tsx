@@ -360,7 +360,20 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       }
       if (!filesRes.error) {
         const incoming = (filesRes.data || []).map(dbFileToFile);
-        setProjectFiles(prev => mergeById(prev, incoming));
+        setProjectFiles(prev => {
+          // aiStatus is derived from ai_text, so the DB can only ever say
+          // 'pending' or 'success' — 'processing'/'failed' are local-only
+          // states set while this tab awaits the AI-processing call. Don't
+          // let a poll (which always sees 'pending' mid-flight) stomp them.
+          const preserved = incoming.map(file => {
+            const existingFile = prev.find(f => f.id === file.id);
+            const isLocalOnlyStatus = existingFile?.aiStatus === 'processing' || existingFile?.aiStatus === 'failed';
+            return isLocalOnlyStatus && file.aiStatus === 'pending'
+              ? { ...file, aiStatus: existingFile.aiStatus }
+              : file;
+          });
+          return mergeById(prev, preserved);
+        });
       }
       // Screenshots table may not exist yet — ignore errors gracefully, same as fetchProjectData.
       if (!screenshotsRes.error) {
