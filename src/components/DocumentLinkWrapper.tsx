@@ -1,77 +1,67 @@
-import { useState, useCallback, useEffect } from "react";
-import { ExternalLink, X } from "lucide-react";
-
-interface LinkTooltip {
-  href: string;
-  x: number;
-  y: number;
-}
+import { useCallback } from "react";
+import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 
 interface DocumentLinkWrapperProps {
   children: React.ReactNode;
   className?: string;
 }
 
+/**
+ * Intercepts clicks on external http(s) anchors and opens them in ResourcePanel.
+ *
+ * Preserves the previous new-tab flow for:
+ * - Cmd/Ctrl + click
+ * - Shift + click
+ * - Middle mouse button (button === 1)
+ * - Native browser "Open Link in New Tab" via right-click (we don't preventDefault on contextmenu)
+ */
 export function DocumentLinkWrapper({ children, className }: DocumentLinkWrapperProps) {
-  const [tooltip, setTooltip] = useState<LinkTooltip | null>(null);
+  const resourcePanel = useOptionalResourcePanel();
 
-  const handleClick = useCallback((e: React.MouseEvent) => {
-    const link = (e.target as HTMLElement).closest("a") as HTMLAnchorElement | null;
-    if (!link) return;
-    const rawHref = link.getAttribute("href");
-    if (!rawHref) return;
-    // Only intercept external http/https links — let internal paths and fragments work normally
-    if (!rawHref.startsWith("http://") && !rawHref.startsWith("https://")) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setTooltip({ href: link.href || rawHref, x: e.clientX, y: e.clientY });
+  const handleClick = useCallback(
+    (e: React.MouseEvent) => {
+      const link = (e.target as HTMLElement).closest("a") as HTMLAnchorElement | null;
+      if (!link) return;
+
+      const rawHref = link.getAttribute("href");
+      if (!rawHref) return;
+
+      // Only intercept external http/https links — let internal paths and fragments work normally
+      if (!rawHref.startsWith("http://") && !rawHref.startsWith("https://")) return;
+
+      // Let users keep the classic new-tab flow when they ask for it explicitly
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const href = link.href || rawHref;
+      const title =
+        link.getAttribute("title") ||
+        link.textContent?.trim() ||
+        undefined;
+
+      if (resourcePanel) {
+        resourcePanel.openResource({ url: href, title });
+        return;
+      }
+
+      // Fallback when provider is unavailable
+      window.open(href, "_blank", "noopener,noreferrer");
+    },
+    [resourcePanel]
+  );
+
+  const handleAuxClick = useCallback((e: React.MouseEvent) => {
+    // Middle-click: allow default browser new-tab behavior
+    if (e.button === 1) return;
   }, []);
 
-  useEffect(() => {
-    if (!tooltip) return;
-    const dismiss = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-link-tooltip]")) {
-        setTooltip(null);
-      }
-    };
-    document.addEventListener("mousedown", dismiss);
-    return () => document.removeEventListener("mousedown", dismiss);
-  }, [tooltip]);
-
   return (
-    <div className={className} onClick={handleClick}>
+    <div className={className} onClick={handleClick} onAuxClick={handleAuxClick}>
       {children}
-      {tooltip && (
-        <div
-          data-link-tooltip
-          className="fixed z-50 pointer-events-none"
-          style={{ left: tooltip.x, top: tooltip.y, transform: "translateX(-50%)" }}
-        >
-          <div className="pointer-events-auto bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1">
-            <button
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-foreground hover:bg-muted rounded-md transition-colors"
-              onClick={(e) => {
-                e.stopPropagation();
-                window.open(tooltip.href, "_blank", "noopener,noreferrer");
-                setTooltip(null);
-              }}
-            >
-              <ExternalLink className="h-4 w-4" />
-              <span>Open in new tab</span>
-            </button>
-            <div className="w-px h-5 bg-border" />
-            <button
-              className="flex items-center px-1.5 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
-              onClick={(e) => {
-                e.stopPropagation();
-                setTooltip(null);
-              }}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

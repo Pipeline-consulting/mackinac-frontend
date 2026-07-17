@@ -12,8 +12,10 @@ import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
 import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { ProjectsProvider } from "./contexts/ProjectsContext";
+import { ResourcePanelProvider } from "./contexts/ResourcePanelContext";
 import { ViewHistoryProvider } from "./contexts/ViewHistoryContext";
 import { WorkspaceProvider } from "./contexts/WorkspaceContext";
+import { ResourcePanel } from "./components/ResourcePanel";
 import { MainLayout } from "./layouts/MainLayout";
 import AINotesLayout from "./layouts/AINotesLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -63,7 +65,9 @@ const App = () => (
                 <SavedRegulationsProvider>
                   <HighlightsProvider>
                     <ProjectsProvider>
-                      <SentryRoutes>
+                      <ResourcePanelProvider>
+                        <ResourcePanel />
+                        <SentryRoutes>
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/setup-account" element={<SetupAccountPage />} />
@@ -112,7 +116,8 @@ const App = () => (
                           <Route path=":eventId" element={<EventDetailPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />
-                      </SentryRoutes>
+                        </SentryRoutes>
+                      </ResourcePanelProvider>
                     </ProjectsProvider>
                   </HighlightsProvider>
                 </SavedRegulationsProvider>
