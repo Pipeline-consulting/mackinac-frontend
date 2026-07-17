@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "@/lib/pdfWorker";
 import { Document, Page } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -27,6 +27,12 @@ export function ChatFileViewerPanel({ url, name }: ChatFileViewerPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [scale, setScale] = useState(1.0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setNumPages(0);
+    setError(null);
+    setScale(1.0);
+  }, [url, name]);
 
   const pdf = isPdf(url, name);
   const image = isImage(url, name);

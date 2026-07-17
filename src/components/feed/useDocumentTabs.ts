@@ -24,9 +24,17 @@ export function useDocumentTabs() {
   const openTab = useCallback((doc: DocumentTab) => {
     setOpenTabs(prev => {
       // Check if tab already exists
-      const existingTab = prev.find(tab => tab.id === doc.id);
-      if (existingTab) {
+      const existingIndex = prev.findIndex(tab => tab.id === doc.id);
+      if (existingIndex !== -1) {
         setActiveTabId(doc.id);
+        // File tab ids are derived from the storage pathname, so the signed url in
+        // doc may be a freshly re-signed one even though the tab already existed.
+        // Merge it in so the viewer never keeps using an expired token.
+        if (doc.kind === 'file') {
+          const next = [...prev];
+          next[existingIndex] = doc;
+          return next;
+        }
         return prev;
       }
       setActiveTabId(doc.id);

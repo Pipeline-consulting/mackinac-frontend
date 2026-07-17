@@ -207,15 +207,16 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
   } as Message;
 };
 
+// File tabs carry a signed URL, which goes stale and must never be restored from a
+// snapshot (unlike regulation tabs, which only store an id and refetch their content).
+// Re-clicking the citation reopens the tab with a fresh URL instead.
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
   return rawTabs.filter((tab): tab is DocumentTab => {
     if (!tab || typeof tab !== "object") return false;
     const candidate = tab as Record<string, unknown>;
     if (typeof candidate.id !== "string" || typeof candidate.title !== "string") return false;
-    if (candidate.kind === "file") {
-      return typeof candidate.fileUrl === "string" && typeof candidate.fileName === "string";
-    }
+    if (candidate.kind === "file") return false;
     return typeof candidate.regulationId === "string";
   });
 };
@@ -414,12 +415,15 @@ export default function ChatPage() {
     if (!user?.id) return;
     if (!hasHydratedSnapshotRef.current || isRestoringSnapshotRef.current) return;
 
+    // File tabs carry a signed URL that goes stale, so they're excluded from the
+    // snapshot entirely (see deserializeSnapshotTabs).
+    const persistableTabs = openTabs.filter((tab) => tab.kind !== 'file');
     const snapshot: ChatPageSnapshot = {
       messages,
       conversationId,
       conversationTitle,
-      openTabs,
-      activeTabId,
+      openTabs: persistableTabs,
+      activeTabId: persistableTabs.some((tab) => tab.id === activeTabId) ? activeTabId : null,
     };
 
     try {
