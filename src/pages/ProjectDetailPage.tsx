@@ -19,6 +19,7 @@ import { ChatPanel } from "@/components/ChatPanel";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
 import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
 import { useResourceTabs } from "@/hooks/useResourceTabs";
+import { useResourcePolling } from "@/hooks/useResourcePolling";
 import { Input } from "@/components/ui/input";
 import type { ProjectDocument } from "@/contexts/ProjectsContext";
 import {
@@ -89,9 +90,15 @@ export default function ProjectDetailPage() {
     deleteDocument,
     getDocument,
     applyRemoteDocumentUpdate,
+    syncProjectResources,
   } = useProjects();
-  const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
+  const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags, syncHighlightsForProject } = useHighlights();
   const { user } = useAuth();
+
+  // Poll for resources saved elsewhere (browser extension, an automation,
+  // another tab) so they appear here without a page reload.
+  useResourcePolling(projectId, syncProjectResources);
+  useResourcePolling(projectId, syncHighlightsForProject);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);

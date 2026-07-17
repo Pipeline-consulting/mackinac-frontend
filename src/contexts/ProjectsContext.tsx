@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
 import { toast } from "sonner";
 import { env } from "@/lib/env";
+import { mergeById } from "@/utils/mergeById";
 
 export interface ChatMessage {
   id: string;
@@ -144,6 +145,7 @@ interface ProjectsContextType {
   downloadProjectFile: (fileId: string) => Promise<void>;
   getProjectScreenshots: (projectId: string) => ScreenshotFile[];
   refreshProjects: () => Promise<void>;
+  syncProjectResources: (projectId: string) => Promise<void>;
 }
 
 const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
@@ -232,6 +234,17 @@ const dbFileToFile = (row: any): ProjectFile => ({
   updatedAt: row.updated_at,
 });
 
+const dbRowToScreenshot = (row: any): ScreenshotFile => ({
+  id: row.id,
+  projectId: row.project_id,
+  userId: row.user_id,
+  name: row.name,
+  storagePath: row.storage_path,
+  publicUrl: row.public_url,
+  sourceUrl: row.source_url || undefined,
+  createdAt: row.created_at,
+});
+
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
@@ -317,16 +330,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setLinkedDocuments((linkedRes.data || []).map(dbLinkedDocToLinkedDoc));
       setProjectLinks((linksRes.data || []).map(dbLinkToLink));
       setProjectFiles((filesRes.data || []).map(dbFileToFile));
-      setScreenshotFiles(screenshotsData.map((row: any): ScreenshotFile => ({
-        id: row.id,
-        projectId: row.project_id,
-        userId: row.user_id,
-        name: row.name,
-        storagePath: row.storage_path,
-        publicUrl: row.public_url,
-        sourceUrl: row.source_url || undefined,
-        createdAt: row.created_at,
-      })));
+      setScreenshotFiles(screenshotsData.map(dbRowToScreenshot));
     } catch (error) {
       console.error('Error fetching project data:', error);
       toast.error('Failed to load projects');
@@ -334,6 +338,47 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(false);
     }
   }, [isAuthenticated, user]);
+
+  // Re-fetches just one project's resources and merges any rows not already
+  // in state. Used for polling so resources saved elsewhere (browser
+  // extension, an automation, another tab) show up without a page reload.
+  const syncProjectResources = useCallback(async (projectId: string) => {
+    if (!user) return;
+
+    try {
+      const [linksRes, filesRes, screenshotsRes, notesRes, linkedRes] = await Promise.all([
+        supabase.from('project_links').select('*').eq('project_id', projectId).order('added_at', { ascending: false }),
+        supabase.from(PROJECT_FILES_DB_TABLE as any).select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
+        supabase.from('files' as any).select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
+        supabase.from('project_notes').select('*').eq('project_id', projectId).order('updated_at', { ascending: false }),
+        supabase.from('project_linked_documents').select('*').eq('project_id', projectId).order('linked_at', { ascending: false }),
+      ]);
+
+      if (!linksRes.error) {
+        const incoming = (linksRes.data || []).map(dbLinkToLink);
+        setProjectLinks(prev => mergeById(prev, incoming));
+      }
+      if (!filesRes.error) {
+        const incoming = (filesRes.data || []).map(dbFileToFile);
+        setProjectFiles(prev => mergeById(prev, incoming));
+      }
+      // Screenshots table may not exist yet — ignore errors gracefully, same as fetchProjectData.
+      if (!screenshotsRes.error) {
+        const incoming = (screenshotsRes.data || []).map(dbRowToScreenshot);
+        setScreenshotFiles(prev => mergeById(prev, incoming));
+      }
+      if (!notesRes.error) {
+        const incoming = (notesRes.data || []).map(dbNoteToNote);
+        setProjectNotes(prev => mergeById(prev, incoming));
+      }
+      if (!linkedRes.error) {
+        const incoming = (linkedRes.data || []).map(dbLinkedDocToLinkedDoc);
+        setLinkedDocuments(prev => mergeById(prev, incoming));
+      }
+    } catch (error) {
+      console.error('Error syncing project resources:', error);
+    }
+  }, [user]);
 
   // Migrate localStorage data to Supabase
   const migrateLocalStorageData = useCallback(async () => {
@@ -1216,6 +1261,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         downloadProjectFile,
         getProjectScreenshots,
         refreshProjects,
+        syncProjectResources,
       }}
     >
       {children}
