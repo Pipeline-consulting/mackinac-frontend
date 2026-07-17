@@ -2061,12 +2061,12 @@ export default function ChatPage() {
                             : Array.isArray(children)
                               ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
                               : '';
-                          const linkLabel =
-                            childText && !/^https?:\/\//i.test(childText.trim())
-                              ? children
-                              : isStorageOrSignedUrl(transformedHref)
-                                ? labelForStorageUrl(transformedHref)
-                                : children;
+                          // Storage/signed URLs (uploaded files) always show the filename
+                          // derived from the URL itself, never the model's link text —
+                          // the model can paraphrase, the URL can't.
+                          const linkLabel = isStorageOrSignedUrl(transformedHref)
+                            ? labelForStorageUrl(transformedHref)
+                            : children;
 
                           if (isInternal) {
                             const docInfo = extractDocIdFromUrl(transformedHref);
@@ -2095,7 +2095,10 @@ export default function ChatPage() {
                           }
 
                           if (isStorageOrSignedUrl(transformedHref)) {
-                            const fileName = childText || labelForStorageUrl(transformedHref);
+                            // Same source of truth as linkLabel above: derive from the
+                            // URL, not the model's text, so the tab title always matches
+                            // what the link itself displays.
+                            const fileName = labelForStorageUrl(transformedHref);
                             let tabId = transformedHref;
                             try {
                               tabId = new URL(transformedHref).pathname;
