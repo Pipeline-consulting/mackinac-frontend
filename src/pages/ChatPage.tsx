@@ -2107,6 +2107,7 @@ export default function ChatPage() {
                                 href={transformedHref}
                                 onClick={(e) => {
                                   e.preventDefault();
+                                  e.stopPropagation();
                                   openDocumentTab({
                                     id: `file:${tabId}`,
                                     title: fileName,
