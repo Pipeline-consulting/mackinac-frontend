@@ -247,7 +247,10 @@ export default function RegulationDetailsPage() {
           title: documentData?.title || 'Untitled Document',
           article_name: undefined,
           article_title: undefined,
-          source_url: documentData?.source_url
+          source_url: documentData?.source_url,
+          section_number: documentData?.section_number || documentData?.raw_data?.section_number,
+          rule_start: documentData?.raw_data?.start || documentData?.start,
+          rule_end: documentData?.raw_data?.end || documentData?.end,
         }
       };
     }
@@ -591,6 +594,8 @@ export default function RegulationDetailsPage() {
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}
                                 title={formattedDocument.metadata?.title}
+                                ruleStart={formattedDocument.metadata?.rule_start || formattedDocument.raw_data?.start}
+                                ruleEnd={formattedDocument.metadata?.rule_end || formattedDocument.raw_data?.end}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}
@@ -622,6 +627,7 @@ export default function RegulationDetailsPage() {
                                 title={formattedDocument.metadata?.title}
                                 actDescription={formattedDocument.raw_data?.act_info?.act_description || formattedDocument.raw_data?.act_info?.description}
                                 actDocument={formattedDocument.raw_data?.act_info?.act_document || formattedDocument.raw_data?.act_info?.act_number}
+                                sectionNumber={formattedDocument.metadata?.section_number || formattedDocument.raw_data?.section_number}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}

@@ -50,6 +50,14 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
             <MACDocumentFormatter
               content={formattedDocument.content}
               title={formattedDocument.metadata?.title}
+              ruleStart={
+                formattedDocument.metadata?.rule_start ||
+                formattedDocument.raw_data?.start
+              }
+              ruleEnd={
+                formattedDocument.metadata?.rule_end ||
+                formattedDocument.raw_data?.end
+              }
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
               onMatchesFound={onMatchesFound}
@@ -86,6 +94,10 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               actDocument={
                 formattedDocument.raw_data?.act_info?.act_document ||
                 formattedDocument.raw_data?.act_info?.act_number
+              }
+              sectionNumber={
+                formattedDocument.metadata?.section_number ||
+                formattedDocument.raw_data?.section_number
               }
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
