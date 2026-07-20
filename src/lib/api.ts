@@ -122,6 +122,15 @@ export interface ShareConversationResponse {
   shared_at?: string;
 }
 
+export interface DeleteConversationResponse {
+  conversation_id: string;
+  deleted: boolean;
+}
+
+export interface BulkDeleteConversationsResponse {
+  deleted_count: number;
+}
+
 export interface UserConversationsResponse {
   conversations: ConversationSummary[];
   pagination?: {
@@ -862,6 +871,49 @@ export const api = {
       console.error('Error sharing conversation:', error);
       throw error;
     }
+  },
+
+  // Delete a single conversation (soft delete)
+  async deleteConversation(userId: string, conversationId: string): Promise<DeleteConversationResponse> {
+    const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
+      method: 'DELETE',
+      headers: { 'accept': 'application/json' },
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to delete conversation: ${response.status}`);
+    }
+    return response.json();
+  },
+
+  // Bulk soft-delete conversations by time range
+  async bulkDeleteConversations(
+    userId: string,
+    options: {
+      reason: 'bulk_today' | 'bulk_last_7_days' | 'bulk_all';
+      since?: string;
+      excludeConversationIds?: string[];
+    }
+  ): Promise<BulkDeleteConversationsResponse> {
+    const url = new URL(`${API_BASE_URL}/conversations/${userId}/bulk`);
+    url.searchParams.append('reason', options.reason);
+    url.searchParams.append('confirm', 'true');
+    if (options.since) {
+      url.searchParams.append('since', options.since);
+    }
+    for (const id of options.excludeConversationIds ?? []) {
+      url.searchParams.append('exclude_conversation_ids', id);
+    }
+
+    const response = await fetch(url.toString(), {
+      method: 'DELETE',
+      headers: { 'accept': 'application/json' },
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to bulk delete conversations: ${response.status}`);
+    }
+    return response.json();
   },
 
   // Prompt Templates API

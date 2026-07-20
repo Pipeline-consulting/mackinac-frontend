@@ -19,6 +19,17 @@ import {
   Search,
 } from "lucide-react";
 import { formatDistanceToNow, isToday, isYesterday, differenceInDays } from "date-fns";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { getStartOfTodayISO, getLast7DaysCutoffISO } from "@/utils/bulkDeleteCutoffs";
 
 interface Conversation {
   id: string;
@@ -42,6 +53,7 @@ interface ConversationHistoryPanelProps {
   onToggleStar: (id: string, title: string) => void;
   onDeleteConversation: (id: string) => void;
   onRenameConversation: (id: string, newTitle: string) => void;
+  onBulkDelete: (scope: 'today' | 'last7days' | 'all') => Promise<void>;
   className?: string;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -107,6 +119,7 @@ export function ConversationHistoryPanel({
   onToggleStar,
   onDeleteConversation,
   onRenameConversation,
+  onBulkDelete,
   className,
   onMouseEnter,
   onMouseLeave,
@@ -115,6 +128,19 @@ export function ConversationHistoryPanel({
   const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState<{
+    scope: 'today' | 'last7days' | 'all';
+    label: string;
+    count: number;
+  } | null>(null);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  const nonPinnedConversations = sortedConversationHistory.filter((c) => !isStarred(c.id));
+  const todayCutoff = new Date(getStartOfTodayISO());
+  const last7DaysCutoff = new Date(getLast7DaysCutoffISO());
+  const todayCount = nonPinnedConversations.filter((c) => new Date(c.date) >= todayCutoff).length;
+  const last7DaysCount = nonPinnedConversations.filter((c) => new Date(c.date) >= last7DaysCutoff).length;
+  const allCount = nonPinnedConversations.length;
 
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const filteredConversations = normalizedSearchTerm
@@ -132,8 +158,47 @@ export function ConversationHistoryPanel({
       onMouseLeave={onMouseLeave}
     >
       <div className="p-3 border-b border-border">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-          Chat history
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Chat history
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="p-1 rounded hover:bg-muted-foreground/10 transition-opacity"
+                aria-label="Bulk delete history"
+              >
+                <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 bg-popover z-[90]">
+              <DropdownMenuItem
+                disabled={todayCount === 0}
+                onClick={() =>
+                  setConfirmBulkDelete({ scope: 'today', label: "today's history", count: todayCount })
+                }
+              >
+                Delete Today's History
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={last7DaysCount === 0}
+                onClick={() =>
+                  setConfirmBulkDelete({ scope: 'last7days', label: 'the last 7 days', count: last7DaysCount })
+                }
+              >
+                Delete Last 7 Days
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                disabled={allCount === 0}
+                onClick={() =>
+                  setConfirmBulkDelete({ scope: 'all', label: 'all history', count: allCount })
+                }
+              >
+                Clear All History
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <div className="relative">
           <Search className="h-4 w-4 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -312,6 +377,41 @@ export function ConversationHistoryPanel({
             )}
         </div>
       </ScrollArea>
+
+      <AlertDialog
+        open={!!confirmBulkDelete}
+        onOpenChange={(open) => !open && setConfirmBulkDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {confirmBulkDelete?.label}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove {confirmBulkDelete?.count} conversation
+              {confirmBulkDelete?.count === 1 ? '' : 's'} from your history. Starred
+              conversations are kept. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isBulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isBulkDeleting}
+              onClick={async () => {
+                if (!confirmBulkDelete) return;
+                setIsBulkDeleting(true);
+                try {
+                  await onBulkDelete(confirmBulkDelete.scope);
+                } finally {
+                  setIsBulkDeleting(false);
+                  setConfirmBulkDelete(null);
+                }
+              }}
+            >
+              {isBulkDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

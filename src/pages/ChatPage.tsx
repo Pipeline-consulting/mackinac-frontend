@@ -23,6 +23,8 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { softDeleteConversationMetadata, softDeleteConversationsMetadataBulk, type BulkDeleteReason } from "@/lib/conversationDeletion";
+import { getStartOfTodayISO, getLast7DaysCutoffISO } from "@/utils/bulkDeleteCutoffs";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
@@ -228,7 +230,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
-  const { toggleStar, isStarred } = useStarredConversations();
+  const { toggleStar, isStarred, starredConversations } = useStarredConversations();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -246,7 +248,6 @@ export default function ChatPage() {
   const [isLoadingMoreConversationHistory, setIsLoadingMoreConversationHistory] = useState(false);
   const [conversationHistoryCursor, setConversationHistoryCursor] = useState<string | null>(null);
   const [hasMoreConversationHistory, setHasMoreConversationHistory] = useState(false);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const [showDocBanner, setShowDocBanner] = useState(true);
@@ -575,78 +576,79 @@ export default function ChatPage() {
   };
 
   // Load conversation history from API
-  useEffect(() => {
-    const loadConversationHistory = async () => {
-      if (!user?.id) {
-        setIsLoadingConversationHistory(false);
-        setHasMoreConversationHistory(false);
-        setConversationHistoryCursor(null);
-        return;
-      }
-      
-      setIsLoadingConversationHistory(true);
-      try {
-        console.log('[ChatPage] Loading conversation history for user:', user.id);
-        const [response, starredResult] = await Promise.all([
-          api.getUserConversations(user.id, undefined, undefined, 50),
-          supabase
+  const loadConversationHistory = useCallback(async () => {
+    if (!user?.id) {
+      setIsLoadingConversationHistory(false);
+      setHasMoreConversationHistory(false);
+      setConversationHistoryCursor(null);
+      return;
+    }
+
+    setIsLoadingConversationHistory(true);
+    try {
+      console.log('[ChatPage] Loading conversation history for user:', user.id);
+      const [response, starredResult] = await Promise.all([
+        api.getUserConversations(user.id, undefined, undefined, 50),
+        supabase
+          .from('agent_conversations')
+          .select('external_conversation_id, pinned, conversation_url, title, updated_at')
+          .eq('user_id', user.id)
+          .eq('pinned', true),
+      ]);
+
+      const apiConversations = response.conversations ?? [];
+      const conversationIds = apiConversations.map((conversation) => conversation.conversation_id);
+      const { data: chatHistoryData } = conversationIds.length > 0
+        ? await supabase
             .from('agent_conversations')
-            .select('external_conversation_id, pinned, conversation_url, title, updated_at')
+            .select('external_conversation_id, pinned, conversation_url, title')
+            .in('external_conversation_id', conversationIds)
             .eq('user_id', user.id)
-            .eq('pinned', true),
-        ]);
+        : { data: [] as any[] };
 
-        const apiConversations = response.conversations ?? [];
-        const conversationIds = apiConversations.map((conversation) => conversation.conversation_id);
-        const { data: chatHistoryData } = conversationIds.length > 0
-          ? await supabase
-              .from('agent_conversations')
-              .select('external_conversation_id, pinned, conversation_url, title')
-              .in('external_conversation_id', conversationIds)
-              .eq('user_id', user.id)
-          : { data: [] as any[] };
+      let updatedConversations = normalizeConversationHistoryPage(
+        apiConversations,
+        chatHistoryData || []
+      );
+      const starredFromDb = starredResult.data || [];
 
-        let updatedConversations = normalizeConversationHistoryPage(
-          apiConversations,
-          chatHistoryData || []
-        );
-        const starredFromDb = starredResult.data || [];
+      if (starredFromDb.length > 0) {
+        const existingIds = new Set(updatedConversations.map((conversation) => conversation.id));
+        const missingStarred = starredFromDb
+          .filter((starredConversation) =>
+            starredConversation.external_conversation_id &&
+            !existingIds.has(starredConversation.external_conversation_id)
+          )
+          .map((starredConversation) => ({
+            id: starredConversation.external_conversation_id!,
+            title: starredConversation.title || 'Untitled Conversation',
+            date: starredConversation.updated_at || new Date().toISOString(),
+            templateName: undefined,
+            messages: [],
+            pinned: true,
+            external_conversation_id: starredConversation.external_conversation_id!,
+          }));
 
-        if (starredFromDb.length > 0) {
-          const existingIds = new Set(updatedConversations.map((conversation) => conversation.id));
-          const missingStarred = starredFromDb
-            .filter((starredConversation) =>
-              starredConversation.external_conversation_id &&
-              !existingIds.has(starredConversation.external_conversation_id)
-            )
-            .map((starredConversation) => ({
-              id: starredConversation.external_conversation_id!,
-              title: starredConversation.title || 'Untitled Conversation',
-              date: starredConversation.updated_at || new Date().toISOString(),
-              templateName: undefined,
-              messages: [],
-              pinned: true,
-              external_conversation_id: starredConversation.external_conversation_id!,
-            }));
-
-          updatedConversations = [...updatedConversations, ...missingStarred];
-        }
-
-        setConversationHistory(updatedConversations);
-        setConversationHistoryCursor(response.pagination?.next_cursor ?? null);
-        setHasMoreConversationHistory(Boolean(response.pagination?.has_more));
-      } catch (error) {
-        console.error('[ChatPage] Error loading conversation history:', error);
-        setConversationHistory([]);
-        setConversationHistoryCursor(null);
-        setHasMoreConversationHistory(false);
-      } finally {
-        console.log('[ChatPage] Finished loading conversation history');
-        setIsLoadingConversationHistory(false);
+        updatedConversations = [...updatedConversations, ...missingStarred];
       }
-    };
-    loadConversationHistory();
+
+      setConversationHistory(updatedConversations);
+      setConversationHistoryCursor(response.pagination?.next_cursor ?? null);
+      setHasMoreConversationHistory(Boolean(response.pagination?.has_more));
+    } catch (error) {
+      console.error('[ChatPage] Error loading conversation history:', error);
+      setConversationHistory([]);
+      setConversationHistoryCursor(null);
+      setHasMoreConversationHistory(false);
+    } finally {
+      console.log('[ChatPage] Finished loading conversation history');
+      setIsLoadingConversationHistory(false);
+    }
   }, [user?.id]);
+
+  useEffect(() => {
+    loadConversationHistory();
+  }, [loadConversationHistory]);
 
   const loadMoreConversationHistory = useCallback(async () => {
     if (!user?.id || !hasMoreConversationHistory || !conversationHistoryCursor || isLoadingMoreConversationHistory) {
@@ -1197,13 +1199,56 @@ export default function ChatPage() {
   // Utility function to format conversation time (uses centralized utility)
   const formatConversationTime = formatConversationTimeUtil;
 
-  // Function to delete conversation from history
-  const deleteConversation = (conversationId: string) => {
-    const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
-    setConversationHistory(updatedHistory);
-    setDeleteConfirmId(null); // Reset confirmation state
-    // Note: We're just removing from local state for now
-    // In a full implementation, you might want to call an API to delete the conversation
+  // Function to delete conversation from history (soft delete, persists to Mongo + Supabase)
+  const deleteConversation = async (conversationId: string) => {
+    if (!user?.id) return;
+
+    const results = await Promise.allSettled([
+      api.deleteConversation(user.id, conversationId),
+      softDeleteConversationMetadata(user.id, conversationId),
+    ]);
+    if (results.some((result) => result.status === 'rejected')) {
+      console.error('[ChatPage] Partial failure deleting conversation:', results);
+      toast({
+        title: 'Delete may be incomplete',
+        description: 'Some data for this conversation could not be removed. Please try again.',
+        variant: 'destructive',
+      });
+    }
+
+    setConversationHistory((prev) => prev.filter((c) => c.id !== conversationId));
+  };
+
+  // Bulk-delete handler passed to ConversationHistoryPanel
+  const handleBulkDelete = async (scope: 'today' | 'last7days' | 'all') => {
+    if (!user?.id) return;
+
+    const reason: BulkDeleteReason =
+      scope === 'today' ? 'bulk_today' : scope === 'last7days' ? 'bulk_last_7_days' : 'bulk_all';
+    const since =
+      scope === 'today'
+        ? getStartOfTodayISO()
+        : scope === 'last7days'
+        ? getLast7DaysCutoffISO()
+        : undefined;
+    const pinnedIds = starredConversations
+      .map((c) => c.external_conversation_id)
+      .filter((id): id is string => Boolean(id));
+
+    const results = await Promise.allSettled([
+      api.bulkDeleteConversations(user.id, { reason, since, excludeConversationIds: pinnedIds }),
+      softDeleteConversationsMetadataBulk(user.id, { since, reason }),
+    ]);
+    if (results.some((result) => result.status === 'rejected')) {
+      console.error('[ChatPage] Partial failure during bulk delete:', results);
+      toast({
+        title: 'Some history may not have been removed',
+        description: 'Please refresh and try again if items are still showing.',
+        variant: 'destructive',
+      });
+    }
+
+    await loadConversationHistory();
   };
 
   // Function to pin/unpin conversation - uses shared context for sidebar animation
@@ -2424,6 +2469,7 @@ export default function ChatPage() {
             onToggleStar={toggleStar}
             onDeleteConversation={deleteConversation}
             onRenameConversation={handleRenameConversation}
+            onBulkDelete={handleBulkDelete}
             className="w-72 border-l border-border shadow-xl"
           />
         </div>

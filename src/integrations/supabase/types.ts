@@ -19,6 +19,8 @@ export type Database = {
           agent_id: string | null
           conversation_url: string | null
           created_at: string
+          deleted_at: string | null
+          deleted_reason: string | null
           external_conversation_id: string | null
           id: string
           last_message_at: string
@@ -33,6 +35,8 @@ export type Database = {
           agent_id?: string | null
           conversation_url?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_reason?: string | null
           external_conversation_id?: string | null
           id?: string
           last_message_at?: string
@@ -47,6 +51,8 @@ export type Database = {
           agent_id?: string | null
           conversation_url?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_reason?: string | null
           external_conversation_id?: string | null
           id?: string
           last_message_at?: string
