@@ -68,7 +68,11 @@ export function LibrarySearchDropdown({ projectId, existingDocIds, onDocumentAdd
           const content = doc.content || doc;
           const docId = content._id || doc.id;
           const title = content.title || content.section_title || 'Untitled';
-          const sectionNumber = title.split(' ')[0]; // Extract "286.705" from "286.705 Vegetable seed..."
+          const sectionNumber =
+            content.section_number ||
+            doc.section_number ||
+            content.sectionNumber ||
+            '';
           const actDescription = content.act_info?.act_description || '';
           
           transformedResults.push({
@@ -76,8 +80,8 @@ export function LibrarySearchDropdown({ projectId, existingDocIds, onDocumentAdd
             sourceId: MCL_SOURCE_ID,
             sourceType: 'mcl',
             title,
-            sectionNumber,
-            description: actDescription,
+            sectionNumber: sectionNumber || undefined,
+            description: content.act_info?.act_document || actDescription,
           });
         });
       }
