@@ -42,6 +42,8 @@ interface FormattedDocument {
     department?: string;
     bureau?: string;
     section_number?: string;
+    rule_start?: string;
+    rule_end?: string;
     article_name?: string;
     article_number?: string;
     article_title?: string;
@@ -298,15 +300,18 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     const actInfo = pickFirst(doc_data.act_info, rawData?.act_info, wrappedContent?.actInfo) || {};
     const actDescription = actInfo.act_description || actInfo.description || '';
     const actDocument = actInfo.act_document || actInfo.act_number || '';
+    const sectionNumber = String(pickFirst(doc_data.section_number, rawData?.section_number) || '');
+    const mclLabel = sectionNumber ? `MCL ${sectionNumber}` : '';
     const lowerRawContent = rawContent.toLowerCase();
     let actInfoHtml = '';
-    if (actDescription || actDocument) {
+    if (actDescription || actDocument || sectionNumber) {
       const hasExcerptBlock = lowerRawContent.includes('class="excerpt"') || lowerRawContent.includes("class='excerpt'");
       const hasActDescription = !!actDescription && lowerRawContent.includes(String(actDescription).toLowerCase());
       const hasActDocument = !!actDocument && lowerRawContent.includes(String(actDocument).toLowerCase());
-      const alreadyIncluded = hasExcerptBlock || (hasActDescription && hasActDocument);
+      const hasMclLabel = !!mclLabel && lowerRawContent.includes(mclLabel.toLowerCase());
+      const actAlreadyIncluded = hasExcerptBlock || (hasActDescription && hasActDocument);
 
-      if (!alreadyIncluded) {
+      if (!actAlreadyIncluded) {
         actInfoHtml = '<div class="excerpt" style="text-align:center; font-weight:bold;">';
         if (actDescription) {
           actInfoHtml += `<h1 class="h2">${actDescription}</h1>`;
@@ -315,7 +320,16 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
           actInfoHtml += '<br>';
           actInfoHtml += `<h1 class="h3">${actDocument}</h1>`;
         }
+        if (sectionNumber) {
+          actInfoHtml += '<br>';
+          actInfoHtml += `<h1 class="h3">${mclLabel}</h1>`;
+        }
         actInfoHtml += '</div><br>';
+      } else if (sectionNumber && !hasMclLabel) {
+        actInfoHtml =
+          '<div class="excerpt" style="text-align:center; font-weight:bold;">' +
+          `<h1 class="h3">${mclLabel}</h1>` +
+          '</div><br>';
       }
     }
 
@@ -362,6 +376,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       department: String(pickFirst(doc_data.department, rawData?.department) || ''),
       bureau: String(pickFirst(doc_data.bureau, rawData?.bureau) || ''),
       section_number: String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
+      rule_start: String(pickFirst(doc_data.start, rawData?.start) || ''),
+      rule_end: String(pickFirst(doc_data.end, rawData?.end) || ''),
       last_updated: String(pickFirst(doc_data.last_updated, rawData?.last_updated) || ''),
       effective_status: pickFirst(doc_data.is_repealed, rawData?.is_repealed)
         ? 'Repealed'

@@ -11,6 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
 import { toast } from "sonner";
+import { mergeById } from "@/utils/mergeById";
 
 export interface Highlight {
   id: string;
@@ -38,6 +39,7 @@ interface HighlightsContextType {
   getHighlightsForProject: (projectId: string) => Highlight[];
   getAllTags: () => string[];
   refreshHighlights: () => Promise<void>;
+  syncHighlightsForProject: (projectId: string) => Promise<void>;
 }
 
 const HighlightsContext = createContext<HighlightsContextType | undefined>(undefined);
@@ -266,6 +268,27 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
     await fetchHighlights();
   }, [fetchHighlights]);
 
+  // Re-fetches just one project's highlights and merges any rows not already
+  // in state, so highlights saved elsewhere show up without a page reload.
+  const syncHighlightsForProject = useCallback(async (projectId: string) => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('highlights')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const incoming = (data || []).map(dbRowToHighlight);
+      setHighlights(prev => mergeById(prev, incoming));
+    } catch (error) {
+      console.error('Error syncing highlights:', error);
+    }
+  }, [user]);
+
   const contextValue = useMemo(
     () => ({
       highlights,
@@ -278,6 +301,7 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
       getHighlightsForProject,
       getAllTags,
       refreshHighlights,
+      syncHighlightsForProject,
     }),
     [
       highlights,
@@ -290,6 +314,7 @@ export const HighlightsProvider = ({ children }: { children: ReactNode }) => {
       getHighlightsForProject,
       getAllTags,
       refreshHighlights,
+      syncHighlightsForProject,
     ]
   );
 

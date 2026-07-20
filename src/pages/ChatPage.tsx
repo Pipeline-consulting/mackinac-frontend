@@ -39,6 +39,7 @@ import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryP
 import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
+import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
 import { cn } from "@/lib/utils";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
@@ -206,16 +207,18 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
   } as Message;
 };
 
+// File tabs carry a signed URL, which goes stale and must never be restored from a
+// snapshot (unlike regulation tabs, which only store an id and refetch their content).
+// Re-clicking the citation reopens the tab with a fresh URL instead.
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
-  return rawTabs.filter(
-    (tab): tab is DocumentTab =>
-      !!tab &&
-      typeof tab === "object" &&
-      typeof (tab as DocumentTab).id === "string" &&
-      typeof (tab as DocumentTab).title === "string" &&
-      typeof (tab as DocumentTab).regulationId === "string"
-  );
+  return rawTabs.filter((tab): tab is DocumentTab => {
+    if (!tab || typeof tab !== "object") return false;
+    const candidate = tab as Record<string, unknown>;
+    if (typeof candidate.id !== "string" || typeof candidate.title !== "string") return false;
+    if (candidate.kind === "file") return false;
+    return typeof candidate.regulationId === "string";
+  });
 };
 
 export default function ChatPage() {
@@ -306,6 +309,7 @@ export default function ChatPage() {
   // Document tabs for side panel
   const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
+  const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
   const isRestoringSnapshotRef = useRef(false);
   const snapshotStorageKey = user?.id
@@ -411,12 +415,15 @@ export default function ChatPage() {
     if (!user?.id) return;
     if (!hasHydratedSnapshotRef.current || isRestoringSnapshotRef.current) return;
 
+    // File tabs carry a signed URL that goes stale, so they're excluded from the
+    // snapshot entirely (see deserializeSnapshotTabs).
+    const persistableTabs = openTabs.filter((tab) => tab.kind !== 'file');
     const snapshot: ChatPageSnapshot = {
       messages,
       conversationId,
       conversationTitle,
-      openTabs,
-      activeTabId,
+      openTabs: persistableTabs,
+      activeTabId: persistableTabs.some((tab) => tab.id === activeTabId) ? activeTabId : null,
     };
 
     try {
@@ -2054,12 +2061,12 @@ export default function ChatPage() {
                             : Array.isArray(children)
                               ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
                               : '';
-                          const linkLabel =
-                            childText && !/^https?:\/\//i.test(childText.trim())
-                              ? children
-                              : isStorageOrSignedUrl(transformedHref)
-                                ? labelForStorageUrl(transformedHref)
-                                : children;
+                          // Storage/signed URLs (uploaded files) always show the filename
+                          // derived from the URL itself, never the model's link text —
+                          // the model can paraphrase, the URL can't.
+                          const linkLabel = isStorageOrSignedUrl(transformedHref)
+                            ? labelForStorageUrl(transformedHref)
+                            : children;
 
                           if (isInternal) {
                             const docInfo = extractDocIdFromUrl(transformedHref);
@@ -2078,6 +2085,39 @@ export default function ChatPage() {
                                     const separator = transformedHref.includes('?') ? '&' : '?';
                                     navigate(`${transformedHref}${separator}from=chat&conversation=${conversationId}`);
                                   }
+                                }}
+                                className="text-primary hover:text-primary/80 underline underline-offset-2"
+                                {...props}
+                              >
+                                {linkLabel}
+                              </a>
+                            );
+                          }
+
+                          if (isStorageOrSignedUrl(transformedHref)) {
+                            // Same source of truth as linkLabel above: derive from the
+                            // URL, not the model's text, so the tab title always matches
+                            // what the link itself displays.
+                            const fileName = labelForStorageUrl(transformedHref);
+                            let tabId = transformedHref;
+                            try {
+                              tabId = new URL(transformedHref).pathname;
+                            } catch {
+                              // Fall back to the raw href if it isn't a parseable absolute URL.
+                            }
+                            return (
+                              <a
+                                href={transformedHref}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  openDocumentTab({
+                                    id: `file:${tabId}`,
+                                    title: fileName,
+                                    kind: 'file',
+                                    fileUrl: transformedHref,
+                                    fileName,
+                                  });
                                 }}
                                 className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
@@ -2403,7 +2443,11 @@ export default function ChatPage() {
                 />
                 {activeTabId && (
                   <div className="flex-1 overflow-hidden">
-                    <DocumentViewerPanel docId={activeTabId} />
+                    {activeTab?.kind === 'file' ? (
+                      <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
+                    ) : (
+                      <DocumentViewerPanel docId={activeTabId} />
+                    )}
                   </div>
                 )}
               </div>

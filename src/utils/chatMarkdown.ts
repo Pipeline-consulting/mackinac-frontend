@@ -47,10 +47,11 @@ export function labelForStorageUrl(
     const raw = decodeURIComponent(pathname.split("/").filter(Boolean).pop() || "");
     if (!raw) return fallback;
 
-    // Drop leading uuid/hash segments used by chat upload paths
-    const withoutId = raw
-      .replace(/^[a-f0-9-]{8,}_/i, "")
-      .replace(/^[0-9a-f]{32}_/i, "");
+    // Drop leading uuid/hash segments used by chat upload paths. Chat-upload
+    // storage paths carry up to two such segments (a random uuid, then the
+    // uploader's own user id, which is itself a dash-formatted uuid) before
+    // the actual filename, e.g. `{uuid}_{userId}_House_Bill_5493.pdf`.
+    const withoutId = raw.replace(/^(?:[a-f0-9-]{8,}_){1,2}/i, "");
 
     const label = withoutId.replace(/_/g, " ").trim();
     if (label && label.length <= 100 && !looksLikeUrl(label)) {

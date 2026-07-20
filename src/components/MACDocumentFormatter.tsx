@@ -4,9 +4,19 @@ import { highlightSearchTerm, countSearchMatches, scrollToMatch } from '@/utils/
 interface MACDocumentFormatterProps {
   content: string;
   title?: string;
+  ruleStart?: string;
+  ruleEnd?: string;
   searchQuery?: string;
   currentMatchIndex?: number;
   onMatchesFound?: (count: number) => void;
+}
+
+function formatMacCodeRange(ruleStart?: string, ruleEnd?: string): string {
+  const start = (ruleStart || '').trim();
+  const end = (ruleEnd || '').trim();
+  if (!start && !end) return '';
+  if (start && end && start !== end) return `${start} to ${end}`;
+  return start || end;
 }
 
 function isHtmlContent(value: string): boolean {
@@ -37,11 +47,14 @@ function highlightInHtml(html: string, searchQuery: string, currentMatchIndex: n
 export function MACDocumentFormatter({
   content,
   title,
+  ruleStart,
+  ruleEnd,
   searchQuery = "",
   currentMatchIndex = 0,
   onMatchesFound,
 }: MACDocumentFormatterProps) {
   const htmlMode = !!(content && isHtmlContent(content));
+  const macCodeRange = formatMacCodeRange(ruleStart, ruleEnd);
 
   const parsedContent = useMemo(() => {
     if (htmlMode) return { headerLines: [], body: '' };
@@ -506,6 +519,16 @@ export function MACDocumentFormatter({
     );
   }, [parsedContent, title, searchQuery, currentMatchIndex]);
 
+  const macRangeHeader = macCodeRange ? (
+    <div className="legal-content legal-html-content mb-2">
+      <div className="excerpt" style={{ textAlign: 'center', fontWeight: 'bold' }}>
+        <h1 className="h3">{macCodeRange}</h1>
+      </div>
+    </div>
+  ) : null;
+  const rangeAlreadyPresent =
+    !!macCodeRange && content.toLowerCase().includes(macCodeRange.toLowerCase());
+
   if (htmlMode) {
     const responsiveHtml = content.replace(
       /(<[^>]+)style\s*=\s*["']([^"']*)["']/gi,
@@ -522,6 +545,7 @@ export function MACDocumentFormatter({
 
     return (
       <div className="legal-document">
+        {!rangeAlreadyPresent && macRangeHeader}
         <div
           className="legal-content legal-html-content min-w-0"
           dangerouslySetInnerHTML={{ __html: displayHtml }}
@@ -532,6 +556,7 @@ export function MACDocumentFormatter({
 
   return (
     <div className="legal-document">
+      {!rangeAlreadyPresent && macRangeHeader}
       {titleElement}
       <div className="legal-content">
         {formattedContent}
