@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, FolderOpen, Check, Loader2 } from "lucide-react";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { MCL_SOURCE_ID, MAC_SOURCE_ID } from "@/lib/api";
@@ -122,7 +121,7 @@ export function SaveToProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Save to Project</DialogTitle>
           {dialogDescription && (
@@ -130,7 +129,7 @@ export function SaveToProjectDialog({
           )}
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4 min-h-0 flex-1 flex flex-col">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -142,8 +141,8 @@ export function SaveToProjectDialog({
               </p>
             </div>
           ) : (
-            <ScrollArea className="max-h-[300px]">
-              <div className="space-y-2 pr-4">
+            <div className="min-h-0 max-h-[min(300px,calc(70vh-12rem))] overflow-y-auto overscroll-y-contain pr-1">
+              <div className="space-y-2 pr-2">
                 {projects.map((project) => {
                   const isInProject = isDocumentInProject(project.id);
                   return (
@@ -167,7 +166,7 @@ export function SaveToProjectDialog({
                   );
                 })}
               </div>
-            </ScrollArea>
+            </div>
           )}
 
           {/* Create New Project */}
