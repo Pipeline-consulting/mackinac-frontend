@@ -2,6 +2,24 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## Unreleased
+
+### Highlights
+- **Bulk-save MCL chapters and Public Acts (PIP-294):** From Library browse and statute detail pages, save an entire chapter or Public Act to a project as one resource; open it in Resources to browse underlying sections.
+
+- **Library deep links (PIP-294 follow-up):** `/library?mode=mcl&chapter=750&statute=…` opens the Library pre-filtered to a chapter/Public Act — used by AI citation links for bulk-saved resources.
+
+### Technical details
+- Migration: `supabase/migrations/20260717000000_add_bulk_link_scope.sql` (`link_scope`, `chapter`, `act_name`, `section_count`; `doc_id` nullable)
+- UI: `SaveToProjectDialog` discriminated `SaveTarget`; `BulkLinkSectionsDialog`; Library/`RegulationDetailsPage` entry points
+- `HomePage` applies `mode`/`chapter`/`statute` search params on mount; default source selection no longer overrides a deep-linked source
+
+### Deployment notes
+- Apply the Supabase migration before deploying the frontend.
+- Pair with Mackinac-Research-API changes that render chapter/act scope in AI document context.
+
+---
+
 ## v0.3.5 (2026-07-14)
 
 ### Highlights

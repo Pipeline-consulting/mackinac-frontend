@@ -50,7 +50,7 @@ export interface Project {
 export interface LinkedDocument {
   id: string;
   projectId: string;
-  docId: string;
+  docId: string | null;
   sourceId: string;
   sourceType: 'mcl' | 'mac';
   title: string;
@@ -59,6 +59,10 @@ export interface LinkedDocument {
   ruleEnd?: string;
   description: string;
   linkedAt: string;
+  linkScope: 'section' | 'chapter' | 'act';
+  chapter?: string;
+  actName?: string;
+  sectionCount?: number;
 }
 
 export interface ProjectLink {
@@ -131,6 +135,7 @@ interface ProjectsContextType {
   addLinkedDocument: (projectId: string, doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => Promise<void>;
   removeLinkedDocument: (id: string) => Promise<void>;
   getProjectLinkedDocuments: (projectId: string) => LinkedDocument[];
+  isScopeLinked: (projectId: string, scope: 'chapter' | 'act', chapter: string, actName?: string) => boolean;
   addProjectLink: (projectId: string, url: string, title: string, archiveId?: string) => Promise<string | null>;
   updateProjectLink: (id: string, updates: Partial<Pick<ProjectLink, 'archiveId' | 'archiveStatus'>>) => Promise<void>;
   removeProjectLink: (id: string) => Promise<void>;
@@ -199,7 +204,7 @@ const dbNoteToNote = (row: any): ProjectNote => ({
 const dbLinkedDocToLinkedDoc = (row: any): LinkedDocument => ({
   id: row.id,
   projectId: row.project_id,
-  docId: row.doc_id,
+  docId: row.doc_id ?? null,
   sourceId: row.source_id,
   sourceType: row.source_type as 'mcl' | 'mac',
   title: row.title,
@@ -208,6 +213,10 @@ const dbLinkedDocToLinkedDoc = (row: any): LinkedDocument => ({
   ruleEnd: row.rule_end,
   description: row.description || '',
   linkedAt: row.linked_at,
+  linkScope: (row.link_scope as LinkedDocument['linkScope']) || 'section',
+  chapter: row.chapter ?? undefined,
+  actName: row.act_name ?? undefined,
+  sectionCount: row.section_count ?? undefined,
 });
 
 const dbLinkToLink = (row: any): ProjectLink => ({
@@ -896,6 +905,10 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
           rule_start: doc.ruleStart,
           rule_end: doc.ruleEnd,
           description: doc.description,
+          link_scope: doc.linkScope ?? 'section',
+          chapter: doc.chapter ?? null,
+          act_name: doc.actName ?? null,
+          section_count: doc.sectionCount ?? null,
         })
         .select()
         .single();
@@ -929,6 +942,16 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
 
   const getProjectLinkedDocuments = (projectId: string): LinkedDocument[] => {
     return linkedDocuments.filter(l => l.projectId === projectId);
+  };
+
+  const isScopeLinked = (projectId: string, scope: 'chapter' | 'act', chapter: string, actName?: string): boolean => {
+    return linkedDocuments.some(
+      (l) =>
+        l.projectId === projectId &&
+        l.linkScope === scope &&
+        l.chapter === chapter &&
+        (scope === 'chapter' || l.actName === actName)
+    );
   };
 
   // ====== PROJECT LINKS ======
@@ -1260,6 +1283,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         addLinkedDocument,
         removeLinkedDocument,
         getProjectLinkedDocuments,
+        isScopeLinked,
         addProjectLink,
         updateProjectLink,
         removeProjectLink,

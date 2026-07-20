@@ -23,11 +23,18 @@ import {
   Tag,
   Globe,
   Bookmark,
-  BookmarkCheck
+  BookmarkCheck,
+  ChevronDown,
 } from "lucide-react";
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
-import { SaveToProjectDialog } from "@/components/feed/SaveToProjectDialog";
+import { SaveToProjectDialog, type SaveTarget } from "@/components/feed/SaveToProjectDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TextSelectionTooltip } from "@/components/highlights/TextSelectionTooltip";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
@@ -40,7 +47,7 @@ import { useDocument } from "@/hooks/useDocument";
 import { useSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { useRegenerateSummary } from "@/hooks/useSummary";
-import { api } from "@/lib/api";
+import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
@@ -137,6 +144,7 @@ export default function RegulationDetailsPage() {
 
   // Save to project state
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [saveTarget, setSaveTarget] = useState<SaveTarget | null>(null);
   
   // Highlighting state
   const [selectedText, setSelectedText] = useState("");
@@ -373,9 +381,79 @@ export default function RegulationDetailsPage() {
     window.getSelection()?.removeAllRanges();
   };
 
+  const documentSourceType: 'mcl' | 'mac' =
+    finalRegulation?.sourceName?.toLowerCase().includes('administrative') ||
+    finalRegulation?.sourceName === 'Michigan Administrative Code'
+      ? 'mac'
+      : 'mcl';
+
+  const openSaveDialog = (target: SaveTarget) => {
+    setSaveTarget(target);
+    setSaveDialogOpen(true);
+  };
+
   const handleSaveClick = () => {
     if (!id) return;
-    setSaveDialogOpen(true);
+    openSaveDialog({
+      kind: 'section',
+      docId: id,
+      title: finalRegulation?.title || 'Unknown Document',
+      sourceType: documentSourceType,
+      sectionNumber: finalRegulation?.section_number,
+    });
+  };
+
+  const handleSaveChapterClick = async () => {
+    const chapter = formattedDocument?.raw_data?.chapter;
+    if (!chapter) return;
+    const baseTarget: SaveTarget = {
+      kind: 'chapter',
+      chapter,
+      title: `MCL Chapter ${chapter}`,
+    };
+    openSaveDialog(baseTarget);
+    try {
+      const result = await api.getFilteredDocuments(MCL_SOURCE_ID, {
+        chapters: [chapter],
+        page: 1,
+        page_size: 1,
+      });
+      setSaveTarget((prev) =>
+        prev?.kind === 'chapter' && prev.chapter === chapter
+          ? { ...prev, sectionCount: result.total_count }
+          : prev
+      );
+    } catch (error) {
+      console.error('Error fetching chapter section count:', error);
+    }
+  };
+
+  const handleSaveActClick = async () => {
+    const chapter = formattedDocument?.raw_data?.chapter;
+    const actName = formattedDocument?.raw_data?.act_info?.act_document;
+    if (!chapter || !actName) return;
+    const baseTarget: SaveTarget = {
+      kind: 'act',
+      chapter,
+      actName,
+      title: `${actName} (MCL Chapter ${chapter})`,
+    };
+    openSaveDialog(baseTarget);
+    try {
+      const result = await api.getFilteredDocuments(MCL_SOURCE_ID, {
+        chapters: [chapter],
+        statutes: [actName],
+        page: 1,
+        page_size: 1,
+      });
+      setSaveTarget((prev) =>
+        prev?.kind === 'act' && prev.actName === actName
+          ? { ...prev, sectionCount: result.total_count }
+          : prev
+      );
+    } catch (error) {
+      console.error('Error fetching act section count:', error);
+    }
   };
 
   if (isLoadingRegulationFinal) {
@@ -513,24 +591,77 @@ export default function RegulationDetailsPage() {
 
             {/* Right: Save and Chat buttons */}
             <div className="flex items-center gap-2">
-              <Button 
-                variant="outline"
-                size="sm"
-                onClick={handleSaveClick}
-                className="flex items-center gap-2"
-              >
-                {isDocumentSavedToProject ? (
-                  <>
-                    <BookmarkCheck className="h-4 w-4" />
-                    Saved
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="h-4 w-4" />
-                    Save
-                  </>
-                )}
-              </Button>
+              {documentSourceType === 'mcl' && (
+                formattedDocument?.raw_data?.chapter ||
+                formattedDocument?.raw_data?.act_info?.act_document
+              ) ? (
+                <div className="flex items-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSaveClick}
+                    className="flex items-center gap-2 rounded-r-none border-r-0"
+                  >
+                    {isDocumentSavedToProject ? (
+                      <>
+                        <BookmarkCheck className="h-4 w-4" />
+                        Saved
+                      </>
+                    ) : (
+                      <>
+                        <Bookmark className="h-4 w-4" />
+                        Save
+                      </>
+                    )}
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-l-none px-2"
+                        aria-label="More save options"
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={handleSaveClick}>
+                        Save this section
+                      </DropdownMenuItem>
+                      {formattedDocument?.raw_data?.act_info?.act_document && (
+                        <DropdownMenuItem onClick={handleSaveActClick}>
+                          Save entire Public Act — {formattedDocument.raw_data.act_info.act_document}
+                        </DropdownMenuItem>
+                      )}
+                      {formattedDocument?.raw_data?.chapter && (
+                        <DropdownMenuItem onClick={handleSaveChapterClick}>
+                          Save entire Chapter {formattedDocument.raw_data.chapter}
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSaveClick}
+                  className="flex items-center gap-2"
+                >
+                  {isDocumentSavedToProject ? (
+                    <>
+                      <BookmarkCheck className="h-4 w-4" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="h-4 w-4" />
+                      Save
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           </div>
                     </div>
@@ -841,19 +972,16 @@ export default function RegulationDetailsPage() {
       </Dialog>
 
       {/* Save to Project Dialog */}
-      <SaveToProjectDialog
-        open={saveDialogOpen}
-        onOpenChange={setSaveDialogOpen}
-        documentId={id || ""}
-        documentTitle={finalRegulation?.title || "Unknown Document"}
-        documentSource={
-          finalRegulation?.sourceName?.toLowerCase().includes('administrative') ||
-          finalRegulation?.sourceName === 'Michigan Administrative Code'
-            ? 'mac'
-            : 'mcl'
-        }
-        sectionNumber={finalRegulation?.section_number}
-      />
+      {saveTarget && (
+        <SaveToProjectDialog
+          open={saveDialogOpen}
+          onOpenChange={(open) => {
+            setSaveDialogOpen(open);
+            if (!open) setSaveTarget(null);
+          }}
+          target={saveTarget}
+        />
+      )}
 
       {/* Text Selection Tooltip */}
       {selectedText && selectionPosition && activeTab === "original" && (

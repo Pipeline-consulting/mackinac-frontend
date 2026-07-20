@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Search } from "lucide-react";
@@ -16,9 +17,11 @@ import { MACNavigation } from "../components/library-v2/MACNavigation";
 import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
 import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
+import { SaveToProjectDialog, type SaveTarget } from "../components/feed/SaveToProjectDialog";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -51,6 +54,8 @@ export default function HomePage() {
   const [selectedChapter, setSelectedChapter] = useState<string>('');
   const [selectedStatute, setSelectedStatute] = useState<string>('');
   const [selectedSection, setSelectedSection] = useState<string>('');
+  const [bulkSaveTarget, setBulkSaveTarget] = useState<SaveTarget | null>(null);
+  const [bulkSaveDialogOpen, setBulkSaveDialogOpen] = useState(false);
   
   const itemsPerPage = 10;
   const isMACSource = libraryMode === 'mac' || selectedSource === MAC_SOURCE_ID;
@@ -63,9 +68,9 @@ export default function HomePage() {
         const sources = await api.getSources();
         setSources(sources);
         
-        // Set default source (first one)
+        // Set default source (first one), unless a deep link already picked one
         if (sources.length > 0) {
-          setSelectedSource(sources[0].id);
+          setSelectedSource(prev => prev || sources[0].id);
         }
       } catch (error) {
         console.error('Error fetching sources:', error);
@@ -74,6 +79,21 @@ export default function HomePage() {
     };
 
     fetchSources();
+  }, []);
+
+  // Apply deep-link params on mount (?mode=mcl&chapter=750&statute=Act%20328%20of%201931),
+  // used by AI citation links for bulk-saved chapters/Public Acts
+  useEffect(() => {
+    if (searchParams.get('mode') !== 'mcl') return;
+    setLibraryMode('mcl');
+    setSelectedSource(MCL_SOURCE_ID);
+    const chapter = searchParams.get('chapter');
+    const statute = searchParams.get('statute');
+    if (chapter) {
+      setSelectedChapter(chapter);
+      if (statute) setSelectedStatute(statute);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Fetch MAC dropdown options when MAC source is selected
@@ -516,6 +536,29 @@ export default function HomePage() {
                     isLoading={dropdownLoading}
                     documentCount={totalCount}
                     searchSlot={<HeaderControls vertical />}
+                    onSaveChapter={() => {
+                      const chapter = mclChapters.find((c) => c.chapter === selectedChapter);
+                      if (!chapter) return;
+                      setBulkSaveTarget({
+                        kind: 'chapter',
+                        chapter: selectedChapter,
+                        title: `MCL Chapter ${selectedChapter}${chapter.description ? ` — ${chapter.description}` : ''}`,
+                        sectionCount: chapter.count,
+                      });
+                      setBulkSaveDialogOpen(true);
+                    }}
+                    onSaveStatute={() => {
+                      const statute = mclStatutes.find((s) => s.statute === selectedStatute);
+                      if (!statute || !selectedChapter) return;
+                      setBulkSaveTarget({
+                        kind: 'act',
+                        chapter: selectedChapter,
+                        actName: selectedStatute,
+                        title: `${selectedStatute}${statute.description ? ` — ${statute.description}` : ''}`,
+                        sectionCount: statute.count,
+                      });
+                      setBulkSaveDialogOpen(true);
+                    }}
                   />
                 )}
                 {hasOpenTabs && (
@@ -552,6 +595,18 @@ export default function HomePage() {
           </>
         )}
       </div>
+
+      {bulkSaveTarget && (
+        <SaveToProjectDialog
+          open={bulkSaveDialogOpen}
+          onOpenChange={(open) => {
+            setBulkSaveDialogOpen(open);
+            if (!open) setBulkSaveTarget(null);
+          }}
+          target={bulkSaveTarget}
+          onSave={() => toast.success('Saved to project')}
+        />
+      )}
     </div>
   );
 }

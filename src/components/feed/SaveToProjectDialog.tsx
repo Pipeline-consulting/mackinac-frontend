@@ -4,33 +4,33 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, FolderOpen, Check, Loader2 } from "lucide-react";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { MCL_SOURCE_ID, MAC_SOURCE_ID } from "@/lib/api";
+
+export type SaveTarget =
+  | { kind: 'section'; docId: string; title: string; sourceType: 'mcl' | 'mac'; sectionNumber?: string }
+  | { kind: 'chapter'; chapter: string; title: string; sectionCount?: number }
+  | { kind: 'act'; chapter: string; actName: string; title: string; sectionCount?: number };
 
 interface SaveToProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  documentId: string;
-  documentTitle: string;
-  documentSource: 'mcl' | 'mac';
-  sectionNumber?: string;
+  target: SaveTarget;
   onSave?: () => void;
 }
 
 export function SaveToProjectDialog({
   open,
   onOpenChange,
-  documentId,
-  documentTitle,
-  documentSource,
-  sectionNumber,
+  target,
   onSave,
 }: SaveToProjectDialogProps) {
-  const { projects, isLoading, createProject, addLinkedDocument, getProjectLinkedDocuments } = useProjects();
+  const { projects, isLoading, createProject, addLinkedDocument, getProjectLinkedDocuments, isScopeLinked } = useProjects();
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -49,14 +49,40 @@ export function SaveToProjectDialog({
   const handleSaveToProject = async (projectId: string) => {
     setIsSaving(true);
     try {
-      await addLinkedDocument(projectId, {
-        docId: documentId,
-        sourceId: documentId,
-        sourceType: documentSource,
-        title: documentTitle,
-        sectionNumber: sectionNumber,
-        description: "",
-      });
+      if (target.kind === 'section') {
+        await addLinkedDocument(projectId, {
+          docId: target.docId,
+          sourceId: target.sourceType === 'mac' ? MAC_SOURCE_ID : MCL_SOURCE_ID,
+          sourceType: target.sourceType,
+          title: target.title,
+          sectionNumber: target.sectionNumber,
+          description: "",
+          linkScope: 'section',
+        });
+      } else if (target.kind === 'chapter') {
+        await addLinkedDocument(projectId, {
+          docId: null,
+          sourceId: MCL_SOURCE_ID,
+          sourceType: 'mcl',
+          title: target.title,
+          description: `All sections of MCL Chapter ${target.chapter}`,
+          linkScope: 'chapter',
+          chapter: target.chapter,
+          sectionCount: target.sectionCount,
+        });
+      } else {
+        await addLinkedDocument(projectId, {
+          docId: null,
+          sourceId: MCL_SOURCE_ID,
+          sourceType: 'mcl',
+          title: target.title,
+          description: `All sections of ${target.actName}`,
+          linkScope: 'act',
+          chapter: target.chapter,
+          actName: target.actName,
+          sectionCount: target.sectionCount,
+        });
+      }
       onSave?.();
       onOpenChange(false);
     } catch (error) {
@@ -67,18 +93,43 @@ export function SaveToProjectDialog({
   };
 
   const isDocumentInProject = (projectId: string) => {
-    const linkedDocs = getProjectLinkedDocuments(projectId);
-    return linkedDocs.some((doc) => doc.docId === documentId);
+    if (target.kind === 'section') {
+      const linkedDocs = getProjectLinkedDocuments(projectId);
+      return linkedDocs.some((doc) => doc.docId === target.docId);
+    }
+    if (target.kind === 'chapter') {
+      return isScopeLinked(projectId, 'chapter', target.chapter);
+    }
+    return isScopeLinked(projectId, 'act', target.chapter, target.actName);
   };
+
+  const dialogDescription = (() => {
+    if (target.kind === 'chapter') {
+      const countLabel = target.sectionCount != null
+        ? ` — ${target.sectionCount} ${target.sectionCount === 1 ? 'section' : 'sections'}`
+        : '';
+      return `Save entire chapter${countLabel}`;
+    }
+    if (target.kind === 'act') {
+      const countLabel = target.sectionCount != null
+        ? ` — ${target.sectionCount} ${target.sectionCount === 1 ? 'section' : 'sections'}`
+        : '';
+      return `Save entire Public Act${countLabel}`;
+    }
+    return null;
+  })();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Save to Project</DialogTitle>
+          {dialogDescription && (
+            <DialogDescription>{dialogDescription}</DialogDescription>
+          )}
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4 min-h-0 flex-1 flex flex-col">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -90,8 +141,8 @@ export function SaveToProjectDialog({
               </p>
             </div>
           ) : (
-            <ScrollArea className="max-h-[300px]">
-              <div className="space-y-2 pr-4">
+            <div className="min-h-0 max-h-[min(300px,calc(70vh-12rem))] overflow-y-auto overscroll-y-contain pr-1">
+              <div className="space-y-2 pr-2">
                 {projects.map((project) => {
                   const isInProject = isDocumentInProject(project.id);
                   return (
@@ -115,7 +166,7 @@ export function SaveToProjectDialog({
                   );
                 })}
               </div>
-            </ScrollArea>
+            </div>
           )}
 
           {/* Create New Project */}
