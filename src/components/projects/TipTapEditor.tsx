@@ -33,6 +33,7 @@ import {
   ExternalLink,
   Highlighter,
   FileText,
+  StickyNote,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
@@ -710,6 +711,18 @@ function extractResourcePopout(url: string): { type: string; id: string } | null
 type DocMeta = { title: string; date: string; snippet: string };
 const docMetaCache = new Map<string, DocMeta | null>();
 
+async function fetchLivePreview(url: string): Promise<DocMeta | null> {
+  try {
+    const base = env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
+    const res = await fetch(`${base}/projects/link-preview?url=${encodeURIComponent(url)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return { title: data.title ?? "", date: data.date ?? "", snippet: data.snippet ?? "" };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
   if (docMetaCache.has(url)) return docMetaCache.get(url) ?? null;
 
@@ -723,8 +736,13 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
       const data = await res.json();
       const raw = data.raw_data || {};
       const title = raw.title || raw.Title || "";
-      const date = raw.last_updated || raw.date || raw.updated_at || "";
-      const rawContent = typeof raw.content === "string" ? raw.content : "";
+      const date = raw.last_updated || raw.date || raw.updated_at || raw.published_date || "";
+      const rawContent =
+        typeof raw.content === "string"
+          ? raw.content
+          : typeof raw.html_content?.text_content === "string"
+            ? raw.html_content.text_content
+            : "";
       const snippet = rawContent.replace(/<[^>]*>/g, "").trim().slice(0, 220);
       const meta: DocMeta = { title, date, snippet };
       docMetaCache.set(url, meta);
@@ -740,12 +758,30 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
     try {
       const { data } = await supabase
         .from("highlights")
-        .select("text, note")
+        .select("text, note, created_at")
         .eq("id", popout.id)
         .maybeSingle();
       if (data) {
         const snippet = data.text?.trim().slice(0, 220) ?? "";
-        const meta: DocMeta = { title: "", date: "", snippet };
+        const meta: DocMeta = { title: "", date: data.created_at ?? "", snippet };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+    } catch { /* fall through */ }
+    docMetaCache.set(url, null);
+    return null;
+  }
+
+  if (popout?.type === "note") {
+    try {
+      const { data } = await supabase
+        .from("project_notes")
+        .select("title, content, created_at")
+        .eq("id", popout.id)
+        .maybeSingle();
+      if (data) {
+        const snippet = data.content?.trim().slice(0, 220) ?? "";
+        const meta: DocMeta = { title: data.title ?? "", date: data.created_at ?? "", snippet };
         docMetaCache.set(url, meta);
         return meta;
       }
@@ -781,12 +817,39 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
     try {
       const { data, error } = await supabase
         .from("project_links")
-        .select("title, added_at")
+        .select("title, added_at, url_archives(description, published_date, author)")
         .ilike("url", `${baseUrl}%`)
         .limit(1);
       const row = !error && Array.isArray(data) ? data[0] ?? null : null;
+      const archive = row?.url_archives ?? null;
+
+      if (row && archive?.description) {
+        const meta: DocMeta = {
+          title: row.title,
+          date: archive.published_date || row.added_at,
+          snippet: archive.description,
+        };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+
+      const live = await fetchLivePreview(url);
+      if (live && (live.title || live.date || live.snippet)) {
+        const meta: DocMeta = {
+          title: row?.title || live.title,
+          date: archive?.published_date || row?.added_at || live.date,
+          snippet: live.snippet,
+        };
+        docMetaCache.set(url, meta);
+        return meta;
+      }
+
       if (row) {
-        const meta: DocMeta = { title: row.title, date: row.added_at, snippet: "" };
+        const meta: DocMeta = {
+          title: row.title,
+          date: archive?.published_date || row.added_at,
+          snippet: "",
+        };
         docMetaCache.set(url, meta);
         return meta;
       }
@@ -817,8 +880,9 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
   const popout = extractResourcePopout(url);
   const isHighlight = popout?.type === "highlight";
   const isPdf = popout?.type === "pdf";
-  const isInternal = Boolean(extractDocId(url)) || Boolean(url && !url.startsWith("http"));
-  const domain = !isInternal && !isHighlight && !isPdf ? getDomain(url) : null;
+  const isNote = popout?.type === "note";
+  const isInternal = !isNote && (Boolean(extractDocId(url)) || Boolean(url && !url.startsWith("http")));
+  const domain = !isInternal && !isHighlight && !isPdf && !isNote ? getDomain(url) : null;
 
   useEffect(() => {
     if (!url) return;
@@ -857,6 +921,8 @@ function LinkPreviewCard({ title, url, rect, onMouseEnter, onMouseLeave }: {
               <><Highlighter className="h-3 w-3 shrink-0" /><span className="truncate">Highlight</span></>
             ) : isPdf ? (
               <><FileText className="h-3 w-3 shrink-0" /><span className="truncate">PDF</span></>
+            ) : isNote ? (
+              <><StickyNote className="h-3 w-3 shrink-0" /><span className="truncate">Note</span></>
             ) : isInternal ? (
               <><BookOpen className="h-3 w-3 shrink-0" /><span className="truncate">Michigan Law</span></>
             ) : domain ? (
