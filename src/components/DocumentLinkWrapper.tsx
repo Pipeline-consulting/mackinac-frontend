@@ -38,8 +38,37 @@ export function DocumentLinkWrapper({ children, className }: DocumentLinkWrapper
     return () => document.removeEventListener("mousedown", dismiss);
   }, [tooltip]);
 
+  // Strip Tailwind classes and inline styles from copied content so borders/backgrounds
+  // used for on-screen styling (tables, blockquotes, code blocks, bordered cards) don't
+  // get carried into the clipboard HTML — pasting that into Word renders them as visible
+  // border lines around paragraphs.
+  const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+
+    const range = selection.getRangeAt(0);
+    const fragment = range.cloneContents();
+
+    const stripPresentation = (node: Node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        el.removeAttribute("style");
+        el.removeAttribute("class");
+      }
+      node.childNodes.forEach(stripPresentation);
+    };
+    stripPresentation(fragment);
+
+    const container = document.createElement("div");
+    container.appendChild(fragment);
+
+    e.clipboardData.setData("text/html", container.innerHTML);
+    e.clipboardData.setData("text/plain", selection.toString());
+    e.preventDefault();
+  }, []);
+
   return (
-    <div className={className} onClick={handleClick}>
+    <div className={className} onClick={handleClick} onCopy={handleCopy}>
       {children}
       {tooltip && (
         <div
