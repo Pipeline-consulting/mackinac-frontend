@@ -1,0 +1,263 @@
+/**
+ * Bill Tracker — legislature data types, constants, and DB → UI mappers.
+ * Source of truth: Supabase `bills`, `bill_status_history`, `bill_documents`.
+ */
+
+export type BillType = "HB" | "SB" | "HR" | "SR" | "HCR" | "SCR" | "HJR" | "SJR";
+
+export type BillStatusDb =
+  | "introduced"
+  | "in_committee"
+  | "committee_passed"
+  | "passed_house"
+  | "passed_senate"
+  | "enrolled"
+  | "signed"
+  | "vetoed"
+  | "died";
+
+export type BillChamber = "House" | "Senate";
+
+export type BillSortField = "last_action_at" | "introduced_date";
+
+export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
+
+export const BILLS_PAGE_SIZE = 25;
+
+export const HOUSE_BILL_TYPES: BillType[] = ["HB", "HR", "HCR", "HJR"];
+export const SENATE_BILL_TYPES: BillType[] = ["SB", "SR", "SCR", "SJR"];
+
+export const CHAMBERS: BillChamber[] = ["House", "Senate"];
+
+export const BILL_STATUS_OPTIONS: { value: BillStatusDb; label: string }[] = [
+  { value: "introduced", label: "Introduced" },
+  { value: "in_committee", label: "In Committee" },
+  { value: "committee_passed", label: "Committee Passed" },
+  { value: "passed_house", label: "Passed House" },
+  { value: "passed_senate", label: "Passed Senate" },
+  { value: "enrolled", label: "Enrolled" },
+  { value: "signed", label: "Signed" },
+  { value: "vetoed", label: "Vetoed" },
+  { value: "died", label: "Died" },
+];
+
+export const STATUS_LABELS: Record<BillStatusDb, string> = Object.fromEntries(
+  BILL_STATUS_OPTIONS.map(({ value, label }) => [value, label])
+) as Record<BillStatusDb, string>;
+
+export const STATUS_BADGE_COLORS: Record<string, string> = {
+  Introduced: "bg-slate-100 text-slate-700 border-slate-200",
+  "In Committee": "bg-yellow-50 text-yellow-700 border-yellow-200",
+  "Committee Passed": "bg-orange-50 text-orange-700 border-orange-200",
+  "Passed House": "bg-blue-50 text-blue-700 border-blue-200",
+  "Passed Senate": "bg-indigo-50 text-indigo-700 border-indigo-200",
+  Enrolled: "bg-purple-50 text-purple-700 border-purple-200",
+  Signed: "bg-green-50 text-green-700 border-green-200",
+  Vetoed: "bg-red-50 text-red-700 border-red-200",
+  Died: "bg-slate-100 text-slate-500 border-slate-200",
+};
+
+/** Deterministic chip color from impact area string hash. */
+const IMPACT_PALETTE = [
+  "bg-amber-500/10 text-amber-800 border-amber-500/20",
+  "bg-blue-500/10 text-blue-800 border-blue-500/20",
+  "bg-purple-500/10 text-purple-800 border-purple-500/20",
+  "bg-green-500/10 text-green-800 border-green-500/20",
+  "bg-red-500/10 text-red-800 border-red-500/20",
+  "bg-slate-500/10 text-slate-800 border-slate-500/20",
+  "bg-orange-500/10 text-orange-800 border-orange-500/20",
+  "bg-emerald-500/10 text-emerald-800 border-emerald-500/20",
+];
+
+export function impactAreaBadgeClass(area: string): string {
+  let hash = 0;
+  for (let i = 0; i < area.length; i++) {
+    hash = (hash + area.charCodeAt(i) * (i + 1)) % IMPACT_PALETTE.length;
+  }
+  return IMPACT_PALETTE[hash] ?? IMPACT_PALETTE[0];
+}
+
+export function impactAreaBorderClass(area: string): string {
+  const badge = impactAreaBadgeClass(area);
+  if (badge.includes("amber")) return "border-l-amber-500";
+  if (badge.includes("blue")) return "border-l-blue-500";
+  if (badge.includes("purple")) return "border-l-purple-500";
+  if (badge.includes("green")) return "border-l-green-500";
+  if (badge.includes("red")) return "border-l-red-500";
+  if (badge.includes("orange")) return "border-l-orange-500";
+  if (badge.includes("emerald")) return "border-l-emerald-500";
+  return "border-l-slate-400";
+}
+
+export interface DbBill {
+  id: string;
+  bill_type: BillType;
+  bill_number: string;
+  legislative_cycle: string;
+  title: string | null;
+  description: string | null;
+  sponsor: string | null;
+  co_sponsors: string[];
+  committee: string | null;
+  status: BillStatusDb | null;
+  status_raw: string | null;
+  last_action: string | null;
+  last_action_at: string | null;
+  introduced_date: string | null;
+  full_text_url: string | null;
+  impact_areas: string[];
+  summaries: unknown;
+  source_id: string;
+  source_url: string | null;
+  content_hash: string | null;
+  scraped_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbBillStatusHistory {
+  id: string;
+  bill_id: string;
+  action: string;
+  action_date: string | null;
+  status: BillStatusDb | null;
+  journal: string | null;
+  journal_detail: string | null;
+  journal_url: string | null;
+  journal_type: string | null;
+  sequence: number | null;
+  action_hash: string;
+  source: string;
+  created_at: string;
+}
+
+export interface DbBillDocument {
+  id: string;
+  bill_id: string;
+  name: string | null;
+  document_type: string | null;
+  file_url: string;
+  file_type: string | null;
+  html_content: string | null;
+  content_hash: string | null;
+  source: string;
+  uploaded_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Feed card / list row shape (legislature fields only). */
+export interface FeedBill {
+  id: string;
+  billNumber: string;
+  billType: BillType;
+  chamber: BillChamber;
+  legislativeCycle: string;
+  title: string;
+  summary: string;
+  sponsor: string;
+  coSponsors: string[];
+  committee: string;
+  introducedDate: string | null;
+  lastActionAt: string | null;
+  lastAction: string | null;
+  status: BillStatusDb | null;
+  statusLabel: string;
+  statusRaw: string | null;
+  impactAreas: string[];
+  sourceUrl: string | null;
+  sourceId: string;
+  summaries: string[];
+}
+
+export interface BillFeedStats {
+  total: number;
+  house: number;
+  senate: number;
+  inCommittee: number;
+  signed: number;
+}
+
+export function chamberFromBillType(billType: BillType): BillChamber {
+  return billType.startsWith("H") ? "House" : "Senate";
+}
+
+export function billTypesForChamber(chamber: BillChamber | "all"): BillType[] | null {
+  if (chamber === "all") return null;
+  return chamber === "House" ? HOUSE_BILL_TYPES : SENATE_BILL_TYPES;
+}
+
+export function formatBillNumber(billType: BillType, billNumber: string): string {
+  return `${billType} ${billNumber}`;
+}
+
+/** Strip trailing "Last Action: …" line from search-result description digests. */
+export function cleanBillDescription(description: string | null | undefined): string {
+  if (!description) return "";
+  const trimmed = description.trim();
+  const match = trimmed.match(/\nLast Action:\s*.+$/is);
+  if (match) {
+    return trimmed.slice(0, match.index).trim();
+  }
+  return trimmed;
+}
+
+export function statusLabel(status: BillStatusDb | null | undefined): string {
+  if (!status) return "Unknown";
+  return STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+}
+
+export function parseSummaries(raw: unknown): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+  }
+  if (typeof raw === "string" && raw.trim()) return [raw];
+  return [];
+}
+
+export function mapDbBillToFeedBill(row: DbBill): FeedBill {
+  const status = row.status;
+  return {
+    id: row.id,
+    billNumber: formatBillNumber(row.bill_type, row.bill_number),
+    billType: row.bill_type,
+    chamber: chamberFromBillType(row.bill_type),
+    legislativeCycle: row.legislative_cycle,
+    title:
+      row.title?.trim() ||
+      cleanBillDescription(row.description) ||
+      formatBillNumber(row.bill_type, row.bill_number),
+    summary: cleanBillDescription(row.description) || row.title?.trim() || "",
+    sponsor: row.sponsor?.trim() || "—",
+    coSponsors: row.co_sponsors ?? [],
+    committee: row.committee?.trim() || "—",
+    introducedDate: row.introduced_date,
+    lastActionAt: row.last_action_at,
+    lastAction: row.last_action,
+    status,
+    statusLabel: statusLabel(status),
+    statusRaw: row.status_raw,
+    impactAreas: row.impact_areas ?? [],
+    sourceUrl: row.source_url,
+    sourceId: row.source_id,
+    summaries: parseSummaries(row.summaries),
+  };
+}
+
+export function groupDateKey(isoDate: string | null): string {
+  if (!isoDate) return "No date";
+  const d = new Date(isoDate + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return "No date";
+  const today = new Date();
+  const todayKey = today.toDateString();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === todayKey) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+export function formatCycleLabel(cycle: string): string {
+  return cycle.replace("-", "–");
+}
