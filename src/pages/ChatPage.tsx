@@ -1059,8 +1059,21 @@ export default function ChatPage() {
 
   const shareConversation = async () => {
     if (!user?.id || !conversationId) return;
+    const convUrl = `${window.location.origin}/chat?conversation=${conversationId}`;
+
+    // Copy immediately, synchronously with the click, so the browser's
+    // transient user-activation window (required by the Clipboard API)
+    // hasn't lapsed. Awaiting network calls first delays or stalls the
+    // write in some browsers (observed in Microsoft Edge).
     try {
-      const convUrl = `${window.location.origin}/chat?conversation=${conversationId}`;
+      await navigator.clipboard.writeText(convUrl);
+      toast({ title: "Link copied", description: "Any logged-in user with this link can view the conversation." });
+    } catch {
+      toast({ title: "Failed to copy link", variant: "destructive" });
+      return;
+    }
+
+    try {
       await api.shareConversation(user.id, conversationId);
       await supabase.from('agent_conversations').upsert({
         user_id: user.id,
@@ -1069,10 +1082,8 @@ export default function ChatPage() {
         title: conversationTitle || 'Untitled Conversation',
         is_shared: true,
       }, { onConflict: 'user_id,external_conversation_id' });
-      await navigator.clipboard.writeText(convUrl);
-      toast({ title: "Link copied", description: "Any logged-in user with this link can view the conversation." });
     } catch {
-      toast({ title: "Failed to share", variant: "destructive" });
+      toast({ title: "Failed to share", description: "Link was copied, but marking the conversation as shared failed.", variant: "destructive" });
     }
   };
 
