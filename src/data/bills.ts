@@ -274,3 +274,54 @@ export function groupDateKey(isoDate: string | null): string {
 export function formatCycleLabel(cycle: string): string {
   return cycle.replace("-", "–");
 }
+
+/** Most authoritative bill text version first (mirrors scraper select_full_text_url). */
+export const BILL_TEXT_PRIORITY = ["enrolled", "engrossed", "introduced"] as const;
+
+type BillDocumentMeta = Pick<
+  DbBillDocument,
+  "id" | "name" | "document_type" | "file_url"
+>;
+
+/** Human label for a scraped bill document version. */
+export function billDocumentLabel(doc: BillDocumentMeta): string {
+  const type = (doc.document_type || "").toLowerCase();
+  if (type === "enrolled") return "Enrolled";
+  if (type === "engrossed") return "Engrossed";
+  if (type === "introduced") return "Introduced";
+  if (type === "analysis") return "Analysis";
+
+  const url = doc.file_url.toLowerCase();
+  if (url.includes("/publicact/")) return "Public Act";
+  if (url.includes("/billconcurred/")) return "Concurred";
+  if (url.includes("/billanalysis/")) return "Analysis";
+
+  const name = doc.name?.trim();
+  if (name && name.toLowerCase() !== "unknown") {
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  return "Document";
+}
+
+/**
+ * Pick the default document to show as Bill text.
+ * Prefer enrolled → engrossed → introduced, then match full_text_url, else first doc.
+ */
+export function pickDefaultBillDocument(
+  docs: BillDocumentMeta[],
+  fullTextUrl?: string | null
+): BillDocumentMeta | null {
+  if (docs.length === 0) return null;
+
+  for (const priority of BILL_TEXT_PRIORITY) {
+    const match = docs.find((d) => (d.document_type || "").toLowerCase() === priority);
+    if (match) return match;
+  }
+
+  if (fullTextUrl) {
+    const byUrl = docs.find((d) => d.file_url === fullTextUrl);
+    if (byUrl) return byUrl;
+  }
+
+  return docs[0] ?? null;
+}

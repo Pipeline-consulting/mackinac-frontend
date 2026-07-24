@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { ExternalLink, Loader2 } from "lucide-react";
 import {
@@ -11,9 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useBillDetail } from "@/hooks/useBillDetail";
+import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import {
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
+  billDocumentLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
   statusLabel,
@@ -38,14 +41,29 @@ interface BillDetailSheetProps {
 
 export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetProps) {
   const { data, isLoading, error } = useBillDetail(billId);
+  const [tab, setTab] = useState("summary");
+  const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
+
+  // Reset tab/selection when opening a different bill.
+  useEffect(() => {
+    if (!open) return;
+    setTab("summary");
+    setPreferredDocId(null);
+  }, [billId, open]);
 
   const bill = data?.bill;
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
+  const fullTextUrl = data?.raw.full_text_url ?? null;
 
   const currentStepIndex = bill?.status
     ? TIMELINE_STEPS.indexOf(bill.status)
     : -1;
+
+  const viewDocumentText = (documentId: string) => {
+    setPreferredDocId(documentId);
+    setTab("bill-text");
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -109,9 +127,14 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
               )}
             </SheetHeader>
 
-            <Tabs defaultValue="summary" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="mx-6 mt-4 w-auto justify-start">
+            <Tabs
+              value={tab}
+              onValueChange={setTab}
+              className="flex-1 flex flex-col min-h-0"
+            >
+              <TabsList className="mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1">
                 <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="bill-text">Bill text</TabsTrigger>
                 <TabsTrigger value="status">Status</TabsTrigger>
                 <TabsTrigger value="documents">
                   Documents{documents.length > 0 ? ` (${documents.length})` : ""}
@@ -170,6 +193,14 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
                       )}
                     </div>
                   )}
+                </TabsContent>
+
+                <TabsContent value="bill-text" className="mt-4">
+                  <BillTextPanel
+                    documents={documents}
+                    fullTextUrl={fullTextUrl}
+                    preferredDocumentId={preferredDocId}
+                  />
                 </TabsContent>
 
                 <TabsContent value="status" className="mt-4 space-y-6">
@@ -243,16 +274,19 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
                   ) : (
                     <ul className="space-y-2">
                       {documents.map((doc) => (
-                        <li key={doc.id}>
+                        <li
+                          key={doc.id}
+                          className="flex items-stretch gap-2 rounded-md border p-3"
+                        >
                           <a
                             href={doc.file_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-md border p-3 hover:bg-muted/40 transition-colors"
+                            className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
                           >
-                            <div>
-                              <p className="text-sm font-medium">
-                                {doc.name || doc.document_type || "Document"}
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">
+                                {billDocumentLabel(doc)}
                               </p>
                               {doc.document_type && (
                                 <p className="text-xs text-muted-foreground capitalize">
@@ -262,6 +296,13 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
                             </div>
                             <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
                           </a>
+                          <button
+                            type="button"
+                            onClick={() => viewDocumentText(doc.id)}
+                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                          >
+                            View text
+                          </button>
                         </li>
                       ))}
                     </ul>
