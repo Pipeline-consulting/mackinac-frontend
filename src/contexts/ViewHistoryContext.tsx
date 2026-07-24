@@ -36,7 +36,22 @@ export function ViewHistoryProvider({ children }: { children: ReactNode }) {
       if (stored) {
         const parsed = JSON.parse(stored);
         console.log('[ViewHistory] Parsed history items:', parsed.length);
-        setHistory(parsed);
+        // Drop legacy entries written before sourceName was tracked (old
+        // schema stored a guessed 'mac' | 'mcl' shorthand instead). These
+        // have no sourceName, so they'd otherwise show "Unknown" forever
+        // unless the network batch-refresh happens to succeed. Dropping
+        // them here is synchronous and doesn't depend on that call.
+        const migrated: ViewHistoryItem[] = Array.isArray(parsed)
+          ? parsed.filter((item: ViewHistoryItem) => Boolean(item?.sourceName))
+          : [];
+        if (migrated.length !== parsed.length) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+          } catch (error) {
+            console.error('Failed to persist migrated view history:', error);
+          }
+        }
+        setHistory(migrated);
       }
     } catch (error) {
       console.error('Failed to load view history:', error);

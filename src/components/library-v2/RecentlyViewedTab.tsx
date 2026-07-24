@@ -72,7 +72,12 @@ export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
         if (cancelled || documents.length === 0) return;
         mergeMetadata(documents.map(doc => ({
           id: doc.id,
-          sourceName: doc.source,
+          // A missing/"Unknown" source from this endpoint (e.g. a document
+          // whose Mongo record lacks a source field) is less trustworthy
+          // than a sourceName already recorded at view-time from raw_data —
+          // leave it out so mergeMetadata's undefined-skip preserves the
+          // existing value instead of overwriting a good badge with "Unknown".
+          sourceName: doc.source && doc.source !== 'Unknown' ? doc.source : undefined,
           sourceId: doc.source_id,
           title: doc.title,
           department: doc.department,
