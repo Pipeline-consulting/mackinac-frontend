@@ -23,7 +23,12 @@ import {
   type BillSortField,
   type BillStatusDb,
 } from "@/data/bills";
-import { useBillFeedStats, useBillImpactAreas, useBills } from "@/hooks/useBills";
+import {
+  useBillFeedStats,
+  useBillImpactAreas,
+  useBills,
+  useLegislativeCycles,
+} from "@/hooks/useBills";
 
 export default function FeedPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -35,8 +40,21 @@ export default function FeedPage() {
   const [page, setPage] = useState(0);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [cycle, setCycle] = useState(DEFAULT_LEGISLATIVE_CYCLE);
 
-  const cycle = DEFAULT_LEGISLATIVE_CYCLE;
+  const { data: legislativeCycles = [] } = useLegislativeCycles();
+
+  const sessionOptions = useMemo(() => {
+    const byCycle = new Map(
+      legislativeCycles.map((option) => [option.cycle, option] as const)
+    );
+    if (!byCycle.has(cycle)) {
+      byCycle.set(cycle, { cycle, billCount: 0 });
+    }
+    return Array.from(byCycle.values()).sort((a, b) =>
+      b.cycle.localeCompare(a.cycle)
+    );
+  }, [legislativeCycles, cycle]);
 
   const filters = useMemo(
     () => ({
@@ -79,6 +97,14 @@ export default function FeedPage() {
   const handleOpenBill = (billId: string) => {
     setSelectedBillId(billId);
     setDetailOpen(true);
+  };
+
+  const handleCycleChange = (nextCycle: string) => {
+    setCycle(nextCycle);
+    setPage(0);
+    setImpactFilter("all");
+    setDetailOpen(false);
+    setSelectedBillId(null);
   };
 
   const activeFilterCount = [chamberFilter, statusFilter, impactFilter].filter(
@@ -170,6 +196,21 @@ export default function FeedPage() {
                 <> · page {page + 1} of {totalPages}</>
               )}
             </span>
+
+            <Select value={cycle} onValueChange={handleCycleChange}>
+              <SelectTrigger className="w-[180px] h-8 text-xs">
+                <SelectValue placeholder="Session" />
+              </SelectTrigger>
+              <SelectContent>
+                {sessionOptions.map(({ cycle: optionCycle, billCount }) => (
+                  <SelectItem key={optionCycle} value={optionCycle}>
+                    {billCount > 0
+                      ? `${formatCycleLabel(optionCycle)} (${billCount.toLocaleString()})`
+                      : formatCycleLabel(optionCycle)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             <Select
               value={chamberFilter}
