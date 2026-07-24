@@ -22,6 +22,19 @@ export type BillSortField = "last_action_at" | "introduced_date";
 
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
 
+/** Biennial Michigan legislative cycles to probe when discovering sessions. */
+export const KNOWN_LEGISLATIVE_CYCLES = [
+  "2025-2026",
+  "2023-2024",
+  "2021-2022",
+  "2019-2020",
+  "2017-2018",
+  "2015-2016",
+  "2013-2014",
+  "2011-2012",
+  "2009-2010",
+] as const;
+
 export const BILLS_PAGE_SIZE = 25;
 
 export const HOUSE_BILL_TYPES: BillType[] = ["HB", "HR", "HCR", "HJR"];

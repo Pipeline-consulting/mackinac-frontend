@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   BILLS_PAGE_SIZE,
   DEFAULT_LEGISLATIVE_CYCLE,
+  KNOWN_LEGISLATIVE_CYCLES,
   type BillChamber,
   type BillSortField,
   type BillStatusDb,
@@ -150,6 +151,56 @@ export function useBillImpactAreas(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
         }
       }
       return Array.from(set).sort((a, b) => a.localeCompare(b));
+    },
+    staleTime: 300_000,
+  });
+}
+
+export interface LegislativeCycleOption {
+  cycle: string;
+  billCount: number;
+}
+
+/**
+ * Discover cycles that have bills via exact HEAD counts.
+ * Safe under PostgREST max-rows caps (unlike sampling bill rows).
+ */
+async function fetchCyclesViaHeadCounts(): Promise<LegislativeCycleOption[]> {
+  const results = await Promise.all(
+    KNOWN_LEGISLATIVE_CYCLES.map(async (cycle) => {
+      const { count, error } = await supabase
+        .from("bills")
+        .select("id", { count: "exact", head: true })
+        .eq("legislative_cycle", cycle);
+      if (error) throw error;
+      return { cycle, billCount: count ?? 0 };
+    })
+  );
+
+  return results
+    .filter((row) => row.billCount > 0)
+    .sort((a, b) => b.cycle.localeCompare(a.cycle));
+}
+
+/** Distinct legislative cycles present in the DB (for session dropdown). */
+export function useLegislativeCycles() {
+  return useQuery({
+    queryKey: ["bills", "legislative-cycles"],
+    queryFn: async (): Promise<LegislativeCycleOption[]> => {
+      const { data, error } = await supabase
+        .from("legislative_cycles")
+        .select("legislative_cycle, bill_count")
+        .order("legislative_cycle", { ascending: false });
+
+      if (!error && data && data.length > 0) {
+        return data.map((row) => ({
+          cycle: row.legislative_cycle,
+          billCount: Number(row.bill_count ?? 0),
+        }));
+      }
+
+      // View missing / empty — probe known biennia with exact counts
+      return fetchCyclesViaHeadCounts();
     },
     staleTime: 300_000,
   });

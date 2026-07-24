@@ -1495,7 +1495,13 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      legislative_cycles: {
+        Row: {
+          bill_count: number
+          legislative_cycle: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_user_roles: {
