@@ -1,10 +1,13 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Clock, FileText, Scale, Trash2 } from "lucide-react";
 import { useViewHistory, ViewHistoryItem } from "@/contexts/ViewHistoryContext";
 import { formatRelativeTime } from "@/utils/dateUtils";
+import { getSourceBadge } from "@/utils/sourceLabels";
 import { StandardTable, type ColumnDef, type RowAction } from "@/components/standard-table";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface RecentlyViewedTabProps {
@@ -15,27 +18,28 @@ const columns: ColumnDef<ViewHistoryItem>[] = [
   {
     id: "document",
     header: "Document",
-    cell: (item) => (
-      <div className="flex items-center gap-3 min-w-0">
-        <span className={cn(
-          "text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0",
-          item.source === 'mac'
-            ? "bg-shakespeare-100 text-shakespeare-700"
-            : "bg-amber-100 text-amber-700"
-        )}>
-          {item.source === 'mac' ? 'Admin Code' : 'Compiled Law'}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium truncate">{item.title}</p>
-          {(item.department || item.chapter) && (
-            <p className="text-xs text-muted-foreground truncate">
-              {item.department || item.chapter}
-              {item.bureau && ` › ${item.bureau}`}
-            </p>
-          )}
+    cell: (item) => {
+      const badge = getSourceBadge(item.sourceName);
+      return (
+        <div className="flex items-center gap-3 min-w-0">
+          <span className={cn(
+            "text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0",
+            badge.className
+          )}>
+            {badge.label}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium truncate">{item.title}</p>
+            {(item.department || item.chapter) && (
+              <p className="text-xs text-muted-foreground truncate">
+                {item.department || item.chapter}
+                {item.bureau && ` › ${item.bureau}`}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-    ),
+      );
+    },
   },
   {
     id: "viewedAt",
@@ -52,7 +56,40 @@ const columns: ColumnDef<ViewHistoryItem>[] = [
 
 export function RecentlyViewedTab({ onBrowseClick }: RecentlyViewedTabProps) {
   const navigate = useNavigate();
-  const { history, clearHistory, removeFromHistory } = useViewHistory();
+  const { history, clearHistory, removeFromHistory, mergeMetadata } = useViewHistory();
+
+  // Correct any stale/wrong source labels already sitting in localStorage
+  // (e.g. entries written before this fix, or from a document type the
+  // backend previously mislabeled as "Unknown") by re-fetching real
+  // metadata for everything currently in history.
+  useEffect(() => {
+    if (history.length === 0) return;
+    const ids = history.map(item => item.id);
+    let cancelled = false;
+
+    api.getDocumentsMetadata(ids)
+      .then(documents => {
+        if (cancelled || documents.length === 0) return;
+        mergeMetadata(documents.map(doc => ({
+          id: doc.id,
+          sourceName: doc.source,
+          sourceId: doc.source_id,
+          title: doc.title,
+          department: doc.department,
+          chapter: doc.chapter,
+          section_number: doc.section_number,
+        })));
+      })
+      .catch(error => {
+        console.error('[RecentlyViewedTab] Failed to refresh document metadata:', error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Only re-run when the set of history IDs actually changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.map(item => item.id).join(',')]);
 
   if (history.length === 0) {
     return (

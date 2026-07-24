@@ -34,6 +34,20 @@ export interface SourcesResponse {
   sources: APISource[];
 }
 
+export interface DocumentMetadataItem {
+  id: string;
+  source: string;
+  source_id?: string;
+  title?: string;
+  department?: string;
+  chapter?: string;
+  section_number?: string;
+}
+
+export interface DocumentMetadataResponse {
+  documents: DocumentMetadataItem[];
+}
+
 // Chat API types
 export interface ChatRequest {
   user_id: string;

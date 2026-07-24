@@ -3,7 +3,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 export interface ViewHistoryItem {
   id: string;
   title: string;
-  source: 'mac' | 'mcl';
+  sourceName: string;
+  sourceId?: string;
   section_number?: string;
   department?: string;
   bureau?: string;
@@ -16,6 +17,7 @@ interface ViewHistoryContextType {
   addToHistory: (item: Omit<ViewHistoryItem, 'viewedAt'>) => void;
   clearHistory: () => void;
   removeFromHistory: (id: string) => void;
+  mergeMetadata: (updates: Array<Partial<ViewHistoryItem> & { id: string }>) => void;
 }
 
 const STORAGE_KEY = 'document-view-history';
@@ -90,8 +92,31 @@ export function ViewHistoryProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Correct stale/wrong fields on existing entries (e.g. from a batch
+  // metadata refresh) without disturbing order or viewedAt.
+  const mergeMetadata = useCallback((updates: Array<Partial<ViewHistoryItem> & { id: string }>) => {
+    if (updates.length === 0) return;
+    setHistory(prev => {
+      const updatesById = new Map(updates.map(u => [u.id, u]));
+      const next = prev.map(item => {
+        const update = updatesById.get(item.id);
+        if (!update) return item;
+        const definedUpdate = Object.fromEntries(
+          Object.entries(update).filter(([, value]) => value !== undefined && value !== null)
+        );
+        return { ...item, ...definedUpdate };
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (error) {
+        console.error('Failed to persist corrected view history:', error);
+      }
+      return next;
+    });
+  }, []);
+
   return (
-    <ViewHistoryContext.Provider value={{ history, addToHistory, clearHistory, removeFromHistory }}>
+    <ViewHistoryContext.Provider value={{ history, addToHistory, clearHistory, removeFromHistory, mergeMetadata }}>
       {children}
     </ViewHistoryContext.Provider>
   );
