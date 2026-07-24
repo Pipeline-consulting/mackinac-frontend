@@ -159,21 +159,22 @@ export default function RegulationDetailsPage() {
   // Track document view when document loads successfully
   useEffect(() => {
     if (documentData && id) {
-      console.log('[RegulationDetailsPage] Document loaded, adding to view history:', id);
       const content = documentData.raw_data || documentData;
-      const sourceName = documentData.source || content.source || '';
-      const sourceType: 'mac' | 'mcl' = sourceName.toLowerCase().includes('mcl') || sourceName.toLowerCase().includes('compiled') ? 'mcl' : 'mac';
-      
+      // raw_data.source is authoritative — see DocumentViewerPanel.tsx for
+      // why the top-level `source` field can't be trusted alone.
+      const sourceName: string = content.source || documentData.source || 'Unknown';
+      const sourceId: string | undefined = content.source_id || documentData.source_id;
+
       const historyItem = {
         id,
         title: content.title || content.section_number || documentData.title || 'Untitled Document',
-        source: sourceType,
+        sourceName,
+        sourceId,
         section_number: documentData.section_number || content.section_number,
-        department: documentData.source || content.source,
+        department: content.department,
         bureau: documentData.bureau || content.bureau,
         chapter: content.chapter
       };
-      console.log('[RegulationDetailsPage] History item:', historyItem);
       addToHistory(historyItem);
     }
   }, [documentData, id, addToHistory]);

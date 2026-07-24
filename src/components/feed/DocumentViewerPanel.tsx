@@ -102,24 +102,24 @@ export function DocumentViewerPanel({
   useEffect(() => {
     if (documentData && docId) {
       const content = documentData.raw_data || documentData;
-      const source = documentData.source || content.source;
-      
-      // Determine if MAC or MCL based on source
-      const sourceType: 'mac' | 'mcl' = 
-        source?.toLowerCase().includes('administrative') || source === 'Michigan Administrative Code'
-          ? 'mac' 
-          : 'mcl';
-      
+      // raw_data.source is authoritative — the backend's top-level
+      // `source` is "Unknown" for some document types (e.g. Michigan
+      // Constitution Archive), so prefer content.source and only fall
+      // back to the top-level field if raw_data lacks it.
+      const sourceName: string = content.source || documentData.source || 'Unknown';
+      const sourceId: string | undefined = content.source_id || documentData.source_id;
+
       const historyItem = {
         id: docId,
         title: content.title || content.section_number || 'Untitled Document',
-        source: sourceType,
+        sourceName,
+        sourceId,
         section_number: content.section_number,
         department: content.department,
         bureau: content.bureau,
         chapter: content.chapter,
       };
-      
+
       addToHistory(historyItem);
     }
   }, [documentData, docId, addToHistory]);

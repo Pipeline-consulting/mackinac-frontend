@@ -1,7 +1,9 @@
-import type { 
-  APISource, 
-  SourcesResponse, 
-  ChatRequest, 
+import type {
+  APISource,
+  SourcesResponse,
+  DocumentMetadataItem,
+  DocumentMetadataResponse,
+  ChatRequest,
   ChatResponse,
   SystemAgent,
   SystemAgentsResponse,
@@ -315,6 +317,32 @@ export const api = {
       return data.sources;
     } catch (error) {
       console.error('[API] getSources: Error fetching sources:', error);
+      throw error;
+    }
+  },
+
+  // Batch-fetch metadata for a list of document IDs (used to correct
+  // stale Recently Viewed entries in localStorage)
+  async getDocumentsMetadata(docIds: string[]): Promise<DocumentMetadataItem[]> {
+    if (docIds.length === 0) return [];
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/metadata`, {
+        method: 'POST',
+        headers: {
+          'accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ doc_ids: docIds }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data: DocumentMetadataResponse = await response.json();
+      return data.documents;
+    } catch (error) {
+      console.error('[API] getDocumentsMetadata: Error fetching document metadata:', error);
       throw error;
     }
   },
