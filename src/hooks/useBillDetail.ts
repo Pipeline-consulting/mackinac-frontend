@@ -15,6 +15,14 @@ export interface BillDetailData {
   documents: DbBillDocument[];
 }
 
+export interface BillDocumentHtml {
+  id: string;
+  html_content: string | null;
+  document_type: string | null;
+  name: string | null;
+  file_url: string;
+}
+
 export function useBillDetail(billId: string | null) {
   return useQuery({
     queryKey: ["bills", "detail", billId],
@@ -48,5 +56,26 @@ export function useBillDetail(billId: string | null) {
         documents: (docsRes.data ?? []) as DbBillDocument[],
       };
     },
+  });
+}
+
+/** Lazy-load a single document's raw HTML (avg ~70KB; can be multi-MB). */
+export function useBillDocumentHtml(documentId: string | null) {
+  return useQuery({
+    queryKey: ["bills", "document-html", documentId],
+    enabled: Boolean(documentId),
+    queryFn: async (): Promise<BillDocumentHtml> => {
+      if (!documentId) throw new Error("No document id");
+
+      const { data, error } = await supabase
+        .from("bill_documents")
+        .select("id,html_content,document_type,name,file_url")
+        .eq("id", documentId)
+        .single();
+
+      if (error) throw error;
+      return data as BillDocumentHtml;
+    },
+    staleTime: 5 * 60 * 1000,
   });
 }
