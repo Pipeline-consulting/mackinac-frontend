@@ -221,6 +221,193 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_documents: {
+        Row: {
+          bill_id: string
+          content_hash: string | null
+          created_at: string
+          document_type: string | null
+          file_type: string | null
+          file_url: string
+          html_content: string | null
+          id: string
+          name: string | null
+          source: string
+          updated_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          bill_id: string
+          content_hash?: string | null
+          created_at?: string
+          document_type?: string | null
+          file_type?: string | null
+          file_url: string
+          html_content?: string | null
+          id?: string
+          name?: string | null
+          source?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          bill_id?: string
+          content_hash?: string | null
+          created_at?: string
+          document_type?: string | null
+          file_type?: string | null
+          file_url?: string
+          html_content?: string | null
+          id?: string
+          name?: string | null
+          source?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_documents_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_status_history: {
+        Row: {
+          action: string
+          action_date: string | null
+          action_hash: string
+          bill_id: string
+          created_at: string
+          id: string
+          journal: string | null
+          journal_detail: string | null
+          journal_type: string | null
+          journal_url: string | null
+          sequence: number | null
+          source: string
+          status: string | null
+        }
+        Insert: {
+          action: string
+          action_date?: string | null
+          action_hash: string
+          bill_id: string
+          created_at?: string
+          id?: string
+          journal?: string | null
+          journal_detail?: string | null
+          journal_type?: string | null
+          journal_url?: string | null
+          sequence?: number | null
+          source?: string
+          status?: string | null
+        }
+        Update: {
+          action?: string
+          action_date?: string | null
+          action_hash?: string
+          bill_id?: string
+          created_at?: string
+          id?: string
+          journal?: string | null
+          journal_detail?: string | null
+          journal_type?: string | null
+          journal_url?: string | null
+          sequence?: number | null
+          source?: string
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_status_history_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bills: {
+        Row: {
+          bill_number: string
+          bill_type: string
+          co_sponsors: string[]
+          committee: string | null
+          content_hash: string | null
+          created_at: string
+          description: string | null
+          full_text_url: string | null
+          id: string
+          impact_areas: string[]
+          introduced_date: string | null
+          last_action: string | null
+          last_action_at: string | null
+          legislative_cycle: string
+          scraped_at: string | null
+          source_id: string
+          source_url: string | null
+          sponsor: string | null
+          status: string | null
+          status_raw: string | null
+          summaries: Json | null
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          bill_number: string
+          bill_type: string
+          co_sponsors?: string[]
+          committee?: string | null
+          content_hash?: string | null
+          created_at?: string
+          description?: string | null
+          full_text_url?: string | null
+          id?: string
+          impact_areas?: string[]
+          introduced_date?: string | null
+          last_action?: string | null
+          last_action_at?: string | null
+          legislative_cycle: string
+          scraped_at?: string | null
+          source_id: string
+          source_url?: string | null
+          sponsor?: string | null
+          status?: string | null
+          status_raw?: string | null
+          summaries?: Json | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bill_number?: string
+          bill_type?: string
+          co_sponsors?: string[]
+          committee?: string | null
+          content_hash?: string | null
+          created_at?: string
+          description?: string | null
+          full_text_url?: string | null
+          id?: string
+          impact_areas?: string[]
+          introduced_date?: string | null
+          last_action?: string | null
+          last_action_at?: string | null
+          legislative_cycle?: string
+          scraped_at?: string | null
+          source_id?: string
+          source_url?: string | null
+          sponsor?: string | null
+          status?: string | null
+          status_raw?: string | null
+          summaries?: Json | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_attachments: {
         Row: {
           conversation_id: string
@@ -898,13 +1085,17 @@ export type Database = {
       }
       project_linked_documents: {
         Row: {
+          act_name: string | null
+          chapter: string | null
           description: string | null
-          doc_id: string
+          doc_id: string | null
           id: string
+          link_scope: string
           linked_at: string
           project_id: string
           rule_end: string | null
           rule_start: string | null
+          section_count: number | null
           section_number: string | null
           source_id: string
           source_type: string
@@ -912,13 +1103,17 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          act_name?: string | null
+          chapter?: string | null
           description?: string | null
-          doc_id: string
+          doc_id?: string | null
           id?: string
+          link_scope?: string
           linked_at?: string
           project_id: string
           rule_end?: string | null
           rule_start?: string | null
+          section_count?: number | null
           section_number?: string | null
           source_id: string
           source_type: string
@@ -926,13 +1121,17 @@ export type Database = {
           user_id: string
         }
         Update: {
+          act_name?: string | null
+          chapter?: string | null
           description?: string | null
-          doc_id?: string
+          doc_id?: string | null
           id?: string
+          link_scope?: string
           linked_at?: string
           project_id?: string
           rule_end?: string | null
           rule_start?: string | null
+          section_count?: number | null
           section_number?: string | null
           source_id?: string
           source_type?: string
@@ -1296,7 +1495,13 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      legislative_cycles: {
+        Row: {
+          bill_count: number
+          legislative_cycle: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_user_roles: {

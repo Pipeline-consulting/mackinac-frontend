@@ -2,6 +2,56 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.7 (2026-07-30)
+
+### Highlights
+- **Bill Tracker live feed (BT-01):** Bill Feed reads live legislature data from Supabase (`bills` / related tables), with multi-session cycle selection, bill detail sheet, and scraped bill text display.
+- **Bulk-save MCL chapters and Public Acts (PIP-294):** From Library browse and statute detail pages, save an entire chapter or Public Act to a project as one resource; open it in Resources to browse underlying sections.
+- **Library deep links (PIP-294 follow-up):** `/library?mode=mcl&chapter=750&statute=…` opens the Library pre-filtered to a chapter/Public Act — used by AI citation links for bulk-saved resources.
+- **MCL/MAC codes in document headers (PIP-410):** Surface numeric statute codes in document viewers so researchers can see codes alongside section numbers.
+- **Recently Viewed source badges (PIP-433):** Derive badges from real Mongo source metadata instead of guessing MAC/MCL from IDs; stop batch refresh from clobbering good sources.
+- **Share link copy (PIP-424):** Copy share links to the clipboard before awaiting network calls so Microsoft browsers no longer delay or drop the copy.
+- **Word paste cleanup (PIP-797):** Strip presentation styles from copied AI content so pasting into Word does not create unwanted borders.
+- **Zotero / link hover popups:** Fix hover popups for docs and internal/external links.
+- **In-app resource side panel (PIP-724):** Linked resources open in a side panel (synced from v0.3.6 / main).
+
+### Technical details
+- Full commit range: `v0.3.6..v0.3.7` (plus staging Bill Tracker / library work since last production cut)
+- Diff summary (staging vs prior main baseline): 39 files changed, 3119 insertions(+), 436 deletions(-)
+- Bill Tracker UI: `src/pages/FeedPage.tsx`, `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/data/bills.ts`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/BillTextPanel.tsx`
+- Library / projects: `SaveToProjectDialog`, `BulkLinkSectionsDialog`, `RegulationDetailsPage`, `HomePage`, `RecentlyViewedTab`, `ViewHistoryContext`, `DocumentLinkWrapper`
+- Supabase migrations (apply before or with deploy):
+  - `20260717000000_add_bulk_link_scope.sql`
+  - `20260722000000_bill_tracker_bt01_bills_schema.sql`
+  - `20260724000000_legislative_cycles_view.sql`
+  - `20260729000000_bill_michiganvotes_pip678.sql`
+  - `20260730000000_position_docs_pip851.sql`
+  - `20260730120000_mv_topic_issue_area_map_pip852.sql`
+
+### Commits (selected)
+- `26b72c9` / `#62` - Wire Bill Feed to live Supabase legislature data.
+- `51accf7` / `#63` - Multi-session dropdown on Bill Feed.
+- `1ae70e3` / `#65` - Show scraped bill HTML on bill detail sheet.
+- `d45ec74` / `#60` - BT-01 Bill Tracker schema migration.
+- `370342e` / `#66` - `bill_michiganvotes` enrichment table (PIP-678).
+- `f48fa15` / `#67` - Position documents schema (PIP-851).
+- `248366d` / `#68` - MV topic → Policy 2026 issue-area map (PIP-852).
+- `11a8744` / `#57` - Bulk-save MCL chapters and Public Acts (PIP-294).
+- `086e029` / `#52` - Surface MCL/MAC codes in document headers (PIP-410).
+- `7e98800` / `#64` - Recently Viewed badges from real Mongo source (PIP-433).
+- `98aba98` / `#61` - Share link clipboard copy before network (PIP-424).
+- `1dd9778` / `#59` - Strip presentation styles on copy for Word (PIP-797).
+- `c77606e` / `#58` - Zotero / link hover popup fixes.
+
+### Deployment notes
+- **Supabase:** Apply all pending migrations listed above on production before (or as part of) the frontend deploy. Bill Feed and relevance tables depend on them.
+- **Environment variables:** No new frontend `VITE_*` variables required for this release. Bill Tracker uses the existing Supabase client (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`).
+- Optional (unchanged): `VITE_INACTIVITY_TIMEOUT_MINUTES`, `VITE_INACTIVITY_WARNING_MINUTES`.
+- Deploy with backend **v0.3.10** for Bill Tracker scrapers, position-corpus tooling, and document source fixes.
+- Seed / ETL jobs (MichiganVotes map, position docs) are backend ops — not required for the frontend container itself.
+
+---
+
 ## v0.3.6 (2026-07-18)
 
 ### Highlights

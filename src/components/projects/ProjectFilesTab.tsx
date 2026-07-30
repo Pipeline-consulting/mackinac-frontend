@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
-import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles, Camera } from "lucide-react";
+import { Upload, FileText, File, X, FileImage, FileSpreadsheet, Scale, Link2, ExternalLink, Archive, Loader2, Sparkles, Camera, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { ProjectFile, LinkedDocument, ProjectLink, ScreenshotFile, useProjects } from "@/contexts/ProjectsContext";
 import { useNavigate } from "react-router-dom";
+import { BulkLinkSectionsDialog } from "@/components/projects/BulkLinkSectionsDialog";
 import {
   Dialog,
   DialogContent,
@@ -112,6 +113,7 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
     const [isDragging, setIsDragging] = useState(false);
     const [viewingAiFile, setViewingAiFile] = useState<ProjectFile | null>(null);
     const [viewingScreenshot, setViewingScreenshot] = useState<ScreenshotFile | null>(null);
+    const [bulkLinkedDoc, setBulkLinkedDoc] = useState<LinkedDocument | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<{
       type: 'file' | 'link' | 'library';
       id: string;
@@ -255,11 +257,25 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                 {allItems.map((item) => {
                   if (item.type === 'library') {
                     const doc = item.data;
+                    const isBulkScope = doc.linkScope === 'chapter' || doc.linkScope === 'act';
+                    const typeBadgeLabel = doc.linkScope === 'chapter'
+                      ? 'Chapter'
+                      : doc.linkScope === 'act'
+                        ? 'Public Act'
+                        : doc.sourceType === 'mcl'
+                          ? 'Law'
+                          : 'Code';
                     return (
                       <TableRow
                         key={doc.id}
                         className="cursor-pointer bg-white hover:bg-muted/50"
-                        onClick={() => onLinkedDocumentView(doc.docId)}
+                        onClick={() => {
+                          if (isBulkScope || !doc.docId) {
+                            setBulkLinkedDoc(doc);
+                            return;
+                          }
+                          onLinkedDocumentView(doc.docId);
+                        }}
                       >
                         <TableCell>
                           <Badge
@@ -271,12 +287,14 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
                                 : "bg-secondary text-secondary-foreground"
                             )}
                           >
-                            {doc.sourceType === 'mcl' ? 'Law' : 'Code'}
+                            {typeBadgeLabel}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            {doc.sourceType === 'mcl' ? (
+                            {isBulkScope ? (
+                              <BookOpen className="h-4 w-4 text-primary shrink-0" />
+                            ) : doc.sourceType === 'mcl' ? (
                               <Scale className="h-4 w-4 text-primary shrink-0" />
                             ) : (
                               <FileText className="h-4 w-4 text-secondary-foreground shrink-0" />
@@ -626,6 +644,15 @@ export const ProjectFilesTab = forwardRef<ProjectFilesTabRef, ProjectFilesTabPro
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {bulkLinkedDoc && (
+          <BulkLinkSectionsDialog
+            open={!!bulkLinkedDoc}
+            onOpenChange={(open) => { if (!open) setBulkLinkedDoc(null); }}
+            linkedDoc={bulkLinkedDoc}
+            onSectionView={onLinkedDocumentView}
+          />
+        )}
       </div>
     );
   }
