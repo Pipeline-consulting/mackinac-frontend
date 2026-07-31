@@ -103,9 +103,6 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
                   {bill.statusLabel}
                 </span>
               </div>
-              {bill.committee !== "—" && (
-                <p className="text-xs text-muted-foreground">{bill.committee}</p>
-              )}
               <p className="text-sm font-medium leading-snug">{bill.title}</p>
               <p className="text-xs text-muted-foreground">
                 {bill.sponsor}
