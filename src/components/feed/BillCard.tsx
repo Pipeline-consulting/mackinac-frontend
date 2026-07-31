@@ -45,11 +45,6 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
           <Badge variant="outline" className="text-[10px] px-1.5 py-0">
             {bill.chamber}
           </Badge>
-          {bill.committee !== "—" && (
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">
-              {bill.committee}
-            </Badge>
-          )}
         </div>
         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
       </div>
@@ -68,12 +63,6 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
           <>
             <span className="mx-1.5">&middot;</span>
             introduced {format(new Date(bill.introducedDate + "T12:00:00"), "MMM d, yyyy")}
-          </>
-        )}
-        {bill.committee !== "—" && (
-          <>
-            <span className="mx-1.5">&middot;</span>
-            {bill.committee}
           </>
         )}
       </p>
