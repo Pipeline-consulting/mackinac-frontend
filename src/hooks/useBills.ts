@@ -29,17 +29,25 @@ function escapeIlike(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
 }
 
-function buildBillsQuery(filters: BillFeedFilters) {
+const RELEVANCE_EMBED =
+  "*, bill_relevance_scores(score, data_completeness, computed_at)";
+
+function buildBillsQuery(
+  filters: BillFeedFilters,
+  options?: { withRelevance?: boolean }
+) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
   const page = filters.page ?? 0;
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const from = page * pageSize;
   const to = from + pageSize - 1;
   const sortBy = filters.sortBy ?? "last_action_at";
+  const select =
+    options?.withRelevance === false ? "*" : RELEVANCE_EMBED;
 
   let query = supabase
     .from("bills")
-    .select("*, bill_relevance_scores(score, data_completeness, computed_at)", {
+    .select(select, {
       count: "exact",
     })
     .eq("legislative_cycle", cycle);
@@ -78,11 +86,33 @@ function buildBillsQuery(filters: BillFeedFilters) {
   return query;
 }
 
+function isMissingRelevanceEmbed(error: { message?: string; code?: string } | null) {
+  if (!error?.message) return false;
+  const msg = error.message.toLowerCase();
+  return (
+    msg.includes("bill_relevance_scores") ||
+    msg.includes("could not find a relationship") ||
+    error.code === "PGRST200"
+  );
+}
+
 export function useBills(filters: BillFeedFilters) {
   return useQuery({
     queryKey: ["bills", "feed", filters],
     queryFn: async () => {
       const { data, error, count } = await buildBillsQuery(filters);
+      if (error && isMissingRelevanceEmbed(error)) {
+        // Table/migration not applied yet — keep the feed usable without scores.
+        const fallback = await buildBillsQuery(filters, { withRelevance: false });
+        if (fallback.error) throw fallback.error;
+        const rows = (fallback.data ?? []) as DbBill[];
+        return {
+          bills: rows.map(mapDbBillToFeedBill),
+          totalCount: fallback.count ?? 0,
+          page: filters.page ?? 0,
+          pageSize: filters.pageSize ?? BILLS_PAGE_SIZE,
+        };
+      }
       if (error) throw error;
       const rows = (data ?? []) as DbBill[];
       return {

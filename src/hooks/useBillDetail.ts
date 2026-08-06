@@ -30,12 +30,25 @@ export function useBillDetail(billId: string | null) {
     queryFn: async (): Promise<BillDetailData> => {
       if (!billId) throw new Error("No bill id");
 
-      const [billRes, historyRes, docsRes] = await Promise.all([
-        supabase
-          .from("bills")
-          .select("*, bill_relevance_scores(score, data_completeness, computed_at)")
-          .eq("id", billId)
-          .single(),
+      const relevanceSelect =
+        "*, bill_relevance_scores(score, data_completeness, computed_at)";
+      let billRes = await supabase
+        .from("bills")
+        .select(relevanceSelect)
+        .eq("id", billId)
+        .single();
+
+      const embedMissing =
+        !!billRes.error &&
+        (/bill_relevance_scores|could not find a relationship/i.test(
+          billRes.error.message ?? ""
+        ) ||
+          billRes.error.code === "PGRST200");
+      if (embedMissing) {
+        billRes = await supabase.from("bills").select("*").eq("id", billId).single();
+      }
+
+      const [historyRes, docsRes] = await Promise.all([
         supabase
           .from("bill_status_history")
           .select("*")
