@@ -13,6 +13,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
@@ -86,22 +87,30 @@ export function BillDetailSheet({ billId, open, onOpenChange }: BillDetailSheetP
         {!isLoading && !error && bill && (
           <>
             <SheetHeader className="px-6 pt-6 pb-4 border-b space-y-3 text-left">
-              <div className="flex flex-wrap items-center gap-2">
-                <SheetTitle className="text-lg font-semibold">
-                  {bill.billNumber}
-                </SheetTitle>
-                <Badge variant="outline">{bill.chamber}</Badge>
-                <Badge variant="secondary" className="font-normal">
-                  {formatCycleLabel(bill.legislativeCycle)}
-                </Badge>
-                <span
-                  className={cn(
-                    "text-[10px] px-2 py-0.5 rounded-full border font-medium",
-                    STATUS_BADGE_COLORS[bill.statusLabel]
-                  )}
-                >
-                  {bill.statusLabel}
-                </span>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <SheetTitle className="text-lg font-semibold">
+                    {bill.billNumber}
+                  </SheetTitle>
+                  <Badge variant="outline">{bill.chamber}</Badge>
+                  <Badge variant="secondary" className="font-normal">
+                    {formatCycleLabel(bill.legislativeCycle)}
+                  </Badge>
+                  <span
+                    className={cn(
+                      "text-[10px] px-2 py-0.5 rounded-full border font-medium",
+                      STATUS_BADGE_COLORS[bill.statusLabel]
+                    )}
+                  >
+                    {bill.statusLabel}
+                  </span>
+                </div>
+                <RelevanceBadge
+                  billId={bill.id}
+                  score={bill.relevanceScore}
+                  dataCompleteness={bill.relevanceDataCompleteness}
+                  className="mr-8"
+                />
               </div>
               <p className="text-sm font-medium leading-snug">{bill.title}</p>
               <p className="text-xs text-muted-foreground">

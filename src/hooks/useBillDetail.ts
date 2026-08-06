@@ -31,7 +31,11 @@ export function useBillDetail(billId: string | null) {
       if (!billId) throw new Error("No bill id");
 
       const [billRes, historyRes, docsRes] = await Promise.all([
-        supabase.from("bills").select("*").eq("id", billId).single(),
+        supabase
+          .from("bills")
+          .select("*, bill_relevance_scores(score, data_completeness, computed_at)")
+          .eq("id", billId)
+          .single(),
         supabase
           .from("bill_status_history")
           .select("*")

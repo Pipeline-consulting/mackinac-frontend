@@ -39,7 +39,9 @@ function buildBillsQuery(filters: BillFeedFilters) {
 
   let query = supabase
     .from("bills")
-    .select("*", { count: "exact" })
+    .select("*, bill_relevance_scores(score, data_completeness, computed_at)", {
+      count: "exact",
+    })
     .eq("legislative_cycle", cycle);
 
   const chamberTypes = billTypesForChamber(filters.chamber ?? "all");
