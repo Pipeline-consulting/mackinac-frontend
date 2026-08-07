@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
   type FeedBill,
   STATUS_BADGE_COLORS,
@@ -46,7 +47,14 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             {bill.chamber}
           </Badge>
         </div>
-        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+        <div className="flex items-center gap-2 shrink-0">
+          <RelevanceBadge
+            billId={bill.id}
+            score={bill.relevanceScore}
+            dataCompleteness={bill.relevanceDataCompleteness}
+          />
+          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+        </div>
       </div>
 
       <h3 className="text-sm font-medium line-clamp-2 mb-1">{bill.title}</h3>

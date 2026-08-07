@@ -102,6 +102,13 @@ export function impactAreaBorderClass(area: string): string {
   return "border-l-slate-400";
 }
 
+/** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
+export interface DbBillRelevanceScore {
+  score: number;
+  data_completeness: number;
+  computed_at: string;
+}
+
 export interface DbBill {
   id: string;
   bill_type: BillType;
@@ -126,6 +133,8 @@ export interface DbBill {
   scraped_at: string | null;
   created_at: string;
   updated_at: string;
+  /** PostgREST embed — object (1:1) or null / absent when unscored. */
+  bill_relevance_scores?: DbBillRelevanceScore | DbBillRelevanceScore[] | null;
 }
 
 export interface DbBillStatusHistory {
@@ -159,7 +168,7 @@ export interface DbBillDocument {
   updated_at: string;
 }
 
-/** Feed card / list row shape (legislature fields only). */
+/** Feed card / list row shape (legislature fields + optional relevance). */
 export interface FeedBill {
   id: string;
   billNumber: string;
@@ -181,6 +190,9 @@ export interface FeedBill {
   sourceUrl: string | null;
   sourceId: string;
   summaries: string[];
+  relevanceScore: number | null;
+  relevanceDataCompleteness: number | null;
+  relevanceComputedAt: string | null;
 }
 
 export interface BillFeedStats {
@@ -229,8 +241,19 @@ export function parseSummaries(raw: unknown): string[] {
   return [];
 }
 
+/** Normalize PostgREST embed (object | array | null) to a single score row. */
+export function extractRelevanceScore(
+  embedded: DbBill["bill_relevance_scores"]
+): DbBillRelevanceScore | null {
+  if (!embedded) return null;
+  const row = Array.isArray(embedded) ? embedded[0] : embedded;
+  if (!row || typeof row.score !== "number") return null;
+  return row;
+}
+
 export function mapDbBillToFeedBill(row: DbBill): FeedBill {
   const status = row.status;
+  const relevance = extractRelevanceScore(row.bill_relevance_scores);
   return {
     id: row.id,
     billNumber: formatBillNumber(row.bill_type, row.bill_number),
@@ -255,6 +278,10 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sourceUrl: row.source_url,
     sourceId: row.source_id,
     summaries: parseSummaries(row.summaries),
+    relevanceScore: relevance?.score ?? null,
+    relevanceDataCompleteness:
+      relevance != null ? Number(relevance.data_completeness) : null,
+    relevanceComputedAt: relevance?.computed_at ?? null,
   };
 }
 
