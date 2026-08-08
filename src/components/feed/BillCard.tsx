@@ -1,13 +1,11 @@
-import { format } from "date-fns";
-import { ChevronRight } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { PositionSelect } from "@/components/feed/PositionSelect";
 import {
   type FeedBill,
-  STATUS_BADGE_COLORS,
-  impactAreaBadgeClass,
+  isDummyReintroduction,
   impactAreaBorderClass,
 } from "@/data/bills";
 
@@ -16,11 +14,23 @@ interface BillCardProps {
   onOpen: (billId: string) => void;
 }
 
+const PRIORITY_TEXT: Record<string, string> = {
+  high: "text-red-600 font-semibold",
+  medium: "text-amber-700 font-medium",
+  low: "text-muted-foreground",
+};
+
+function isResolution(billType: string): boolean {
+  return billType === "HR" || billType === "SR" || billType.endsWith("R");
+}
+
 export function BillCard({ bill, onOpen }: BillCardProps) {
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
     ? impactAreaBorderClass(primaryImpact)
     : "border-l-slate-300";
+  // TODO: replace with real cross_cycle_links when available
+  const showReintroduction = isDummyReintroduction(bill.id);
 
   return (
     <Card
@@ -38,69 +48,69 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
         borderColor
       )}
     >
-      <div className="flex items-center justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-semibold text-shakespeare-600">
-            {bill.billNumber}
-          </span>
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-            {bill.chamber}
-          </Badge>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2 flex-wrap mb-1.5">
+            {isResolution(bill.billType) ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+                {bill.billNumber}
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">
+                {bill.billNumber}
+              </span>
+            )}
+            <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>
+          </div>
+
+          {bill.summary && (
+            <p className="text-xs text-muted-foreground italic line-clamp-2 mb-2">
+              {bill.summary}
+            </p>
+          )}
+
+          <p className="text-[11px] text-muted-foreground mb-2">
+            <span>{bill.sponsor}</span>
+            {bill.committee && bill.committee !== "—" && (
+              <>
+                <span className="mx-1.5">&middot;</span>
+                <span>{bill.committee}</span>
+              </>
+            )}
+            <span className="mx-1.5">&middot;</span>
+            <span>{bill.statusLabel}</span>
+            {bill.priority && (
+              <>
+                <span className="mx-1.5">&middot;</span>
+                <span
+                  className={cn(
+                    "capitalize",
+                    PRIORITY_TEXT[bill.priority] ?? "text-muted-foreground"
+                  )}
+                >
+                  {bill.priority.charAt(0).toUpperCase() + bill.priority.slice(1)}
+                </span>
+              </>
+            )}
+          </p>
+
+          {showReintroduction && (
+            <span className="inline-flex items-center gap-1 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] italic text-muted-foreground">
+              <RefreshCw className="h-2.5 w-2.5" />
+              Reintroduction
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="flex flex-col items-end gap-3 shrink-0">
           <RelevanceBadge
             billId={bill.id}
             score={bill.relevanceScore}
             dataCompleteness={bill.relevanceDataCompleteness}
           />
-          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+          <PositionSelect billId={bill.id} value={bill.position} />
         </div>
-      </div>
-
-      <h3 className="text-sm font-medium line-clamp-2 mb-1">{bill.title}</h3>
-
-      {bill.summary && (
-        <p className="text-xs text-muted-foreground line-clamp-2 mb-3">
-          {bill.summary}
-        </p>
-      )}
-
-      <p className="text-[11px] text-muted-foreground/70 mb-3">
-        {bill.sponsor}
-        {bill.introducedDate && (
-          <>
-            <span className="mx-1.5">&middot;</span>
-            introduced {format(new Date(bill.introducedDate + "T12:00:00"), "MMM d, yyyy")}
-          </>
-        )}
-      </p>
-
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span
-          className={cn(
-            "text-[10px] px-2 py-0.5 rounded-full border font-medium",
-            STATUS_BADGE_COLORS[bill.statusLabel] || "bg-slate-100 text-slate-600"
-          )}
-        >
-          {bill.statusLabel}
-        </span>
-        {bill.impactAreas.slice(0, 2).map((area) => (
-          <span
-            key={area}
-            className={cn(
-              "text-[10px] px-2 py-0.5 rounded-full border font-medium max-w-[200px] truncate",
-              impactAreaBadgeClass(area)
-            )}
-            title={area}
-          >
-            {area}
-          </span>
-        ))}
-        {bill.impactAreas.length > 2 && (
-          <span className="text-[10px] text-muted-foreground">
-            +{bill.impactAreas.length - 2} more
-          </span>
-        )}
       </div>
     </Card>
   );

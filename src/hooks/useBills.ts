@@ -1,16 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BILLS_PAGE_SIZE,
   DEFAULT_LEGISLATIVE_CYCLE,
   KNOWN_LEGISLATIVE_CYCLES,
   type BillChamber,
-  type BillSortField,
+  type BillSortOption,
   type BillStatusDb,
   type DbBill,
   type BillFeedStats,
+  type PositionFilter,
   billTypesForChamber,
   mapDbBillToFeedBill,
+  sortAscendingFromOption,
+  sortFieldFromOption,
   type FeedBill,
 } from "@/data/bills";
 
@@ -19,9 +22,9 @@ export interface BillFeedFilters {
   chamber?: BillChamber | "all";
   status?: BillStatusDb | "all";
   impactArea?: string | "all";
+  position?: PositionFilter;
   search?: string;
-  sortBy?: BillSortField;
-  page?: number;
+  sort?: BillSortOption;
   pageSize?: number;
 }
 
@@ -29,21 +32,45 @@ function escapeIlike(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
 }
 
-const RELEVANCE_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at)";
+const FULL_EMBED =
+  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, director_assignment, is_published)";
+const NO_RELEVANCE_EMBED =
+  "*, mcpp_positions(position, priority, director_assignment, is_published)";
+const BILLS_ONLY = "*";
+
+type EmbedMode = "full" | "no-relevance" | "bills-only";
+
+function selectForMode(mode: EmbedMode): string {
+  if (mode === "full") return FULL_EMBED;
+  if (mode === "no-relevance") return NO_RELEVANCE_EMBED;
+  return BILLS_ONLY;
+}
 
 function buildBillsQuery(
   filters: BillFeedFilters,
-  options?: { withRelevance?: boolean }
+  page: number,
+  mode: EmbedMode
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
-  const page = filters.page ?? 0;
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const from = page * pageSize;
   const to = from + pageSize - 1;
-  const sortBy = filters.sortBy ?? "last_action_at";
-  const select =
-    options?.withRelevance === false ? "*" : RELEVANCE_EMBED;
+  const sort = filters.sort ?? "newest";
+  const sortBy = sortFieldFromOption(sort);
+  const ascending = sortAscendingFromOption(sort);
+  const positionFilter = filters.position ?? "all";
+
+  // Inner-join when filtering to bills that have a specific stance.
+  const needsInnerPosition =
+    positionFilter !== "all" && positionFilter !== "unset";
+
+  let select = selectForMode(mode);
+  if (needsInnerPosition && mode !== "bills-only") {
+    select = select.replace(
+      "mcpp_positions(",
+      "mcpp_positions!inner("
+    );
+  }
 
   let query = supabase
     .from("bills")
@@ -65,6 +92,10 @@ function buildBillsQuery(
     query = query.contains("impact_areas", [filters.impactArea]);
   }
 
+  if (needsInnerPosition) {
+    query = query.eq("mcpp_positions.position", positionFilter);
+  }
+
   const search = filters.search?.trim();
   if (search) {
     const q = escapeIlike(search);
@@ -80,49 +111,87 @@ function buildBillsQuery(
   }
 
   query = query
-    .order(sortBy, { ascending: false, nullsFirst: false })
+    .order(sortBy, { ascending, nullsFirst: false })
     .range(from, to);
 
   return query;
 }
 
-function isMissingRelevanceEmbed(error: { message?: string; code?: string } | null) {
+function isMissingEmbed(
+  error: { message?: string; code?: string } | null,
+  table: string
+) {
   if (!error?.message) return false;
   const msg = error.message.toLowerCase();
   return (
-    msg.includes("bill_relevance_scores") ||
+    msg.includes(table) ||
     msg.includes("could not find a relationship") ||
     error.code === "PGRST200"
   );
 }
 
+async function fetchBillsPage(filters: BillFeedFilters, page: number) {
+  let mode: EmbedMode = "full";
+  let result = await buildBillsQuery(filters, page, mode);
+
+  if (result.error && isMissingEmbed(result.error, "bill_relevance_scores")) {
+    mode = "no-relevance";
+    result = await buildBillsQuery(filters, page, mode);
+  }
+
+  if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
+    mode = "bills-only";
+    // Position filter can't be applied without the table — ignore it.
+    result = await buildBillsQuery(
+      { ...filters, position: "all" },
+      page,
+      mode
+    );
+  }
+
+  if (result.error) throw result.error;
+
+  let bills = ((result.data ?? []) as unknown as DbBill[]).map(
+    mapDbBillToFeedBill
+  );
+
+  // "No position" / unset: bills with null position or no mcpp_positions row.
+  // PostgREST can't express NOT EXISTS cleanly; filter client-side on the page.
+  if (filters.position === "unset") {
+    bills = bills.filter((b) => b.position == null);
+  }
+
+  return {
+    bills,
+    totalCount: result.count ?? 0,
+    page,
+    pageSize: filters.pageSize ?? BILLS_PAGE_SIZE,
+  };
+}
+
 export function useBills(filters: BillFeedFilters) {
-  return useQuery({
+  const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
+
+  return useInfiniteQuery({
     queryKey: ["bills", "feed", filters],
-    queryFn: async () => {
-      const { data, error, count } = await buildBillsQuery(filters);
-      if (error && isMissingRelevanceEmbed(error)) {
-        // Table/migration not applied yet — keep the feed usable without scores.
-        const fallback = await buildBillsQuery(filters, { withRelevance: false });
-        if (fallback.error) throw fallback.error;
-        const rows = (fallback.data ?? []) as DbBill[];
-        return {
-          bills: rows.map(mapDbBillToFeedBill),
-          totalCount: fallback.count ?? 0,
-          page: filters.page ?? 0,
-          pageSize: filters.pageSize ?? BILLS_PAGE_SIZE,
-        };
-      }
-      if (error) throw error;
-      const rows = (data ?? []) as DbBill[];
-      return {
-        bills: rows.map(mapDbBillToFeedBill),
-        totalCount: count ?? 0,
-        page: filters.page ?? 0,
-        pageSize: filters.pageSize ?? BILLS_PAGE_SIZE,
-      };
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam),
+    getNextPageParam: (lastPage) => {
+      const loaded = (lastPage.page + 1) * lastPage.pageSize;
+      if (loaded >= lastPage.totalCount) return undefined;
+      return lastPage.page + 1;
     },
     placeholderData: (prev) => prev,
+    select: (data) => {
+      const bills = data.pages.flatMap((p) => p.bills);
+      const totalCount = data.pages[0]?.totalCount ?? 0;
+      return {
+        bills,
+        totalCount,
+        pageSize,
+        loadedCount: bills.length,
+      };
+    },
   });
 }
 
