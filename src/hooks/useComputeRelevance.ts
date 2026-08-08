@@ -7,31 +7,37 @@ import {
 import type { BillDetailData } from "@/hooks/useBillDetail";
 import type { FeedBill } from "@/data/bills";
 
-interface FeedQueryData {
-  bills: FeedBill[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
+interface FeedInfiniteData {
+  pages: Array<{
+    bills: FeedBill[];
+    totalCount: number;
+    page: number;
+    pageSize: number;
+  }>;
+  pageParams: unknown[];
 }
 
 function patchFeedBill(
   billId: string,
   result: BillRelevanceResponse
-): (current: FeedQueryData | undefined) => FeedQueryData | undefined {
+): (current: FeedInfiniteData | undefined) => FeedInfiniteData | undefined {
   return (current) => {
-    if (!current?.bills) return current;
+    if (!current?.pages) return current;
     return {
       ...current,
-      bills: current.bills.map((bill) =>
-        bill.id === billId
-          ? {
-              ...bill,
-              relevanceScore: result.score,
-              relevanceDataCompleteness: result.data_completeness,
-              relevanceComputedAt: result.computed_at,
-            }
-          : bill
-      ),
+      pages: current.pages.map((page) => ({
+        ...page,
+        bills: page.bills.map((bill) =>
+          bill.id === billId
+            ? {
+                ...bill,
+                relevanceScore: result.score,
+                relevanceDataCompleteness: result.data_completeness,
+                relevanceComputedAt: result.computed_at,
+              }
+            : bill
+        ),
+      })),
     };
   };
 }
@@ -60,7 +66,7 @@ export function useComputeRelevance() {
   return useMutation({
     mutationFn: (billId: string) => computeBillRelevance(billId),
     onSuccess: (result, billId) => {
-      queryClient.setQueriesData<FeedQueryData>(
+      queryClient.setQueriesData<FeedInfiniteData>(
         { queryKey: ["bills", "feed"] },
         patchFeedBill(billId, result)
       );
@@ -68,7 +74,6 @@ export function useComputeRelevance() {
         ["bills", "detail", billId],
         patchDetailBill(billId, result)
       );
-      void queryClient.invalidateQueries({ queryKey: ["bills"] });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to compute relevance");

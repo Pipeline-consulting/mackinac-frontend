@@ -221,6 +221,41 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_notes: {
+        Row: {
+          author_id: string | null
+          bill_id: string
+          content: string
+          created_at: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          bill_id: string
+          content: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          bill_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_notes_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_documents: {
         Row: {
           bill_id: string
@@ -325,6 +360,50 @@ export type Database = {
             foreignKeyName: "bill_status_history_bill_id_fkey"
             columns: ["bill_id"]
             isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mcpp_positions: {
+        Row: {
+          bill_id: string
+          director_assignment: string | null
+          id: string
+          is_published: boolean
+          position: string | null
+          priority: string | null
+          set_at: string
+          set_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          bill_id: string
+          director_assignment?: string | null
+          id?: string
+          is_published?: boolean
+          position?: string | null
+          priority?: string | null
+          set_at?: string
+          set_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bill_id?: string
+          director_assignment?: string | null
+          id?: string
+          is_published?: boolean
+          position?: string | null
+          priority?: string | null
+          set_at?: string
+          set_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcpp_positions_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
             referencedRelation: "bills"
             referencedColumns: ["id"]
           },
