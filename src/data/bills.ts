@@ -103,7 +103,7 @@ export const STATUS_LABELS: Record<BillStatusDb, string> = Object.fromEntries(
 
 export const STATUS_BADGE_COLORS: Record<string, string> = {
   Introduced: "bg-slate-100 text-slate-700 border-slate-200",
-  "In Committee": "bg-sky-50 text-sky-700 border-sky-200",
+  "In Committee": "bg-yellow-50 text-yellow-700 border-yellow-200",
   "Committee Passed": "bg-orange-50 text-orange-700 border-orange-200",
   "Passed House": "bg-blue-50 text-blue-700 border-blue-200",
   "Passed Senate": "bg-indigo-50 text-indigo-700 border-indigo-200",

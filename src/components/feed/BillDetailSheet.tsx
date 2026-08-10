@@ -7,6 +7,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +35,7 @@ import {
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
+  formatCycleLabel,
   impactAreaBadgeClass,
   statusLabel,
   type BillPriority,
@@ -124,9 +126,13 @@ export function BillDetailSheet({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <span className="text-lg font-semibold text-shakespeare-600">
                       {bill.billNumber}
                     </span>
+                    <Badge variant="outline">{bill.chamber}</Badge>
+                    <Badge variant="secondary" className="font-normal">
+                      {formatCycleLabel(bill.legislativeCycle)}
+                    </Badge>
                     <SheetTitle className="text-lg font-semibold leading-snug">
                       {bill.title}
                     </SheetTitle>
@@ -150,7 +156,7 @@ export function BillDetailSheet({
                       className={cn(
                         "text-[10px] px-2 py-0.5 rounded-full border font-medium",
                         STATUS_BADGE_COLORS[bill.statusLabel] ||
-                          "bg-sky-50 text-sky-700 border-sky-200"
+                          "bg-slate-100 text-slate-600"
                       )}
                     >
                       {bill.statusLabel}
@@ -159,11 +165,6 @@ export function BillDetailSheet({
                       billId={bill.id}
                       score={bill.relevanceScore}
                       dataCompleteness={bill.relevanceDataCompleteness}
-                      className={
-                        bill.relevanceScore != null
-                          ? "bg-slate-800 text-white border-slate-800"
-                          : undefined
-                      }
                     />
                   </div>
                 </div>
@@ -190,14 +191,7 @@ export function BillDetailSheet({
                       })
                     }
                   >
-                    <SelectTrigger
-                      className={cn(
-                        "h-9 text-sm",
-                        bill.priority
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : ""
-                      )}
-                    >
+                    <SelectTrigger className="h-9 text-sm">
                       <SelectValue placeholder="Set priority" />
                     </SelectTrigger>
                     <SelectContent>
@@ -243,14 +237,7 @@ export function BillDetailSheet({
                       })
                     }
                   >
-                    <SelectTrigger
-                      className={cn(
-                        "h-9 text-sm",
-                        bill.isPublished
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : ""
-                      )}
-                    >
+                    <SelectTrigger className="h-9 text-sm">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
