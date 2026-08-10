@@ -1,11 +1,14 @@
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import {
   type FeedBill,
   isDummyReintroduction,
+  STATUS_BADGE_COLORS,
+  impactAreaBadgeClass,
   impactAreaBorderClass,
 } from "@/data/bills";
 
@@ -19,10 +22,6 @@ const PRIORITY_TEXT: Record<string, string> = {
   medium: "text-amber-700 font-medium",
   low: "text-muted-foreground",
 };
-
-function isResolution(billType: string): boolean {
-  return billType === "HR" || billType === "SR" || billType.endsWith("R");
-}
 
 export function BillCard({ bill, onOpen }: BillCardProps) {
   const primaryImpact = bill.impactAreas[0];
@@ -51,16 +50,12 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2 flex-wrap mb-1.5">
-            {isResolution(bill.billType) ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-                {bill.billNumber}
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">
-                {bill.billNumber}
-              </span>
-            )}
+            <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
+              {bill.billNumber}
+            </span>
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+              {bill.chamber}
+            </Badge>
             <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>
           </div>
 
@@ -78,8 +73,6 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
                 <span>{bill.committee}</span>
               </>
             )}
-            <span className="mx-1.5">&middot;</span>
-            <span>{bill.statusLabel}</span>
             {bill.priority && (
               <>
                 <span className="mx-1.5">&middot;</span>
@@ -95,8 +88,37 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             )}
           </p>
 
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span
+              className={cn(
+                "text-[10px] px-2 py-0.5 rounded-full border font-medium",
+                STATUS_BADGE_COLORS[bill.statusLabel] ||
+                  "bg-slate-100 text-slate-600"
+              )}
+            >
+              {bill.statusLabel}
+            </span>
+            {bill.impactAreas.slice(0, 2).map((area) => (
+              <span
+                key={area}
+                className={cn(
+                  "text-[10px] px-2 py-0.5 rounded-full border font-medium max-w-[200px] truncate",
+                  impactAreaBadgeClass(area)
+                )}
+                title={area}
+              >
+                {area}
+              </span>
+            ))}
+            {bill.impactAreas.length > 2 && (
+              <span className="text-[10px] text-muted-foreground">
+                +{bill.impactAreas.length - 2} more
+              </span>
+            )}
+          </div>
+
           {showReintroduction && (
-            <span className="inline-flex items-center gap-1 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] italic text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] italic text-muted-foreground mt-2">
               <RefreshCw className="h-2.5 w-2.5" />
               Reintroduction
             </span>
