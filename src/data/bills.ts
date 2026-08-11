@@ -176,6 +176,7 @@ export interface DbMcppPosition {
   director_assignment: string | null;
   workflow_status?: string | null;
   is_published: boolean;
+  set_by?: string | null;
   set_at?: string;
   updated_at?: string;
 }
@@ -185,6 +186,7 @@ export interface DbBillNote {
   bill_id: string;
   content: string;
   author_id: string;
+  is_pinned: boolean;
   created_at: string;
   updated_at?: string;
 }
@@ -280,6 +282,9 @@ export interface FeedBill {
   priority: BillPriority | null;
   director: string | null;
   isPublished: boolean;
+  /** auth.users id of who last set the MCPP position row. */
+  positionSetBy: string | null;
+  positionSetAt: string | null;
 }
 
 /** Mirrors BT-06 `session_stats` (client-side until get-bill-list lands). */
@@ -392,6 +397,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     priority: mcpp?.priority ?? null,
     director: mcpp?.director_assignment?.trim() || null,
     isPublished: mcpp?.is_published ?? false,
+    positionSetBy: mcpp?.set_by ?? null,
+    positionSetAt: mcpp?.set_at ?? null,
   };
 }
 

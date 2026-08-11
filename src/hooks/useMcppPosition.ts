@@ -20,7 +20,8 @@ export interface UpsertMcppPositionInput {
 
 function patchFeedBill(
   bill: FeedBill,
-  patch: UpsertMcppPositionInput
+  patch: UpsertMcppPositionInput,
+  meta?: Pick<FeedBill, "positionSetBy" | "positionSetAt">
 ): FeedBill {
   return {
     ...bill,
@@ -29,7 +30,25 @@ function patchFeedBill(
     director: patch.director !== undefined ? patch.director : bill.director,
     isPublished:
       patch.isPublished !== undefined ? patch.isPublished : bill.isPublished,
+    positionSetBy:
+      meta?.positionSetBy !== undefined
+        ? meta.positionSetBy
+        : bill.positionSetBy,
+    positionSetAt:
+      meta?.positionSetAt !== undefined
+        ? meta.positionSetAt
+        : bill.positionSetAt,
   };
+}
+
+function sortNotesPinnedFirst(notes: DbBillNote[]): DbBillNote[] {
+  return [...notes].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+    if (pinDiff !== 0) return pinDiff;
+    return (
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  });
 }
 
 export function useUpsertMcppPosition() {
@@ -37,9 +56,14 @@ export function useUpsertMcppPosition() {
 
   return useMutation({
     mutationFn: async (input: UpsertMcppPositionInput): Promise<DbMcppPosition> => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
       const payload: {
         bill_id: string;
         set_at: string;
+        set_by?: string | null;
         position?: McppPositionValue | null;
         priority?: BillPriority | null;
         director_assignment?: string | null;
@@ -48,6 +72,7 @@ export function useUpsertMcppPosition() {
         bill_id: input.billId,
         set_at: new Date().toISOString(),
       };
+      if (user?.id) payload.set_by = user.id;
       if (input.position !== undefined) payload.position = input.position;
       if (input.priority !== undefined) payload.priority = input.priority;
       if (input.director !== undefined) {
@@ -60,34 +85,56 @@ export function useUpsertMcppPosition() {
       const { data, error } = await supabase
         .from("mcpp_positions")
         .upsert(payload, { onConflict: "bill_id" })
-        .select("position, priority, director_assignment, is_published")
+        .select(
+          "position, priority, director_assignment, is_published, set_by, set_at"
+        )
         .single();
 
       if (error) throw error;
       return data as DbMcppPosition;
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: async (data, variables) => {
+      const meta = {
+        positionSetBy: data.set_by ?? null,
+        positionSetAt: data.set_at ?? null,
+      };
+
       // Patch infinite feed pages in place for snappy UI.
       queryClient.setQueriesData(
         { queryKey: ["bills", "feed"] },
         (old: unknown) => {
           if (!old || typeof old !== "object") return old;
-          const data = old as {
+          const feed = old as {
             pages?: Array<{ bills: FeedBill[]; [k: string]: unknown }>;
             pageParams?: unknown[];
           };
-          if (!data.pages) return old;
+          if (!feed.pages) return old;
           return {
-            ...data,
-            pages: data.pages.map((page) => ({
+            ...feed,
+            pages: feed.pages.map((page) => ({
               ...page,
               bills: page.bills.map((b) =>
-                b.id === variables.billId ? patchFeedBill(b, variables) : b
+                b.id === variables.billId
+                  ? patchFeedBill(b, variables, meta)
+                  : b
               ),
             })),
           };
         }
       );
+
+      let positionSetterLabel: string | null | undefined;
+      if (data.set_by) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("name, email")
+          .eq("id", data.set_by)
+          .maybeSingle();
+        positionSetterLabel =
+          profile?.name?.trim() ||
+          profile?.email?.trim() ||
+          null;
+      }
 
       queryClient.setQueryData(
         ["bills", "detail", variables.billId],
@@ -95,7 +142,11 @@ export function useUpsertMcppPosition() {
           if (!old) return old;
           return {
             ...old,
-            bill: patchFeedBill(old.bill, variables),
+            bill: patchFeedBill(old.bill, variables, meta),
+            positionSetterLabel:
+              positionSetterLabel !== undefined
+                ? positionSetterLabel
+                : old.positionSetterLabel,
           };
         }
       );
@@ -138,7 +189,8 @@ export function useAddBillNote() {
         .single();
 
       if (error) throw error;
-      return data as DbBillNote;
+      const note = data as DbBillNote & { is_pinned?: boolean | null };
+      return { ...note, is_pinned: Boolean(note.is_pinned) };
     },
     onSuccess: (note, variables) => {
       queryClient.setQueryData(
@@ -147,7 +199,7 @@ export function useAddBillNote() {
           if (!old) return old;
           return {
             ...old,
-            notes: [note, ...(old.notes ?? [])],
+            notes: sortNotesPinnedFirst([note, ...(old.notes ?? [])]),
           };
         }
       );
@@ -158,6 +210,52 @@ export function useAddBillNote() {
           error.message?.includes("schema cache")
           ? "Note save failed — apply the bill_notes migration first."
           : error.message || "Failed to save note"
+      );
+    },
+  });
+}
+
+export function useToggleBillNotePin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      billId: string;
+      noteId: string;
+      isPinned: boolean;
+    }): Promise<DbBillNote> => {
+      const { data, error } = await supabase
+        .from("bill_notes")
+        .update({ is_pinned: input.isPinned })
+        .eq("id", input.noteId)
+        .eq("bill_id", input.billId)
+        .select("*")
+        .single();
+
+      if (error) throw error;
+      const note = data as DbBillNote & { is_pinned?: boolean | null };
+      return { ...note, is_pinned: Boolean(note.is_pinned) };
+    },
+    onSuccess: (note, variables) => {
+      queryClient.setQueryData(
+        ["bills", "detail", variables.billId],
+        (old: BillDetailData | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            notes: sortNotesPinnedFirst(
+              (old.notes ?? []).map((n) => (n.id === note.id ? note : n))
+            ),
+          };
+        }
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(
+        error.message?.includes("is_pinned") ||
+          error.message?.includes("schema cache")
+          ? "Pin failed — apply the bill_notes.is_pinned migration first."
+          : error.message || "Failed to update note"
       );
     },
   });

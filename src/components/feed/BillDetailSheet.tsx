@@ -1,15 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { ExternalLink, Globe, Loader2 } from "lucide-react";
+import { ExternalLink, Globe, Loader2, Pin, PinOff } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import {
   useAddBillNote,
+  useToggleBillNotePin,
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
@@ -66,15 +76,18 @@ export function BillDetailSheet({
   const { data, isLoading, error } = useBillDetail(billId);
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
+  const toggleNotePin = useToggleBillNotePin();
   const [tab, setTab] = useState("summary");
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setTab("summary");
     setPreferredDocId(null);
     setNoteDraft("");
+    setPublishConfirmOpen(false);
   }, [billId, open]);
 
   const bill = data?.bill;
@@ -82,6 +95,7 @@ export function BillDetailSheet({
   const documents = data?.documents ?? [];
   const notes = data?.notes ?? [];
   const fullTextUrl = data?.raw.full_text_url ?? null;
+  const positionSetterLabel = data?.positionSetterLabel;
 
   const currentStepIndex = bill?.status
     ? TIMELINE_STEPS.indexOf(bill.status)
@@ -102,11 +116,31 @@ export function BillDetailSheet({
     );
   };
 
+  const handleVisibilityChange = (value: string) => {
+    if (!bill) return;
+    if (value === "public" && !bill.isPublished) {
+      setPublishConfirmOpen(true);
+      return;
+    }
+    upsertPosition.mutate({
+      billId: bill.id,
+      isPublished: value === "public",
+    });
+  };
+
+  const confirmPublish = () => {
+    if (!bill) return;
+    upsertPosition.mutate(
+      { billId: bill.id, isPublished: true },
+      { onSettled: () => setPublishConfirmOpen(false) }
+    );
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-[720px] p-0 flex flex-col"
+        className="w-full sm:max-w-[720px] p-0 gap-0 flex flex-col h-full overflow-hidden"
       >
         {isLoading && (
           <div className="flex flex-1 items-center justify-center">
@@ -121,8 +155,8 @@ export function BillDetailSheet({
         )}
 
         {!isLoading && !error && bill && (
-          <>
-            <SheetHeader className="px-6 pt-6 pb-4 border-b space-y-3 text-left">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <SheetHeader className="shrink-0 px-6 pt-6 pb-4 border-b space-y-3 text-left">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -138,7 +172,7 @@ export function BillDetailSheet({
                     </SheetTitle>
                   </div>
                   {bill.summary && (
-                    <p className="text-sm text-muted-foreground leading-relaxed">
+                    <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
                       {bill.summary}
                     </p>
                   )}
@@ -230,12 +264,7 @@ export function BillDetailSheet({
                 <ControlField label="Visibility">
                   <Select
                     value={bill.isPublished ? "public" : "private"}
-                    onValueChange={(v) =>
-                      upsertPosition.mutate({
-                        billId: bill.id,
-                        isPublished: v === "public",
-                      })
-                    }
+                    onValueChange={handleVisibilityChange}
                   >
                     <SelectTrigger className="h-9 text-sm">
                       <SelectValue />
@@ -252,18 +281,29 @@ export function BillDetailSheet({
                   </Select>
                 </ControlField>
               </div>
+
+              {bill.positionSetAt && (
+                <p className="text-[11px] text-muted-foreground">
+                  Position set
+                  {positionSetterLabel || bill.positionSetBy
+                    ? ` by ${positionSetterLabel || "staff"}`
+                    : ""}
+                  {" · "}
+                  {format(new Date(bill.positionSetAt), "MMM d, yyyy · h:mm a")}
+                </p>
+              )}
             </SheetHeader>
 
-            <div className="px-6 pt-4">
+            <div className="shrink-0 px-6 pt-4">
               <AiSuggestionCard />
             </div>
 
             <Tabs
               value={tab}
               onValueChange={setTab}
-              className="flex-1 flex flex-col min-h-0"
+              className="flex flex-col"
             >
-              <TabsList className="mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1">
+              <TabsList className="sticky top-0 z-10 mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b rounded-none pb-2">
                 <TabsTrigger value="summary">Summary</TabsTrigger>
                 <TabsTrigger value="status">Status timeline</TabsTrigger>
                 <TabsTrigger value="notes">
@@ -276,8 +316,29 @@ export function BillDetailSheet({
                 <TabsTrigger value="full-text">Full text</TabsTrigger>
               </TabsList>
 
-              <ScrollArea className="flex-1 px-6 pb-6">
+              <div className="px-6 pb-8">
                 <TabsContent value="summary" className="mt-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">
+                        Sponsor
+                      </p>
+                      <p className="text-sm">{bill.sponsor}</p>
+                    </div>
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">
+                        Introduced
+                      </p>
+                      <p className="text-sm">
+                        {bill.introducedDate
+                          ? format(
+                              new Date(bill.introducedDate + "T12:00:00"),
+                              "MMM d, yyyy"
+                            )
+                          : "—"}
+                      </p>
+                    </div>
+                  </div>
                   {bill.summary && (
                     <div>
                       <span className="inline-flex mb-2 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -456,12 +517,43 @@ export function BillDetailSheet({
                     {notes.map((note) => (
                       <li
                         key={note.id}
-                        className="rounded-md border bg-muted/20 p-3"
+                        className={cn(
+                          "rounded-md border bg-muted/20 p-3",
+                          note.is_pinned && "border-shakespeare-200 bg-shakespeare-50/40"
+                        )}
                       >
-                        <p className="text-sm whitespace-pre-wrap">
-                          {note.content}
-                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm whitespace-pre-wrap flex-1">
+                            {note.content}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 shrink-0"
+                            title={note.is_pinned ? "Unpin note" : "Pin note"}
+                            disabled={
+                              toggleNotePin.isPending &&
+                              toggleNotePin.variables?.noteId === note.id
+                            }
+                            onClick={() => {
+                              if (!billId) return;
+                              toggleNotePin.mutate({
+                                billId,
+                                noteId: note.id,
+                                isPinned: !note.is_pinned,
+                              });
+                            }}
+                          >
+                            {note.is_pinned ? (
+                              <PinOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Pin className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        </div>
                         <p className="text-[11px] text-muted-foreground mt-2">
+                          {note.is_pinned ? "Pinned · " : ""}
                           {format(new Date(note.created_at), "MMM d, yyyy · h:mm a")}
                         </p>
                       </li>
@@ -535,11 +627,40 @@ export function BillDetailSheet({
                     preferredDocumentId={preferredDocId}
                   />
                 </TabsContent>
-              </ScrollArea>
+              </div>
             </Tabs>
-          </>
+          </div>
         )}
       </SheetContent>
+
+      <AlertDialog
+        open={publishConfirmOpen}
+        onOpenChange={setPublishConfirmOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Make this position public?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Publishing will make this bill&apos;s MCPP position visible as
+              public. You can switch it back to private later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={upsertPosition.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={upsertPosition.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                confirmPublish();
+              }}
+            >
+              {upsertPosition.isPending ? "Publishing…" : "Publish"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }
