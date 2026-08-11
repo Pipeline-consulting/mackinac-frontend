@@ -42,8 +42,16 @@ export type McppPositionValue =
 
 export type BillPriority = "high" | "medium" | "low";
 
-/** Filter value for the "All Bills" position dropdown. */
-export type PositionFilter = McppPositionValue | "all" | "unset";
+/**
+ * Filter value for the position control.
+ * - `positioned` = any bill with an mcpp_positions row (session stats pill)
+ * - `unset` = no mcpp_positions row / null position
+ */
+export type PositionFilter =
+  | McppPositionValue
+  | "all"
+  | "unset"
+  | "positioned";
 
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
 
@@ -274,12 +282,11 @@ export interface FeedBill {
   isPublished: boolean;
 }
 
+/** Mirrors BT-06 `session_stats` (client-side until get-bill-list lands). */
 export interface BillFeedStats {
-  total: number;
-  house: number;
-  senate: number;
-  inCommittee: number;
-  signed: number;
+  totalTracked: number;
+  totalPositioned: number;
+  totalHighPriority: number;
 }
 
 export function chamberFromBillType(billType: BillType): BillChamber {
