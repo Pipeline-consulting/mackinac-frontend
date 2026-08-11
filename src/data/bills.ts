@@ -26,13 +26,19 @@ export type BillSortOption =
   | "oldest"
   | "introduced_date";
 
-/** MCPP stance on a bill (Figma Bill Feed). `none` = deliberate "No position". */
+/**
+ * MCPP stance on a bill.
+ * - `null` / missing row = unset ("Set position")
+ * - `none` = deliberate "No position"
+ * - `unimportant` = explicitly deprioritized / not relevant (Cami / PIP-675)
+ */
 export type McppPositionValue =
   | "support"
   | "oppose"
   | "watching"
   | "neutral"
-  | "none";
+  | "none"
+  | "unimportant";
 
 export type BillPriority = "high" | "medium" | "low";
 
@@ -57,6 +63,7 @@ export const POSITION_OPTIONS: {
   { value: "watching", label: "Watching" },
   { value: "neutral", label: "Neutral" },
   { value: "none", label: "No position" },
+  { value: "unimportant", label: "Unimportant" },
 ];
 
 export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
@@ -159,6 +166,7 @@ export interface DbMcppPosition {
   position: McppPositionValue | null;
   priority: BillPriority | null;
   director_assignment: string | null;
+  workflow_status?: string | null;
   is_published: boolean;
   set_at?: string;
   updated_at?: string;
@@ -168,7 +176,7 @@ export interface DbBillNote {
   id: string;
   bill_id: string;
   content: string;
-  author_id: string | null;
+  author_id: string;
   created_at: string;
   updated_at?: string;
 }

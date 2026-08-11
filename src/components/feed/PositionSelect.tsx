@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Ban,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -48,6 +49,11 @@ const POSITION_STYLES: Record<
     button: "bg-slate-500 hover:bg-slate-600 text-white border-transparent",
     icon: <CircleDashed className="h-3.5 w-3.5" />,
     label: "No position",
+  },
+  unimportant: {
+    button: "bg-zinc-700 hover:bg-zinc-800 text-white border-transparent",
+    icon: <Ban className="h-3.5 w-3.5" />,
+    label: "Unimportant",
   },
 };
 
@@ -126,7 +132,8 @@ export function PositionSelect({
                   opt.value === "oppose" && "bg-red-700",
                   opt.value === "watching" && "bg-blue-700",
                   opt.value === "neutral" && "bg-amber-600",
-                  opt.value === "none" && "bg-slate-500"
+                  opt.value === "none" && "bg-slate-500",
+                  opt.value === "unimportant" && "bg-zinc-700"
                 )}
               >
                 {optStyle.icon}
