@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, X, FileText, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Search, X, FileText, Loader2, Circle } from "lucide-react";
 
 import { BillCard } from "@/components/feed/BillCard";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
@@ -14,14 +14,15 @@ import {
 } from "@/components/ui/select";
 import {
   BILL_STATUS_OPTIONS,
-  BILLS_PAGE_SIZE,
   CHAMBERS,
   DEFAULT_LEGISLATIVE_CYCLE,
+  POSITION_OPTIONS,
   formatCycleLabel,
   groupDateKey,
   type BillChamber,
-  type BillSortField,
+  type BillSortOption,
   type BillStatusDb,
+  type PositionFilter,
 } from "@/data/bills";
 import {
   useBillFeedStats,
@@ -36,8 +37,8 @@ export default function FeedPage() {
   const [chamberFilter, setChamberFilter] = useState<BillChamber | "all">("all");
   const [statusFilter, setStatusFilter] = useState<BillStatusDb | "all">("all");
   const [impactFilter, setImpactFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<BillSortField>("last_action_at");
-  const [page, setPage] = useState(0);
+  const [positionFilter, setPositionFilter] = useState<PositionFilter>("all");
+  const [sort, setSort] = useState<BillSortOption>("newest");
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [cycle, setCycle] = useState(DEFAULT_LEGISLATIVE_CYCLE);
@@ -62,24 +63,39 @@ export default function FeedPage() {
       chamber: chamberFilter,
       status: statusFilter,
       impactArea: impactFilter,
+      position: positionFilter,
       search: debouncedSearch,
-      sortBy,
-      page,
-      pageSize: BILLS_PAGE_SIZE,
+      sort,
     }),
-    [cycle, chamberFilter, statusFilter, impactFilter, debouncedSearch, sortBy, page]
+    [
+      cycle,
+      chamberFilter,
+      statusFilter,
+      impactFilter,
+      positionFilter,
+      debouncedSearch,
+      sort,
+    ]
   );
 
-  const { data, isLoading, isFetching, error } = useBills(filters);
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    error,
+  } = useBills(filters);
   const { data: stats } = useBillFeedStats(cycle);
   const { data: impactAreas = [] } = useBillImpactAreas(cycle);
 
   const bills = data?.bills ?? [];
   const totalCount = data?.totalCount ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalCount / BILLS_PAGE_SIZE));
+  const loadedCount = data?.loadedCount ?? bills.length;
 
   const groupedBills = useMemo(() => {
-    if (sortBy !== "last_action_at") return null;
+    if (sort !== "newest" && sort !== "oldest") return null;
     const groups: Record<string, typeof bills> = {};
     for (const bill of bills) {
       const key = groupDateKey(bill.lastActionAt);
@@ -87,11 +103,10 @@ export default function FeedPage() {
       groups[key].push(bill);
     }
     return groups;
-  }, [bills, sortBy]);
+  }, [bills, sort]);
 
   const handleSearchSubmit = () => {
     setDebouncedSearch(searchQuery.trim());
-    setPage(0);
   };
 
   const handleOpenBill = (billId: string) => {
@@ -101,24 +116,26 @@ export default function FeedPage() {
 
   const handleCycleChange = (nextCycle: string) => {
     setCycle(nextCycle);
-    setPage(0);
     setImpactFilter("all");
     setDetailOpen(false);
     setSelectedBillId(null);
   };
 
-  const activeFilterCount = [chamberFilter, statusFilter, impactFilter].filter(
-    (f) => f !== "all"
-  ).length;
+  const activeFilterCount = [
+    chamberFilter,
+    statusFilter,
+    impactFilter,
+    positionFilter,
+  ].filter((f) => f !== "all").length;
 
   const clearFilters = () => {
     setChamberFilter("all");
     setStatusFilter("all");
     setImpactFilter("all");
+    setPositionFilter("all");
     setSearchQuery("");
     setDebouncedSearch("");
-    setSortBy("last_action_at");
-    setPage(0);
+    setSort("newest");
   };
 
   return (
@@ -166,7 +183,7 @@ export default function FeedPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearchSubmit()}
-                placeholder="Search bills, sponsors, keywords…"
+                placeholder="Search bills..."
                 className="pl-9 w-64 h-8 text-xs"
               />
               {searchQuery && (
@@ -175,7 +192,6 @@ export default function FeedPage() {
                   onClick={() => {
                     setSearchQuery("");
                     setDebouncedSearch("");
-                    setPage(0);
                   }}
                   className="absolute right-2 top-1/2 -translate-y-1/2"
                 >
@@ -183,19 +199,42 @@ export default function FeedPage() {
                 </button>
               )}
             </div>
-            <Button size="sm" variant="secondary" className="h-8 text-xs" onClick={handleSearchSubmit}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-8 text-xs"
+              onClick={handleSearchSubmit}
+            >
               Search
             </Button>
           </div>
 
           <div className="flex items-center gap-2 ml-auto flex-wrap">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              {isFetching && <Loader2 className="h-3 w-3 animate-spin" />}
-              {totalCount.toLocaleString()} bills
-              {totalCount > BILLS_PAGE_SIZE && (
-                <> · page {page + 1} of {totalPages}</>
+              {isFetching && !isFetchingNextPage && (
+                <Loader2 className="h-3 w-3 animate-spin" />
               )}
+              {loadedCount.toLocaleString()} of {totalCount.toLocaleString()}{" "}
+              bills
             </span>
+
+            <Select
+              value={positionFilter}
+              onValueChange={(v) => setPositionFilter(v as PositionFilter)}
+            >
+              <SelectTrigger className="w-[130px] h-8 text-xs">
+                <SelectValue placeholder="All Bills" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Bills</SelectItem>
+                {POSITION_OPTIONS.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+                <SelectItem value="unset">Unset</SelectItem>
+              </SelectContent>
+            </Select>
 
             <Select value={cycle} onValueChange={handleCycleChange}>
               <SelectTrigger className="w-[180px] h-8 text-xs">
@@ -214,10 +253,7 @@ export default function FeedPage() {
 
             <Select
               value={chamberFilter}
-              onValueChange={(v) => {
-                setChamberFilter(v as BillChamber | "all");
-                setPage(0);
-              }}
+              onValueChange={(v) => setChamberFilter(v as BillChamber | "all")}
             >
               <SelectTrigger className="w-[130px] h-8 text-xs">
                 <SelectValue placeholder="Chamber" />
@@ -234,10 +270,7 @@ export default function FeedPage() {
 
             <Select
               value={statusFilter}
-              onValueChange={(v) => {
-                setStatusFilter(v as BillStatusDb | "all");
-                setPage(0);
-              }}
+              onValueChange={(v) => setStatusFilter(v as BillStatusDb | "all")}
             >
               <SelectTrigger className="w-[150px] h-8 text-xs">
                 <SelectValue placeholder="Status" />
@@ -252,18 +285,12 @@ export default function FeedPage() {
               </SelectContent>
             </Select>
 
-            <Select
-              value={impactFilter}
-              onValueChange={(v) => {
-                setImpactFilter(v);
-                setPage(0);
-              }}
-            >
+            <Select value={impactFilter} onValueChange={setImpactFilter}>
               <SelectTrigger className="w-[180px] h-8 text-xs">
                 <SelectValue placeholder="Impact" />
               </SelectTrigger>
               <SelectContent className="max-h-64">
-                <SelectItem value="all">All impact areas</SelectItem>
+                <SelectItem value="all">All Impact Areas</SelectItem>
                 {impactAreas.map((area) => (
                   <SelectItem key={area} value={area} className="text-xs">
                     {area}
@@ -273,22 +300,22 @@ export default function FeedPage() {
             </Select>
 
             <Select
-              value={sortBy}
-              onValueChange={(v) => {
-                setSortBy(v as BillSortField);
-                setPage(0);
-              }}
+              value={sort}
+              onValueChange={(v) => setSort(v as BillSortOption)}
             >
-              <SelectTrigger className="w-[160px] h-8 text-xs">
+              <SelectTrigger className="w-[150px] h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="last_action_at">Recent action</SelectItem>
+                <SelectItem value="newest">Newest First</SelectItem>
+                <SelectItem value="oldest">Oldest First</SelectItem>
                 <SelectItem value="introduced_date">Introduced date</SelectItem>
               </SelectContent>
             </Select>
 
-            {(activeFilterCount > 0 || debouncedSearch || sortBy !== "last_action_at") && (
+            {(activeFilterCount > 0 ||
+              debouncedSearch ||
+              sort !== "newest") && (
               <button
                 type="button"
                 onClick={clearFilters}
@@ -327,7 +354,11 @@ export default function FeedPage() {
                 </h4>
                 <div className="space-y-3">
                   {dateBills.map((bill) => (
-                    <BillCard key={bill.id} bill={bill} onOpen={handleOpenBill} />
+                    <BillCard
+                      key={bill.id}
+                      bill={bill}
+                      onOpen={handleOpenBill}
+                    />
                   ))}
                 </div>
               </div>
@@ -341,28 +372,21 @@ export default function FeedPage() {
           </div>
         )}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-3 pt-4">
+        {hasNextPage && (
+          <div className="flex items-center justify-center pt-4">
             <Button
               variant="outline"
               size="sm"
-              disabled={page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="gap-2 text-muted-foreground"
+              disabled={isFetchingNextPage}
+              onClick={() => fetchNextPage()}
             >
-              <ChevronLeft className="h-4 w-4 mr-1" />
-              Previous
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              Page {page + 1} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-              <ChevronRight className="h-4 w-4 ml-1" />
+              {isFetchingNextPage ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Circle className="h-2 w-2 fill-current" />
+              )}
+              Load earlier bills
             </Button>
           </div>
         )}
@@ -380,8 +404,12 @@ export default function FeedPage() {
 function StatPill({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value.toLocaleString()}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <p className="text-lg font-semibold tabular-nums">
+        {value.toLocaleString()}
+      </p>
     </div>
   );
 }

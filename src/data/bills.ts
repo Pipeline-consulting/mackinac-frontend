@@ -20,7 +20,50 @@ export type BillChamber = "House" | "Senate";
 
 export type BillSortField = "last_action_at" | "introduced_date";
 
+/** Sort option shown in the feed filter bar. */
+export type BillSortOption =
+  | "newest"
+  | "oldest"
+  | "introduced_date";
+
+/** MCPP stance on a bill (Figma Bill Feed). `none` = deliberate "No position". */
+export type McppPositionValue =
+  | "support"
+  | "oppose"
+  | "watching"
+  | "neutral"
+  | "none";
+
+export type BillPriority = "high" | "medium" | "low";
+
+/** Filter value for the "All Bills" position dropdown. */
+export type PositionFilter = McppPositionValue | "all" | "unset";
+
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
+
+/** Dummy director options until staff directory is wired (Figma uses J. Hohman). */
+export const DIRECTOR_OPTIONS = [
+  "J. Hohman",
+  "M. Van Beek",
+  "S. Kollmeyer",
+] as const;
+
+export const POSITION_OPTIONS: {
+  value: McppPositionValue;
+  label: string;
+}[] = [
+  { value: "support", label: "Support" },
+  { value: "oppose", label: "Oppose" },
+  { value: "watching", label: "Watching" },
+  { value: "neutral", label: "Neutral" },
+  { value: "none", label: "No position" },
+];
+
+export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
 
 /** Biennial Michigan legislative cycles to probe when discovering sessions. */
 export const KNOWN_LEGISLATIVE_CYCLES = [
@@ -102,6 +145,34 @@ export function impactAreaBorderClass(area: string): string {
   return "border-l-slate-400";
 }
 
+/** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
+export interface DbBillRelevanceScore {
+  score: number;
+  data_completeness: number;
+  computed_at: string;
+}
+
+/** Embedded / standalone `mcpp_positions` row. */
+export interface DbMcppPosition {
+  id?: string;
+  bill_id?: string;
+  position: McppPositionValue | null;
+  priority: BillPriority | null;
+  director_assignment: string | null;
+  is_published: boolean;
+  set_at?: string;
+  updated_at?: string;
+}
+
+export interface DbBillNote {
+  id: string;
+  bill_id: string;
+  content: string;
+  author_id: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface DbBill {
   id: string;
   bill_type: BillType;
@@ -126,6 +197,10 @@ export interface DbBill {
   scraped_at: string | null;
   created_at: string;
   updated_at: string;
+  /** PostgREST embed — object (1:1) or null / absent when unscored. */
+  bill_relevance_scores?: DbBillRelevanceScore | DbBillRelevanceScore[] | null;
+  /** PostgREST embed — object (1:1) or null / absent when unset. */
+  mcpp_positions?: DbMcppPosition | DbMcppPosition[] | null;
 }
 
 export interface DbBillStatusHistory {
@@ -159,7 +234,7 @@ export interface DbBillDocument {
   updated_at: string;
 }
 
-/** Feed card / list row shape (legislature fields only). */
+/** Feed card / list row shape (legislature fields + optional relevance + MCPP). */
 export interface FeedBill {
   id: string;
   billNumber: string;
@@ -181,6 +256,14 @@ export interface FeedBill {
   sourceUrl: string | null;
   sourceId: string;
   summaries: string[];
+  relevanceScore: number | null;
+  relevanceDataCompleteness: number | null;
+  relevanceComputedAt: string | null;
+  /** MCPP stance; null = unset ("Set position"). */
+  position: McppPositionValue | null;
+  priority: BillPriority | null;
+  director: string | null;
+  isPublished: boolean;
 }
 
 export interface BillFeedStats {
@@ -229,8 +312,39 @@ export function parseSummaries(raw: unknown): string[] {
   return [];
 }
 
+/** Normalize PostgREST embed (object | array | null) to a single score row. */
+export function extractRelevanceScore(
+  embedded: DbBill["bill_relevance_scores"]
+): DbBillRelevanceScore | null {
+  if (!embedded) return null;
+  const row = Array.isArray(embedded) ? embedded[0] : embedded;
+  if (!row || typeof row.score !== "number") return null;
+  return row;
+}
+
+/** Normalize PostgREST embed (object | array | null) to a single MCPP position row. */
+export function extractMcppPosition(
+  embedded: DbBill["mcpp_positions"]
+): DbMcppPosition | null {
+  if (!embedded) return null;
+  const row = Array.isArray(embedded) ? embedded[0] : embedded;
+  if (!row || typeof row !== "object") return null;
+  return row;
+}
+
+/** Deterministic dummy "Reintroduction" chip until cross_cycle_links exist. */
+export function isDummyReintroduction(billId: string): boolean {
+  let hash = 0;
+  for (let i = 0; i < billId.length; i++) {
+    hash = (hash + billId.charCodeAt(i) * (i + 1)) % 7;
+  }
+  return hash === 0;
+}
+
 export function mapDbBillToFeedBill(row: DbBill): FeedBill {
   const status = row.status;
+  const relevance = extractRelevanceScore(row.bill_relevance_scores);
+  const mcpp = extractMcppPosition(row.mcpp_positions);
   return {
     id: row.id,
     billNumber: formatBillNumber(row.bill_type, row.bill_number),
@@ -255,7 +369,23 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sourceUrl: row.source_url,
     sourceId: row.source_id,
     summaries: parseSummaries(row.summaries),
+    relevanceScore: relevance?.score ?? null,
+    relevanceDataCompleteness:
+      relevance != null ? Number(relevance.data_completeness) : null,
+    relevanceComputedAt: relevance?.computed_at ?? null,
+    position: mcpp?.position ?? null,
+    priority: mcpp?.priority ?? null,
+    director: mcpp?.director_assignment?.trim() || null,
+    isPublished: mcpp?.is_published ?? false,
   };
+}
+
+export function sortFieldFromOption(option: BillSortOption): BillSortField {
+  return option === "introduced_date" ? "introduced_date" : "last_action_at";
+}
+
+export function sortAscendingFromOption(option: BillSortOption): boolean {
+  return option === "oldest";
 }
 
 export function groupDateKey(isoDate: string | null): string {
@@ -266,9 +396,10 @@ export function groupDateKey(isoDate: string | null): string {
   const todayKey = today.toDateString();
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-  if (d.toDateString() === todayKey) return "Today";
-  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const short = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (d.toDateString() === todayKey) return `Today · ${short}`;
+  if (d.toDateString() === yesterday.toDateString()) return `Yesterday · ${short}`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function formatCycleLabel(cycle: string): string {

@@ -1771,4 +1771,43 @@ export const api = {
     console.log('✅ [API] PDF exported, size:', blob.size, 'bytes');
     return blob;
   },
-}; 
+};
+
+/** Response from POST /bills/{id}/relevance (PIP-685 Zone A). */
+export interface BillRelevanceResponse {
+  bill_id: string;
+  score: number;
+  data_completeness: number;
+  website_topics: string[];
+  algo_version: string;
+  computed_at: string;
+  cached: boolean;
+}
+
+/** Compute (or fetch cached) bill relevance score via Railway FastAPI. */
+export async function computeBillRelevance(
+  billId: string,
+  options?: { force?: boolean }
+): Promise<BillRelevanceResponse> {
+  const params = options?.force ? '?force=true' : '';
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/relevance${params}`,
+    {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const detail =
+      typeof errorData.detail === 'string'
+        ? errorData.detail
+        : `Failed to compute relevance: ${response.status}`;
+    throw new Error(detail);
+  }
+
+  return response.json();
+} 

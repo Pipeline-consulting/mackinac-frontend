@@ -2,6 +2,56 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.8 (2026-08-11)
+
+### Highlights
+- **Bill relevance on Feed & Detail (PIP-853 / PIP-685):** Show a relevance pill when a score exists, or a compute control to request on-demand scoring; fall back cleanly when the `bill_relevance_scores` embed is unavailable.
+- **MCPP position stamp (PIP-685):** Evolved BillCard / detail workflow with MCPP position select and bill notes support.
+- **Fast topic aggregates (PIP-853):** `bill_relevance_topic_counts` RPC powers topic bill counts without scanning pages of bills.
+- **MichiganVotes topic maps (PIP-908):** Website topic map tables + official MichiganVotes topic override for relevance categorization.
+- **Legislature MCL refs (PIP-910):** `bills.mcl_refs` column for parsed statute citations used in scoring.
+- **Publication density cache (PIP-911):** `bill_relevance_density_cache` table for c2 density inputs.
+- **Position source registry (PIP-885):** `position_source_articles` table for cited / legislative testimony corpus sync.
+- **Bill Feed polish:** Hide committee from feed/detail UI; restore pre-Figma bill card and detail color scheme after layout/workflow updates.
+
+### Technical details
+- Full commit range: `v0.3.7..v0.3.8`
+- Diff summary: 21 files changed, 1888 insertions(+), 225 deletions(-)
+- Bill Feed UI: `src/pages/FeedPage.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/PositionSelect.tsx`, `src/components/feed/AiSuggestionCard.tsx`
+- Hooks / API: `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/hooks/useComputeRelevance.ts`, `src/hooks/useMcppPosition.ts`, `src/data/bills.ts`, `src/lib/api.ts`
+- Supabase migrations (apply before or with deploy):
+  - `20260731000000_position_source_articles.sql`
+  - `20260804000000_mv_prefix_website_topic_map_pip908.sql`
+  - `20260804120000_pip908_official_website_topics.sql`
+  - `20260806000000_bills_mcl_refs_pip910.sql`
+  - `20260807000000_bill_relevance_density_cache_pip911.sql`
+  - `20260808000000_bill_relevance_scores_pip853.sql`
+  - `20260808120000_bill_relevance_topic_counts_rpc.sql`
+  - `20260808180000_mcpp_positions_bill_notes.sql`
+
+### Commits (selected)
+- `9e16d9f` / `#77` - Relevance pill or compute button on Bill Feed and Detail.
+- `200279b` - Fall back when `bill_relevance_scores` embed is unavailable.
+- `1205efc` / `#76` - `bill_relevance_scores` table (PIP-853).
+- `11233fb` / `#78` - `bill_relevance_topic_counts` RPC for fast c1 aggregates.
+- `38a294b` / `#75` - `bill_relevance_density_cache` (PIP-911).
+- `1d563ab` / `#74` - `bills.mcl_refs` (PIP-910).
+- `193b082` / `#72` - PIP-908 website topic map tables.
+- `1eb56ba` / `#73` - Official MichiganVotes website topics override.
+- `71691cd` / `#70` - `position_source_articles` registry (PIP-885).
+- `1b5b5fb` / `#71` - Hide committee from bill feed and detail UI.
+- `4f077cf` / `#79` - Bill Feed / Detail Figma MCPP workflow UI.
+- `d20bccf` / `#80` - Restore pre-Figma bill card and detail color scheme.
+
+### Deployment notes
+- **Supabase:** Apply all pending migrations listed above on production before (or as part of) the frontend deploy. Relevance scoring and topic maps depend on them.
+- **Environment variables:** No new frontend `VITE_*` variables required. Bill Tracker / relevance use existing Supabase client (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`) and API base URL for compute-relevance.
+- Optional (unchanged): `VITE_INACTIVITY_TIMEOUT_MINUTES`, `VITE_INACTIVITY_WARNING_MINUTES`.
+- Deploy with backend **v0.3.11** for on-demand relevance scoring, MCL refs parsing, topic maps, and position-source jobs.
+- Topic-map seed / position-source ingest / density backfill are backend ops — not required for the frontend container itself.
+
+---
+
 ## v0.3.7 (2026-07-30)
 
 ### Highlights
