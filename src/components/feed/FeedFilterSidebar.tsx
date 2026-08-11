@@ -1,0 +1,203 @@
+import { Search, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  CHAMBERS,
+  POSITION_OPTIONS,
+  PRIORITY_OPTIONS,
+  formatCycleLabel,
+  type BillChamber,
+  type BillPriority,
+  type PositionFilter,
+} from "@/data/bills";
+import type { LegislativeCycleOption } from "@/hooks/useBills";
+
+export interface FeedFilterSidebarProps {
+  cycle: string;
+  sessionOptions: LegislativeCycleOption[];
+  positionFilter: PositionFilter;
+  priorityFilter: BillPriority | "all";
+  chamberFilter: BillChamber | "all";
+  searchQuery: string;
+  hasActiveFilters: boolean;
+  onCycleChange: (cycle: string) => void;
+  onPositionChange: (value: PositionFilter) => void;
+  onPriorityChange: (value: BillPriority | "all") => void;
+  onChamberChange: (value: BillChamber | "all") => void;
+  onSearchChange: (value: string) => void;
+  onSearchSubmit: () => void;
+  onClearSearch: () => void;
+  onClearAll: () => void;
+  className?: string;
+  /** Hide the "Filters" heading (e.g. when a Sheet already provides a title). */
+  hideHeading?: boolean;
+}
+
+export function FeedFilterSidebar({
+  cycle,
+  sessionOptions,
+  positionFilter,
+  priorityFilter,
+  chamberFilter,
+  searchQuery,
+  hasActiveFilters,
+  onCycleChange,
+  onPositionChange,
+  onPriorityChange,
+  onChamberChange,
+  onSearchChange,
+  onSearchSubmit,
+  onClearSearch,
+  onClearAll,
+  className,
+  hideHeading = false,
+}: FeedFilterSidebarProps) {
+  return (
+    <aside className={className}>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-2">
+          {!hideHeading && (
+            <h2 className="text-sm font-semibold">Filters</h2>
+          )}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onClearAll}
+              className={
+                hideHeading
+                  ? "text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  : "ml-auto text-xs text-muted-foreground hover:text-foreground transition-colors"
+              }
+            >
+              Clear All Filters
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="feed-search" className="text-xs text-muted-foreground">
+            Search
+          </Label>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              id="feed-search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && onSearchSubmit()}
+              placeholder="Bill number or title..."
+              className="pl-9 h-9 text-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={onClearSearch}
+                className="absolute right-2 top-1/2 -translate-y-1/2"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+              </button>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full h-8 text-xs"
+            onClick={onSearchSubmit}
+          >
+            Search
+          </Button>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Cycle</Label>
+          <Select value={cycle} onValueChange={onCycleChange}>
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="Session" />
+            </SelectTrigger>
+            <SelectContent>
+              {sessionOptions.map(({ cycle: optionCycle, billCount }) => (
+                <SelectItem key={optionCycle} value={optionCycle}>
+                  {billCount > 0
+                    ? `${formatCycleLabel(optionCycle)} (${billCount.toLocaleString()})`
+                    : formatCycleLabel(optionCycle)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Position</Label>
+          <Select
+            value={positionFilter}
+            onValueChange={(v) => onPositionChange(v as PositionFilter)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Bills" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Bills</SelectItem>
+              <SelectItem value="positioned">Positioned</SelectItem>
+              {POSITION_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+              <SelectItem value="unset">Unpositioned</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Priority</Label>
+          <Select
+            value={priorityFilter}
+            onValueChange={(v) => onPriorityChange(v as BillPriority | "all")}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Priorities" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priorities</SelectItem>
+              {PRIORITY_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Chamber</Label>
+          <Select
+            value={chamberFilter}
+            onValueChange={(v) => onChamberChange(v as BillChamber | "all")}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="Chamber" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Both</SelectItem>
+              {CHAMBERS.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </aside>
+  );
+}
