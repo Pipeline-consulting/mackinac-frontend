@@ -123,12 +123,16 @@ export function useAddBillNote() {
         data: { user },
       } = await supabase.auth.getUser();
 
+      if (!user?.id) {
+        throw new Error("Sign in required to add notes");
+      }
+
       const { data, error } = await supabase
         .from("bill_notes")
         .insert({
           bill_id: input.billId,
           content: input.content.trim(),
-          author_id: user?.id ?? null,
+          author_id: user.id,
         })
         .select("*")
         .single();
