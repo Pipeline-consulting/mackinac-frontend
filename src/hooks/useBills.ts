@@ -125,6 +125,7 @@ function buildBillsQuery(
 
   query = query
     .order(sortBy, { ascending, nullsFirst: false })
+    .order("id", { ascending: true })
     .range(from, to);
 
   return query;
@@ -195,6 +196,7 @@ export function useBills(filters: BillFeedFilters) {
       return lastPage.page + 1;
     },
     placeholderData: (prev) => prev,
+    staleTime: 60_000,
     select: (data) => {
       const bills = data.pages.flatMap((p) => p.bills);
       const totalCount = data.pages[0]?.totalCount ?? 0;
