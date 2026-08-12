@@ -115,10 +115,13 @@ export default function FeedPage() {
   const impactFilter = searchParams.get("impact") || "all";
   const sort = parseSort(searchParams.get("sort"));
   const debouncedSearch = (searchParams.get("q") || "").trim();
+  const billIdFromUrl = searchParams.get("bill_id");
 
   const [searchQuery, setSearchQuery] = useState(debouncedSearch);
-  const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedBillId, setSelectedBillId] = useState<string | null>(
+    billIdFromUrl
+  );
+  const [detailOpen, setDetailOpen] = useState(Boolean(billIdFromUrl));
 
   useEffect(() => {
     setSearchQuery(debouncedSearch);
@@ -134,6 +137,16 @@ export default function FeedPage() {
       { replace: true }
     );
   };
+
+  // Deep-link: ?bill_id=<uuid> opens the detail sheet (detail hook fetches by id).
+  useEffect(() => {
+    if (billIdFromUrl) {
+      setSelectedBillId(billIdFromUrl);
+      setDetailOpen(true);
+    } else {
+      setDetailOpen(false);
+    }
+  }, [billIdFromUrl]);
 
   const { data: legislativeCycles = [] } = useLegislativeCycles();
 
@@ -210,6 +223,20 @@ export default function FeedPage() {
   const handleOpenBill = (billId: string) => {
     setSelectedBillId(billId);
     setDetailOpen(true);
+    updateParams((params) => {
+      params.set("bill_id", billId);
+    });
+  };
+
+  const handleDetailOpenChange = (open: boolean) => {
+    if (!open) {
+      updateParams((params) => {
+        params.delete("bill_id");
+      });
+      setDetailOpen(false);
+      return;
+    }
+    setDetailOpen(true);
   };
 
   const handleCycleChange = (nextCycle: string) => {
@@ -217,6 +244,7 @@ export default function FeedPage() {
       if (nextCycle === DEFAULT_LEGISLATIVE_CYCLE) params.delete("cycle");
       else params.set("cycle", nextCycle);
       params.delete("impact");
+      params.delete("bill_id");
     });
     setDetailOpen(false);
     setSelectedBillId(null);
@@ -508,7 +536,7 @@ export default function FeedPage() {
       <BillDetailSheet
         billId={selectedBillId}
         open={detailOpen}
-        onOpenChange={setDetailOpen}
+        onOpenChange={handleDetailOpenChange}
       />
     </div>
   );

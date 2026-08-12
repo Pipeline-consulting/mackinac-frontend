@@ -15,6 +15,8 @@ export interface BillDetailData {
   history: DbBillStatusHistory[];
   documents: DbBillDocument[];
   notes: DbBillNote[];
+  /** Display name/email for bill.positionSetBy, when resolvable. */
+  positionSetterLabel: string | null;
 }
 
 export interface BillDocumentHtml {
@@ -24,6 +26,9 @@ export interface BillDocumentHtml {
   name: string | null;
   file_url: string;
 }
+
+const MCPP_SELECT =
+  "position, priority, director_assignment, is_published, set_by, set_at";
 
 function isMissingEmbed(
   error: { message?: string; code?: string } | null,
@@ -38,6 +43,28 @@ function isMissingEmbed(
   );
 }
 
+function sortNotesPinnedFirst(notes: DbBillNote[]): DbBillNote[] {
+  return [...notes].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+    if (pinDiff !== 0) return pinDiff;
+    return (
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  });
+}
+
+function normalizeNotes(rows: unknown[]): DbBillNote[] {
+  return sortNotesPinnedFirst(
+    rows.map((row) => {
+      const note = row as DbBillNote & { is_pinned?: boolean | null };
+      return {
+        ...note,
+        is_pinned: Boolean(note.is_pinned),
+      };
+    })
+  );
+}
+
 export function useBillDetail(billId: string | null) {
   return useQuery({
     queryKey: ["bills", "detail", billId],
@@ -45,8 +72,7 @@ export function useBillDetail(billId: string | null) {
     queryFn: async (): Promise<BillDetailData> => {
       if (!billId) throw new Error("No bill id");
 
-      const fullSelect =
-        "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, director_assignment, is_published)";
+      const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(${MCPP_SELECT})`;
       let billRes = await supabase
         .from("bills")
         .select(fullSelect)
@@ -56,9 +82,7 @@ export function useBillDetail(billId: string | null) {
       if (billRes.error && isMissingEmbed(billRes.error, "bill_relevance_scores")) {
         billRes = await supabase
           .from("bills")
-          .select(
-            "*, mcpp_positions(position, priority, director_assignment, is_published)"
-          )
+          .select(`*, mcpp_positions(${MCPP_SELECT})`)
           .eq("id", billId)
           .single();
       }
@@ -97,12 +121,28 @@ export function useBillDetail(billId: string | null) {
       if (notesRes.error && !notesMissing) throw notesRes.error;
 
       const raw = billRes.data as unknown as DbBill;
+      const bill = mapDbBillToFeedBill(raw);
+
+      let positionSetterLabel: string | null = null;
+      if (bill.positionSetBy) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("name, email")
+          .eq("id", bill.positionSetBy)
+          .maybeSingle();
+        positionSetterLabel =
+          profile?.name?.trim() ||
+          profile?.email?.trim() ||
+          null;
+      }
+
       return {
-        bill: mapDbBillToFeedBill(raw),
+        bill,
         raw,
         history: (historyRes.data ?? []) as DbBillStatusHistory[],
         documents: (docsRes.data ?? []) as DbBillDocument[],
-        notes: notesMissing ? [] : ((notesRes.data ?? []) as DbBillNote[]),
+        notes: notesMissing ? [] : normalizeNotes(notesRes.data ?? []),
+        positionSetterLabel,
       };
     },
   });
