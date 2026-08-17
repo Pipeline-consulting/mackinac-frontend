@@ -295,7 +295,7 @@ export function BillDetailSheet({
             </SheetHeader>
 
             <div className="shrink-0 px-6 pt-4">
-              <AiSuggestionCard />
+              <AiSuggestionCard billId={bill.id} />
             </div>
 
             <Tabs
