@@ -9,6 +9,7 @@ import {
   type BillStatusDb,
   type DbBill,
   type BillFeedStats,
+  type BillPriority,
   type PositionFilter,
   billTypesForChamber,
   mapDbBillToFeedBill,
@@ -23,6 +24,7 @@ export interface BillFeedFilters {
   status?: BillStatusDb | "all";
   impactArea?: string | "all";
   position?: PositionFilter;
+  priority?: BillPriority | "all";
   search?: string;
   sort?: BillSortOption;
   pageSize?: number;
@@ -59,10 +61,12 @@ function buildBillsQuery(
   const sortBy = sortFieldFromOption(sort);
   const ascending = sortAscendingFromOption(sort);
   const positionFilter = filters.position ?? "all";
+  const priorityFilter = filters.priority ?? "all";
 
-  // Inner-join when filtering to bills that have a specific stance.
+  // Inner-join when filtering by a specific stance, any position, or priority.
   const needsInnerPosition =
-    positionFilter !== "all" && positionFilter !== "unset";
+    (positionFilter !== "all" && positionFilter !== "unset") ||
+    priorityFilter !== "all";
 
   let select = selectForMode(mode);
   if (needsInnerPosition && mode !== "bills-only") {
@@ -92,8 +96,17 @@ function buildBillsQuery(
     query = query.contains("impact_areas", [filters.impactArea]);
   }
 
-  if (needsInnerPosition) {
+  if (
+    needsInnerPosition &&
+    positionFilter !== "all" &&
+    positionFilter !== "unset" &&
+    positionFilter !== "positioned"
+  ) {
     query = query.eq("mcpp_positions.position", positionFilter);
+  }
+
+  if (priorityFilter !== "all") {
+    query = query.eq("mcpp_positions.priority", priorityFilter);
   }
 
   const search = filters.search?.trim();
@@ -112,6 +125,7 @@ function buildBillsQuery(
 
   query = query
     .order(sortBy, { ascending, nullsFirst: false })
+    .order("id", { ascending: true })
     .range(from, to);
 
   return query;
@@ -141,9 +155,9 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
     mode = "bills-only";
-    // Position filter can't be applied without the table — ignore it.
+    // Position/priority filters can't be applied without the table — ignore them.
     result = await buildBillsQuery(
-      { ...filters, position: "all" },
+      { ...filters, position: "all", priority: "all" },
       page,
       mode
     );
@@ -182,6 +196,7 @@ export function useBills(filters: BillFeedFilters) {
       return lastPage.page + 1;
     },
     placeholderData: (prev) => prev,
+    staleTime: 60_000,
     select: (data) => {
       const bills = data.pages.flatMap((p) => p.bills);
       const totalCount = data.pages[0]?.totalCount ?? 0;
@@ -199,34 +214,43 @@ export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
   return useQuery({
     queryKey: ["bills", "stats", cycle],
     queryFn: async (): Promise<BillFeedStats> => {
-      const base = () =>
+      const [trackedRes, positionedRes, highPriorityRes] = await Promise.all([
         supabase
           .from("bills")
           .select("id", { count: "exact", head: true })
-          .eq("legislative_cycle", cycle);
-
-      const [totalRes, houseRes, senateRes, committeeRes, signedRes] = await Promise.all([
-        base(),
-        base().in("bill_type", ["HB", "HR", "HCR", "HJR"]),
-        base().in("bill_type", ["SB", "SR", "SCR", "SJR"]),
-        base().eq("status", "in_committee"),
-        base().eq("status", "signed"),
+          .eq("legislative_cycle", cycle),
+        supabase
+          .from("bills")
+          .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
+          .eq("legislative_cycle", cycle),
+        supabase
+          .from("bills")
+          .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
+          .eq("legislative_cycle", cycle)
+          .eq("mcpp_positions.priority", "high"),
       ]);
 
+      // If mcpp_positions isn't available yet, fall back to tracked-only stats.
+      if (
+        positionedRes.error &&
+        isMissingEmbed(positionedRes.error, "mcpp_positions")
+      ) {
+        if (trackedRes.error) throw trackedRes.error;
+        return {
+          totalTracked: trackedRes.count ?? 0,
+          totalPositioned: 0,
+          totalHighPriority: 0,
+        };
+      }
+
       const firstError =
-        totalRes.error ||
-        houseRes.error ||
-        senateRes.error ||
-        committeeRes.error ||
-        signedRes.error;
+        trackedRes.error || positionedRes.error || highPriorityRes.error;
       if (firstError) throw firstError;
 
       return {
-        total: totalRes.count ?? 0,
-        house: houseRes.count ?? 0,
-        senate: senateRes.count ?? 0,
-        inCommittee: committeeRes.count ?? 0,
-        signed: signedRes.count ?? 0,
+        totalTracked: trackedRes.count ?? 0,
+        totalPositioned: positionedRes.count ?? 0,
+        totalHighPriority: highPriorityRes.count ?? 0,
       };
     },
     staleTime: 60_000,

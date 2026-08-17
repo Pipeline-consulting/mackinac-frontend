@@ -2,6 +2,44 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.9 (2026-08-17)
+
+### Highlights
+- **Bill Feed workspace (PIP-684 / BT-09):** Header, session stats strip, and sidebar filters so staff can scan the legislative cycle and narrow bills by position, priority, chamber, status, and topic.
+- **Bill detail slide-over (PIP-686 / BT-11):** Completes the bill detail panel (pinned notes, position workflow, and remaining acceptance gaps).
+- **MCPP position schema (PIP-675 / BT-02):** Aligns feed positions with proprietary `mcpp_positions`, bill notes, and cross-cycle links.
+- **AI position suggestion (PIP-856 / PIP-855):** Generate a provisional Support / Oppose / Watching suggestion from *Policy Recommendations 2026*. Staff must accept or override — the AI never writes the official position.
+- **Chat web search on by default (PIP-895):** New chats start with web search enabled.
+- **Feed stability:** Cards no longer jump or reorder after a focus refetch (PIP-956); unrecognized MCPP position values no longer crash the feed.
+
+### Technical details
+- Full commit range: `v0.3.8..v0.3.9`
+- Diff summary: 21 files changed, 2641 insertions(+), 538 deletions(-)
+- Bill Feed UI: `src/pages/FeedPage.tsx`, `src/components/feed/FeedHeader.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/components/feed/SessionStatsStrip.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/AiSuggestionCard.tsx`, `src/components/feed/PositionSelect.tsx`
+- Hooks / API: `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/hooks/useMcppPosition.ts`, `src/hooks/useAiPositionSuggestion.ts`, `src/lib/api.ts`, `src/data/bills.ts`
+- Chat: `src/pages/ChatPage.tsx` defaults `webSearchEnabled` to true
+- Supabase migrations (apply before or with deploy):
+  - `20260811220000_bt02_cross_cycle_links_align_pip675.sql`
+  - `20260812020000_bill_notes_is_pinned_pip686.sql`
+  - `20260817000000_ai_position_suggestions_pip856.sql`
+
+### Commits (selected)
+- `af9a84b` / `#82` - BT-02 proprietary schema and feed position alignment.
+- `126fc32` / `#83` - Bill Tracker feed header, session stats, and sidebar filters.
+- `57f79f0` / `#84` - BT-11 bill detail slide-over acceptance gaps.
+- `0eefd41` / `#85` - Fix bill feed cards reordering after focus refetch (PIP-956).
+- `6a98f78` / `#86` - AI MCPP position suggestion UI and schema (PIP-856 / PIP-855).
+- `fb0b34a` / `#87` - Default chat web search to on (PIP-895).
+- `c036b11` / `#88` - Fix feed crash on unrecognized MCPP position values.
+- `155f65d` / `#89` - Document file naming without ticket IDs in AGENTS.md.
+
+### Deployment notes
+- **Supabase:** Apply the three pending migrations listed above on production before (or as part of) the frontend deploy. AI suggestions depend on `ai_position_suggestions`.
+- **Environment variables:** No new frontend `VITE_*` variables required.
+- Deploy with backend **v0.3.12** for the position-suggestion API and the web-search factual-answer override.
+
+---
+
 ## v0.3.8 (2026-08-11)
 
 ### Highlights

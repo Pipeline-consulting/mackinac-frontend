@@ -1810,4 +1810,89 @@ export async function computeBillRelevance(
   }
 
   return response.json();
-} 
+}
+
+/** AI-suggested MCPP position values (PIP-855: four-value set, no neutral). */
+export type AiSuggestedPosition =
+  | 'support'
+  | 'oppose'
+  | 'watching'
+  | 'no_position_found';
+
+/** Citation entry in an AI position suggestion (PIP-855 jsonb shape). */
+export interface AiPositionCitation {
+  source_url: string | null;
+  title: string | null;
+  source_type: string | null;
+  published_date: string | null;
+  excerpt: string;
+  supports: boolean;
+  vector_id?: string;
+  section?: string | null;
+}
+
+/** Response from GET/POST /bills/{id}/position-suggestion (PIP-856 T4). */
+export interface AiPositionSuggestionResponse {
+  id: string;
+  bill_id: string;
+  position: AiSuggestedPosition;
+  basis_tier: number;
+  confidence: number | null;
+  basis_summary: string | null;
+  rationale: string | null;
+  citations: AiPositionCitation[];
+  requires_human_review: boolean;
+  model_version: string | null;
+  corpus_snapshot: string | null;
+  created_at: string;
+  used_full_text: boolean;
+  cached: boolean;
+}
+
+/** Fetch the stored AI position suggestion; null when none exists yet. */
+export async function getAiPositionSuggestion(
+  billId: string
+): Promise<AiPositionSuggestionResponse | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion`,
+    { headers: { accept: 'application/json' } }
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const detail =
+      typeof errorData.detail === 'string'
+        ? errorData.detail
+        : `Failed to fetch position suggestion: ${response.status}`;
+    throw new Error(detail);
+  }
+
+  return response.json();
+}
+
+/** Generate (or fetch cached) AI position suggestion via Railway FastAPI. */
+export async function generateAiPositionSuggestion(
+  billId: string,
+  options?: { force?: boolean }
+): Promise<AiPositionSuggestionResponse> {
+  const params = options?.force ? '?force=true' : '';
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion${params}`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const detail =
+      typeof errorData.detail === 'string'
+        ? errorData.detail
+        : `Failed to generate position suggestion: ${response.status}`;
+    throw new Error(detail);
+  }
+
+  return response.json();
+}

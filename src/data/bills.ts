@@ -26,18 +26,32 @@ export type BillSortOption =
   | "oldest"
   | "introduced_date";
 
-/** MCPP stance on a bill (Figma Bill Feed). `none` = deliberate "No position". */
+/**
+ * MCPP stance on a bill.
+ * - `null` / missing row = unset ("Set position")
+ * - `none` = deliberate "No position"
+ * - `unimportant` = explicitly deprioritized / not relevant (Cami / PIP-675)
+ */
 export type McppPositionValue =
   | "support"
   | "oppose"
   | "watching"
   | "neutral"
-  | "none";
+  | "none"
+  | "unimportant";
 
 export type BillPriority = "high" | "medium" | "low";
 
-/** Filter value for the "All Bills" position dropdown. */
-export type PositionFilter = McppPositionValue | "all" | "unset";
+/**
+ * Filter value for the position control.
+ * - `positioned` = any bill with an mcpp_positions row (session stats pill)
+ * - `unset` = no mcpp_positions row / null position
+ */
+export type PositionFilter =
+  | McppPositionValue
+  | "all"
+  | "unset"
+  | "positioned";
 
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
 
@@ -57,6 +71,7 @@ export const POSITION_OPTIONS: {
   { value: "watching", label: "Watching" },
   { value: "neutral", label: "Neutral" },
   { value: "none", label: "No position" },
+  { value: "unimportant", label: "Unimportant" },
 ];
 
 export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
@@ -159,7 +174,9 @@ export interface DbMcppPosition {
   position: McppPositionValue | null;
   priority: BillPriority | null;
   director_assignment: string | null;
+  workflow_status?: string | null;
   is_published: boolean;
+  set_by?: string | null;
   set_at?: string;
   updated_at?: string;
 }
@@ -168,7 +185,8 @@ export interface DbBillNote {
   id: string;
   bill_id: string;
   content: string;
-  author_id: string | null;
+  author_id: string;
+  is_pinned: boolean;
   created_at: string;
   updated_at?: string;
 }
@@ -264,14 +282,16 @@ export interface FeedBill {
   priority: BillPriority | null;
   director: string | null;
   isPublished: boolean;
+  /** auth.users id of who last set the MCPP position row. */
+  positionSetBy: string | null;
+  positionSetAt: string | null;
 }
 
+/** Mirrors BT-06 `session_stats` (client-side until get-bill-list lands). */
 export interface BillFeedStats {
-  total: number;
-  house: number;
-  senate: number;
-  inCommittee: number;
-  signed: number;
+  totalTracked: number;
+  totalPositioned: number;
+  totalHighPriority: number;
 }
 
 export function chamberFromBillType(billType: BillType): BillChamber {
@@ -377,6 +397,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     priority: mcpp?.priority ?? null,
     director: mcpp?.director_assignment?.trim() || null,
     isPublished: mcpp?.is_published ?? false,
+    positionSetBy: mcpp?.set_by ?? null,
+    positionSetAt: mcpp?.set_at ?? null,
   };
 }
 

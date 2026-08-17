@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "12.2.12 (cd3cf9e)"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       agent_conversations: {
@@ -21,6 +46,7 @@ export type Database = {
           created_at: string
           external_conversation_id: string | null
           id: string
+          is_shared: boolean
           last_message_at: string
           message_count: number | null
           pinned: boolean | null
@@ -35,6 +61,7 @@ export type Database = {
           created_at?: string
           external_conversation_id?: string | null
           id?: string
+          is_shared?: boolean
           last_message_at?: string
           message_count?: number | null
           pinned?: boolean | null
@@ -49,6 +76,7 @@ export type Database = {
           created_at?: string
           external_conversation_id?: string | null
           id?: string
+          is_shared?: boolean
           last_message_at?: string
           message_count?: number | null
           pinned?: boolean | null
@@ -221,37 +249,53 @@ export type Database = {
         }
         Relationships: []
       }
-      bill_notes: {
+      assistant_sessions: {
         Row: {
-          author_id: string | null
-          bill_id: string
-          content: string
+          context_pointer: Json | null
+          conversation_id: string | null
           created_at: string
           id: string
+          last_active_at: string | null
+          opened_document_id: string
+          project_id: string
           updated_at: string
+          user_id: string
         }
         Insert: {
-          author_id?: string | null
-          bill_id: string
-          content: string
+          context_pointer?: Json | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
+          last_active_at?: string | null
+          opened_document_id: string
+          project_id: string
           updated_at?: string
+          user_id: string
         }
         Update: {
-          author_id?: string | null
-          bill_id?: string
-          content?: string
+          context_pointer?: Json | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
+          last_active_at?: string | null
+          opened_document_id?: string
+          project_id?: string
           updated_at?: string
+          user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "bill_notes_bill_id_fkey"
-            columns: ["bill_id"]
+            foreignKeyName: "assistant_sessions_opened_document_id_fkey"
+            columns: ["opened_document_id"]
             isOneToOne: false
-            referencedRelation: "bills"
+            referencedRelation: "project_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assistant_sessions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -304,6 +348,179 @@ export type Database = {
             foreignKeyName: "bill_documents_bill_id_fkey"
             columns: ["bill_id"]
             isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_michiganvotes: {
+        Row: {
+          analysis_saved_on: string | null
+          bill_id: string | null
+          bill_number: string
+          bill_type: string
+          created_at: string
+          has_mackinac_analysis: boolean
+          id: string
+          legislative_cycle: string
+          mackinac_analysis: string | null
+          mcl_refs: string[]
+          mv_resolution_id: number
+          tie_bars: Json
+          topic_ids: number[]
+          topics: string[]
+          updated_at: string
+        }
+        Insert: {
+          analysis_saved_on?: string | null
+          bill_id?: string | null
+          bill_number: string
+          bill_type: string
+          created_at?: string
+          has_mackinac_analysis?: boolean
+          id?: string
+          legislative_cycle: string
+          mackinac_analysis?: string | null
+          mcl_refs?: string[]
+          mv_resolution_id: number
+          tie_bars?: Json
+          topic_ids?: number[]
+          topics?: string[]
+          updated_at?: string
+        }
+        Update: {
+          analysis_saved_on?: string | null
+          bill_id?: string | null
+          bill_number?: string
+          bill_type?: string
+          created_at?: string
+          has_mackinac_analysis?: boolean
+          id?: string
+          legislative_cycle?: string
+          mackinac_analysis?: string | null
+          mcl_refs?: string[]
+          mv_resolution_id?: number
+          tie_bars?: Json
+          topic_ids?: number[]
+          topics?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_michiganvotes_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_notes: {
+        Row: {
+          author_id: string
+          bill_id: string
+          content: string
+          created_at: string
+          id: string
+          is_pinned: boolean
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          bill_id: string
+          content: string
+          created_at?: string
+          id?: string
+          is_pinned?: boolean
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          bill_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          is_pinned?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_notes_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_relevance_density_cache: {
+        Row: {
+          algo_version: string
+          bill_id: string
+          c2: number
+          computed_at: string
+          detail: Json
+          input_hash: string | null
+        }
+        Insert: {
+          algo_version: string
+          bill_id: string
+          c2: number
+          computed_at?: string
+          detail?: Json
+          input_hash?: string | null
+        }
+        Update: {
+          algo_version?: string
+          bill_id?: string
+          c2?: number
+          computed_at?: string
+          detail?: Json
+          input_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_relevance_density_cache_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_relevance_scores: {
+        Row: {
+          algo_version: string
+          bill_id: string
+          components: Json
+          computed_at: string
+          data_completeness: number
+          score: number
+          website_topics: string[]
+        }
+        Insert: {
+          algo_version: string
+          bill_id: string
+          components?: Json
+          computed_at?: string
+          data_completeness: number
+          score: number
+          website_topics?: string[]
+        }
+        Update: {
+          algo_version?: string
+          bill_id?: string
+          components?: Json
+          computed_at?: string
+          data_completeness?: number
+          score?: number
+          website_topics?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_relevance_scores_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
             referencedRelation: "bills"
             referencedColumns: ["id"]
           },
@@ -365,50 +582,6 @@ export type Database = {
           },
         ]
       }
-      mcpp_positions: {
-        Row: {
-          bill_id: string
-          director_assignment: string | null
-          id: string
-          is_published: boolean
-          position: string | null
-          priority: string | null
-          set_at: string
-          set_by: string | null
-          updated_at: string
-        }
-        Insert: {
-          bill_id: string
-          director_assignment?: string | null
-          id?: string
-          is_published?: boolean
-          position?: string | null
-          priority?: string | null
-          set_at?: string
-          set_by?: string | null
-          updated_at?: string
-        }
-        Update: {
-          bill_id?: string
-          director_assignment?: string | null
-          id?: string
-          is_published?: boolean
-          position?: string | null
-          priority?: string | null
-          set_at?: string
-          set_by?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "mcpp_positions_bill_id_fkey"
-            columns: ["bill_id"]
-            isOneToOne: true
-            referencedRelation: "bills"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       bills: {
         Row: {
           bill_number: string
@@ -425,6 +598,7 @@ export type Database = {
           last_action: string | null
           last_action_at: string | null
           legislative_cycle: string
+          mcl_refs: string[]
           scraped_at: string | null
           source_id: string
           source_url: string | null
@@ -450,6 +624,7 @@ export type Database = {
           last_action?: string | null
           last_action_at?: string | null
           legislative_cycle: string
+          mcl_refs?: string[]
           scraped_at?: string | null
           source_id: string
           source_url?: string | null
@@ -475,6 +650,7 @@ export type Database = {
           last_action?: string | null
           last_action_at?: string | null
           legislative_cycle?: string
+          mcl_refs?: string[]
           scraped_at?: string | null
           source_id?: string
           source_url?: string | null
@@ -525,6 +701,87 @@ export type Database = {
           message_role?: string
           preview_url?: string | null
           storage_url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      cross_cycle_links: {
+        Row: {
+          bill_id: string
+          confidence: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          match_type: string
+          prior_bill_id: string
+        }
+        Insert: {
+          bill_id: string
+          confidence?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          match_type: string
+          prior_bill_id: string
+        }
+        Update: {
+          bill_id?: string
+          confidence?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          match_type?: string
+          prior_bill_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cross_cycle_links_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cross_cycle_links_prior_bill_id_fkey"
+            columns: ["prior_bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      files: {
+        Row: {
+          created_at: string
+          id: string
+          mime_type: string
+          name: string
+          project_id: string
+          public_url: string | null
+          source_url: string | null
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mime_type?: string
+          name: string
+          project_id: string
+          public_url?: string | null
+          source_url?: string | null
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime_type?: string
+          name?: string
+          project_id?: string
+          public_url?: string | null
+          source_url?: string | null
+          storage_path?: string
           user_id?: string
         }
         Relationships: []
@@ -707,6 +964,74 @@ export type Database = {
         }
         Relationships: []
       }
+      mackinac_issue_areas: {
+        Row: {
+          created_at: string
+          label: string
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          label: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      mcpp_positions: {
+        Row: {
+          bill_id: string
+          director_assignment: string | null
+          id: string
+          is_published: boolean
+          position: string | null
+          priority: string | null
+          set_at: string
+          set_by: string | null
+          updated_at: string
+          workflow_status: string | null
+        }
+        Insert: {
+          bill_id: string
+          director_assignment?: string | null
+          id?: string
+          is_published?: boolean
+          position?: string | null
+          priority?: string | null
+          set_at?: string
+          set_by?: string | null
+          updated_at?: string
+          workflow_status?: string | null
+        }
+        Update: {
+          bill_id?: string
+          director_assignment?: string | null
+          id?: string
+          is_published?: boolean
+          position?: string | null
+          priority?: string | null
+          set_at?: string
+          set_by?: string | null
+          updated_at?: string
+          workflow_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcpp_positions_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meeting_events: {
         Row: {
           created_at: string
@@ -856,6 +1181,84 @@ export type Database = {
         }
         Relationships: []
       }
+      michiganvotes_website_topics: {
+        Row: {
+          created_at: string
+          label: string
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          label: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      mv_prefix_website_topic_map: {
+        Row: {
+          created_at: string
+          is_unmapped: boolean
+          notes: string | null
+          topic_prefix: string
+          updated_at: string
+          website_topics: string[]
+        }
+        Insert: {
+          created_at?: string
+          is_unmapped?: boolean
+          notes?: string | null
+          topic_prefix: string
+          updated_at?: string
+          website_topics?: string[]
+        }
+        Update: {
+          created_at?: string
+          is_unmapped?: boolean
+          notes?: string | null
+          topic_prefix?: string
+          updated_at?: string
+          website_topics?: string[]
+        }
+        Relationships: []
+      }
+      mv_topic_issue_area_map: {
+        Row: {
+          created_at: string
+          is_unmapped: boolean
+          issue_areas: string[]
+          notes: string | null
+          topic_prefix: string
+          updated_at: string
+          weights: Json | null
+        }
+        Insert: {
+          created_at?: string
+          is_unmapped?: boolean
+          issue_areas?: string[]
+          notes?: string | null
+          topic_prefix: string
+          updated_at?: string
+          weights?: Json | null
+        }
+        Update: {
+          created_at?: string
+          is_unmapped?: boolean
+          issue_areas?: string[]
+          notes?: string | null
+          topic_prefix?: string
+          updated_at?: string
+          weights?: Json | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string
@@ -930,37 +1333,204 @@ export type Database = {
         }
         Relationships: []
       }
-      project_members: {
+      position_documents: {
         Row: {
-          added_at: string
-          added_by: string
+          chunk_mode: string
+          created_at: string
+          doc_key: string
+          file_name: string | null
           id: string
-          project_id: string
-          user_id: string
+          issue_area: string | null
+          outlet: string
+          published_date: string | null
+          source_type: string
+          source_url: string | null
+          stance_bearing: boolean
+          title: string
+          updated_at: string
         }
         Insert: {
-          added_at?: string
-          added_by: string
+          chunk_mode: string
+          created_at?: string
+          doc_key: string
+          file_name?: string | null
           id?: string
-          project_id: string
-          user_id: string
+          issue_area?: string | null
+          outlet?: string
+          published_date?: string | null
+          source_type: string
+          source_url?: string | null
+          stance_bearing?: boolean
+          title: string
+          updated_at?: string
         }
         Update: {
-          added_at?: string
-          added_by?: string
+          chunk_mode?: string
+          created_at?: string
+          doc_key?: string
+          file_name?: string | null
           id?: string
-          project_id?: string
-          user_id?: string
+          issue_area?: string | null
+          outlet?: string
+          published_date?: string | null
+          source_type?: string
+          source_url?: string | null
+          stance_bearing?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      position_recommendations: {
+        Row: {
+          cited_article_id: string | null
+          cited_article_url: string | null
+          created_at: string
+          document_id: string
+          id: string
+          issue_area: string | null
+          published_date: string | null
+          recommendation_number: number
+          recommendation_text: string
+          source_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          cited_article_id?: string | null
+          cited_article_url?: string | null
+          created_at?: string
+          document_id: string
+          id?: string
+          issue_area?: string | null
+          published_date?: string | null
+          recommendation_number: number
+          recommendation_text: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cited_article_id?: string | null
+          cited_article_url?: string | null
+          created_at?: string
+          document_id?: string
+          id?: string
+          issue_area?: string | null
+          published_date?: string | null
+          recommendation_number?: number
+          recommendation_text?: string
+          source_url?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "project_members_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "position_recommendations_document_id_fkey"
+            columns: ["document_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "position_documents"
             referencedColumns: ["id"]
           },
         ]
+      }
+      position_sections: {
+        Row: {
+          body_text: string
+          created_at: string
+          document_id: string
+          id: string
+          issue_area: string | null
+          published_date: string | null
+          section_key: string
+          section_title: string
+          sequence: number
+          source_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          body_text: string
+          created_at?: string
+          document_id: string
+          id?: string
+          issue_area?: string | null
+          published_date?: string | null
+          section_key: string
+          section_title: string
+          sequence?: number
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body_text?: string
+          created_at?: string
+          document_id?: string
+          id?: string
+          issue_area?: string | null
+          published_date?: string | null
+          section_key?: string
+          section_title?: string
+          sequence?: number
+          source_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "position_sections_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "position_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      position_source_articles: {
+        Row: {
+          article_id: string
+          article_type: string | null
+          chunk_count: number
+          cited_by_position_doc: boolean
+          content_chars: number
+          ingested_at: string
+          is_legislative_testimony: boolean
+          mongo_id: string | null
+          outlet: string | null
+          published_date: string | null
+          source_url: string | null
+          stance_bearing: boolean
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          article_id: string
+          article_type?: string | null
+          chunk_count?: number
+          cited_by_position_doc?: boolean
+          content_chars?: number
+          ingested_at?: string
+          is_legislative_testimony?: boolean
+          mongo_id?: string | null
+          outlet?: string | null
+          published_date?: string | null
+          source_url?: string | null
+          stance_bearing?: boolean
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          article_id?: string
+          article_type?: string | null
+          chunk_count?: number
+          cited_by_position_doc?: boolean
+          content_chars?: number
+          ingested_at?: string
+          is_legislative_testimony?: boolean
+          mongo_id?: string | null
+          outlet?: string | null
+          published_date?: string | null
+          source_url?: string | null
+          stance_bearing?: boolean
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -1275,6 +1845,38 @@ export type Database = {
           },
         ]
       }
+      project_members: {
+        Row: {
+          added_at: string
+          added_by: string
+          id: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          added_at?: string
+          added_by: string
+          id?: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_members_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_notes: {
         Row: {
           content: string | null
@@ -1456,6 +2058,198 @@ export type Database = {
         }
         Relationships: []
       }
+      task_outcomes: {
+        Row: {
+          citations: Json
+          created_at: string
+          document_payload: Json | null
+          id: string
+          input_snapshot: Json
+          project_id: string
+          resources_payload: Json | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          summary: string
+          task_id: string
+          task_run_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          citations?: Json
+          created_at?: string
+          document_payload?: Json | null
+          id?: string
+          input_snapshot?: Json
+          project_id: string
+          resources_payload?: Json | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          summary?: string
+          task_id: string
+          task_run_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          citations?: Json
+          created_at?: string
+          document_payload?: Json | null
+          id?: string
+          input_snapshot?: Json
+          project_id?: string
+          resources_payload?: Json | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          summary?: string
+          task_id?: string
+          task_run_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_outcomes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_outcomes_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_outcomes_task_run_id_fkey"
+            columns: ["task_run_id"]
+            isOneToOne: false
+            referencedRelation: "task_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_runs: {
+        Row: {
+          created_at: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          project_id: string
+          started_at: string | null
+          status: string
+          task_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          project_id: string
+          started_at?: string | null
+          status: string
+          task_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          project_id?: string
+          started_at?: string | null
+          status?: string
+          task_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_runs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_runs_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          created_at: string
+          document_prompt_template_id: string | null
+          id: string
+          is_recurring: boolean
+          last_run_at: string | null
+          name: string
+          next_run_at: string | null
+          output_instructions: string | null
+          project_id: string
+          prompt: string
+          recurrence: string | null
+          status: string
+          type: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          document_prompt_template_id?: string | null
+          id?: string
+          is_recurring?: boolean
+          last_run_at?: string | null
+          name: string
+          next_run_at?: string | null
+          output_instructions?: string | null
+          project_id: string
+          prompt: string
+          recurrence?: string | null
+          status?: string
+          type: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          document_prompt_template_id?: string | null
+          id?: string
+          is_recurring?: boolean
+          last_run_at?: string | null
+          name?: string
+          next_run_at?: string | null
+          output_instructions?: string | null
+          project_id?: string
+          prompt?: string
+          recurrence?: string | null
+          status?: string
+          type?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       url_archives: {
         Row: {
           archived_at: string
@@ -1576,13 +2370,29 @@ export type Database = {
     Views: {
       legislative_cycles: {
         Row: {
-          bill_count: number
-          legislative_cycle: string
+          bill_count: number | null
+          legislative_cycle: string | null
         }
         Relationships: []
       }
     }
     Functions: {
+      bill_relevance_topic_counts: {
+        Args: never
+        Returns: {
+          bill_count: number
+          website_topic: string
+        }[]
+      }
+      claim_due_recurring_tasks: {
+        Args: { p_limit: number }
+        Returns: {
+          id: string
+          project_id: string
+          recurrence: string
+          user_id: string
+        }[]
+      }
       get_user_roles: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"][]
@@ -1592,6 +2402,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_project_member: {
+        Args: { _project_id: string; _user_id: string }
         Returns: boolean
       }
     }
@@ -1731,6 +2545,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["admin", "user"],
