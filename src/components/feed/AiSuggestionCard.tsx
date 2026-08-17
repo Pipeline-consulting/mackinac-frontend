@@ -1,67 +1,220 @@
-import { FileText, Sparkles, ThumbsDown } from "lucide-react";
+import {
+  Eye,
+  FileText,
+  HelpCircle,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  useAiPositionSuggestion,
+  useGenerateAiPositionSuggestion,
+} from "@/hooks/useAiPositionSuggestion";
+import type { AiSuggestedPosition } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const POSITION_STYLES: Record<
+  Exclude<AiSuggestedPosition, "no_position_found">,
+  { label: string; className: string; Icon: typeof ThumbsUp }
+> = {
+  support: { label: "Support", className: "bg-emerald-600", Icon: ThumbsUp },
+  oppose: { label: "Oppose", className: "bg-red-600", Icon: ThumbsDown },
+  watching: { label: "Watching", className: "bg-amber-600", Icon: Eye },
+};
+
+interface AiSuggestionCardProps {
+  billId: string;
+}
 
 /**
- * Static AI Suggestion card matching the Figma Bill Detail design.
- * TODO: wire to a real position-suggestion service (confidence + citations).
+ * AI Suggestion card (PIP-856 Tier T4) — shows the derived MCPP position
+ * suggestion from ai_position_suggestions, or a Generate button when none
+ * exists. Never pre-fills the human PositionSelect (PIP-855 Cami note).
  */
-export function AiSuggestionCard() {
+export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
+  const { data: suggestion, isLoading } = useAiPositionSuggestion(billId);
+  const generate = useGenerateAiPositionSuggestion();
+
+  const pending = generate.isPending;
+
   return (
     <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
-        <Sparkles className="h-3.5 w-3.5" />
-        AI Suggestion
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2 py-0.5 text-xs font-medium text-white">
-          <ThumbsDown className="h-3 w-3" />
-          Oppose
-        </span>
-        <span className="text-xs font-medium text-muted-foreground">
-          85% Confidence
-        </span>
-      </div>
-
-      <p className="text-sm leading-relaxed text-foreground/90">
-        This bill reduces the corporate income tax rate in a way that conflicts
-        with MCPP&apos;s published tax policy guidelines favoring a broader base
-        and lower, flatter rates without carve-outs tied to firm size. Similar
-        prior legislation was opposed.
-      </p>
-
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-          Basis &amp; Citations
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div className="rounded-lg border bg-background/80 p-2.5 flex gap-2">
-            <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                Prior Bill
-              </p>
-              <p className="text-xs font-medium truncate">HB 3910 (2021)</p>
-              <p className="text-[11px] text-muted-foreground line-clamp-2">
-                Similar CIT cut; opposed by MCPP
-              </p>
-            </div>
-          </div>
-          <div className="rounded-lg border bg-background/80 p-2.5 flex gap-2">
-            <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                Policy Doc
-              </p>
-              <p className="text-xs font-medium truncate">
-                2022 Tax Policy Guidelines
-              </p>
-              <p className="text-[11px] text-muted-foreground line-clamp-2">
-                §3.2 — Broad base, low rate
-              </p>
-            </div>
-          </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
+          <Sparkles className="h-3.5 w-3.5" />
+          AI Suggestion
+          <span className="ml-1 rounded border border-sky-300 px-1 py-px text-[9px] font-medium normal-case text-sky-700">
+            Derived
+          </span>
         </div>
+        {suggestion && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-[10px] text-muted-foreground"
+            disabled={pending}
+            onClick={() => generate.mutate({ billId, force: true })}
+            title="Regenerate suggestion"
+          >
+            {pending ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3 w-3" />
+            )}
+          </Button>
+        )}
       </div>
+
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : !suggestion ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-muted-foreground">
+            No AI summary created yet.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-6 px-2 text-[10px] shrink-0"
+            disabled={pending}
+            onClick={() => generate.mutate({ billId })}
+          >
+            {pending ? (
+              <>
+                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                Generating…
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3 w-3 mr-1" />
+                Generate
+              </>
+            )}
+          </Button>
+        </div>
+      ) : suggestion.position === "no_position_found" ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-500 px-2 py-0.5 text-xs font-medium text-white">
+              <HelpCircle className="h-3 w-3" />
+              No position found
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-foreground/90">
+            {suggestion.basis_summary ??
+              "No published recommendation reasonably applies to this bill. A position may already exist in email or memory — it just is not recorded here."}
+          </p>
+          <GeneratedAt date={suggestion.created_at} />
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <PositionBadge position={suggestion.position} />
+            {suggestion.confidence != null && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {Math.round(suggestion.confidence * 100)}% Confidence
+              </span>
+            )}
+            {!suggestion.used_full_text && (
+              <span
+                className="text-[10px] text-amber-700"
+                title="Generated from title and description only; full bill text was unavailable."
+              >
+                Limited bill text
+              </span>
+            )}
+          </div>
+
+          {suggestion.basis_summary && (
+            <p className="text-sm leading-relaxed text-foreground/90">
+              {suggestion.basis_summary}
+            </p>
+          )}
+
+          {suggestion.citations.length > 0 && (
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                Basis &amp; Citations
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {suggestion.citations.map((citation, i) => (
+                  <div
+                    key={citation.vector_id ?? i}
+                    className="rounded-lg border bg-background/80 p-2.5 flex gap-2"
+                  >
+                    <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {citation.source_type?.replace(/_/g, " ") || "Policy Doc"}
+                      </p>
+                      <p className="text-xs font-medium truncate">
+                        {citation.source_url ? (
+                          <a
+                            href={citation.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="hover:underline"
+                          >
+                            {citation.title ?? "Source"}
+                          </a>
+                        ) : (
+                          citation.title ?? "Source"
+                        )}
+                        {citation.section ? ` — ${citation.section}` : null}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2">
+                        {citation.excerpt}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <GeneratedAt date={suggestion.created_at} />
+        </>
+      )}
     </div>
+  );
+}
+
+function PositionBadge({
+  position,
+}: {
+  position: Exclude<AiSuggestedPosition, "no_position_found">;
+}) {
+  const { label, className, Icon } = POSITION_STYLES[position];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-white",
+        className
+      )}
+    >
+      <Icon className="h-3 w-3" />
+      {label}
+    </span>
+  );
+}
+
+function GeneratedAt({ date }: { date: string }) {
+  const parsed = new Date(date);
+  const formatted = Number.isNaN(parsed.getTime())
+    ? date
+    : parsed.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+  return (
+    <p className="text-[10px] text-muted-foreground">
+      Generated on {formatted} · Requires human review
+    </p>
   );
 }
