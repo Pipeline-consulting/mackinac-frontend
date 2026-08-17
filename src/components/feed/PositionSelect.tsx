@@ -79,7 +79,8 @@ export function PositionSelect({
   size = "sm",
 }: PositionSelectProps) {
   const { mutate, isPending } = useUpsertMcppPosition();
-  const style = value ? POSITION_STYLES[value] : UNSET_STYLE;
+  // Unknown/legacy DB values must not crash the feed (MACKINAC-FRONTEND-7).
+  const style = (value && POSITION_STYLES[value]) || UNSET_STYLE;
 
   return (
     <DropdownMenu>
