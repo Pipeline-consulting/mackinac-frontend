@@ -69,7 +69,7 @@ export function ChatWelcomeScreen({
   templates = [],
   selectedTemplateId,
   onTemplateChange,
-  webSearchEnabled = false,
+  webSearchEnabled = true,
   onWebSearchToggle,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
