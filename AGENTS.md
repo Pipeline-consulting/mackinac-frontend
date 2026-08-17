@@ -127,6 +127,13 @@ Build-time only (Sentry upload in `vite.config.ts`): `SENTRY_AUTH_TOKEN`, `SENTR
 - **File size** — aim for under ~400 lines; extract when a file grows unwieldy (several legacy files exceed this).
 - **Imports** — always at the top of the file; use `@/` alias for `src/`.
 
+File naming:
+
+- Do not put Linear or entity ticket IDs in **file names** (`PIP-123`, `pip856`, `BT-11`, `MAK-14`).
+- Migrations: `{timestamp}_{what_this_does}.sql` — e.g. `20260817000000_ai_position_suggestions.sql`.
+- Code, tests, and scripts: a short description of the behavior — e.g. `useAiPositionSuggestion.ts`, not `usePip856PositionSuggestion.ts`.
+- Ticket IDs are fine in commit messages, PR titles, comments, and Wiki docs.
+
 Naming conventions:
 
 - Pages: `FooPage.tsx`, `export default function FooPage()`
