@@ -280,7 +280,7 @@ export default function ChatPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // Web search toggle state
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(true);
 
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   // Stable payload states for the drawer (prevents race condition)
@@ -400,7 +400,7 @@ export default function ChatPage() {
     setShowDocBanner(true);
     setIsLoading(false);
     setIsLoadingConversation(false);
-    setWebSearchEnabled(false);
+    setWebSearchEnabled(true);
 
     openTabs.forEach((tab) => closeTab(tab.id));
 

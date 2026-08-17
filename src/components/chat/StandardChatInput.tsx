@@ -62,7 +62,7 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       onAttachmentClick,
       showVoice = true,
       showWebSearch = false,
-      webSearchEnabled = false,
+      webSearchEnabled = true,
       onWebSearchToggle,
       templates = [],
       selectedTemplateId,
