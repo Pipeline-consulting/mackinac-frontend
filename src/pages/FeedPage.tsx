@@ -43,6 +43,7 @@ import {
   useBillImpactAreas,
   useBills,
   useLegislativeCycles,
+  type VisibilityFilter,
 } from "@/hooks/useBills";
 
 const POSITION_VALUES = new Set<string>([
@@ -60,10 +61,16 @@ const SORT_VALUES = new Set<BillSortOption>([
   "newest",
   "oldest",
   "introduced_date",
+  "relevance",
 ]);
 const STATUS_VALUES = new Set<string>([
   "all",
   ...BILL_STATUS_OPTIONS.map((o) => o.value),
+]);
+const VISIBILITY_VALUES = new Set<VisibilityFilter>([
+  "all",
+  "public",
+  "private",
 ]);
 
 function parsePosition(value: string | null): PositionFilter {
@@ -93,6 +100,13 @@ function parseStatus(value: string | null): BillStatusDb | "all" {
   return "all";
 }
 
+function parseVisibility(value: string | null): VisibilityFilter {
+  if (value && VISIBILITY_VALUES.has(value as VisibilityFilter)) {
+    return value as VisibilityFilter;
+  }
+  return "all";
+}
+
 function setOrDelete(
   params: URLSearchParams,
   key: string,
@@ -111,6 +125,8 @@ export default function FeedPage() {
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
+  const watchFilter = searchParams.get("watch") === "1";
+  const visibilityFilter = parseVisibility(searchParams.get("visibility"));
   const statusFilter = parseStatus(searchParams.get("status"));
   const impactFilter = searchParams.get("impact") || "all";
   const sort = parseSort(searchParams.get("sort"));
@@ -170,6 +186,8 @@ export default function FeedPage() {
       impactArea: impactFilter,
       position: positionFilter,
       priority: priorityFilter,
+      watch: watchFilter,
+      visibility: visibilityFilter,
       search: debouncedSearch,
       sort,
     }),
@@ -180,6 +198,8 @@ export default function FeedPage() {
       impactFilter,
       positionFilter,
       priorityFilter,
+      watchFilter,
+      visibilityFilter,
       debouncedSearch,
       sort,
     ]
@@ -254,6 +274,8 @@ export default function FeedPage() {
     positionFilter !== "all" ||
     priorityFilter !== "all" ||
     chamberFilter !== "all" ||
+    watchFilter ||
+    visibilityFilter !== "all" ||
     !!debouncedSearch;
 
   const toolbarHasActiveFilters =
@@ -267,6 +289,8 @@ export default function FeedPage() {
       params.delete("position");
       params.delete("priority");
       params.delete("chamber");
+      params.delete("watch");
+      params.delete("visibility");
       params.delete("q");
     });
   };
@@ -313,6 +337,8 @@ export default function FeedPage() {
     positionFilter,
     priorityFilter,
     chamberFilter,
+    watchFilter,
+    visibilityFilter,
     searchQuery,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
@@ -324,6 +350,15 @@ export default function FeedPage() {
     },
     onChamberChange: (value: BillChamber | "all") => {
       updateParams((params) => setOrDelete(params, "chamber", value));
+    },
+    onWatchChange: (value: boolean) => {
+      updateParams((params) => {
+        if (value) params.set("watch", "1");
+        else params.delete("watch");
+      });
+    },
+    onVisibilityChange: (value: VisibilityFilter) => {
+      updateParams((params) => setOrDelete(params, "visibility", value));
     },
     onSearchChange: setSearchQuery,
     onSearchSubmit: handleSearchSubmit,
@@ -438,6 +473,7 @@ export default function FeedPage() {
                     <SelectItem value="introduced_date">
                       Introduced date
                     </SelectItem>
+                    <SelectItem value="relevance">Relevance</SelectItem>
                   </SelectContent>
                 </Select>
 

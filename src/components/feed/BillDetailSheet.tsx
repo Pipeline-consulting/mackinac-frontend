@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { ExternalLink, Globe, Loader2, Pin, PinOff } from "lucide-react";
+import { ExternalLink, Eye, Globe, Loader2, Pin, PinOff } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -118,7 +118,7 @@ export function BillDetailSheet({
 
   const handleVisibilityChange = (value: string) => {
     if (!bill) return;
-    if (value === "public" && !bill.isPublished) {
+    if (value === "public" && bill.isPublished !== true) {
       setPublishConfirmOpen(true);
       return;
     }
@@ -156,7 +156,31 @@ export function BillDetailSheet({
 
         {!isLoading && !error && bill && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <SheetHeader className="shrink-0 px-6 pt-6 pb-4 border-b space-y-3 text-left">
+            <button
+              type="button"
+              title={bill.isWatched ? "Unwatch bill" : "Watch bill"}
+              aria-pressed={bill.isWatched}
+              aria-label={bill.isWatched ? "Unwatch bill" : "Watch bill"}
+              disabled={upsertPosition.isPending}
+              onClick={() =>
+                upsertPosition.mutate({
+                  billId: bill.id,
+                  isWatched: !bill.isWatched,
+                })
+              }
+              className={cn(
+                "absolute right-12 top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                "disabled:opacity-60",
+                bill.isWatched
+                  ? "bg-sky-50 text-sky-700 hover:bg-sky-100"
+                  : "text-muted-foreground opacity-70 hover:bg-secondary hover:opacity-100"
+              )}
+            >
+              <Eye className="h-4 w-4" />
+            </button>
+
+            <SheetHeader className="shrink-0 px-6 pt-6 pb-4 pr-20 border-b space-y-3 text-left">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +250,7 @@ export function BillDetailSheet({
                     }
                   >
                     <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Set priority" />
+                      <SelectValue placeholder="Select priority" />
                     </SelectTrigger>
                     <SelectContent>
                       {PRIORITY_OPTIONS.map(({ value, label }) => (
@@ -263,11 +287,17 @@ export function BillDetailSheet({
 
                 <ControlField label="Visibility">
                   <Select
-                    value={bill.isPublished ? "public" : "private"}
+                    value={
+                      bill.isPublished === true
+                        ? "public"
+                        : bill.isPublished === false
+                          ? "private"
+                          : undefined
+                    }
                     onValueChange={handleVisibilityChange}
                   >
                     <SelectTrigger className="h-9 text-sm">
-                      <SelectValue />
+                      <SelectValue placeholder="Select visibility" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="public">
