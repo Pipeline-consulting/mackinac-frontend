@@ -96,7 +96,7 @@ export function useBillDetail(billId: string | null) {
           .from("bill_status_history")
           .select("*")
           .eq("bill_id", billId)
-          .order("sequence", { ascending: true }),
+          .order("sequence", { ascending: false }),
         supabase
           .from("bill_documents")
           .select("id,bill_id,name,document_type,file_url,file_type,source,created_at,updated_at")
