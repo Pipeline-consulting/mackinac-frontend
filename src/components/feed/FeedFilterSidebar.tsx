@@ -1,6 +1,7 @@
-import { Search, X } from "lucide-react";
+import { Eye, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,12 +28,14 @@ export interface FeedFilterSidebarProps {
   positionFilter: PositionFilter;
   priorityFilter: BillPriority | "all";
   chamberFilter: BillChamber | "all";
+  watchFilter: boolean;
   searchQuery: string;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
   onPositionChange: (value: PositionFilter) => void;
   onPriorityChange: (value: BillPriority | "all") => void;
   onChamberChange: (value: BillChamber | "all") => void;
+  onWatchChange: (value: boolean) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
@@ -48,12 +51,14 @@ export function FeedFilterSidebar({
   positionFilter,
   priorityFilter,
   chamberFilter,
+  watchFilter,
   searchQuery,
   hasActiveFilters,
   onCycleChange,
   onPositionChange,
   onPriorityChange,
   onChamberChange,
+  onWatchChange,
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
@@ -157,6 +162,15 @@ export function FeedFilterSidebar({
             </SelectContent>
           </Select>
         </div>
+
+        <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40">
+          <Checkbox
+            checked={watchFilter}
+            onCheckedChange={(checked) => onWatchChange(checked === true)}
+          />
+          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="text-xs font-medium">Watch</span>
+        </label>
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Priority</Label>

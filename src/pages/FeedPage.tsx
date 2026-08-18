@@ -60,6 +60,7 @@ const SORT_VALUES = new Set<BillSortOption>([
   "newest",
   "oldest",
   "introduced_date",
+  "relevance",
 ]);
 const STATUS_VALUES = new Set<string>([
   "all",
@@ -111,6 +112,7 @@ export default function FeedPage() {
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
+  const watchFilter = searchParams.get("watch") === "1";
   const statusFilter = parseStatus(searchParams.get("status"));
   const impactFilter = searchParams.get("impact") || "all";
   const sort = parseSort(searchParams.get("sort"));
@@ -170,6 +172,7 @@ export default function FeedPage() {
       impactArea: impactFilter,
       position: positionFilter,
       priority: priorityFilter,
+      watch: watchFilter,
       search: debouncedSearch,
       sort,
     }),
@@ -180,6 +183,7 @@ export default function FeedPage() {
       impactFilter,
       positionFilter,
       priorityFilter,
+      watchFilter,
       debouncedSearch,
       sort,
     ]
@@ -254,6 +258,7 @@ export default function FeedPage() {
     positionFilter !== "all" ||
     priorityFilter !== "all" ||
     chamberFilter !== "all" ||
+    watchFilter ||
     !!debouncedSearch;
 
   const toolbarHasActiveFilters =
@@ -267,6 +272,7 @@ export default function FeedPage() {
       params.delete("position");
       params.delete("priority");
       params.delete("chamber");
+      params.delete("watch");
       params.delete("q");
     });
   };
@@ -313,6 +319,7 @@ export default function FeedPage() {
     positionFilter,
     priorityFilter,
     chamberFilter,
+    watchFilter,
     searchQuery,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
@@ -324,6 +331,12 @@ export default function FeedPage() {
     },
     onChamberChange: (value: BillChamber | "all") => {
       updateParams((params) => setOrDelete(params, "chamber", value));
+    },
+    onWatchChange: (value: boolean) => {
+      updateParams((params) => {
+        if (value) params.set("watch", "1");
+        else params.delete("watch");
+      });
     },
     onSearchChange: setSearchQuery,
     onSearchSubmit: handleSearchSubmit,
@@ -438,6 +451,7 @@ export default function FeedPage() {
                     <SelectItem value="introduced_date">
                       Introduced date
                     </SelectItem>
+                    <SelectItem value="relevance">Relevance</SelectItem>
                   </SelectContent>
                 </Select>
 

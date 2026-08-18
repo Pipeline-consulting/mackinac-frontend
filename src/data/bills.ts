@@ -24,21 +24,20 @@ export type BillSortField = "last_action_at" | "introduced_date";
 export type BillSortOption =
   | "newest"
   | "oldest"
-  | "introduced_date";
+  | "introduced_date"
+  | "relevance";
 
 /**
- * MCPP stance on a bill.
+ * MCPP stance on a bill. Shared with AI suggestions (PIP-993).
  * - `null` / missing row = unset ("Set position")
- * - `none` = deliberate "No position"
- * - `unimportant` = explicitly deprioritized / not relevant (Cami / PIP-675)
+ * - `no_position` = deliberate abstain ("No position")
+ * Watch is a separate `is_watched` flag, not a stance.
  */
 export type McppPositionValue =
   | "support"
   | "oppose"
-  | "watching"
   | "neutral"
-  | "none"
-  | "unimportant";
+  | "no_position";
 
 export type BillPriority = "high" | "medium" | "low";
 
@@ -68,10 +67,8 @@ export const POSITION_OPTIONS: {
 }[] = [
   { value: "support", label: "Support" },
   { value: "oppose", label: "Oppose" },
-  { value: "watching", label: "Watching" },
   { value: "neutral", label: "Neutral" },
-  { value: "none", label: "No position" },
-  { value: "unimportant", label: "Unimportant" },
+  { value: "no_position", label: "No position" },
 ];
 
 export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
@@ -175,7 +172,8 @@ export interface DbMcppPosition {
   priority: BillPriority | null;
   director_assignment: string | null;
   workflow_status?: string | null;
-  is_published: boolean;
+  is_published: boolean | null;
+  is_watched?: boolean;
   set_by?: string | null;
   set_at?: string;
   updated_at?: string;
@@ -281,7 +279,10 @@ export interface FeedBill {
   position: McppPositionValue | null;
   priority: BillPriority | null;
   director: string | null;
-  isPublished: boolean;
+  /** null = visibility never set ("Select visibility"). */
+  isPublished: boolean | null;
+  /** Independent tracking flag — not a stance (PIP-993). */
+  isWatched: boolean;
   /** auth.users id of who last set the MCPP position row. */
   positionSetBy: string | null;
   positionSetAt: string | null;
@@ -396,7 +397,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     position: mcpp?.position ?? null,
     priority: mcpp?.priority ?? null,
     director: mcpp?.director_assignment?.trim() || null,
-    isPublished: mcpp?.is_published ?? false,
+    isPublished: mcpp?.is_published ?? null,
+    isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,
   };

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { ExternalLink, Globe, Loader2, Pin, PinOff } from "lucide-react";
+import { ExternalLink, Eye, Globe, Loader2, Pin, PinOff } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -118,7 +118,7 @@ export function BillDetailSheet({
 
   const handleVisibilityChange = (value: string) => {
     if (!bill) return;
-    if (value === "public" && !bill.isPublished) {
+    if (value === "public" && bill.isPublished !== true) {
       setPublishConfirmOpen(true);
       return;
     }
@@ -207,12 +207,36 @@ export function BillDetailSheet({
               {/* MCPP controls row */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                 <ControlField label="MCPP Position">
-                  <PositionSelect
-                    billId={bill.id}
-                    value={bill.position}
-                    size="md"
-                    className="w-full justify-between"
-                  />
+                  <div className="flex items-center gap-2">
+                    <PositionSelect
+                      billId={bill.id}
+                      value={bill.position}
+                      size="md"
+                      className="min-w-0 flex-1 justify-between"
+                    />
+                    <button
+                      type="button"
+                      title={bill.isWatched ? "Unwatch bill" : "Watch bill"}
+                      aria-pressed={bill.isWatched}
+                      disabled={upsertPosition.isPending}
+                      onClick={() =>
+                        upsertPosition.mutate({
+                          billId: bill.id,
+                          isWatched: !bill.isWatched,
+                        })
+                      }
+                      className={cn(
+                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "disabled:opacity-60",
+                        bill.isWatched
+                          ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                          : "border-border bg-background text-muted-foreground hover:bg-muted/50"
+                      )}
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+                  </div>
                 </ControlField>
 
                 <ControlField label="Priority">
@@ -226,7 +250,7 @@ export function BillDetailSheet({
                     }
                   >
                     <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Set priority" />
+                      <SelectValue placeholder="Select priority" />
                     </SelectTrigger>
                     <SelectContent>
                       {PRIORITY_OPTIONS.map(({ value, label }) => (
@@ -263,11 +287,17 @@ export function BillDetailSheet({
 
                 <ControlField label="Visibility">
                   <Select
-                    value={bill.isPublished ? "public" : "private"}
+                    value={
+                      bill.isPublished === true
+                        ? "public"
+                        : bill.isPublished === false
+                          ? "private"
+                          : undefined
+                    }
                     onValueChange={handleVisibilityChange}
                   >
                     <SelectTrigger className="h-9 text-sm">
-                      <SelectValue />
+                      <SelectValue placeholder="Select visibility" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="public">

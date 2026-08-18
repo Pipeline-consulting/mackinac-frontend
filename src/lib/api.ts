@@ -1812,12 +1812,12 @@ export async function computeBillRelevance(
   return response.json();
 }
 
-/** AI-suggested MCPP position values (PIP-855: four-value set, no neutral). */
+/** AI-suggested MCPP position values — same set as human positions (PIP-993). */
 export type AiSuggestedPosition =
   | 'support'
   | 'oppose'
-  | 'watching'
-  | 'no_position_found';
+  | 'neutral'
+  | 'no_position';
 
 /** Citation entry in an AI position suggestion (PIP-855 jsonb shape). */
 export interface AiPositionCitation {

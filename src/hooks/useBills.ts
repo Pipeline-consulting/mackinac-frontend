@@ -25,6 +25,7 @@ export interface BillFeedFilters {
   impactArea?: string | "all";
   position?: PositionFilter;
   priority?: BillPriority | "all";
+  watch?: boolean;
   search?: string;
   sort?: BillSortOption;
   pageSize?: number;
@@ -35,9 +36,9 @@ function escapeIlike(value: string): string {
 }
 
 const FULL_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, director_assignment, is_published)";
+  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, director_assignment, is_published, is_watched)";
 const NO_RELEVANCE_EMBED =
-  "*, mcpp_positions(position, priority, director_assignment, is_published)";
+  "*, mcpp_positions(position, priority, director_assignment, is_published, is_watched)";
 const BILLS_ONLY = "*";
 
 type EmbedMode = "full" | "no-relevance" | "bills-only";
@@ -58,15 +59,18 @@ function buildBillsQuery(
   const from = page * pageSize;
   const to = from + pageSize - 1;
   const sort = filters.sort ?? "newest";
+  const sortByRelevance = sort === "relevance";
   const sortBy = sortFieldFromOption(sort);
   const ascending = sortAscendingFromOption(sort);
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
+  const watchFilter = Boolean(filters.watch);
 
-  // Inner-join when filtering by a specific stance, any position, or priority.
+  // Inner-join when filtering by a specific stance, any position, priority, or watch.
   const needsInnerPosition =
     (positionFilter !== "all" && positionFilter !== "unset") ||
-    priorityFilter !== "all";
+    priorityFilter !== "all" ||
+    watchFilter;
 
   let select = selectForMode(mode);
   if (needsInnerPosition && mode !== "bills-only") {
@@ -109,6 +113,10 @@ function buildBillsQuery(
     query = query.eq("mcpp_positions.priority", priorityFilter);
   }
 
+  if (watchFilter) {
+    query = query.eq("mcpp_positions.is_watched", true);
+  }
+
   const search = filters.search?.trim();
   if (search) {
     const q = escapeIlike(search);
@@ -123,10 +131,17 @@ function buildBillsQuery(
     );
   }
 
-  query = query
-    .order(sortBy, { ascending, nullsFirst: false })
-    .order("id", { ascending: true })
-    .range(from, to);
+  if (sortByRelevance && mode === "full") {
+    query = query.order("score", {
+      referencedTable: "bill_relevance_scores",
+      ascending: false,
+      nullsFirst: false,
+    });
+  } else {
+    query = query.order(sortBy, { ascending, nullsFirst: false });
+  }
+
+  query = query.order("id", { ascending: true }).range(from, to);
 
   return query;
 }
@@ -157,7 +172,7 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
     mode = "bills-only";
     // Position/priority filters can't be applied without the table — ignore them.
     result = await buildBillsQuery(
-      { ...filters, position: "all", priority: "all" },
+      { ...filters, position: "all", priority: "all", watch: false },
       page,
       mode
     );
