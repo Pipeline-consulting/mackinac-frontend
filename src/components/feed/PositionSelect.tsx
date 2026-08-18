@@ -95,10 +95,10 @@ export function PositionSelect({
           )}
         >
           {style.icon}
-          <span>{style.label}</span>
+          <span className="whitespace-nowrap">{style.label}</span>
           <ChevronDown
             className={cn(
-              "opacity-80",
+              "ml-auto shrink-0 opacity-80",
               size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"
             )}
           />

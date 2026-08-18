@@ -43,7 +43,7 @@ export type BillPriority = "high" | "medium" | "low";
 
 /**
  * Filter value for the position control.
- * - `positioned` = any bill with an mcpp_positions row (session stats pill)
+ * - `positioned` = human stance is set (support / oppose / neutral / no_position)
  * - `unset` = no mcpp_positions row / null position
  */
 export type PositionFilter =

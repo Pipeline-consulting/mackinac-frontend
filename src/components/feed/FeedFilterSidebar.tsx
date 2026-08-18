@@ -20,7 +20,7 @@ import {
   type BillPriority,
   type PositionFilter,
 } from "@/data/bills";
-import type { LegislativeCycleOption } from "@/hooks/useBills";
+import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -29,6 +29,7 @@ export interface FeedFilterSidebarProps {
   priorityFilter: BillPriority | "all";
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
+  visibilityFilter: VisibilityFilter;
   searchQuery: string;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
@@ -36,6 +37,7 @@ export interface FeedFilterSidebarProps {
   onPriorityChange: (value: BillPriority | "all") => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
+  onVisibilityChange: (value: VisibilityFilter) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
@@ -52,6 +54,7 @@ export function FeedFilterSidebar({
   priorityFilter,
   chamberFilter,
   watchFilter,
+  visibilityFilter,
   searchQuery,
   hasActiveFilters,
   onCycleChange,
@@ -59,6 +62,7 @@ export function FeedFilterSidebar({
   onPriorityChange,
   onChamberChange,
   onWatchChange,
+  onVisibilityChange,
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
@@ -152,13 +156,15 @@ export function FeedFilterSidebar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Bills</SelectItem>
-              <SelectItem value="positioned">Positioned</SelectItem>
+              {positionFilter === "positioned" && (
+                <SelectItem value="positioned">Positioned</SelectItem>
+              )}
               {POSITION_OPTIONS.map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>
               ))}
-              <SelectItem value="unset">Unpositioned</SelectItem>
+              <SelectItem value="unset">Not set</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -171,6 +177,23 @@ export function FeedFilterSidebar({
           <Eye className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-xs font-medium">Watch</span>
         </label>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Visibility</Label>
+          <Select
+            value={visibilityFilter}
+            onValueChange={(v) => onVisibilityChange(v as VisibilityFilter)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Visibility" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Visibility</SelectItem>
+              <SelectItem value="public">Public</SelectItem>
+              <SelectItem value="private">Private</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Priority</Label>

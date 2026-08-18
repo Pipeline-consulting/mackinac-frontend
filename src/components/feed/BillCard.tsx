@@ -1,4 +1,4 @@
-import { Eye, RefreshCw } from "lucide-react";
+import { Eye, Globe, Lock, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +63,24 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
               >
                 <Eye className="h-2.5 w-2.5" />
                 Watch
+              </span>
+            )}
+            {bill.isPublished === true && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700"
+                title="Public"
+              >
+                <Globe className="h-2.5 w-2.5" />
+                Public
+              </span>
+            )}
+            {bill.isPublished === false && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                title="Private"
+              >
+                <Lock className="h-2.5 w-2.5" />
+                Private
               </span>
             )}
             <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>

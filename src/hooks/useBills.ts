@@ -18,6 +18,8 @@ import {
   type FeedBill,
 } from "@/data/bills";
 
+export type VisibilityFilter = "all" | "public" | "private";
+
 export interface BillFeedFilters {
   cycle?: string;
   chamber?: BillChamber | "all";
@@ -26,6 +28,7 @@ export interface BillFeedFilters {
   position?: PositionFilter;
   priority?: BillPriority | "all";
   watch?: boolean;
+  visibility?: VisibilityFilter;
   search?: string;
   sort?: BillSortOption;
   pageSize?: number;
@@ -65,12 +68,14 @@ function buildBillsQuery(
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
   const watchFilter = Boolean(filters.watch);
+  const visibilityFilter = filters.visibility ?? "all";
 
-  // Inner-join when filtering by a specific stance, any position, priority, or watch.
+  // Inner-join when filtering by a specific stance, any position, priority, watch, or visibility.
   const needsInnerPosition =
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
-    watchFilter;
+    watchFilter ||
+    visibilityFilter !== "all";
 
   let select = selectForMode(mode);
   if (needsInnerPosition && mode !== "bills-only") {
@@ -109,12 +114,23 @@ function buildBillsQuery(
     query = query.eq("mcpp_positions.position", positionFilter);
   }
 
+  if (positionFilter === "positioned") {
+    query = query.not("mcpp_positions.position", "is", null);
+  }
+
   if (priorityFilter !== "all") {
     query = query.eq("mcpp_positions.priority", priorityFilter);
   }
 
   if (watchFilter) {
     query = query.eq("mcpp_positions.is_watched", true);
+  }
+
+  if (visibilityFilter !== "all") {
+    query = query.eq(
+      "mcpp_positions.is_published",
+      visibilityFilter === "public"
+    );
   }
 
   const search = filters.search?.trim();
@@ -172,7 +188,7 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
     mode = "bills-only";
     // Position/priority filters can't be applied without the table — ignore them.
     result = await buildBillsQuery(
-      { ...filters, position: "all", priority: "all", watch: false },
+      { ...filters, position: "all", priority: "all", watch: false, visibility: "all" },
       page,
       mode
     );
@@ -237,7 +253,8 @@ export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
         supabase
           .from("bills")
           .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
-          .eq("legislative_cycle", cycle),
+          .eq("legislative_cycle", cycle)
+          .not("mcpp_positions.position", "is", null),
         supabase
           .from("bills")
           .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
