@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 import {
-  Ban,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
-  Eye,
   Minus,
   ThumbsDown,
 } from "lucide-react";
@@ -35,25 +33,15 @@ const POSITION_STYLES: Record<
     icon: <ThumbsDown className="h-3.5 w-3.5" />,
     label: "Oppose",
   },
-  watching: {
-    button: "bg-blue-700 hover:bg-blue-800 text-white border-transparent",
-    icon: <Eye className="h-3.5 w-3.5" />,
-    label: "Watching",
-  },
   neutral: {
     button: "bg-amber-600 hover:bg-amber-700 text-white border-transparent",
     icon: <Minus className="h-3.5 w-3.5" />,
     label: "Neutral",
   },
-  none: {
+  no_position: {
     button: "bg-slate-500 hover:bg-slate-600 text-white border-transparent",
     icon: <CircleDashed className="h-3.5 w-3.5" />,
     label: "No position",
-  },
-  unimportant: {
-    button: "bg-zinc-700 hover:bg-zinc-800 text-white border-transparent",
-    icon: <Ban className="h-3.5 w-3.5" />,
-    label: "Unimportant",
   },
 };
 
@@ -62,6 +50,13 @@ const UNSET_STYLE = {
     "bg-white hover:bg-muted/50 text-foreground border-border shadow-sm",
   icon: null as ReactNode,
   label: "Set position",
+};
+
+const OPTION_ICON_BG: Record<McppPositionValue, string> = {
+  support: "bg-emerald-700",
+  oppose: "bg-red-700",
+  neutral: "bg-amber-600",
+  no_position: "bg-slate-500",
 };
 
 interface PositionSelectProps {
@@ -100,10 +95,10 @@ export function PositionSelect({
           )}
         >
           {style.icon}
-          <span>{style.label}</span>
+          <span className="whitespace-nowrap">{style.label}</span>
           <ChevronDown
             className={cn(
-              "opacity-80",
+              "ml-auto shrink-0 opacity-80",
               size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"
             )}
           />
@@ -129,12 +124,7 @@ export function PositionSelect({
               <span
                 className={cn(
                   "inline-flex h-5 w-5 items-center justify-center rounded text-white",
-                  opt.value === "support" && "bg-emerald-700",
-                  opt.value === "oppose" && "bg-red-700",
-                  opt.value === "watching" && "bg-blue-700",
-                  opt.value === "neutral" && "bg-amber-600",
-                  opt.value === "none" && "bg-slate-500",
-                  opt.value === "unimportant" && "bg-zinc-700"
+                  OPTION_ICON_BG[opt.value]
                 )}
               >
                 {optStyle.icon}

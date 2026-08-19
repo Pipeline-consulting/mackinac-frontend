@@ -2,6 +2,36 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.10 (2026-08-19)
+
+### Highlights
+- **Position workflow overhaul & Watch flag (PIP-993):** Human and AI position values aligned to `support / oppose / neutral / no_position`; Watch is now an independent flag (toggle next to Bill Detail close control, feed-card eye badge, stackable sidebar filter) instead of being tied to priority/visibility. Priority and Visibility default to unset placeholders, with Public/Private badges and a Visibility sidebar filter. "Positioned" now means a human stance is actually set. Relevance sort added to the feed toolbar; AI suggestion card simplified (Derived badge, Basis & Citations, and Regenerate removed).
+- **Bill action history sort order:** The Action history timeline on the bill detail page now lists the newest action first instead of oldest first.
+- **Private-visibility alert email (PIP-993):** The GA team now gets an email whenever a bill's MCPP position is marked Private, showing who changed it, the prior visibility, and a link to the bill. `billUrl` and the prior-visibility value are derived server-side from the database rather than trusted from the client request, closing a phishing/spoofing gap flagged in code review before merge.
+
+### Technical details
+- Full commit range: `v0.3.9..v0.3.10`
+- Diff summary: 17 files changed, 731 insertions(+), 149 deletions(-)
+- Position workflow: `src/components/feed/PositionSelect.tsx`, `src/components/feed/AiSuggestionCard.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/data/bills.ts`, `src/hooks/useMcppPosition.ts`, `src/hooks/useBills.ts`, `src/pages/FeedPage.tsx`
+- Bill detail: `src/components/feed/BillDetailSheet.tsx`, `src/hooks/useBillDetail.ts`
+- Private-visibility alert: `supabase/functions/send-private-visibility-alert/index.ts`, `supabase/functions/_shared/PrivateVisibilityAlertEmail.tsx`
+- Supabase migrations (apply before or with deploy):
+  - `20260818000000_position_workflow_watch_flag.sql`
+  - `20260819000000_mcpp_positions_previous_visibility.sql` (already applied to the production project)
+
+### Commits (selected)
+- `3bbdd3d` / `#91` - Align MCPP position workflow with shared stance values and Watch flag.
+- `9c0fcb7` / `#92` - Sort bill action history newest-first on the bill details page.
+- `0dfbd9a` / `#93` - Send GA email alert when a bill's visibility is set to Private.
+- `d453831` / `#93` - Derive `billUrl` and `previousVisibility` server-side (code-review security fix).
+
+### Deployment notes
+- **Supabase:** Apply `20260818000000_position_workflow_watch_flag.sql` before or with this deploy. `20260819000000_mcpp_positions_previous_visibility.sql` has already been applied to production.
+- **Secrets:** `APP_BASE_URL` (new) and `GA_ALERT_EMAILS` must be set on the Supabase Edge Functions project for the private-visibility alert to send — already configured on production.
+- Deploy with backend **v0.3.13** for the aligned four-value AI position-suggestion stance set and chat PDF table extraction (PIP-961).
+
+---
+
 ## v0.3.9 (2026-08-17)
 
 ### Highlights

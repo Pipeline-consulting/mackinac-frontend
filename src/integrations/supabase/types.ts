@@ -249,6 +249,72 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_position_suggestions: {
+        Row: {
+          basis_summary: string | null
+          basis_tier: number
+          bill_id: string
+          citations: Json
+          confidence: number | null
+          corpus_snapshot: string | null
+          created_at: string
+          id: string
+          model_version: string | null
+          position: string
+          rationale: string | null
+          related_bill_ids: string[]
+          requires_human_review: boolean
+          superseded_by: string | null
+        }
+        Insert: {
+          basis_summary?: string | null
+          basis_tier: number
+          bill_id: string
+          citations?: Json
+          confidence?: number | null
+          corpus_snapshot?: string | null
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          position: string
+          rationale?: string | null
+          related_bill_ids?: string[]
+          requires_human_review?: boolean
+          superseded_by?: string | null
+        }
+        Update: {
+          basis_summary?: string | null
+          basis_tier?: number
+          bill_id?: string
+          citations?: Json
+          confidence?: number | null
+          corpus_snapshot?: string | null
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          position?: string
+          rationale?: string | null
+          related_bill_ids?: string[]
+          requires_human_review?: boolean
+          superseded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_position_suggestions_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_position_suggestions_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "ai_position_suggestions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assistant_sessions: {
         Row: {
           context_pointer: Json | null
@@ -990,7 +1056,8 @@ export type Database = {
           bill_id: string
           director_assignment: string | null
           id: string
-          is_published: boolean
+          is_published: boolean | null
+          is_watched: boolean
           position: string | null
           priority: string | null
           set_at: string
@@ -1002,7 +1069,8 @@ export type Database = {
           bill_id: string
           director_assignment?: string | null
           id?: string
-          is_published?: boolean
+          is_published?: boolean | null
+          is_watched?: boolean
           position?: string | null
           priority?: string | null
           set_at?: string
@@ -1014,7 +1082,8 @@ export type Database = {
           bill_id?: string
           director_assignment?: string | null
           id?: string
-          is_published?: boolean
+          is_published?: boolean | null
+          is_watched?: boolean
           position?: string | null
           priority?: string | null
           set_at?: string

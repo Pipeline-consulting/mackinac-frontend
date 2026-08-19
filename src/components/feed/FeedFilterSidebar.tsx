@@ -1,6 +1,7 @@
-import { Search, X } from "lucide-react";
+import { Eye, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,7 +20,7 @@ import {
   type BillPriority,
   type PositionFilter,
 } from "@/data/bills";
-import type { LegislativeCycleOption } from "@/hooks/useBills";
+import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -27,12 +28,16 @@ export interface FeedFilterSidebarProps {
   positionFilter: PositionFilter;
   priorityFilter: BillPriority | "all";
   chamberFilter: BillChamber | "all";
+  watchFilter: boolean;
+  visibilityFilter: VisibilityFilter;
   searchQuery: string;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
   onPositionChange: (value: PositionFilter) => void;
   onPriorityChange: (value: BillPriority | "all") => void;
   onChamberChange: (value: BillChamber | "all") => void;
+  onWatchChange: (value: boolean) => void;
+  onVisibilityChange: (value: VisibilityFilter) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
@@ -48,12 +53,16 @@ export function FeedFilterSidebar({
   positionFilter,
   priorityFilter,
   chamberFilter,
+  watchFilter,
+  visibilityFilter,
   searchQuery,
   hasActiveFilters,
   onCycleChange,
   onPositionChange,
   onPriorityChange,
   onChamberChange,
+  onWatchChange,
+  onVisibilityChange,
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
@@ -147,13 +156,41 @@ export function FeedFilterSidebar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Bills</SelectItem>
-              <SelectItem value="positioned">Positioned</SelectItem>
+              {positionFilter === "positioned" && (
+                <SelectItem value="positioned">Positioned</SelectItem>
+              )}
               {POSITION_OPTIONS.map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>
               ))}
-              <SelectItem value="unset">Unpositioned</SelectItem>
+              <SelectItem value="unset">Not set</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40">
+          <Checkbox
+            checked={watchFilter}
+            onCheckedChange={(checked) => onWatchChange(checked === true)}
+          />
+          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="text-xs font-medium">Watch</span>
+        </label>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Visibility</Label>
+          <Select
+            value={visibilityFilter}
+            onValueChange={(v) => onVisibilityChange(v as VisibilityFilter)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Visibility" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Visibility</SelectItem>
+              <SelectItem value="public">Public</SelectItem>
+              <SelectItem value="private">Private</SelectItem>
             </SelectContent>
           </Select>
         </div>

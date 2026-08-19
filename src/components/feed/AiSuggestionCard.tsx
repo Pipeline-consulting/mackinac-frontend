@@ -1,9 +1,7 @@
 import {
-  Eye,
-  FileText,
   HelpCircle,
   Loader2,
-  RefreshCw,
+  Minus,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -17,12 +15,12 @@ import type { AiSuggestedPosition } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const POSITION_STYLES: Record<
-  Exclude<AiSuggestedPosition, "no_position_found">,
+  Exclude<AiSuggestedPosition, "no_position">,
   { label: string; className: string; Icon: typeof ThumbsUp }
 > = {
   support: { label: "Support", className: "bg-emerald-600", Icon: ThumbsUp },
   oppose: { label: "Oppose", className: "bg-red-600", Icon: ThumbsDown },
-  watching: { label: "Watching", className: "bg-amber-600", Icon: Eye },
+  neutral: { label: "Neutral", className: "bg-amber-600", Icon: Minus },
 };
 
 interface AiSuggestionCardProps {
@@ -30,9 +28,9 @@ interface AiSuggestionCardProps {
 }
 
 /**
- * AI Suggestion card (PIP-856 Tier T4) — shows the derived MCPP position
- * suggestion from ai_position_suggestions, or a Generate button when none
- * exists. Never pre-fills the human PositionSelect (PIP-855 Cami note).
+ * AI Suggestion card — shows the derived MCPP position suggestion from
+ * ai_position_suggestions, or a Generate button when none exists. Never
+ * pre-fills the human PositionSelect.
  */
 export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
   const { data: suggestion, isLoading } = useAiPositionSuggestion(billId);
@@ -42,31 +40,9 @@ export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
 
   return (
     <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
-          <Sparkles className="h-3.5 w-3.5" />
-          AI Suggestion
-          <span className="ml-1 rounded border border-sky-300 px-1 py-px text-[9px] font-medium normal-case text-sky-700">
-            Derived
-          </span>
-        </div>
-        {suggestion && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-6 px-2 text-[10px] text-muted-foreground"
-            disabled={pending}
-            onClick={() => generate.mutate({ billId, force: true })}
-            title="Regenerate suggestion"
-          >
-            {pending ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3 w-3" />
-            )}
-          </Button>
-        )}
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
+        <Sparkles className="h-3.5 w-3.5" />
+        AI Suggestion
       </div>
 
       {isLoading ? (
@@ -97,13 +73,18 @@ export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
             )}
           </Button>
         </div>
-      ) : suggestion.position === "no_position_found" ? (
+      ) : suggestion.position === "no_position" ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-md bg-slate-500 px-2 py-0.5 text-xs font-medium text-white">
               <HelpCircle className="h-3 w-3" />
-              No position found
+              No position
             </span>
+            {suggestion.confidence != null && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {Math.round(suggestion.confidence * 100)}% Confidence
+              </span>
+            )}
           </div>
           <p className="text-sm leading-relaxed text-foreground/90">
             {suggestion.basis_summary ??
@@ -136,47 +117,6 @@ export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
             </p>
           )}
 
-          {suggestion.citations.length > 0 && (
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                Basis &amp; Citations
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {suggestion.citations.map((citation, i) => (
-                  <div
-                    key={citation.vector_id ?? i}
-                    className="rounded-lg border bg-background/80 p-2.5 flex gap-2"
-                  >
-                    <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {citation.source_type?.replace(/_/g, " ") || "Policy Doc"}
-                      </p>
-                      <p className="text-xs font-medium truncate">
-                        {citation.source_url ? (
-                          <a
-                            href={citation.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="hover:underline"
-                          >
-                            {citation.title ?? "Source"}
-                          </a>
-                        ) : (
-                          citation.title ?? "Source"
-                        )}
-                        {citation.section ? ` — ${citation.section}` : null}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground line-clamp-2">
-                        {citation.excerpt}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           <GeneratedAt date={suggestion.created_at} />
         </>
       )}
@@ -187,7 +127,7 @@ export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
 function PositionBadge({
   position,
 }: {
-  position: Exclude<AiSuggestedPosition, "no_position_found">;
+  position: Exclude<AiSuggestedPosition, "no_position">;
 }) {
   const { label, className, Icon } = POSITION_STYLES[position];
   return (
