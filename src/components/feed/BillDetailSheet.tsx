@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import { ExternalLink, Eye, Globe, Loader2, Pin, PinOff } from "lucide-react";
 import {
   Sheet,
@@ -29,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import {
   useAddBillNote,
@@ -122,10 +124,28 @@ export function BillDetailSheet({
       setPublishConfirmOpen(true);
       return;
     }
-    upsertPosition.mutate({
-      billId: bill.id,
-      isPublished: value === "public",
-    });
+    upsertPosition.mutate(
+      {
+        billId: bill.id,
+        isPublished: value === "public",
+      },
+      {
+        onSuccess: () => {
+          if (value !== "private") return;
+          void supabase.functions
+            .invoke("send-private-visibility-alert", {
+              body: { billId: bill.id },
+            })
+            .then(({ error: invokeError }) => {
+              if (invokeError) throw invokeError;
+            })
+            .catch((alertError) => {
+              console.error("Private-visibility alert email failed:", alertError);
+              toast.error("Bill marked private, but the alert email could not be sent.");
+            });
+        },
+      }
+    );
   };
 
   const confirmPublish = () => {
