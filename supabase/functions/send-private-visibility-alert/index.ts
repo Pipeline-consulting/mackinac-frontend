@@ -17,8 +17,6 @@ const corsHeaders = {
 
 interface PrivateVisibilityAlertRequest {
   billId: string;
-  billUrl: string;
-  previousVisibility: "public" | "unset";
 }
 
 function jsonResponse(body: unknown, status: number): Response {
@@ -62,17 +60,9 @@ const handler = async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    const { billId, billUrl, previousVisibility }: PrivateVisibilityAlertRequest =
-      await req.json();
-    if (
-      typeof billId !== "string" || !billId ||
-      typeof billUrl !== "string" || !billUrl ||
-      (previousVisibility !== "public" && previousVisibility !== "unset")
-    ) {
-      return jsonResponse(
-        { error: "billId, billUrl and previousVisibility ('public' | 'unset') are required" },
-        400
-      );
+    const { billId }: PrivateVisibilityAlertRequest = await req.json();
+    if (typeof billId !== "string" || !billId) {
+      return jsonResponse({ error: "billId is required" }, 400);
     }
 
     const { data: bill, error: billError } = await supabaseClient
@@ -88,7 +78,7 @@ const handler = async (req: Request): Promise<Response> => {
     // Guard against stray invocations: only alert when the bill really is Private now.
     const { data: position, error: positionError } = await supabaseClient
       .from("mcpp_positions")
-      .select("is_published, position, priority, set_at")
+      .select("is_published, previous_is_published, position, priority, set_at")
       .eq("bill_id", billId)
       .maybeSingle();
     if (positionError) throw positionError;
@@ -116,6 +106,16 @@ const handler = async (req: Request): Promise<Response> => {
       return jsonResponse({ error: error.message }, 500);
     }
 
+    const appBaseUrl = Deno.env.get("APP_BASE_URL");
+    if (!appBaseUrl) {
+      const error = new Error("APP_BASE_URL secret is not configured; alert not sent");
+      console.error(error.message, { billId });
+      await reportError(error);
+      return jsonResponse({ error: error.message }, 500);
+    }
+    const billUrl = `${appBaseUrl.replace(/\/$/, "")}/feed?bill_id=${billId}`;
+    const previousVisibility = position.previous_is_published === true ? "Public" : "Unset";
+
     const billDisplay = `${bill.bill_type} ${bill.bill_number}`;
     const changedAt = new Date(position.set_at).toLocaleString("en-US", {
       dateStyle: "medium",
@@ -130,7 +130,7 @@ const handler = async (req: Request): Promise<Response> => {
         legislativeCycle: bill.legislative_cycle,
         changedByName,
         changedByEmail,
-        previousVisibility: previousVisibility === "public" ? "Public" : "Unset",
+        previousVisibility,
         changedAt,
         position: titleCase(position.position),
         priority: titleCase(position.priority),

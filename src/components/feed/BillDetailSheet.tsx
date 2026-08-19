@@ -124,9 +124,6 @@ export function BillDetailSheet({
       setPublishConfirmOpen(true);
       return;
     }
-    // The Select only fires on an actual change, so "private" here is always a
-    // transition to Private (from Public or Unset).
-    const previousVisibility = bill.isPublished === true ? "public" : "unset";
     upsertPosition.mutate(
       {
         billId: bill.id,
@@ -137,11 +134,7 @@ export function BillDetailSheet({
           if (value !== "private") return;
           void supabase.functions
             .invoke("send-private-visibility-alert", {
-              body: {
-                billId: bill.id,
-                billUrl: `${window.location.origin}/feed?bill_id=${bill.id}`,
-                previousVisibility,
-              },
+              body: { billId: bill.id },
             })
             .then(({ error: invokeError }) => {
               if (invokeError) throw invokeError;
