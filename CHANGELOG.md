@@ -28,7 +28,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ### Deployment notes
 - **Supabase:** Apply `20260818000000_position_workflow_watch_flag.sql` before or with this deploy. `20260819000000_mcpp_positions_previous_visibility.sql` has already been applied to production.
 - **Secrets:** `APP_BASE_URL` (new) and `GA_ALERT_EMAILS` must be set on the Supabase Edge Functions project for the private-visibility alert to send — already configured on production.
-- Deploy with backend **v0.3.13** for the aligned four-value AI position-suggestion stance set.
+- Deploy with backend **v0.3.13** for the aligned four-value AI position-suggestion stance set and chat PDF table extraction (PIP-961).
 
 ---
 
