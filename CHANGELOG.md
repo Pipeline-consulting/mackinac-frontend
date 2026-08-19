@@ -2,21 +2,168 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
-## Unreleased
+## v0.3.9 (2026-08-17)
 
 ### Highlights
-- **Bulk-save MCL chapters and Public Acts (PIP-294):** From Library browse and statute detail pages, save an entire chapter or Public Act to a project as one resource; open it in Resources to browse underlying sections.
-
-- **Library deep links (PIP-294 follow-up):** `/library?mode=mcl&chapter=750&statute=…` opens the Library pre-filtered to a chapter/Public Act — used by AI citation links for bulk-saved resources.
+- **Bill Feed workspace (PIP-684 / BT-09):** Header, session stats strip, and sidebar filters so staff can scan the legislative cycle and narrow bills by position, priority, chamber, status, and topic.
+- **Bill detail slide-over (PIP-686 / BT-11):** Completes the bill detail panel (pinned notes, position workflow, and remaining acceptance gaps).
+- **MCPP position schema (PIP-675 / BT-02):** Aligns feed positions with proprietary `mcpp_positions`, bill notes, and cross-cycle links.
+- **AI position suggestion (PIP-856 / PIP-855):** Generate a provisional Support / Oppose / Watching suggestion from *Policy Recommendations 2026*. Staff must accept or override — the AI never writes the official position.
+- **Chat web search on by default (PIP-895):** New chats start with web search enabled.
+- **Feed stability:** Cards no longer jump or reorder after a focus refetch (PIP-956); unrecognized MCPP position values no longer crash the feed.
 
 ### Technical details
-- Migration: `supabase/migrations/20260717000000_add_bulk_link_scope.sql` (`link_scope`, `chapter`, `act_name`, `section_count`; `doc_id` nullable)
-- UI: `SaveToProjectDialog` discriminated `SaveTarget`; `BulkLinkSectionsDialog`; Library/`RegulationDetailsPage` entry points
-- `HomePage` applies `mode`/`chapter`/`statute` search params on mount; default source selection no longer overrides a deep-linked source
+- Full commit range: `v0.3.8..v0.3.9`
+- Diff summary: 21 files changed, 2641 insertions(+), 538 deletions(-)
+- Bill Feed UI: `src/pages/FeedPage.tsx`, `src/components/feed/FeedHeader.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/components/feed/SessionStatsStrip.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/AiSuggestionCard.tsx`, `src/components/feed/PositionSelect.tsx`
+- Hooks / API: `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/hooks/useMcppPosition.ts`, `src/hooks/useAiPositionSuggestion.ts`, `src/lib/api.ts`, `src/data/bills.ts`
+- Chat: `src/pages/ChatPage.tsx` defaults `webSearchEnabled` to true
+- Supabase migrations (apply before or with deploy):
+  - `20260811220000_bt02_cross_cycle_links_align_pip675.sql`
+  - `20260812020000_bill_notes_is_pinned_pip686.sql`
+  - `20260817000000_ai_position_suggestions_pip856.sql`
+
+### Commits (selected)
+- `af9a84b` / `#82` - BT-02 proprietary schema and feed position alignment.
+- `126fc32` / `#83` - Bill Tracker feed header, session stats, and sidebar filters.
+- `57f79f0` / `#84` - BT-11 bill detail slide-over acceptance gaps.
+- `0eefd41` / `#85` - Fix bill feed cards reordering after focus refetch (PIP-956).
+- `6a98f78` / `#86` - AI MCPP position suggestion UI and schema (PIP-856 / PIP-855).
+- `fb0b34a` / `#87` - Default chat web search to on (PIP-895).
+- `c036b11` / `#88` - Fix feed crash on unrecognized MCPP position values.
+- `155f65d` / `#89` - Document file naming without ticket IDs in AGENTS.md.
 
 ### Deployment notes
-- Apply the Supabase migration before deploying the frontend.
-- Pair with Mackinac-Research-API changes that render chapter/act scope in AI document context.
+- **Supabase:** Apply the three pending migrations listed above on production before (or as part of) the frontend deploy. AI suggestions depend on `ai_position_suggestions`.
+- **Environment variables:** No new frontend `VITE_*` variables required.
+- Deploy with backend **v0.3.12** for the position-suggestion API and the web-search factual-answer override.
+
+---
+
+## v0.3.8 (2026-08-11)
+
+### Highlights
+- **Bill relevance on Feed & Detail (PIP-853 / PIP-685):** Show a relevance pill when a score exists, or a compute control to request on-demand scoring; fall back cleanly when the `bill_relevance_scores` embed is unavailable.
+- **MCPP position stamp (PIP-685):** Evolved BillCard / detail workflow with MCPP position select and bill notes support.
+- **Fast topic aggregates (PIP-853):** `bill_relevance_topic_counts` RPC powers topic bill counts without scanning pages of bills.
+- **MichiganVotes topic maps (PIP-908):** Website topic map tables + official MichiganVotes topic override for relevance categorization.
+- **Legislature MCL refs (PIP-910):** `bills.mcl_refs` column for parsed statute citations used in scoring.
+- **Publication density cache (PIP-911):** `bill_relevance_density_cache` table for c2 density inputs.
+- **Position source registry (PIP-885):** `position_source_articles` table for cited / legislative testimony corpus sync.
+- **Bill Feed polish:** Hide committee from feed/detail UI; restore pre-Figma bill card and detail color scheme after layout/workflow updates.
+
+### Technical details
+- Full commit range: `v0.3.7..v0.3.8`
+- Diff summary: 21 files changed, 1888 insertions(+), 225 deletions(-)
+- Bill Feed UI: `src/pages/FeedPage.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/PositionSelect.tsx`, `src/components/feed/AiSuggestionCard.tsx`
+- Hooks / API: `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/hooks/useComputeRelevance.ts`, `src/hooks/useMcppPosition.ts`, `src/data/bills.ts`, `src/lib/api.ts`
+- Supabase migrations (apply before or with deploy):
+  - `20260731000000_position_source_articles.sql`
+  - `20260804000000_mv_prefix_website_topic_map_pip908.sql`
+  - `20260804120000_pip908_official_website_topics.sql`
+  - `20260806000000_bills_mcl_refs_pip910.sql`
+  - `20260807000000_bill_relevance_density_cache_pip911.sql`
+  - `20260808000000_bill_relevance_scores_pip853.sql`
+  - `20260808120000_bill_relevance_topic_counts_rpc.sql`
+  - `20260808180000_mcpp_positions_bill_notes.sql`
+
+### Commits (selected)
+- `9e16d9f` / `#77` - Relevance pill or compute button on Bill Feed and Detail.
+- `200279b` - Fall back when `bill_relevance_scores` embed is unavailable.
+- `1205efc` / `#76` - `bill_relevance_scores` table (PIP-853).
+- `11233fb` / `#78` - `bill_relevance_topic_counts` RPC for fast c1 aggregates.
+- `38a294b` / `#75` - `bill_relevance_density_cache` (PIP-911).
+- `1d563ab` / `#74` - `bills.mcl_refs` (PIP-910).
+- `193b082` / `#72` - PIP-908 website topic map tables.
+- `1eb56ba` / `#73` - Official MichiganVotes website topics override.
+- `71691cd` / `#70` - `position_source_articles` registry (PIP-885).
+- `1b5b5fb` / `#71` - Hide committee from bill feed and detail UI.
+- `4f077cf` / `#79` - Bill Feed / Detail Figma MCPP workflow UI.
+- `d20bccf` / `#80` - Restore pre-Figma bill card and detail color scheme.
+
+### Deployment notes
+- **Supabase:** Apply all pending migrations listed above on production before (or as part of) the frontend deploy. Relevance scoring and topic maps depend on them.
+- **Environment variables:** No new frontend `VITE_*` variables required. Bill Tracker / relevance use existing Supabase client (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`) and API base URL for compute-relevance.
+- Optional (unchanged): `VITE_INACTIVITY_TIMEOUT_MINUTES`, `VITE_INACTIVITY_WARNING_MINUTES`.
+- Deploy with backend **v0.3.11** for on-demand relevance scoring, MCL refs parsing, topic maps, and position-source jobs.
+- Topic-map seed / position-source ingest / density backfill are backend ops — not required for the frontend container itself.
+
+---
+
+## v0.3.7 (2026-07-30)
+
+### Highlights
+- **Bill Tracker live feed (BT-01):** Bill Feed reads live legislature data from Supabase (`bills` / related tables), with multi-session cycle selection, bill detail sheet, and scraped bill text display.
+- **Bulk-save MCL chapters and Public Acts (PIP-294):** From Library browse and statute detail pages, save an entire chapter or Public Act to a project as one resource; open it in Resources to browse underlying sections.
+- **Library deep links (PIP-294 follow-up):** `/library?mode=mcl&chapter=750&statute=…` opens the Library pre-filtered to a chapter/Public Act — used by AI citation links for bulk-saved resources.
+- **MCL/MAC codes in document headers (PIP-410):** Surface numeric statute codes in document viewers so researchers can see codes alongside section numbers.
+- **Recently Viewed source badges (PIP-433):** Derive badges from real Mongo source metadata instead of guessing MAC/MCL from IDs; stop batch refresh from clobbering good sources.
+- **Share link copy (PIP-424):** Copy share links to the clipboard before awaiting network calls so Microsoft browsers no longer delay or drop the copy.
+- **Word paste cleanup (PIP-797):** Strip presentation styles from copied AI content so pasting into Word does not create unwanted borders.
+- **Zotero / link hover popups:** Fix hover popups for docs and internal/external links.
+- **In-app resource side panel (PIP-724):** Linked resources open in a side panel (synced from v0.3.6 / main).
+
+### Technical details
+- Full commit range: `v0.3.6..v0.3.7` (plus staging Bill Tracker / library work since last production cut)
+- Diff summary (staging vs prior main baseline): 39 files changed, 3119 insertions(+), 436 deletions(-)
+- Bill Tracker UI: `src/pages/FeedPage.tsx`, `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/data/bills.ts`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/BillTextPanel.tsx`
+- Library / projects: `SaveToProjectDialog`, `BulkLinkSectionsDialog`, `RegulationDetailsPage`, `HomePage`, `RecentlyViewedTab`, `ViewHistoryContext`, `DocumentLinkWrapper`
+- Supabase migrations (apply before or with deploy):
+  - `20260717000000_add_bulk_link_scope.sql`
+  - `20260722000000_bill_tracker_bt01_bills_schema.sql`
+  - `20260724000000_legislative_cycles_view.sql`
+  - `20260729000000_bill_michiganvotes_pip678.sql`
+  - `20260730000000_position_docs_pip851.sql`
+  - `20260730120000_mv_topic_issue_area_map_pip852.sql`
+
+### Commits (selected)
+- `26b72c9` / `#62` - Wire Bill Feed to live Supabase legislature data.
+- `51accf7` / `#63` - Multi-session dropdown on Bill Feed.
+- `1ae70e3` / `#65` - Show scraped bill HTML on bill detail sheet.
+- `d45ec74` / `#60` - BT-01 Bill Tracker schema migration.
+- `370342e` / `#66` - `bill_michiganvotes` enrichment table (PIP-678).
+- `f48fa15` / `#67` - Position documents schema (PIP-851).
+- `248366d` / `#68` - MV topic → Policy 2026 issue-area map (PIP-852).
+- `11a8744` / `#57` - Bulk-save MCL chapters and Public Acts (PIP-294).
+- `086e029` / `#52` - Surface MCL/MAC codes in document headers (PIP-410).
+- `7e98800` / `#64` - Recently Viewed badges from real Mongo source (PIP-433).
+- `98aba98` / `#61` - Share link clipboard copy before network (PIP-424).
+- `1dd9778` / `#59` - Strip presentation styles on copy for Word (PIP-797).
+- `c77606e` / `#58` - Zotero / link hover popup fixes.
+
+### Deployment notes
+- **Supabase:** Apply all pending migrations listed above on production before (or as part of) the frontend deploy. Bill Feed and relevance tables depend on them.
+- **Environment variables:** No new frontend `VITE_*` variables required for this release. Bill Tracker uses the existing Supabase client (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`).
+- Optional (unchanged): `VITE_INACTIVITY_TIMEOUT_MINUTES`, `VITE_INACTIVITY_WARNING_MINUTES`.
+- Deploy with backend **v0.3.10** for Bill Tracker scrapers, position-corpus tooling, and document source fixes.
+- Seed / ETL jobs (MichiganVotes map, position docs) are backend ops — not required for the frontend container itself.
+
+---
+
+## v0.3.6 (2026-07-18)
+
+### Highlights
+- **In-app resource side panel (PIP-724):** Linked resources open in a side panel so researchers can preview statutes, PDFs, and archives without leaving chat or project context.
+- **Project resources auto-update (PIP-659):** Saved resources and highlights appear in project lists automatically via sync instead of manual refresh or polling.
+- **Chat uploaded-file viewer (PIP-727):** Uploaded files open in a dedicated in-chat viewer tab; filenames display correctly instead of long signed URLs, and viewer state resets cleanly when files change.
+
+### Technical details
+- Full commit range: `v0.3.5..v0.3.6`
+- File scope: `src/components/ResourcePanel.tsx`, `src/contexts/ResourcePanelContext.tsx`, `src/utils/resourceUrl.ts`, `src/components/feed/ChatFileViewerPanel.tsx`, `src/hooks/useResourceSync.ts`, `src/contexts/ProjectsContext.tsx`, `src/contexts/HighlightsContext.tsx`, `src/utils/mergeById.ts`, `src/pages/ChatPage.tsx`, `src/components/feed/useDocumentTabs.ts`
+- Diff summary: 17 files changed, 714 insertions(+), 202 deletions(-)
+
+### Commits
+- `205f7f5` - Open linked resources in an in-app side panel (PIP-724).
+- `b22d6bf` - Add ChatFileViewerPanel for rendering uploaded files in chat.
+- `477d975` - Reset viewer state on file URL/name change; improve signed-URL tab handling.
+- `0c5ce2a` / `daa0629` - Add resource syncing for projects and highlights (PIP-659).
+- `07de4ab` - Fix: display correct filenames for uploaded files in chat (PIP-727).
+- `f86572a` - Merge pull request #55 (PIP-659).
+- `a557bfa` - Merge pull request #54 (PIP-727).
+
+### Deployment notes
+- Deploy with backend **v0.3.9** for consistent uploaded-file citation formatting end-to-end.
+- No database migrations required.
 
 ---
 

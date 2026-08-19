@@ -53,6 +53,7 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 
 interface Regulation {
   id: string;
@@ -89,6 +90,7 @@ export default function RegulationDetailsPage() {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
+  const { openResource } = useResourcePanel();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
@@ -576,6 +578,16 @@ export default function RegulationDetailsPage() {
                           href={(finalRegulation as any).sourceUrl} 
                           target="_blank" 
                           rel="noopener noreferrer"
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                            e.preventDefault();
+                            openResource({
+                              url: (finalRegulation as any).sourceUrl,
+                              title: (finalRegulation as any).section_number
+                                ? `§ ${(finalRegulation as any).section_number}`
+                                : (finalRegulation as any).title,
+                            });
+                          }}
                           className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
                         >
                           View {(finalRegulation as any).section_number || 'Source Document'}
