@@ -32,6 +32,8 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useBillDetail } from "@/hooks/useBillDetail";
+import { useMclRefDocs } from "@/hooks/useMclRefDocs";
+import { constructSourceUrl } from "@/utils/urlUtils";
 import {
   useAddBillNote,
   useToggleBillNotePin,
@@ -49,6 +51,7 @@ import {
   billDocumentLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
+  mclSectionFromToken,
   statusLabel,
   type BillPriority,
   type BillStatusDb,
@@ -93,6 +96,9 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  const mclRefDocs = useMclRefDocs(
+    (bill?.mclRefs ?? []).map(mclSectionFromToken)
+  );
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
   const notes = data?.notes ?? [];
@@ -395,6 +401,39 @@ export function BillDetailSheet({
                         AI Summary
                       </span>
                       <p className="text-sm leading-relaxed">{bill.summary}</p>
+                    </div>
+                  )}
+                  {bill.mclRefs.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                        MCL references
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5">
+                        {bill.mclRefs.map((token) => {
+                          const section = mclSectionFromToken(token);
+                          const docId = mclRefDocs.data?.get(section);
+                          const href = docId
+                            ? `/regulation/${docId}`
+                            : constructSourceUrl(
+                                "Michigan Compiled Laws",
+                                section,
+                                undefined
+                              );
+                          if (!href) return null;
+                          return (
+                            <a
+                              key={token}
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-medium text-shakespeare-700 border-shakespeare-200 bg-shakespeare-50 hover:underline"
+                            >
+                              {token}
+                              {!docId && <ExternalLink className="h-3 w-3" />}
+                            </a>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                   {bill.summaries.length > 0 && (
