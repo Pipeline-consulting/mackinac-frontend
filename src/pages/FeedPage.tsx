@@ -61,7 +61,8 @@ const SORT_VALUES = new Set<BillSortOption>([
   "newest",
   "oldest",
   "introduced_date",
-  "relevance",
+  "relevance_desc",
+  "relevance_asc",
 ]);
 const STATUS_VALUES = new Set<string>([
   "all",
@@ -89,6 +90,8 @@ function parseChamber(value: string | null): BillChamber | "all" {
 }
 
 function parseSort(value: string | null): BillSortOption {
+  // Pre-PIP-1038 links used ?sort=relevance; treat as "most relevant first".
+  if (value === "relevance") return "relevance_desc";
   if (value && SORT_VALUES.has(value as BillSortOption)) {
     return value as BillSortOption;
   }
@@ -473,7 +476,12 @@ export default function FeedPage() {
                     <SelectItem value="introduced_date">
                       Introduced date
                     </SelectItem>
-                    <SelectItem value="relevance">Relevance</SelectItem>
+                    <SelectItem value="relevance_desc">
+                      Most relevant first
+                    </SelectItem>
+                    <SelectItem value="relevance_asc">
+                      Least relevant first
+                    </SelectItem>
                   </SelectContent>
                 </Select>
 

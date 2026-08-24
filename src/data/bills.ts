@@ -25,7 +25,13 @@ export type BillSortOption =
   | "newest"
   | "oldest"
   | "introduced_date"
-  | "relevance";
+  | "relevance_desc"
+  | "relevance_asc";
+
+/** True for either relevance direction; these sort on the embedded score, not a bills column. */
+export function isRelevanceSort(option: BillSortOption): boolean {
+  return option === "relevance_desc" || option === "relevance_asc";
+}
 
 /**
  * MCPP stance on a bill. Shared with AI suggestions (PIP-993).
