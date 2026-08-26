@@ -29,6 +29,7 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -47,6 +48,17 @@ export function DocumentViewerPanel({
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
+  const { openResource } = useResourcePanel();
+
+  const handleExternalSourceClick = (
+    e: React.MouseEvent,
+    sourceUrl: string,
+    label?: string
+  ) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    openResource({ url: sourceUrl, title: label });
+  };
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -460,6 +472,15 @@ export function DocumentViewerPanel({
                     href={transformedRegulation.sourceUrl} 
                     target="_blank" 
                     rel="noopener noreferrer"
+                    onClick={(e) =>
+                      handleExternalSourceClick(
+                        e,
+                        transformedRegulation.sourceUrl!,
+                        transformedRegulation.section_number
+                          ? `§ ${transformedRegulation.section_number}`
+                          : transformedRegulation.title
+                      )
+                    }
                     className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline shrink-0"
                   >
                     Source
@@ -511,6 +532,15 @@ export function DocumentViewerPanel({
             href={transformedRegulation.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) =>
+              handleExternalSourceClick(
+                e,
+                transformedRegulation.sourceUrl!,
+                transformedRegulation.section_number
+                  ? `§ ${transformedRegulation.section_number}`
+                  : transformedRegulation.title
+              )
+            }
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <ExternalLink className="h-3.5 w-3.5" />
