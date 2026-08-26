@@ -134,6 +134,10 @@ export interface UserConversationsResponse {
   };
 }
 
+export interface DeleteConversationsResponse {
+  deleted_count: number;
+}
+
 interface WebSocketMessage {
   user_id: string;
   query: string;
@@ -869,6 +873,44 @@ export const api = {
       console.error('Error fetching conversation:', error);
       throw error;
     }
+  },
+
+  async deleteConversation(userId: string, conversationId: string): Promise<DeleteConversationsResponse> {
+    const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  },
+
+  async deleteConversations(
+    userId: string,
+    conversationIds: string[]
+  ): Promise<DeleteConversationsResponse> {
+    const url = new URL(`${API_BASE_URL}/conversations/${userId}`);
+    for (const conversationId of conversationIds) {
+      url.searchParams.append('conversation_ids', conversationId);
+    }
+
+    const response = await fetch(url.toString(), {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
   },
 
   // Mark a conversation as shareable for link-based access
