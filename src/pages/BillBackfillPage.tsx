@@ -57,6 +57,7 @@ export default function BillBackfillPage() {
   const entriesRef = useRef<Record<string, NoteEntry>>({});
   const [noteEntries, setNoteEntries] = useState<Record<string, NoteEntry>>({});
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
   const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastActiveIndexRef = useRef(0);
 
@@ -105,11 +106,16 @@ export default function BillBackfillPage() {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
+      // The in-flight lock lives outside the entry: keystrokes overwrite
+      // entry.status, so a status-based guard lets a second flush start
+      // before the first insert returns its note id (= duplicate rows).
+      if (inFlightRef.current.has(billId)) return;
       const entry = entriesRef.current[billId];
-      if (!entry || entry.status === "saving") return;
+      if (!entry) return;
       const content = entry.draft.trim();
       if (!content || content === entry.savedContent) return;
 
+      inFlightRef.current.add(billId);
       updateEntry(billId, { status: "saving" });
       try {
         let noteId = entry.noteId;
@@ -119,18 +125,23 @@ export default function BillBackfillPage() {
           const note = await addNote.mutateAsync({ billId, content });
           noteId = note.id;
         }
-        // If the user kept typing during the save, mark dirty so the
-        // keystroke-armed debounce flushes the newer draft too.
-        const latest = entriesRef.current[billId];
+        const latestDraft = entriesRef.current[billId]?.draft ?? "";
         updateEntry(billId, {
           noteId,
           savedContent: content,
-          status:
-            latest && latest.draft.trim() !== content ? "dirty" : "saved",
+          status: latestDraft.trim() !== content ? "dirty" : "saved",
         });
       } catch {
         // Mutation onError already raised a toast.
         updateEntry(billId, { status: "error" });
+      } finally {
+        inFlightRef.current.delete(billId);
+      }
+      // Typing continued during the save: flush the newer draft into the
+      // same row now that the note id is known. (Only after success —
+      // error leaves status "error", so this cannot loop on failure.)
+      if (entriesRef.current[billId]?.status === "dirty") {
+        void flushNote(billId);
       }
     },
     [addNote, updateNote, updateEntry]
