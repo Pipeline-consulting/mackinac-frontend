@@ -19,7 +19,7 @@ import {
 } from "@/data/bills";
 import { useUpsertMcppPosition } from "@/hooks/useMcppPosition";
 
-const POSITION_STYLES: Record<
+export const POSITION_STYLES: Record<
   McppPositionValue,
   { button: string; icon: ReactNode; label: string }
 > = {
@@ -52,7 +52,7 @@ const UNSET_STYLE = {
   label: "Set position",
 };
 
-const OPTION_ICON_BG: Record<McppPositionValue, string> = {
+export const OPTION_ICON_BG: Record<McppPositionValue, string> = {
   support: "bg-emerald-700",
   oppose: "bg-red-700",
   neutral: "bg-amber-600",

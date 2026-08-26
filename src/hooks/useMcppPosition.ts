@@ -222,6 +222,91 @@ export function useAddBillNote() {
   });
 }
 
+export function useUpdateBillNote() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      billId: string;
+      noteId: string;
+      content: string;
+    }): Promise<DbBillNote> => {
+      const { data, error } = await supabase
+        .from("bill_notes")
+        .update({ content: input.content.trim() })
+        .eq("id", input.noteId)
+        .eq("bill_id", input.billId)
+        .select("*")
+        .single();
+
+      if (error) throw error;
+      const note = data as DbBillNote & { is_pinned?: boolean | null };
+      return { ...note, is_pinned: Boolean(note.is_pinned) };
+    },
+    onSuccess: (note, variables) => {
+      queryClient.setQueryData(
+        ["bills", "detail", variables.billId],
+        (old: BillDetailData | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            notes: sortNotesPinnedFirst(
+              (old.notes ?? []).map((n) => (n.id === note.id ? note : n))
+            ),
+          };
+        }
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(
+        error.message?.includes("bill_notes") ||
+          error.message?.includes("schema cache")
+          ? "Note save failed — apply the bill_notes migration first."
+          : error.message || "Failed to update note"
+      );
+    },
+  });
+}
+
+export function useDeleteBillNote() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      billId: string;
+      noteId: string;
+    }): Promise<void> => {
+      const { error } = await supabase
+        .from("bill_notes")
+        .delete()
+        .eq("id", input.noteId)
+        .eq("bill_id", input.billId);
+
+      if (error) throw error;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.setQueryData(
+        ["bills", "detail", variables.billId],
+        (old: BillDetailData | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            notes: (old.notes ?? []).filter((n) => n.id !== variables.noteId),
+          };
+        }
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(
+        error.message?.includes("bill_notes") ||
+          error.message?.includes("schema cache")
+          ? "Note delete failed — apply the bill_notes migration first."
+          : error.message || "Failed to delete note"
+      );
+    },
+  });
+}
+
 export function useToggleBillNotePin() {
   const queryClient = useQueryClient();
 

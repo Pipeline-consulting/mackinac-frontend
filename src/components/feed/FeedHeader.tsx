@@ -1,10 +1,18 @@
-import { formatCycleLabel } from "@/data/bills";
+import { Link } from "react-router-dom";
+import { ListChecks } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DEFAULT_LEGISLATIVE_CYCLE, formatCycleLabel } from "@/data/bills";
 
 interface FeedHeaderProps {
   cycle: string;
 }
 
 export function FeedHeader({ cycle }: FeedHeaderProps) {
+  const backfillLink =
+    cycle === DEFAULT_LEGISLATIVE_CYCLE
+      ? "/feed/backfill"
+      : `/feed/backfill?cycle=${encodeURIComponent(cycle)}`;
+
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
@@ -13,9 +21,22 @@ export function FeedHeader({ cycle }: FeedHeaderProps) {
           Michigan Legislature · {formatCycleLabel(cycle)} session
         </p>
       </div>
-      <span className="text-xs font-medium px-3 py-1 rounded-full border bg-muted/50 uppercase tracking-wide">
-        {formatCycleLabel(cycle)} Session
-      </span>
+      <div className="flex items-center gap-3">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+        >
+          <Link to={backfillLink}>
+            <ListChecks className="h-3.5 w-3.5" />
+            Backfill positions
+          </Link>
+        </Button>
+        <span className="text-xs font-medium px-3 py-1 rounded-full border bg-muted/50 uppercase tracking-wide">
+          {formatCycleLabel(cycle)} Session
+        </span>
+      </div>
     </div>
   );
 }
