@@ -15,10 +15,16 @@ import {
 
 export type BackfillNoteStatus = "idle" | "dirty" | "saving" | "saved" | "error";
 
-/** AI suggestion stances include values outside McppPositionValue (PIP-993). */
+/**
+ * AI suggestion stances match the human value set (PIP-993) — the backend
+ * returns support / oppose / neutral / no_position. The last two entries are
+ * pre-PIP-993 values that may still exist on older stored suggestions.
+ */
 const AI_POSITION_LABELS: Record<string, string> = {
   support: "Support",
   oppose: "Oppose",
+  neutral: "Neutral",
+  no_position: "No position",
   watching: "Watch",
   no_position_found: "No position found",
 };

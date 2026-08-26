@@ -34,6 +34,7 @@ import {
 } from "@/hooks/useBills";
 import {
   useAddBillNote,
+  useDeleteBillNote,
   useUpdateBillNote,
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
@@ -78,6 +79,16 @@ export default function BillBackfillPage() {
   // Bills we've already checked for an existing note this page-load, so we
   // don't re-query on every position save or "Load more" page.
   const seededRef = useRef<Set<string>>(new Set());
+  // In-flight seed lookups, so a save never picks insert-vs-update before we
+  // know whether the bill already has a note.
+  const seedPromisesRef = useRef<Map<string, Promise<void>>>(new Map());
+  // Per-bill position save state: the ref serializes writes (sync reads), the
+  // Set drives the disabled state on that row's buttons.
+  const positionInFlightRef = useRef<Set<string>>(new Set());
+  const queuedPositionRef = useRef<Map<string, McppPositionValue>>(new Map());
+  const [positionSaving, setPositionSaving] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const filters = useMemo(
     () => ({
@@ -92,6 +103,7 @@ export default function BillBackfillPage() {
   const {
     data,
     isLoading,
+    isPlaceholderData,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -106,6 +118,12 @@ export default function BillBackfillPage() {
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const updateNote = useUpdateBillNote();
+  const deleteNote = useDeleteBillNote();
+
+  // useBills keeps the previous cycle's rows while a new cycle loads
+  // (placeholderData), so treat that window as loading: the heading would
+  // otherwise name the new cycle while the rows still belong to the old one.
+  const rowsLoading = isLoading || isPlaceholderData;
 
   const updateEntry = useCallback(
     (billId: string, patch: Partial<NoteEntry>) => {
@@ -129,17 +147,26 @@ export default function BillBackfillPage() {
       .map((b) => b.id)
       .filter((id) => !seededRef.current.has(id));
     if (unseeded.length === 0) return;
+    // Marked up front so concurrent renders don't double-fetch; rolled back
+    // below if the request fails, otherwise a failed lookup would leave these
+    // bills permanently unseeded and the next save would insert a duplicate.
     unseeded.forEach((id) => seededRef.current.add(id));
 
     let cancelled = false;
-    (async () => {
+    const seeding = (async () => {
       const { data, error } = await supabase
         .from("bill_notes")
         .select("*")
         .in("bill_id", unseeded)
         .eq("author_id", user.id)
         .order("created_at", { ascending: false });
-      if (cancelled || error || !data) return;
+
+      // Superseded run: the newer effect already owns these bill ids.
+      if (cancelled) return;
+      if (error || !data) {
+        unseeded.forEach((id) => seededRef.current.delete(id));
+        return;
+      }
 
       const latestByBill = new Map<string, DbBillNote>();
       for (const note of data as DbBillNote[]) {
@@ -151,18 +178,40 @@ export default function BillBackfillPage() {
 
       const patch: Record<string, NoteEntry> = {};
       for (const [billId, note] of latestByBill) {
-        if (entriesRef.current[billId]) continue;
-        patch[billId] = {
-          draft: note.content,
-          savedContent: note.content,
-          noteId: note.id,
-          status: "saved",
-        };
+        const existing = entriesRef.current[billId];
+        if (!existing) {
+          patch[billId] = {
+            draft: note.content,
+            savedContent: note.content,
+            noteId: note.id,
+            status: "saved",
+          };
+          continue;
+        }
+        // The user started typing before this lookup returned. Keep their
+        // draft, but adopt the note id so the next save updates that row
+        // instead of inserting a second one.
+        if (!existing.noteId) {
+          patch[billId] = {
+            ...existing,
+            noteId: note.id,
+            savedContent: note.content,
+          };
+        }
       }
       if (Object.keys(patch).length === 0) return;
       entriesRef.current = { ...entriesRef.current, ...patch };
       setNoteEntries(entriesRef.current);
     })();
+
+    unseeded.forEach((id) => seedPromisesRef.current.set(id, seeding));
+    void seeding.finally(() => {
+      unseeded.forEach((id) => {
+        if (seedPromisesRef.current.get(id) === seeding) {
+          seedPromisesRef.current.delete(id);
+        }
+      });
+    });
 
     return () => {
       cancelled = true;
@@ -179,14 +228,40 @@ export default function BillBackfillPage() {
       // entry.status, so a status-based guard lets a second flush start
       // before the first insert returns its note id (= duplicate rows).
       if (inFlightRef.current.has(billId)) return;
-      const entry = entriesRef.current[billId];
-      if (!entry) return;
-      const content = entry.draft.trim();
-      if (!content || content === entry.savedContent) return;
-
       inFlightRef.current.add(billId);
-      updateEntry(billId, { status: "saving" });
       try {
+        // Hold the lock across the seed lookup so insert-vs-update is never
+        // decided before we know whether this bill already has a note.
+        const pendingSeed = seedPromisesRef.current.get(billId);
+        if (pendingSeed) await pendingSeed;
+
+        const entry = entriesRef.current[billId];
+        if (!entry) return;
+        const content = entry.draft.trim();
+
+        // Cleared the text: delete the row instead of leaving the old note to
+        // reappear on refresh.
+        if (!content) {
+          if (!entry.noteId) {
+            if (entry.status !== "idle") updateEntry(billId, { status: "idle" });
+            return;
+          }
+          updateEntry(billId, { status: "saving" });
+          await deleteNote.mutateAsync({ billId, noteId: entry.noteId });
+          updateEntry(billId, {
+            noteId: null,
+            savedContent: "",
+            status: "idle",
+          });
+          return;
+        }
+
+        if (content === entry.savedContent) {
+          if (entry.status !== "saved") updateEntry(billId, { status: "saved" });
+          return;
+        }
+
+        updateEntry(billId, { status: "saving" });
         let noteId = entry.noteId;
         if (noteId) {
           await updateNote.mutateAsync({ billId, noteId, content });
@@ -213,7 +288,7 @@ export default function BillBackfillPage() {
         void flushNote(billId);
       }
     },
-    [addNote, updateNote, updateEntry]
+    [addNote, updateNote, deleteNote, updateEntry]
   );
 
   const handleNoteChange = useCallback(
@@ -263,8 +338,30 @@ export default function BillBackfillPage() {
     [bills, activeBillId, flushNote]
   );
 
-  const handleSetPosition = useCallback(
+  const markPositionSaving = useCallback((billId: string, saving: boolean) => {
+    setPositionSaving((prev) => {
+      if (prev.has(billId) === saving) return prev;
+      const next = new Set(prev);
+      if (saving) next.add(billId);
+      else next.delete(billId);
+      return next;
+    });
+  }, []);
+
+  /**
+   * One position write per bill at a time. Concurrent upserts commit in an
+   * undefined order, so a fast 2-then-3 could leave the DB on 2 while the UI
+   * shows 3. Queue the newest value instead of dropping the keystroke, so the
+   * last thing the user pressed is what lands.
+   */
+  const savePosition = useCallback(
     (billId: string, position: McppPositionValue) => {
+      if (positionInFlightRef.current.has(billId)) {
+        queuedPositionRef.current.set(billId, position);
+        return;
+      }
+      positionInFlightRef.current.add(billId);
+      markPositionSaving(billId, true);
       upsertPosition.mutate(
         { billId, position },
         {
@@ -275,12 +372,27 @@ export default function BillBackfillPage() {
               return next;
             });
           },
+          onSettled: () => {
+            positionInFlightRef.current.delete(billId);
+            markPositionSaving(billId, false);
+            const queued = queuedPositionRef.current.get(billId);
+            if (queued === undefined) return;
+            queuedPositionRef.current.delete(billId);
+            if (queued !== position) savePosition(billId, queued);
+          },
         }
       );
+    },
+    [upsertPosition, markPositionSaving]
+  );
+
+  const handleSetPosition = useCallback(
+    (billId: string, position: McppPositionValue) => {
+      savePosition(billId, position);
       // Rationale capture is the point — jump straight into the note.
       noteTextareaRef.current?.focus();
     },
-    [upsertPosition]
+    [savePosition]
   );
 
   const openDetail = useCallback((billId: string) => {
@@ -291,6 +403,8 @@ export default function BillBackfillPage() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (detailOpen) return;
+      // Rows on screen may still belong to the previously selected cycle.
+      if (rowsLoading) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -329,7 +443,14 @@ export default function BillBackfillPage() {
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [detailOpen, activeBillId, moveActive, handleSetPosition, openDetail]);
+  }, [
+    detailOpen,
+    rowsLoading,
+    activeBillId,
+    moveActive,
+    handleSetPosition,
+    openDetail,
+  ]);
 
   const handleShowAllChange = (value: boolean) => {
     setSearchParams(
@@ -448,7 +569,7 @@ export default function BillBackfillPage() {
           </div>
         )}
 
-        {isLoading ? (
+        {rowsLoading ? (
           <div className="space-y-2">
             {Array.from({ length: 8 }).map((_, i) => (
               <Skeleton key={i} className="h-10 w-full rounded-lg" />
@@ -457,13 +578,25 @@ export default function BillBackfillPage() {
         ) : bills.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
             <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-base font-medium mb-2">
-              All caught up
-            </h3>
-            <p className="text-sm text-muted-foreground text-center max-w-sm">
-              Every loaded bill in this view already has a position. Toggle
-              “Show positioned” to review existing calls.
-            </p>
+            {hasNextPage ? (
+              <>
+                <h3 className="text-base font-medium mb-2">
+                  Nothing left on this page
+                </h3>
+                <p className="text-sm text-muted-foreground text-center max-w-sm">
+                  Every bill loaded so far already has a position. Load more
+                  below to keep going.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-base font-medium mb-2">All caught up</h3>
+                <p className="text-sm text-muted-foreground text-center max-w-sm">
+                  Every bill in this cycle already has a position. Toggle “Show
+                  positioned” to review existing calls.
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-2">
@@ -477,7 +610,7 @@ export default function BillBackfillPage() {
                   isActive={isActive}
                   noteDraft={entry.draft}
                   noteStatus={entry.status}
-                  positionPending={isActive && upsertPosition.isPending}
+                  positionPending={positionSaving.has(bill.id)}
                   onActivate={() => {
                     if (activeBillId && activeBillId !== bill.id) {
                       void flushNote(activeBillId);
