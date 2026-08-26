@@ -2,6 +2,29 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.11 (2026-08-26)
+
+### Highlights
+- **Bill Feed relevance sort fixed, with Most/Least relevant options (PIP-1038):** The relevance sort never actually ordered the feed (bills came back in insertion order); it now sorts by AI relevance score with unscored bills at the end. The single "Relevance" option is replaced by **Most relevant first** / **Least relevant first**, ties and the unscored tail fall back to latest-action date, and the feed re-sorts immediately after a score is computed — no hard refresh needed. Legacy `?sort=relevance` links map to most-relevant.
+- **MCL references linked from the bill detail drawer (PIP-893):** The bill detail Summary tab now shows an "MCL references" chip row for the sections a bill amends. Chips open the section in the internal Library when it exists in the corpus, and fall back to the legislature.mi.gov page (external-link icon) when it doesn't. Bills without an Amends clause show no row.
+
+### Technical details
+- Full commit range: `v0.3.10..v0.3.11`
+- Diff summary: 6 files changed, 136 insertions(+), 6 deletions(-)
+- Feed sort: `src/hooks/useBills.ts`, `src/hooks/useComputeRelevance.ts`, `src/pages/FeedPage.tsx`, `src/data/bills.ts`
+- MCL references: `src/components/feed/BillDetailSheet.tsx`, `src/hooks/useMclRefDocs.ts`
+
+### Commits
+- `a5312ec` / `#96` - PIP-1038: fix relevance sort ordering and add Most/Least relevant options.
+- `834f412` / `#95` - PIP-893: link MCL references from bill detail drawer.
+
+### Deployment notes
+- No Supabase migrations and no new environment variables required for this release.
+- Set `VITE_SENTRY_RELEASE=v0.3.11` at build/deploy time if using Sentry.
+- Deploy with backend **v0.3.14** (act-wide statute retrieval, MCL section-range retrieval, current-law web-search ranking).
+
+---
+
 ## v0.3.10 (2026-08-19)
 
 ### Highlights
