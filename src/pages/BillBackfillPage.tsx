@@ -12,12 +12,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import {
   DEFAULT_LEGISLATIVE_CYCLE,
   POSITION_OPTIONS,
   formatCycleLabel,
+  type DbBillNote,
   type McppPositionValue,
 } from "@/data/bills";
-import { useBillFeedStats, useBills } from "@/hooks/useBills";
+import {
+  useBillFeedStats,
+  useBills,
+  useLegislativeCycles,
+} from "@/hooks/useBills";
 import {
   useAddBillNote,
   useUpdateBillNote,
@@ -43,6 +57,7 @@ const EMPTY_ENTRY: NoteEntry = {
 
 export default function BillBackfillPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   const cycle = searchParams.get("cycle") || DEFAULT_LEGISLATIVE_CYCLE;
   const showAll = searchParams.get("show") === "all";
 
@@ -60,6 +75,9 @@ export default function BillBackfillPage() {
   const inFlightRef = useRef<Set<string>>(new Set());
   const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastActiveIndexRef = useRef(0);
+  // Bills we've already checked for an existing note this page-load, so we
+  // don't re-query on every position save or "Load more" page.
+  const seededRef = useRef<Set<string>>(new Set());
 
   const filters = useMemo(
     () => ({
@@ -80,6 +98,7 @@ export default function BillBackfillPage() {
     error,
   } = useBills(filters);
   const { data: stats } = useBillFeedStats(cycle);
+  const { data: legislativeCycles = [] } = useLegislativeCycles();
 
   const bills = useMemo(() => data?.bills ?? [], [data?.bills]);
   const totalCount = data?.totalCount ?? 0;
@@ -99,6 +118,56 @@ export default function BillBackfillPage() {
     },
     []
   );
+
+  // Prefill drafts with each bill's latest existing note (by this user) so
+  // a saved note survives a refresh instead of getting a duplicate insert
+  // on the next save. Only bills never seeded before are queried, and a
+  // fetch never clobbers a draft the user already started this session.
+  useEffect(() => {
+    if (!user?.id) return;
+    const unseeded = bills
+      .map((b) => b.id)
+      .filter((id) => !seededRef.current.has(id));
+    if (unseeded.length === 0) return;
+    unseeded.forEach((id) => seededRef.current.add(id));
+
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("bill_notes")
+        .select("*")
+        .in("bill_id", unseeded)
+        .eq("author_id", user.id)
+        .order("created_at", { ascending: false });
+      if (cancelled || error || !data) return;
+
+      const latestByBill = new Map<string, DbBillNote>();
+      for (const note of data as DbBillNote[]) {
+        if (!latestByBill.has(note.bill_id)) {
+          latestByBill.set(note.bill_id, note);
+        }
+      }
+      if (latestByBill.size === 0) return;
+
+      const patch: Record<string, NoteEntry> = {};
+      for (const [billId, note] of latestByBill) {
+        if (entriesRef.current[billId]) continue;
+        patch[billId] = {
+          draft: note.content,
+          savedContent: note.content,
+          noteId: note.id,
+          status: "saved",
+        };
+      }
+      if (Object.keys(patch).length === 0) return;
+      entriesRef.current = { ...entriesRef.current, ...patch };
+      setNoteEntries(entriesRef.current);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bills, user?.id]);
 
   const flushNote = useCallback(
     async (billId: string) => {
@@ -274,6 +343,31 @@ export default function BillBackfillPage() {
     );
   };
 
+  const sessionOptions = useMemo(() => {
+    const byCycle = new Map(
+      legislativeCycles.map((option) => [option.cycle, option] as const)
+    );
+    if (!byCycle.has(cycle)) {
+      byCycle.set(cycle, { cycle, billCount: 0 });
+    }
+    return Array.from(byCycle.values()).sort((a, b) =>
+      b.cycle.localeCompare(a.cycle)
+    );
+  }, [legislativeCycles, cycle]);
+
+  const handleCycleChange = (nextCycle: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextCycle === DEFAULT_LEGISLATIVE_CYCLE) next.delete("cycle");
+        else next.set("cycle", nextCycle);
+        return next;
+      },
+      { replace: true }
+    );
+    setActiveBillId(null);
+  };
+
   const feedLink =
     cycle === DEFAULT_LEGISLATIVE_CYCLE
       ? "/feed"
@@ -294,10 +388,28 @@ export default function BillBackfillPage() {
             <h1 className="text-2xl font-bold tracking-tight">
               Backfill positions
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Michigan Legislature · {formatCycleLabel(cycle)} session · most
-              relevant first
-            </p>
+            <div className="flex items-center gap-2 mt-2">
+              <span className="text-sm text-muted-foreground">
+                Michigan Legislature ·
+              </span>
+              <Select value={cycle} onValueChange={handleCycleChange}>
+                <SelectTrigger className="h-8 w-[150px] text-xs">
+                  <SelectValue placeholder="Session" />
+                </SelectTrigger>
+                <SelectContent>
+                  {sessionOptions.map(({ cycle: optionCycle, billCount }) => (
+                    <SelectItem key={optionCycle} value={optionCycle}>
+                      {billCount > 0
+                        ? `${formatCycleLabel(optionCycle)} (${billCount.toLocaleString()})`
+                        : formatCycleLabel(optionCycle)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-muted-foreground">
+                · most relevant first
+              </span>
+            </div>
           </div>
           <div className="text-right space-y-1">
             <p className="text-sm font-medium">
