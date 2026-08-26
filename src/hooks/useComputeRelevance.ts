@@ -74,6 +74,10 @@ export function useComputeRelevance() {
         ["bills", "detail", billId],
         patchDetailBill(billId, result)
       );
+      // The in-place patch above updates the card's score but not its position
+      // in a relevance-sorted list (and staleTime would keep serving the stale
+      // order). Invalidate so any feed view refetches with the new score.
+      queryClient.invalidateQueries({ queryKey: ["bills", "feed"] });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to compute relevance");

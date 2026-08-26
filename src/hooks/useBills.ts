@@ -12,6 +12,7 @@ import {
   type BillPriority,
   type PositionFilter,
   billTypesForChamber,
+  isRelevanceSort,
   mapDbBillToFeedBill,
   sortAscendingFromOption,
   sortFieldFromOption,
@@ -62,7 +63,7 @@ function buildBillsQuery(
   const from = page * pageSize;
   const to = from + pageSize - 1;
   const sort = filters.sort ?? "newest";
-  const sortByRelevance = sort === "relevance";
+  const sortByRelevance = isRelevanceSort(sort);
   const sortBy = sortFieldFromOption(sort);
   const ascending = sortAscendingFromOption(sort);
   const positionFilter = filters.position ?? "all";
@@ -148,8 +149,17 @@ function buildBillsQuery(
   }
 
   if (sortByRelevance && mode === "full") {
-    query = query.order("score", {
-      referencedTable: "bill_relevance_scores",
+    // Order the *parent* bills rows by the embedded to-one score column.
+    // (`referencedTable` in .order() only sorts rows inside the embed — a
+    // no-op for a one-row embed — which left the feed in UUID order.)
+    // nullsFirst:false keeps unscored bills at the end in both directions:
+    // "no score yet" is not the same as "scored low".
+    query = query.order("bill_relevance_scores(score)", {
+      ascending: sort === "relevance_asc",
+      nullsFirst: false,
+    });
+    // Tie-break equal/missing scores by recency so that tail stays useful.
+    query = query.order("last_action_at", {
       ascending: false,
       nullsFirst: false,
     });

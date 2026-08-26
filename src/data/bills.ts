@@ -25,7 +25,13 @@ export type BillSortOption =
   | "newest"
   | "oldest"
   | "introduced_date"
-  | "relevance";
+  | "relevance_desc"
+  | "relevance_asc";
+
+/** True for either relevance direction; these sort on the embedded score, not a bills column. */
+export function isRelevanceSort(option: BillSortOption): boolean {
+  return option === "relevance_desc" || option === "relevance_asc";
+}
 
 /**
  * MCPP stance on a bill. Shared with AI suggestions (PIP-993).
@@ -206,6 +212,8 @@ export interface DbBill {
   introduced_date: string | null;
   full_text_url: string | null;
   impact_areas: string[];
+  /** "MCL 206.30"-style tokens parsed from the description (PIP-910). */
+  mcl_refs: string[];
   summaries: unknown;
   source_id: string;
   source_url: string | null;
@@ -269,6 +277,8 @@ export interface FeedBill {
   statusLabel: string;
   statusRaw: string | null;
   impactAreas: string[];
+  /** "MCL 206.30"-style tokens; empty for new-act bills with no Amends clause. */
+  mclRefs: string[];
   sourceUrl: string | null;
   sourceId: string;
   summaries: string[];
@@ -353,6 +363,11 @@ export function extractMcppPosition(
   return row;
 }
 
+/** "MCL 206.30" → "206.30" — Mongo `section_number` stores the bare number. */
+export function mclSectionFromToken(token: string): string {
+  return token.replace(/^MCL\s+/i, "").trim();
+}
+
 /** Deterministic dummy "Reintroduction" chip until cross_cycle_links exist. */
 export function isDummyReintroduction(billId: string): boolean {
   let hash = 0;
@@ -387,6 +402,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     statusLabel: statusLabel(status),
     statusRaw: row.status_raw,
     impactAreas: row.impact_areas ?? [],
+    mclRefs: row.mcl_refs ?? [],
     sourceUrl: row.source_url,
     sourceId: row.source_id,
     summaries: parseSummaries(row.summaries),
