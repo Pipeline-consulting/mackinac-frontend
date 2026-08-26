@@ -892,25 +892,11 @@ export const api = {
 
   async deleteConversations(
     userId: string,
-    options?: {
-      after?: string;
-      before?: string;
-      conversationIds?: string[];
-      excludeConversationIds?: string[];
-    }
+    conversationIds: string[]
   ): Promise<DeleteConversationsResponse> {
     const url = new URL(`${API_BASE_URL}/conversations/${userId}`);
-    if (options?.after) {
-      url.searchParams.append('after', options.after);
-    }
-    if (options?.before) {
-      url.searchParams.append('before', options.before);
-    }
-    for (const conversationId of options?.conversationIds ?? []) {
+    for (const conversationId of conversationIds) {
       url.searchParams.append('conversation_ids', conversationId);
-    }
-    for (const conversationId of options?.excludeConversationIds ?? []) {
-      url.searchParams.append('exclude_conversation_ids', conversationId);
     }
 
     const response = await fetch(url.toString(), {

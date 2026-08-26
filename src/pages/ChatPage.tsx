@@ -35,7 +35,7 @@ import {
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
 import { useProfile } from "@/hooks/useProfile";
-import { ConversationHistoryPanel, type BulkDeleteRequest, type HistoryGroupName } from "@/components/chat/ConversationHistoryPanel";
+import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
 import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
@@ -1209,44 +1209,6 @@ export default function ChatPage() {
   // Utility function to format conversation time (uses centralized utility)
   const formatConversationTime = formatConversationTimeUtil;
 
-  const startOfLocalDayISO = (daysAgo: number) => {
-    const cutoff = new Date();
-    cutoff.setHours(0, 0, 0, 0);
-    cutoff.setDate(cutoff.getDate() - daysAgo);
-    return cutoff.toISOString();
-  };
-
-  const rangeForHistoryGroup = (group: HistoryGroupName): { after?: string; before?: string } => {
-    if (group === "Today") {
-      return { after: startOfLocalDayISO(0) };
-    }
-    if (group === "Yesterday") {
-      return { after: startOfLocalDayISO(1), before: startOfLocalDayISO(0) };
-    }
-    if (group === "Last 7 days") {
-      return { after: startOfLocalDayISO(7), before: startOfLocalDayISO(1) };
-    }
-    if (group === "Last 30 days") {
-      return { after: startOfLocalDayISO(30), before: startOfLocalDayISO(7) };
-    }
-    if (group === "Older") {
-      return { before: startOfLocalDayISO(30) };
-    }
-    return {};
-  };
-
-  const conversationMatchesRange = (
-    dateValue: string,
-    after?: string,
-    before?: string
-  ) => {
-    const timestamp = new Date(dateValue).getTime();
-    if (Number.isNaN(timestamp)) return false;
-    if (after && timestamp < new Date(after).getTime()) return false;
-    if (before && timestamp >= new Date(before).getTime()) return false;
-    return true;
-  };
-
   const deleteConversationMetadata = async (conversationIds: string[]) => {
     if (!user?.id || conversationIds.length === 0) return;
     await supabase
@@ -1283,50 +1245,21 @@ export default function ChatPage() {
     }
   };
 
-  const handleBulkDeleteConversations = async ({ group, conversationIds }: BulkDeleteRequest) => {
+  const handleBulkDeleteConversations = async ({ conversationIds }: BulkDeleteRequest) => {
     if (!user?.id) return;
+    const matchingIds = conversationIds.filter(Boolean);
+    if (matchingIds.length === 0) return;
 
-    const starredIds = conversationHistory
-      .filter((conversation) => isStarred(conversation.id))
-      .map((conversation) => conversation.id);
-    const isStarredGroup = group === "Starred";
-    const { after, before } = isStarredGroup ? {} : rangeForHistoryGroup(group);
-    const matchingIds = isStarredGroup
-      ? conversationIds
-      : conversationHistory
-          .filter(
-            (conversation) =>
-              !isStarred(conversation.id) &&
-              conversationMatchesRange(conversation.date, after, before)
-          )
-          .map((conversation) => conversation.id);
-
-    const shouldResetOpenChat =
-      Boolean(conversationId) &&
-      (isStarredGroup
-        ? conversationIds.includes(conversationId)
-        : matchingIds.includes(conversationId));
+    const shouldResetOpenChat = Boolean(conversationId) && matchingIds.includes(conversationId);
 
     setIsDeletingHistory(true);
     try {
-      if (isStarredGroup) {
-        await api.deleteConversations(user.id, { conversationIds });
-      } else {
-        await api.deleteConversations(user.id, {
-          after,
-          before,
-          excludeConversationIds: starredIds,
-        });
-      }
+      await api.deleteConversations(user.id, matchingIds);
       await deleteConversationMetadata(matchingIds);
       setConversationHistory((current) => {
         const removed = new Set(matchingIds);
         return current.filter((conversation) => !removed.has(conversation.id));
       });
-      if (group === "Older") {
-        setConversationHistoryCursor(null);
-        setHasMoreConversationHistory(false);
-      }
       await refreshStarred();
       if (shouldResetOpenChat) {
         resetToNewChat();
