@@ -23,7 +23,8 @@
 -- placeholder 'M. Van Beek' (one of three dummy names in the old hardcoded UI
 -- list). No name->department backfill was possible: Michael owns several
 -- departments, which is the very reason person-level assignment was rejected.
--- Both rows are recorded in docs/features/bill-tracker.md before this drop:
+-- Both rows are recorded here and in the PR that introduced this migration
+-- (this file is the audit trail -- the values are inline below, not in a doc):
 --   HB 4103  bill_id 3678fd40-96ee-46c3-9e6f-2446d267369f  set 2026-08-13
 --   HB 6222  bill_id 0826ce63-a434-40d8-b11e-819c09adb145  set 2026-08-26
 -- position / priority / is_watched on those rows are unaffected by this drop.

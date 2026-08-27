@@ -45,6 +45,7 @@ import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
   DEPARTMENT_OPTIONS,
+  DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
@@ -295,7 +296,13 @@ export function BillDetailSheet({
                     onValueChange={(v) =>
                       upsertPosition.mutate({
                         billId: bill.id,
-                        department: v as BillDepartment,
+                        // null clears back to the empty-array state; the nine
+                        // departments are all real values, so "no department"
+                        // needs its own option to be reachable again.
+                        department:
+                          v === DEPARTMENT_UNASSIGNED
+                            ? null
+                            : (v as BillDepartment),
                       })
                     }
                   >
@@ -308,6 +315,13 @@ export function BillDetailSheet({
                           {label}
                         </SelectItem>
                       ))}
+                      {bill.department && (
+                        <SelectItem value={DEPARTMENT_UNASSIGNED}>
+                          <span className="text-muted-foreground">
+                            Unassigned
+                          </span>
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </ControlField>

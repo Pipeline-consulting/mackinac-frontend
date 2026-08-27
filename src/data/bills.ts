@@ -108,6 +108,13 @@ export const DEPARTMENT_LABELS: Record<BillDepartment, string> =
 /** Filter value for the department control. */
 export type DepartmentFilter = BillDepartment | "all";
 
+/**
+ * Sentinel for the "clear the department" option in a Select.
+ * Radix reserves the empty string for the placeholder, so a real value is
+ * needed to represent "unassign this bill" (schema: the empty array).
+ */
+export const DEPARTMENT_UNASSIGNED = "__unassigned__" as const;
+
 export const POSITION_OPTIONS: {
   value: McppPositionValue;
   label: string;
