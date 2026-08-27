@@ -340,6 +340,10 @@ export default function FeedPage() {
       if (key === "tracked") {
         params.delete("position");
         params.delete("priority");
+        // Tracked means "everything in the cycle", and activeStat only lights
+        // this tile when no department filter narrows the feed — so the click
+        // has to clear it too or it silently highlights nothing.
+        params.delete("department");
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
