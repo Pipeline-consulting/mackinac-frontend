@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import {
+  DEPARTMENT_LABELS,
   type FeedBill,
   isDummyReintroduction,
   STATUS_BADGE_COLORS,
@@ -116,6 +117,16 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
           </p>
 
           <div className="flex items-center gap-1.5 flex-wrap">
+            {bill.department && (
+              /* Ownership label, so it leads the row. Neutral scheme on purpose
+                 — it must not compete with the semantic status colors. */
+              <span
+                className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-muted text-muted-foreground max-w-[200px] truncate"
+                title={`Department: ${DEPARTMENT_LABELS[bill.department]}`}
+              >
+                {DEPARTMENT_LABELS[bill.department]}
+              </span>
+            )}
             <span
               className={cn(
                 "text-[10px] px-2 py-0.5 rounded-full border font-medium",

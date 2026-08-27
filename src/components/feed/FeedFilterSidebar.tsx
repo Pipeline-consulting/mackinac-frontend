@@ -13,11 +13,13 @@ import {
 } from "@/components/ui/select";
 import {
   CHAMBERS,
+  DEPARTMENT_OPTIONS,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
   formatCycleLabel,
   type BillChamber,
   type BillPriority,
+  type DepartmentFilter,
   type PositionFilter,
 } from "@/data/bills";
 import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
@@ -27,6 +29,7 @@ export interface FeedFilterSidebarProps {
   sessionOptions: LegislativeCycleOption[];
   positionFilter: PositionFilter;
   priorityFilter: BillPriority | "all";
+  departmentFilter: DepartmentFilter;
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
   visibilityFilter: VisibilityFilter;
@@ -35,6 +38,7 @@ export interface FeedFilterSidebarProps {
   onCycleChange: (cycle: string) => void;
   onPositionChange: (value: PositionFilter) => void;
   onPriorityChange: (value: BillPriority | "all") => void;
+  onDepartmentChange: (value: DepartmentFilter) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
   onVisibilityChange: (value: VisibilityFilter) => void;
@@ -52,6 +56,7 @@ export function FeedFilterSidebar({
   sessionOptions,
   positionFilter,
   priorityFilter,
+  departmentFilter,
   chamberFilter,
   watchFilter,
   visibilityFilter,
@@ -60,6 +65,7 @@ export function FeedFilterSidebar({
   onCycleChange,
   onPositionChange,
   onPriorityChange,
+  onDepartmentChange,
   onChamberChange,
   onWatchChange,
   onVisibilityChange,
@@ -139,6 +145,26 @@ export function FeedFilterSidebar({
                   {billCount > 0
                     ? `${formatCycleLabel(optionCycle)} (${billCount.toLocaleString()})`
                     : formatCycleLabel(optionCycle)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Department</Label>
+          <Select
+            value={departmentFilter}
+            onValueChange={(v) => onDepartmentChange(v as DepartmentFilter)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Departments" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Departments</SelectItem>
+              {DEPARTMENT_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>

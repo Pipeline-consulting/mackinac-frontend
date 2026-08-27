@@ -1054,11 +1054,12 @@ export type Database = {
       mcpp_positions: {
         Row: {
           bill_id: string
-          director_assignment: string | null
+          department: string[]
           id: string
           is_published: boolean | null
           is_watched: boolean
           position: string | null
+          previous_is_published: boolean | null
           priority: string | null
           set_at: string
           set_by: string | null
@@ -1067,11 +1068,12 @@ export type Database = {
         }
         Insert: {
           bill_id: string
-          director_assignment?: string | null
+          department?: string[]
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
+          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null
@@ -1080,11 +1082,12 @@ export type Database = {
         }
         Update: {
           bill_id?: string
-          director_assignment?: string | null
+          department?: string[]
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
+          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null

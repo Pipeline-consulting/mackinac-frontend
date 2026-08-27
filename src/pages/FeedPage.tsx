@@ -29,6 +29,7 @@ import {
   BILL_STATUS_OPTIONS,
   CHAMBERS,
   DEFAULT_LEGISLATIVE_CYCLE,
+  DEPARTMENT_OPTIONS,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
   groupDateKey,
@@ -36,6 +37,7 @@ import {
   type BillPriority,
   type BillSortOption,
   type BillStatusDb,
+  type DepartmentFilter,
   type PositionFilter,
 } from "@/data/bills";
 import {
@@ -55,6 +57,10 @@ const POSITION_VALUES = new Set<string>([
 const PRIORITY_VALUES = new Set<string>([
   "all",
   ...PRIORITY_OPTIONS.map((o) => o.value),
+]);
+const DEPARTMENT_VALUES = new Set<string>([
+  "all",
+  ...DEPARTMENT_OPTIONS.map((o) => o.value),
 ]);
 const CHAMBER_VALUES = new Set<string>(["all", ...CHAMBERS]);
 const SORT_VALUES = new Set<BillSortOption>([
@@ -81,6 +87,11 @@ function parsePosition(value: string | null): PositionFilter {
 
 function parsePriority(value: string | null): BillPriority | "all" {
   if (value && PRIORITY_VALUES.has(value)) return value as BillPriority | "all";
+  return "all";
+}
+
+function parseDepartment(value: string | null): DepartmentFilter {
+  if (value && DEPARTMENT_VALUES.has(value)) return value as DepartmentFilter;
   return "all";
 }
 
@@ -127,6 +138,7 @@ export default function FeedPage() {
   const cycle = searchParams.get("cycle") || DEFAULT_LEGISLATIVE_CYCLE;
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
+  const departmentFilter = parseDepartment(searchParams.get("department"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
   const watchFilter = searchParams.get("watch") === "1";
   const visibilityFilter = parseVisibility(searchParams.get("visibility"));
@@ -189,6 +201,7 @@ export default function FeedPage() {
       impactArea: impactFilter,
       position: positionFilter,
       priority: priorityFilter,
+      department: departmentFilter,
       watch: watchFilter,
       visibility: visibilityFilter,
       search: debouncedSearch,
@@ -201,6 +214,7 @@ export default function FeedPage() {
       impactFilter,
       positionFilter,
       priorityFilter,
+      departmentFilter,
       watchFilter,
       visibilityFilter,
       debouncedSearch,
@@ -276,6 +290,7 @@ export default function FeedPage() {
   const sidebarHasActiveFilters =
     positionFilter !== "all" ||
     priorityFilter !== "all" ||
+    departmentFilter !== "all" ||
     chamberFilter !== "all" ||
     watchFilter ||
     visibilityFilter !== "all" ||
@@ -291,6 +306,7 @@ export default function FeedPage() {
     updateParams((params) => {
       params.delete("position");
       params.delete("priority");
+      params.delete("department");
       params.delete("chamber");
       params.delete("watch");
       params.delete("visibility");
@@ -313,6 +329,7 @@ export default function FeedPage() {
         ? "positioned"
         : positionFilter === "all" &&
             priorityFilter === "all" &&
+            departmentFilter === "all" &&
             !debouncedSearch &&
             chamberFilter === "all"
           ? "tracked"
@@ -339,6 +356,7 @@ export default function FeedPage() {
     sessionOptions,
     positionFilter,
     priorityFilter,
+    departmentFilter,
     chamberFilter,
     watchFilter,
     visibilityFilter,
@@ -350,6 +368,9 @@ export default function FeedPage() {
     },
     onPriorityChange: (value: BillPriority | "all") => {
       updateParams((params) => setOrDelete(params, "priority", value));
+    },
+    onDepartmentChange: (value: DepartmentFilter) => {
+      updateParams((params) => setOrDelete(params, "department", value));
     },
     onChamberChange: (value: BillChamber | "all") => {
       updateParams((params) => setOrDelete(params, "chamber", value));

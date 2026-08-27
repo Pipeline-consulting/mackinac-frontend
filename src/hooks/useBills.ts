@@ -10,6 +10,7 @@ import {
   type DbBill,
   type BillFeedStats,
   type BillPriority,
+  type DepartmentFilter,
   type PositionFilter,
   billTypesForChamber,
   isRelevanceSort,
@@ -28,6 +29,7 @@ export interface BillFeedFilters {
   impactArea?: string | "all";
   position?: PositionFilter;
   priority?: BillPriority | "all";
+  department?: DepartmentFilter;
   watch?: boolean;
   visibility?: VisibilityFilter;
   search?: string;
@@ -40,9 +42,9 @@ function escapeIlike(value: string): string {
 }
 
 const FULL_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, director_assignment, is_published, is_watched)";
+  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, department, is_published, is_watched)";
 const NO_RELEVANCE_EMBED =
-  "*, mcpp_positions(position, priority, director_assignment, is_published, is_watched)";
+  "*, mcpp_positions(position, priority, department, is_published, is_watched)";
 const BILLS_ONLY = "*";
 
 type EmbedMode = "full" | "no-relevance" | "bills-only";
@@ -68,6 +70,7 @@ function buildBillsQuery(
   const ascending = sortAscendingFromOption(sort);
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
+  const departmentFilter = filters.department ?? "all";
   const watchFilter = Boolean(filters.watch);
   const visibilityFilter = filters.visibility ?? "all";
 
@@ -75,6 +78,7 @@ function buildBillsQuery(
   const needsInnerPosition =
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
+    departmentFilter !== "all" ||
     watchFilter ||
     visibilityFilter !== "all";
 
@@ -121,6 +125,12 @@ function buildBillsQuery(
 
   if (priorityFilter !== "all") {
     query = query.eq("mcpp_positions.priority", priorityFilter);
+  }
+
+  // `department=cs.{slug}` — "has this department", so it keeps working
+  // unchanged if the UI ever goes multi-select (BT-36).
+  if (departmentFilter !== "all") {
+    query = query.contains("mcpp_positions.department", [departmentFilter]);
   }
 
   if (watchFilter) {
@@ -196,9 +206,16 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
     mode = "bills-only";
-    // Position/priority filters can't be applied without the table — ignore them.
+    // Position/priority/department filters can't be applied without the table.
     result = await buildBillsQuery(
-      { ...filters, position: "all", priority: "all", watch: false, visibility: "all" },
+      {
+        ...filters,
+        position: "all",
+        priority: "all",
+        department: "all",
+        watch: false,
+        visibility: "all",
+      },
       page,
       mode
     );
