@@ -32,6 +32,8 @@ function patchFeedBill(
             ? {
                 ...bill,
                 relevanceScore: result.score,
+                relevanceExcluded: Boolean(result.is_excluded),
+                relevanceExclusionTopics: result.exclusion_topics ?? [],
                 relevanceDataCompleteness: result.data_completeness,
                 relevanceComputedAt: result.computed_at,
               }
@@ -53,6 +55,8 @@ function patchDetailBill(
       bill: {
         ...current.bill,
         relevanceScore: result.score,
+        relevanceExcluded: Boolean(result.is_excluded),
+        relevanceExclusionTopics: result.exclusion_topics ?? [],
         relevanceDataCompleteness: result.data_completeness,
         relevanceComputedAt: result.computed_at,
       },

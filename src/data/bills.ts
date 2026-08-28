@@ -350,6 +350,10 @@ export interface FeedBill {
   relevanceScore: number | null;
   relevanceDataCompleteness: number | null;
   relevanceComputedAt: string | null;
+  /** Gated out by the PIP-978 topic exclusion gate; score is null by design. */
+  relevanceExcluded: boolean;
+  /** Website topics that triggered the exclusion. */
+  relevanceExclusionTopics: string[];
   /** MCPP stance; null = unset ("Set position"). */
   position: McppPositionValue | null;
   priority: BillPriority | null;
@@ -419,7 +423,12 @@ export function extractRelevanceScore(
 ): DbBillRelevanceScore | null {
   if (!embedded) return null;
   const row = Array.isArray(embedded) ? embedded[0] : embedded;
-  if (!row || typeof row.score !== "number") return null;
+  if (!row) return null;
+  // An excluded row legitimately carries a null score (PIP-978) — keep it, or
+  // the UI cannot tell "excluded" from "never scored" and offers to score it
+  // again. Any other non-numeric score still means "no score".
+  if (row.is_excluded) return row;
+  if (typeof row.score !== "number") return null;
   return row;
 }
 
@@ -477,6 +486,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sourceId: row.source_id,
     summaries: parseSummaries(row.summaries),
     relevanceScore: relevance?.score ?? null,
+    relevanceExcluded: Boolean(relevance?.is_excluded ?? row.relevance_excluded),
+    relevanceExclusionTopics: relevance?.exclusion_topics ?? [],
     relevanceDataCompleteness:
       relevance != null ? Number(relevance.data_completeness) : null,
     relevanceComputedAt: relevance?.computed_at ?? null,

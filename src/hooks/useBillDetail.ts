@@ -72,7 +72,7 @@ export function useBillDetail(billId: string | null) {
     queryFn: async (): Promise<BillDetailData> => {
       if (!billId) throw new Error("No bill id");
 
-      const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(${MCPP_SELECT})`;
+      const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), mcpp_positions(${MCPP_SELECT})`;
       let billRes = await supabase
         .from("bills")
         .select(fullSelect)

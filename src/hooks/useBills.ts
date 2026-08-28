@@ -42,7 +42,7 @@ function escapeIlike(value: string): string {
 }
 
 const FULL_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(position, priority, department, is_published, is_watched)";
+  "*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), mcpp_positions(position, priority, department, is_published, is_watched)";
 const NO_RELEVANCE_EMBED =
   "*, mcpp_positions(position, priority, department, is_published, is_watched)";
 const BILLS_ONLY = "*";
@@ -304,22 +304,56 @@ export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
   return useQuery({
     queryKey: ["bills", "stats", cycle],
     queryFn: async (): Promise<BillFeedStats> => {
-      const [trackedRes, positionedRes, highPriorityRes] = await Promise.all([
-        supabase
-          .from("bills")
-          .select("id", { count: "exact", head: true })
-          .eq("legislative_cycle", cycle),
-        supabase
-          .from("bills")
-          .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
-          .eq("legislative_cycle", cycle)
-          .not("mcpp_positions.position", "is", null),
-        supabase
-          .from("bills")
-          .select("id, mcpp_positions!inner(id)", { count: "exact", head: true })
-          .eq("legislative_cycle", cycle)
-          .eq("mcpp_positions.priority", "high"),
-      ]);
+      // Each tile is clickable and lands on the filtered feed, so these counts
+      // must use the same exclusion condition the list query does — otherwise
+      // a tile advertises a number its own feed cannot show, and
+      // BillBackfillPage's "X of Y positioned" denominator is inflated too.
+      const buildStatQueries = (excludeGated: boolean) => {
+        const gate = <T extends { eq: (c: string, v: unknown) => T }>(q: T) =>
+          excludeGated ? q.eq("relevance_excluded", false) : q;
+        return Promise.all([
+          gate(
+            supabase
+              .from("bills")
+              .select("id", { count: "exact", head: true })
+              .eq("legislative_cycle", cycle)
+          ),
+          gate(
+            supabase
+              .from("bills")
+              .select("id, mcpp_positions!inner(id)", {
+                count: "exact",
+                head: true,
+              })
+              .eq("legislative_cycle", cycle)
+              .not("mcpp_positions.position", "is", null)
+          ),
+          gate(
+            supabase
+              .from("bills")
+              .select("id, mcpp_positions!inner(id)", {
+                count: "exact",
+                head: true,
+              })
+              .eq("legislative_cycle", cycle)
+              .eq("mcpp_positions.priority", "high")
+          ),
+        ]);
+      };
+
+      let [trackedRes, positionedRes, highPriorityRes] =
+        await buildStatQueries(true);
+
+      // Same deploy-order fallback as the list query: without the column,
+      // count everything rather than erroring.
+      if (
+        [trackedRes, positionedRes, highPriorityRes].some((r) =>
+          isMissingColumn(r.error, "relevance_excluded")
+        )
+      ) {
+        [trackedRes, positionedRes, highPriorityRes] =
+          await buildStatQueries(false);
+      }
 
       // If mcpp_positions isn't available yet, fall back to tracked-only stats.
       if (

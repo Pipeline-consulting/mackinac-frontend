@@ -251,6 +251,8 @@ export function BillDetailSheet({
                       billId={bill.id}
                       score={bill.relevanceScore}
                       dataCompleteness={bill.relevanceDataCompleteness}
+                      isExcluded={bill.relevanceExcluded}
+                      exclusionTopics={bill.relevanceExclusionTopics}
                     />
                   </div>
                 </div>
