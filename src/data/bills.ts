@@ -213,9 +213,19 @@ export function impactAreaBorderClass(area: string): string {
 
 /** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
 export interface DbBillRelevanceScore {
-  score: number;
+  /**
+   * Null when `is_excluded` — a gated bill has no score rather than a low one
+   * (PIP-978). `extractRelevanceScore` treats a non-numeric score as "no score".
+   */
+  score: number | null;
   data_completeness: number;
   computed_at: string;
+  /** Bill sits on an always-exclude topic; the feed filters it out. */
+  is_excluded?: boolean;
+  /** Website topics that triggered the exclusion. */
+  exclusion_topics?: string[];
+  /** `no_always` | `no_unless_only`. */
+  exclusion_rule?: string | null;
 }
 
 /** Embedded / standalone `mcpp_positions` row. */
@@ -270,6 +280,12 @@ export interface DbBill {
   scraped_at: string | null;
   created_at: string;
   updated_at: string;
+  /**
+   * Denormalised mirror of `bill_relevance_scores.is_excluded` (PIP-978) so the
+   * feed can filter on a plain `bills` column — filtering the embed would not
+   * remove parent rows, and `!inner` would drop every unscored bill.
+   */
+  relevance_excluded?: boolean;
   /** PostgREST embed — object (1:1) or null / absent when unscored. */
   bill_relevance_scores?: DbBillRelevanceScore | DbBillRelevanceScore[] | null;
   /** PostgREST embed — object (1:1) or null / absent when unset. */

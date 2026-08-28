@@ -58,7 +58,8 @@ function selectForMode(mode: EmbedMode): string {
 function buildBillsQuery(
   filters: BillFeedFilters,
   page: number,
-  mode: EmbedMode
+  mode: EmbedMode,
+  excludeGated = true
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
@@ -96,6 +97,15 @@ function buildBillsQuery(
       count: "exact",
     })
     .eq("legislative_cycle", cycle);
+
+  // PIP-978 — hide bills gated out by the topic exclusion gate. Filters on the
+  // denormalised `bills` column, not the embedded score row: a filter on an
+  // embed narrows the embed rather than the parent rows, and `!inner` would
+  // drop every unscored bill (still the overwhelming majority). Column defaults
+  // to false, so unscored bills keep showing.
+  if (excludeGated) {
+    query = query.eq("relevance_excluded", false);
+  }
 
   const chamberTypes = billTypesForChamber(filters.chamber ?? "all");
   if (chamberTypes) {
@@ -195,13 +205,34 @@ function isMissingEmbed(
   );
 }
 
+function isMissingColumn(
+  error: { message?: string; code?: string } | null,
+  column: string
+) {
+  if (!error) return false;
+  // PostgREST surfaces an unknown column as 42703 / PGRST204.
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    Boolean(error.message?.toLowerCase().includes(column))
+  );
+}
+
 async function fetchBillsPage(filters: BillFeedFilters, page: number) {
   let mode: EmbedMode = "full";
-  let result = await buildBillsQuery(filters, page, mode);
+  // Degrades if the frontend ships ahead of the PIP-978 migration: without the
+  // column the feed shows everything (as it does today) instead of erroring.
+  let excludeGated = true;
+  let result = await buildBillsQuery(filters, page, mode, excludeGated);
+
+  if (result.error && isMissingColumn(result.error, "relevance_excluded")) {
+    excludeGated = false;
+    result = await buildBillsQuery(filters, page, mode, excludeGated);
+  }
 
   if (result.error && isMissingEmbed(result.error, "bill_relevance_scores")) {
     mode = "no-relevance";
-    result = await buildBillsQuery(filters, page, mode);
+    result = await buildBillsQuery(filters, page, mode, excludeGated);
   }
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
@@ -217,7 +248,8 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
         visibility: "all",
       },
       page,
-      mode
+      mode,
+      excludeGated
     );
   }
 
