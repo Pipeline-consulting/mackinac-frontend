@@ -213,9 +213,19 @@ export function impactAreaBorderClass(area: string): string {
 
 /** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
 export interface DbBillRelevanceScore {
-  score: number;
+  /**
+   * Null when `is_excluded` — a gated bill has no score rather than a low one
+   * (PIP-978). `extractRelevanceScore` treats a non-numeric score as "no score".
+   */
+  score: number | null;
   data_completeness: number;
   computed_at: string;
+  /** Bill sits on an always-exclude topic; the feed filters it out. */
+  is_excluded?: boolean;
+  /** Website topics that triggered the exclusion. */
+  exclusion_topics?: string[];
+  /** `no_always` | `no_unless_only`. */
+  exclusion_rule?: string | null;
 }
 
 /** Embedded / standalone `mcpp_positions` row. */
@@ -270,6 +280,12 @@ export interface DbBill {
   scraped_at: string | null;
   created_at: string;
   updated_at: string;
+  /**
+   * Denormalised mirror of `bill_relevance_scores.is_excluded` (PIP-978) so the
+   * feed can filter on a plain `bills` column — filtering the embed would not
+   * remove parent rows, and `!inner` would drop every unscored bill.
+   */
+  relevance_excluded?: boolean;
   /** PostgREST embed — object (1:1) or null / absent when unscored. */
   bill_relevance_scores?: DbBillRelevanceScore | DbBillRelevanceScore[] | null;
   /** PostgREST embed — object (1:1) or null / absent when unset. */
@@ -334,6 +350,10 @@ export interface FeedBill {
   relevanceScore: number | null;
   relevanceDataCompleteness: number | null;
   relevanceComputedAt: string | null;
+  /** Gated out by the PIP-978 topic exclusion gate; score is null by design. */
+  relevanceExcluded: boolean;
+  /** Website topics that triggered the exclusion. */
+  relevanceExclusionTopics: string[];
   /** MCPP stance; null = unset ("Set position"). */
   position: McppPositionValue | null;
   priority: BillPriority | null;
@@ -403,7 +423,12 @@ export function extractRelevanceScore(
 ): DbBillRelevanceScore | null {
   if (!embedded) return null;
   const row = Array.isArray(embedded) ? embedded[0] : embedded;
-  if (!row || typeof row.score !== "number") return null;
+  if (!row) return null;
+  // An excluded row legitimately carries a null score (PIP-978) — keep it, or
+  // the UI cannot tell "excluded" from "never scored" and offers to score it
+  // again. Any other non-numeric score still means "no score".
+  if (row.is_excluded) return row;
+  if (typeof row.score !== "number") return null;
   return row;
 }
 
@@ -461,6 +486,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sourceId: row.source_id,
     summaries: parseSummaries(row.summaries),
     relevanceScore: relevance?.score ?? null,
+    relevanceExcluded: Boolean(relevance?.is_excluded ?? row.relevance_excluded),
+    relevanceExclusionTopics: relevance?.exclusion_topics ?? [],
     relevanceDataCompleteness:
       relevance != null ? Number(relevance.data_completeness) : null,
     relevanceComputedAt: relevance?.computed_at ?? null,
