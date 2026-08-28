@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type {
+  BillDepartment,
   BillPriority,
   DbBillNote,
   DbMcppPosition,
@@ -14,7 +15,7 @@ export interface UpsertMcppPositionInput {
   billId: string;
   position?: McppPositionValue | null;
   priority?: BillPriority | null;
-  director?: string | null;
+  department?: BillDepartment | null;
   isPublished?: boolean | null;
   isWatched?: boolean;
 }
@@ -28,7 +29,8 @@ function patchFeedBill(
     ...bill,
     position: patch.position !== undefined ? patch.position : bill.position,
     priority: patch.priority !== undefined ? patch.priority : bill.priority,
-    director: patch.director !== undefined ? patch.director : bill.director,
+    department:
+      patch.department !== undefined ? patch.department : bill.department,
     isPublished:
       patch.isPublished !== undefined ? patch.isPublished : bill.isPublished,
     isWatched:
@@ -69,7 +71,7 @@ export function useUpsertMcppPosition() {
         set_by?: string | null;
         position?: McppPositionValue | null;
         priority?: BillPriority | null;
-        director_assignment?: string | null;
+        department?: BillDepartment[];
         is_published?: boolean | null;
         is_watched?: boolean;
       } = {
@@ -79,8 +81,10 @@ export function useUpsertMcppPosition() {
       if (user?.id) payload.set_by = user.id;
       if (input.position !== undefined) payload.position = input.position;
       if (input.priority !== undefined) payload.priority = input.priority;
-      if (input.director !== undefined) {
-        payload.director_assignment = input.director;
+      // Single-select in, one-element array out: the array shape is confined to
+      // this line so nothing else in the app deals with it (BT-36).
+      if (input.department !== undefined) {
+        payload.department = input.department ? [input.department] : [];
       }
       if (input.isPublished !== undefined) {
         payload.is_published = input.isPublished;
@@ -93,7 +97,7 @@ export function useUpsertMcppPosition() {
         .from("mcpp_positions")
         .upsert(payload, { onConflict: "bill_id" })
         .select(
-          "position, priority, director_assignment, is_published, is_watched, set_by, set_at"
+          "position, priority, department, is_published, is_watched, set_by, set_at"
         )
         .single();
 

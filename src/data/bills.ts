@@ -60,12 +60,60 @@ export type PositionFilter =
 
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
 
-/** Dummy director options until staff directory is wired (Figma uses J. Hohman). */
-export const DIRECTOR_OPTIONS = [
-  "J. Hohman",
-  "M. Van Beek",
-  "S. Kollmeyer",
-] as const;
+/**
+ * MCPP department that owns a bill (BT-36).
+ *
+ * Replaced the old per-person Director assignment: Michael Van Beek rejected
+ * person-level ownership because some areas have two owners who split bills by
+ * expertise, some have none, and staffing churns faster than a named roster.
+ *
+ * `fundamentals` is his intended catch-all and is a NORMAL value — it sorts,
+ * filters and displays like the other eight. "No department" is the separate
+ * empty state, not `fundamentals`.
+ *
+ * Slugs are stored; labels live here, so relabelling is a TS change.
+ */
+export type BillDepartment =
+  | "education"
+  | "energy_environment"
+  | "labor"
+  | "transparency"
+  | "healthcare"
+  | "fiscal"
+  | "criminal_justice"
+  | "regulation"
+  | "fundamentals";
+
+/** Michael's email order (Aug 19 2026) — deliberately not alphabetical. */
+export const DEPARTMENT_OPTIONS: {
+  value: BillDepartment;
+  label: string;
+}[] = [
+  { value: "education", label: "Education" },
+  { value: "energy_environment", label: "Energy/Environment" },
+  { value: "labor", label: "Labor" },
+  { value: "transparency", label: "Transparency" },
+  { value: "healthcare", label: "Healthcare" },
+  { value: "fiscal", label: "Fiscal" },
+  { value: "criminal_justice", label: "Criminal Justice" },
+  { value: "regulation", label: "Regulation" },
+  { value: "fundamentals", label: "Fundamentals" },
+];
+
+export const DEPARTMENT_LABELS: Record<BillDepartment, string> =
+  Object.fromEntries(
+    DEPARTMENT_OPTIONS.map(({ value, label }) => [value, label])
+  ) as Record<BillDepartment, string>;
+
+/** Filter value for the department control. */
+export type DepartmentFilter = BillDepartment | "all";
+
+/**
+ * Sentinel for the "clear the department" option in a Select.
+ * Radix reserves the empty string for the placeholder, so a real value is
+ * needed to represent "unassign this bill" (schema: the empty array).
+ */
+export const DEPARTMENT_UNASSIGNED = "__unassigned__" as const;
 
 export const POSITION_OPTIONS: {
   value: McppPositionValue;
@@ -176,7 +224,8 @@ export interface DbMcppPosition {
   bill_id?: string;
   position: McppPositionValue | null;
   priority: BillPriority | null;
-  director_assignment: string | null;
+  /** Column is `text[]`; PostgREST can still hand back null for a missing embed. */
+  department: BillDepartment[] | null;
   workflow_status?: string | null;
   is_published: boolean | null;
   is_watched?: boolean;
@@ -288,7 +337,12 @@ export interface FeedBill {
   /** MCPP stance; null = unset ("Set position"). */
   position: McppPositionValue | null;
   priority: BillPriority | null;
-  director: string | null;
+  /**
+   * Single-valued in the view model even though the column is an array —
+   * this is where the single-select decision lives (BT-36). Change here first
+   * when multi-department is confirmed.
+   */
+  department: BillDepartment | null;
   /** null = visibility never set ("Select visibility"). */
   isPublished: boolean | null;
   /** Independent tracking flag — not a stance (PIP-993). */
@@ -412,7 +466,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     relevanceComputedAt: relevance?.computed_at ?? null,
     position: mcpp?.position ?? null,
     priority: mcpp?.priority ?? null,
-    director: mcpp?.director_assignment?.trim() || null,
+    department: (mcpp?.department?.[0] as BillDepartment) ?? null,
     isPublished: mcpp?.is_published ?? null,
     isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,
