@@ -2,6 +2,41 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.12 (2026-08-31)
+
+### Highlights
+- **Bill Feed hides out-of-scope topics (PIP-978):** Bills gated by the topic exclusion rule leave the feed (`relevance_excluded`). The Relevance badge shows **Excluded** (with the triggering topics in the tooltip) instead of inviting a re-score.
+- **Department replaces Director assignment (PIP-1013):** Bills are labeled by department rather than a named director. Clicking the Tracked stat tile clears the department filter so the tile count matches the list.
+- **Bulk position backfill (PIP-1017):** New `/feed/backfill` page for entering many positions and notes in one sitting. Notes persist across sessions, autosave no longer double-inserts, and a legislative-cycle switcher is included.
+- **Delete chat history by section (PIP-408):** The history panel can delete a whole date section after confirm, sending only the confirmed conversation IDs.
+
+### Technical details
+- Full commit range: `v0.3.11..v0.3.12`
+- Diff summary: 25 files changed, 2129 insertions(+), 83 deletions(-)
+- Exclusion / feed: `src/hooks/useBills.ts`, `src/hooks/useComputeRelevance.ts`, `src/data/bills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/pages/FeedPage.tsx`
+- Department: `src/components/feed/FeedFilterSidebar.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/hooks/useMcppPosition.ts`, `src/pages/FeedPage.tsx`
+- Backfill: `src/pages/BillBackfillPage.tsx`, `src/components/feed/BackfillRow.tsx`, `src/App.tsx`, `src/components/feed/FeedHeader.tsx`
+- Chat history: `src/components/chat/ConversationHistoryPanel.tsx`, `src/pages/ChatPage.tsx`, `src/lib/api.ts`
+- Supabase migrations (already applied on prod):
+  - `20260827180000_bill_department_replaces_director.sql`
+  - `20260828100000_mv_category_website_topic_map.sql`
+  - `20260828110000_mackinac_topic_stance.sql`
+  - `20260828120000_bill_relevance_exclusion_state.sql`
+  - `20260828130000_relevance_excluded_trigger_and_stance_rls.sql`
+
+### Commits
+- `c8dbf26` / `b9ba67f` / `#101` - Exclusion state schema, topic stance table, and feed filter (PIP-978).
+- `8cef27a` / `de0ae5d` / `65e0021` / `#100` - Replace Director assignment with Department field (PIP-1013).
+- `44e3b00` / `6f8b7f4` / `ea99fc7` / `365cc18` / `#99` - Bulk position entry view for backfill sessions (PIP-1017).
+- `039b48b` / `4dd2bd6` / `#98` - Per-section chat history deletion (PIP-408).
+
+### Deployment notes
+- No new environment variables. The five migrations above are already applied on the production Supabase project.
+- Set `VITE_SENTRY_RELEASE=v0.3.12` at build/deploy time if using Sentry.
+- Deploy with backend **v0.3.15** (topic exclusion gate, stance-driven relevance, bulk conversation delete).
+
+---
+
 ## v0.3.11 (2026-08-26)
 
 ### Highlights
