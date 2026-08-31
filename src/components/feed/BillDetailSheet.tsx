@@ -44,7 +44,8 @@ import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
-  DIRECTOR_OPTIONS,
+  DEPARTMENT_OPTIONS,
+  DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
@@ -53,6 +54,7 @@ import {
   impactAreaBadgeClass,
   mclSectionFromToken,
   statusLabel,
+  type BillDepartment,
   type BillPriority,
   type BillStatusDb,
 } from "@/data/bills";
@@ -249,6 +251,8 @@ export function BillDetailSheet({
                       billId={bill.id}
                       score={bill.relevanceScore}
                       dataCompleteness={bill.relevanceDataCompleteness}
+                      isExcluded={bill.relevanceExcluded}
+                      exclusionTopics={bill.relevanceExclusionTopics}
                     />
                   </div>
                 </div>
@@ -288,13 +292,19 @@ export function BillDetailSheet({
                   </Select>
                 </ControlField>
 
-                <ControlField label="Director">
+                <ControlField label="Department">
                   <Select
-                    value={bill.director ?? undefined}
+                    value={bill.department ?? undefined}
                     onValueChange={(v) =>
                       upsertPosition.mutate({
                         billId: bill.id,
-                        director: v,
+                        // null clears back to the empty-array state; the nine
+                        // departments are all real values, so "no department"
+                        // needs its own option to be reachable again.
+                        department:
+                          v === DEPARTMENT_UNASSIGNED
+                            ? null
+                            : (v as BillDepartment),
                       })
                     }
                   >
@@ -302,11 +312,18 @@ export function BillDetailSheet({
                       <SelectValue placeholder="Assign" />
                     </SelectTrigger>
                     <SelectContent>
-                      {DIRECTOR_OPTIONS.map((name) => (
-                        <SelectItem key={name} value={name}>
-                          {name}
+                      {DEPARTMENT_OPTIONS.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
                         </SelectItem>
                       ))}
+                      {bill.department && (
+                        <SelectItem value={DEPARTMENT_UNASSIGNED}>
+                          <span className="text-muted-foreground">
+                            Unassigned
+                          </span>
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </ControlField>

@@ -44,6 +44,7 @@ import NotFound from "./pages/NotFound";
 import ArchivePage from "./pages/ArchivePage";
 import StylePage from "./pages/StylePage";
 import FeedPage from "./pages/FeedPage";
+import BillBackfillPage from "./pages/BillBackfillPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
@@ -106,6 +107,7 @@ const App = () => (
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
                           <Route path="feed" element={<FeedPage />} />
+                          <Route path="feed/backfill" element={<BillBackfillPage />} />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
                           <Route path="ai-notes-management" element={<AINotesManagementPage />} />
                           <Route path="style" element={<StylePage />} />

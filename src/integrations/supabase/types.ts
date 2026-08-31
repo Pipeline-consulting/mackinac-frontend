@@ -561,7 +561,10 @@ export type Database = {
           components: Json
           computed_at: string
           data_completeness: number
-          score: number
+          exclusion_rule: string | null
+          exclusion_topics: string[]
+          is_excluded: boolean
+          score: number | null
           website_topics: string[]
         }
         Insert: {
@@ -570,7 +573,10 @@ export type Database = {
           components?: Json
           computed_at?: string
           data_completeness: number
-          score: number
+          exclusion_rule?: string | null
+          exclusion_topics?: string[]
+          is_excluded?: boolean
+          score?: number | null
           website_topics?: string[]
         }
         Update: {
@@ -579,7 +585,10 @@ export type Database = {
           components?: Json
           computed_at?: string
           data_completeness?: number
-          score?: number
+          exclusion_rule?: string | null
+          exclusion_topics?: string[]
+          is_excluded?: boolean
+          score?: number | null
           website_topics?: string[]
         }
         Relationships: [
@@ -665,6 +674,7 @@ export type Database = {
           last_action_at: string | null
           legislative_cycle: string
           mcl_refs: string[]
+          relevance_excluded: boolean
           scraped_at: string | null
           source_id: string
           source_url: string | null
@@ -691,6 +701,7 @@ export type Database = {
           last_action_at?: string | null
           legislative_cycle: string
           mcl_refs?: string[]
+          relevance_excluded?: boolean
           scraped_at?: string | null
           source_id: string
           source_url?: string | null
@@ -717,6 +728,7 @@ export type Database = {
           last_action_at?: string | null
           legislative_cycle?: string
           mcl_refs?: string[]
+          relevance_excluded?: boolean
           scraped_at?: string | null
           source_id?: string
           source_url?: string | null
@@ -1051,14 +1063,53 @@ export type Database = {
         }
         Relationships: []
       }
+      mackinac_topic_stance: {
+        Row: {
+          marked_at: string | null
+          marked_by: string | null
+          notes: string | null
+          source: string
+          stance: string
+          updated_at: string
+          website_topic: string
+        }
+        Insert: {
+          marked_at?: string | null
+          marked_by?: string | null
+          notes?: string | null
+          source?: string
+          stance: string
+          updated_at?: string
+          website_topic: string
+        }
+        Update: {
+          marked_at?: string | null
+          marked_by?: string | null
+          notes?: string | null
+          source?: string
+          stance?: string
+          updated_at?: string
+          website_topic?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mackinac_topic_stance_website_topic_fkey"
+            columns: ["website_topic"]
+            isOneToOne: true
+            referencedRelation: "michiganvotes_website_topics"
+            referencedColumns: ["label"]
+          },
+        ]
+      }
       mcpp_positions: {
         Row: {
           bill_id: string
-          director_assignment: string | null
+          department: string[]
           id: string
           is_published: boolean | null
           is_watched: boolean
           position: string | null
+          previous_is_published: boolean | null
           priority: string | null
           set_at: string
           set_by: string | null
@@ -1067,11 +1118,12 @@ export type Database = {
         }
         Insert: {
           bill_id: string
-          director_assignment?: string | null
+          department?: string[]
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
+          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null
@@ -1080,11 +1132,12 @@ export type Database = {
         }
         Update: {
           bill_id?: string
-          director_assignment?: string | null
+          department?: string[]
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
+          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null
@@ -1268,6 +1321,36 @@ export type Database = {
           label?: string
           slug?: string
           sort_order?: number
+        }
+        Relationships: []
+      }
+      mv_category_website_topic_map: {
+        Row: {
+          category_name: string
+          created_at: string
+          is_unmapped: boolean
+          notes: string | null
+          source: string
+          updated_at: string
+          website_topics: string[]
+        }
+        Insert: {
+          category_name: string
+          created_at?: string
+          is_unmapped?: boolean
+          notes?: string | null
+          source?: string
+          updated_at?: string
+          website_topics?: string[]
+        }
+        Update: {
+          category_name?: string
+          created_at?: string
+          is_unmapped?: boolean
+          notes?: string | null
+          source?: string
+          updated_at?: string
+          website_topics?: string[]
         }
         Relationships: []
       }

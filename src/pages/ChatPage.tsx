@@ -35,7 +35,7 @@ import {
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
 import { useProfile } from "@/hooks/useProfile";
-import { ConversationHistoryPanel } from "@/components/chat/ConversationHistoryPanel";
+import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
 import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
@@ -228,7 +228,7 @@ export default function ChatPage() {
     user
   } = useAuth();
   const { data: profile } = useProfile(user?.id);
-  const { toggleStar, isStarred } = useStarredConversations();
+  const { toggleStar, isStarred, refreshStarred } = useStarredConversations();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -247,6 +247,7 @@ export default function ChatPage() {
   const [conversationHistoryCursor, setConversationHistoryCursor] = useState<string | null>(null);
   const [hasMoreConversationHistory, setHasMoreConversationHistory] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isDeletingHistory, setIsDeletingHistory] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
   const [docSectionNumber, setDocSectionNumber] = useState<string | null>(null);
   const [showDocBanner, setShowDocBanner] = useState(true);
@@ -387,11 +388,7 @@ export default function ChatPage() {
     }
   }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey]);
 
-  useEffect(() => {
-    const isForcedNewChat =
-      searchParams.get("new") === "1" || sessionStorage.getItem("forceNewChat") === "1";
-    if (!isForcedNewChat) return;
-
+  const resetToNewChat = useCallback(() => {
     setMessages([]);
     setInput("");
     setConversationId("");
@@ -412,7 +409,14 @@ export default function ChatPage() {
     sessionStorage.removeItem(snapshotStorageKey);
 
     navigate("/chat", { replace: true });
-  }, [searchParams, openTabs, closeTab, navigate, snapshotStorageKey]);
+  }, [openTabs, closeTab, navigate, snapshotStorageKey]);
+
+  useEffect(() => {
+    const isForcedNewChat =
+      searchParams.get("new") === "1" || sessionStorage.getItem("forceNewChat") === "1";
+    if (!isForcedNewChat) return;
+    resetToNewChat();
+  }, [searchParams, resetToNewChat]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -1208,13 +1212,71 @@ export default function ChatPage() {
   // Utility function to format conversation time (uses centralized utility)
   const formatConversationTime = formatConversationTimeUtil;
 
-  // Function to delete conversation from history
-  const deleteConversation = (conversationId: string) => {
-    const updatedHistory = conversationHistory.filter(c => c.id !== conversationId);
-    setConversationHistory(updatedHistory);
-    setDeleteConfirmId(null); // Reset confirmation state
-    // Note: We're just removing from local state for now
-    // In a full implementation, you might want to call an API to delete the conversation
+  const deleteConversationMetadata = async (conversationIds: string[]) => {
+    if (!user?.id || conversationIds.length === 0) return;
+    await supabase
+      .from("agent_conversations")
+      .delete()
+      .eq("user_id", user.id)
+      .in("external_conversation_id", conversationIds);
+  };
+
+  const deleteConversation = async (conversationIdToDelete: string) => {
+    if (!user?.id) return;
+    try {
+      await api.deleteConversation(user.id, conversationIdToDelete);
+      await supabase
+        .from("agent_conversations")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("external_conversation_id", conversationIdToDelete);
+      setConversationHistory((current) =>
+        current.filter((conversation) => conversation.id !== conversationIdToDelete)
+      );
+      setDeleteConfirmId(null);
+      await refreshStarred();
+      if (conversationIdToDelete === conversationId) {
+        resetToNewChat();
+      }
+    } catch (error) {
+      console.error("[ChatPage] Failed to delete conversation:", error);
+      toast({
+        title: "Failed to delete conversation",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleBulkDeleteConversations = async ({ conversationIds }: BulkDeleteRequest) => {
+    if (!user?.id) return;
+    const matchingIds = conversationIds.filter(Boolean);
+    if (matchingIds.length === 0) return;
+
+    const shouldResetOpenChat = Boolean(conversationId) && matchingIds.includes(conversationId);
+
+    setIsDeletingHistory(true);
+    try {
+      await api.deleteConversations(user.id, matchingIds);
+      await deleteConversationMetadata(matchingIds);
+      setConversationHistory((current) => {
+        const removed = new Set(matchingIds);
+        return current.filter((conversation) => !removed.has(conversation.id));
+      });
+      await refreshStarred();
+      if (shouldResetOpenChat) {
+        resetToNewChat();
+      }
+    } catch (error) {
+      console.error("[ChatPage] Failed to bulk delete conversations:", error);
+      toast({
+        title: "Failed to delete history",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingHistory(false);
+    }
   };
 
   // Function to pin/unpin conversation - uses shared context for sidebar animation
@@ -2434,6 +2496,8 @@ export default function ChatPage() {
             onLoadMoreConversations={loadMoreConversationHistory}
             onToggleStar={toggleStar}
             onDeleteConversation={deleteConversation}
+            onBulkDeleteConversations={handleBulkDeleteConversations}
+            isDeletingHistory={isDeletingHistory}
             onRenameConversation={handleRenameConversation}
             className="w-72 border-l border-border shadow-xl"
           />

@@ -28,7 +28,7 @@ export interface BillDocumentHtml {
 }
 
 const MCPP_SELECT =
-  "position, priority, director_assignment, is_published, is_watched, set_by, set_at";
+  "position, priority, department, is_published, is_watched, set_by, set_at";
 
 function isMissingEmbed(
   error: { message?: string; code?: string } | null,
@@ -72,7 +72,7 @@ export function useBillDetail(billId: string | null) {
     queryFn: async (): Promise<BillDetailData> => {
       if (!billId) throw new Error("No bill id");
 
-      const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at), mcpp_positions(${MCPP_SELECT})`;
+      const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), mcpp_positions(${MCPP_SELECT})`;
       let billRes = await supabase
         .from("bills")
         .select(fullSelect)

@@ -9,6 +9,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Clock,
   Star,
   StarOff,
@@ -19,6 +29,19 @@ import {
   Search,
 } from "lucide-react";
 import { formatDistanceToNow, isToday, isYesterday, differenceInDays } from "date-fns";
+
+export type HistoryGroupName =
+  | "Starred"
+  | "Today"
+  | "Yesterday"
+  | "Last 7 days"
+  | "Last 30 days"
+  | "Older";
+
+export type BulkDeleteRequest = {
+  group: HistoryGroupName;
+  conversationIds: string[];
+};
 
 interface Conversation {
   id: string;
@@ -41,6 +64,8 @@ interface ConversationHistoryPanelProps {
   onLoadMoreConversations: () => void;
   onToggleStar: (id: string, title: string) => void;
   onDeleteConversation: (id: string) => void;
+  onBulkDeleteConversations: (request: BulkDeleteRequest) => Promise<void> | void;
+  isDeletingHistory?: boolean;
   onRenameConversation: (id: string, newTitle: string) => void;
   className?: string;
   onMouseEnter?: () => void;
@@ -49,7 +74,7 @@ interface ConversationHistoryPanelProps {
 
 // Group conversations by time period - now uses isStarred function
 function groupConversationsByDate(conversations: Conversation[], isStarred: (id: string) => boolean) {
-  const groups: { [key: string]: Conversation[] } = {
+  const groups: Record<HistoryGroupName, Conversation[]> = {
     Starred: [],
     Today: [],
     Yesterday: [],
@@ -85,6 +110,42 @@ function groupConversationsByDate(conversations: Conversation[], isStarred: (id:
   return groups;
 }
 
+const GROUP_DELETE_COPY: Record<
+  HistoryGroupName,
+  { title: string; description: string; action: string }
+> = {
+  Starred: {
+    title: "Delete starred conversations?",
+    description: "This permanently removes every conversation in Starred. This cannot be undone.",
+    action: "Delete starred",
+  },
+  Today: {
+    title: "Delete today's conversations?",
+    description: "This permanently removes every conversation under Today. This cannot be undone.",
+    action: "Delete today",
+  },
+  Yesterday: {
+    title: "Delete yesterday's conversations?",
+    description: "This permanently removes every conversation under Yesterday. This cannot be undone.",
+    action: "Delete yesterday",
+  },
+  "Last 7 days": {
+    title: "Delete last 7 days?",
+    description: "This permanently removes every conversation under Last 7 days. This cannot be undone.",
+    action: "Delete last 7 days",
+  },
+  "Last 30 days": {
+    title: "Delete last 30 days?",
+    description: "This permanently removes every conversation under Last 30 days. This cannot be undone.",
+    action: "Delete last 30 days",
+  },
+  Older: {
+    title: "Delete older conversations?",
+    description: "This permanently removes every conversation under Older. This cannot be undone.",
+    action: "Delete older",
+  },
+};
+
 function formatConversationTime(dateString: string): string {
   const date = new Date(dateString);
   if (isToday(date)) {
@@ -106,6 +167,8 @@ export function ConversationHistoryPanel({
   onLoadMoreConversations,
   onToggleStar,
   onDeleteConversation,
+  onBulkDeleteConversations,
+  isDeletingHistory = false,
   onRenameConversation,
   className,
   onMouseEnter,
@@ -115,6 +178,7 @@ export function ConversationHistoryPanel({
   const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [pendingGroupDelete, setPendingGroupDelete] = useState<BulkDeleteRequest | null>(null);
 
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const filteredConversations = normalizedSearchTerm
@@ -176,11 +240,32 @@ export function ConversationHistoryPanel({
             !isLoadingConversationHistory &&
             Object.entries(groupedConversations).map(([groupName, conversations]) => {
               if (conversations.length === 0) return null;
+              const historyGroup = groupName as HistoryGroupName;
 
               return (
                 <div key={groupName} className="mb-4">
-                  <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                    {groupName}
+                  <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground flex items-center justify-between gap-1">
+                    <span>{groupName}</span>
+                    {!normalizedSearchTerm && (
+                      <button
+                        type="button"
+                        disabled={isDeletingHistory}
+                        aria-label={`Delete ${groupName} conversations`}
+                        className="p-0.5 rounded hover:bg-muted-foreground/10 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                        onClick={() =>
+                          setPendingGroupDelete({
+                            group: historyGroup,
+                            conversationIds: conversations.map((conversation) => conversation.id),
+                          })
+                        }
+                      >
+                        {isDeletingHistory && pendingGroupDelete?.group === historyGroup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
                   </div>
                   <div className="space-y-0.5">
                     {conversations.map((conversation) => (
@@ -312,6 +397,49 @@ export function ConversationHistoryPanel({
             )}
         </div>
       </ScrollArea>
+
+      <AlertDialog
+        open={pendingGroupDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingHistory) {
+            setPendingGroupDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingGroupDelete
+                ? GROUP_DELETE_COPY[pendingGroupDelete.group].title
+                : "Delete history?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingGroupDelete
+                ? GROUP_DELETE_COPY[pendingGroupDelete.group].description
+                : "This cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingHistory}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeletingHistory || !pendingGroupDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async (event) => {
+                event.preventDefault();
+                if (!pendingGroupDelete) return;
+                await onBulkDeleteConversations(pendingGroupDelete);
+                setPendingGroupDelete(null);
+              }}
+            >
+              {isDeletingHistory
+                ? "Deleting..."
+                : pendingGroupDelete
+                  ? GROUP_DELETE_COPY[pendingGroupDelete.group].action
+                  : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
