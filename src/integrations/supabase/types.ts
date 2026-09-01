@@ -39,6 +39,168 @@ export type Database = {
   }
   public: {
     Tables: {
+      ag_opinion_backlog: {
+        Row: {
+          created_at: string
+          document_href_cell: string | null
+          first_seen_run_id: string | null
+          last_seen_run_id: string | null
+          link_kind: string | null
+          link_url: string | null
+          opinion_number: number
+          owner_ticket: string
+          status: string
+          topic: string | null
+          updated_at: string
+          year: number | null
+        }
+        Insert: {
+          created_at?: string
+          document_href_cell?: string | null
+          first_seen_run_id?: string | null
+          last_seen_run_id?: string | null
+          link_kind?: string | null
+          link_url?: string | null
+          opinion_number: number
+          owner_ticket?: string
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          year?: number | null
+        }
+        Update: {
+          created_at?: string
+          document_href_cell?: string | null
+          first_seen_run_id?: string | null
+          last_seen_run_id?: string | null
+          link_kind?: string | null
+          link_url?: string | null
+          opinion_number?: number
+          owner_ticket?: string
+          status?: string
+          topic?: string | null
+          updated_at?: string
+          year?: number | null
+        }
+        Relationships: []
+      }
+      ag_opinion_scrape_rows: {
+        Row: {
+          all_hrefs: Json | null
+          character_count: number | null
+          content_hash: string | null
+          content_type: string | null
+          created_at: string
+          document_href_cell: string | null
+          document_url: string | null
+          document_url_kind: string | null
+          http_status: number | null
+          id: string
+          in_scope: boolean
+          opinion_number: number
+          opinion_number_raw: string | null
+          page_count: number | null
+          pdf_sha256: string | null
+          raw_text: string | null
+          run_id: string
+          scraped_at: string
+          source: string
+          source_url: string | null
+          status: string
+          topic: string | null
+          year: number | null
+        }
+        Insert: {
+          all_hrefs?: Json | null
+          character_count?: number | null
+          content_hash?: string | null
+          content_type?: string | null
+          created_at?: string
+          document_href_cell?: string | null
+          document_url?: string | null
+          document_url_kind?: string | null
+          http_status?: number | null
+          id?: string
+          in_scope?: boolean
+          opinion_number: number
+          opinion_number_raw?: string | null
+          page_count?: number | null
+          pdf_sha256?: string | null
+          raw_text?: string | null
+          run_id: string
+          scraped_at?: string
+          source?: string
+          source_url?: string | null
+          status: string
+          topic?: string | null
+          year?: number | null
+        }
+        Update: {
+          all_hrefs?: Json | null
+          character_count?: number | null
+          content_hash?: string | null
+          content_type?: string | null
+          created_at?: string
+          document_href_cell?: string | null
+          document_url?: string | null
+          document_url_kind?: string | null
+          http_status?: number | null
+          id?: string
+          in_scope?: boolean
+          opinion_number?: number
+          opinion_number_raw?: string | null
+          page_count?: number | null
+          pdf_sha256?: string | null
+          raw_text?: string | null
+          run_id?: string
+          scraped_at?: string
+          source?: string
+          source_url?: string | null
+          status?: string
+          topic?: string | null
+          year?: number | null
+        }
+        Relationships: []
+      }
+      ag_opinion_scrape_runs: {
+        Row: {
+          created_at: string
+          id: string
+          in_scope_opinion_numbers: number[]
+          pending_opinion_numbers: number[]
+          rows_in_scope: number
+          rows_pending: number
+          rows_total: number
+          run_id: string
+          scraped_at: string
+          table_updated_label: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          in_scope_opinion_numbers?: number[]
+          pending_opinion_numbers?: number[]
+          rows_in_scope: number
+          rows_pending: number
+          rows_total: number
+          run_id: string
+          scraped_at?: string
+          table_updated_label?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          in_scope_opinion_numbers?: number[]
+          pending_opinion_numbers?: number[]
+          rows_in_scope?: number
+          rows_pending?: number
+          rows_total?: number
+          run_id?: string
+          scraped_at?: string
+          table_updated_label?: string | null
+        }
+        Relationships: []
+      }
       agent_conversations: {
         Row: {
           agent_id: string | null
