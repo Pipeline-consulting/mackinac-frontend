@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "12.2.12 (cd3cf9e)"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       ag_opinion_backlog: {
@@ -48,7 +23,6 @@ export type Database = {
           link_kind: string | null
           link_url: string | null
           opinion_number: number
-          owner_ticket: string
           status: string
           topic: string | null
           updated_at: string
@@ -62,7 +36,6 @@ export type Database = {
           link_kind?: string | null
           link_url?: string | null
           opinion_number: number
-          owner_ticket?: string
           status?: string
           topic?: string | null
           updated_at?: string
@@ -76,13 +49,27 @@ export type Database = {
           link_kind?: string | null
           link_url?: string | null
           opinion_number?: number
-          owner_ticket?: string
           status?: string
           topic?: string | null
           updated_at?: string
           year?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ag_opinion_backlog_first_seen_run_id_fkey"
+            columns: ["first_seen_run_id"]
+            isOneToOne: false
+            referencedRelation: "ag_opinion_scrape_runs"
+            referencedColumns: ["run_id"]
+          },
+          {
+            foreignKeyName: "ag_opinion_backlog_last_seen_run_id_fkey"
+            columns: ["last_seen_run_id"]
+            isOneToOne: false
+            referencedRelation: "ag_opinion_scrape_runs"
+            referencedColumns: ["run_id"]
+          },
+        ]
       }
       ag_opinion_scrape_rows: {
         Row: {
@@ -160,7 +147,15 @@ export type Database = {
           topic?: string | null
           year?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ag_opinion_scrape_rows_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "ag_opinion_scrape_runs"
+            referencedColumns: ["run_id"]
+          },
+        ]
       }
       ag_opinion_scrape_runs: {
         Row: {
@@ -2859,9 +2854,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: ["admin", "user"],
