@@ -11,6 +11,7 @@ const SOURCE_BADGE_LABELS: Record<string, string> = {
   'Michigan Compiled Laws': 'Compiled Laws',
   'Mackinac Website Publications/Articles': 'Publication',
   'Michigan Constitution Archive': 'Constitution',
+  'Michigan Attorney General Opinions': 'AG Opinion',
 };
 
 const SOURCE_BADGE_STYLES: Record<string, string> = {
@@ -18,6 +19,7 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
   'Michigan Compiled Laws': 'bg-amber-100 text-amber-700',
   'Mackinac Website Publications/Articles': 'bg-emerald-100 text-emerald-700',
   'Michigan Constitution Archive': 'bg-purple-100 text-purple-700',
+  'Michigan Attorney General Opinions': 'bg-rose-100 text-rose-700',
 };
 
 const DEFAULT_BADGE_STYLE = 'bg-muted text-muted-foreground';
