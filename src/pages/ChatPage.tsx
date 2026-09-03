@@ -283,6 +283,7 @@ export default function ChatPage() {
   
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
+  const [reasoningEnabled, setReasoningEnabled] = useState(false);
 
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   // Stable payload states for the drawer (prevents race condition)
@@ -882,6 +883,7 @@ export default function ChatPage() {
                 undefined,
                 conversationHistory.length > 0 ? conversationHistory : undefined,
                 webSearchEnabled, // Pass web search toggle state
+                reasoningEnabled, // Pass thinking toggle state
                 (data) => {
                   console.log('Auto-send token received:', data);
                   setMessages(prev => prev.map(msg => {
@@ -1490,6 +1492,7 @@ export default function ChatPage() {
           selectedFiles.length > 0 ? selectedFiles : undefined,
           conversationHistory.length > 0 ? conversationHistory : undefined,
           webSearchEnabled, // Pass web search toggle state
+          reasoningEnabled, // Pass thinking toggle state
           // onToken
           (data) => {
             console.log('Token received:', data);
@@ -1783,6 +1786,7 @@ export default function ChatPage() {
           undefined,
           undefined, // conversation history
           webSearchEnabled, // Pass web search toggle state
+          reasoningEnabled, // Pass thinking toggle state
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
@@ -2044,6 +2048,8 @@ export default function ChatPage() {
           onTemplateChange={handleTemplateChange}
           webSearchEnabled={webSearchEnabled}
           onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
+          reasoningEnabled={reasoningEnabled}
+          onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
         />
       ) : (
         <>
@@ -2436,6 +2442,9 @@ export default function ChatPage() {
                   showWebSearch
                   webSearchEnabled={webSearchEnabled}
                   onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
+                  showReasoning
+                  reasoningEnabled={reasoningEnabled}
+                  onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
                   templates={templates}
                   selectedTemplateId={selectedTemplateId}
                   onTemplateChange={handleTemplateChange}
