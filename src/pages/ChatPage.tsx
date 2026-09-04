@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import { AG_OPINION_DISCLAIMER, citesAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -284,6 +285,7 @@ export default function ChatPage() {
   
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
+  const [reasoningEnabled, setReasoningEnabled] = useState(false);
 
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   // Stable payload states for the drawer (prevents race condition)
@@ -884,6 +886,7 @@ export default function ChatPage() {
                 undefined,
                 conversationHistory.length > 0 ? conversationHistory : undefined,
                 webSearchEnabled, // Pass web search toggle state
+                reasoningEnabled, // Pass thinking toggle state
                 (data) => {
                   console.log('Auto-send token received:', data);
                   setMessages(prev => prev.map(msg => {
@@ -1492,6 +1495,7 @@ export default function ChatPage() {
           selectedFiles.length > 0 ? selectedFiles : undefined,
           conversationHistory.length > 0 ? conversationHistory : undefined,
           webSearchEnabled, // Pass web search toggle state
+          reasoningEnabled, // Pass thinking toggle state
           // onToken
           (data) => {
             console.log('Token received:', data);
@@ -1785,6 +1789,7 @@ export default function ChatPage() {
           undefined,
           undefined, // conversation history
           webSearchEnabled, // Pass web search toggle state
+          reasoningEnabled, // Pass thinking toggle state
           // onToken callback
           (data) => {
             setMessages(prev => prev.map(msg => {
@@ -2046,6 +2051,8 @@ export default function ChatPage() {
           onTemplateChange={handleTemplateChange}
           webSearchEnabled={webSearchEnabled}
           onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
+          reasoningEnabled={reasoningEnabled}
+          onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
         />
       ) : (
         <>
@@ -2311,6 +2318,15 @@ export default function ChatPage() {
                   </DocumentLinkWrapper>
                 </details>}
 
+                {/* Sits outside the collapsed <details> on purpose: the
+                    caveat has to be visible without expanding Sources. */}
+                {citesAgOpinion(message.sources) && (
+                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                    <Info className="mt-px h-3 w-3 shrink-0" />
+                    <span>{AG_OPINION_DISCLAIMER}</span>
+                  </div>
+                )}
+
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">
                   {/* Version Navigation - only show if multiple versions exist */}
@@ -2435,6 +2451,9 @@ export default function ChatPage() {
                   showWebSearch
                   webSearchEnabled={webSearchEnabled}
                   onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
+                  showReasoning
+                  reasoningEnabled={reasoningEnabled}
+                  onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
                   templates={templates}
                   selectedTemplateId={selectedTemplateId}
                   onTemplateChange={handleTemplateChange}

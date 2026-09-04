@@ -1414,6 +1414,7 @@ export const api = {
     files?: File[],
     conversation?: Array<{ role: string; content: string }>,
     web_search?: boolean,  // Enable web search for this request
+    reasoning?: boolean,  // Use reasoning effort on the web-search call
     onToken?: (data: any) => void,
     onStatus?: (message: string) => void,
     onFinal?: (data: any) => void,
@@ -1430,8 +1431,9 @@ export const api = {
       if (source_id) formData.append('source_id', source_id);
       if (doc_id) formData.append('doc_id', doc_id);
       
-      // Add web_search flag
+      // Add web_search and reasoning flags
       formData.append('web_search', String(web_search || false));
+      formData.append('reasoning', String(reasoning || false));
 
       // Add conversation history if provided
       if (conversation && conversation.length > 0) {

@@ -1,5 +1,5 @@
 import { useRef, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Send, Paperclip, Globe, Mic, MicOff, Loader2 } from "lucide-react";
+import { Send, Paperclip, Globe, Brain, Mic, MicOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,6 +31,10 @@ export interface StandardChatInputProps {
   showWebSearch?: boolean;
   webSearchEnabled?: boolean;
   onWebSearchToggle?: () => void;
+
+  showReasoning?: boolean;
+  reasoningEnabled?: boolean;
+  onReasoningToggle?: () => void;
 
   templates?: PromptTemplate[];
   selectedTemplateId?: string;
@@ -64,6 +68,9 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       showWebSearch = false,
       webSearchEnabled = true,
       onWebSearchToggle,
+      showReasoning = false,
+      reasoningEnabled = false,
+      onReasoningToggle,
       templates = [],
       selectedTemplateId,
       onTemplateChange,
@@ -98,7 +105,7 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       else startRecording();
     };
 
-    const hasLeftControls = showAttachment || showVoice || showWebSearch;
+    const hasLeftControls = showAttachment || showVoice || showWebSearch || showReasoning;
     const hasRightControls = templates.length > 0;
     const isInputDisabled = disabled || isLoading || isRecording || isProcessing;
     const isSendDisabled = !value.trim() || isLoading || disabled || isRecording || isProcessing;
@@ -161,6 +168,32 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
                     </TooltipTrigger>
                     <TooltipContent>
                       {webSearchEnabled ? "Web search enabled" : "Enable web search"}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+
+              {showReasoning && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant={reasoningEnabled ? "default" : "ghost"}
+                        size="sm"
+                        onClick={onReasoningToggle}
+                        disabled={isLoading || isRecording}
+                        className={cn(
+                          "h-9 px-2 gap-1 sm:h-8",
+                          reasoningEnabled ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+                        )}
+                        type="button"
+                      >
+                        <Brain className="h-4 w-4" />
+                        {reasoningEnabled && <span className="text-xs hidden sm:inline">Think</span>}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {reasoningEnabled ? "Thinking enabled" : "Enable thinking"}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
