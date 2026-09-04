@@ -1,5 +1,6 @@
 import { X, FileText, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { useNavigate } from "react-router-dom";
 
@@ -19,12 +20,23 @@ export function DocumentContextBanner({
   onDismiss,
 }: DocumentContextBannerProps) {
   const navigate = useNavigate();
+  const { openResource } = useResourcePanel();
   
   // Construct the official state website URL if we have the necessary data
   const officialUrl = constructSourceUrl(source, sectionNumber, undefined);
 
   const handleViewDocument = () => {
     navigate(`/regulations/${docId}`);
+  };
+
+  const handleOfficialClick = (e: React.MouseEvent) => {
+    if (!officialUrl) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    openResource({
+      url: officialUrl,
+      title: sectionNumber ? `§ ${sectionNumber}` : title,
+    });
   };
 
   return (
@@ -47,6 +59,7 @@ export function DocumentContextBanner({
             href={officialUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleOfficialClick}
             className="text-sm font-medium text-blue-700 dark:text-blue-300 hover:underline flex items-center gap-1"
           >
             § {sectionNumber}
