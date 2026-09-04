@@ -2,6 +2,23 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## Unreleased
+
+### Highlights
+- **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
+
+### Technical details
+- Feed: `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/data/bills.ts`, `src/lib/api.ts`
+- Supabase migration (apply before the backend that writes `score=1` on floored rows):
+  - `20260904120000_relevance_exclusion_score_floor.sql`
+
+### Deployment notes
+- Apply the migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
+- Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- No new `VITE_*` variables.
+
+---
+
 ## v0.3.13 (2026-09-04)
 
 ### Highlights

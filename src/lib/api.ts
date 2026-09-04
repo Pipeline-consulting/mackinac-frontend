@@ -1820,11 +1820,11 @@ export const api = {
 /** Response from POST /bills/{id}/relevance (PIP-685 Zone A). */
 export interface BillRelevanceResponse {
   bill_id: string;
-  /** Null when `is_excluded` — an excluded bill has no score, not a low one (PIP-978). */
+  /** 0–100. Floored bills (is_excluded) always have score=1 (PIP-1086). */
   score: number | null;
   data_completeness: number;
   website_topics: string[];
-  /** Bill sits on an always-exclude topic; it is hidden from the feed. */
+  /** Every assigned topic is always-exclude; score is floored, bill stays visible. */
   is_excluded?: boolean;
   /** Website topics that triggered the exclusion. */
   exclusion_topics?: string[];

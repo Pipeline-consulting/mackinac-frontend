@@ -255,6 +255,14 @@ export function BillDetailSheet({
                       exclusionTopics={bill.relevanceExclusionTopics}
                     />
                   </div>
+                  {bill.relevanceExcluded && (
+                    <p className="text-xs text-muted-foreground">
+                      Out of scope
+                      {bill.relevanceExclusionTopics.length
+                        ? ` — every assigned topic is on Mackinac's always-exclude list: ${bill.relevanceExclusionTopics.join(", ")}.`
+                        : " — every assigned topic is on Mackinac's always-exclude list."}
+                    </p>
+                  )}
                 </div>
               </div>
 

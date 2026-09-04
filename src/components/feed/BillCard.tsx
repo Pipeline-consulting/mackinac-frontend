@@ -168,6 +168,8 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             billId={bill.id}
             score={bill.relevanceScore}
             dataCompleteness={bill.relevanceDataCompleteness}
+            isExcluded={bill.relevanceExcluded}
+            exclusionTopics={bill.relevanceExclusionTopics}
           />
           <PositionSelect billId={bill.id} value={bill.position} />
         </div>

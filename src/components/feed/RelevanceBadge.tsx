@@ -10,9 +10,9 @@ interface RelevanceBadgeProps {
   billId: string;
   score: number | null;
   dataCompleteness?: number | null;
-  /** Gated out by the topic exclusion gate (PIP-978). Score is null by design. */
+  /** Floored by the topic gate (PIP-1086). Score is 1; bill stays in the feed. */
   isExcluded?: boolean;
-  /** Website topics that triggered the exclusion, for the tooltip. */
+  /** Website topics that triggered the floor, for the tooltip. */
   exclusionTopics?: string[];
   className?: string;
 }
@@ -27,23 +27,20 @@ export function RelevanceBadge({
 }: RelevanceBadgeProps) {
   const { mutate, isPending } = useComputeRelevance();
 
-  // Checked before the null-score branch: an excluded bill has no score by
-  // design, so it would otherwise fall through to the "Relevance" button and
-  // invite someone to score a bill the gate has already ruled out.
+  // Distinct from a genuine low score: number + "Out of scope", not just "1% relevant".
   if (isExcluded) {
+    const topics = exclusionTopics.length
+      ? `Mackinac does not engage on: ${exclusionTopics.join(", ")}`
+      : "Every assigned topic is on Mackinac's always-exclude list";
     return (
       <span
         className={cn(
           "rounded-full border px-2 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground shrink-0",
           className
         )}
-        title={
-          exclusionTopics.length
-            ? `Excluded — Mackinac does not engage on: ${exclusionTopics.join(", ")}`
-            : "Excluded from the feed by the topic relevance gate"
-        }
+        title={topics}
       >
-        Excluded
+        {score ?? 1}% · Out of scope
       </span>
     );
   }
