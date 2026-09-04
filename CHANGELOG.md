@@ -2,6 +2,34 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.13 (2026-09-04)
+
+### Highlights
+- **Think toggle next to Search (PIP-1034):** Chat input (welcome screen and in-thread) has a Think button beside Search. Same visual pattern as Search (ghost when off, primary fill when on). Defaults differ by design: Search ON, Think OFF. When Think is on, web search uses low-effort reasoning; when off, the faster path is used.
+- **AG opinion informational-copy notice (PIP-1059):** When a cited source is a Michigan Attorney General opinion, the UI always shows the informational-copy disclaimer (the official version is the signed opinion on file). The notice is rendered by the app, not left to the model.
+
+### Technical details
+- Full commit range: `v0.3.12..v0.3.13`
+- Diff summary: 11 files changed, 623 insertions(+), 212 deletions(-)
+- Chat Think: `src/components/chat/StandardChatInput.tsx`, `src/components/chat/ChatWelcomeScreen.tsx`, `src/pages/ChatPage.tsx`, `src/lib/api.ts`
+- AG notice: `src/constants/agOpinions.ts`, `src/pages/ChatPage.tsx`, `src/utils/sourceLabels.ts`
+- Supabase migrations (already applied on prod):
+  - `20260831200000_ag_opinion_scrape_tables.sql`
+  - `20260901220000_ag_opinion_scrape_constraints.sql`
+- Types: `src/integrations/supabase/types.ts` regenerated for the AG scrape tables
+
+### Commits
+- `890b13d` / `#105` - Add a Think toggle next to Search, off by default (PIP-1034).
+- `37b2f95` / `#104` - Always show the AG opinion informational-copy notice (PIP-1059).
+- `f5caa17` / `fb43578` / `#103` - AG opinion scrape tables migration and generated types (PIP-1059).
+
+### Deployment notes
+- No new environment variables. The two AG-opinion migrations above are already applied on the production Supabase project.
+- Set `VITE_SENTRY_RELEASE=v0.3.13` at build/deploy time if using Sentry.
+- Deploy with backend **v0.3.16** (AG opinions retrieval, MAC R-code lookup, web-search URL verify, reasoning flag).
+
+---
+
 ## v0.3.12 (2026-08-31)
 
 ### Highlights
