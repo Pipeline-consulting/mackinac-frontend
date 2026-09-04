@@ -214,13 +214,14 @@ export function impactAreaBorderClass(area: string): string {
 /** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
 export interface DbBillRelevanceScore {
   /**
-   * Null when `is_excluded` — a gated bill has no score rather than a low one
-   * (PIP-978). `extractRelevanceScore` treats a non-numeric score as "no score".
+   * 0–100. Floored bills (is_excluded) store 1 (PIP-1086). Unscored bills
+   * have no embed row. `extractRelevanceScore` treats a non-numeric score
+   * as "no score" unless `is_excluded`.
    */
   score: number | null;
   data_completeness: number;
   computed_at: string;
-  /** Bill sits on an always-exclude topic; the feed filters it out. */
+  /** Every assigned topic is always-exclude; score is floored, bill stays visible. */
   is_excluded?: boolean;
   /** Website topics that triggered the exclusion. */
   exclusion_topics?: string[];
@@ -281,9 +282,8 @@ export interface DbBill {
   created_at: string;
   updated_at: string;
   /**
-   * Denormalised mirror of `bill_relevance_scores.is_excluded` (PIP-978) so the
-   * feed can filter on a plain `bills` column — filtering the embed would not
-   * remove parent rows, and `!inner` would drop every unscored bill.
+   * Denormalised mirror of `bill_relevance_scores.is_excluded`. Kept for UI
+   * distinction; the default feed does not filter on it (PIP-1086).
    */
   relevance_excluded?: boolean;
   /** PostgREST embed — object (1:1) or null / absent when unscored. */
@@ -350,7 +350,7 @@ export interface FeedBill {
   relevanceScore: number | null;
   relevanceDataCompleteness: number | null;
   relevanceComputedAt: string | null;
-  /** Gated out by the PIP-978 topic exclusion gate; score is null by design. */
+  /** Floored by the topic gate (PIP-1086); score is 1, bill stays in the feed. */
   relevanceExcluded: boolean;
   /** Website topics that triggered the exclusion. */
   relevanceExclusionTopics: string[];
@@ -424,9 +424,8 @@ export function extractRelevanceScore(
   if (!embedded) return null;
   const row = Array.isArray(embedded) ? embedded[0] : embedded;
   if (!row) return null;
-  // An excluded row legitimately carries a null score (PIP-978) — keep it, or
-  // the UI cannot tell "excluded" from "never scored" and offers to score it
-  // again. Any other non-numeric score still means "no score".
+  // A floored row is identified by is_excluded (score is 1). Keep it even if
+  // an old null-score row is still around, or the UI offers to score again.
   if (row.is_excluded) return row;
   if (typeof row.score !== "number") return null;
   return row;
