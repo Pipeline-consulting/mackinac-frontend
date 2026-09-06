@@ -1,5 +1,5 @@
 import { useRef, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Send, Paperclip, Globe, Brain, Mic, MicOff, Loader2 } from "lucide-react";
+import { Send, Paperclip, Globe, Brain, Mic, MicOff, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,6 +36,10 @@ export interface StandardChatInputProps {
   reasoningEnabled?: boolean;
   onReasoningToggle?: () => void;
 
+  showAgentic?: boolean;
+  agenticEnabled?: boolean;
+  onAgenticToggle?: () => void;
+
   templates?: PromptTemplate[];
   selectedTemplateId?: string;
   onTemplateChange?: (id: string) => void;
@@ -71,6 +75,9 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       showReasoning = false,
       reasoningEnabled = false,
       onReasoningToggle,
+      showAgentic = false,
+      agenticEnabled = false,
+      onAgenticToggle,
       templates = [],
       selectedTemplateId,
       onTemplateChange,
@@ -105,7 +112,7 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       else startRecording();
     };
 
-    const hasLeftControls = showAttachment || showVoice || showWebSearch || showReasoning;
+    const hasLeftControls = showAttachment || showVoice || showWebSearch || showReasoning || showAgentic;
     const hasRightControls = templates.length > 0;
     const isInputDisabled = disabled || isLoading || isRecording || isProcessing;
     const isSendDisabled = !value.trim() || isLoading || disabled || isRecording || isProcessing;
@@ -178,22 +185,52 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        variant={reasoningEnabled ? "default" : "ghost"}
+                        variant={reasoningEnabled && !agenticEnabled ? "default" : "ghost"}
                         size="sm"
                         onClick={onReasoningToggle}
-                        disabled={isLoading || isRecording}
+                        disabled={isLoading || isRecording || agenticEnabled}
                         className={cn(
                           "h-9 px-2 gap-1 sm:h-8",
-                          reasoningEnabled ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+                          reasoningEnabled && !agenticEnabled ? "bg-primary text-primary-foreground" : "hover:bg-accent"
                         )}
                         type="button"
                       >
                         <Brain className="h-4 w-4" />
-                        {reasoningEnabled && <span className="text-xs hidden sm:inline">Think</span>}
+                        {reasoningEnabled && !agenticEnabled && <span className="text-xs hidden sm:inline">Think</span>}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {reasoningEnabled ? "Thinking enabled" : "Enable thinking"}
+                      {agenticEnabled
+                        ? "Think is unused in Agent mode"
+                        : reasoningEnabled
+                          ? "Thinking enabled"
+                          : "Enable thinking"}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+
+              {showAgentic && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant={agenticEnabled ? "default" : "ghost"}
+                        size="sm"
+                        onClick={onAgenticToggle}
+                        disabled={isLoading || isRecording}
+                        className={cn(
+                          "h-9 px-2 gap-1 sm:h-8",
+                          agenticEnabled ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+                        )}
+                        type="button"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {agenticEnabled && <span className="text-xs hidden sm:inline">Agent</span>}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {agenticEnabled ? "Agent mode (experimental)" : "Enable Agent mode (experimental)"}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>

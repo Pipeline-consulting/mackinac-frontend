@@ -28,5 +28,11 @@ export const env = {
   VITE_SENTRY_DSN: read("VITE_SENTRY_DSN"),
   VITE_SENTRY_ENVIRONMENT: read("VITE_SENTRY_ENVIRONMENT"),
   VITE_SENTRY_RELEASE: read("VITE_SENTRY_RELEASE"),
+  VITE_ENABLE_AGENTIC_CHAT: read("VITE_ENABLE_AGENTIC_CHAT"),
 } as const;
+
+export function isAgenticChatEnabled(): boolean {
+  const value = env.VITE_ENABLE_AGENTIC_CHAT?.trim().toLowerCase();
+  return value === "true" || value === "1" || value === "yes";
+}
 

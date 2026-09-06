@@ -29,6 +29,8 @@ interface ChatWelcomeScreenProps {
   onWebSearchToggle?: () => void;
   reasoningEnabled?: boolean;
   onReasoningToggle?: () => void;
+  agenticEnabled?: boolean;
+  onAgenticToggle?: () => void;
 }
 
 const SUGGESTIONS = [
@@ -75,6 +77,8 @@ export function ChatWelcomeScreen({
   onWebSearchToggle,
   reasoningEnabled = false,
   onReasoningToggle,
+  agenticEnabled = false,
+  onAgenticToggle,
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<StandardChatInputRef>(null);
@@ -141,6 +145,9 @@ export function ChatWelcomeScreen({
             showReasoning={!!onReasoningToggle}
             reasoningEnabled={reasoningEnabled}
             onReasoningToggle={onReasoningToggle}
+            showAgentic={!!onAgenticToggle}
+            agenticEnabled={agenticEnabled}
+            onAgenticToggle={onAgenticToggle}
             templates={templates}
             selectedTemplateId={selectedTemplateId}
             onTemplateChange={onTemplateChange}

@@ -114,6 +114,7 @@ Read config through [src/lib/env.ts](src/lib/env.ts) (`window.env` first for Doc
 | `VITE_SENTRY_RELEASE` | Sentry release tag |
 | `VITE_INACTIVITY_TIMEOUT_MINUTES` | Auto logout after N minutes idle (default 60) |
 | `VITE_INACTIVITY_WARNING_MINUTES` | Warning modal N minutes before logout (default 5) |
+| `VITE_ENABLE_AGENTIC_CHAT` | When `true`/`1`/`yes`, show the experimental Agent toggle on main chat |
 
 Build-time only (Sentry upload in `vite.config.ts`): `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`.
 

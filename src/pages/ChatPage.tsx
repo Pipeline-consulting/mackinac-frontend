@@ -16,7 +16,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "../contexts/AuthContext";
 import { useStarredConversations } from "../contexts/StarredConversationsContext";
 import { api } from "../lib/api";
-import { env } from "@/lib/env";
+import { env, isAgenticChatEnabled } from "@/lib/env";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -286,6 +286,27 @@ export default function ChatPage() {
   // Web search toggle state
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
   const [reasoningEnabled, setReasoningEnabled] = useState(false);
+  const agenticChatAvailable = isAgenticChatEnabled();
+  const [agenticEnabled, setAgenticEnabled] = useState(() => {
+    if (!isAgenticChatEnabled()) return false;
+    try {
+      return localStorage.getItem("mackinac-chat-mode") === "agentic";
+    } catch {
+      return false;
+    }
+  });
+  const chatStreamMode = agenticChatAvailable && agenticEnabled ? "agentic" : "classic";
+  const handleAgenticToggle = () => {
+    setAgenticEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mackinac-chat-mode", next ? "agentic" : "classic");
+      } catch {
+        // ignore quota / private mode
+      }
+      return next;
+    });
+  };
 
   const [isHighlightDrawerOpen, setIsHighlightDrawerOpen] = useState(false);
   // Stable payload states for the drawer (prevents race condition)
@@ -968,7 +989,8 @@ export default function ChatPage() {
                       : msg
                   ));
                   setIsLoading(false);
-                }
+                },
+                { mode: chatStreamMode }
               );
             }
           } catch (error) {
@@ -1562,7 +1584,8 @@ export default function ChatPage() {
                 : msg
             ));
             setIsLoading(false);
-          }
+          },
+          { mode: chatStreamMode }
         );
       } else {
         // Fallback to legacy implementation
@@ -1900,7 +1923,8 @@ export default function ChatPage() {
               return msg;
             }));
             setIsLoading(false);
-          }
+          },
+          { mode: chatStreamMode }
         );
       }
     } catch (error) {
@@ -2053,6 +2077,8 @@ export default function ChatPage() {
           onWebSearchToggle={() => setWebSearchEnabled(!webSearchEnabled)}
           reasoningEnabled={reasoningEnabled}
           onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
+          agenticEnabled={agenticEnabled}
+          onAgenticToggle={agenticChatAvailable ? handleAgenticToggle : undefined}
         />
       ) : (
         <>
@@ -2454,6 +2480,9 @@ export default function ChatPage() {
                   showReasoning
                   reasoningEnabled={reasoningEnabled}
                   onReasoningToggle={() => setReasoningEnabled(!reasoningEnabled)}
+                  showAgentic={agenticChatAvailable}
+                  agenticEnabled={agenticEnabled}
+                  onAgenticToggle={handleAgenticToggle}
                   templates={templates}
                   selectedTemplateId={selectedTemplateId}
                   onTemplateChange={handleTemplateChange}

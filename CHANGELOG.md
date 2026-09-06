@@ -5,9 +5,11 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Experimental Agent toggle on main chat:** When `VITE_ENABLE_AGENTIC_CHAT` is `true`/`1`/`yes`, the chat input (welcome and in-thread) shows an Agent button next to Search/Think. Off (classic) remains the default and hits `/simple_chat_stream`; on hits `/agentic_chat_stream`. Unset/off in production = no button, no behavior change.
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- Agentic chat toggle: `src/lib/env.ts` (`isAgenticChatEnabled`), `src/lib/api.ts` (`simpleChatStream` `mode`), `src/components/chat/StandardChatInput.tsx`, `src/components/chat/ChatWelcomeScreen.tsx`, `src/pages/ChatPage.tsx`. Persists in `localStorage` `mackinac-chat-mode` only while the flag is on.
 - Feed: `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/data/bills.ts`, `src/lib/api.ts`
 - Supabase migration (apply before the backend that writes `score=1` on floored rows):
   - `20260904120000_relevance_exclusion_score_floor.sql`
@@ -15,7 +17,8 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ### Deployment notes
 - Apply the migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
 - Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.
-- No new `VITE_*` variables.
+- Optional: `VITE_ENABLE_AGENTIC_CHAT` (unset/off = classic only; `true`/`1`/`yes` shows the Agent toggle). Docker injects it via `docker-entrypoint.sh`.
+- No other new `VITE_*` variables.
 
 ---
 
