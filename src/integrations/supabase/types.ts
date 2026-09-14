@@ -576,6 +576,64 @@ export type Database = {
           },
         ]
       }
+      bill_generated_summaries: {
+        Row: {
+          bill_id: string
+          created_at: string
+          id: string
+          model_version: string | null
+          source_content_hash: string | null
+          source_document_id: string | null
+          summary: string
+          superseded_by: string | null
+          used_full_text: boolean
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          source_content_hash?: string | null
+          source_document_id?: string | null
+          summary: string
+          superseded_by?: string | null
+          used_full_text?: boolean
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          source_content_hash?: string | null
+          source_document_id?: string | null
+          summary?: string
+          superseded_by?: string | null
+          used_full_text?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_generated_summaries_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generated_summaries_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "bill_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generated_summaries_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "bill_generated_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_michiganvotes: {
         Row: {
           analysis_saved_on: string | null

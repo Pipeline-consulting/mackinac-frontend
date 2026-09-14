@@ -331,7 +331,8 @@ export interface FeedBill {
   chamber: BillChamber;
   legislativeCycle: string;
   title: string;
-  summary: string;
+  /** Legislature digest (`bills.description`). Not AI-generated. */
+  officialDescription: string;
   sponsor: string;
   coSponsors: string[];
   committee: string;
@@ -469,7 +470,8 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
       row.title?.trim() ||
       cleanBillDescription(row.description) ||
       formatBillNumber(row.bill_type, row.bill_number),
-    summary: cleanBillDescription(row.description) || row.title?.trim() || "",
+    officialDescription:
+      cleanBillDescription(row.description) || row.title?.trim() || "",
     sponsor: row.sponsor?.trim() || "—",
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
