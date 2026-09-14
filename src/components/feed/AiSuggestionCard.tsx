@@ -50,7 +50,7 @@ export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
       ) : !suggestion ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-muted-foreground">
-            No AI summary created yet.
+            No suggestion generated yet.
           </p>
           <Button
             type="button"

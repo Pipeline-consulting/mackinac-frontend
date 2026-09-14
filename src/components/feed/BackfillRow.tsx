@@ -139,9 +139,9 @@ export function BackfillRow({
 
       {isActive && (
         <div className="border-t px-3 py-3 space-y-3">
-          {bill.summary && (
+          {bill.officialDescription && (
             <p className="text-sm text-muted-foreground line-clamp-3">
-              {bill.summary}
+              {bill.officialDescription}
             </p>
           )}
           <p className="text-xs text-muted-foreground">

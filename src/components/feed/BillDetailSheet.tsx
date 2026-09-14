@@ -33,7 +33,12 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
+import {
+  useBillSummary,
+  useRegenerateBillSummary,
+} from "@/hooks/useBillSummary";
 import { constructSourceUrl } from "@/utils/urlUtils";
+import { BillSummaryUnavailableError } from "@/lib/api";
 import {
   useAddBillNote,
   useToggleBillNotePin,
@@ -81,6 +86,8 @@ export function BillDetailSheet({
   onOpenChange,
 }: BillDetailSheetProps) {
   const { data, isLoading, error } = useBillDetail(billId);
+  const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
+  const regenerateSummary = useRegenerateBillSummary();
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
@@ -223,11 +230,6 @@ export function BillDetailSheet({
                       {bill.title}
                     </SheetTitle>
                   </div>
-                  {bill.summary && (
-                    <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                      {bill.summary}
-                    </p>
-                  )}
                   <p className="text-xs text-muted-foreground">
                     {bill.sponsor}
                     {bill.committee && bill.committee !== "—" && (
@@ -420,14 +422,51 @@ export function BillDetailSheet({
                       </p>
                     </div>
                   </div>
-                  {bill.summary && (
-                    <div>
-                      <span className="inline-flex mb-2 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        AI Summary
-                      </span>
-                      <p className="text-sm leading-relaxed">{bill.summary}</p>
+                  {generatedSummary.isLoading || regenerateSummary.isPending ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Generating summary…
                     </div>
-                  )}
+                  ) : generatedSummary.error instanceof
+                    BillSummaryUnavailableError ? (
+                    <p className="text-sm text-muted-foreground">
+                      Full bill text is not available, so a summary could not be
+                      generated.
+                    </p>
+                  ) : generatedSummary.error ? (
+                    <p className="text-sm text-destructive">
+                      {generatedSummary.error.message ||
+                        "Failed to generate summary."}
+                    </p>
+                  ) : generatedSummary.data ? (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                        Summary
+                      </h4>
+                      <p className="text-sm leading-relaxed">
+                        {generatedSummary.data.summary}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setTab("full-text")}
+                          className="inline-flex items-center gap-1 text-xs text-shakespeare-600 hover:underline"
+                        >
+                          Read full text
+                        </button>
+                        {billId && (
+                          <button
+                            type="button"
+                            onClick={() => regenerateSummary.mutate(billId)}
+                            disabled={regenerateSummary.isPending}
+                            className="text-xs text-muted-foreground hover:underline disabled:opacity-50"
+                          >
+                            Regenerate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                   {bill.mclRefs.length > 0 && (
                     <div>
                       <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">

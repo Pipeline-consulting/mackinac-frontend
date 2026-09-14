@@ -5,15 +5,21 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
+- Label audit: `src/data/bills.ts` (`FeedBill.officialDescription`), `BillCard.tsx`, `BackfillRow.tsx`, `AiSuggestionCard.tsx`
+- Supabase migration: `20260914160000_bill_generated_summaries.sql`
+- Types: `src/integrations/supabase/types.ts`
 - Feed: `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/data/bills.ts`, `src/lib/api.ts`
 - Supabase migration (apply before the backend that writes `score=1` on floored rows):
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
 ### Deployment notes
-- Apply the migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
+- Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
+- Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
 - Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.
 - No new `VITE_*` variables.
 
