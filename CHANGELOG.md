@@ -5,7 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
-- **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
+- **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge, and the scraped “Legislature analysis” block is gone. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details

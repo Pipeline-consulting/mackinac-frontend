@@ -500,23 +500,6 @@ export function BillDetailSheet({
                       </div>
                     </div>
                   )}
-                  {bill.summaries.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                        Legislature analysis
-                      </h4>
-                      <ul className="space-y-2">
-                        {bill.summaries.map((text, i) => (
-                          <li
-                            key={i}
-                            className="text-sm leading-relaxed text-muted-foreground"
-                          >
-                            {text}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                   {bill.impactAreas.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {bill.impactAreas.map((area) => (
