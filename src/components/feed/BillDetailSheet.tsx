@@ -88,6 +88,8 @@ export function BillDetailSheet({
   const { data, isLoading, error } = useBillDetail(billId);
   const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
   const regenerateSummary = useRegenerateBillSummary();
+  const regeneratingThisBill =
+    regenerateSummary.isPending && regenerateSummary.variables === billId;
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
@@ -422,7 +424,7 @@ export function BillDetailSheet({
                       </p>
                     </div>
                   </div>
-                  {generatedSummary.isLoading || regenerateSummary.isPending ? (
+                  {generatedSummary.isLoading || regeneratingThisBill ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Generating summary…
@@ -458,7 +460,7 @@ export function BillDetailSheet({
                           <button
                             type="button"
                             onClick={() => regenerateSummary.mutate(billId)}
-                            disabled={regenerateSummary.isPending}
+                            disabled={regeneratingThisBill}
                             className="text-xs text-muted-foreground hover:underline disabled:opacity-50"
                           >
                             Regenerate
