@@ -5,9 +5,11 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Library AI Summary generate/regenerate (PIP-1117):** Generate uses cached `POST /summary/{doc_id}`; Regenerate sends `force_regenerate=true`. Failures show the API message on the Summary tab instead of looking like “not generated yet.”
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- Library summaries: `src/lib/api.ts` (`getDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
 - Feed: `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/data/bills.ts`, `src/lib/api.ts`
 - Supabase migration (apply before the backend that writes `score=1` on floored rows):
   - `20260904120000_relevance_exclusion_score_floor.sql`

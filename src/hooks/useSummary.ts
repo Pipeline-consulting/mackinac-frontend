@@ -1,16 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, DocumentSummaryUnavailableError } from '@/lib/api';
+import type { DocumentSummaryResponse } from '@/lib/api';
+
+export function summaryErrorMessage(error: unknown): string {
+  if (error instanceof DocumentSummaryUnavailableError) {
+    return error.message;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return 'Failed to generate summary.';
+}
 
 export function useSummary(docId: string | undefined, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['summary', docId],
-    queryFn: async () => {
+    queryFn: async (): Promise<DocumentSummaryResponse | null> => {
       if (!docId) return null;
-
-      console.log('[useSummary] Fetching summary for doc ID:', docId);
-      const data = await api.getDocumentSummaryByDocId(docId);
-      console.log('[useSummary] Summary fetched:', JSON.stringify(data, null, 2));
-      return data;
+      return api.getDocumentSummaryByDocId(docId, false);
     },
     enabled: options?.enabled ?? false, // Default to false (manual generation)
     staleTime: 30 * 60 * 1000, // 30 minutes - summaries don't change often
@@ -24,15 +31,10 @@ export function useRegenerateSummary() {
 
   return useMutation({
     mutationFn: async (docId: string) => {
-      console.log('[useRegenerateSummary] Regenerating summary for doc ID:', docId);
-      const data = await api.getDocumentSummaryByDocId(docId);
-      console.log('[useRegenerateSummary] Summary regenerated:', JSON.stringify(data, null, 2));
-      return data;
+      return api.getDocumentSummaryByDocId(docId, true);
     },
     onSuccess: (data, docId) => {
-      // Invalidate and update the summary cache
       queryClient.setQueryData(['summary', docId], data);
-      console.log('[useRegenerateSummary] Summary cache updated for:', docId);
     },
   });
 }
