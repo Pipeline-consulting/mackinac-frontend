@@ -87,9 +87,9 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>
           </div>
 
-          {bill.summary && (
+          {bill.officialDescription && (
             <p className="text-xs text-muted-foreground italic line-clamp-2 mb-2">
-              {bill.summary}
+              {bill.officialDescription}
             </p>
           )}
 

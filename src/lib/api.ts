@@ -1971,3 +1971,106 @@ export async function generateAiPositionSuggestion(
 
   return response.json();
 }
+
+/** Response from GET/POST /bills/{id}/summary (PIP-1087). */
+export interface BillSummaryResponse {
+  id: string;
+  bill_id: string;
+  summary: string;
+  source_document_id: string | null;
+  source_content_hash: string | null;
+  used_full_text: boolean;
+  model_version: string | null;
+  created_at: string;
+  cached: boolean;
+}
+
+/** Thrown when stored bill HTML is missing so a summary cannot be generated. */
+export class BillSummaryUnavailableError extends Error {
+  readonly reason = 'no_bill_text';
+
+  constructor(message = 'Full bill text is not available to summarize.') {
+    super(message);
+    this.name = 'BillSummaryUnavailableError';
+  }
+}
+
+function isUnavailableDetail(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    (detail as { code?: string }).code === 'unavailable'
+  );
+}
+
+function summaryErrorMessage(
+  errorData: { detail?: unknown },
+  fallback: string
+): string {
+  if (typeof errorData.detail === 'string') return errorData.detail;
+  return fallback;
+}
+
+/** Fetch the stored generated summary; null when none exists yet. */
+export async function getBillSummary(
+  billId: string
+): Promise<BillSummaryResponse | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary`,
+    { headers: { accept: 'application/json' } }
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to fetch bill summary: ${response.status}`
+      )
+    );
+  }
+
+  return response.json();
+}
+
+/** Generate (or fetch cached) plain-English bill summary via Railway FastAPI. */
+export async function generateBillSummary(
+  billId: string,
+  options?: { force?: boolean }
+): Promise<BillSummaryResponse> {
+  const params = options?.force ? '?force=true' : '';
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary${params}`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    }
+  );
+
+  if (response.status === 422) {
+    const errorData = await response.json().catch(() => ({}));
+    if (isUnavailableDetail(errorData.detail)) {
+      throw new BillSummaryUnavailableError();
+    }
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to generate bill summary: ${response.status}`
+      )
+    );
+  }
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to generate bill summary: ${response.status}`
+      )
+    );
+  }
+
+  return response.json();
+}
