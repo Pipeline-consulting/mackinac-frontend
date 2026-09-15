@@ -122,18 +122,28 @@ export function useCancelExpertRequest() {
       billId: string;
       requestId: string;
     }): Promise<void> => {
-      const { error } = await supabase
+      const { data: cancelled, error } = await supabase
         .from("bill_expert_requests")
         .update({ status: "cancelled" })
         .eq("id", input.requestId)
         .eq("bill_id", input.billId)
-        .eq("status", "pending");
+        .eq("status", "pending")
+        .select("id, expert_id")
+        .maybeSingle();
       if (error) throw error;
+      if (!cancelled) {
+        throw new Error("This request was already answered or cancelled");
+      }
 
-      const { error: clearError } = await supabase
+      // One-off sends have expert_id null; PostgREST .eq does not match SQL NULL.
+      let clear = supabase
         .from("mcpp_positions")
         .update({ expert_id: null })
         .eq("bill_id", input.billId);
+      if (cancelled.expert_id) {
+        clear = clear.eq("expert_id", cancelled.expert_id);
+      }
+      const { error: clearError } = await clear;
       if (clearError) throw clearError;
     },
     onSuccess: (_data, variables) => {
@@ -181,8 +191,9 @@ export function useCancelExpertRequest() {
       );
       toast.success("Request cancelled");
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
       toast.error(error.message || "Failed to cancel request");
+      invalidateBillQueries(queryClient, variables.billId);
     },
   });
 }

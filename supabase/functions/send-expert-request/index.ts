@@ -322,7 +322,21 @@ const handler = async (req: Request): Promise<Response> => {
         { bill_id: billId, expert_id: expertId },
         { onConflict: "bill_id" }
       );
-    if (positionUpsertError) throw positionUpsertError;
+    if (positionUpsertError) {
+      const error = new Error(
+        `Request saved, but assignment could not be stored: ${positionUpsertError.message}`
+      );
+      console.error(error.message, { billId, requestId });
+      await reportError(error);
+      await supabaseClient
+        .from("bill_expert_requests")
+        .update({ email_error: error.message })
+        .eq("id", requestId);
+      return jsonResponse(
+        { id: requestId, emailSent: false, emailError: error.message },
+        200
+      );
+    }
 
     const appBaseUrl = resolveEmailBase(body.appBaseUrl);
     if (!appBaseUrl) {
