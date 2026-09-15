@@ -74,7 +74,7 @@ export function DocumentViewerPanel({
     isPending: isRegeneratingSummary,
     error: regenerateError,
     reset: resetRegenerate,
-  } = useRegenerateSummary();
+  } = useRegenerateSummary(docId);
   const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
   const hasSummary = Boolean(summaryData?.summary);
   const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);

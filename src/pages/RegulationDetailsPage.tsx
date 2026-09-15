@@ -105,7 +105,7 @@ export default function RegulationDetailsPage() {
     isPending: isRegeneratingSummary,
     error: regenerateError,
     reset: resetRegenerate,
-  } = useRegenerateSummary();
+  } = useRegenerateSummary(id);
   const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
   const hasSummary = Boolean(summaryData?.summary);
   const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);

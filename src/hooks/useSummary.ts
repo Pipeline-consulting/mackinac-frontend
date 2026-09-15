@@ -26,15 +26,24 @@ export function useSummary(docId: string | undefined, options?: { enabled?: bool
   });
 }
 
-export function useRegenerateSummary() {
+export function useRegenerateSummary(docId: string | undefined) {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: async (docId: string) => {
-      return api.getDocumentSummaryByDocId(docId, true);
+  const mutation = useMutation({
+    mutationFn: async (targetDocId: string) => {
+      return api.getDocumentSummaryByDocId(targetDocId, true);
     },
-    onSuccess: (data, docId) => {
-      queryClient.setQueryData(['summary', docId], data);
+    onSuccess: (data, targetDocId) => {
+      queryClient.setQueryData(['summary', targetDocId], data);
     },
   });
+
+  const isCurrentDoc = Boolean(docId) && mutation.variables === docId;
+
+  return {
+    ...mutation,
+    isPending: mutation.isPending && isCurrentDoc,
+    isError: mutation.isError && isCurrentDoc,
+    error: isCurrentDoc ? mutation.error : null,
+  };
 }
