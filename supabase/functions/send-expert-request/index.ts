@@ -55,9 +55,13 @@ interface SendExpertRequestBody {
   oneOff?: OneOff;
   note?: string | null;
   resend?: boolean;
-  /** Localhost only (or the configured APP_BASE_URL). Lets local testing email to :8080. */
+  /** Origin of the SPA that sent the request. Allowlisted: localhost, APP_BASE_URL, staging Netlify. */
   appBaseUrl?: string;
 }
+
+const STAGING_APP_ORIGINS = new Set([
+  "https://staging--mackinac-cen.netlify.app",
+]);
 
 function resolveEmailBase(requested: unknown): string | null {
   const configuredRaw = Deno.env.get("APP_BASE_URL");
@@ -70,7 +74,7 @@ function resolveEmailBase(requested: unknown): string | null {
       const isLocal = host === "localhost" || host === "127.0.0.1";
       const matchesProd =
         Boolean(configured) && new URL(configured).origin === origin;
-      if (isLocal || matchesProd) {
+      if (isLocal || matchesProd || STAGING_APP_ORIGINS.has(origin)) {
         return origin;
       }
     } catch {
