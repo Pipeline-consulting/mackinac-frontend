@@ -115,6 +115,27 @@ export type DepartmentFilter = BillDepartment | "all";
  */
 export const DEPARTMENT_UNASSIGNED = "__unassigned__" as const;
 
+export type ExpertRequestStatus =
+  | "pending"
+  | "responded"
+  | "cancelled"
+  | "expired";
+
+export type ExpertFilter = string | "all";
+
+export function expertDisplayName(
+  firstName: string,
+  lastName: string
+): string {
+  return `${firstName} ${lastName}`.trim();
+}
+
+export const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Columns safe to select in the app — never include token_hash. */
+export const EXPERT_REQUEST_LIST_SELECT =
+  "id, bill_id, expert_id, expert_name, expert_email, note, requested_by, requested_at, status, response_position, response_priority, response_reasoning, responded_at, email_sent_at, email_error";
+
 export const POSITION_OPTIONS: {
   value: McppPositionValue;
   label: string;
@@ -237,12 +258,43 @@ export interface DbMcppPosition {
   priority: BillPriority | null;
   /** Column is `text[]`; PostgREST can still hand back null for a missing embed. */
   department: BillDepartment[] | null;
+  expert_id?: string | null;
   workflow_status?: string | null;
   is_published: boolean | null;
   is_watched?: boolean;
   set_by?: string | null;
   set_at?: string;
   updated_at?: string;
+}
+
+export interface DbBillExpert {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  focus_area: string | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbBillExpertRequest {
+  id: string;
+  bill_id: string;
+  expert_id: string | null;
+  expert_name: string;
+  expert_email: string;
+  note: string | null;
+  requested_by: string | null;
+  requested_at: string;
+  status: ExpertRequestStatus;
+  response_position: McppPositionValue | null;
+  response_priority: BillPriority | null;
+  response_reasoning: string | null;
+  responded_at: string | null;
+  email_sent_at: string | null;
+  email_error: string | null;
 }
 
 export interface DbBillNote {
@@ -290,6 +342,8 @@ export interface DbBill {
   bill_relevance_scores?: DbBillRelevanceScore | DbBillRelevanceScore[] | null;
   /** PostgREST embed — object (1:1) or null / absent when unset. */
   mcpp_positions?: DbMcppPosition | DbMcppPosition[] | null;
+  /** PostgREST embed — latest asks; used for the card name + answered flag. */
+  bill_expert_requests?: DbBillExpertRequest | DbBillExpertRequest[] | null;
 }
 
 export interface DbBillStatusHistory {
@@ -364,6 +418,11 @@ export interface FeedBill {
    * when multi-department is confirmed.
    */
   department: BillDepartment | null;
+  /** Current roster assignment; null for unassigned or one-off emails. */
+  expertId: string | null;
+  /** Snapshot name from the live (pending/responded) request, if any. */
+  expertName: string | null;
+  expertRequestStatus: "pending" | "responded" | null;
   /** null = visibility never set ("Select visibility"). */
   isPublished: boolean | null;
   /** Independent tracking flag — not a stance (PIP-993). */
@@ -442,6 +501,26 @@ export function extractMcppPosition(
   return row;
 }
 
+/** Latest request: show pending/responded; a newer cancel hides older answers. */
+export function extractLiveExpertRequest(
+  embedded: DbBill["bill_expert_requests"]
+): DbBillExpertRequest | null {
+  if (!embedded) return null;
+  const rows = (Array.isArray(embedded) ? embedded : [embedded]).filter(
+    (row): row is DbBillExpertRequest => Boolean(row?.requested_at)
+  );
+  rows.sort(
+    (a, b) =>
+      new Date(b.requested_at).getTime() - new Date(a.requested_at).getTime()
+  );
+  const latest = rows[0];
+  if (!latest) return null;
+  if (latest.status === "pending" || latest.status === "responded") {
+    return latest;
+  }
+  return null;
+}
+
 /** "MCL 206.30" → "206.30" — Mongo `section_number` stores the bare number. */
 export function mclSectionFromToken(token: string): string {
   return token.replace(/^MCL\s+/i, "").trim();
@@ -460,6 +539,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
   const status = row.status;
   const relevance = extractRelevanceScore(row.bill_relevance_scores);
   const mcpp = extractMcppPosition(row.mcpp_positions);
+  const expertRequest = extractLiveExpertRequest(row.bill_expert_requests);
   return {
     id: row.id,
     billNumber: formatBillNumber(row.bill_type, row.bill_number),
@@ -495,6 +575,12 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     position: mcpp?.position ?? null,
     priority: mcpp?.priority ?? null,
     department: (mcpp?.department?.[0] as BillDepartment) ?? null,
+    expertId: mcpp?.expert_id ?? expertRequest?.expert_id ?? null,
+    expertName: expertRequest?.expert_name ?? null,
+    expertRequestStatus:
+      expertRequest?.status === "pending" || expertRequest?.status === "responded"
+        ? expertRequest.status
+        : null,
     isPublished: mcpp?.is_published ?? null,
     isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,

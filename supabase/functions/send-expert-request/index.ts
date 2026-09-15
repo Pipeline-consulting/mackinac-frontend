@@ -1,0 +1,432 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { Resend } from "npm:resend@2.0.0";
+import React from "npm:react@18.3.1";
+import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
+import { ExpertRequestEmail } from "../_shared/ExpertRequestEmail.tsx";
+import { hashToken, mintToken, tokenExpiresAt } from "../_shared/expertTokens.ts";
+import { initSentry, reportError } from "../_shared/sentry.ts";
+
+initSentry("mackinac");
+
+const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const STATUS_LABELS: Record<string, string> = {
+  introduced: "Introduced",
+  in_committee: "In Committee",
+  committee_passed: "Committee Passed",
+  passed_house: "Passed House",
+  passed_senate: "Passed Senate",
+  enrolled: "Enrolled",
+  signed: "Signed",
+  vetoed: "Vetoed",
+  died: "Died",
+};
+
+const POSITION_LABELS: Record<string, string> = {
+  support: "Support",
+  oppose: "Oppose",
+  neutral: "Neutral",
+  no_position: "No position",
+};
+
+const PRIORITY_LABELS: Record<string, string> = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+interface OneOff {
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+interface SendExpertRequestBody {
+  billId?: string;
+  expertId?: string;
+  oneOff?: OneOff;
+  note?: string | null;
+  resend?: boolean;
+  /** Localhost only (or the configured APP_BASE_URL). Lets local testing email to :8080. */
+  appBaseUrl?: string;
+}
+
+function resolveEmailBase(requested: unknown): string | null {
+  const configuredRaw = Deno.env.get("APP_BASE_URL");
+  const configured = configuredRaw ? configuredRaw.replace(/\/$/, "") : null;
+
+  if (typeof requested === "string" && requested.trim()) {
+    try {
+      const origin = new URL(requested.trim()).origin;
+      const host = new URL(origin).hostname;
+      const isLocal = host === "localhost" || host === "127.0.0.1";
+      const matchesProd =
+        Boolean(configured) && new URL(configured).origin === origin;
+      if (isLocal || matchesProd) {
+        return origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  return configured;
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+}
+
+function firstNameOf(fullName: string): string {
+  const trimmed = fullName.trim();
+  return trimmed.split(/\s+/)[0] || trimmed;
+}
+
+function titleCase(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return value
+    .split("_")
+    .join(" ")
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
+const handler = async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return jsonResponse({ error: "Missing authorization header" }, 401);
+    }
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseClient.auth.getUser(authHeader.replace("Bearer ", ""));
+    if (userError || !user) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const body: SendExpertRequestBody = await req.json();
+    const billId = typeof body.billId === "string" ? body.billId.trim() : "";
+    if (!billId) {
+      return jsonResponse({ error: "billId is required", code: "invalid_body" }, 400);
+    }
+
+    const note =
+      typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
+
+    const { data: bill, error: billError } = await supabaseClient
+      .from("bills")
+      .select(
+        "id, bill_type, bill_number, title, description, status, full_text_url"
+      )
+      .eq("id", billId)
+      .maybeSingle();
+    if (billError) throw billError;
+    if (!bill) {
+      return jsonResponse({ error: "Bill not found", code: "not_found" }, 404);
+    }
+
+    const { data: pending, error: pendingError } = await supabaseClient
+      .from("bill_expert_requests")
+      .select("id, expert_id, expert_email, email_error")
+      .eq("bill_id", billId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (pendingError) throw pendingError;
+
+    let expertId: string | null = null;
+    let expertName = "";
+    let expertEmail = "";
+    let expertFirstName = "";
+
+    if (body.resend) {
+      if (!pending) {
+        return jsonResponse(
+          { error: "No pending request to resend", code: "not_found" },
+          404
+        );
+      }
+      expertId = pending.expert_id;
+      expertEmail = pending.expert_email;
+    } else if (typeof body.expertId === "string" && body.expertId) {
+      const { data: expert, error: expertError } = await supabaseClient
+        .from("bill_experts")
+        .select("id, first_name, last_name, email, is_active")
+        .eq("id", body.expertId)
+        .maybeSingle();
+      if (expertError) throw expertError;
+      if (!expert) {
+        return jsonResponse({ error: "Expert not found", code: "not_found" }, 404);
+      }
+      if (!expert.is_active) {
+        return jsonResponse(
+          { error: "That expert is deactivated", code: "inactive_expert" },
+          400
+        );
+      }
+      expertId = expert.id;
+      expertFirstName = expert.first_name;
+      expertName = `${expert.first_name} ${expert.last_name}`.trim();
+      expertEmail = expert.email;
+    } else if (body.oneOff) {
+      const firstName = String(body.oneOff.firstName ?? "").trim();
+      const lastName = String(body.oneOff.lastName ?? "").trim();
+      const email = String(body.oneOff.email ?? "").trim().toLowerCase();
+      if (!firstName || !lastName || !EMAIL_RE.test(email)) {
+        return jsonResponse(
+          {
+            error: "One-off send needs a first name, last name, and valid email",
+            code: "invalid_body",
+          },
+          400
+        );
+      }
+      expertFirstName = firstName;
+      expertName = `${firstName} ${lastName}`;
+      expertEmail = email;
+    } else {
+      return jsonResponse(
+        { error: "expertId or oneOff is required", code: "invalid_body" },
+        400
+      );
+    }
+
+    if (pending && !body.resend) {
+      const sameExpert =
+        pending.expert_email.trim().toLowerCase() === expertEmail.toLowerCase();
+      if (sameExpert) {
+        return jsonResponse(
+          {
+            error: "A request is already pending for this bill",
+            code: "pending_exists",
+          },
+          409
+        );
+      }
+      const { error: cancelError } = await supabaseClient
+        .from("bill_expert_requests")
+        .update({ status: "cancelled" })
+        .eq("id", pending.id)
+        .eq("status", "pending");
+      if (cancelError) throw cancelError;
+    }
+
+    const { data: profile } = await supabaseClient
+      .from("profiles")
+      .select("name, email")
+      .eq("id", user.id)
+      .maybeSingle();
+    const assignerName =
+      profile?.name?.trim() || profile?.email?.trim() || user.email || "A colleague";
+    const assignerFirstName = firstNameOf(assignerName);
+
+    const { data: summaryRow } = await supabaseClient
+      .from("bill_generated_summaries")
+      .select("summary")
+      .eq("bill_id", billId)
+      .is("superseded_by", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const generatedSummary =
+      typeof summaryRow?.summary === "string" && summaryRow.summary.trim()
+        ? summaryRow.summary.trim()
+        : null;
+
+    const { data: positionRow } = await supabaseClient
+      .from("mcpp_positions")
+      .select("position, priority")
+      .eq("bill_id", billId)
+      .maybeSingle();
+
+    const token = mintToken();
+    const tokenHash = await hashToken(token);
+    const expiresAt = tokenExpiresAt();
+
+    let requestId: string;
+
+    if (body.resend && pending) {
+      const { error: updateError } = await supabaseClient
+        .from("bill_expert_requests")
+        .update({
+          token_hash: tokenHash,
+          token_expires_at: expiresAt,
+          email_error: null,
+          note: note ?? undefined,
+        })
+        .eq("id", pending.id);
+      if (updateError) throw updateError;
+      requestId = pending.id;
+
+      const { data: existing } = await supabaseClient
+        .from("bill_expert_requests")
+        .select("expert_name")
+        .eq("id", pending.id)
+        .maybeSingle();
+      expertName = existing?.expert_name || expertEmail;
+      expertFirstName = firstNameOf(expertName);
+    } else {
+      const { data: inserted, error: insertError } = await supabaseClient
+        .from("bill_expert_requests")
+        .insert({
+          bill_id: billId,
+          expert_id: expertId,
+          expert_name: expertName,
+          expert_email: expertEmail,
+          note,
+          requested_by: user.id,
+          token_hash: tokenHash,
+          token_expires_at: expiresAt,
+          status: "pending",
+        })
+        .select("id")
+        .single();
+      if (insertError) {
+        if (insertError.code === "23505") {
+          return jsonResponse(
+            {
+              error: "A request is already pending for this bill",
+              code: "pending_exists",
+            },
+            409
+          );
+        }
+        throw insertError;
+      }
+      requestId = inserted.id;
+    }
+
+    const { error: positionUpsertError } = await supabaseClient
+      .from("mcpp_positions")
+      .upsert(
+        { bill_id: billId, expert_id: expertId },
+        { onConflict: "bill_id" }
+      );
+    if (positionUpsertError) {
+      const error = new Error(
+        `Request saved, but assignment could not be stored: ${positionUpsertError.message}`
+      );
+      console.error(error.message, { billId, requestId });
+      await reportError(error);
+      await supabaseClient
+        .from("bill_expert_requests")
+        .update({ email_error: error.message })
+        .eq("id", requestId);
+      return jsonResponse(
+        { id: requestId, emailSent: false, emailError: error.message },
+        200
+      );
+    }
+
+    const appBaseUrl = resolveEmailBase(body.appBaseUrl);
+    if (!appBaseUrl) {
+      const error = new Error("APP_BASE_URL secret is not configured; email not sent");
+      console.error(error.message, { billId, requestId });
+      await reportError(error);
+      await supabaseClient
+        .from("bill_expert_requests")
+        .update({ email_error: error.message })
+        .eq("id", requestId);
+      return jsonResponse(
+        { id: requestId, emailSent: false, emailError: error.message },
+        200
+      );
+    }
+
+    const base = appBaseUrl.replace(/\/$/, "");
+    const responseBase = `${base}/expert-response?token=${encodeURIComponent(token)}`;
+    const billDisplay = `${bill.bill_type} ${bill.bill_number}`;
+    const billTitle =
+      (typeof bill.title === "string" && bill.title.trim()) || billDisplay;
+    const statusLabel =
+      STATUS_LABELS[bill.status ?? ""] ??
+      titleCase(bill.status) ??
+      "Unknown";
+
+    const emailHtml = renderToStaticMarkup(
+      React.createElement(ExpertRequestEmail, {
+        expertFirstName,
+        assignerName,
+        assignerFirstName,
+        billDisplay,
+        billTitle,
+        statusLabel,
+        summary: generatedSummary ?? "",
+        summaryUnavailable: !generatedSummary,
+        assignerNote: note,
+        currentPosition: positionRow?.position
+          ? POSITION_LABELS[positionRow.position] ?? titleCase(positionRow.position)
+          : null,
+        currentPriority: positionRow?.priority
+          ? PRIORITY_LABELS[positionRow.priority] ?? titleCase(positionRow.priority)
+          : null,
+        fullTextUrl: bill.full_text_url,
+        jackUrl: `${base}/feed?bill_id=${billId}`,
+        supportUrl: `${responseBase}&position=support`,
+        opposeUrl: `${responseBase}&position=oppose`,
+        neutralUrl: `${responseBase}&position=neutral`,
+        noneUrl: `${responseBase}&position=no_position`,
+      })
+    );
+
+    try {
+      const sendResult = await resend.emails.send({
+        from: "Mackinac Center <noreply@research.mackinac.org>",
+        to: [expertEmail],
+        subject: `[MCPP Bill Tracker] Position needed: ${billDisplay}`,
+        html: emailHtml,
+      });
+      if (sendResult.error) throw sendResult.error;
+
+      await supabaseClient
+        .from("bill_expert_requests")
+        .update({
+          email_sent_at: new Date().toISOString(),
+          email_error: null,
+        })
+        .eq("id", requestId);
+
+      console.log(`Expert request emailed for ${billDisplay} to ${expertEmail}`);
+      return jsonResponse({ id: requestId, emailSent: true }, 200);
+    } catch (emailError: unknown) {
+      const message =
+        emailError instanceof Error ? emailError.message : String(emailError);
+      console.error(`Failed to send expert request email to ${expertEmail}:`, emailError);
+      await reportError(emailError);
+      await supabaseClient
+        .from("bill_expert_requests")
+        .update({ email_error: message })
+        .eq("id", requestId);
+      return jsonResponse(
+        { id: requestId, emailSent: false, emailError: message },
+        200
+      );
+    }
+  } catch (error: any) {
+    console.error("Error in send-expert-request function:", error);
+    await reportError(error);
+    return jsonResponse({ error: error.message }, 500);
+  }
+};
+
+serve(handler);
