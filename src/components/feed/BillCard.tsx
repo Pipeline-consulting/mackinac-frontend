@@ -127,6 +127,22 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
                 {DEPARTMENT_LABELS[bill.department]}
               </span>
             )}
+            {(bill.expertName || bill.expertId) && (
+              <span
+                className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-slate-900 text-white max-w-[200px] truncate"
+                title={
+                  bill.expertRequestStatus === "responded"
+                    ? `Expert answered: ${bill.expertName ?? "assigned"}`
+                    : bill.expertRequestStatus === "pending"
+                      ? `Awaiting reply from ${bill.expertName ?? "expert"}`
+                      : `Assigned: ${bill.expertName ?? "expert"}`
+                }
+              >
+                {bill.expertName ?? "Expert"}
+                {bill.expertRequestStatus === "responded" ? " · answered" : ""}
+                {bill.expertRequestStatus === "pending" ? " · awaiting" : ""}
+              </span>
+            )}
             <span
               className={cn(
                 "text-[10px] px-2 py-0.5 rounded-full border font-medium",

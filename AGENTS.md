@@ -68,7 +68,7 @@ No automated test suite is configured (`package.json` has no `test` script). Run
 
 Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
-**Public:** `/login`, `/reset-password`, `/setup-account`, `/verify-otp`, `/privacy/mackinac-notes`
+**Public:** `/login`, `/reset-password`, `/setup-account`, `/verify-otp`, `/expert-response`, `/privacy/mackinac-notes`
 
 **MainLayout (authenticated):** `/` and `/chat`, `/library`, `/sources/:id`, `/agents` (Admin), `/projects`, `/projects/:projectId`, document editor and resource popout, `/history`, `/regulation/:id`, `/feedback` (Admin), `/settings`, `/ideas`, `/feed`, `/archive/:archiveId`, `/ai-notes-management`, `/style`
 

@@ -46,6 +46,7 @@ import StylePage from "./pages/StylePage";
 import FeedPage from "./pages/FeedPage";
 import BillBackfillPage from "./pages/BillBackfillPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
+import ExpertResponsePage from "./pages/ExpertResponsePage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
 const queryClient = new QueryClient();
@@ -73,6 +74,10 @@ const App = () => (
                         <Route path="/reset-password" element={<ResetPasswordPage />} />
                         <Route path="/setup-account" element={<SetupAccountPage />} />
                         <Route path="/verify-otp" element={<OTPVerificationPage />} />
+                        <Route
+                          path="/expert-response"
+                          element={<ExpertResponsePage />}
+                        />
                         <Route
                           path="/privacy/mackinac-notes"
                           element={<ChromeExtensionPrivacyPolicyPage />}

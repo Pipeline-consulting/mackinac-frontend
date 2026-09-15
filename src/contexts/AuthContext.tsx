@@ -11,7 +11,8 @@ const isPublicPath = (pathname: string) =>
   pathname === "/reset-password" ||
   pathname === "/setup-account" ||
   pathname === "/verify-otp" ||
-  pathname.startsWith("/privacy");
+  pathname.startsWith("/privacy") ||
+  pathname === "/expert-response";
 
 interface User {
   id: string;

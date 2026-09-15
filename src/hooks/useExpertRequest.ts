@@ -1,0 +1,188 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  EXPERT_REQUEST_LIST_SELECT,
+  type DbBillExpertRequest,
+  type FeedBill,
+} from "@/data/bills";
+import type { BillDetailData } from "@/hooks/useBillDetail";
+
+export function expertRequestQueryKey(billId: string | null | undefined) {
+  return ["bill-expert-request", billId] as const;
+}
+
+function asRequest(row: unknown): DbBillExpertRequest {
+  return row as DbBillExpertRequest;
+}
+
+export function useExpertRequest(billId: string | null | undefined) {
+  return useQuery({
+    queryKey: expertRequestQueryKey(billId),
+    enabled: Boolean(billId),
+    queryFn: async (): Promise<DbBillExpertRequest | null> => {
+      if (!billId) return null;
+      const { data, error } = await supabase
+        .from("bill_expert_requests")
+        .select(EXPERT_REQUEST_LIST_SELECT)
+        .eq("bill_id", billId)
+        .order("requested_at", { ascending: false })
+        .limit(1);
+      if (error) {
+        const msg = error.message?.toLowerCase() ?? "";
+        if (
+          msg.includes("bill_expert_requests") ||
+          msg.includes("schema cache") ||
+          error.code === "PGRST205" ||
+          error.code === "42P01"
+        ) {
+          return null;
+        }
+        throw error;
+      }
+      const latest = data?.[0] ? asRequest(data[0]) : null;
+      if (
+        latest &&
+        (latest.status === "pending" || latest.status === "responded")
+      ) {
+        return latest;
+      }
+      return null;
+    },
+    staleTime: 15_000,
+  });
+}
+
+export interface SendExpertRequestInput {
+  billId: string;
+  expertId?: string;
+  oneOff?: { firstName: string; lastName: string; email: string };
+  note?: string | null;
+  resend?: boolean;
+}
+
+async function invokeSendExpertRequest(input: SendExpertRequestInput) {
+  const { data, error } = await supabase.functions.invoke("send-expert-request", {
+    body: {
+      billId: input.billId,
+      expertId: input.expertId,
+      oneOff: input.oneOff,
+      note: input.note,
+      resend: input.resend,
+      appBaseUrl: window.location.origin,
+    },
+  });
+  if (error) {
+    const payload =
+      data && typeof data === "object"
+        ? (data as { error?: string })
+        : null;
+    throw new Error(payload?.error || error.message || "Failed to send request");
+  }
+  return data as { id: string; emailSent: boolean; emailError?: string };
+}
+
+function invalidateBillQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  billId: string
+) {
+  void queryClient.invalidateQueries({ queryKey: expertRequestQueryKey(billId) });
+  void queryClient.invalidateQueries({ queryKey: ["bills", "feed"] });
+  void queryClient.invalidateQueries({ queryKey: ["bills", "detail", billId] });
+}
+
+export function useSendExpertRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: invokeSendExpertRequest,
+    onSuccess: (result, variables) => {
+      invalidateBillQueries(queryClient, variables.billId);
+      if (result.emailSent) {
+        toast.success("Request sent");
+      } else {
+        toast.error(
+          result.emailError
+            ? `Request saved, but the email could not be sent: ${result.emailError}`
+            : "Request saved, but the email could not be sent."
+        );
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to send request");
+    },
+  });
+}
+
+export function useCancelExpertRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      billId: string;
+      requestId: string;
+    }): Promise<void> => {
+      const { error } = await supabase
+        .from("bill_expert_requests")
+        .update({ status: "cancelled" })
+        .eq("id", input.requestId)
+        .eq("bill_id", input.billId)
+        .eq("status", "pending");
+      if (error) throw error;
+
+      const { error: clearError } = await supabase
+        .from("mcpp_positions")
+        .update({ expert_id: null })
+        .eq("bill_id", input.billId);
+      if (clearError) throw clearError;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.setQueryData(expertRequestQueryKey(variables.billId), null);
+      queryClient.setQueriesData(
+        { queryKey: ["bills", "feed"] },
+        (old: unknown) => {
+          if (!old || typeof old !== "object") return old;
+          const feed = old as {
+            pages?: Array<{ bills: FeedBill[]; [k: string]: unknown }>;
+          };
+          if (!feed.pages) return old;
+          return {
+            ...feed,
+            pages: feed.pages.map((page) => ({
+              ...page,
+              bills: page.bills.map((bill) =>
+                bill.id === variables.billId
+                  ? {
+                      ...bill,
+                      expertId: null,
+                      expertName: null,
+                      expertRequestStatus: null,
+                    }
+                  : bill
+              ),
+            })),
+          };
+        }
+      );
+      queryClient.setQueryData(
+        ["bills", "detail", variables.billId],
+        (old: BillDetailData | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            bill: {
+              ...old.bill,
+              expertId: null,
+              expertName: null,
+              expertRequestStatus: null,
+            },
+          };
+        }
+      );
+      toast.success("Request cancelled");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to cancel request");
+    },
+  });
+}

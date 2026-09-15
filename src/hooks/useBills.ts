@@ -30,6 +30,7 @@ export interface BillFeedFilters {
   position?: PositionFilter;
   priority?: BillPriority | "all";
   department?: DepartmentFilter;
+  expert?: string | "all";
   watch?: boolean;
   visibility?: VisibilityFilter;
   search?: string;
@@ -41,17 +42,21 @@ function escapeIlike(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
 }
 
-const FULL_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), mcpp_positions(position, priority, department, is_published, is_watched)";
-const NO_RELEVANCE_EMBED =
-  "*, mcpp_positions(position, priority, department, is_published, is_watched)";
+const MCPP_EMBED =
+  "mcpp_positions(position, priority, department, is_published, is_watched, expert_id)";
+const REQUEST_EMBED =
+  "bill_expert_requests(status, expert_name, expert_id, requested_at)";
+const FULL_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}, ${REQUEST_EMBED}`;
+const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
+const NO_REQUESTS_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}`;
 const BILLS_ONLY = "*";
 
-type EmbedMode = "full" | "no-relevance" | "bills-only";
+type EmbedMode = "full" | "no-relevance" | "no-requests" | "bills-only";
 
 function selectForMode(mode: EmbedMode): string {
   if (mode === "full") return FULL_EMBED;
   if (mode === "no-relevance") return NO_RELEVANCE_EMBED;
+  if (mode === "no-requests") return NO_REQUESTS_EMBED;
   return BILLS_ONLY;
 }
 
@@ -71,6 +76,7 @@ function buildBillsQuery(
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
   const departmentFilter = filters.department ?? "all";
+  const expertFilter = filters.expert ?? "all";
   const watchFilter = Boolean(filters.watch);
   const visibilityFilter = filters.visibility ?? "all";
 
@@ -79,6 +85,7 @@ function buildBillsQuery(
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
+    expertFilter !== "all" ||
     watchFilter ||
     visibilityFilter !== "all";
 
@@ -131,6 +138,10 @@ function buildBillsQuery(
   // unchanged if the UI ever goes multi-select (BT-36).
   if (departmentFilter !== "all") {
     query = query.contains("mcpp_positions.department", [departmentFilter]);
+  }
+
+  if (expertFilter !== "all") {
+    query = query.eq("mcpp_positions.expert_id", expertFilter);
   }
 
   if (watchFilter) {
@@ -204,6 +215,11 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
     result = await buildBillsQuery(filters, page, mode);
   }
 
+  if (result.error && isMissingEmbed(result.error, "bill_expert_requests")) {
+    mode = "no-requests";
+    result = await buildBillsQuery(filters, page, mode);
+  }
+
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
     mode = "bills-only";
     // Position/priority/department filters can't be applied without the table.
@@ -213,6 +229,7 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
         position: "all",
         priority: "all",
         department: "all",
+        expert: "all",
         watch: false,
         visibility: "all",
       },

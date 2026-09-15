@@ -28,7 +28,7 @@ export interface BillDocumentHtml {
 }
 
 const MCPP_SELECT =
-  "position, priority, department, is_published, is_watched, set_by, set_at";
+  "position, priority, department, is_published, is_watched, set_by, set_at, expert_id";
 
 function isMissingEmbed(
   error: { message?: string; code?: string } | null,

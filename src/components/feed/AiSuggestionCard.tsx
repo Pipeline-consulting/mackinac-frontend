@@ -25,6 +25,7 @@ const POSITION_STYLES: Record<
 
 interface AiSuggestionCardProps {
   billId: string;
+  className?: string;
 }
 
 /**
@@ -32,14 +33,19 @@ interface AiSuggestionCardProps {
  * ai_position_suggestions, or a Generate button when none exists. Never
  * pre-fills the human PositionSelect.
  */
-export function AiSuggestionCard({ billId }: AiSuggestionCardProps) {
+export function AiSuggestionCard({ billId, className }: AiSuggestionCardProps) {
   const { data: suggestion, isLoading } = useAiPositionSuggestion(billId);
   const generate = useGenerateAiPositionSuggestion();
 
   const pending = generate.isPending;
 
   return (
-    <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3">
+    <div
+      className={cn(
+        "rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3",
+        className
+      )}
+    >
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
         <Sparkles className="h-3.5 w-3.5" />
         AI Suggestion
