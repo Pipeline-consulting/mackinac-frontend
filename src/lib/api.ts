@@ -35,6 +35,30 @@ export const MAC_SOURCE_ID = '688a720cd2adcbdc6c76d1ef';
 /** Always use this agent for document generation. */
 export const DOCUMENT_GENERATION_AGENT_ID = '697bec1ac376b7041fd474d3';
 
+export interface DocumentSummaryResponse {
+  document_id: string;
+  source_id: string;
+  summary: string;
+  timestamp: string;
+}
+
+/** Thrown when the document has no statute/rule text to summarize. */
+export class DocumentSummaryUnavailableError extends Error {
+  constructor(message = 'Document text is not available to summarize.') {
+    super(message);
+    this.name = 'DocumentSummaryUnavailableError';
+  }
+}
+
+function isSummaryUnavailableDetail(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    (detail as { code?: string }).code === 'unavailable'
+  );
+}
+
 // Types for dropdown API
 export interface DropdownChapter {
   chapter: string;
@@ -396,32 +420,32 @@ export const api = {
   },
 
   // Get document summary by doc_id (new endpoint)
-  async getDocumentSummaryByDocId(docId: string): Promise<any> {
-    console.log('[API] getDocumentSummaryByDocId: Fetching summary for doc_id:', docId);
-    console.log('[API] getDocumentSummaryByDocId: URL:', `${API_BASE_URL}/summary/${docId}`);
-    try {
-      const response = await fetch(`${API_BASE_URL}/summary/${docId}`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
+  async getDocumentSummaryByDocId(
+    docId: string,
+    forceRegenerate: boolean = false
+  ): Promise<DocumentSummaryResponse> {
+    const params = forceRegenerate ? '?force_regenerate=true' : '';
+    const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}${params}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+      },
+    });
 
-      console.log('[API] getDocumentSummaryByDocId: Response status:', response.status, response.statusText);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[API] getDocumentSummaryByDocId: Error response:', errorText);
-        throw new Error(`HTTP error! status: ${response.status}`);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      if (isSummaryUnavailableDetail(errorData.detail)) {
+        throw new DocumentSummaryUnavailableError();
       }
-
-      const data = await response.json();
-      console.log('[API] getDocumentSummaryByDocId: Response data:', JSON.stringify(data, null, 2));
-      return data;
-    } catch (error) {
-      console.error('[API] getDocumentSummaryByDocId: Error fetching document summary by doc_id:', error);
-      throw error;
+      const detail =
+        typeof errorData.detail === 'string'
+          ? errorData.detail
+          : `Failed to generate document summary: ${response.status}`;
+      throw new Error(detail);
     }
+
+    return response.json();
   },
 
   // Get source details
