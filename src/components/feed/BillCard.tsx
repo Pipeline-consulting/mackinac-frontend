@@ -87,9 +87,9 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>
           </div>
 
-          {bill.summary && (
+          {bill.officialDescription && (
             <p className="text-xs text-muted-foreground italic line-clamp-2 mb-2">
-              {bill.summary}
+              {bill.officialDescription}
             </p>
           )}
 
@@ -125,6 +125,22 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
                 title={`Department: ${DEPARTMENT_LABELS[bill.department]}`}
               >
                 {DEPARTMENT_LABELS[bill.department]}
+              </span>
+            )}
+            {(bill.expertName || bill.expertId) && (
+              <span
+                className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-slate-900 text-white max-w-[200px] truncate"
+                title={
+                  bill.expertRequestStatus === "responded"
+                    ? `Expert answered: ${bill.expertName ?? "assigned"}`
+                    : bill.expertRequestStatus === "pending"
+                      ? `Awaiting reply from ${bill.expertName ?? "expert"}`
+                      : `Assigned: ${bill.expertName ?? "expert"}`
+                }
+              >
+                {bill.expertName ?? "Expert"}
+                {bill.expertRequestStatus === "responded" ? " · answered" : ""}
+                {bill.expertRequestStatus === "pending" ? " · awaiting" : ""}
               </span>
             )}
             <span
@@ -168,6 +184,8 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             billId={bill.id}
             score={bill.relevanceScore}
             dataCompleteness={bill.relevanceDataCompleteness}
+            isExcluded={bill.relevanceExcluded}
+            exclusionTopics={bill.relevanceExclusionTopics}
           />
           <PositionSelect billId={bill.id} value={bill.position} />
         </div>

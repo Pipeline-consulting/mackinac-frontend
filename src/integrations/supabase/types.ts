@@ -576,6 +576,181 @@ export type Database = {
           },
         ]
       }
+      bill_expert_requests: {
+        Row: {
+          bill_id: string
+          created_at: string
+          email_error: string | null
+          email_sent_at: string | null
+          expert_email: string
+          expert_id: string | null
+          expert_name: string
+          id: string
+          note: string | null
+          requested_at: string
+          requested_by: string | null
+          responded_at: string | null
+          response_position: string | null
+          response_priority: string | null
+          response_reasoning: string | null
+          status: string
+          token_expires_at: string
+          token_hash: string
+          updated_at: string
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          expert_email: string
+          expert_id?: string | null
+          expert_name: string
+          id?: string
+          note?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          responded_at?: string | null
+          response_position?: string | null
+          response_priority?: string | null
+          response_reasoning?: string | null
+          status?: string
+          token_expires_at: string
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          expert_email?: string
+          expert_id?: string | null
+          expert_name?: string
+          id?: string
+          note?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          responded_at?: string | null
+          response_position?: string | null
+          response_priority?: string | null
+          response_reasoning?: string | null
+          status?: string
+          token_expires_at?: string
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_expert_requests_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_expert_requests_expert_id_fkey"
+            columns: ["expert_id"]
+            isOneToOne: false
+            referencedRelation: "bill_experts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_experts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          email: string
+          first_name: string
+          focus_area: string | null
+          id: string
+          is_active: boolean
+          last_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          email: string
+          first_name: string
+          focus_area?: string | null
+          id?: string
+          is_active?: boolean
+          last_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          first_name?: string
+          focus_area?: string | null
+          id?: string
+          is_active?: boolean
+          last_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      bill_generated_summaries: {
+        Row: {
+          bill_id: string
+          created_at: string
+          id: string
+          model_version: string | null
+          source_content_hash: string | null
+          source_document_id: string | null
+          summary: string
+          superseded_by: string | null
+          used_full_text: boolean
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          source_content_hash?: string | null
+          source_document_id?: string | null
+          summary: string
+          superseded_by?: string | null
+          used_full_text?: boolean
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          source_content_hash?: string | null
+          source_document_id?: string | null
+          summary?: string
+          superseded_by?: string | null
+          used_full_text?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_generated_summaries_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generated_summaries_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "bill_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generated_summaries_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "bill_generated_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_michiganvotes: {
         Row: {
           analysis_saved_on: string | null
@@ -1262,6 +1437,7 @@ export type Database = {
         Row: {
           bill_id: string
           department: string[]
+          expert_id: string | null
           id: string
           is_published: boolean | null
           is_watched: boolean
@@ -1276,6 +1452,7 @@ export type Database = {
         Insert: {
           bill_id: string
           department?: string[]
+          expert_id?: string | null
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
@@ -1290,6 +1467,7 @@ export type Database = {
         Update: {
           bill_id?: string
           department?: string[]
+          expert_id?: string | null
           id?: string
           is_published?: boolean | null
           is_watched?: boolean
@@ -1307,6 +1485,13 @@ export type Database = {
             columns: ["bill_id"]
             isOneToOne: true
             referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcpp_positions_expert_id_fkey"
+            columns: ["expert_id"]
+            isOneToOne: false
+            referencedRelation: "bill_experts"
             referencedColumns: ["id"]
           },
         ]

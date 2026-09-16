@@ -16,10 +16,13 @@ import {
   DEPARTMENT_OPTIONS,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
+  expertDisplayName,
   formatCycleLabel,
   type BillChamber,
   type BillPriority,
+  type DbBillExpert,
   type DepartmentFilter,
+  type ExpertFilter,
   type PositionFilter,
 } from "@/data/bills";
 import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
@@ -30,6 +33,8 @@ export interface FeedFilterSidebarProps {
   positionFilter: PositionFilter;
   priorityFilter: BillPriority | "all";
   departmentFilter: DepartmentFilter;
+  expertFilter: ExpertFilter;
+  experts: DbBillExpert[];
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
   visibilityFilter: VisibilityFilter;
@@ -39,6 +44,7 @@ export interface FeedFilterSidebarProps {
   onPositionChange: (value: PositionFilter) => void;
   onPriorityChange: (value: BillPriority | "all") => void;
   onDepartmentChange: (value: DepartmentFilter) => void;
+  onExpertChange: (value: ExpertFilter) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
   onVisibilityChange: (value: VisibilityFilter) => void;
@@ -57,6 +63,8 @@ export function FeedFilterSidebar({
   positionFilter,
   priorityFilter,
   departmentFilter,
+  expertFilter,
+  experts,
   chamberFilter,
   watchFilter,
   visibilityFilter,
@@ -66,6 +74,7 @@ export function FeedFilterSidebar({
   onPositionChange,
   onPriorityChange,
   onDepartmentChange,
+  onExpertChange,
   onChamberChange,
   onWatchChange,
   onVisibilityChange,
@@ -167,6 +176,32 @@ export function FeedFilterSidebar({
                   {label}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Expert</Label>
+          <Select
+            value={expertFilter}
+            onValueChange={(v) => onExpertChange(v as ExpertFilter)}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Experts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Experts</SelectItem>
+              {experts
+                .filter(
+                  (expert) =>
+                    expert.is_active || expert.id === expertFilter
+                )
+                .map((expert) => (
+                  <SelectItem key={expert.id} value={expert.id}>
+                    {expertDisplayName(expert.first_name, expert.last_name)}
+                    {!expert.is_active ? " (inactive)" : ""}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </div>

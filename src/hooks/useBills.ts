@@ -30,6 +30,7 @@ export interface BillFeedFilters {
   position?: PositionFilter;
   priority?: BillPriority | "all";
   department?: DepartmentFilter;
+  expert?: string | "all";
   watch?: boolean;
   visibility?: VisibilityFilter;
   search?: string;
@@ -41,25 +42,28 @@ function escapeIlike(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
 }
 
-const FULL_EMBED =
-  "*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), mcpp_positions(position, priority, department, is_published, is_watched)";
-const NO_RELEVANCE_EMBED =
-  "*, mcpp_positions(position, priority, department, is_published, is_watched)";
+const MCPP_EMBED =
+  "mcpp_positions(position, priority, department, is_published, is_watched, expert_id)";
+const REQUEST_EMBED =
+  "bill_expert_requests(status, expert_name, expert_id, requested_at)";
+const FULL_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}, ${REQUEST_EMBED}`;
+const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
+const NO_REQUESTS_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}`;
 const BILLS_ONLY = "*";
 
-type EmbedMode = "full" | "no-relevance" | "bills-only";
+type EmbedMode = "full" | "no-relevance" | "no-requests" | "bills-only";
 
 function selectForMode(mode: EmbedMode): string {
   if (mode === "full") return FULL_EMBED;
   if (mode === "no-relevance") return NO_RELEVANCE_EMBED;
+  if (mode === "no-requests") return NO_REQUESTS_EMBED;
   return BILLS_ONLY;
 }
 
 function buildBillsQuery(
   filters: BillFeedFilters,
   page: number,
-  mode: EmbedMode,
-  excludeGated = true
+  mode: EmbedMode
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
@@ -72,6 +76,7 @@ function buildBillsQuery(
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
   const departmentFilter = filters.department ?? "all";
+  const expertFilter = filters.expert ?? "all";
   const watchFilter = Boolean(filters.watch);
   const visibilityFilter = filters.visibility ?? "all";
 
@@ -80,6 +85,7 @@ function buildBillsQuery(
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
+    expertFilter !== "all" ||
     watchFilter ||
     visibilityFilter !== "all";
 
@@ -97,15 +103,6 @@ function buildBillsQuery(
       count: "exact",
     })
     .eq("legislative_cycle", cycle);
-
-  // PIP-978 — hide bills gated out by the topic exclusion gate. Filters on the
-  // denormalised `bills` column, not the embedded score row: a filter on an
-  // embed narrows the embed rather than the parent rows, and `!inner` would
-  // drop every unscored bill (still the overwhelming majority). Column defaults
-  // to false, so unscored bills keep showing.
-  if (excludeGated) {
-    query = query.eq("relevance_excluded", false);
-  }
 
   const chamberTypes = billTypesForChamber(filters.chamber ?? "all");
   if (chamberTypes) {
@@ -141,6 +138,10 @@ function buildBillsQuery(
   // unchanged if the UI ever goes multi-select (BT-36).
   if (departmentFilter !== "all") {
     query = query.contains("mcpp_positions.department", [departmentFilter]);
+  }
+
+  if (expertFilter !== "all") {
+    query = query.eq("mcpp_positions.expert_id", expertFilter);
   }
 
   if (watchFilter) {
@@ -205,34 +206,18 @@ function isMissingEmbed(
   );
 }
 
-function isMissingColumn(
-  error: { message?: string; code?: string } | null,
-  column: string
-) {
-  if (!error) return false;
-  // PostgREST surfaces an unknown column as 42703 / PGRST204.
-  return (
-    error.code === "42703" ||
-    error.code === "PGRST204" ||
-    Boolean(error.message?.toLowerCase().includes(column))
-  );
-}
-
 async function fetchBillsPage(filters: BillFeedFilters, page: number) {
   let mode: EmbedMode = "full";
-  // Degrades if the frontend ships ahead of the PIP-978 migration: without the
-  // column the feed shows everything (as it does today) instead of erroring.
-  let excludeGated = true;
-  let result = await buildBillsQuery(filters, page, mode, excludeGated);
-
-  if (result.error && isMissingColumn(result.error, "relevance_excluded")) {
-    excludeGated = false;
-    result = await buildBillsQuery(filters, page, mode, excludeGated);
-  }
+  let result = await buildBillsQuery(filters, page, mode);
 
   if (result.error && isMissingEmbed(result.error, "bill_relevance_scores")) {
     mode = "no-relevance";
-    result = await buildBillsQuery(filters, page, mode, excludeGated);
+    result = await buildBillsQuery(filters, page, mode);
+  }
+
+  if (result.error && isMissingEmbed(result.error, "bill_expert_requests")) {
+    mode = "no-requests";
+    result = await buildBillsQuery(filters, page, mode);
   }
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
@@ -244,12 +229,12 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
         position: "all",
         priority: "all",
         department: "all",
+        expert: "all",
         watch: false,
         visibility: "all",
       },
       page,
-      mode,
-      excludeGated
+      mode
     );
   }
 
@@ -304,56 +289,28 @@ export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
   return useQuery({
     queryKey: ["bills", "stats", cycle],
     queryFn: async (): Promise<BillFeedStats> => {
-      // Each tile is clickable and lands on the filtered feed, so these counts
-      // must use the same exclusion condition the list query does — otherwise
-      // a tile advertises a number its own feed cannot show, and
-      // BillBackfillPage's "X of Y positioned" denominator is inflated too.
-      const buildStatQueries = (excludeGated: boolean) => {
-        const gate = <T extends { eq: (c: string, v: unknown) => T }>(q: T) =>
-          excludeGated ? q.eq("relevance_excluded", false) : q;
-        return Promise.all([
-          gate(
-            supabase
-              .from("bills")
-              .select("id", { count: "exact", head: true })
-              .eq("legislative_cycle", cycle)
-          ),
-          gate(
-            supabase
-              .from("bills")
-              .select("id, mcpp_positions!inner(id)", {
-                count: "exact",
-                head: true,
-              })
-              .eq("legislative_cycle", cycle)
-              .not("mcpp_positions.position", "is", null)
-          ),
-          gate(
-            supabase
-              .from("bills")
-              .select("id, mcpp_positions!inner(id)", {
-                count: "exact",
-                head: true,
-              })
-              .eq("legislative_cycle", cycle)
-              .eq("mcpp_positions.priority", "high")
-          ),
-        ]);
-      };
-
-      let [trackedRes, positionedRes, highPriorityRes] =
-        await buildStatQueries(true);
-
-      // Same deploy-order fallback as the list query: without the column,
-      // count everything rather than erroring.
-      if (
-        [trackedRes, positionedRes, highPriorityRes].some((r) =>
-          isMissingColumn(r.error, "relevance_excluded")
-        )
-      ) {
-        [trackedRes, positionedRes, highPriorityRes] =
-          await buildStatQueries(false);
-      }
+      const [trackedRes, positionedRes, highPriorityRes] = await Promise.all([
+        supabase
+          .from("bills")
+          .select("id", { count: "exact", head: true })
+          .eq("legislative_cycle", cycle),
+        supabase
+          .from("bills")
+          .select("id, mcpp_positions!inner(id)", {
+            count: "exact",
+            head: true,
+          })
+          .eq("legislative_cycle", cycle)
+          .not("mcpp_positions.position", "is", null),
+        supabase
+          .from("bills")
+          .select("id, mcpp_positions!inner(id)", {
+            count: "exact",
+            head: true,
+          })
+          .eq("legislative_cycle", cycle)
+          .eq("mcpp_positions.priority", "high"),
+      ]);
 
       // If mcpp_positions isn't available yet, fall back to tracked-only stats.
       if (

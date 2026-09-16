@@ -35,6 +35,30 @@ export const MAC_SOURCE_ID = '688a720cd2adcbdc6c76d1ef';
 /** Always use this agent for document generation. */
 export const DOCUMENT_GENERATION_AGENT_ID = '697bec1ac376b7041fd474d3';
 
+export interface DocumentSummaryResponse {
+  document_id: string;
+  source_id: string;
+  summary: string;
+  timestamp: string;
+}
+
+/** Thrown when the document has no statute/rule text to summarize. */
+export class DocumentSummaryUnavailableError extends Error {
+  constructor(message = 'Document text is not available to summarize.') {
+    super(message);
+    this.name = 'DocumentSummaryUnavailableError';
+  }
+}
+
+function isSummaryUnavailableDetail(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    (detail as { code?: string }).code === 'unavailable'
+  );
+}
+
 // Types for dropdown API
 export interface DropdownChapter {
   chapter: string;
@@ -396,32 +420,32 @@ export const api = {
   },
 
   // Get document summary by doc_id (new endpoint)
-  async getDocumentSummaryByDocId(docId: string): Promise<any> {
-    console.log('[API] getDocumentSummaryByDocId: Fetching summary for doc_id:', docId);
-    console.log('[API] getDocumentSummaryByDocId: URL:', `${API_BASE_URL}/summary/${docId}`);
-    try {
-      const response = await fetch(`${API_BASE_URL}/summary/${docId}`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
+  async getDocumentSummaryByDocId(
+    docId: string,
+    forceRegenerate: boolean = false
+  ): Promise<DocumentSummaryResponse> {
+    const params = forceRegenerate ? '?force_regenerate=true' : '';
+    const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}${params}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+      },
+    });
 
-      console.log('[API] getDocumentSummaryByDocId: Response status:', response.status, response.statusText);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[API] getDocumentSummaryByDocId: Error response:', errorText);
-        throw new Error(`HTTP error! status: ${response.status}`);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      if (isSummaryUnavailableDetail(errorData.detail)) {
+        throw new DocumentSummaryUnavailableError();
       }
-
-      const data = await response.json();
-      console.log('[API] getDocumentSummaryByDocId: Response data:', JSON.stringify(data, null, 2));
-      return data;
-    } catch (error) {
-      console.error('[API] getDocumentSummaryByDocId: Error fetching document summary by doc_id:', error);
-      throw error;
+      const detail =
+        typeof errorData.detail === 'string'
+          ? errorData.detail
+          : `Failed to generate document summary: ${response.status}`;
+      throw new Error(detail);
     }
+
+    return response.json();
   },
 
   // Get source details
@@ -1820,11 +1844,11 @@ export const api = {
 /** Response from POST /bills/{id}/relevance (PIP-685 Zone A). */
 export interface BillRelevanceResponse {
   bill_id: string;
-  /** Null when `is_excluded` — an excluded bill has no score, not a low one (PIP-978). */
+  /** 0–100. Floored bills (is_excluded) always have score=1 (PIP-1086). */
   score: number | null;
   data_completeness: number;
   website_topics: string[];
-  /** Bill sits on an always-exclude topic; it is hidden from the feed. */
+  /** Every assigned topic is always-exclude; score is floored, bill stays visible. */
   is_excluded?: boolean;
   /** Website topics that triggered the exclusion. */
   exclusion_topics?: string[];
@@ -1943,6 +1967,109 @@ export async function generateAiPositionSuggestion(
         ? errorData.detail
         : `Failed to generate position suggestion: ${response.status}`;
     throw new Error(detail);
+  }
+
+  return response.json();
+}
+
+/** Response from GET/POST /bills/{id}/summary (PIP-1087). */
+export interface BillSummaryResponse {
+  id: string;
+  bill_id: string;
+  summary: string;
+  source_document_id: string | null;
+  source_content_hash: string | null;
+  used_full_text: boolean;
+  model_version: string | null;
+  created_at: string;
+  cached: boolean;
+}
+
+/** Thrown when stored bill HTML is missing so a summary cannot be generated. */
+export class BillSummaryUnavailableError extends Error {
+  readonly reason = 'no_bill_text';
+
+  constructor(message = 'Full bill text is not available to summarize.') {
+    super(message);
+    this.name = 'BillSummaryUnavailableError';
+  }
+}
+
+function isUnavailableDetail(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    (detail as { code?: string }).code === 'unavailable'
+  );
+}
+
+function summaryErrorMessage(
+  errorData: { detail?: unknown },
+  fallback: string
+): string {
+  if (typeof errorData.detail === 'string') return errorData.detail;
+  return fallback;
+}
+
+/** Fetch the stored generated summary; null when none exists yet. */
+export async function getBillSummary(
+  billId: string
+): Promise<BillSummaryResponse | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary`,
+    { headers: { accept: 'application/json' } }
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to fetch bill summary: ${response.status}`
+      )
+    );
+  }
+
+  return response.json();
+}
+
+/** Generate (or fetch cached) plain-English bill summary via Railway FastAPI. */
+export async function generateBillSummary(
+  billId: string,
+  options?: { force?: boolean }
+): Promise<BillSummaryResponse> {
+  const params = options?.force ? '?force=true' : '';
+  const response = await fetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary${params}`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    }
+  );
+
+  if (response.status === 422) {
+    const errorData = await response.json().catch(() => ({}));
+    if (isUnavailableDetail(errorData.detail)) {
+      throw new BillSummaryUnavailableError();
+    }
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to generate bill summary: ${response.status}`
+      )
+    );
+  }
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      summaryErrorMessage(
+        errorData,
+        `Failed to generate bill summary: ${response.status}`
+      )
+    );
   }
 
   return response.json();

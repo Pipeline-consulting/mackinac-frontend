@@ -20,7 +20,7 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { DocumentViewerOriginalContent } from "@/components/feed/DocumentViewerOriginalContent";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
-import { useSummary } from "@/hooks/useSummary";
+import { summaryErrorMessage, useRegenerateSummary, useSummary } from "@/hooks/useSummary";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -62,7 +62,26 @@ export function DocumentViewerPanel({
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
-  const { data: summaryData, isLoading: isLoadingSummaryQuery, refetch: fetchSummary } = useSummary(docId, { enabled: false });
+  const {
+    data: summaryData,
+    isFetching: isFetchingSummary,
+    isError: isSummaryQueryError,
+    error: summaryQueryError,
+    refetch: fetchSummary,
+  } = useSummary(docId, { enabled: false });
+  const {
+    mutate: regenerateSummary,
+    isPending: isRegeneratingSummary,
+    error: regenerateError,
+    reset: resetRegenerate,
+  } = useRegenerateSummary(docId);
+  const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
+  const hasSummary = Boolean(summaryData?.summary);
+  const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);
+
+  useEffect(() => {
+    resetRegenerate();
+  }, [docId, resetRegenerate]);
 
   const {
     searchQuery: searchQueryLocal,
@@ -75,7 +94,6 @@ export function DocumentViewerPanel({
     previous: previousMatch,
   } = useDocumentTextSearch(initialSearchQuery);
 
-  const [summaryGenerated, setSummaryGenerated] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [selectedText, setSelectedText] = useState("");
@@ -295,14 +313,13 @@ export function DocumentViewerPanel({
     }
   }, [documentData]);
 
-  const handleGenerateSummary = async () => {
-    try {
-      await fetchSummary();
-      setSummaryGenerated(true);
-    } catch (error) {
-      console.error("Error generating summary:", error);
+  const handleGenerateSummary = useCallback(() => {
+    if (hasSummary) {
+      regenerateSummary(docId);
+    } else {
+      void fetchSummary();
     }
-  };
+  }, [docId, hasSummary, regenerateSummary, fetchSummary]);
 
 
   const handleChatClick = () => {
@@ -345,35 +362,44 @@ export function DocumentViewerPanel({
                 variant="outline"
                 size="sm"
                 onClick={handleGenerateSummary}
-                disabled={isLoadingSummaryQuery}
+                disabled={isSummaryBusy}
                 className="flex items-center gap-2"
               >
-                {isLoadingSummaryQuery ? (
+                {isSummaryBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <RefreshCw className="h-4 w-4" />
                 )}
-                {summaryGenerated ? "Regenerate" : "Generate"}
+                {hasSummary ? "Regenerate" : "Generate"}
               </Button>
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {isLoadingSummaryQuery ? (
+            {isSummaryBusy ? (
               <div className="space-y-3">
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-3/4" />
               </div>
-            ) : summaryData?.summary ? (
-              <ContentParser
-                content={summaryData.summary}
-                searchQuery={searchQueryLocal}
-                currentMatchIndex={currentMatchIndex}
-                onMatchesFound={setMatchCount}
-              />
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p className="text-sm">Click "Generate" to create an AI summary.</p>
+              <div className="space-y-3">
+                {summaryError && (
+                  <p className="text-sm text-destructive">
+                    {summaryErrorMessage(summaryError)}
+                  </p>
+                )}
+                {hasSummary ? (
+                  <ContentParser
+                    content={summaryData!.summary}
+                    searchQuery={searchQueryLocal}
+                    currentMatchIndex={currentMatchIndex}
+                    onMatchesFound={setMatchCount}
+                  />
+                ) : !summaryError ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p className="text-sm">Click "Generate" to create an AI summary.</p>
+                  </div>
+                ) : null}
               </div>
             )}
           </CardContent>
@@ -382,11 +408,13 @@ export function DocumentViewerPanel({
     ),
     [
       handleGenerateSummary,
-      isLoadingSummaryQuery,
-      summaryGenerated,
-      summaryData?.summary,
+      isSummaryBusy,
+      hasSummary,
+      summaryError,
+      summaryData,
       searchQueryLocal,
       currentMatchIndex,
+      setMatchCount,
     ]
   );
 

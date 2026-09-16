@@ -33,7 +33,12 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
+import {
+  useBillSummary,
+  useRegenerateBillSummary,
+} from "@/hooks/useBillSummary";
 import { constructSourceUrl } from "@/utils/urlUtils";
+import { BillSummaryUnavailableError } from "@/lib/api";
 import {
   useAddBillNote,
   useToggleBillNotePin,
@@ -42,6 +47,9 @@ import {
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
+import { AskExpertModal } from "@/components/feed/AskExpertModal";
+import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
+import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
   DEPARTMENT_OPTIONS,
@@ -81,6 +89,10 @@ export function BillDetailSheet({
   onOpenChange,
 }: BillDetailSheetProps) {
   const { data, isLoading, error } = useBillDetail(billId);
+  const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
+  const regenerateSummary = useRegenerateBillSummary();
+  const regeneratingThisBill =
+    regenerateSummary.isPending && regenerateSummary.variables === billId;
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
@@ -88,6 +100,8 @@ export function BillDetailSheet({
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [askExpertOpen, setAskExpertOpen] = useState(false);
+  const expertRequest = useExpertRequest(billId);
 
   useEffect(() => {
     if (!open) return;
@@ -95,6 +109,7 @@ export function BillDetailSheet({
     setPreferredDocId(null);
     setNoteDraft("");
     setPublishConfirmOpen(false);
+    setAskExpertOpen(false);
   }, [billId, open]);
 
   const bill = data?.bill;
@@ -223,11 +238,6 @@ export function BillDetailSheet({
                       {bill.title}
                     </SheetTitle>
                   </div>
-                  {bill.summary && (
-                    <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                      {bill.summary}
-                    </p>
-                  )}
                   <p className="text-xs text-muted-foreground">
                     {bill.sponsor}
                     {bill.committee && bill.committee !== "—" && (
@@ -255,6 +265,14 @@ export function BillDetailSheet({
                       exclusionTopics={bill.relevanceExclusionTopics}
                     />
                   </div>
+                  {bill.relevanceExcluded && (
+                    <p className="text-xs text-muted-foreground">
+                      Out of scope
+                      {bill.relevanceExclusionTopics.length
+                        ? ` — every assigned topic is on Mackinac's always-exclude list: ${bill.relevanceExclusionTopics.join(", ")}.`
+                        : " — every assigned topic is on Mackinac's always-exclude list."}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -368,7 +386,48 @@ export function BillDetailSheet({
             </SheetHeader>
 
             <div className="shrink-0 px-6 pt-4">
-              <AiSuggestionCard billId={bill.id} />
+              {expertRequest.data ? (
+                <div className="grid overflow-hidden rounded-xl border border-slate-200 sm:grid-cols-2">
+                  <AiSuggestionCard
+                    billId={bill.id}
+                    className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
+                  />
+                  <ExpertResponseCard
+                    billId={bill.id}
+                    request={expertRequest.data}
+                  />
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-sky-200">
+                  <AiSuggestionCard
+                    billId={bill.id}
+                    className="rounded-none border-0 border-b-0"
+                  />
+                  <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Ask an expert
+                      </div>
+                      <p className="text-[13.5px] text-slate-600">
+                        Not settled? Send this bill to one expert for a position.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
+                      onClick={() => setAskExpertOpen(true)}
+                    >
+                      Ask an expert
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <AskExpertModal
+                open={askExpertOpen}
+                onOpenChange={setAskExpertOpen}
+                billId={bill.id}
+                billNumber={bill.billNumber}
+              />
             </div>
 
             <Tabs
@@ -412,14 +471,51 @@ export function BillDetailSheet({
                       </p>
                     </div>
                   </div>
-                  {bill.summary && (
-                    <div>
-                      <span className="inline-flex mb-2 rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        AI Summary
-                      </span>
-                      <p className="text-sm leading-relaxed">{bill.summary}</p>
+                  {generatedSummary.isLoading || regeneratingThisBill ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Generating summary…
                     </div>
-                  )}
+                  ) : generatedSummary.error instanceof
+                    BillSummaryUnavailableError ? (
+                    <p className="text-sm text-muted-foreground">
+                      Full bill text is not available, so a summary could not be
+                      generated.
+                    </p>
+                  ) : generatedSummary.error ? (
+                    <p className="text-sm text-destructive">
+                      {generatedSummary.error.message ||
+                        "Failed to generate summary."}
+                    </p>
+                  ) : generatedSummary.data ? (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                        Summary
+                      </h4>
+                      <p className="text-sm leading-relaxed">
+                        {generatedSummary.data.summary}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setTab("full-text")}
+                          className="inline-flex items-center gap-1 text-xs text-shakespeare-600 hover:underline"
+                        >
+                          Read full text
+                        </button>
+                        {billId && (
+                          <button
+                            type="button"
+                            onClick={() => regenerateSummary.mutate(billId)}
+                            disabled={regeneratingThisBill}
+                            className="text-xs text-muted-foreground hover:underline disabled:opacity-50"
+                          >
+                            Regenerate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                   {bill.mclRefs.length > 0 && (
                     <div>
                       <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
@@ -451,23 +547,6 @@ export function BillDetailSheet({
                           );
                         })}
                       </div>
-                    </div>
-                  )}
-                  {bill.summaries.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                        Legislature analysis
-                      </h4>
-                      <ul className="space-y-2">
-                        {bill.summaries.map((text, i) => (
-                          <li
-                            key={i}
-                            className="text-sm leading-relaxed text-muted-foreground"
-                          >
-                            {text}
-                          </li>
-                        ))}
-                      </ul>
                     </div>
                   )}
                   {bill.impactAreas.length > 0 && (

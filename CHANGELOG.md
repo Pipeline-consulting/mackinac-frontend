@@ -2,6 +2,45 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.14 (2026-09-16)
+
+### Highlights
+- **Ask an expert on the Bill Tracker (PIP-1074):** Staffers can send a bill to one expert from under the AI suggestion. The expert answers on a no-login page (position, priority, optional reasoning). The answer sits next to the AI suggestion; it does not write the official MCPP position. Anyone can add/edit/deactivate experts (first name, last name, email). The feed card shows the assigned expert; the sidebar filters by expert.
+- **Library AI Summary generate/regenerate (PIP-1117):** Generate uses cached `POST /summary/{doc_id}`; Regenerate sends `force_regenerate=true`. Failures show the API message on the Summary tab instead of looking like “not generated yet.”
+- **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge, and the scraped “Legislature analysis” block is gone. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
+- **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
+
+### Technical details
+- Full commit range: `v0.3.13..v0.3.14`
+- Diff summary: 34 files changed, 3636 insertions(+), 281 deletions(-)
+- Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
+- Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
+- Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
+- Supabase migration: `20260915180000_expert_roster_and_requests.sql`
+- Library summaries: `src/lib/api.ts` (`getDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+- Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
+- Label audit: `src/data/bills.ts` (`FeedBill.officialDescription`), `BillCard.tsx`, `BackfillRow.tsx`, `AiSuggestionCard.tsx`
+- Supabase migration: `20260914160000_bill_generated_summaries.sql`
+- Types: `src/integrations/supabase/types.ts`
+- Feed: `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/data/bills.ts`, `src/lib/api.ts`
+- Supabase migration (apply before the backend that writes `score=1` on floored rows):
+  - `20260904120000_relevance_exclusion_score_floor.sql`
+
+### Commits
+- `d06208f` / `31efdee` / `#112` - Add Ask an expert on the Bill Tracker (PIP-1074).
+- `50c12c4` / `4542caf` / `#111` - Generate and regenerate Library summaries, showing API errors (PIP-1117).
+- `232901a` / `d61ebfd` / `aae60cf` / `#110` - Replace the fake AI Summary badge with a generated bill summary (PIP-1087).
+- `4a62182` / `#108` - Keep excluded-topic bills in the feed with a score floor (PIP-1086).
+
+### Deployment notes
+- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables.
+- Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
+- Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
+- Deploy with backend **v0.3.17** (Library summaries, generated bill summary, relevance floor, MCL RawStore / identity / conflict repair). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- Set `VITE_SENTRY_RELEASE=v0.3.14` at build/deploy time if using Sentry.
+
+---
+
 ## v0.3.13 (2026-09-04)
 
 ### Highlights

@@ -44,9 +44,8 @@ import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocument
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
-import { useSummary } from "@/hooks/useSummary";
+import { summaryErrorMessage, useRegenerateSummary, useSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
-import { useRegenerateSummary } from "@/hooks/useSummary";
 import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
@@ -94,17 +93,32 @@ export default function RegulationDetailsPage() {
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
-  const { data: summaryData, isLoading: isLoadingSummaryQuery, refetch: fetchSummary } = useSummary(id || "", { enabled: false });
-  const { mutate: regenerateSummary, isPending: isRegeneratingSummary } = useRegenerateSummary();
+  const {
+    data: summaryData,
+    isFetching: isFetchingSummary,
+    isError: isSummaryQueryError,
+    error: summaryQueryError,
+    refetch: fetchSummary,
+  } = useSummary(id || "", { enabled: false });
+  const {
+    mutate: regenerateSummary,
+    isPending: isRegeneratingSummary,
+    error: regenerateError,
+    reset: resetRegenerate,
+  } = useRegenerateSummary(id);
+  const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
+  const hasSummary = Boolean(summaryData?.summary);
+  const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);
+
+  useEffect(() => {
+    resetRegenerate();
+  }, [id, resetRegenerate]);
 
 
   // AI Commentary state
   const [aiCommentary, setAiCommentary] = useState<AICommentary[]>([]);
   const [loadingCommentary, setLoadingCommentary] = useState(false);
   const [commentaryGenerated, setCommentaryGenerated] = useState(false);
-
-  // Summary generation state
-  const [summaryGenerated, setSummaryGenerated] = useState(false);
 
   // Feedback state
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -231,9 +245,7 @@ export default function RegulationDetailsPage() {
   }, [documentData, id]);
 
   const finalRegulation = transformedRegulation;
-  const finalSummary = summaryData?.summary;
   const isLoadingRegulationFinal = isLoadingDocument;
-  const isLoadingSummaryFinal = isLoadingSummaryQuery;
 
 
   const formattedDocument = useMemo(() => {
@@ -267,14 +279,12 @@ export default function RegulationDetailsPage() {
     }
   }, [documentData]);
 
-  const handleGenerateSummary = async () => {
+  const handleGenerateSummary = () => {
     if (!id) return;
-    
-    try {
-      await fetchSummary();
-      setSummaryGenerated(true);
-    } catch (error) {
-      console.error("Error generating summary:", error);
+    if (hasSummary) {
+      regenerateSummary(id);
+    } else {
+      void fetchSummary();
     }
   };
 
@@ -812,65 +822,48 @@ export default function RegulationDetailsPage() {
                             variant="outline"
                             size="sm"
                             onClick={handleGenerateSummary}
-                            disabled={isLoadingSummaryQuery}
+                            disabled={isSummaryBusy}
                             className="flex items-center gap-2 w-full lg:w-auto"
                           >
-                            {isLoadingSummaryQuery ? (
+                            {isSummaryBusy ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
                               <RefreshCw className="h-4 w-4" />
                             )}
-                            {summaryGenerated ? "Regenerate" : "Generate"} Summary
+                            {hasSummary ? "Regenerate" : "Generate"} Summary
                           </Button>
                         </div>
                       </CardHeader>
                       <CardContent className="p-0">
-                        {isLoadingSummaryQuery ? (
+                        {isSummaryBusy ? (
                           <div className="space-y-3">
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-full" />
                             <Skeleton className="h-4 w-3/4" />
                             <Skeleton className="h-4 w-5/6" />
                           </div>
-                        ) : summaryData ? (
-                          <div className="text-sm text-mine-shaft-800 space-y-3">
-                            {summaryData && typeof summaryData === 'object' && summaryData.summary ? (
-                              <ContentParser 
-                                content={summaryData.summary}
-                                searchQuery={searchQuery}
-                                currentMatchIndex={currentMatchIndex}
-                                onMatchesFound={setMatchCount}
-                              />
-                            ) : summaryData && typeof summaryData === 'object' && summaryData.content ? (
-                              <ContentParser 
-                                content={summaryData.content}
-                                searchQuery={searchQuery}
-                                currentMatchIndex={currentMatchIndex}
-                                onMatchesFound={setMatchCount}
-                              />
-                            ) : typeof summaryData === 'string' ? (
-                              <ContentParser 
-                                content={summaryData}
-                                searchQuery={searchQuery}
-                                currentMatchIndex={currentMatchIndex}
-                                onMatchesFound={setMatchCount}
-                              />
-                            ) : (
-                              <div>
-                                <p>Summary content not available</p>
-                                <details className="mt-2">
-                                  <summary className="cursor-pointer text-xs text-gray-500">Debug: Raw response</summary>
-                                  <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-auto">
-                                    {JSON.stringify(summaryData, null, 2)}
-                                  </pre>
-                                </details>
-                              </div>
-                            )}
-                          </div>
                         ) : (
-                          <div className="text-center py-8 text-muted-foreground">
-                            <p>No summary generated yet.</p>
-                            <p className="text-xs mt-1">Click "Generate Summary" to get an AI-powered summary.</p>
+                          <div className="space-y-3">
+                            {summaryError && (
+                              <p className="text-sm text-destructive">
+                                {summaryErrorMessage(summaryError)}
+                              </p>
+                            )}
+                            {hasSummary ? (
+                              <div className="text-sm text-mine-shaft-800">
+                                <ContentParser
+                                  content={summaryData!.summary}
+                                  searchQuery={searchQuery}
+                                  currentMatchIndex={currentMatchIndex}
+                                  onMatchesFound={setMatchCount}
+                                />
+                              </div>
+                            ) : !summaryError ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <p>No summary generated yet.</p>
+                                <p className="text-xs mt-1">Click "Generate Summary" to get an AI-powered summary.</p>
+                              </div>
+                            ) : null}
                           </div>
                         )}
                       </CardContent>

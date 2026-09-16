@@ -38,6 +38,7 @@ import {
   type BillSortOption,
   type BillStatusDb,
   type DepartmentFilter,
+  type ExpertFilter,
   type PositionFilter,
 } from "@/data/bills";
 import {
@@ -47,6 +48,7 @@ import {
   useLegislativeCycles,
   type VisibilityFilter,
 } from "@/hooks/useBills";
+import { useExperts } from "@/hooks/useExperts";
 
 const POSITION_VALUES = new Set<string>([
   "all",
@@ -95,6 +97,14 @@ function parseDepartment(value: string | null): DepartmentFilter {
   return "all";
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function parseExpert(value: string | null): ExpertFilter {
+  if (value && UUID_RE.test(value)) return value;
+  return "all";
+}
+
 function parseChamber(value: string | null): BillChamber | "all" {
   if (value && CHAMBER_VALUES.has(value)) return value as BillChamber | "all";
   return "all";
@@ -139,6 +149,7 @@ export default function FeedPage() {
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
   const departmentFilter = parseDepartment(searchParams.get("department"));
+  const expertFilter = parseExpert(searchParams.get("expert"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
   const watchFilter = searchParams.get("watch") === "1";
   const visibilityFilter = parseVisibility(searchParams.get("visibility"));
@@ -202,6 +213,7 @@ export default function FeedPage() {
       position: positionFilter,
       priority: priorityFilter,
       department: departmentFilter,
+      expert: expertFilter,
       watch: watchFilter,
       visibility: visibilityFilter,
       search: debouncedSearch,
@@ -215,6 +227,7 @@ export default function FeedPage() {
       positionFilter,
       priorityFilter,
       departmentFilter,
+      expertFilter,
       watchFilter,
       visibilityFilter,
       debouncedSearch,
@@ -233,6 +246,7 @@ export default function FeedPage() {
   } = useBills(filters);
   const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle);
   const { data: impactAreas = [] } = useBillImpactAreas(cycle);
+  const { data: experts = [] } = useExperts();
 
   const bills = data?.bills ?? [];
   const totalCount = data?.totalCount ?? 0;
@@ -291,6 +305,7 @@ export default function FeedPage() {
     positionFilter !== "all" ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
+    expertFilter !== "all" ||
     chamberFilter !== "all" ||
     watchFilter ||
     visibilityFilter !== "all" ||
@@ -307,6 +322,7 @@ export default function FeedPage() {
       params.delete("position");
       params.delete("priority");
       params.delete("department");
+      params.delete("expert");
       params.delete("chamber");
       params.delete("watch");
       params.delete("visibility");
@@ -330,6 +346,7 @@ export default function FeedPage() {
         : positionFilter === "all" &&
             priorityFilter === "all" &&
             departmentFilter === "all" &&
+            expertFilter === "all" &&
             !debouncedSearch &&
             chamberFilter === "all"
           ? "tracked"
@@ -344,6 +361,7 @@ export default function FeedPage() {
         // this tile when no department filter narrows the feed — so the click
         // has to clear it too or it silently highlights nothing.
         params.delete("department");
+        params.delete("expert");
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
@@ -361,6 +379,8 @@ export default function FeedPage() {
     positionFilter,
     priorityFilter,
     departmentFilter,
+    expertFilter,
+    experts,
     chamberFilter,
     watchFilter,
     visibilityFilter,
@@ -375,6 +395,9 @@ export default function FeedPage() {
     },
     onDepartmentChange: (value: DepartmentFilter) => {
       updateParams((params) => setOrDelete(params, "department", value));
+    },
+    onExpertChange: (value: ExpertFilter) => {
+      updateParams((params) => setOrDelete(params, "expert", value));
     },
     onChamberChange: (value: BillChamber | "all") => {
       updateParams((params) => setOrDelete(params, "chamber", value));
