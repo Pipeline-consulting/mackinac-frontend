@@ -45,16 +45,13 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    let priority: string | null = null;
-    if (rawPriority != null && rawPriority !== "" && rawPriority !== "none") {
-      if (typeof rawPriority !== "string" || !PRIORITIES.has(rawPriority)) {
-        return jsonResponse(
-          { error: "priority must be high, medium, low, or none", code: "invalid_body" },
-          400
-        );
-      }
-      priority = rawPriority;
+    if (typeof rawPriority !== "string" || !PRIORITIES.has(rawPriority)) {
+      return jsonResponse(
+        { error: "priority must be high, medium, or low", code: "invalid_body" },
+        400
+      );
     }
+    const priority = rawPriority;
 
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",

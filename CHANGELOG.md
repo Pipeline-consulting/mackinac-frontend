@@ -2,6 +2,30 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.16 (2026-09-16)
+
+### Highlights
+- **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
+- **Ask-an-Expert priority matches bill detail:** `/expert-response` priority is High / Medium / Low only — the same three values as the bill detail dropdown. The extra **None** option is gone; the expert must pick one of those three.
+
+### Technical details
+- Full commit range: `v0.3.15..v0.3.16`
+- Diff summary: 5 files changed, 53 insertions(+), 27 deletions(-)
+- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS` and `PRIORITY_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`; `submit-expert-response` requires `high` / `medium` / `low`
+- Edge functions: `send-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
+
+### Commits
+- `997c0e3` / `#116` - Align Ask-an-Expert position labels with the bill detail dropdown.
+- `6c7e235` / `#117` - Align Ask-an-Expert priority with the bill detail dropdown.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Redeploy edge functions `send-expert-request` (email CTA **No position**) and `submit-expert-response` (priority must be High / Medium / Low). Already-sent mail keeps the old **None** label until resend.
+- Pair with backend **v0.3.18** (already on production). SPA-only release.
+- Set `VITE_SENTRY_RELEASE=v0.3.16` at build/deploy time if using Sentry.
+
+---
+
 ## v0.3.15 (2026-09-16)
 
 ### Highlights
