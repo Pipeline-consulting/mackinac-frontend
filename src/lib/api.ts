@@ -59,15 +59,6 @@ function isSummaryUnavailableDetail(detail: unknown): boolean {
   );
 }
 
-function isSummaryNotGeneratedDetail(detail: unknown): boolean {
-  return (
-    typeof detail === 'object' &&
-    detail !== null &&
-    'code' in detail &&
-    (detail as { code?: string }).code === 'not_generated'
-  );
-}
-
 // Types for dropdown API
 export interface DropdownChapter {
   chapter: string;
@@ -429,7 +420,8 @@ export const api = {
   },
 
   async getCachedDocumentSummaryByDocId(
-    docId: string
+    docId: string,
+    options?: { signal?: AbortSignal }
   ): Promise<DocumentSummaryResponse | null> {
     const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}`;
     const response = await fetch(url, {
@@ -437,22 +429,20 @@ export const api = {
       headers: {
         accept: 'application/json',
       },
+      signal: options?.signal,
     });
 
+    // Cache miss, missing document, or an older API that doesn't yet emit
+    // `{code: not_generated}` — all mean "nothing to show" on the Summary tab.
     if (response.status === 404) {
-      const errorData = await response.json().catch(() => ({}));
-      if (isSummaryNotGeneratedDetail(errorData.detail)) {
-        return null;
-      }
-      const detail =
-        typeof errorData.detail === 'string'
-          ? errorData.detail
-          : `Failed to load document summary: ${response.status}`;
-      throw new Error(detail);
+      return null;
     }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
+      if (isSummaryUnavailableDetail(errorData.detail)) {
+        throw new DocumentSummaryUnavailableError();
+      }
       const detail =
         typeof errorData.detail === 'string'
           ? errorData.detail

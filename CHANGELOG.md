@@ -16,7 +16,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
 - Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
 - Supabase migration: `20260915180000_expert_roster_and_requests.sql`
-- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`, `getDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`, `getDocumentSummaryByDocId`), `src/hooks/useSummary.ts` (cancel in-flight GET before Generate/Regenerate), `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
 - Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
 - Label audit: `src/data/bills.ts` (`FeedBill.officialDescription`), `BillCard.tsx`, `BackfillRow.tsx`, `AiSuggestionCard.tsx`
 - Supabase migration: `20260914160000_bill_generated_summaries.sql`

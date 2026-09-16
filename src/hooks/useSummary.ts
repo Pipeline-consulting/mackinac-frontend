@@ -12,12 +12,14 @@ export function summaryErrorMessage(error: unknown): string {
   return 'Failed to generate summary.';
 }
 
+const summaryQueryKey = (docId: string | undefined) => ['summary', docId] as const;
+
 export function useSummary(docId: string | undefined) {
   return useQuery({
-    queryKey: ['summary', docId],
-    queryFn: async (): Promise<DocumentSummaryResponse | null> => {
+    queryKey: summaryQueryKey(docId),
+    queryFn: async ({ signal }): Promise<DocumentSummaryResponse | null> => {
       if (!docId) return null;
-      return api.getCachedDocumentSummaryByDocId(docId);
+      return api.getCachedDocumentSummaryByDocId(docId, { signal });
     },
     enabled: Boolean(docId),
     staleTime: 30 * 60 * 1000, // 30 minutes - summaries don't change often
@@ -39,8 +41,11 @@ export function useWriteDocumentSummary(docId: string | undefined) {
     }) => {
       return api.getDocumentSummaryByDocId(targetDocId, force);
     },
+    onMutate: async ({ targetDocId }) => {
+      await queryClient.cancelQueries({ queryKey: summaryQueryKey(targetDocId) });
+    },
     onSuccess: (data, { targetDocId }) => {
-      queryClient.setQueryData(['summary', targetDocId], data);
+      queryClient.setQueryData(summaryQueryKey(targetDocId), data);
     },
   });
 
