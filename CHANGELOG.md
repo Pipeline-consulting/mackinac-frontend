@@ -5,6 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
 - **Ask an expert on the Bill Tracker (PIP-1074):** Staffers can send a bill to one expert from under the AI suggestion. The expert answers on a no-login page (position, priority, optional reasoning). The answer sits next to the AI suggestion; it does not write the official MCPP position. Anyone can add/edit/deactivate experts (first name, last name, email). The feed card shows the assigned expert; the sidebar filters by expert.
 - **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`.
 - **Library AI Summary generate/regenerate (PIP-1117):** Generate uses cached `POST /summary/{doc_id}`; Regenerate sends `force_regenerate=true`. Failures show the API message on the Summary tab instead of looking like “not generated yet.”
@@ -15,6 +16,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
 - Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
+- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`
 - Supabase migration: `20260915180000_expert_roster_and_requests.sql`
 - Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`, `getDocumentSummaryByDocId`), `src/hooks/useSummary.ts` (cancel in-flight GET before Generate/Regenerate), `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
 - Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
@@ -26,7 +28,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
 ### Deployment notes
-- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables.
+- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables. Redeploy `send-expert-request` for the “No position” email CTA (already-sent mail keeps the old “None” label until resend).
 - Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
 - Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
 - Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.

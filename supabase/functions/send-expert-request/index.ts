@@ -385,7 +385,11 @@ const handler = async (req: Request): Promise<Response> => {
         supportUrl: `${responseBase}&position=support`,
         opposeUrl: `${responseBase}&position=oppose`,
         neutralUrl: `${responseBase}&position=neutral`,
-        noneUrl: `${responseBase}&position=no_position`,
+        noPositionUrl: `${responseBase}&position=no_position`,
+        supportLabel: POSITION_LABELS.support,
+        opposeLabel: POSITION_LABELS.oppose,
+        neutralLabel: POSITION_LABELS.neutral,
+        noPositionLabel: POSITION_LABELS.no_position,
       })
     );
 

@@ -17,7 +17,11 @@ export interface ExpertRequestEmailProps {
   supportUrl: string;
   opposeUrl: string;
   neutralUrl: string;
-  noneUrl: string;
+  noPositionUrl: string;
+  supportLabel: string;
+  opposeLabel: string;
+  neutralLabel: string;
+  noPositionLabel: string;
 }
 
 const UNAVAILABLE_SUMMARY =
@@ -61,7 +65,11 @@ export const ExpertRequestEmail = ({
   supportUrl,
   opposeUrl,
   neutralUrl,
-  noneUrl,
+  noPositionUrl,
+  supportLabel,
+  opposeLabel,
+  neutralLabel,
+  noPositionLabel,
 }: ExpertRequestEmailProps): JSX.Element => {
   const summaryBody = summaryUnavailable ? UNAVAILABLE_SUMMARY : summary;
 
@@ -301,14 +309,14 @@ export const ExpertRequestEmail = ({
                 React.createElement(
                   "tr",
                   null,
-                  React.createElement("td", { width: "50%" }, positionButton(supportUrl, "Support")),
-                  React.createElement("td", { width: "50%" }, positionButton(opposeUrl, "Oppose"))
+                  React.createElement("td", { width: "50%" }, positionButton(supportUrl, supportLabel)),
+                  React.createElement("td", { width: "50%" }, positionButton(opposeUrl, opposeLabel))
                 ),
                 React.createElement(
                   "tr",
                   null,
-                  React.createElement("td", { width: "50%" }, positionButton(neutralUrl, "Neutral")),
-                  React.createElement("td", { width: "50%" }, positionButton(noneUrl, "None"))
+                  React.createElement("td", { width: "50%" }, positionButton(neutralUrl, neutralLabel)),
+                  React.createElement("td", { width: "50%" }, positionButton(noPositionUrl, noPositionLabel))
                 )
               )
             ),
