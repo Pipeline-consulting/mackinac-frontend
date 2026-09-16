@@ -80,7 +80,7 @@ export default function ExpertResponsePage() {
   const [position, setPosition] = useState<McppPositionValue | null>(
     initialPosition
   );
-  const [priority, setPriority] = useState<BillPriority | "none" | null>(null);
+  const [priority, setPriority] = useState<BillPriority | null>(null);
   const [reasoning, setReasoning] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -95,11 +95,11 @@ export default function ExpertResponsePage() {
   const submit = useMutation({
     mutationFn: () => {
       if (!position) throw new Error("Choose a position");
-      if (priority == null) throw new Error("Choose a priority");
+      if (!priority) throw new Error("Choose a priority");
       return invokeJson<{ ok: boolean }>("submit-expert-response", {
         token,
         position,
-        priority: priority === "none" ? null : priority,
+        priority,
         reasoning,
       });
     },
@@ -237,13 +237,6 @@ export default function ExpertResponsePage() {
                       {option.label}
                     </ChoiceButton>
                   ))}
-                  <ChoiceButton
-                    selected={priority === "none"}
-                    selectedClassName="bg-slate-900 text-white border-slate-900"
-                    onClick={() => setPriority("none")}
-                  >
-                    None
-                  </ChoiceButton>
                 </div>
               </div>
             </div>
