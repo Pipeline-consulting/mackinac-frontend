@@ -217,7 +217,7 @@ export default function ExpertResponsePage() {
                       }
                       onClick={() => setPosition(option.value)}
                     >
-                      {option.label === "No position" ? "None" : option.label}
+                      {option.label}
                     </ChoiceButton>
                   ))}
                 </div>
