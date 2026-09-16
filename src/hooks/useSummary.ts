@@ -12,33 +12,40 @@ export function summaryErrorMessage(error: unknown): string {
   return 'Failed to generate summary.';
 }
 
-export function useSummary(docId: string | undefined, options?: { enabled?: boolean }) {
+export function useSummary(docId: string | undefined) {
   return useQuery({
     queryKey: ['summary', docId],
     queryFn: async (): Promise<DocumentSummaryResponse | null> => {
       if (!docId) return null;
-      return api.getDocumentSummaryByDocId(docId, false);
+      return api.getCachedDocumentSummaryByDocId(docId);
     },
-    enabled: options?.enabled ?? false, // Default to false (manual generation)
+    enabled: Boolean(docId),
     staleTime: 30 * 60 * 1000, // 30 minutes - summaries don't change often
     gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
   });
 }
 
-export function useRegenerateSummary(docId: string | undefined) {
+export function useWriteDocumentSummary(docId: string | undefined) {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: async (targetDocId: string) => {
-      return api.getDocumentSummaryByDocId(targetDocId, true);
+    mutationFn: async ({
+      targetDocId,
+      force,
+    }: {
+      targetDocId: string;
+      force: boolean;
+    }) => {
+      return api.getDocumentSummaryByDocId(targetDocId, force);
     },
-    onSuccess: (data, targetDocId) => {
+    onSuccess: (data, { targetDocId }) => {
       queryClient.setQueryData(['summary', targetDocId], data);
     },
   });
 
-  const isCurrentDoc = Boolean(docId) && mutation.variables === docId;
+  const isCurrentDoc =
+    Boolean(docId) && mutation.variables?.targetDocId === docId;
 
   return {
     ...mutation,

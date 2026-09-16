@@ -59,6 +59,15 @@ function isSummaryUnavailableDetail(detail: unknown): boolean {
   );
 }
 
+function isSummaryNotGeneratedDetail(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    'code' in detail &&
+    (detail as { code?: string }).code === 'not_generated'
+  );
+}
+
 // Types for dropdown API
 export interface DropdownChapter {
   chapter: string;
@@ -417,6 +426,41 @@ export const api = {
       console.error('Error fetching document summary:', error);
       throw error;
     }
+  },
+
+  async getCachedDocumentSummaryByDocId(
+    docId: string
+  ): Promise<DocumentSummaryResponse | null> {
+    const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+    });
+
+    if (response.status === 404) {
+      const errorData = await response.json().catch(() => ({}));
+      if (isSummaryNotGeneratedDetail(errorData.detail)) {
+        return null;
+      }
+      const detail =
+        typeof errorData.detail === 'string'
+          ? errorData.detail
+          : `Failed to load document summary: ${response.status}`;
+      throw new Error(detail);
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const detail =
+        typeof errorData.detail === 'string'
+          ? errorData.detail
+          : `Failed to load document summary: ${response.status}`;
+      throw new Error(detail);
+    }
+
+    return response.json();
   },
 
   // Get document summary by doc_id (new endpoint)

@@ -20,7 +20,7 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { DocumentViewerOriginalContent } from "@/components/feed/DocumentViewerOriginalContent";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
-import { summaryErrorMessage, useRegenerateSummary, useSummary } from "@/hooks/useSummary";
+import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -64,24 +64,23 @@ export function DocumentViewerPanel({
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
   const {
     data: summaryData,
-    isFetching: isFetchingSummary,
+    isLoading: isLoadingSummary,
     isError: isSummaryQueryError,
     error: summaryQueryError,
-    refetch: fetchSummary,
-  } = useSummary(docId, { enabled: false });
+  } = useSummary(docId);
   const {
-    mutate: regenerateSummary,
-    isPending: isRegeneratingSummary,
-    error: regenerateError,
-    reset: resetRegenerate,
-  } = useRegenerateSummary(docId);
-  const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
+    mutate: writeSummary,
+    isPending: isWritingSummary,
+    error: writeError,
+    reset: resetWriteSummary,
+  } = useWriteDocumentSummary(docId);
+  const isSummaryBusy = isLoadingSummary || isWritingSummary;
   const hasSummary = Boolean(summaryData?.summary);
-  const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);
+  const summaryError = writeError ?? (isSummaryQueryError ? summaryQueryError : null);
 
   useEffect(() => {
-    resetRegenerate();
-  }, [docId, resetRegenerate]);
+    resetWriteSummary();
+  }, [docId, resetWriteSummary]);
 
   const {
     searchQuery: searchQueryLocal,
@@ -314,12 +313,8 @@ export function DocumentViewerPanel({
   }, [documentData]);
 
   const handleGenerateSummary = useCallback(() => {
-    if (hasSummary) {
-      regenerateSummary(docId);
-    } else {
-      void fetchSummary();
-    }
-  }, [docId, hasSummary, regenerateSummary, fetchSummary]);
+    writeSummary({ targetDocId: docId, force: hasSummary });
+  }, [docId, hasSummary, writeSummary]);
 
 
   const handleChatClick = () => {
