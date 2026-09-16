@@ -44,7 +44,7 @@ import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocument
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
-import { summaryErrorMessage, useRegenerateSummary, useSummary } from "@/hooks/useSummary";
+import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -95,24 +95,23 @@ export default function RegulationDetailsPage() {
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
   const {
     data: summaryData,
-    isFetching: isFetchingSummary,
+    isLoading: isLoadingSummary,
     isError: isSummaryQueryError,
     error: summaryQueryError,
-    refetch: fetchSummary,
-  } = useSummary(id || "", { enabled: false });
+  } = useSummary(id || "");
   const {
-    mutate: regenerateSummary,
-    isPending: isRegeneratingSummary,
-    error: regenerateError,
-    reset: resetRegenerate,
-  } = useRegenerateSummary(id);
-  const isSummaryBusy = isFetchingSummary || isRegeneratingSummary;
+    mutate: writeSummary,
+    isPending: isWritingSummary,
+    error: writeError,
+    reset: resetWriteSummary,
+  } = useWriteDocumentSummary(id);
+  const isSummaryBusy = isLoadingSummary || isWritingSummary;
   const hasSummary = Boolean(summaryData?.summary);
-  const summaryError = regenerateError ?? (isSummaryQueryError ? summaryQueryError : null);
+  const summaryError = writeError ?? (isSummaryQueryError ? summaryQueryError : null);
 
   useEffect(() => {
-    resetRegenerate();
-  }, [id, resetRegenerate]);
+    resetWriteSummary();
+  }, [id, resetWriteSummary]);
 
 
   // AI Commentary state
@@ -281,11 +280,7 @@ export default function RegulationDetailsPage() {
 
   const handleGenerateSummary = () => {
     if (!id) return;
-    if (hasSummary) {
-      regenerateSummary(id);
-    } else {
-      void fetchSummary();
-    }
+    writeSummary({ targetDocId: id, force: hasSummary });
   };
 
   const generateAICommentary = async () => {

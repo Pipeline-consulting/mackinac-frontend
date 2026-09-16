@@ -419,6 +419,40 @@ export const api = {
     }
   },
 
+  async getCachedDocumentSummaryByDocId(
+    docId: string,
+    options?: { signal?: AbortSignal }
+  ): Promise<DocumentSummaryResponse | null> {
+    const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+      signal: options?.signal,
+    });
+
+    // Cache miss, missing document, or an older API that doesn't yet emit
+    // `{code: not_generated}` — all mean "nothing to show" on the Summary tab.
+    if (response.status === 404) {
+      return null;
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      if (isSummaryUnavailableDetail(errorData.detail)) {
+        throw new DocumentSummaryUnavailableError();
+      }
+      const detail =
+        typeof errorData.detail === 'string'
+          ? errorData.detail
+          : `Failed to load document summary: ${response.status}`;
+      throw new Error(detail);
+    }
+
+    return response.json();
+  },
+
   // Get document summary by doc_id (new endpoint)
   async getDocumentSummaryByDocId(
     docId: string,
