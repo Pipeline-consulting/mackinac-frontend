@@ -2,6 +2,26 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.15 (2026-09-16)
+
+### Highlights
+- **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`. An in-flight GET is cancelled before Generate/Regenerate so a slow cache fetch cannot overwrite the new text.
+
+### Technical details
+- Full commit range: `v0.3.14..v0.3.15`
+- Diff summary: 5 files changed, 86 insertions(+), 49 deletions(-)
+- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+
+### Commits
+- `bd984df` / `25e553e` / `#114` - Show the cached Library summary after a page refresh.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Deploy with backend **v0.3.18** (`GET /summary/{doc_id}`). Deploy the API first or together.
+- Set `VITE_SENTRY_RELEASE=v0.3.15` at build/deploy time if using Sentry.
+
+---
+
 ## v0.3.14 (2026-09-16)
 
 ### Highlights
