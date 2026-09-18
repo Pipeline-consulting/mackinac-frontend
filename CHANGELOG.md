@@ -5,6 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Bills scrape-run table (PIP-1106, not applied):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it. Apply before the backend `--push-supabase` sync job is turned on.
 - **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
 - **Ask-an-Expert priority matches bill detail:** `/expert-response` priority is High / Medium / Low only — the same three values as the bill detail dropdown. The extra **None** option is gone; the expert must pick one of those three.
 - **Ask an expert on the Bill Tracker (PIP-1074):** Staffers can send a bill to one expert from under the AI suggestion. The expert answers on a no-login page (position, priority, optional reasoning). The answer sits next to the AI suggestion; it does not write the official MCPP position. Anyone can add/edit/deactivate experts (first name, last name, email). The feed card shows the assigned expert; the sidebar filters by expert.
@@ -14,6 +15,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- Supabase migration (not applied): `20260918010000_bill_scrape_runs.sql`
 - Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
 - Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
