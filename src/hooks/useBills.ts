@@ -19,6 +19,11 @@ import {
   sortFieldFromOption,
   type FeedBill,
 } from "@/data/bills";
+import {
+  escapeIlike,
+  parseBillSearch,
+  type ParsedBillSearch,
+} from "@/lib/billSearch";
 
 export type VisibilityFilter = "all" | "public" | "private";
 
@@ -36,10 +41,6 @@ export interface BillFeedFilters {
   search?: string;
   sort?: BillSortOption;
   pageSize?: number;
-}
-
-function escapeIlike(value: string): string {
-  return value.replace(/[%_\\]/g, "\\$&");
 }
 
 const MCPP_EMBED =
@@ -60,15 +61,34 @@ function selectForMode(mode: EmbedMode): string {
   return BILLS_ONLY;
 }
 
+/** How search predicates are applied. `bill_number` is split across two queries. */
+type SearchApply =
+  | ParsedBillSearch
+  | { kind: "bill_number_exact"; billNumber: string }
+  | { kind: "bill_number_residual"; billNumber: string };
+
+type QueryRange = { from: number; to: number } | "all";
+
+function keywordOrFilter(raw: string): string {
+  const q = escapeIlike(raw);
+  return [
+    `title.ilike.%${q}%`,
+    `description.ilike.%${q}%`,
+    `sponsor.ilike.%${q}%`,
+    `bill_number.ilike.%${q}%`,
+    `source_id.ilike.%${q}%`,
+  ].join(",");
+}
+
 function buildBillsQuery(
   filters: BillFeedFilters,
-  page: number,
-  mode: EmbedMode
+  mode: EmbedMode,
+  options: {
+    range: QueryRange;
+    search: SearchApply | null;
+  }
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
-  const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
-  const from = page * pageSize;
-  const to = from + pageSize - 1;
   const sort = filters.sort ?? "newest";
   const sortByRelevance = isRelevanceSort(sort);
   const sortBy = sortFieldFromOption(sort);
@@ -155,18 +175,25 @@ function buildBillsQuery(
     );
   }
 
-  const search = filters.search?.trim();
-  if (search) {
-    const q = escapeIlike(search);
-    query = query.or(
-      [
-        `title.ilike.%${q}%`,
-        `description.ilike.%${q}%`,
-        `sponsor.ilike.%${q}%`,
-        `bill_number.ilike.%${q}%`,
-        `source_id.ilike.%${q}%`,
-      ].join(",")
-    );
+  const search = options.search;
+  if (search?.kind === "exact_bill") {
+    query = query
+      .eq("bill_type", search.billType)
+      .eq("bill_number", search.billNumber);
+  } else if (search?.kind === "bill_number_exact") {
+    query = query.eq("bill_number", search.billNumber);
+  } else if (search?.kind === "bill_number_residual") {
+    query = query
+      .neq("bill_number", search.billNumber)
+      .or(keywordOrFilter(search.billNumber));
+  } else if (search?.kind === "bill_number") {
+    query = query.or(keywordOrFilter(search.billNumber));
+  } else if (search?.kind === "sponsor_initial") {
+    query = query
+      .ilike("sponsor", `${search.initial}%`)
+      .ilike("sponsor", `% ${escapeIlike(search.lastName)}`);
+  } else if (search?.kind === "keyword") {
+    query = query.or(keywordOrFilter(search.query));
   }
 
   if (sortByRelevance && mode === "full") {
@@ -188,7 +215,14 @@ function buildBillsQuery(
     query = query.order(sortBy, { ascending, nullsFirst: false });
   }
 
-  query = query.order("id", { ascending: true }).range(from, to);
+  query = query.order("id", { ascending: true });
+
+  if (options.range !== "all") {
+    query = query.range(options.range.from, options.range.to);
+  } else {
+    // Exact bill-number tier is at most one row per bill_type (8 types).
+    query = query.limit(16);
+  }
 
   return query;
 }
@@ -206,55 +240,133 @@ function isMissingEmbed(
   );
 }
 
-async function fetchBillsPage(filters: BillFeedFilters, page: number) {
-  let mode: EmbedMode = "full";
-  let result = await buildBillsQuery(filters, page, mode);
+function filtersForMode(
+  filters: BillFeedFilters,
+  mode: EmbedMode
+): BillFeedFilters {
+  if (mode !== "bills-only") return filters;
+  // Position/priority/department filters can't be applied without the table.
+  return {
+    ...filters,
+    position: "all",
+    priority: "all",
+    department: "all",
+    expert: "all",
+    watch: false,
+    visibility: "all",
+  };
+}
+
+async function runBillsQuery(
+  filters: BillFeedFilters,
+  mode: EmbedMode,
+  options: {
+    range: QueryRange;
+    search: SearchApply | null;
+  }
+) {
+  let currentMode = mode;
+  let currentFilters = filtersForMode(filters, currentMode);
+  let result = await buildBillsQuery(currentFilters, currentMode, options);
 
   if (result.error && isMissingEmbed(result.error, "bill_relevance_scores")) {
-    mode = "no-relevance";
-    result = await buildBillsQuery(filters, page, mode);
+    currentMode = "no-relevance";
+    currentFilters = filtersForMode(filters, currentMode);
+    result = await buildBillsQuery(currentFilters, currentMode, options);
   }
 
   if (result.error && isMissingEmbed(result.error, "bill_expert_requests")) {
-    mode = "no-requests";
-    result = await buildBillsQuery(filters, page, mode);
+    currentMode = "no-requests";
+    currentFilters = filtersForMode(filters, currentMode);
+    result = await buildBillsQuery(currentFilters, currentMode, options);
   }
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
-    mode = "bills-only";
-    // Position/priority/department filters can't be applied without the table.
-    result = await buildBillsQuery(
-      {
-        ...filters,
-        position: "all",
-        priority: "all",
-        department: "all",
-        expert: "all",
-        watch: false,
-        visibility: "all",
-      },
-      page,
-      mode
-    );
+    currentMode = "bills-only";
+    currentFilters = filtersForMode(filters, currentMode);
+    result = await buildBillsQuery(currentFilters, currentMode, options);
   }
 
   if (result.error) throw result.error;
 
-  let bills = ((result.data ?? []) as unknown as DbBill[]).map(
-    mapDbBillToFeedBill
-  );
+  return {
+    mode: currentMode,
+    data: (result.data ?? []) as unknown as DbBill[],
+    count: result.count ?? 0,
+  };
+}
 
+function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined) {
+  let bills = rows.map(mapDbBillToFeedBill);
   // "No position" / unset: bills with null position or no mcpp_positions row.
   // PostgREST can't express NOT EXISTS cleanly; filter client-side on the page.
-  if (filters.position === "unset") {
+  if (positionFilter === "unset") {
     bills = bills.filter((b) => b.position == null);
   }
+  return bills;
+}
+
+async function fetchRankedBillNumberPage(
+  filters: BillFeedFilters,
+  page: number,
+  billNumber: string
+) {
+  const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
+  const from = page * pageSize;
+  const to = from + pageSize - 1;
+
+  const exact = await runBillsQuery(filters, "full", {
+    range: "all",
+    search: { kind: "bill_number_exact", billNumber },
+  });
+
+  const exactCount = exact.count;
+  const exactSlice =
+    from < exactCount ? exact.data.slice(from, to + 1) : [];
+  const residualNeed = pageSize - exactSlice.length;
+  const residualFrom = from < exactCount ? 0 : from - exactCount;
+  const residualTo =
+    residualNeed > 0 ? residualFrom + residualNeed - 1 : residualFrom;
+
+  const residual = await runBillsQuery(filters, exact.mode, {
+    range:
+      residualNeed > 0
+        ? { from: residualFrom, to: residualTo }
+        : { from: 0, to: 0 },
+    search: { kind: "bill_number_residual", billNumber },
+  });
+
+  const residualRows = residualNeed > 0 ? residual.data : [];
+  const rows = [...exactSlice, ...residualRows];
 
   return {
-    bills,
-    totalCount: result.count ?? 0,
+    bills: mapPageBills(rows, filters.position),
+    totalCount: exactCount + residual.count,
     page,
-    pageSize: filters.pageSize ?? BILLS_PAGE_SIZE,
+    pageSize,
+  };
+}
+
+async function fetchBillsPage(filters: BillFeedFilters, page: number) {
+  const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
+  const parsed = parseBillSearch(filters.search);
+
+  if (parsed?.kind === "bill_number") {
+    return fetchRankedBillNumberPage(filters, page, parsed.billNumber);
+  }
+
+  const from = page * pageSize;
+  const to = from + pageSize - 1;
+  const result = await runBillsQuery(filters, "full", {
+    range: { from, to },
+    search: parsed,
+  });
+
+  return {
+    bills: mapPageBills(result.data, filters.position),
+    totalCount: result.count,
+    page,
+    pageSize,
   };
 }
 
