@@ -118,7 +118,7 @@ export function FeedFilterSidebar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && onSearchSubmit()}
-              placeholder="Bill number or title..."
+              placeholder="Bill number, title, or sponsor..."
               className="pl-9 h-9 text-xs"
             />
             {searchQuery && (
