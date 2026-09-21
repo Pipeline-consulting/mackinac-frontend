@@ -5,6 +5,7 @@ import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { ExpertRequestEmail } from "../_shared/ExpertRequestEmail.tsx";
 import { hashToken, mintToken, tokenExpiresAt } from "../_shared/expertTokens.ts";
+import { userCanAccessBillTracker } from "../_shared/billTrackerAccess.ts";
 import { initSentry, reportError } from "../_shared/sentry.ts";
 
 initSentry("mackinac");
@@ -123,6 +124,11 @@ const handler = async (req: Request): Promise<Response> => {
     } = await supabaseClient.auth.getUser(authHeader.replace("Bearer ", ""));
     if (userError || !user) {
       return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const canAccess = await userCanAccessBillTracker(supabaseClient, user.id);
+    if (!canAccess) {
+      return jsonResponse({ error: "Bill Tracker access required" }, 403);
     }
 
     const body: SendExpertRequestBody = await req.json();

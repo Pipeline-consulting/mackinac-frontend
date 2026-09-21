@@ -111,8 +111,16 @@ const App = () => (
                           } />
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
-                          <Route path="feed" element={<FeedPage />} />
-                          <Route path="feed/backfill" element={<BillBackfillPage />} />
+                          <Route path="feed" element={
+                            <ProtectedRoute requiredAnyRole={["admin", "bill_tracker"]}>
+                              <FeedPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="feed/backfill" element={
+                            <ProtectedRoute requiredAnyRole={["admin", "bill_tracker"]}>
+                              <BillBackfillPage />
+                            </ProtectedRoute>
+                          } />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
                           <Route path="ai-notes-management" element={<AINotesManagementPage />} />
                           <Route path="style" element={<StylePage />} />

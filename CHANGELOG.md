@@ -5,6 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings can grant/revoke and copy a user list. `/expert-response` stays public. Railway `/bills/*` now sends a Supabase Bearer token.
 - **Bills scrape-run table (PIP-1106, not applied):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it. Apply before the backend `--push-supabase` sync job is turned on.
 - **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
 - **Ask-an-Expert priority matches bill detail:** `/expert-response` priority is High / Medium / Low only — the same three values as the bill detail dropdown. The extra **None** option is gone; the expert must pick one of those three.
@@ -15,6 +16,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch + copy user list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer
 - Supabase migration (not applied): `20260918010000_bill_scrape_runs.sql`
 - Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
@@ -31,6 +33,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
 ### Deployment notes
+- Apply `20260921160000_add_bill_tracker_role.sql` then `20260921160001_bill_tracker_access.sql` **before** the SPA that hides Feed. Redeploy `manage-user-roles`, `send-expert-request`, and `send-private-visibility-alert` with the matching Railway bills-router auth. Admins keep access without a `bill_tracker` row.
 - Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables. Redeploy `send-expert-request` for the “No position” email CTA (already-sent mail keeps the old “None” label until resend). Redeploy `submit-expert-response` so expert priority must be High / Medium / Low.
 - Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
 - Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.

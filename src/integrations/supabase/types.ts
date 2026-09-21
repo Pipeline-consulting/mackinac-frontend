@@ -2898,13 +2898,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      can_access_bill_tracker: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
       is_project_member: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
       }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "bill_tracker"
       highlight_color: "green" | "blue" | "red" | "purple" | "yellow"
       highlight_source_type: "document" | "conversation"
       idea_status:
@@ -3041,7 +3045,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "bill_tracker"],
       highlight_color: ["green", "blue", "red", "purple", "yellow"],
       highlight_source_type: ["document", "conversation"],
       idea_status: [
