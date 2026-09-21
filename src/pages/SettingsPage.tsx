@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
@@ -56,7 +56,7 @@ export default function SettingsPage() {
   // Team members from Supabase
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
-  const [updatingRole, setUpdatingRole] = useState<string | null>(null);
+  const inFlightMemberIds = useRef<Set<string>>(new Set());
   const [sendingReminder, setSendingReminder] = useState<string | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
   
@@ -119,6 +119,28 @@ export default function SettingsPage() {
     } finally {
       setLoadingMembers(false);
     }
+  };
+
+  const patchMember = (userId: string, patch: (member: TeamMember) => TeamMember) => {
+    setTeamMembers((prev) => prev.map((member) => (member.id === userId ? patch(member) : member)));
+  };
+
+  const withRoles = (member: TeamMember, roles: string[]): TeamMember => ({
+    ...member,
+    roles,
+    isAdmin: roles.includes('admin'),
+  });
+
+  const beginMemberUpdate = (userId: string) => {
+    if (inFlightMemberIds.current.has(userId)) {
+      return false;
+    }
+    inFlightMemberIds.current.add(userId);
+    return true;
+  };
+
+  const endMemberUpdate = (userId: string) => {
+    inFlightMemberIds.current.delete(userId);
   };
   
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -408,13 +430,22 @@ export default function SettingsPage() {
       toast.error("You cannot change your own role");
       return;
     }
+    if (!beginMemberUpdate(userId)) {
+      return;
+    }
 
-    setUpdatingRole(userId);
-    
+    const previous = teamMembers.find((member) => member.id === userId);
+    if (!previous) {
+      endMemberUpdate(userId);
+      return;
+    }
+
+    const nextRoles = newRole === 'admin'
+      ? [...new Set([...previous.roles, 'admin'])]
+      : previous.roles.filter((role) => role !== 'admin');
+    patchMember(userId, (member) => withRoles(member, nextRoles));
+
     try {
-      console.log(`Changing role for user ${userId} to ${newRole}`);
-      
-      // If switching to admin, assign admin role
       if (newRole === 'admin' && !currentRoles.includes('admin')) {
         const { error } = await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -427,8 +458,7 @@ export default function SettingsPage() {
         if (error) throw error;
         toast.success('Admin role assigned successfully');
       }
-      
-      // If switching to user, revoke admin role
+
       if (newRole === 'user' && currentRoles.includes('admin')) {
         const { error } = await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -441,14 +471,12 @@ export default function SettingsPage() {
         if (error) throw error;
         toast.success('Admin role revoked successfully');
       }
-      
-      // Reload members to show updated roles
-      await loadTeamMembers();
     } catch (error) {
       console.error('Error changing role:', error);
+      patchMember(userId, () => previous);
       toast.error('Failed to update role');
     } finally {
-      setUpdatingRole(null);
+      endMemberUpdate(userId);
     }
   };
 
@@ -460,8 +488,16 @@ export default function SettingsPage() {
       toast.error("You cannot change your own Bill Tracker access");
       return;
     }
+    if (!beginMemberUpdate(member.id)) {
+      return;
+    }
 
-    setUpdatingRole(member.id);
+    const previous = member;
+    const nextRoles = enabled
+      ? [...new Set([...member.roles, 'bill_tracker'])]
+      : member.roles.filter((role) => role !== 'bill_tracker');
+    patchMember(member.id, (current) => withRoles(current, nextRoles));
+
     try {
       const { error } = await supabase.functions.invoke('manage-user-roles', {
         body: {
@@ -472,12 +508,12 @@ export default function SettingsPage() {
       });
       if (error) throw error;
       toast.success(enabled ? 'Bill Tracker access granted' : 'Bill Tracker access revoked');
-      await loadTeamMembers();
     } catch (error) {
       console.error('Error updating Bill Tracker access:', error);
+      patchMember(member.id, () => previous);
       toast.error('Failed to update Bill Tracker access');
     } finally {
-      setUpdatingRole(null);
+      endMemberUpdate(member.id);
     }
   };
 
@@ -599,7 +635,6 @@ export default function SettingsPage() {
             <Select
               value={member.isAdmin ? 'admin' : 'user'}
               onValueChange={(value) => handleRoleChange(member.id, member.roles, value as 'admin' | 'user')}
-              disabled={updatingRole === member.id}
             >
               <SelectTrigger className="w-[150px]" onClick={(e) => e.stopPropagation()}>
                 <SelectValue />
@@ -641,7 +676,6 @@ export default function SettingsPage() {
             disabled={
               member.isAdmin ||
               member.id === user?.id ||
-              updatingRole === member.id ||
               !isCurrentUserAdmin
             }
             onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
