@@ -289,21 +289,28 @@ export default function SettingsPage() {
       }
 
       const createdUserId = createData?.user_id as string | undefined;
-      if (
-        newMemberGrantBillTracker &&
-        newMemberRole === 'user' &&
-        createdUserId
-      ) {
-        await supabase.functions.invoke('manage-user-roles', {
-          body: {
-            action: 'assign',
-            target_user_id: createdUserId,
-            role: 'bill_tracker'
+      let billTrackerGrantFailed = false;
+      if (newMemberGrantBillTracker && newMemberRole === 'user') {
+        if (!createdUserId) {
+          billTrackerGrantFailed = true;
+        } else {
+          const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
+            body: {
+              action: 'assign',
+              target_user_id: createdUserId,
+              role: 'bill_tracker'
+            }
+          });
+          if (grantError) {
+            billTrackerGrantFailed = true;
           }
-        });
+        }
       }
 
       toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");
@@ -349,6 +356,7 @@ export default function SettingsPage() {
       }
 
       // Assign role if admin
+      let billTrackerGrantFailed = false;
       if (newMemberRole === 'admin') {
         await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -358,13 +366,16 @@ export default function SettingsPage() {
           }
         });
       } else if (newMemberGrantBillTracker) {
-        await supabase.functions.invoke('manage-user-roles', {
+        const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
           body: {
             action: 'assign',
             target_user_id: data.user.id,
             role: 'bill_tracker'
           }
         });
+        if (grantError) {
+          billTrackerGrantFailed = true;
+        }
       }
 
       // Generate invite link
@@ -373,6 +384,9 @@ export default function SettingsPage() {
       
       await navigator.clipboard.writeText(inviteLink);
       toast.success("Invite link copied to clipboard!");
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");

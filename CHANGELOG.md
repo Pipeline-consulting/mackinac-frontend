@@ -33,7 +33,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
 ### Deployment notes
-- Apply `20260921160000_add_bill_tracker_role.sql` then `20260921160001_bill_tracker_access.sql` **before** the SPA that hides Feed. Redeploy `manage-user-roles`, `send-expert-request`, and `send-private-visibility-alert` with the matching Railway bills-router auth. Admins keep access without a `bill_tracker` row.
+- Bill Tracker access (PIP-1126) is already applied and deployed on **prod** (`20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`, plus `manage-user-roles`, `send-expert-request`, `send-private-visibility-alert`). On any other Supabase project, apply those two migrations and deploy those three functions **before** the SPA that hides Feed. Ship with backend PR 134 so `/bills/*` checks the JWT. Admins keep access without a `bill_tracker` row.
 - Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables. Redeploy `send-expert-request` for the “No position” email CTA (already-sent mail keeps the old “None” label until resend). Redeploy `submit-expert-response` so expert priority must be High / Medium / Low.
 - Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
 - Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
