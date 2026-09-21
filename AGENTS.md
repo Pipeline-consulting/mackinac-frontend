@@ -70,7 +70,7 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
 **Public:** `/login`, `/reset-password`, `/setup-account`, `/verify-otp`, `/expert-response`, `/privacy/mackinac-notes`
 
-**MainLayout (authenticated):** `/` and `/chat`, `/library`, `/sources/:id`, `/agents` (Admin), `/projects`, `/projects/:projectId`, document editor and resource popout, `/history`, `/regulation/:id`, `/feedback` (Admin), `/settings`, `/ideas`, `/feed`, `/archive/:archiveId`, `/ai-notes-management`, `/style`
+**MainLayout (authenticated):** `/` and `/chat`, `/library`, `/sources/:id`, `/agents` (Admin), `/projects`, `/projects/:projectId`, document editor and resource popout, `/history`, `/regulation/:id`, `/feedback` (Admin), `/settings`, `/ideas`, `/feed` and `/feed/backfill` (Admin or `bill_tracker`), `/archive/:archiveId`, `/ai-notes-management`, `/style`
 
 **Standalone:** `/ai-notes`, `/ai-notes/:eventId`
 
@@ -78,7 +78,7 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
 - Supabase Auth session via [src/contexts/AuthContext.tsx](src/contexts/AuthContext.tsx) (`persistSession`, `autoRefreshToken`)
 - Roles loaded from `profiles` + `user_roles` (lowercase in DB, e.g. `admin`)
-- [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx) gates Admin routes (`Agents`, `Feedback`)
+- [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx) gates Admin routes (`Agents`, `Feedback`) and Bill Tracker (`/feed`, `/feed/backfill` via `requiredAnyRole` admin or `bill_tracker`)
 - Inactivity logout: [src/hooks/useInactivityTimeout.ts](src/hooks/useInactivityTimeout.ts) + [src/components/InactivityMonitor.tsx](src/components/InactivityMonitor.tsx)
 - OTP / password reset / invites via Supabase edge functions
 
@@ -96,7 +96,7 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 | Supabase tables (projects, ideas, profiles) | Context or TanStack Query hook |
 | New server state in UI | Prefer TanStack Query over ad-hoc `useEffect` + `fetch` |
 
-Railway clients pass `user_id` in body/query — no Bearer token on those requests. Supabase edge functions use Bearer tokens from the Supabase session.
+Railway clients pass `user_id` in body/query — no Bearer token on those requests, except the five `/bills/*` helpers in `src/lib/api.ts` (PIP-1126). Supabase edge functions use Bearer tokens from the Supabase session.
 
 ### Environment variables
 

@@ -4,6 +4,7 @@ import { Resend } from "npm:resend@2.0.0";
 import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { PrivateVisibilityAlertEmail } from "../_shared/PrivateVisibilityAlertEmail.tsx";
+import { userCanAccessBillTracker } from "../_shared/billTrackerAccess.ts";
 import { initSentry, reportError } from "../_shared/sentry.ts";
 
 initSentry("mackinac");
@@ -58,6 +59,11 @@ const handler = async (req: Request): Promise<Response> => {
     if (userError || !user) {
       console.error("User authentication failed:", userError);
       return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const canAccess = await userCanAccessBillTracker(supabaseClient, user.id);
+    if (!canAccess) {
+      return jsonResponse({ error: "Bill Tracker access required" }, 403);
     }
 
     const { billId }: PrivateVisibilityAlertRequest = await req.json();

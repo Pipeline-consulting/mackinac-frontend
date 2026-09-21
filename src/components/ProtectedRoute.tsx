@@ -6,9 +6,11 @@ import { Loader2 } from "lucide-react";
 interface ProtectedRouteProps {
   children: ReactNode;
   requiredRole?: string;
+  /** User must have at least one of these roles (lowercase DB values). */
+  requiredAnyRole?: string[];
 }
 
-export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, requiredRole, requiredAnyRole }: ProtectedRouteProps) {
   const { user, loading } = useAuth();
 
   // Show loading state while checking auth
@@ -27,6 +29,14 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
 
   // If a specific role is required and user doesn't have it, redirect to chat
   if (requiredRole && !user.roles?.includes(requiredRole.toLowerCase())) {
+    return <Navigate to="/chat" replace />;
+  }
+
+  if (
+    requiredAnyRole &&
+    requiredAnyRole.length > 0 &&
+    !requiredAnyRole.some((role) => user.roles?.includes(role.toLowerCase()))
+  ) {
     return <Navigate to="/chat" replace />;
   }
 
