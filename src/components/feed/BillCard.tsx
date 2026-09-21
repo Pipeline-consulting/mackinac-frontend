@@ -11,6 +11,7 @@ import {
   STATUS_BADGE_COLORS,
   impactAreaBadgeClass,
   impactAreaBorderClass,
+  trimFeedCardTitle,
 } from "@/data/bills";
 
 interface BillCardProps {
@@ -84,14 +85,10 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
                 Private
               </span>
             )}
-            <h3 className="text-sm font-semibold leading-snug">{bill.title}</h3>
+            <h3 className="text-sm font-semibold leading-snug" title={bill.title}>
+              {trimFeedCardTitle(bill.title)}
+            </h3>
           </div>
-
-          {bill.officialDescription && (
-            <p className="text-xs text-muted-foreground italic line-clamp-2 mb-2">
-              {bill.officialDescription}
-            </p>
-          )}
 
           <p className="text-[11px] text-muted-foreground mb-2">
             <span>{bill.sponsor}</span>
