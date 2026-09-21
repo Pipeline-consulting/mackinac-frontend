@@ -463,6 +463,35 @@ export function cleanBillDescription(description: string | null | undefined): st
   return trimmed;
 }
 
+const AMENDS_MARKER = /\bAmends\b/i;
+const TIE_BAR_MARKER = /TIE BAR WITH/i;
+const MIN_FEED_CARD_TITLE = 8;
+
+/**
+ * Shorten a legislature title for the feed card. Cuts before "Amends" or
+ * "TIE BAR WITH". Does not match the verb "amend" ("A bill to amend…") or
+ * "Amendments". Display-only — keep FeedBill.title full for bill detail.
+ *
+ * "…enact. Amends secs. 16335…" → "…enact"
+ * "TIE BAR WITH: SB 12" only → unchanged (marker at start)
+ * "Amendments to the insurance code" → unchanged
+ */
+export function trimFeedCardTitle(title: string): string {
+  const trimmed = title.trim();
+  if (!trimmed) return trimmed;
+
+  const amends = trimmed.match(AMENDS_MARKER);
+  const tieBar = trimmed.match(TIE_BAR_MARKER);
+  let cut = trimmed.length;
+  if (amends?.index != null) cut = Math.min(cut, amends.index);
+  if (tieBar?.index != null) cut = Math.min(cut, tieBar.index);
+  if (cut === 0 || cut === trimmed.length) return trimmed;
+
+  const kept = trimmed.slice(0, cut).replace(/[\s.;,:-]+$/g, "").trim();
+  if (kept.length < MIN_FEED_CARD_TITLE) return trimmed;
+  return kept;
+}
+
 export function statusLabel(status: BillStatusDb | null | undefined): string {
   if (!status) return "Unknown";
   return STATUS_LABELS[status] ?? status.replace(/_/g, " ");

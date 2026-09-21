@@ -397,7 +397,7 @@ const handler = async (req: Request): Promise<Response> => {
       const sendResult = await resend.emails.send({
         from: "Mackinac Center <noreply@research.mackinac.org>",
         to: [expertEmail],
-        subject: `[MCPP Bill Tracker] Position needed: ${billDisplay}`,
+        subject: `Assigned to you: ${billDisplay} (position and priority)`,
         html: emailHtml,
       });
       if (sendResult.error) throw sendResult.error;
