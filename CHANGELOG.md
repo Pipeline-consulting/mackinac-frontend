@@ -2,6 +2,44 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.17 (2026-09-23)
+
+### Highlights
+- **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings grants and revokes without reloading the table, and can copy a user list. `/expert-response` stays public. Railway `/bills/*` sends a Supabase Bearer token.
+- **Relevance badges can move to Formula C (PIP-1078):** Scores from the previous formula stay on the card and can be clicked to regenerate. Excluded bills and low-data badges stay as they are.
+- **Shorter Bill Feed cards (PIP-1125):** Cards no longer repeat the legislature digest, and the first clause is not buried under Amends or tie-bar text. Expert emails use assignment wording.
+- **Bill search prefers the exact number (PIP-1124):** A bare number such as "40" surfaces HB/SB/HR 40 before title hits. "SB 40" resolves to that bill only. Sponsor initials such as "R. Miller" narrow to that legislator.
+- **Bills scrape-run table (PIP-1106):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it.
+
+### Technical details
+- Full commit range: `v0.3.16..v0.3.17`
+- Diff summary: 28 files changed, 930 insertions(+), 97 deletions(-)
+- Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch and copy-user-list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer.
+- Formula C badges: `src/components/feed/RelevanceBadge.tsx`, `src/hooks/useComputeRelevance.ts`.
+- Feed cards and search: `src/components/feed/BillCard.tsx`, `src/hooks/useBills.ts`, `src/lib/billSearch.ts`, `src/data/bills.ts`.
+- Expert email wording: `supabase/functions/_shared/ExpertRequestEmail.tsx`.
+- Supabase migration: `20260918010000_bill_scrape_runs.sql`.
+- Also in this cut: `20260908020000_raw_scrape_layer.sql` (PIP-556 raw scrape tables, service-role only) and `20260911150000_quorum_position_history.sql` (already-applied stub; `SELECT 1`).
+
+### Commits
+- `e3c68bf` / `5c8b2cb` / `#122` - Restrict Bill Tracker to admin or `bill_tracker` (PIP-1126).
+- `1ff0ba7` / `#124` - Flip Settings role and Bill Tracker without reloading the table (PIP-1126).
+- `e8e68d9` / `#125` - Let old relevance badges recalculate with Formula C (PIP-1078).
+- `e9613bb` / `#121` - Shorten feed cards and use assignment wording on expert emails (PIP-1125).
+- `3a1bb73` / `#120` - Rank exact bill-number matches first and support sponsor initials (PIP-1124).
+- `a778146` / `#119` - Add `bill_scrape_runs` for the nightly bills list-scan (PIP-1106).
+
+### Deployment notes
+- Deploy with backend **v0.3.19**. The SPA sends Bearer on `/bills/*`; the API checks it.
+- PIP-1126 is already applied on prod (`20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`, plus `manage-user-roles`, `send-expert-request`, and `send-private-visibility-alert`). On any other Supabase project, apply those two migrations and deploy those three functions before the SPA that hides Feed. Admins keep access without a `bill_tracker` row.
+- Apply `20260918010000_bill_scrape_runs.sql` before the backend sync job is turned on with `--push-supabase`.
+- Redeploy `send-expert-request` so expert emails use the assignment wording (PIP-1125).
+- `20260911150000_quorum_position_history.sql` is a history stub for a migration already applied on prod. Do not re-apply it.
+- Apply `20260908020000_raw_scrape_layer.sql` before any `RAW_STORE_BACKEND=supabase` cutover. The SPA does not read those tables. The API default remains Mongo.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.17` at build time if using Sentry.
+
+---
+
 ## v0.3.16 (2026-09-16)
 
 ### Highlights
