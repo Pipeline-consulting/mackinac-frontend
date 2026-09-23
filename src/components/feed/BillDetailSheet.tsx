@@ -263,6 +263,7 @@ export function BillDetailSheet({
                       dataCompleteness={bill.relevanceDataCompleteness}
                       isExcluded={bill.relevanceExcluded}
                       exclusionTopics={bill.relevanceExclusionTopics}
+                      algoVersion={bill.relevanceAlgoVersion}
                     />
                   </div>
                   {bill.relevanceExcluded && (

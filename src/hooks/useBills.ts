@@ -47,9 +47,11 @@ const MCPP_EMBED =
   "mcpp_positions(position, priority, department, is_published, is_watched, expert_id)";
 const REQUEST_EMBED =
   "bill_expert_requests(status, expert_name, expert_id, requested_at)";
-const FULL_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}, ${REQUEST_EMBED}`;
+const RELEVANCE_EMBED =
+  "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
+const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
-const NO_REQUESTS_EMBED = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule), ${MCPP_EMBED}`;
+const NO_REQUESTS_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}`;
 const BILLS_ONLY = "*";
 
 type EmbedMode = "full" | "no-relevance" | "no-requests" | "bills-only";

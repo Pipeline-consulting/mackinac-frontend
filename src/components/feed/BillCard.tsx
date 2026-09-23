@@ -183,6 +183,7 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
             dataCompleteness={bill.relevanceDataCompleteness}
             isExcluded={bill.relevanceExcluded}
             exclusionTopics={bill.relevanceExclusionTopics}
+            algoVersion={bill.relevanceAlgoVersion}
           />
           <PositionSelect billId={bill.id} value={bill.position} />
         </div>
