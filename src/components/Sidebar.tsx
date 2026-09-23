@@ -32,6 +32,7 @@ import { useStarredConversations } from "@/contexts/StarredConversationsContext"
 import { useProjects, Project } from "@/contexts/ProjectsContext";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 import { NotificationsPopout } from "./NotificationsPopout";
+import { canAccessBillTracker } from "@/lib/roles";
 
 export function Sidebar() {
   const location = useLocation();
@@ -136,7 +137,9 @@ export function Sidebar() {
                 />
                 <NavItem to="/projects" icon={<FolderOpenIcon className="h-5 w-5" />} label="Projects" isActive={isActive("/projects")} />
                 <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
-                <NavItem to="/feed" icon={<NewspaperIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+                {canAccessBillTracker(user) && (
+                  <NavItem to="/feed" icon={<NewspaperIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+                )}
 
                 {user?.roles?.includes('admin') && (
                   <NavItem to="/agents" icon={<SparklesIcon className="h-5 w-5" />} label="Agents" isActive={isActive("/agents")} />

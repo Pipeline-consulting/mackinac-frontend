@@ -113,7 +113,7 @@ export const ExpertRequestEmail = ({
           React.createElement(
             "div",
             { style: { fontSize: "13.5px", fontWeight: "650", color: "#0f172a" } },
-            `${assignerName} asked you to position ${billDisplay}`
+            `${assignerName} assigned you ${billDisplay}`
           ),
           React.createElement(
             "div",
@@ -127,7 +127,7 @@ export const ExpertRequestEmail = ({
           React.createElement(
             "p",
             { style: { fontSize: "15px", margin: "0 0 18px" } },
-            `${expertFirstName} — ${assignerName} needs a position on this bill.`
+            `${expertFirstName} — ${assignerName} assigned this bill to you for a position and priority.`
           ),
           React.createElement(
             "div",

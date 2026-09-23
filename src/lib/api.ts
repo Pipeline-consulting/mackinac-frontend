@@ -21,6 +21,7 @@ import type {
   TemplateWithResultsResponse
 } from '../types';
 import { env } from './env';
+import { supabase } from './supabase';
 
 const API_BASE_URL = env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
@@ -1893,6 +1894,19 @@ export interface BillRelevanceResponse {
   cached: boolean;
 }
 
+async function billApiHeaders(): Promise<HeadersInit> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    throw new Error('Not authenticated');
+  }
+  return {
+    accept: 'application/json',
+    Authorization: `Bearer ${session.access_token}`,
+  };
+}
+
 /** Compute (or fetch cached) bill relevance score via Railway FastAPI. */
 export async function computeBillRelevance(
   billId: string,
@@ -1903,9 +1917,7 @@ export async function computeBillRelevance(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/relevance${params}`,
     {
       method: 'POST',
-      headers: {
-        accept: 'application/json',
-      },
+      headers: await billApiHeaders(),
     }
   );
 
@@ -1964,7 +1976,7 @@ export async function getAiPositionSuggestion(
 ): Promise<AiPositionSuggestionResponse | null> {
   const response = await fetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion`,
-    { headers: { accept: 'application/json' } }
+    { headers: await billApiHeaders() }
   );
 
   if (response.status === 404) return null;
@@ -1990,7 +2002,7 @@ export async function generateAiPositionSuggestion(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion${params}`,
     {
       method: 'POST',
-      headers: { accept: 'application/json' },
+      headers: await billApiHeaders(),
     }
   );
 
@@ -2052,7 +2064,7 @@ export async function getBillSummary(
 ): Promise<BillSummaryResponse | null> {
   const response = await fetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary`,
-    { headers: { accept: 'application/json' } }
+    { headers: await billApiHeaders() }
   );
 
   if (response.status === 404) return null;
@@ -2079,7 +2091,7 @@ export async function generateBillSummary(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary${params}`,
     {
       method: 'POST',
-      headers: { accept: 'application/json' },
+      headers: await billApiHeaders(),
     }
   );
 

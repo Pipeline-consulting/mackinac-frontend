@@ -112,6 +112,7 @@ export function BackfillRow({
           dataCompleteness={bill.relevanceDataCompleteness}
           isExcluded={bill.relevanceExcluded}
           exclusionTopics={bill.relevanceExclusionTopics}
+          algoVersion={bill.relevanceAlgoVersion}
           className="hidden sm:inline-flex"
         />
         {positionStyle ? (

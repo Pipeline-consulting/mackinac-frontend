@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/ui/button";
@@ -12,7 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
 import { StandardTable, type ColumnDef } from '@/components/standard-table';
 import { Badge } from "../components/ui/badge";
+import { Checkbox } from "../components/ui/checkbox";
+import { Switch } from "../components/ui/switch";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
+import { canAccessBillTracker } from "../lib/roles";
 
 interface TeamMember {
   id: string;
@@ -47,12 +50,13 @@ export default function SettingsPage() {
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberEmail, setNewMemberEmail] = useState("");
   const [newMemberRole, setNewMemberRole] = useState("user");
+  const [newMemberGrantBillTracker, setNewMemberGrantBillTracker] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
   // Team members from Supabase
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
-  const [updatingRole, setUpdatingRole] = useState<string | null>(null);
+  const inFlightMemberIds = useRef<Set<string>>(new Set());
   const [sendingReminder, setSendingReminder] = useState<string | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
   
@@ -115,6 +119,28 @@ export default function SettingsPage() {
     } finally {
       setLoadingMembers(false);
     }
+  };
+
+  const patchMember = (userId: string, patch: (member: TeamMember) => TeamMember) => {
+    setTeamMembers((prev) => prev.map((member) => (member.id === userId ? patch(member) : member)));
+  };
+
+  const withRoles = (member: TeamMember, roles: string[]): TeamMember => ({
+    ...member,
+    roles,
+    isAdmin: roles.includes('admin'),
+  });
+
+  const beginMemberUpdate = (userId: string) => {
+    if (inFlightMemberIds.current.has(userId)) {
+      return false;
+    }
+    inFlightMemberIds.current.add(userId);
+    return true;
+  };
+
+  const endMemberUpdate = (userId: string) => {
+    inFlightMemberIds.current.delete(userId);
   };
   
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -266,7 +292,7 @@ export default function SettingsPage() {
       console.log('Creating user with role:', newMemberRole);
       
       // Use admin API to create user without triggering Supabase's default email
-      const { error: createError } = await supabase.functions.invoke('manage-user-roles', {
+      const { data: createData, error: createError } = await supabase.functions.invoke('manage-user-roles', {
         body: {
           action: 'create',
           email: newMemberEmail,
@@ -284,12 +310,35 @@ export default function SettingsPage() {
         return;
       }
 
+      const createdUserId = createData?.user_id as string | undefined;
+      let billTrackerGrantFailed = false;
+      if (newMemberGrantBillTracker && newMemberRole === 'user') {
+        if (!createdUserId) {
+          billTrackerGrantFailed = true;
+        } else {
+          const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
+            body: {
+              action: 'assign',
+              target_user_id: createdUserId,
+              role: 'bill_tracker'
+            }
+          });
+          if (grantError) {
+            billTrackerGrantFailed = true;
+          }
+        }
+      }
+
       toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
       setNewMemberRole("user");
+      setNewMemberGrantBillTracker(false);
       setIsInviteModalOpen(false);
       
       // Reload members
@@ -329,6 +378,7 @@ export default function SettingsPage() {
       }
 
       // Assign role if admin
+      let billTrackerGrantFailed = false;
       if (newMemberRole === 'admin') {
         await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -337,6 +387,17 @@ export default function SettingsPage() {
             role: 'admin'
           }
         });
+      } else if (newMemberGrantBillTracker) {
+        const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'assign',
+            target_user_id: data.user.id,
+            role: 'bill_tracker'
+          }
+        });
+        if (grantError) {
+          billTrackerGrantFailed = true;
+        }
       }
 
       // Generate invite link
@@ -345,11 +406,15 @@ export default function SettingsPage() {
       
       await navigator.clipboard.writeText(inviteLink);
       toast.success("Invite link copied to clipboard!");
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
       setNewMemberRole("user");
+      setNewMemberGrantBillTracker(false);
       setIsInviteModalOpen(false);
       
       // Reload members
@@ -365,13 +430,22 @@ export default function SettingsPage() {
       toast.error("You cannot change your own role");
       return;
     }
+    if (!beginMemberUpdate(userId)) {
+      return;
+    }
 
-    setUpdatingRole(userId);
-    
+    const previous = teamMembers.find((member) => member.id === userId);
+    if (!previous) {
+      endMemberUpdate(userId);
+      return;
+    }
+
+    const nextRoles = newRole === 'admin'
+      ? [...new Set([...previous.roles, 'admin'])]
+      : previous.roles.filter((role) => role !== 'admin');
+    patchMember(userId, (member) => withRoles(member, nextRoles));
+
     try {
-      console.log(`Changing role for user ${userId} to ${newRole}`);
-      
-      // If switching to admin, assign admin role
       if (newRole === 'admin' && !currentRoles.includes('admin')) {
         const { error } = await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -384,8 +458,7 @@ export default function SettingsPage() {
         if (error) throw error;
         toast.success('Admin role assigned successfully');
       }
-      
-      // If switching to user, revoke admin role
+
       if (newRole === 'user' && currentRoles.includes('admin')) {
         const { error } = await supabase.functions.invoke('manage-user-roles', {
           body: {
@@ -398,14 +471,71 @@ export default function SettingsPage() {
         if (error) throw error;
         toast.success('Admin role revoked successfully');
       }
-      
-      // Reload members to show updated roles
-      await loadTeamMembers();
     } catch (error) {
       console.error('Error changing role:', error);
+      patchMember(userId, () => previous);
       toast.error('Failed to update role');
     } finally {
-      setUpdatingRole(null);
+      endMemberUpdate(userId);
+    }
+  };
+
+  const handleBillTrackerToggle = async (member: TeamMember, enabled: boolean) => {
+    if (member.isAdmin) {
+      return;
+    }
+    if (member.id === user?.id) {
+      toast.error("You cannot change your own Bill Tracker access");
+      return;
+    }
+    if (!beginMemberUpdate(member.id)) {
+      return;
+    }
+
+    const previous = member;
+    const nextRoles = enabled
+      ? [...new Set([...member.roles, 'bill_tracker'])]
+      : member.roles.filter((role) => role !== 'bill_tracker');
+    patchMember(member.id, (current) => withRoles(current, nextRoles));
+
+    try {
+      const { error } = await supabase.functions.invoke('manage-user-roles', {
+        body: {
+          action: enabled ? 'assign' : 'revoke',
+          target_user_id: member.id,
+          role: 'bill_tracker'
+        }
+      });
+      if (error) throw error;
+      toast.success(enabled ? 'Bill Tracker access granted' : 'Bill Tracker access revoked');
+    } catch (error) {
+      console.error('Error updating Bill Tracker access:', error);
+      patchMember(member.id, () => previous);
+      toast.error('Failed to update Bill Tracker access');
+    } finally {
+      endMemberUpdate(member.id);
+    }
+  };
+
+  const visibleMembers = () =>
+    teamMembers.filter(member => !hiddenUserEmails.includes(member.email));
+
+  const handleCopyUserList = async () => {
+    const rows = [
+      'name,email,admin,bill_tracker',
+      ...visibleMembers().map(member => {
+        const admin = member.isAdmin ? 'yes' : 'no';
+        const billTracker = canAccessBillTracker(member) ? 'yes' : 'no';
+        const escapedName = `"${member.name.replace(/"/g, '""')}"`;
+        return `${escapedName},${member.email},${admin},${billTracker}`;
+      }),
+    ];
+    try {
+      await navigator.clipboard.writeText(rows.join('\n'));
+      toast.success('User list copied');
+    } catch (error) {
+      console.error('Error copying user list:', error);
+      toast.error('Failed to copy user list');
     }
   };
 
@@ -505,7 +635,6 @@ export default function SettingsPage() {
             <Select
               value={member.isAdmin ? 'admin' : 'user'}
               onValueChange={(value) => handleRoleChange(member.id, member.roles, value as 'admin' | 'user')}
-              disabled={updatingRole === member.id}
             >
               <SelectTrigger className="w-[150px]" onClick={(e) => e.stopPropagation()}>
                 <SelectValue />
@@ -533,6 +662,28 @@ export default function SettingsPage() {
                 <><UserIcon className="h-3 w-3 mr-1" />User</>
               )}
             </Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'bill_tracker',
+      header: 'Bill Tracker',
+      cell: (member) => (
+        <div className="flex items-center gap-2">
+          <Switch
+            checked={canAccessBillTracker(member)}
+            disabled={
+              member.isAdmin ||
+              member.id === user?.id ||
+              !isCurrentUserAdmin
+            }
+            onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Bill Tracker access for ${member.name}`}
+          />
+          {member.isAdmin && (
+            <span className="text-xs text-muted-foreground">Included with Admin</span>
           )}
         </div>
       ),
@@ -723,6 +874,11 @@ export default function SettingsPage() {
               loading={loadingMembers}
               emptyMessage="No team members found"
               headerActions={
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" className="gap-2" onClick={handleCopyUserList}>
+                    <Copy size={16} />
+                    Copy user list
+                  </Button>
                 <Dialog open={isInviteModalOpen} onOpenChange={setIsInviteModalOpen}>
                   <DialogTrigger asChild>
                     <Button className="flex items-center gap-2">
@@ -769,6 +925,18 @@ export default function SettingsPage() {
                           </SelectContent>
                         </Select>
                       </div>
+                      {newMemberRole === 'user' && (
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="grant-bill-tracker"
+                            checked={newMemberGrantBillTracker}
+                            onCheckedChange={(checked) => setNewMemberGrantBillTracker(checked === true)}
+                          />
+                          <label htmlFor="grant-bill-tracker" className="text-sm font-medium">
+                            Grant Bill Tracker
+                          </label>
+                        </div>
+                      )}
                       <DialogFooter className="gap-2">
                         <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
                           <Copy size={16} />
@@ -782,6 +950,7 @@ export default function SettingsPage() {
                     </form>
                   </DialogContent>
                 </Dialog>
+                </div>
               }
               actions={[
                 {

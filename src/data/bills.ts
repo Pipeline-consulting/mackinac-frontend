@@ -232,6 +232,9 @@ export function impactAreaBorderClass(area: string): string {
   return "border-l-slate-400";
 }
 
+/** Formula C (PIP-1078). Older rows stay visible until someone clicks Relevance. */
+export const RELEVANCE_ALGO_VERSION = "relevance-v1.3.0";
+
 /** Embedded `bill_relevance_scores` row from PostgREST (hand-typed; not in generated types yet). */
 export interface DbBillRelevanceScore {
   /**
@@ -248,6 +251,8 @@ export interface DbBillRelevanceScore {
   exclusion_topics?: string[];
   /** `no_always` | `no_unless_only`. */
   exclusion_rule?: string | null;
+  /** `relevance-v1.3.0` is Formula C. Missing or older means the badge can regenerate. */
+  algo_version?: string | null;
 }
 
 /** Embedded / standalone `mcpp_positions` row. */
@@ -405,6 +410,8 @@ export interface FeedBill {
   relevanceScore: number | null;
   relevanceDataCompleteness: number | null;
   relevanceComputedAt: string | null;
+  /** Null when the embed predates Formula C. The badge offers a regenerate click. */
+  relevanceAlgoVersion: string | null;
   /** Floored by the topic gate (PIP-1086); score is 1, bill stays in the feed. */
   relevanceExcluded: boolean;
   /** Website topics that triggered the exclusion. */
@@ -461,6 +468,35 @@ export function cleanBillDescription(description: string | null | undefined): st
     return trimmed.slice(0, match.index).trim();
   }
   return trimmed;
+}
+
+const AMENDS_MARKER = /\bAmends\b/i;
+const TIE_BAR_MARKER = /TIE BAR WITH/i;
+const MIN_FEED_CARD_TITLE = 8;
+
+/**
+ * Shorten a legislature title for the feed card. Cuts before "Amends" or
+ * "TIE BAR WITH". Does not match the verb "amend" ("A bill to amend…") or
+ * "Amendments". Display-only — keep FeedBill.title full for bill detail.
+ *
+ * "…enact. Amends secs. 16335…" → "…enact"
+ * "TIE BAR WITH: SB 12" only → unchanged (marker at start)
+ * "Amendments to the insurance code" → unchanged
+ */
+export function trimFeedCardTitle(title: string): string {
+  const trimmed = title.trim();
+  if (!trimmed) return trimmed;
+
+  const amends = trimmed.match(AMENDS_MARKER);
+  const tieBar = trimmed.match(TIE_BAR_MARKER);
+  let cut = trimmed.length;
+  if (amends?.index != null) cut = Math.min(cut, amends.index);
+  if (tieBar?.index != null) cut = Math.min(cut, tieBar.index);
+  if (cut === 0 || cut === trimmed.length) return trimmed;
+
+  const kept = trimmed.slice(0, cut).replace(/[\s.;,:-]+$/g, "").trim();
+  if (kept.length < MIN_FEED_CARD_TITLE) return trimmed;
+  return kept;
 }
 
 export function statusLabel(status: BillStatusDb | null | undefined): string {
@@ -572,6 +608,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     relevanceDataCompleteness:
       relevance != null ? Number(relevance.data_completeness) : null,
     relevanceComputedAt: relevance?.computed_at ?? null,
+    relevanceAlgoVersion: relevance?.algo_version ?? null,
     position: mcpp?.position ?? null,
     priority: mcpp?.priority ?? null,
     department: (mcpp?.department?.[0] as BillDepartment) ?? null,
