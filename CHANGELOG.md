@@ -2,28 +2,66 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
-## Unreleased
+## v0.3.16 (2026-09-16)
 
 ### Highlights
-- **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings can grant/revoke and copy a user list. `/expert-response` stays public. Railway `/bills/*` now sends a Supabase Bearer token.
-- **Bills scrape-run table (PIP-1106, not applied):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it. Apply before the backend `--push-supabase` sync job is turned on.
 - **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
 - **Ask-an-Expert priority matches bill detail:** `/expert-response` priority is High / Medium / Low only — the same three values as the bill detail dropdown. The extra **None** option is gone; the expert must pick one of those three.
+
+### Technical details
+- Full commit range: `v0.3.15..v0.3.16`
+- Diff summary: 5 files changed, 53 insertions(+), 27 deletions(-)
+- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS` and `PRIORITY_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`; `submit-expert-response` requires `high` / `medium` / `low`
+- Edge functions: `send-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
+
+### Commits
+- `997c0e3` / `#116` - Align Ask-an-Expert position labels with the bill detail dropdown.
+- `6c7e235` / `#117` - Align Ask-an-Expert priority with the bill detail dropdown.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Redeploy edge functions `send-expert-request` (email CTA **No position**) and `submit-expert-response` (priority must be High / Medium / Low). Already-sent mail keeps the old **None** label until resend.
+- Pair with backend **v0.3.18** (already on production). SPA-only release.
+- Set `VITE_SENTRY_RELEASE=v0.3.16` at build/deploy time if using Sentry.
+
+---
+
+## v0.3.15 (2026-09-16)
+
+### Highlights
+- **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`. An in-flight GET is cancelled before Generate/Regenerate so a slow cache fetch cannot overwrite the new text.
+
+### Technical details
+- Full commit range: `v0.3.14..v0.3.15`
+- Diff summary: 5 files changed, 86 insertions(+), 49 deletions(-)
+- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+
+### Commits
+- `bd984df` / `25e553e` / `#114` - Show the cached Library summary after a page refresh.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Deploy with backend **v0.3.18** (`GET /summary/{doc_id}`). Deploy the API first or together.
+- Set `VITE_SENTRY_RELEASE=v0.3.15` at build/deploy time if using Sentry.
+
+---
+
+## v0.3.14 (2026-09-16)
+
+### Highlights
 - **Ask an expert on the Bill Tracker (PIP-1074):** Staffers can send a bill to one expert from under the AI suggestion. The expert answers on a no-login page (position, priority, optional reasoning). The answer sits next to the AI suggestion; it does not write the official MCPP position. Anyone can add/edit/deactivate experts (first name, last name, email). The feed card shows the assigned expert; the sidebar filters by expert.
-- **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`.
 - **Library AI Summary generate/regenerate (PIP-1117):** Generate uses cached `POST /summary/{doc_id}`; Regenerate sends `force_regenerate=true`. Failures show the API message on the Summary tab instead of looking like “not generated yet.”
 - **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge, and the scraped “Legislature analysis” block is gone. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
-- Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch + copy user list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer
-- Supabase migration (not applied): `20260918010000_bill_scrape_runs.sql`
+- Full commit range: `v0.3.13..v0.3.14`
+- Diff summary: 34 files changed, 3636 insertions(+), 281 deletions(-)
 - Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
 - Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
-- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS` and `PRIORITY_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`; `submit-expert-response` requires `high` / `medium` / `low`
 - Supabase migration: `20260915180000_expert_roster_and_requests.sql`
-- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`, `getDocumentSummaryByDocId`), `src/hooks/useSummary.ts` (cancel in-flight GET before Generate/Regenerate), `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+- Library summaries: `src/lib/api.ts` (`getDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
 - Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
 - Label audit: `src/data/bills.ts` (`FeedBill.officialDescription`), `BillCard.tsx`, `BackfillRow.tsx`, `AiSuggestionCard.tsx`
 - Supabase migration: `20260914160000_bill_generated_summaries.sql`
@@ -32,12 +70,18 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Supabase migration (apply before the backend that writes `score=1` on floored rows):
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
+### Commits
+- `d06208f` / `31efdee` / `#112` - Add Ask an expert on the Bill Tracker (PIP-1074).
+- `50c12c4` / `4542caf` / `#111` - Generate and regenerate Library summaries, showing API errors (PIP-1117).
+- `232901a` / `d61ebfd` / `aae60cf` / `#110` - Replace the fake AI Summary badge with a generated bill summary (PIP-1087).
+- `4a62182` / `#108` - Keep excluded-topic bills in the feed with a score floor (PIP-1086).
+
 ### Deployment notes
-- Bill Tracker access (PIP-1126) is already applied and deployed on **prod** (`20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`, plus `manage-user-roles`, `send-expert-request`, `send-private-visibility-alert`). On any other Supabase project, apply those two migrations and deploy those three functions **before** the SPA that hides Feed. Ship with backend PR 134 so `/bills/*` checks the JWT. Admins keep access without a `bill_tracker` row.
-- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables. Redeploy `send-expert-request` for the “No position” email CTA (already-sent mail keeps the old “None” label until resend). Redeploy `submit-expert-response` so expert priority must be High / Medium / Low.
+- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables.
 - Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
 - Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
-- Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- Deploy with backend **v0.3.17** (Library summaries, generated bill summary, relevance floor, MCL RawStore / identity / conflict repair). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- Set `VITE_SENTRY_RELEASE=v0.3.14` at build/deploy time if using Sentry.
 
 ---
 
