@@ -1,5 +1,6 @@
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RELEVANCE_ALGO_VERSION } from "@/data/bills";
 import { useComputeRelevance } from "@/hooks/useComputeRelevance";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,8 @@ interface RelevanceBadgeProps {
   isExcluded?: boolean;
   /** Website topics that triggered the floor, for the tooltip. */
   exclusionTopics?: string[];
+  /** Stored formula. Missing or not Formula C keeps the percent and allows a click. */
+  algoVersion?: string | null;
   className?: string;
 }
 
@@ -23,6 +26,7 @@ export function RelevanceBadge({
   dataCompleteness = null,
   isExcluded = false,
   exclusionTopics = [],
+  algoVersion = null,
   className,
 }: RelevanceBadgeProps) {
   const { mutate, isPending } = useComputeRelevance();
@@ -48,6 +52,28 @@ export function RelevanceBadge({
   if (score != null) {
     const incomplete =
       dataCompleteness != null && dataCompleteness < LOW_COMPLETENESS_THRESHOLD;
+    const stale = algoVersion !== RELEVANCE_ALGO_VERSION;
+
+    if (!incomplete && stale) {
+      return (
+        <button
+          type="button"
+          className={cn(
+            "rounded-full border px-2 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground shrink-0 hover:bg-accent disabled:opacity-50",
+            className
+          )}
+          title="Recalculate with the current formula"
+          disabled={isPending}
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            mutate(billId);
+          }}
+        >
+          {isPending ? "Computing…" : `${score}% relevant`}
+        </button>
+      );
+    }
 
     return (
       <span

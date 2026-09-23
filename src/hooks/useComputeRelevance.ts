@@ -36,6 +36,7 @@ function patchFeedBill(
                 relevanceExclusionTopics: result.exclusion_topics ?? [],
                 relevanceDataCompleteness: result.data_completeness,
                 relevanceComputedAt: result.computed_at,
+                relevanceAlgoVersion: result.algo_version,
               }
             : bill
         ),
@@ -59,6 +60,7 @@ function patchDetailBill(
         relevanceExclusionTopics: result.exclusion_topics ?? [],
         relevanceDataCompleteness: result.data_completeness,
         relevanceComputedAt: result.computed_at,
+        relevanceAlgoVersion: result.algo_version,
       },
     };
   };
