@@ -968,7 +968,8 @@ export default function ChatPage() {
                       : msg
                   ));
                   setIsLoading(false);
-                }
+                },
+                { mode: "agentic" }
               );
             }
           } catch (error) {
@@ -1562,7 +1563,8 @@ export default function ChatPage() {
                 : msg
             ));
             setIsLoading(false);
-          }
+          },
+          { mode: "agentic" }
         );
       } else {
         // Fallback to legacy implementation
@@ -1900,7 +1902,8 @@ export default function ChatPage() {
               return msg;
             }));
             setIsLoading(false);
-          }
+          },
+          { mode: "agentic" }
         );
       }
     } catch (error) {

@@ -1478,7 +1478,8 @@ export const api = {
     onStatus?: (message: string) => void,
     onFinal?: (data: any) => void,
     onCompletion?: (data: any) => void,
-    onError?: (error: string) => void
+    onError?: (error: string) => void,
+    options?: { mode?: "classic" | "agentic" }
   ): Promise<void> {
     try {
       const formData = new FormData();
@@ -1506,7 +1507,10 @@ export const api = {
         }
       }
 
-      const response = await fetch(`${API_BASE_URL}/simple_chat_stream`, {
+      const streamPath = options?.mode === "agentic"
+        ? "/agentic_chat_stream"
+        : "/simple_chat_stream";
+      const response = await fetch(`${API_BASE_URL}${streamPath}`, {
         method: 'POST',
         body: formData
       });
@@ -1553,6 +1557,8 @@ export const api = {
                   break;
                 case 'error':
                   onError?.(data.error);
+                  break;
+                case 'tool_call':
                   break;
               }
             } catch (e) {
