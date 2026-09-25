@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.18 (2026-09-25)
+
+### Highlights
+- **Main chat uses the agentic stream:** New messages, prompts auto-sent from the URL, and regenerate call `POST /agentic_chat_stream`. `/simple_chat_stream` stays in the client for callers that do not pass agentic mode. `tool_call` SSE frames are ignored by the UI.
+
+### Technical details
+- Full commit range: `v0.3.17..v0.3.18`
+- Diff summary: 2 files changed, 14 insertions(+), 5 deletions(-)
+- Chat stream: `src/lib/api.ts` (`streamChat` `options.mode`), `src/pages/ChatPage.tsx` (send, auto-send, regenerate).
+
+### Commits
+- `d39b499` / `#127` - Point main chat at the agentic stream.
+
+### Deployment notes
+- Deploy **after or with** backend **v0.3.20**. This SPA calls `/agentic_chat_stream` for main chat. Shipping the SPA first, before that route exists, breaks send, auto-send, and regenerate.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.18` at build time if using Sentry.
+
+---
+
 ## v0.3.17 (2026-09-23)
 
 ### Highlights
