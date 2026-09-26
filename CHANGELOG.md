@@ -5,6 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **Chat shows one answer after the agent's self-check (PIP-1242):** On the agentic stream's `answer_reset` frame, send, auto-send, and regenerate clear the streamed draft, and the `final` frame now replaces the streamed text, so a retried answer is no longer stitched onto the first draft. Classic chat never sends `answer_reset` and looks the same. `src/lib/api.ts` (`options.onAnswerReset`), `src/pages/ChatPage.tsx`. Ship with the backend change that emits the frame; older backends are unaffected.
 - **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings can grant/revoke and copy a user list. `/expert-response` stays public. Railway `/bills/*` now sends a Supabase Bearer token.
 - **Bills scrape-run table (PIP-1106, not applied):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it. Apply before the backend `--push-supabase` sync job is turned on.
 - **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.

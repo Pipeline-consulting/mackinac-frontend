@@ -1479,7 +1479,7 @@ export const api = {
     onFinal?: (data: any) => void,
     onCompletion?: (data: any) => void,
     onError?: (error: string) => void,
-    options?: { mode?: "classic" | "agentic" }
+    options?: { mode?: "classic" | "agentic"; onAnswerReset?: () => void }
   ): Promise<void> {
     try {
       const formData = new FormData();
@@ -1557,6 +1557,9 @@ export const api = {
                   break;
                 case 'error':
                   onError?.(data.error);
+                  break;
+                case 'answer_reset':
+                  options?.onAnswerReset?.();
                   break;
                 case 'tool_call':
                   break;
