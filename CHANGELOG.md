@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.19 (2026-09-28)
+
+### Highlights
+- **Chat shows one answer after the agent's self-check (PIP-1242):** On the agentic stream's `answer_reset` frame, send, auto-send, and regenerate clear the streamed draft, and the `final` frame now replaces the streamed text, so a retried answer is no longer stitched onto the first draft. Classic chat never sends `answer_reset` and looks the same.
+
+### Technical details
+- Full commit range: `v0.3.18..v0.3.19`
+- Diff summary: 3 files changed, 40 insertions(+), 4 deletions(-)
+- Chat stream: `src/lib/api.ts` (`options.onAnswerReset`), `src/pages/ChatPage.tsx` (send, auto-send, regenerate).
+
+### Commits
+- `e89f857` / `#129` - Drop the streamed draft when the agent retries (PIP-1242).
+
+### Deployment notes
+- Deploy **with** backend **v0.3.21**. This SPA clears the draft on `answer_reset` and shows the checked `final` answer. Shipping the SPA first is safe against the current API, which never sends that frame. Shipping the API first without this SPA leaves the corrected answer saved, while the screen keeps the streamed draft.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.19` at build time if using Sentry.
+
+---
+
 ## v0.3.18 (2026-09-25)
 
 ### Highlights
