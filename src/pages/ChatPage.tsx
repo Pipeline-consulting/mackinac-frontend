@@ -924,6 +924,7 @@ export default function ChatPage() {
                         answer: data.answer,
                         references: data.references,
                         content: data.answer,
+                        streamingAnswer: undefined,
                         isStreaming: false 
                       };
                     }
@@ -969,7 +970,14 @@ export default function ChatPage() {
                   ));
                   setIsLoading(false);
                 },
-                { mode: "agentic" }
+                {
+                  mode: "agentic",
+                  onAnswerReset: () => {
+                    setMessages(prev => prev.map(msg =>
+                      msg.id === aiMessageId ? { ...msg, streamingAnswer: '' } : msg
+                    ));
+                  },
+                }
               );
             }
           } catch (error) {
@@ -1538,6 +1546,7 @@ export default function ChatPage() {
                   answer: data.answer,
                   references: data.references,
                   content: data.answer, // Set content to answer for display
+                  streamingAnswer: undefined,
                   isStreaming: false 
                 };
               }
@@ -1564,7 +1573,14 @@ export default function ChatPage() {
             ));
             setIsLoading(false);
           },
-          { mode: "agentic" }
+          {
+            mode: "agentic",
+            onAnswerReset: () => {
+              setMessages(prev => prev.map(msg =>
+                msg.id === aiMessageId ? { ...msg, streamingAnswer: '' } : msg
+              ));
+            },
+          }
         );
       } else {
         // Fallback to legacy implementation
@@ -1867,6 +1883,7 @@ export default function ChatPage() {
                   references: data.references,
                   content: data.answer,
                   sources: data.sources,
+                  streamingAnswer: undefined,
                   isStreaming: false 
                 };
               }
@@ -1903,7 +1920,22 @@ export default function ChatPage() {
             }));
             setIsLoading(false);
           },
-          { mode: "agentic" }
+          {
+            mode: "agentic",
+            onAnswerReset: () => {
+              setMessages(prev => prev.map(msg => {
+                if (msg.id !== messageId) return msg;
+                const updatedVersions = [...(msg.versions || [])];
+                const currentIdx = msg.currentVersionIndex ?? 0;
+                updatedVersions[currentIdx] = {
+                  ...updatedVersions[currentIdx],
+                  answer: '',
+                  content: '',
+                };
+                return { ...msg, versions: updatedVersions, content: '', streamingAnswer: '' };
+              }));
+            },
+          }
         );
       }
     } catch (error) {
