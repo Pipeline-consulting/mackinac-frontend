@@ -61,7 +61,7 @@ const handler = async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    const canAccess = await userCanAccessBillTracker(supabaseClient, user.id);
+    const canAccess = userCanAccessBillTracker(user.email);
     if (!canAccess) {
       return jsonResponse({ error: "Bill Tracker access required" }, 403);
     }
