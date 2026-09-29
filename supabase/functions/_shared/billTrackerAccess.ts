@@ -1,16 +1,12 @@
-export async function userCanAccessBillTracker(
-  supabaseClient: { from: (table: string) => any },
-  userId: string
-): Promise<boolean> {
-  const { data, error } = await supabaseClient
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .in("role", ["admin", "bill_tracker"]);
+const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
 
-  if (error) {
-    throw error;
-  }
+export function isMackinacOrgEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const at = email.lastIndexOf("@");
+  if (at < 0) return false;
+  return email.slice(at + 1).trim().toLowerCase() === MACKINAC_EMAIL_DOMAIN;
+}
 
-  return Boolean(data && data.length > 0);
+export function userCanAccessBillTracker(email?: string | null): boolean {
+  return isMackinacOrgEmail(email);
 }
