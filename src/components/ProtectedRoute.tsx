@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
   requiredRole?: string;
   /** User must have at least one of these roles (lowercase DB values). */
   requiredAnyRole?: string[];
-  /** Logged-in @mackinac.org account. Miss sends the user to /chat. */
+  /** @mackinac.org login, or an external account granted bill_tracker. Miss sends the user to /chat. */
   requireBillTracker?: boolean;
 }
 

@@ -8,7 +8,8 @@ export function isMackinacOrgEmail(email?: string | null): boolean {
 }
 
 export function canAccessBillTracker(
-  user?: { email?: string | null } | null
+  user?: { email?: string | null; roles?: string[] | null } | null
 ): boolean {
-  return isMackinacOrgEmail(user?.email);
+  if (isMackinacOrgEmail(user?.email)) return true;
+  return Boolean(user?.roles?.includes("bill_tracker"));
 }
