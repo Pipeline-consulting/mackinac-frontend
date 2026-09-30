@@ -2,6 +2,28 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.21 (2026-09-30)
+
+### Highlights
+- **Admins can grant Bill Tracker to emails outside `@mackinac.org`:** A `@mackinac.org` login still opens Feed automatically. The Members switch stays on for those addresses and shows "Included with Mackinac account"; an admin cannot turn it off. For any other email, an admin can turn Bill Tracker on or off, and the invite dialog shows "Grant Bill Tracker" when the address is not `@mackinac.org`. Feed, `/feed/backfill`, and the nav follow that grant. `/expert-response` stays public.
+
+### Technical details
+- Full commit range: `v0.3.20..v0.3.21`
+- Diff summary: 9 files changed, 175 insertions(+), 17 deletions(-)
+- Migrations: `20260930170000_bill_tracker_operator_allowlist.sql`, then `20260930180000_bill_tracker_external_role.sql` (replaces `can_access_bill_tracker`: Mackinac domain, or the `bill_tracker` role)
+- App: `src/lib/roles.ts` (`canAccessBillTracker`), `src/components/ProtectedRoute.tsx`, `src/pages/SettingsPage.tsx`
+- Edge functions: `send-expert-request`, `send-private-visibility-alert` (`supabase/functions/_shared/billTrackerAccess.ts`)
+
+### Commits
+- `bbba217` / `#133` - Let admins grant Bill Tracker to emails outside `@mackinac.org`.
+
+### Deployment notes
+- Apply `20260930180000_bill_tracker_external_role.sql` on production, and redeploy `send-expert-request` and `send-private-visibility-alert`, **before** this SPA. Apply `20260930170000_bill_tracker_operator_allowlist.sql` first only if that migration is not already recorded; `20260930180000` replaces its function.
+- Deploy **with** backend **v0.3.23**. That API allows a non-Mackinac email on `/bills/*` only when the account has the `bill_tracker` role. A `@mackinac.org` session is still allowed without the role.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.21` at build time if using Sentry.
+
+---
+
 ## v0.3.20 (2026-09-30)
 
 ### Highlights
