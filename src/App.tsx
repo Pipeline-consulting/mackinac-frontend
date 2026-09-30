@@ -112,12 +112,12 @@ const App = () => (
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="ideas" element={<IdeasPage />} />
                           <Route path="feed" element={
-                            <ProtectedRoute requiredAnyRole={["admin", "bill_tracker"]}>
+                            <ProtectedRoute requireBillTracker>
                               <FeedPage />
                             </ProtectedRoute>
                           } />
                           <Route path="feed/backfill" element={
-                            <ProtectedRoute requiredAnyRole={["admin", "bill_tracker"]}>
+                            <ProtectedRoute requireBillTracker>
                               <BillBackfillPage />
                             </ProtectedRoute>
                           } />

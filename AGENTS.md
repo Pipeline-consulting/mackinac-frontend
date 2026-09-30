@@ -78,7 +78,7 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
 - Supabase Auth session via [src/contexts/AuthContext.tsx](src/contexts/AuthContext.tsx) (`persistSession`, `autoRefreshToken`)
 - Roles loaded from `profiles` + `user_roles` (lowercase in DB, e.g. `admin`)
-- [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx) gates Admin routes (`Agents`, `Feedback`) and Bill Tracker (`/feed`, `/feed/backfill` via `requiredAnyRole` admin or `bill_tracker`)
+- [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx) gates Admin routes (`Agents`, `Feedback`) and Bill Tracker (`/feed`, `/feed/backfill` via `requireBillTracker`, `@mackinac.org` email)
 - Inactivity logout: [src/hooks/useInactivityTimeout.ts](src/hooks/useInactivityTimeout.ts) + [src/components/InactivityMonitor.tsx](src/components/InactivityMonitor.tsx)
 - OTP / password reset / invites via Supabase edge functions
 
