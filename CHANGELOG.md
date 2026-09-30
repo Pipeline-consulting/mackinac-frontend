@@ -2,6 +2,28 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.20 (2026-09-30)
+
+### Highlights
+- **Bill Tracker is open to any `@mackinac.org` login (PIP-1244):** Feed, backfill, and the nav follow the account email. The Members switch shows Included or External and cannot grant or revoke access. The invite checkbox is gone. `/expert-response` stays public. An email outside `@mackinac.org` is sent back to chat, including an admin.
+
+### Technical details
+- Full commit range: `v0.3.19..v0.3.20`
+- Diff summary: 10 files changed, 78 insertions(+), 132 deletions(-)
+- Migration: `20260930100000_open_bill_tracker_to_mackinac_org.sql` replaces `can_access_bill_tracker`
+- App: `src/lib/roles.ts`, `src/components/ProtectedRoute.tsx` (`requireBillTracker`), `src/App.tsx`, `src/pages/SettingsPage.tsx`
+- Edge functions: `send-expert-request`, `send-private-visibility-alert` (`supabase/functions/_shared/billTrackerAccess.ts`)
+
+### Commits
+- `d4a2542` / `#131` - Open Bill Tracker to any `@mackinac.org` login (PIP-1244).
+
+### Deployment notes
+- Apply `20260930100000_open_bill_tracker_to_mackinac_org.sql` on production, and redeploy `send-expert-request` and `send-private-visibility-alert`, **before** this SPA.
+- Deploy **with** backend **v0.3.22**. The PIP-1126 role migrations stay applied. The `bill_tracker` role no longer opens the feed.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.20` at build time if using Sentry.
+
+---
+
 ## v0.3.19 (2026-09-28)
 
 ### Highlights
