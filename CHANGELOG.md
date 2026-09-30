@@ -5,7 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## v0.3.20 (2026-09-30)
 
 ### Highlights
-- **Bill Tracker is open to any `@mackinac.org` login (PIP-1244):** Feed, backfill, and the nav follow the account email. The Members switch shows Included or External and cannot grant or revoke access. The invite checkbox is gone. `/expert-response` stays public. An email outside `@mackinac.org` is sent back to chat, including an admin.
+- **Bill Tracker is open to any `@mackinac.org` login (PIP-1244):** This reverses the PIP-1126 role gate. Feed, `/feed/backfill`, and the nav follow the account email. Case does not matter. A logged-in user whose email ends in `@mackinac.org` can open the feed, set a position, and use the bill AI tools without a `bill_tracker` row. The Members switch shows "Included with Mackinac account" or "External" and cannot grant or revoke access. The invite dialog no longer has "Grant Bill Tracker". An email outside `@mackinac.org` is sent back to chat, including an admin or someone who already has a `bill_tracker` row. `/expert-response` stays public. The migration replaces `can_access_bill_tracker`, so existing bill policies follow the email rule. `send-expert-request` and `send-private-visibility-alert` check that same email.
 
 ### Technical details
 - Full commit range: `v0.3.19..v0.3.20`
