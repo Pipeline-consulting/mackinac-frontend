@@ -13,8 +13,9 @@ import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "luc
 import { StandardTable, type ColumnDef } from '@/components/standard-table';
 import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
+import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
-import { canAccessBillTracker } from "../lib/roles";
+import { canAccessBillTracker, isMackinacOrgEmail } from "../lib/roles";
 
 interface TeamMember {
   id: string;
@@ -49,6 +50,7 @@ export default function SettingsPage() {
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberEmail, setNewMemberEmail] = useState("");
   const [newMemberRole, setNewMemberRole] = useState("user");
+  const [newMemberGrantBillTracker, setNewMemberGrantBillTracker] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
   // Team members from Supabase
@@ -290,7 +292,7 @@ export default function SettingsPage() {
       console.log('Creating user with role:', newMemberRole);
       
       // Use admin API to create user without triggering Supabase's default email
-      const { error: createError } = await supabase.functions.invoke('manage-user-roles', {
+      const { data: createData, error: createError } = await supabase.functions.invoke('manage-user-roles', {
         body: {
           action: 'create',
           email: newMemberEmail,
@@ -308,12 +310,36 @@ export default function SettingsPage() {
         return;
       }
 
+      const grantBillTracker = newMemberGrantBillTracker && !isMackinacOrgEmail(newMemberEmail);
+      let billTrackerGrantFailed = false;
+      if (grantBillTracker) {
+        const createdUserId = createData?.user_id as string | undefined;
+        if (!createdUserId) {
+          billTrackerGrantFailed = true;
+        } else {
+          const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
+            body: {
+              action: 'assign',
+              target_user_id: createdUserId,
+              role: 'bill_tracker'
+            }
+          });
+          if (grantError) {
+            billTrackerGrantFailed = true;
+          }
+        }
+      }
+
       toast.success(`Invitation sent to ${newMemberEmail}. They will receive a branded email.`);
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
       setNewMemberRole("user");
+      setNewMemberGrantBillTracker(false);
       setIsInviteModalOpen(false);
       
       // Reload members
@@ -362,17 +388,36 @@ export default function SettingsPage() {
         });
       }
 
+      const grantBillTracker = newMemberGrantBillTracker && !isMackinacOrgEmail(newMemberEmail);
+      let billTrackerGrantFailed = false;
+      if (grantBillTracker) {
+        const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
+          body: {
+            action: 'assign',
+            target_user_id: data.user.id,
+            role: 'bill_tracker'
+          }
+        });
+        if (grantError) {
+          billTrackerGrantFailed = true;
+        }
+      }
+
       // Generate invite link
       const inviteToken = btoa(`${data.user.id}:${newMemberRole}:${Date.now()}`);
       const inviteLink = `${window.location.origin}/login?invite=${inviteToken}&email=${encodeURIComponent(newMemberEmail)}`;
       
       await navigator.clipboard.writeText(inviteLink);
       toast.success("Invite link copied to clipboard!");
+      if (billTrackerGrantFailed) {
+        toast.error('User created but Bill Tracker grant failed — grant it from the Members table');
+      }
       
       // Reset form and close modal
       setNewMemberName("");
       setNewMemberEmail("");
       setNewMemberRole("user");
+      setNewMemberGrantBillTracker(false);
       setIsInviteModalOpen(false);
       
       // Reload members
@@ -435,6 +480,45 @@ export default function SettingsPage() {
       toast.error('Failed to update role');
     } finally {
       endMemberUpdate(userId);
+    }
+  };
+
+  const handleBillTrackerToggle = async (member: TeamMember, enabled: boolean) => {
+    if (isMackinacOrgEmail(member.email)) {
+      return;
+    }
+    if (!beginMemberUpdate(member.id)) {
+      return;
+    }
+
+    const previous = member;
+    const nextRoles = enabled
+      ? [...new Set([...member.roles, 'bill_tracker'])]
+      : member.roles.filter((role) => role !== 'bill_tracker');
+    patchMember(member.id, (current) => withRoles(current, nextRoles));
+    if (member.id === user?.id) {
+      updateUser({ roles: nextRoles });
+    }
+
+    try {
+      const { error } = await supabase.functions.invoke('manage-user-roles', {
+        body: {
+          action: enabled ? 'assign' : 'revoke',
+          target_user_id: member.id,
+          role: 'bill_tracker'
+        }
+      });
+      if (error) throw error;
+      toast.success(enabled ? 'Bill Tracker access granted' : 'Bill Tracker access revoked');
+    } catch (error) {
+      console.error('Error updating Bill Tracker access:', error);
+      patchMember(member.id, () => previous);
+      if (member.id === user?.id) {
+        updateUser({ roles: previous.roles });
+      }
+      toast.error('Failed to update Bill Tracker access');
+    } finally {
+      endMemberUpdate(member.id);
     }
   };
 
@@ -591,22 +675,23 @@ export default function SettingsPage() {
       id: 'bill_tracker',
       header: 'Bill Tracker',
       cell: (member) => {
-        const included = canAccessBillTracker(member);
+        const mackinac = isMackinacOrgEmail(member.email);
         return (
           <div className="flex items-center gap-2">
             <Switch
-              checked={included}
-              disabled
+              checked={canAccessBillTracker(member)}
+              disabled={mackinac || !isCurrentUserAdmin}
+              onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
               onClick={(e) => e.stopPropagation()}
               aria-label={
-                included
+                mackinac
                   ? `Bill Tracker included for ${member.name}`
-                  : `Bill Tracker unavailable for ${member.name}`
+                  : `Bill Tracker access for ${member.name}`
               }
             />
-            <span className="text-xs text-muted-foreground">
-              {included ? "Included with Mackinac account" : "External"}
-            </span>
+            {mackinac && (
+              <span className="text-xs text-muted-foreground">Included with Mackinac account</span>
+            )}
           </div>
         );
       },
@@ -848,6 +933,18 @@ export default function SettingsPage() {
                           </SelectContent>
                         </Select>
                       </div>
+                      {!isMackinacOrgEmail(newMemberEmail) && (
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="grant-bill-tracker"
+                            checked={newMemberGrantBillTracker}
+                            onCheckedChange={(checked) => setNewMemberGrantBillTracker(checked === true)}
+                          />
+                          <label htmlFor="grant-bill-tracker" className="text-sm font-medium">
+                            Grant Bill Tracker
+                          </label>
+                        </div>
+                      )}
                       <DialogFooter className="gap-2">
                         <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
                           <Copy size={16} />
