@@ -197,7 +197,7 @@ export function AskExpertModal({
           ? "Send to someone not on the roster"
           : step === "manage" || step === "edit"
             ? "Manage experts"
-            : "Ask an expert";
+            : "Assign an expert";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
