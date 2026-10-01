@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   EMAIL_FORMAT_RE,
+  EXPERT_EMAIL_DOMAIN_ERROR,
   expertDisplayName,
+  isAllowedExpertEmail,
   type DbBillExpert,
 } from "@/data/bills";
 
@@ -59,6 +61,9 @@ function normalizeExpertInput(input: SaveExpertInput) {
   }
   if (!EMAIL_FORMAT_RE.test(email)) {
     throw new Error("Enter a valid email address");
+  }
+  if (!isAllowedExpertEmail(email)) {
+    throw new Error(EXPERT_EMAIL_DOMAIN_ERROR);
   }
   return { firstName, lastName, email, focusArea };
 }

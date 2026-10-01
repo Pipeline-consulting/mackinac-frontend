@@ -132,6 +132,24 @@ export function expertDisplayName(
 
 export const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
+const EXPERT_EMAIL_EXCEPTIONS = [
+  "hassan@boostpanda.ai",
+  "brian@pipeline.app",
+] as const;
+
+export const EXPERT_EMAIL_DOMAIN_ERROR =
+  "Expert email must be a @mackinac.org address.";
+
+export function isAllowedExpertEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!EMAIL_FORMAT_RE.test(normalized)) return false;
+  const at = normalized.lastIndexOf("@");
+  if (at < 0) return false;
+  if (normalized.slice(at + 1) === MACKINAC_EMAIL_DOMAIN) return true;
+  return (EXPERT_EMAIL_EXCEPTIONS as readonly string[]).includes(normalized);
+}
+
 /** Columns safe to select in the app — never include token_hash. */
 export const EXPERT_REQUEST_LIST_SELECT =
   "id, bill_id, expert_id, expert_name, expert_email, note, requested_by, requested_at, status, response_position, response_priority, response_reasoning, responded_at, email_sent_at, email_error";
