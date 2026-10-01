@@ -407,7 +407,7 @@ export function BillDetailSheet({
                   <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                        Ask an expert
+                        Assign an expert
                       </div>
                       <p className="text-[13.5px] text-slate-600">
                         Not settled? Send this bill to one expert for a position.
@@ -418,7 +418,7 @@ export function BillDetailSheet({
                       className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
                       onClick={() => setAskExpertOpen(true)}
                     >
-                      Ask an expert
+                      Assign an expert
                     </Button>
                   </div>
                 </div>
