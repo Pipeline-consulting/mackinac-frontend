@@ -400,6 +400,20 @@ export interface DbBillDocument {
   updated_at: string;
 }
 
+export interface DbFiscalAgencyAnalysis {
+  id: string;
+  agency: "HFA" | "SFA";
+  title: string | null;
+  analysis_stage: string;
+  analysis_date: string | null;
+  link_text: string;
+  file_url: string;
+  file_ext: string;
+  page_count: number | null;
+  session: string;
+  content?: string | null;
+}
+
 /** Feed card / list row shape (legislature fields + optional relevance + MCPP). */
 export interface FeedBill {
   id: string;
