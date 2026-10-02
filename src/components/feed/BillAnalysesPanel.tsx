@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ContentParser } from "@/components/ContentParser";
 import { useBillAnalysisContent } from "@/hooks/useBillDetail";
 import type { DbFiscalAgencyAnalysis } from "@/data/bills";
+import { formatFiscalAnalysisBody } from "@/utils/formatFiscalAnalysis";
 
 interface BillAnalysesPanelProps {
   analyses: DbFiscalAgencyAnalysis[];
@@ -26,6 +28,10 @@ export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
 
   const selected = analyses.find((item) => item.id === selectedId) ?? null;
   const body = useBillAnalysisContent(selectedId);
+  const formattedBody = useMemo(
+    () => formatFiscalAnalysisBody(body.data?.content) || body.data?.content || "",
+    [body.data?.content]
+  );
 
   if (analyses.length === 0) {
     return (
@@ -97,9 +103,18 @@ export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
               Open official PDF on legislature.mi.gov
               <ExternalLink className="h-3 w-3" />
             </a>
-            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">
-              {body.data?.content || "No extracted text for this file."}
-            </p>
+            {formattedBody ? (
+              <div className="mt-4">
+                <ContentParser
+                  content={formattedBody}
+                  className="prose prose-sm max-w-none prose-headings:font-semibold"
+                />
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">
+                No extracted text for this file.
+              </p>
+            )}
           </>
         ) : null}
       </div>
