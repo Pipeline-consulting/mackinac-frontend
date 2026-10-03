@@ -1,10 +1,5 @@
 import { formatLocalDate } from './dateUtils';
 import { constructSourceUrl } from './urlUtils';
-import {
-  formatFiscalAnalysisBody,
-  isFiscalAnalysisDocument,
-  resolveFiscalAnalysisTitle,
-} from './formatFiscalAnalysis';
 
 interface DocumentData {
   source: string;
@@ -443,27 +438,6 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         String(pickFirst(doc_data.section_number, rawData?.section_number) || ''),
         String(pickFirst(doc_data.source_url, rawData?.source_url) || '')
       )
-    };
-
-  } else if (isFiscalAnalysisDocument({ ...rawData, ...doc_data, source })) {
-    // GET /documents/{id} returns empty top-level content (same as
-    // Constitution). pickFirst must skip that empty string so the
-    // PDF extract in raw_data.content is what we format.
-    const rawContent = String(pickFirst(doc_data.content, rawData?.content) || '');
-    content = formatFiscalAnalysisBody(rawContent) || 'No content available';
-    const fileUrl = String(
-      pickFirst(doc_data.file_url, rawData?.file_url, doc_data.source_url, rawData?.source_url) || ''
-    );
-
-    metadata = {
-      title: resolveFiscalAnalysisTitle(
-        { ...rawData, ...doc_data, content: rawContent },
-        baseTitle
-      ),
-      last_updated: pickFirst(doc_data.analysis_date, rawData?.analysis_date)
-        ? formatLocalDate(String(pickFirst(doc_data.analysis_date, rawData?.analysis_date)))
-        : undefined,
-      source_url: fileUrl || undefined,
     };
 
   } else {

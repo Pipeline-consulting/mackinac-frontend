@@ -5,7 +5,6 @@ import {
   type DbBillDocument,
   type DbBillNote,
   type DbBillStatusHistory,
-  type DbFiscalAgencyAnalysis,
   mapDbBillToFeedBill,
   type FeedBill,
 } from "@/data/bills";
@@ -16,7 +15,6 @@ export interface BillDetailData {
   history: DbBillStatusHistory[];
   documents: DbBillDocument[];
   notes: DbBillNote[];
-  analyses: DbFiscalAgencyAnalysis[];
   /** Display name/email for bill.positionSetBy, when resolvable. */
   positionSetterLabel: string | null;
 }
@@ -144,12 +142,6 @@ export function useBillDetail(billId: string | null) {
         history: (historyRes.data ?? []) as DbBillStatusHistory[],
         documents: (docsRes.data ?? []) as DbBillDocument[],
         notes: notesMissing ? [] : normalizeNotes(notesRes.data ?? []),
-        analyses: await fetchFiscalAnalysesForBill({
-          billId,
-          legislativeCycle: raw.legislative_cycle,
-          billType: raw.bill_type,
-          billNumber: raw.bill_number,
-        }),
         positionSetterLabel,
       };
     },
@@ -172,79 +164,6 @@ export function useBillDocumentHtml(documentId: string | null) {
 
       if (error) throw error;
       return data as BillDocumentHtml;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-const ANALYSIS_LIST_SELECT =
-  "id,agency,title,analysis_stage,analysis_date,link_text,file_url,file_ext,page_count,session";
-
-function isMissingFiscalTable(error: { message?: string; code?: string } | null) {
-  if (!error?.message) return false;
-  return /fiscal_agency|does not exist|schema cache|pgrst/i.test(error.message);
-}
-
-async function fetchFiscalAnalysesForBill(args: {
-  billId: string;
-  legislativeCycle: string;
-  billType: string;
-  billNumber: string;
-}): Promise<DbFiscalAgencyAnalysis[]> {
-  const byId = await supabase
-    .from("fiscal_agency_analysis_bills")
-    .select("analysis_id")
-    .eq("bill_id", args.billId);
-
-  if (byId.error) {
-    if (isMissingFiscalTable(byId.error)) return [];
-    throw byId.error;
-  }
-
-  let analysisIds = (byId.data ?? []).map((row) => row.analysis_id);
-
-  if (analysisIds.length === 0) {
-    const byNumber = await supabase
-      .from("fiscal_agency_analysis_bills")
-      .select("analysis_id")
-      .eq("legislative_cycle", args.legislativeCycle)
-      .eq("bill_type", args.billType)
-      .eq("bill_number", args.billNumber);
-    if (byNumber.error) {
-      if (isMissingFiscalTable(byNumber.error)) return [];
-      throw byNumber.error;
-    }
-    analysisIds = (byNumber.data ?? []).map((row) => row.analysis_id);
-  }
-
-  if (analysisIds.length === 0) return [];
-
-  const uniqueIds = [...new Set(analysisIds)];
-  const { data, error } = await supabase
-    .from("fiscal_agency_analyses")
-    .select(ANALYSIS_LIST_SELECT)
-    .in("id", uniqueIds)
-    .eq("status", "extracted")
-    .order("analysis_date", { ascending: true });
-
-  if (error && isMissingFiscalTable(error)) return [];
-  if (error) throw error;
-  return (data ?? []) as DbFiscalAgencyAnalysis[];
-}
-
-export function useBillAnalysisContent(analysisId: string | null) {
-  return useQuery({
-    queryKey: ["bills", "fiscal-analysis", analysisId],
-    enabled: Boolean(analysisId),
-    queryFn: async () => {
-      if (!analysisId) throw new Error("No analysis id");
-      const { data, error } = await supabase
-        .from("fiscal_agency_analyses")
-        .select("id,content,title,file_url,agency,analysis_stage,analysis_date,link_text,page_count")
-        .eq("id", analysisId)
-        .single();
-      if (error) throw error;
-      return data;
     },
     staleTime: 5 * 60 * 1000,
   });

@@ -12,7 +12,6 @@ const SOURCE_BADGE_LABELS: Record<string, string> = {
   'Mackinac Website Publications/Articles': 'Publication',
   'Michigan Constitution Archive': 'Constitution',
   'Michigan Attorney General Opinions': 'AG Opinion',
-  'Michigan House and Senate Fiscal Agency Analyses': 'Fiscal analysis',
 };
 
 const SOURCE_BADGE_STYLES: Record<string, string> = {
@@ -21,7 +20,6 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
   'Mackinac Website Publications/Articles': 'bg-emerald-100 text-emerald-700',
   'Michigan Constitution Archive': 'bg-purple-100 text-purple-700',
   'Michigan Attorney General Opinions': 'bg-rose-100 text-rose-700',
-  'Michigan House and Senate Fiscal Agency Analyses': 'bg-sky-100 text-sky-700',
 };
 
 const DEFAULT_BADGE_STYLE = 'bg-muted text-muted-foreground';

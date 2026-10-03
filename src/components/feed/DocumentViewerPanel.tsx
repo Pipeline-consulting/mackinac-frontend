@@ -26,7 +26,6 @@ import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
-import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -257,18 +256,13 @@ export function DocumentViewerPanel({
   const transformedRegulation = useMemo(() => {
     if (!documentData) return null;
     const content = documentData.raw_data || documentData;
-    const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
-    const fiscalChrome = fiscal
-      ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
-      : null;
 
     return {
       id: content._id || documentData.id || docId,
-      title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
+      title: content.title || content.section_number || 'Untitled Regulation',
       regulationId: content.section_number || content._id || documentData.id || docId,
       department: documentData.source || content.source || 'Unknown Department',
       division:
-        fiscalChrome?.division ||
         content.act_info?.act_description ||
         [content.article_name, content.article_title].filter(Boolean).join(' - ') ||
         'Regulatory Affairs',
@@ -278,17 +272,14 @@ export function DocumentViewerPanel({
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: fiscalChrome?.sourceUrl || constructSourceUrl(
+      sourceUrl: constructSourceUrl(
         documentData.source || content.source,
         documentData.section_number || content.section_number,
         content.source_url || documentData.source_url
       ),
       bureau: documentData.bureau,
-      section_number: fiscal
-        ? ''
-        : documentData.section_number || content.section_number || String(content.section_id || ''),
-      last_updated: fiscalChrome?.analysisDate
-        || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
+      section_number: documentData.section_number || content.section_number || String(content.section_id || ''),
+      last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
       effective_status: documentData.effective_status,
       content: documentData.content,
       source: documentData.source,
@@ -515,9 +506,7 @@ export function DocumentViewerPanel({
                     }
                     className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline shrink-0"
                   >
-                    {isFiscalAnalysisDocument(documentData || transformedRegulation)
-                      ? "Official PDF"
-                      : "Source"}
+                    Source
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </>
