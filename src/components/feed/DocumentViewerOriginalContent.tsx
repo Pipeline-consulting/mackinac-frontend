@@ -3,7 +3,9 @@ import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
+import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
 import { ContentParser } from "@/components/ContentParser";
+import { isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -46,7 +48,24 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
     <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick}>
       <div ref={contentRef} className="w-full">
         <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
-          {formattedDocument.source === "Michigan Administrative Code" ? (
+          {isFiscalAnalysisDocument(formattedDocument) ? (
+            <FiscalAnalysisFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              agency={formattedDocument.raw_data?.agency}
+              analysisStage={formattedDocument.raw_data?.analysis_stage}
+              analysisDate={formattedDocument.raw_data?.analysis_date}
+              bills={formattedDocument.raw_data?.bills}
+              publicActs={formattedDocument.raw_data?.public_acts}
+              fileUrl={formattedDocument.metadata?.source_url || formattedDocument.raw_data?.file_url}
+              pageCount={formattedDocument.raw_data?.page_count}
+              session={formattedDocument.raw_data?.session}
+              disclaimer={formattedDocument.raw_data?.disclaimer}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : formattedDocument.source === "Michigan Administrative Code" ? (
             <MACDocumentFormatter
               content={formattedDocument.content}
               title={formattedDocument.metadata?.title}

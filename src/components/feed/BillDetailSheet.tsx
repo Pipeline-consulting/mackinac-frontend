@@ -45,6 +45,7 @@ import {
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
@@ -118,6 +119,7 @@ export function BillDetailSheet({
   );
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
+  const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
   const fullTextUrl = data?.raw.full_text_url ?? null;
   const positionSetterLabel = data?.positionSetterLabel;
@@ -445,6 +447,10 @@ export function BillDetailSheet({
                 <TabsTrigger value="documents">
                   Documents
                   {documents.length > 0 ? ` (${documents.length})` : ""}
+                </TabsTrigger>
+                <TabsTrigger value="analyses">
+                  Analyses
+                  {analyses.length > 0 ? ` (${analyses.length})` : ""}
                 </TabsTrigger>
                 <TabsTrigger value="full-text">Full text</TabsTrigger>
               </TabsList>
@@ -804,6 +810,10 @@ export function BillDetailSheet({
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
+                </TabsContent>
+
+                <TabsContent value="analyses" className="mt-4">
+                  <BillAnalysesPanel analyses={analyses} />
                 </TabsContent>
 
                 <TabsContent value="full-text" className="mt-4">

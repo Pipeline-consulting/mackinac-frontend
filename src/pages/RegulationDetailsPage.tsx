@@ -42,6 +42,7 @@ import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
+import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
@@ -49,6 +50,7 @@ import { formatLocalDate } from "@/utils/dateUtils";
 import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
+import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -201,12 +203,18 @@ export default function RegulationDetailsPage() {
     const content = documentData.raw_data || documentData;
     console.log('[RegulationDetailsPage] useMemo: Transforming document to regulation:', JSON.stringify(content, null, 2));
 
+    const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
+    const fiscalChrome = fiscal
+      ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
+      : null;
+
     return {
       id: content._id || documentData.id || id,
-      title: content.title || content.section_number || 'Untitled Regulation',
+      title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
       regulationId: content.section_number || content._id || documentData.id || id,
       department: documentData.source || content.source || 'Unknown Department',
       division:
+        fiscalChrome?.division ||
         content.act_info?.act_description ||
         [content.article_name, content.article_title].filter(Boolean).join(' - ') ||
         'Regulatory Affairs',
@@ -216,25 +224,29 @@ export default function RegulationDetailsPage() {
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: constructSourceUrl(
+      sourceUrl: fiscalChrome?.sourceUrl || constructSourceUrl(
         documentData.source || content.source,
         documentData.section_number || content.section_number,
         content.source_url || documentData.source_url
       ),
       bureau: documentData.bureau,
-      section_number: documentData.section_number || content.section_number || String(content.section_id || ''),
-      last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
+      section_number: fiscal
+        ? ''
+        : documentData.section_number || content.section_number || String(content.section_id || ''),
+      last_updated: fiscalChrome?.analysisDate
+        || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
       effective_status: documentData.effective_status,
       content: documentData.content,
       source: documentData.source,
       metadata: {
-        title: content.title || content.section_number || 'Untitled Regulation',
+        title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
         department: documentData.source || content.source || 'Unknown Department',
         bureau: documentData.bureau,
-        section_number: documentData.section_number,
-        last_updated: content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated,
+        section_number: fiscal ? '' : documentData.section_number,
+        last_updated: fiscalChrome?.analysisDate
+          || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
         effective_status: documentData.effective_status,
-        source_url: constructSourceUrl(
+        source_url: fiscalChrome?.sourceUrl || constructSourceUrl(
           documentData.source || content.source,
           documentData.section_number || content.section_number,
           content.source_url || documentData.source_url
@@ -572,7 +584,9 @@ export default function RegulationDetailsPage() {
                       <>
                         <span>•</span>
                         <span>
-                          Last Updated: {(finalRegulation as any).last_updated}
+                          {isFiscalAnalysisDocument(formattedDocument || finalRegulation)
+                            ? (finalRegulation as any).last_updated
+                            : `Last Updated: ${(finalRegulation as any).last_updated}`}
                         </span>
                       </>
                     )}
@@ -595,7 +609,9 @@ export default function RegulationDetailsPage() {
                           }}
                           className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
                         >
-                          View {(finalRegulation as any).section_number || 'Source Document'}
+                          {isFiscalAnalysisDocument(formattedDocument || finalRegulation)
+                            ? 'Official PDF'
+                            : `View ${(finalRegulation as any).section_number || 'Source Document'}`}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </>
@@ -739,7 +755,24 @@ export default function RegulationDetailsPage() {
                           </div>
                         ) : formattedDocument ? (
                           <div className="mx-auto w-full max-w-[1000px]">
-                            {formattedDocument.source === 'Michigan Administrative Code' ? (
+                            {isFiscalAnalysisDocument(formattedDocument) ? (
+                              <FiscalAnalysisFormatter
+                                content={formattedDocument.content}
+                                title={formattedDocument.metadata?.title}
+                                agency={formattedDocument.raw_data?.agency}
+                                analysisStage={formattedDocument.raw_data?.analysis_stage}
+                                analysisDate={formattedDocument.raw_data?.analysis_date}
+                                bills={formattedDocument.raw_data?.bills}
+                                publicActs={formattedDocument.raw_data?.public_acts}
+                                fileUrl={formattedDocument.metadata?.source_url || formattedDocument.raw_data?.file_url}
+                                pageCount={formattedDocument.raw_data?.page_count}
+                                session={formattedDocument.raw_data?.session}
+                                disclaimer={formattedDocument.raw_data?.disclaimer}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : formattedDocument.source === 'Michigan Administrative Code' ? (
                               <MACDocumentFormatter 
                                 content={formattedDocument.content}
                                 title={formattedDocument.metadata?.title}
