@@ -2,37 +2,186 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
-## Unreleased
+## v0.3.21 (2026-09-30)
 
 ### Highlights
-- **Bill Documents lists HFA/SFA analyses (PIP-1275):** The Documents tab includes House and Senate Fiscal Agency rows (badge **Fiscal analysis**) after the bill versions. View text opens the existing Analyses tab on that file. Analyses stays. The same PDF is not listed twice.
-- **Fiscal analysis citation page (PIP-1275):** Opening an HFA/SFA citation (`/regulation/{id}` and the chat right-hand viewer) renders a staff-analysis memo — disclaimer, agency/stage/date, bills and Public Acts, official PDF, and sectioned body (Summary, Content, Rationale, Arguments, Fiscal Impact). The PDF extract is still one run-on string in Mongo; `formatFiscalAnalysis.ts` strips page letterhead and turns the known headers into markdown. Same formatter is used on the Bill Tracker Analyses tab.
-- **Fiscal analysis citation badge (PIP-1275):** Chat/Library recently-viewed chips label `Michigan House and Senate Fiscal Agency Analyses` as Fiscal analysis. Ship with the backend corpus ingest.
-- **Bill detail Analyses tab (PIP-1275):** Enacted-bill House and Senate Fiscal Agency analyses from `fiscal_agency_analyses`. List, extracted text, and the official PDF link. Missing tables render empty. Migration `20261002160000_fiscal_agency_analyses.sql` is already on prod.
-- **Bill Tracker for external emails:** `@mackinac.org` logins still open Feed automatically, and that switch stays on. An admin can turn Bill Tracker on or off for any other email. The invite dialog can grant it when the address is not `@mackinac.org`. Migrations `20260930170000_bill_tracker_operator_allowlist.sql` and `20260930180000_bill_tracker_external_role.sql`. Redeploy `send-expert-request` and `send-private-visibility-alert` with this SPA, and ship with the backend that honors the `bill_tracker` role on `/bills/*`.
-- **Bill Tracker is open to any `@mackinac.org` login (PIP-1244):** Feed, backfill, and the nav follow the account email. The Members switch shows Included or External and cannot grant or revoke access. The invite checkbox is gone. `/expert-response` stays public. Apply `20260930100000_open_bill_tracker_to_mackinac_org.sql` and redeploy `send-expert-request` and `send-private-visibility-alert` before this SPA. Ship with the backend that checks the same email on `/bills/*`.
-- **Chat shows one answer after the agent's self-check (PIP-1242):** On the agentic stream's `answer_reset` frame, send, auto-send, and regenerate clear the streamed draft, and the `final` frame now replaces the streamed text, so a retried answer is no longer stitched onto the first draft. Classic chat never sends `answer_reset` and looks the same. `src/lib/api.ts` (`options.onAnswerReset`), `src/pages/ChatPage.tsx`. Ship with the backend change that emits the frame; older backends are unaffected.
-- **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings can grant/revoke and copy a user list. `/expert-response` stays public. Railway `/bills/*` now sends a Supabase Bearer token.
-- **Bills scrape-run table (PIP-1106, not applied):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it. Apply before the backend `--push-supabase` sync job is turned on.
+- **Admins can grant Bill Tracker to emails outside `@mackinac.org`:** A `@mackinac.org` login still opens Feed automatically. The Members switch stays on for those addresses and shows "Included with Mackinac account"; an admin cannot turn it off. For any other email, an admin can turn Bill Tracker on or off, and the invite dialog shows "Grant Bill Tracker" when the address is not `@mackinac.org`. Feed, `/feed/backfill`, and the nav follow that grant. `/expert-response` stays public.
+
+### Technical details
+- Full commit range: `v0.3.20..v0.3.21`
+- Diff summary: 9 files changed, 175 insertions(+), 17 deletions(-)
+- Migrations: `20260930170000_bill_tracker_operator_allowlist.sql`, then `20260930180000_bill_tracker_external_role.sql` (replaces `can_access_bill_tracker`: Mackinac domain, or the `bill_tracker` role)
+- App: `src/lib/roles.ts` (`canAccessBillTracker`), `src/components/ProtectedRoute.tsx`, `src/pages/SettingsPage.tsx`
+- Edge functions: `send-expert-request`, `send-private-visibility-alert` (`supabase/functions/_shared/billTrackerAccess.ts`)
+
+### Commits
+- `bbba217` / `#133` - Let admins grant Bill Tracker to emails outside `@mackinac.org`.
+
+### Deployment notes
+- Apply `20260930180000_bill_tracker_external_role.sql` on production, and redeploy `send-expert-request` and `send-private-visibility-alert`, **before** this SPA. Apply `20260930170000_bill_tracker_operator_allowlist.sql` first only if that migration is not already recorded; `20260930180000` replaces its function.
+- Deploy **with** backend **v0.3.23**. That API allows a non-Mackinac email on `/bills/*` only when the account has the `bill_tracker` role. A `@mackinac.org` session is still allowed without the role.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.21` at build time if using Sentry.
+
+---
+
+## v0.3.20 (2026-09-30)
+
+### Highlights
+- **Bill Tracker is open to any `@mackinac.org` login (PIP-1244):** This reverses the PIP-1126 role gate. Feed, `/feed/backfill`, and the nav follow the account email. Case does not matter. A logged-in user whose email ends in `@mackinac.org` can open the feed, set a position, and use the bill AI tools without a `bill_tracker` row. The Members switch shows "Included with Mackinac account" or "External" and cannot grant or revoke access. The invite dialog no longer has "Grant Bill Tracker". An email outside `@mackinac.org` is sent back to chat, including an admin or someone who already has a `bill_tracker` row. `/expert-response` stays public. The migration replaces `can_access_bill_tracker`, so existing bill policies follow the email rule. `send-expert-request` and `send-private-visibility-alert` check that same email.
+
+### Technical details
+- Full commit range: `v0.3.19..v0.3.20`
+- Diff summary: 10 files changed, 78 insertions(+), 132 deletions(-)
+- Migration: `20260930100000_open_bill_tracker_to_mackinac_org.sql` replaces `can_access_bill_tracker`
+- App: `src/lib/roles.ts`, `src/components/ProtectedRoute.tsx` (`requireBillTracker`), `src/App.tsx`, `src/pages/SettingsPage.tsx`
+- Edge functions: `send-expert-request`, `send-private-visibility-alert` (`supabase/functions/_shared/billTrackerAccess.ts`)
+
+### Commits
+- `d4a2542` / `#131` - Open Bill Tracker to any `@mackinac.org` login (PIP-1244).
+
+### Deployment notes
+- Apply `20260930100000_open_bill_tracker_to_mackinac_org.sql` on production, and redeploy `send-expert-request` and `send-private-visibility-alert`, **before** this SPA.
+- Deploy **with** backend **v0.3.22**. The PIP-1126 role migrations stay applied. The `bill_tracker` role no longer opens the feed.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.20` at build time if using Sentry.
+
+---
+
+## v0.3.19 (2026-09-28)
+
+### Highlights
+- **Chat shows one answer after the agent's self-check (PIP-1242):** On the agentic stream's `answer_reset` frame, send, auto-send, and regenerate clear the streamed draft, and the `final` frame now replaces the streamed text, so a retried answer is no longer stitched onto the first draft. Classic chat never sends `answer_reset` and looks the same.
+
+### Technical details
+- Full commit range: `v0.3.18..v0.3.19`
+- Diff summary: 3 files changed, 40 insertions(+), 4 deletions(-)
+- Chat stream: `src/lib/api.ts` (`options.onAnswerReset`), `src/pages/ChatPage.tsx` (send, auto-send, regenerate).
+
+### Commits
+- `e89f857` / `#129` - Drop the streamed draft when the agent retries (PIP-1242).
+
+### Deployment notes
+- Deploy **with** backend **v0.3.21**. This SPA clears the draft on `answer_reset` and shows the checked `final` answer. Shipping the SPA first is safe against the current API, which never sends that frame. Shipping the API first without this SPA leaves the corrected answer saved, while the screen keeps the streamed draft.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.19` at build time if using Sentry.
+
+---
+
+## v0.3.18 (2026-09-25)
+
+### Highlights
+- **Main chat uses the agentic stream:** New messages, prompts auto-sent from the URL, and regenerate call `POST /agentic_chat_stream`. `/simple_chat_stream` stays in the client for callers that do not pass agentic mode. `tool_call` SSE frames are ignored by the UI.
+
+### Technical details
+- Full commit range: `v0.3.17..v0.3.18`
+- Diff summary: 2 files changed, 14 insertions(+), 5 deletions(-)
+- Chat stream: `src/lib/api.ts` (`streamChat` `options.mode`), `src/pages/ChatPage.tsx` (send, auto-send, regenerate).
+
+### Commits
+- `d39b499` / `#127` - Point main chat at the agentic stream.
+
+### Deployment notes
+- Deploy **after or with** backend **v0.3.20**. This SPA calls `/agentic_chat_stream` for main chat. Shipping the SPA first, before that route exists, breaks send, auto-send, and regenerate.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.18` at build time if using Sentry.
+
+---
+
+## v0.3.17 (2026-09-23)
+
+### Highlights
+- **Bill Tracker access (PIP-1126):** Feed is limited to Admins and Members granted `bill_tracker`. Settings grants and revokes without reloading the table, and can copy a user list. `/expert-response` stays public. Railway `/bills/*` sends a Supabase Bearer token.
+- **Relevance badges can move to Formula C (PIP-1078):** Scores from the previous formula stay on the card and can be clicked to regenerate. Excluded bills and low-data badges stay as they are.
+- **Shorter Bill Feed cards (PIP-1125):** Cards no longer repeat the legislature digest, and the first clause is not buried under Amends or tie-bar text. Expert emails use assignment wording.
+- **Bill search prefers the exact number (PIP-1124):** A bare number such as "40" surfaces HB/SB/HR 40 before title hits. "SB 40" resolves to that bill only. Sponsor initials such as "R. Miller" narrow to that legislator.
+- **Bills scrape-run table (PIP-1106):** Migration `20260918010000_bill_scrape_runs.sql` records each list-scan sync. Service-role writes only; the SPA does not read it.
+
+### Technical details
+- Full commit range: `v0.3.16..v0.3.17`
+- Diff summary: 28 files changed, 930 insertions(+), 97 deletions(-)
+- Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch and copy-user-list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer.
+- Formula C badges: `src/components/feed/RelevanceBadge.tsx`, `src/hooks/useComputeRelevance.ts`.
+- Feed cards and search: `src/components/feed/BillCard.tsx`, `src/hooks/useBills.ts`, `src/lib/billSearch.ts`, `src/data/bills.ts`.
+- Expert email wording: `supabase/functions/_shared/ExpertRequestEmail.tsx`.
+- Supabase migration: `20260918010000_bill_scrape_runs.sql`.
+- Also in this cut: `20260908020000_raw_scrape_layer.sql` (PIP-556 raw scrape tables, service-role only) and `20260911150000_quorum_position_history.sql` (already-applied stub; `SELECT 1`).
+
+### Commits
+- `e3c68bf` / `5c8b2cb` / `#122` - Restrict Bill Tracker to admin or `bill_tracker` (PIP-1126).
+- `1ff0ba7` / `#124` - Flip Settings role and Bill Tracker without reloading the table (PIP-1126).
+- `e8e68d9` / `#125` - Let old relevance badges recalculate with Formula C (PIP-1078).
+- `e9613bb` / `#121` - Shorten feed cards and use assignment wording on expert emails (PIP-1125).
+- `3a1bb73` / `#120` - Rank exact bill-number matches first and support sponsor initials (PIP-1124).
+- `a778146` / `#119` - Add `bill_scrape_runs` for the nightly bills list-scan (PIP-1106).
+
+### Deployment notes
+- Deploy with backend **v0.3.19**. The SPA sends Bearer on `/bills/*`; the API checks it.
+- PIP-1126 is already applied on prod (`20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`, plus `manage-user-roles`, `send-expert-request`, and `send-private-visibility-alert`). On any other Supabase project, apply those two migrations and deploy those three functions before the SPA that hides Feed. Admins keep access without a `bill_tracker` row.
+- Apply `20260918010000_bill_scrape_runs.sql` before the backend sync job is turned on with `--push-supabase`.
+- Redeploy `send-expert-request` so expert emails use the assignment wording (PIP-1125).
+- `20260911150000_quorum_position_history.sql` is a history stub for a migration already applied on prod. Do not re-apply it.
+- Apply `20260908020000_raw_scrape_layer.sql` before any `RAW_STORE_BACKEND=supabase` cutover. The SPA does not read those tables. The API default remains Mongo.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.17` at build time if using Sentry.
+
+---
+
+## v0.3.16 (2026-09-16)
+
+### Highlights
 - **Ask-an-Expert position labels match bill detail:** The expert email CTAs and `/expert-response` buttons use Support / Oppose / Neutral / **No position** — the same four labels as the bill detail dropdown. Stored slugs are unchanged.
 - **Ask-an-Expert priority matches bill detail:** `/expert-response` priority is High / Medium / Low only — the same three values as the bill detail dropdown. The extra **None** option is gone; the expert must pick one of those three.
+
+### Technical details
+- Full commit range: `v0.3.15..v0.3.16`
+- Diff summary: 5 files changed, 53 insertions(+), 27 deletions(-)
+- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS` and `PRIORITY_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`; `submit-expert-response` requires `high` / `medium` / `low`
+- Edge functions: `send-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
+
+### Commits
+- `997c0e3` / `#116` - Align Ask-an-Expert position labels with the bill detail dropdown.
+- `6c7e235` / `#117` - Align Ask-an-Expert priority with the bill detail dropdown.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Redeploy edge functions `send-expert-request` (email CTA **No position**) and `submit-expert-response` (priority must be High / Medium / Low). Already-sent mail keeps the old **None** label until resend.
+- Pair with backend **v0.3.18** (already on production). SPA-only release.
+- Set `VITE_SENTRY_RELEASE=v0.3.16` at build/deploy time if using Sentry.
+
+---
+
+## v0.3.15 (2026-09-16)
+
+### Highlights
+- **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`. An in-flight GET is cancelled before Generate/Regenerate so a slow cache fetch cannot overwrite the new text.
+
+### Technical details
+- Full commit range: `v0.3.14..v0.3.15`
+- Diff summary: 5 files changed, 86 insertions(+), 49 deletions(-)
+- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+
+### Commits
+- `bd984df` / `25e553e` / `#114` - Show the cached Library summary after a page refresh.
+
+### Deployment notes
+- No new environment variables and no new migrations.
+- Deploy with backend **v0.3.18** (`GET /summary/{doc_id}`). Deploy the API first or together.
+- Set `VITE_SENTRY_RELEASE=v0.3.15` at build/deploy time if using Sentry.
+
+---
+
+## v0.3.14 (2026-09-16)
+
+### Highlights
 - **Ask an expert on the Bill Tracker (PIP-1074):** Staffers can send a bill to one expert from under the AI suggestion. The expert answers on a no-login page (position, priority, optional reasoning). The answer sits next to the AI suggestion; it does not write the official MCPP position. Anyone can add/edit/deactivate experts (first name, last name, email). The feed card shows the assigned expert; the sidebar filters by expert.
-- **Library AI summaries survive a refresh:** Opening a Library document loads the cached summary via `GET /summary/{doc_id}` instead of keeping it only in memory. Generate still POSTs; Regenerate still sends `force_regenerate=true`.
 - **Library AI Summary generate/regenerate (PIP-1117):** Generate uses cached `POST /summary/{doc_id}`; Regenerate sends `force_regenerate=true`. Failures show the API message on the Summary tab instead of looking like “not generated yet.”
 - **Bill Tracker Summary tab generates a direction-of-effect summary (PIP-1087):** Opening a bill no longer reprints the legislature digest under a fake “AI Summary” badge, and the scraped “Legislature analysis” block is gone. The tab POSTs `/bills/{id}/summary`, which writes a plain-English summary from stored bill HTML. Header duplicate of the digest is removed; feed cards still show the official description (renamed `officialDescription` so it cannot be relabeled AI). Empty AI Suggestion copy is “No suggestion generated yet.”
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
-- Analyses tab (PIP-1275): `BillAnalysesPanel.tsx`, `useBillDetail.ts`, `BillDetailSheet.tsx`; types in `src/integrations/supabase/types.ts`; migration `20261002160000_fiscal_agency_analyses.sql`. Documents tab lists the same rows with `fiscalAnalysisRowLabel` / a Fiscal analysis badge; View text selects that id and opens Analyses.
-- Bill Tracker access (PIP-1244): migration `20260930100000_open_bill_tracker_to_mackinac_org.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requireBillTracker`; Settings column is display-only; edge functions `send-expert-request` and `send-private-visibility-alert` check the email domain
-- Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch + copy user list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer
-- Supabase migration (not applied): `20260918010000_bill_scrape_runs.sql`
+- Full commit range: `v0.3.13..v0.3.14`
+- Diff summary: 34 files changed, 3636 insertions(+), 281 deletions(-)
 - Ask an expert: `src/components/feed/AskExpertModal.tsx`, `ExpertResponseCard.tsx`, `BillDetailSheet.tsx`, `BillCard.tsx`, `FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/pages/ExpertResponsePage.tsx`, `src/hooks/useExperts.ts`, `src/hooks/useExpertRequest.ts`, `src/data/bills.ts`, `src/App.tsx`, `src/contexts/AuthContext.tsx`
 - Cancel only clears `mcpp_positions.expert_id` when a pending row was actually cancelled; assignment-upsert failure stamps `email_error` so Resend shows (PIP-1074 review)
 - Edge functions: `send-expert-request`, `get-expert-request`, `submit-expert-response` + `_shared/ExpertRequestEmail.tsx`
-- Ask-an-Expert labels: `ExpertResponsePage.tsx` uses `POSITION_OPTIONS` and `PRIORITY_OPTIONS`; email CTAs take labels from `POSITION_LABELS` in `send-expert-request`; `submit-expert-response` requires `high` / `medium` / `low`
 - Supabase migration: `20260915180000_expert_roster_and_requests.sql`
-- Library summaries: `src/lib/api.ts` (`getCachedDocumentSummaryByDocId`, `getDocumentSummaryByDocId`), `src/hooks/useSummary.ts` (cancel in-flight GET before Generate/Regenerate), `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
+- Library summaries: `src/lib/api.ts` (`getDocumentSummaryByDocId`), `src/hooks/useSummary.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`
 - Summary tab: `src/hooks/useBillSummary.ts`, `src/lib/api.ts` (`getBillSummary` / `generateBillSummary`), `src/components/feed/BillDetailSheet.tsx`
 - Label audit: `src/data/bills.ts` (`FeedBill.officialDescription`), `BillCard.tsx`, `BackfillRow.tsx`, `AiSuggestionCard.tsx`
 - Supabase migration: `20260914160000_bill_generated_summaries.sql`
@@ -41,14 +190,18 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Supabase migration (apply before the backend that writes `score=1` on floored rows):
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
+### Commits
+- `d06208f` / `31efdee` / `#112` - Add Ask an expert on the Bill Tracker (PIP-1074).
+- `50c12c4` / `4542caf` / `#111` - Generate and regenerate Library summaries, showing API errors (PIP-1117).
+- `232901a` / `d61ebfd` / `aae60cf` / `#110` - Replace the fake AI Summary badge with a generated bill summary (PIP-1087).
+- `4a62182` / `#108` - Keep excluded-topic bills in the feed with a score floor (PIP-1086).
+
 ### Deployment notes
-- Analyses tab (PIP-1275): migration already applied on prod. Apply `20261002160000_fiscal_agency_analyses.sql` on any other Supabase project before this SPA. Ship with the backend scraper PR so rows exist; an empty tab is fine if they do not.
-- Bill Tracker access (PIP-1244): apply `20260930100000_open_bill_tracker_to_mackinac_org.sql` on staging, then prod, and redeploy `send-expert-request` and `send-private-visibility-alert` **before** the SPA that shows Feed to every `@mackinac.org` login. Ship with the backend that allows that email on `/bills/*`. The PIP-1126 role migrations stay applied; the role no longer opens the feed.
-- Bill Tracker access (PIP-1126) is already applied and deployed on **prod** (`20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`, plus `manage-user-roles`, `send-expert-request`, `send-private-visibility-alert`). On any other Supabase project, apply those two migrations and deploy those three functions **before** the SPA that hides Feed. Ship with backend PR 134 so `/bills/*` checks the JWT. Admins keep access without a `bill_tracker` row.
-- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables. Redeploy `send-expert-request` for the “No position” email CTA (already-sent mail keeps the old “None” label until resend). Redeploy `submit-expert-response` so expert priority must be High / Medium / Low.
+- Apply `20260915180000_expert_roster_and_requests.sql` **before** deploying this SPA. Then deploy edge functions `send-expert-request`, `get-expert-request`, and `submit-expert-response`. Reuses existing `RESEND_API_KEY` and `APP_BASE_URL` secrets. No new `VITE_*` variables.
 - Apply `20260914160000_bill_generated_summaries.sql` **before** the matching backend PIP-1087 deploy. Redeploy the SPA and API together.
 - Apply the exclusion-floor migration above on staging, then prod, **before** backend scoring that writes `is_excluded` + `score=1`.
-- Deploy with backend carrying `relevance-v1.2.0` (PIP-1086 floor). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- Deploy with backend **v0.3.17** (Library summaries, generated bill summary, relevance floor, MCL RawStore / identity / conflict repair). Then run the stale-only rescore so previously hidden bills reappear with a score.
+- Set `VITE_SENTRY_RELEASE=v0.3.14` at build/deploy time if using Sentry.
 
 ---
 
