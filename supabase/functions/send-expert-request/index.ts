@@ -18,6 +18,20 @@ const corsHeaders = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
+const EXPERT_EMAIL_EXCEPTIONS = [
+  "hassan@boostpanda.ai",
+  "brian@pipeline.app",
+] as const;
+
+function isAllowedExpertEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(normalized)) return false;
+  const at = normalized.lastIndexOf("@");
+  if (at < 0) return false;
+  if (normalized.slice(at + 1) === MACKINAC_EMAIL_DOMAIN) return true;
+  return (EXPERT_EMAIL_EXCEPTIONS as readonly string[]).includes(normalized);
+}
 
 const STATUS_LABELS: Record<string, string> = {
   introduced: "Introduced",
@@ -213,6 +227,16 @@ const handler = async (req: Request): Promise<Response> => {
     } else {
       return jsonResponse(
         { error: "expertId or oneOff is required", code: "invalid_body" },
+        400
+      );
+    }
+
+    if (!isAllowedExpertEmail(expertEmail)) {
+      return jsonResponse(
+        {
+          error: "Expert email must be a @mackinac.org address",
+          code: "invalid_email_domain",
+        },
         400
       );
     }

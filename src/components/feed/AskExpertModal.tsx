@@ -14,7 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   EMAIL_FORMAT_RE,
+  EXPERT_EMAIL_DOMAIN_ERROR,
   expertDisplayName,
+  isAllowedExpertEmail,
   type DbBillExpert,
 } from "@/data/bills";
 import {
@@ -139,6 +141,10 @@ export function AskExpertModal({
       toast.error("Enter a valid email address");
       return;
     }
+    if (!isAllowedExpertEmail(email)) {
+      toast.error(EXPERT_EMAIL_DOMAIN_ERROR);
+      return;
+    }
     setSelected({ firstName, lastName, email });
     resetForm();
     setStep("confirm");
@@ -197,7 +203,7 @@ export function AskExpertModal({
           ? "Send to someone not on the roster"
           : step === "manage" || step === "edit"
             ? "Manage experts"
-            : "Ask an expert";
+            : "Assign an expert";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

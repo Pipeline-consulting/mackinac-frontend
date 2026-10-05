@@ -45,6 +45,7 @@ import {
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
@@ -58,6 +59,7 @@ import {
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
+  fiscalAnalysisRowLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
   mclSectionFromToken,
@@ -98,6 +100,9 @@ export function BillDetailSheet({
   const toggleNotePin = useToggleBillNotePin();
   const [tab, setTab] = useState("summary");
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
+  const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(
+    null
+  );
   const [noteDraft, setNoteDraft] = useState("");
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [askExpertOpen, setAskExpertOpen] = useState(false);
@@ -107,6 +112,7 @@ export function BillDetailSheet({
     if (!open) return;
     setTab("summary");
     setPreferredDocId(null);
+    setSelectedAnalysisId(null);
     setNoteDraft("");
     setPublishConfirmOpen(false);
     setAskExpertOpen(false);
@@ -118,6 +124,7 @@ export function BillDetailSheet({
   );
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
+  const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
   const fullTextUrl = data?.raw.full_text_url ?? null;
   const positionSetterLabel = data?.positionSetterLabel;
@@ -130,6 +137,17 @@ export function BillDetailSheet({
     setPreferredDocId(documentId);
     setTab("full-text");
   };
+
+  const viewAnalysisText = (analysisId: string) => {
+    setSelectedAnalysisId(analysisId);
+    setTab("analyses");
+  };
+
+  const analysisFileUrls = new Set(analyses.map((item) => item.file_url));
+  const visibleDocuments = documents.filter(
+    (doc) => !analysisFileUrls.has(doc.file_url)
+  );
+  const documentTabCount = visibleDocuments.length + analyses.length;
 
   const handleAddNote = () => {
     if (!billId || !noteDraft.trim()) return;
@@ -407,7 +425,7 @@ export function BillDetailSheet({
                   <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                        Ask an expert
+                        Assign an expert
                       </div>
                       <p className="text-[13.5px] text-slate-600">
                         Not settled? Send this bill to one expert for a position.
@@ -418,7 +436,7 @@ export function BillDetailSheet({
                       className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
                       onClick={() => setAskExpertOpen(true)}
                     >
-                      Ask an expert
+                      Assign an expert
                     </Button>
                   </div>
                 </div>
@@ -444,7 +462,11 @@ export function BillDetailSheet({
                 </TabsTrigger>
                 <TabsTrigger value="documents">
                   Documents
-                  {documents.length > 0 ? ` (${documents.length})` : ""}
+                  {documentTabCount > 0 ? ` (${documentTabCount})` : ""}
+                </TabsTrigger>
+                <TabsTrigger value="analyses">
+                  Analyses
+                  {analyses.length > 0 ? ` (${analyses.length})` : ""}
                 </TabsTrigger>
                 <TabsTrigger value="full-text">Full text</TabsTrigger>
               </TabsList>
@@ -753,13 +775,13 @@ export function BillDetailSheet({
                 </TabsContent>
 
                 <TabsContent value="documents" className="mt-4">
-                  {documents.length === 0 ? (
+                  {documentTabCount === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       No documents available.
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {documents.map((doc) => (
+                      {visibleDocuments.map((doc) => (
                         <li
                           key={doc.id}
                           className="flex items-stretch gap-2 rounded-md border p-3"
@@ -791,6 +813,51 @@ export function BillDetailSheet({
                           </button>
                         </li>
                       ))}
+                      {analyses.map((item) => (
+                        <li
+                          key={`analysis-${item.id}`}
+                          className="flex items-stretch gap-2 rounded-md border p-3"
+                        >
+                          <a
+                            href={item.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">
+                                {fiscalAnalysisRowLabel(item)}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">
+                                  Fiscal analysis
+                                </Badge>
+                                <p className="text-xs text-muted-foreground">
+                                  {item.analysis_date
+                                    ? format(
+                                        new Date(
+                                          item.analysis_date + "T12:00:00"
+                                        ),
+                                        "MMM d, yyyy"
+                                      )
+                                    : "Date not listed"}
+                                  {item.page_count
+                                    ? ` · ${item.page_count} pages`
+                                    : ""}
+                                </p>
+                              </div>
+                            </div>
+                            <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => viewAnalysisText(item.id)}
+                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                          >
+                            View text
+                          </button>
+                        </li>
+                      ))}
                     </ul>
                   )}
                   {bill.sourceUrl && (
@@ -804,6 +871,14 @@ export function BillDetailSheet({
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
+                </TabsContent>
+
+                <TabsContent value="analyses" className="mt-4">
+                  <BillAnalysesPanel
+                    analyses={analyses}
+                    selectedId={selectedAnalysisId}
+                    onSelectedIdChange={setSelectedAnalysisId}
+                  />
                 </TabsContent>
 
                 <TabsContent value="full-text" className="mt-4">

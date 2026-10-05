@@ -132,6 +132,24 @@ export function expertDisplayName(
 
 export const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
+const EXPERT_EMAIL_EXCEPTIONS = [
+  "hassan@boostpanda.ai",
+  "brian@pipeline.app",
+] as const;
+
+export const EXPERT_EMAIL_DOMAIN_ERROR =
+  "Expert email must be a @mackinac.org address.";
+
+export function isAllowedExpertEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!EMAIL_FORMAT_RE.test(normalized)) return false;
+  const at = normalized.lastIndexOf("@");
+  if (at < 0) return false;
+  if (normalized.slice(at + 1) === MACKINAC_EMAIL_DOMAIN) return true;
+  return (EXPERT_EMAIL_EXCEPTIONS as readonly string[]).includes(normalized);
+}
+
 /** Columns safe to select in the app — never include token_hash. */
 export const EXPERT_REQUEST_LIST_SELECT =
   "id, bill_id, expert_id, expert_name, expert_email, note, requested_by, requested_at, status, response_position, response_priority, response_reasoning, responded_at, email_sent_at, email_error";
@@ -380,6 +398,20 @@ export interface DbBillDocument {
   uploaded_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DbFiscalAgencyAnalysis {
+  id: string;
+  agency: "HFA" | "SFA";
+  title: string | null;
+  analysis_stage: string;
+  analysis_date: string | null;
+  link_text: string;
+  file_url: string;
+  file_ext: string;
+  page_count: number | null;
+  session: string;
+  content?: string | null;
 }
 
 /** Feed card / list row shape (legislature fields + optional relevance + MCPP). */
@@ -649,6 +681,28 @@ export function groupDateKey(isoDate: string | null): string {
 
 export function formatCycleLabel(cycle: string): string {
   return cycle.replace("-", "–");
+}
+
+/** "as enacted" → "Enacted"; unspecified stays "Analysis". */
+export function fiscalAnalysisStageLabel(stage: string): string {
+  if (!stage || stage === "unspecified") return "Analysis";
+  return stage.replace(/^as /, "").replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+/** Documents-tab title, e.g. "SFA · Enacted". */
+export function fiscalAnalysisRowLabel(
+  item: Pick<
+    DbFiscalAgencyAnalysis,
+    "agency" | "analysis_stage" | "title" | "link_text"
+  >
+): string {
+  const stage = item.analysis_stage || "unspecified";
+  if (stage !== "unspecified") {
+    return `${item.agency} · ${fiscalAnalysisStageLabel(stage)}`;
+  }
+  const fallback = item.title?.trim() || item.link_text?.trim();
+  if (fallback) return `${item.agency} · ${fallback}`;
+  return `${item.agency} · Analysis`;
 }
 
 /** Most authoritative bill text version first (mirrors scraper select_full_text_url). */
