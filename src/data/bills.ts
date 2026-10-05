@@ -683,6 +683,28 @@ export function formatCycleLabel(cycle: string): string {
   return cycle.replace("-", "–");
 }
 
+/** "as enacted" → "Enacted"; unspecified stays "Analysis". */
+export function fiscalAnalysisStageLabel(stage: string): string {
+  if (!stage || stage === "unspecified") return "Analysis";
+  return stage.replace(/^as /, "").replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+/** Documents-tab title, e.g. "SFA · Enacted". */
+export function fiscalAnalysisRowLabel(
+  item: Pick<
+    DbFiscalAgencyAnalysis,
+    "agency" | "analysis_stage" | "title" | "link_text"
+  >
+): string {
+  const stage = item.analysis_stage || "unspecified";
+  if (stage !== "unspecified") {
+    return `${item.agency} · ${fiscalAnalysisStageLabel(stage)}`;
+  }
+  const fallback = item.title?.trim() || item.link_text?.trim();
+  if (fallback) return `${item.agency} · ${fallback}`;
+  return `${item.agency} · Analysis`;
+}
+
 /** Most authoritative bill text version first (mirrors scraper select_full_text_url). */
 export const BILL_TEXT_PRIORITY = ["enrolled", "engrossed", "introduced"] as const;
 

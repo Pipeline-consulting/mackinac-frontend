@@ -1,33 +1,33 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ContentParser } from "@/components/ContentParser";
 import { useBillAnalysisContent } from "@/hooks/useBillDetail";
-import type { DbFiscalAgencyAnalysis } from "@/data/bills";
+import {
+  fiscalAnalysisStageLabel,
+  type DbFiscalAgencyAnalysis,
+} from "@/data/bills";
 import { formatFiscalAnalysisBody } from "@/utils/formatFiscalAnalysis";
 
 interface BillAnalysesPanelProps {
   analyses: DbFiscalAgencyAnalysis[];
+  selectedId?: string | null;
+  onSelectedIdChange?: (id: string) => void;
 }
 
-function stageLabel(stage: string) {
-  if (!stage || stage === "unspecified") return "Analysis";
-  return stage.replace(/^as /, "").replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
+export function BillAnalysesPanel({
+  analyses,
+  selectedId,
+  onSelectedIdChange,
+}: BillAnalysesPanelProps) {
+  const resolvedId =
+    selectedId && analyses.some((item) => item.id === selectedId)
+      ? selectedId
+      : analyses[0]?.id ?? null;
 
-export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(
-    analyses[0]?.id ?? null
-  );
-
-  useEffect(() => {
-    if (selectedId && analyses.some((item) => item.id === selectedId)) return;
-    setSelectedId(analyses[0]?.id ?? null);
-  }, [analyses, selectedId]);
-
-  const selected = analyses.find((item) => item.id === selectedId) ?? null;
-  const body = useBillAnalysisContent(selectedId);
+  const selected = analyses.find((item) => item.id === resolvedId) ?? null;
+  const body = useBillAnalysisContent(resolvedId);
   const formattedBody = useMemo(
     () => formatFiscalAnalysisBody(body.data?.content) || body.data?.content || "",
     [body.data?.content]
@@ -45,12 +45,12 @@ export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
     <div className="grid gap-3 md:grid-cols-[220px_1fr]">
       <ul className="space-y-2">
         {analyses.map((item) => {
-          const selectedItem = item.id === selectedId;
+          const selectedItem = item.id === resolvedId;
           return (
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => setSelectedId(item.id)}
+                onClick={() => onSelectedIdChange?.(item.id)}
                 className={cn(
                   "w-full rounded-md border p-3 text-left transition-colors",
                   selectedItem
@@ -62,7 +62,7 @@ export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
                   {item.agency}
                 </p>
                 <p className="text-sm font-medium capitalize">
-                  {stageLabel(item.analysis_stage)}
+                  {fiscalAnalysisStageLabel(item.analysis_stage)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {item.analysis_date
@@ -92,7 +92,8 @@ export function BillAnalysesPanel({ analyses }: BillAnalysesPanelProps) {
               {body.data?.title || selected.title || "Fiscal agency analysis"}
             </h4>
             <p className="mt-1 text-xs text-muted-foreground">
-              {selected.link_text || stageLabel(selected.analysis_stage)}
+              {selected.link_text ||
+                fiscalAnalysisStageLabel(selected.analysis_stage)}
             </p>
             <a
               href={selected.file_url}
