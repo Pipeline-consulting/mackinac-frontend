@@ -2,6 +2,35 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.22 (2026-10-06)
+
+### Highlights
+- **Bill detail shows House and Senate Fiscal Agency analyses (PIP-1275):** The Analyses tab lists HFA and SFA files stored in `fiscal_agency_analyses`, with the extracted text and a link to the official PDF. A bill that never became law shows empty copy. The Documents tab lists those same files after the bill versions, with a **Fiscal analysis** badge. View text on an analysis opens the Analyses tab on that file. View text on a bill version still opens Full text. If the same PDF is already in `bill_documents`, only the fiscal row is shown.
+- **Fiscal analysis citations render as staff memos (PIP-1275):** Opening an HFA/SFA citation (`/regulation/{id}` and the chat right-hand viewer) shows a disclaimer, the agency, stage, and date, the bills and Public Acts, the official PDF, and a sectioned body (Summary, Content, Rationale, Arguments, Fiscal Impact). The PDF extract is still one run-on string in Mongo. `formatFiscalAnalysis.ts` strips the page letterhead and turns the known headers into markdown. The same formatter is used on the Bill Tracker Analyses tab. Chat and Library recently-viewed chips label `Michigan House and Senate Fiscal Agency Analyses` as Fiscal analysis.
+- **Ask an Expert emails stay on Mackinac addresses (PIP-1278):** A recipient must be `@mackinac.org`, except `hassan@boostpanda.ai` and `brian@pipeline.app`. The roster form, the one-off form, `send-expert-request`, and database checks on `bill_experts.email` and `bill_expert_requests.expert_email` all use that rule. JACK login is unchanged.
+- **Ask an expert is now Assign an expert (PIP-1279):** The bill heading, the black button, and the popup title say **Assign an expert**. Send request, Cancel request, and the expert email are unchanged. On a bill that already has an expert, the heading and button stay hidden.
+
+### Technical details
+- Full commit range: `v0.3.21..v0.3.22`
+- Diff summary: 17 files changed, 1357 insertions(+), 23 deletions(-)
+- Analyses (PIP-1275): `src/components/feed/BillAnalysesPanel.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/hooks/useBillDetail.ts`, `src/data/bills.ts`, `src/utils/formatFiscalAnalysis.ts`, `src/components/FiscalAnalysisFormatter.tsx`, `src/pages/RegulationDetailsPage.tsx`, `src/utils/sourceLabels.ts`, `src/utils/documentFormatter.ts`
+- Migration (already applied on production): `20261002160000_fiscal_agency_analyses.sql`. Types: `src/integrations/supabase/types.ts`
+- Ask an Expert (PIP-1278, PIP-1279): `src/components/feed/AskExpertModal.tsx`, `src/hooks/useExperts.ts`, `supabase/functions/send-expert-request/index.ts`
+- Migration (not yet on production): `20261001180000_expert_email_mackinac_org.sql` adds the email-domain check on `bill_experts` and `bill_expert_requests`
+
+### Commits
+- `71a1f34` / `6daf7cd` / `#137` - Show HFA/SFA analyses on bill detail and format citations as staff memos (PIP-1275).
+- `3433d5f` / `#138` - List those analyses on the bill Documents tab (PIP-1275).
+- `132d891` / `#135` - Limit Ask an Expert emails to `@mackinac.org` (PIP-1278).
+- `0951986` / `#136` - Rename Ask an expert to Assign an expert (PIP-1279).
+
+### Deployment notes
+- Apply `20261001180000_expert_email_mackinac_org.sql` on production, and redeploy `send-expert-request`, **before** this SPA. `20261002160000_fiscal_agency_analyses.sql` is already applied.
+- Deploy **with** backend **v0.3.25**. That API scrapes the analyses, stores them, and retrieves enacted-bill analyses in chat. Shipping this SPA first is safe: the Analyses tab is empty until rows exist.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.22` at build time if using Sentry.
+
+---
+
 ## v0.3.21 (2026-09-30)
 
 ### Highlights
