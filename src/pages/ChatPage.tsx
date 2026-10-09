@@ -2287,7 +2287,9 @@ export default function ChatPage() {
                         }
                       }}
                     >
-                      {sanitizeChatMarkdown(message.streamingAnswer || message.content)}
+                      {sanitizeChatMarkdown(message.streamingAnswer || message.content, {
+                        streaming: message.isStreaming,
+                      })}
                     </ReactMarkdown>
                   </DocumentLinkWrapper>
                 </ChatHighlightedContent>}

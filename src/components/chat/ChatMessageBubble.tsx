@@ -98,7 +98,7 @@ export function ChatMessageBubble({
                 },
               }}
             >
-              {sanitizeChatMarkdown(content)}
+              {sanitizeChatMarkdown(content, { streaming: isStreaming })}
             </ReactMarkdown>
           </DocumentLinkWrapper>
         )}
