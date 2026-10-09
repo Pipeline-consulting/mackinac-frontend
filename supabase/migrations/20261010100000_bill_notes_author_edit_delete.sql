@@ -31,11 +31,12 @@ SET search_path = public
 AS $$
 BEGIN
   IF auth.uid() IS NOT NULL AND (
-       NEW.author_id IS DISTINCT FROM OLD.author_id
+       NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.author_id IS DISTINCT FROM OLD.author_id
        OR NEW.bill_id IS DISTINCT FROM OLD.bill_id
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
      ) THEN
-    RAISE EXCEPTION 'A note''s author, bill and creation time cannot change'
+    RAISE EXCEPTION 'A note''s id, author, bill and creation time cannot change'
       USING ERRCODE = '42501';
   END IF;
 
@@ -55,7 +56,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.bill_notes_guard_update() IS
-  'PIP-1311: only the author changes note text (stamps edited_at); author, bill and created_at are fixed.';
+  'PIP-1311: only the author changes note text (stamps edited_at); id, author, bill and created_at are fixed.';
 
 DROP TRIGGER IF EXISTS bill_notes_guard_update ON public.bill_notes;
 CREATE TRIGGER bill_notes_guard_update

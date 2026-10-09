@@ -144,6 +144,15 @@ export function BillDetailSheet({
   const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
   const noteAuthors = data?.noteAuthors ?? {};
+
+  // The note being edited can vanish (deleted in another tab); release the
+  // single-editor lock so the other notes' Edit buttons work again.
+  useEffect(() => {
+    if (editingNoteId && !notes.some((note) => note.id === editingNoteId)) {
+      setEditingNoteId(null);
+      setEditDraft("");
+    }
+  }, [editingNoteId, notes]);
   const fullTextUrl = data?.raw.full_text_url ?? null;
   const positionSetterLabel = data?.positionSetterLabel;
 
@@ -884,7 +893,11 @@ export function BillDetailSheet({
                         <p className="text-[11px] text-muted-foreground mt-2">
                           {note.is_pinned ? "Pinned · " : ""}
                           <span className="font-medium text-foreground/80">
-                            {noteAuthors[note.author_id] ?? "Unknown user"}
+                            {noteAuthors[note.author_id] ??
+                              (note.author_id === user?.id
+                                ? user.name?.trim() || user.email
+                                : undefined) ??
+                              "Unknown user"}
                           </span>
                           {" · "}
                           {format(new Date(note.created_at), "MMM d, yyyy · h:mm a")}
