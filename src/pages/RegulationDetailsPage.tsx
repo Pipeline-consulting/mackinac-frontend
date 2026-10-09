@@ -51,6 +51,8 @@ import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
+import { billViewerChrome, isBillDocument } from "@/utils/formatBillDocument";
+import { BillTextFormatter } from "@/components/BillTextFormatter";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -204,17 +206,17 @@ export default function RegulationDetailsPage() {
     console.log('[RegulationDetailsPage] useMemo: Transforming document to regulation:', JSON.stringify(content, null, 2));
 
     const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
-    const fiscalChrome = fiscal
+    const viewerChrome = fiscal
       ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
-      : null;
+      : billViewerChrome(content);
 
     return {
       id: content._id || documentData.id || id,
-      title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
+      title: viewerChrome?.title || content.title || content.section_number || 'Untitled Regulation',
       regulationId: content.section_number || content._id || documentData.id || id,
       department: documentData.source || content.source || 'Unknown Department',
       division:
-        fiscalChrome?.division ||
+        viewerChrome?.division ||
         content.act_info?.act_description ||
         [content.article_name, content.article_title].filter(Boolean).join(' - ') ||
         'Regulatory Affairs',
@@ -224,7 +226,7 @@ export default function RegulationDetailsPage() {
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: fiscalChrome?.sourceUrl || constructSourceUrl(
+      sourceUrl: viewerChrome?.sourceUrl || constructSourceUrl(
         documentData.source || content.source,
         documentData.section_number || content.section_number,
         content.source_url || documentData.source_url
@@ -233,20 +235,20 @@ export default function RegulationDetailsPage() {
       section_number: fiscal
         ? ''
         : documentData.section_number || content.section_number || String(content.section_id || ''),
-      last_updated: fiscalChrome?.analysisDate
+      last_updated: viewerChrome?.analysisDate
         || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
       effective_status: documentData.effective_status,
       content: documentData.content,
       source: documentData.source,
       metadata: {
-        title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
+        title: viewerChrome?.title || content.title || content.section_number || 'Untitled Regulation',
         department: documentData.source || content.source || 'Unknown Department',
         bureau: documentData.bureau,
         section_number: fiscal ? '' : documentData.section_number,
-        last_updated: fiscalChrome?.analysisDate
+        last_updated: viewerChrome?.analysisDate
           || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
         effective_status: documentData.effective_status,
-        source_url: fiscalChrome?.sourceUrl || constructSourceUrl(
+        source_url: viewerChrome?.sourceUrl || constructSourceUrl(
           documentData.source || content.source,
           documentData.section_number || content.section_number,
           content.source_url || documentData.source_url
@@ -768,6 +770,21 @@ export default function RegulationDetailsPage() {
                                 pageCount={formattedDocument.raw_data?.page_count}
                                 session={formattedDocument.raw_data?.session}
                                 disclaimer={formattedDocument.raw_data?.disclaimer}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : isBillDocument(formattedDocument) ? (
+                              <BillTextFormatter
+                                content={formattedDocument.content}
+                                title={formattedDocument.metadata?.title}
+                                billLabel={formattedDocument.raw_data?.bill_label}
+                                billTitle={formattedDocument.raw_data?.bill_title}
+                                session={formattedDocument.raw_data?.legislative_cycle}
+                                versionLabel={formattedDocument.raw_data?.version_label}
+                                status={formattedDocument.raw_data?.status}
+                                sponsor={formattedDocument.raw_data?.sponsor}
+                                billTrackerUrl={formattedDocument.raw_data?.bill_tracker_url}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}

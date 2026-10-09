@@ -13,6 +13,7 @@ const SOURCE_BADGE_LABELS: Record<string, string> = {
   'Michigan Constitution Archive': 'Constitution',
   'Michigan Attorney General Opinions': 'AG Opinion',
   'Michigan House and Senate Fiscal Agency Analyses': 'Fiscal analysis',
+  'Michigan Legislature Bills': 'Bill',
 };
 
 const SOURCE_BADGE_STYLES: Record<string, string> = {
@@ -22,6 +23,7 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
   'Michigan Constitution Archive': 'bg-purple-100 text-purple-700',
   'Michigan Attorney General Opinions': 'bg-rose-100 text-rose-700',
   'Michigan House and Senate Fiscal Agency Analyses': 'bg-sky-100 text-sky-700',
+  'Michigan Legislature Bills': 'bg-indigo-100 text-indigo-700',
 };
 
 const DEFAULT_BADGE_STYLE = 'bg-muted text-muted-foreground';

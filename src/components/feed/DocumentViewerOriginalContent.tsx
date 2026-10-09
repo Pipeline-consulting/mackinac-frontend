@@ -4,8 +4,10 @@ import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
+import { BillTextFormatter } from "@/components/BillTextFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
+import { isBillDocument } from "@/utils/formatBillDocument";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -61,6 +63,21 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               pageCount={formattedDocument.raw_data?.page_count}
               session={formattedDocument.raw_data?.session}
               disclaimer={formattedDocument.raw_data?.disclaimer}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : isBillDocument(formattedDocument) ? (
+            <BillTextFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              billLabel={formattedDocument.raw_data?.bill_label}
+              billTitle={formattedDocument.raw_data?.bill_title}
+              session={formattedDocument.raw_data?.legislative_cycle}
+              versionLabel={formattedDocument.raw_data?.version_label}
+              status={formattedDocument.raw_data?.status}
+              sponsor={formattedDocument.raw_data?.sponsor}
+              billTrackerUrl={formattedDocument.raw_data?.bill_tracker_url}
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
               onMatchesFound={onMatchesFound}
