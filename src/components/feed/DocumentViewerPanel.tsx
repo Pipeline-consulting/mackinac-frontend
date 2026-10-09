@@ -28,6 +28,7 @@ import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { billViewerChrome } from "@/utils/formatBillDocument";
+import { agOpinionViewerChrome, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -261,7 +262,9 @@ export function DocumentViewerPanel({
     const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
     const viewerChrome = fiscal
       ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
-      : billViewerChrome(content);
+      : isAgOpinionDocument(content)
+        ? agOpinionViewerChrome(content)
+        : billViewerChrome(content);
 
     return {
       id: content._id || documentData.id || docId,
