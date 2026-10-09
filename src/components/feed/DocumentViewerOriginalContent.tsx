@@ -77,7 +77,6 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               versionLabel={formattedDocument.raw_data?.version_label}
               status={formattedDocument.raw_data?.status}
               sponsor={formattedDocument.raw_data?.sponsor}
-              sourceUrl={formattedDocument.metadata?.source_url}
               billTrackerUrl={formattedDocument.raw_data?.bill_tracker_url}
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}

@@ -1,7 +1,5 @@
-import { ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ContentParser } from "@/components/ContentParser";
-import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 import { getSourceBadge } from "@/utils/sourceLabels";
 import { BILLS_SOURCE, BILL_TEXT_DISCLAIMER } from "@/utils/formatBillDocument";
 
@@ -14,7 +12,6 @@ interface BillTextFormatterProps {
   versionLabel?: string;
   status?: string;
   sponsor?: string;
-  sourceUrl?: string;
   billTrackerUrl?: string;
   searchQuery?: string;
   currentMatchIndex?: number;
@@ -40,13 +37,11 @@ export function BillTextFormatter({
   versionLabel,
   status,
   sponsor,
-  sourceUrl,
   billTrackerUrl,
   searchQuery = "",
   currentMatchIndex = 0,
   onMatchesFound,
 }: BillTextFormatterProps) {
-  const resourcePanel = useOptionalResourcePanel();
   const badge = getSourceBadge(BILLS_SOURCE);
   const trackerPath = internalPath(billTrackerUrl);
   const heading = [billLabel, session ? `(${session})` : ""].filter(Boolean).join(" ") || title;
@@ -89,22 +84,6 @@ export function BillTextFormatter({
             >
               Open in Bill Tracker
             </Link>
-          )}
-          {sourceUrl && (
-            <a
-              href={sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(event) => {
-                if (!resourcePanel || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                event.preventDefault();
-                resourcePanel.openResource({ url: sourceUrl, title: heading || "Official bill text" });
-              }}
-              className="inline-flex items-center gap-1 text-shakespeare-600 hover:text-shakespeare-700 hover:underline"
-            >
-              Official text on legislature.mi.gov
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
           )}
         </div>
       </header>
