@@ -17,13 +17,16 @@ const UNSAFE_TAGS = new Set([
   "script", "iframe", "frame", "frameset", "object", "embed", "applet",
   "style", "link", "meta", "base",
   "form", "input", "button", "textarea", "select", "option",
+  "template", "dialog",
 ]);
 
 /** Properties whose value is a URL. */
 const URL_PROPS = new Set([
+  "srcSet",
   "href", "src", "xLinkHref", "action", "formAction", "poster", "data", "background",
 ]);
-const UNSAFE_URL = /^(?:javascript|vbscript|data):/i;
+// Also matches a later candidate in a `srcset` list ("a.png 1x, javascript:…").
+const UNSAFE_URL = /(?:^|,)(?:javascript|vbscript|data):/i;
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
 
 function isUnsafeProperty(name: string, value: unknown): boolean {

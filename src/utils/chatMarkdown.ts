@@ -46,8 +46,14 @@ const PRIVATE_USE_CHARS = /[\ue000-\uf8ff]/g;
 const URLISH_CHARS = "/-._~?=&#%";
 
 const JSON_ANSWER_START = /\{\s*\\?"answer\\?"\s*:\s*/g;
-/** Fenced or inline code: left exactly as the model wrote it. */
-const CODE_SPAN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+/**
+ * Fenced or inline code: left exactly as the model wrote it. While a stream is
+ * open an unclosed fence is code that is still arriving. In a finished message
+ * it is a stray, and treating it as code would skip every cleanup pass for the
+ * rest of the text, so only a fence that closes counts.
+ */
+const CODE_SPAN_STREAMING = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+const CODE_SPAN_FINISHED = /```[\s\S]*?```|`[^`\n]*`/g;
 const ANCHOR_TAG = /<a\b[^>]{0,2000}>/gi;
 const LITERAL_NEWLINES = /(?:\\r)?\\n(?:(?:\\r)?\\n)*/g;
 /**
@@ -58,10 +64,14 @@ const MD_BLOCK_START = /^(?:[-*+#>|]|\d+[.)])/;
 const SENTENCE_END = ".!?:;)]*>\"'";
 const MAX_UNWRAP_PASSES = 5;
 
-function mapOutsideCode(text: string, fn: (segment: string) => string): string {
+function mapOutsideCode(
+  text: string,
+  codeSpan: RegExp,
+  fn: (segment: string) => string
+): string {
   let out = "";
   let last = 0;
-  for (const match of text.matchAll(CODE_SPAN)) {
+  for (const match of text.matchAll(codeSpan)) {
     const at = match.index ?? 0;
     out += fn(text.slice(last, at)) + match[0];
     last = at + match[0].length;
@@ -69,8 +79,8 @@ function mapOutsideCode(text: string, fn: (segment: string) => string): string {
   return out + fn(text.slice(last));
 }
 
-function codeSpans(text: string): Array<[number, number]> {
-  return [...text.matchAll(CODE_SPAN)].map((m) => [
+function codeSpans(text: string, codeSpan: RegExp): Array<[number, number]> {
+  return [...text.matchAll(codeSpan)].map((m) => [
     m.index ?? 0,
     (m.index ?? 0) + m[0].length,
   ]);
@@ -120,8 +130,8 @@ function stripBareToken(match: string, offset: number, full: string): string {
   return dropMarker(match, offset, full);
 }
 
-function stripCitationTokens(text: string): string {
-  return mapOutsideCode(text, (segment) =>
+function stripCitationTokens(text: string, codeSpan: RegExp): string {
+  return mapOutsideCode(text, codeSpan, (segment) =>
     segment
       .replace(CITE_MARKER, (match, lead: string, glyph: string, offset: number, full: string) => {
         // "excite turn1view0" is prose, not a marker (no lookbehind: Safari < 16.4).
@@ -253,11 +263,11 @@ function readJsonAnswer(
  * The cursor only moves forward past text already unwrapped, so a JSON example
  * *inside* an answer is left as content.
  */
-function unwrapJsonAnswers(text: string): string {
+function unwrapJsonAnswers(text: string, codeSpan: RegExp): string {
   let result = text;
   let cursor = 0;
   for (let pass = 0; pass < MAX_UNWRAP_PASSES; pass += 1) {
-    const spans = codeSpans(result);
+    const spans = codeSpans(result, codeSpan);
     const match = [...result.matchAll(JSON_ANSWER_START)].find((m) => {
       const at = m.index ?? 0;
       return at >= cursor && !spans.some(([from, to]) => at >= from && at < to);
@@ -297,7 +307,7 @@ function unwrapJsonAnswers(text: string): string {
  * message whose Markdown was escaped is converted throughout: a half-converted
  * answer (one real newline, one visible `\n`) reads worse than one left alone.
  */
-function unescapeLiterals(text: string): string {
+function unescapeLiterals(text: string, codeSpan: RegExp): string {
   if (!text.includes("\\")) return text;
   const isEscapedNewline = (run: string, offset: number, full: string): boolean => {
     const count = run.split("\\n").length - 1;
@@ -307,7 +317,7 @@ function unescapeLiterals(text: string): string {
     if (before && SENTENCE_END.includes(before) && !/^[a-z]/.test(after)) return true;
     return MD_BLOCK_START.test(after);
   };
-  return mapOutsideCode(text, (segment) => {
+  return mapOutsideCode(text, codeSpan, (segment) => {
     const withAnchors = segment.replace(ANCHOR_TAG, (tag) =>
       tag.replace(/\\"/g, '"').replace(/\\'/g, "'")
     );
@@ -392,11 +402,15 @@ export function sanitizeChatMarkdown(
   // Half-arrived markup is only clipped while the stream is open — on a
   // finished message the same text is content, and clipping it would lose it.
   const incoming = options.streaming ? dropTrailingPartials(content) : content;
-  let result = unescapeLiterals(unwrapJsonAnswers(stripCitationTokens(incoming)));
+  const codeSpan = options.streaming ? CODE_SPAN_STREAMING : CODE_SPAN_FINISHED;
+  let result = unescapeLiterals(
+    unwrapJsonAnswers(stripCitationTokens(incoming, codeSpan), codeSpan),
+    codeSpan
+  );
 
   // 1) Well-formed HTML anchors → markdown (with short labels for storage URLs).
   // Code keeps its tags: an answer showing an <a href> sample is content.
-  result = mapOutsideCode(result, (segment) =>
+  result = mapOutsideCode(result, codeSpan, (segment) =>
     segment.replace(HTML_ANCHOR, (_match, _pre, _q, href, _post, inner) => {
       const text = stripTags(String(inner));
       const label =
@@ -446,7 +460,7 @@ export function sanitizeChatMarkdown(
   // 6) Whatever anchor markup the passes above could not interpret (unquoted
   // href, no closing tag) would otherwise render as raw HTML. Code is content,
   // so it keeps its tags.
-  result = mapOutsideCode(result, (segment) =>
+  result = mapOutsideCode(result, codeSpan, (segment) =>
     segment.replace(LEFTOVER_ANCHOR_TAG, "")
   );
 
