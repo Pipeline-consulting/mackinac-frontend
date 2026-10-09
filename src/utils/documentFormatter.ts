@@ -1,11 +1,12 @@
 import { formatLocalDate } from './dateUtils';
-import { constructSourceUrl } from './urlUtils';
+import { constructSourceUrl, httpUrlOrUndefined } from './urlUtils';
 import {
   formatFiscalAnalysisBody,
   isFiscalAnalysisDocument,
   resolveFiscalAnalysisTitle,
 } from './formatFiscalAnalysis';
 import { formatBillText, isBillDocument } from './formatBillDocument';
+import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 
 interface DocumentData {
   source: string;
@@ -76,6 +77,13 @@ function pickFirst<T>(...values: T[]): T | undefined {
   }
   return undefined;
 }
+
+/**
+ * Ingestion and storage fields no viewer should print: ids, hashes, run ids,
+ * timestamps, and the nested copy of the whole record.
+ */
+const INTERNAL_FIELD =
+  /^(?:_?id|raw_data|html_content|text_content|chunk_count|index_url|document_type|is_active|is_repealed|source_id|content_hash|scraped_run_id|created_at|updated_at)$/;
 
 function normalizeSource(source?: string): string {
   return (source || '').trim().toLowerCase();
@@ -480,23 +488,43 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       source_url: String(pickFirst(doc_data.source_url, rawData?.source_url) || '') || undefined,
     };
 
+  } else if (isAgOpinionDocument({ ...rawData, ...doc_data, source })) {
+    // Top-level content is empty (like Constitution); the opinion text is in
+    // raw_data.content. Citation lists and ingestion fields are not shown.
+    const rawContent = String(pickFirst(doc_data.content, rawData?.content) || '');
+    content = formatAgOpinionText(rawContent) || 'No content available';
+
+    metadata = {
+      title: String(
+        pickFirst(doc_data.title, rawData?.title, doc_data.opinion_label, rawData?.opinion_label) || baseTitle
+      ),
+      source_url: httpUrlOrUndefined(String(pickFirst(doc_data.source_url, rawData?.source_url) || '')),
+    };
+
   } else {
-    // Default format for other sources
-    const formattedContent = addParagraphBreaks(doc_data.content || 'No content available');
-    
+    // Default format for other sources: the body plus plain values only. Objects,
+    // arrays and ingestion fields (raw_data, hashes, run ids) are never printed.
+    const formattedContent = addParagraphBreaks(
+      String(pickFirst(doc_data.content, rawData?.content) || 'No content available')
+    );
+    const isPlain = (value: unknown) =>
+      ['string', 'number', 'boolean'].includes(typeof value) && String(value).trim() !== '';
+    const details = Object.entries(doc_data)
+      .filter(([key]) => !['source', 'title', 'content'].includes(key) && !INTERNAL_FIELD.test(key))
+      .map(([key, value]) => [key, Array.isArray(value) && value.every(isPlain) ? value.join(', ') : value] as const)
+      .filter(([, value]) => isPlain(value))
+      .map(([key, value]) => `**${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:** ${value}`);
+
     content = `
 # ${doc_data.source || 'Document'}
 
 **Title:** ${baseTitle}
 
 **Content:**
-${formattedContent}
+${formattedContent}${details.length ? `
 
 **Additional Information:**
-${Object.entries(doc_data)
-  .filter(([key]) => !['_id', 'id', 'source', 'title', 'content'].includes(key))
-  .map(([key, value]) => `**${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:** ${typeof value === 'object' ? JSON.stringify(value, null, 2) : value}`)
-  .join('\n\n')}`.trim();
+${details.join('\n\n')}` : ''}`.trim();
 
     metadata = {
       title: baseTitle,
