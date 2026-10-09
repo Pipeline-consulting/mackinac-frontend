@@ -27,6 +27,7 @@ import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
+import { billViewerChrome } from "@/utils/formatBillDocument";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -258,17 +259,17 @@ export function DocumentViewerPanel({
     if (!documentData) return null;
     const content = documentData.raw_data || documentData;
     const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
-    const fiscalChrome = fiscal
+    const viewerChrome = fiscal
       ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
-      : null;
+      : billViewerChrome(content);
 
     return {
       id: content._id || documentData.id || docId,
-      title: fiscalChrome?.title || content.title || content.section_number || 'Untitled Regulation',
+      title: viewerChrome?.title || content.title || content.section_number || 'Untitled Regulation',
       regulationId: content.section_number || content._id || documentData.id || docId,
       department: documentData.source || content.source || 'Unknown Department',
       division:
-        fiscalChrome?.division ||
+        viewerChrome?.division ||
         content.act_info?.act_description ||
         [content.article_name, content.article_title].filter(Boolean).join(' - ') ||
         'Regulatory Affairs',
@@ -278,7 +279,7 @@ export function DocumentViewerPanel({
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: fiscalChrome?.sourceUrl || constructSourceUrl(
+      sourceUrl: viewerChrome?.sourceUrl || constructSourceUrl(
         documentData.source || content.source,
         documentData.section_number || content.section_number,
         content.source_url || documentData.source_url
@@ -287,7 +288,7 @@ export function DocumentViewerPanel({
       section_number: fiscal
         ? ''
         : documentData.section_number || content.section_number || String(content.section_id || ''),
-      last_updated: fiscalChrome?.analysisDate
+      last_updated: viewerChrome?.analysisDate
         || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
       effective_status: documentData.effective_status,
       content: documentData.content,
