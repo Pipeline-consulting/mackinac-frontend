@@ -9,7 +9,7 @@ import type {
   FeedBill,
   McppPositionValue,
 } from "@/data/bills";
-import type { BillDetailData } from "@/hooks/useBillDetail";
+import { fetchProfileLabels, type BillDetailData } from "@/hooks/useBillDetail";
 
 export interface UpsertMcppPositionInput {
   billId: string;
@@ -204,16 +204,23 @@ export function useAddBillNote() {
       return { ...note, is_pinned: Boolean(note.is_pinned) };
     },
     onSuccess: (note, variables) => {
-      queryClient.setQueryData(
-        ["bills", "detail", variables.billId],
-        (old: BillDetailData | undefined) => {
-          if (!old) return old;
-          return {
-            ...old,
-            notes: sortNotesPinnedFirst([note, ...(old.notes ?? [])]),
-          };
-        }
-      );
+      const key = ["bills", "detail", variables.billId];
+      queryClient.setQueryData(key, (old: BillDetailData | undefined) => {
+        if (!old) return old;
+        return {
+          ...old,
+          notes: sortNotesPinnedFirst([note, ...(old.notes ?? [])]),
+        };
+      });
+      // A first note from this user has no author label cached yet.
+      const cached = queryClient.getQueryData<BillDetailData>(key);
+      if (cached && !cached.noteAuthors?.[note.author_id]) {
+        void fetchProfileLabels([note.author_id]).then((labels) => {
+          queryClient.setQueryData(key, (old: BillDetailData | undefined) =>
+            old ? { ...old, noteAuthors: { ...old.noteAuthors, ...labels } } : old
+          );
+        });
+      }
     },
     onError: (error: Error) => {
       toast.error(
@@ -243,7 +250,13 @@ export function useUpdateBillNote() {
         .select("*")
         .single();
 
-      if (error) throw error;
+      if (error) {
+        // .single() found no row: the note was deleted elsewhere.
+        if (error.code === "PGRST116") {
+          throw new Error("This note no longer exists.");
+        }
+        throw error;
+      }
       const note = data as DbBillNote & { is_pinned?: boolean | null };
       return { ...note, is_pinned: Boolean(note.is_pinned) };
     },
@@ -261,13 +274,17 @@ export function useUpdateBillNote() {
         }
       );
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
       toast.error(
         error.message?.includes("bill_notes") ||
           error.message?.includes("schema cache")
           ? "Note save failed — apply the bill_notes migration first."
           : error.message || "Failed to update note"
       );
+      // Show what the server really has, e.g. a note removed in another tab.
+      void queryClient.invalidateQueries({
+        queryKey: ["bills", "detail", variables.billId],
+      });
     },
   });
 }
@@ -280,13 +297,23 @@ export function useDeleteBillNote() {
       billId: string;
       noteId: string;
     }): Promise<void> => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("bill_notes")
         .delete()
         .eq("id", input.noteId)
-        .eq("bill_id", input.billId);
+        .eq("bill_id", input.billId)
+        .select("id");
 
       if (error) throw error;
+      if (data?.length) return;
+      // Nothing deleted: RLS skips other users' notes silently. A note that is
+      // already gone counts as deleted, so clearing it twice is harmless.
+      const { data: stillThere } = await supabase
+        .from("bill_notes")
+        .select("id")
+        .eq("id", input.noteId)
+        .maybeSingle();
+      if (stillThere) throw new Error("You can only delete your own notes.");
     },
     onSuccess: (_data, variables) => {
       queryClient.setQueryData(
@@ -300,13 +327,17 @@ export function useDeleteBillNote() {
         }
       );
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
       toast.error(
         error.message?.includes("bill_notes") ||
           error.message?.includes("schema cache")
           ? "Note delete failed — apply the bill_notes migration first."
           : error.message || "Failed to delete note"
       );
+      // Show what the server really has, e.g. a note removed in another tab.
+      void queryClient.invalidateQueries({
+        queryKey: ["bills", "detail", variables.billId],
+      });
     },
   });
 }

@@ -819,6 +819,7 @@ export type Database = {
           bill_id: string
           content: string
           created_at: string
+          edited_at: string | null
           id: string
           is_pinned: boolean
           updated_at: string
@@ -828,6 +829,7 @@ export type Database = {
           bill_id: string
           content: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_pinned?: boolean
           updated_at?: string
@@ -837,6 +839,7 @@ export type Database = {
           bill_id?: string
           content?: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_pinned?: boolean
           updated_at?: string

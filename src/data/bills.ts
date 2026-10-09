@@ -328,6 +328,8 @@ export interface DbBillNote {
   is_pinned: boolean;
   created_at: string;
   updated_at?: string;
+  /** Set by the database only when the author changes the text (PIP-1311). */
+  edited_at?: string | null;
 }
 
 export interface DbBill {
