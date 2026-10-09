@@ -83,7 +83,7 @@ function pickFirst<T>(...values: T[]): T | undefined {
  * timestamps, and the nested copy of the whole record.
  */
 const INTERNAL_FIELD =
-  /^(?:_?id|raw_data|html_content|text_content|chunk_count|index_url|document_type|is_active|is_repealed|source_id|content_hash|scraped_run_id|created_at|updated_at)$/;
+  /^(?:_?id|raw_data|html_content|text_content|chunk_count|index_url|document_type|is_active|is_repealed|source_id|content_hash|scraped_run_id|created_at|updated_at|scraped_at)$/;
 
 function normalizeSource(source?: string): string {
   return (source || '').trim().toLowerCase();

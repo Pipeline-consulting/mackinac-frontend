@@ -122,7 +122,8 @@ export function agOpinionViewerChrome(doc: AgOpinionLike | null | undefined): {
 } | null {
   if (!isAgOpinionDocument(doc) || !doc) return null;
   return {
-    title: doc.title || doc.opinion_label || "Attorney General opinion",
+    // The page header, Save dialog and chat prompt use this title too.
+    title: shortAgOpinionHeading(doc.title || doc.opinion_label || "Attorney General opinion"),
     division: ["Attorney General opinion", doc.year ? String(doc.year) : ""]
       .filter(Boolean)
       .join(" · "),
