@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { ExternalLink, Eye, Globe, Loader2, Pin, PinOff } from "lucide-react";
+import { ExternalLink, Eye, Globe, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -41,9 +41,13 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { BillSummaryUnavailableError } from "@/lib/api";
 import {
   useAddBillNote,
+  useDeleteBillNote,
   useToggleBillNotePin,
+  useUpdateBillNote,
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
+import { useAuth } from "@/contexts/AuthContext";
+import type { DbBillNote } from "@/data/bills";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
@@ -98,12 +102,22 @@ export function BillDetailSheet({
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
+  const updateNote = useUpdateBillNote();
+  const deleteNote = useDeleteBillNote();
+  const { user } = useAuth();
   const [tab, setTab] = useState("summary");
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(
     null
   );
   const [noteDraft, setNoteDraft] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [noteToDelete, setNoteToDelete] = useState<DbBillNote | null>(null);
+  // A double click lands before the disabled button re-renders; refs update
+  // synchronously, so the second click is ignored.
+  const addingNoteRef = useRef(false);
+  const savingNoteRef = useRef(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [askExpertOpen, setAskExpertOpen] = useState(false);
   const expertRequest = useExpertRequest(billId);
@@ -114,6 +128,9 @@ export function BillDetailSheet({
     setPreferredDocId(null);
     setSelectedAnalysisId(null);
     setNoteDraft("");
+    setEditingNoteId(null);
+    setEditDraft("");
+    setNoteToDelete(null);
     setPublishConfirmOpen(false);
     setAskExpertOpen(false);
   }, [billId, open]);
@@ -126,6 +143,7 @@ export function BillDetailSheet({
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
+  const noteAuthors = data?.noteAuthors ?? {};
   const fullTextUrl = data?.raw.full_text_url ?? null;
   const positionSetterLabel = data?.positionSetterLabel;
 
@@ -150,12 +168,49 @@ export function BillDetailSheet({
   const documentTabCount = visibleDocuments.length + analyses.length;
 
   const handleAddNote = () => {
-    if (!billId || !noteDraft.trim()) return;
+    if (!billId || !noteDraft.trim() || addingNoteRef.current) return;
+    addingNoteRef.current = true;
     addNote.mutate(
       { billId, content: noteDraft },
       {
         onSuccess: () => setNoteDraft(""),
+        onSettled: () => {
+          addingNoteRef.current = false;
+        },
       }
+    );
+  };
+
+  const startEditingNote = (note: DbBillNote) => {
+    setEditingNoteId(note.id);
+    setEditDraft(note.content);
+  };
+
+  const handleSaveNoteEdit = (note: DbBillNote) => {
+    const content = editDraft.trim();
+    if (!billId || !content || savingNoteRef.current) return;
+    if (content === note.content.trim()) {
+      setEditingNoteId(null);
+      return;
+    }
+    savingNoteRef.current = true;
+    updateNote.mutate(
+      { billId, noteId: note.id, content },
+      {
+        onSuccess: () =>
+          setEditingNoteId((current) => (current === note.id ? null : current)),
+        onSettled: () => {
+          savingNoteRef.current = false;
+        },
+      }
+    );
+  };
+
+  const confirmDeleteNote = () => {
+    if (!billId || !noteToDelete) return;
+    deleteNote.mutate(
+      { billId, noteId: noteToDelete.id },
+      { onSettled: () => setNoteToDelete(null) }
     );
   };
 
@@ -715,8 +770,8 @@ export function BillDetailSheet({
                     </div>
                     {addNote.isError && (
                       <p className="text-xs text-destructive">
-                        Failed to save note. Ensure the bill_notes migration is
-                        applied.
+                        Couldn&apos;t save the note. Your text is still here, so
+                        you can try again.
                       </p>
                     )}
                   </div>
@@ -731,9 +786,75 @@ export function BillDetailSheet({
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm whitespace-pre-wrap flex-1">
-                            {note.content}
-                          </p>
+                          {editingNoteId === note.id ? (
+                            <div className="flex-1 space-y-2">
+                              <Textarea
+                                value={editDraft}
+                                onChange={(e) => setEditDraft(e.target.value)}
+                                aria-label="Edit note"
+                                className="min-h-[80px] text-sm"
+                                autoFocus
+                              />
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={updateNote.isPending}
+                                  onClick={() => setEditingNoteId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={!editDraft.trim() || updateNote.isPending}
+                                  onClick={() => handleSaveNoteEdit(note)}
+                                >
+                                  {updateNote.isPending ? (
+                                    <>
+                                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                      Saving…
+                                    </>
+                                  ) : (
+                                    "Save"
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap flex-1 min-w-0 [overflow-wrap:anywhere]">
+                              {note.content}
+                            </p>
+                          )}
+                          {note.author_id === user?.id && editingNoteId !== note.id && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                title="Edit note"
+                                aria-label="Edit note"
+                                // One editor at a time, so an open draft is never dropped.
+                                disabled={editingNoteId !== null}
+                                onClick={() => startEditingNote(note)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                title="Delete note"
+                                aria-label="Delete note"
+                                onClick={() => setNoteToDelete(note)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -762,7 +883,17 @@ export function BillDetailSheet({
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-2">
                           {note.is_pinned ? "Pinned · " : ""}
+                          <span className="font-medium text-foreground/80">
+                            {noteAuthors[note.author_id] ?? "Unknown user"}
+                          </span>
+                          {" · "}
                           {format(new Date(note.created_at), "MMM d, yyyy · h:mm a")}
+                          {note.edited_at && (
+                            <>
+                              {" · edited "}
+                              {format(new Date(note.edited_at), "MMM d, yyyy · h:mm a")}
+                            </>
+                          )}
                         </p>
                       </li>
                     ))}
@@ -918,6 +1049,37 @@ export function BillDetailSheet({
               }}
             >
               {upsertPosition.isPending ? "Publishing…" : "Publish"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={noteToDelete !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleteNote.isPending) setNoteToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The note is removed for everyone on the team. This can&apos;t be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteNote.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteNote.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                confirmDeleteNote();
+              }}
+            >
+              {deleteNote.isPending ? "Deleting…" : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
