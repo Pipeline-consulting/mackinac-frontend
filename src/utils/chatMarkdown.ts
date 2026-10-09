@@ -377,13 +377,22 @@ export function labelForStorageUrl(
 }
 
 /** Schemes we are willing to turn into a clickable link. */
-const SAFE_URL_SCHEME = /^(?:https?:|mailto:|[^a-z]|$)/i;
+const ALLOWED_URL_SCHEME = /^(?:https?|mailto):/i;
+const ANY_URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/** A relative href, or one with an allowed scheme. */
+function isSafeHref(href: string): boolean {
+  // Browsers ignore control characters and spaces inside a scheme ("java\tscript:").
+  // eslint-disable-next-line no-control-regex
+  const url = String(href || "").replace(/[\u0000-\u0020]/g, "");
+  return ALLOWED_URL_SCHEME.test(url) || !ANY_URL_SCHEME.test(url);
+}
 
 function toMarkdownLink(label: string, href: string): string {
   const safeLabel = (label || labelForStorageUrl(href)).replace(/[\[\]]/g, "").trim();
   const text = safeLabel || "Uploaded document";
   // A `javascript:`/`data:` href becomes plain text rather than a link.
-  if (!SAFE_URL_SCHEME.test(String(href || "").trim())) return text;
+  if (!isSafeHref(href)) return text;
   return `[${text}](${href})`;
 }
 

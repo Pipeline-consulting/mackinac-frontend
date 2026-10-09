@@ -25,8 +25,10 @@ const URL_PROPS = new Set([
   "srcSet",
   "href", "src", "xLinkHref", "action", "formAction", "poster", "data", "background",
 ]);
-// Also matches a later candidate in a `srcset` list ("a.png 1x, javascript:…").
-const UNSAFE_URL = /(?:^|,)(?:javascript|vbscript|data):/i;
+const UNSAFE_URL = /^(?:javascript|vbscript|data):/i;
+// `srcset` is a comma-separated list ("a.png 1x, javascript:…"); a comma inside
+// any other URL ("?fields=id,data:name") is ordinary text.
+const UNSAFE_SRCSET = /(?:^|,)(?:javascript|vbscript|data):/i;
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
 
 function isUnsafeProperty(name: string, value: unknown): boolean {
@@ -37,7 +39,7 @@ function isUnsafeProperty(name: string, value: unknown): boolean {
   // Browsers ignore tabs, newlines and spaces inside a scheme ("java\tscript:").
   // eslint-disable-next-line no-control-regex
   const url = value.replace(/[\u0000- ]/g, "");
-  if (!UNSAFE_URL.test(url)) return false;
+  if (!(name === "srcSet" ? UNSAFE_SRCSET : UNSAFE_URL).test(url)) return false;
   return !(name === "src" && SAFE_DATA_IMAGE.test(url));
 }
 
