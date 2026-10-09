@@ -10,9 +10,16 @@ const SIGNED_QUERY_HINT = /[?&](?:token|signature)=/i;
 const BARE_STORAGE_URL =
   /https?:\/\/[^\s<>[\]()"']+(?:supabase\.co\/storage|\/object\/(?:sign|public)\/)[^\s<>[\]()"']*/gi;
 
-/** Well-formed HTML anchors. */
+/**
+ * Well-formed HTML anchors. Quantifiers are bounded: unquoted or unclosed
+ * anchors in model output otherwise backtrack for tens of seconds and hang
+ * the render (a 99KB run of `<a href="...">label ` took ~59s unbounded).
+ */
 const HTML_ANCHOR =
-  /<a\b([^>]*)\bhref\s*=\s*(["'])(.*?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
+  /<a\b([^>]{0,500})\bhref\s*=\s*(["'])([^"'<>]{0,2000})\2([^>]{0,500})>([\s\S]{0,4000}?)<\/a>/gi;
+
+/** Any remaining anchor tag, once the passes below have had their chance. */
+const LEFTOVER_ANCHOR_TAG = /<a\b[^>]{0,2000}>|<\/a\s*>/gi;
 
 /**
  * Malformed / truncated HTML anchors that still contain a storage URL.
@@ -20,6 +27,312 @@ const HTML_ANCHOR =
  */
 const BROKEN_STORAGE_ANCHOR =
   /<a\b[\s\S]{0,4000}?(https?:\/\/[^\s<>"']*supabase\.co\/storage\/[^\s<>"']*)[\s\S]{0,500}?(?:>\s*([^<\n]{1,200})(?:<\/a>)?|<\/a>)/gi;
+
+/**
+ * Web-search tool citation markers, e.g. `\ue200cite\ue202turn1view0\ue202turn0search13\ue201`.
+ * The glyphs are often dropped or shown as spaces by the time they reach the UI.
+ * Mirrors backend/agentic_chat/answer_normalizer.py.
+ */
+const CITE_TOKEN = "turn\\d+[a-z]+\\d+";
+// Whitespace runs are bounded: an open-ended `[ \t]*` in front of a pattern is
+// retried at every space of a long run, which is quadratic.
+const CITE_MARKER = new RegExp(
+  `([ \\t]{0,16})(\\ue200?)cite[\\ue202\\s]{0,16}${CITE_TOKEN}(?:[\\ue202\\s]{0,16}${CITE_TOKEN})*\\ue201?`,
+  "g"
+);
+const BARE_CITE_TOKEN = /[ \t]{0,16}\bturn\d+(?:view|search|news)\d+\b/g;
+const PRIVATE_USE_CHARS = /[\ue000-\uf8ff]/g;
+/** A marker token touching any of these is a URL path or identifier, not a leak. */
+const URLISH_CHARS = "/-._~?=&#%";
+
+const JSON_ANSWER_START = /\{\s*\\?"answer\\?"\s*:\s*/g;
+/**
+ * Fenced or inline code: left exactly as the model wrote it. While a stream is
+ * open an unclosed fence is code that is still arriving. In a finished message
+ * it is a stray, and treating it as code would skip every cleanup pass for the
+ * rest of the text, so only a fence that closes counts.
+ */
+const CODE_SPAN_STREAMING = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+const CODE_SPAN_FINISHED = /```[\s\S]*?```|`[^`\n]*`/g;
+const ANCHOR_TAG = /<a\b[^>]{0,2000}>/gi;
+const LITERAL_NEWLINES = /(?:\\r)?\\n(?:(?:\\r)?\\n)*/g;
+/**
+ * A literal `\n` before one of these starts a Markdown block, so the text was
+ * escaped even though the character before it is an ordinary letter.
+ */
+const MD_BLOCK_START = /^(?:[-*+#>|]|\d+[.)])/;
+const SENTENCE_END = ".!?:;)]*>\"'";
+const MAX_UNWRAP_PASSES = 5;
+
+function mapOutsideCode(
+  text: string,
+  codeSpan: RegExp,
+  fn: (segment: string) => string
+): string {
+  let out = "";
+  let last = 0;
+  for (const match of text.matchAll(codeSpan)) {
+    const at = match.index ?? 0;
+    out += fn(text.slice(last, at)) + match[0];
+    last = at + match[0].length;
+  }
+  return out + fn(text.slice(last));
+}
+
+function codeSpans(text: string, codeSpan: RegExp): Array<[number, number]> {
+  return [...text.matchAll(codeSpan)].map((m) => [
+    m.index ?? 0,
+    (m.index ?? 0) + m[0].length,
+  ]);
+}
+
+function dropMarker(match: string, offset: number, full: string): string {
+  const next = full.charAt(offset + match.length);
+  return !next || /[\s.,;:)\]!?]/.test(next) ? "" : " ";
+}
+
+/**
+ * While a stream is still open, hide a marker, anchor tag or `{"answer":` that
+ * has only half arrived. Each pattern must look unmistakably like the real
+ * thing: clipping a guess would delete the end of a finished answer.
+ */
+const PARTIAL_CITE_MARKER = new RegExp(
+  `\\ue200(?:c(?:i(?:t(?:e(?:[\\ue202\\s]*turn\\d*[a-z]*\\d*)*)?)?)?)?$`
+);
+/** A trailing `<`, `<a`, `<a href="htt` or `</a` with no closing `>` yet (`<abbr` stays). */
+const PARTIAL_ANCHOR_TAG = /<(?:\/a?|a(?:\s[^<>]{0,2000})?)?$/i;
+const JSON_ANSWER_LITERAL = '{"answer":';
+// Safe at two characters because this only runs mid-stream: a clipped guess
+// reappears on the next frame, whereas a finished message is never touched.
+const MIN_JSON_PARTIAL = 2;
+
+function dropTrailingPartials(text: string): string {
+  const withoutMarker = text
+    .replace(PARTIAL_CITE_MARKER, "")
+    .replace(PARTIAL_ANCHOR_TAG, "");
+  const trimmed = withoutMarker.trimEnd();
+  for (let len = JSON_ANSWER_LITERAL.length; len >= MIN_JSON_PARTIAL; len -= 1) {
+    if (trimmed.endsWith(JSON_ANSWER_LITERAL.slice(0, len))) {
+      return trimmed.slice(0, -len).trimEnd();
+    }
+  }
+  return withoutMarker;
+}
+
+/** Drop a bare `turn0search1` token unless it sits inside a URL or identifier. */
+function stripBareToken(match: string, offset: number, full: string): string {
+  const tokenStart = offset + (match.length - match.replace(/^[ \t]+/, "").length);
+  const before = full.charAt(tokenStart - 1);
+  const after = full.charAt(offset + match.length);
+  if ((before && URLISH_CHARS.includes(before)) || (after && URLISH_CHARS.includes(after))) {
+    return match;
+  }
+  return dropMarker(match, offset, full);
+}
+
+function stripCitationTokens(text: string, codeSpan: RegExp): string {
+  return mapOutsideCode(text, codeSpan, (segment) =>
+    segment
+      .replace(CITE_MARKER, (match, lead: string, glyph: string, offset: number, full: string) => {
+        // "excite turn1view0" is prose, not a marker (no lookbehind: Safari < 16.4).
+        if (!lead && !glyph && /[A-Za-z]/.test(full.charAt(offset - 1))) return match;
+        return dropMarker(match, offset, full);
+      })
+      .replace(PRIVATE_USE_CHARS, "")
+      .replace(BARE_CITE_TOKEN, stripBareToken)
+  );
+}
+
+function decodeJsonEscapes(body: string): string {
+  const simple: Record<string, string> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+  return body.replace(/\\(["\\/bfnrt]|u[0-9a-fA-F]{4})/g, (_m, token: string) =>
+    token.startsWith("u") ? String.fromCharCode(parseInt(token.slice(1), 16)) : simple[token] ?? token
+  );
+}
+
+/** Index just past the string that opens at `quote`, or null if truncated. */
+function jsonStringEnd(text: string, quote: number): number | null {
+  let index = quote + 1;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      index += 2;
+      continue;
+    }
+    if (char === '"') return index + 1;
+    index += 1;
+  }
+  return null;
+}
+
+/**
+ * Index just past the `}` closing the object at `start`, or null. Scans with
+ * string awareness so braces inside the answer text are not mistaken for it.
+ */
+function objectEnd(text: string, start: number): number | null {
+  let depth = 0;
+  let index = start;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === '"') {
+      const stringEnd = jsonStringEnd(text, index);
+      if (stringEnd === null) return null;
+      index = stringEnd;
+      continue;
+    }
+    if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return index + 1;
+    }
+    index += 1;
+  }
+  return null;
+}
+
+/**
+ * Index just past the `}` of a JSON object that was encoded twice, or null.
+ * There the object's own quotes are `\"` (one backslash) and quotes inside the
+ * answer are `\\\"` (three or more), which tells them apart.
+ */
+function escapedObjectEnd(text: string, start: number): number | null {
+  let depth = 0;
+  let inString = false;
+  let index = start;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      let runEnd = index;
+      while (text.charAt(runEnd) === "\\") runEnd += 1;
+      const quoted = text.charAt(runEnd) === '"';
+      if (quoted && runEnd - index === 1) inString = !inString;
+      index = runEnd + (quoted ? 1 : 0);
+      continue;
+    }
+    if (!inString) {
+      if (char === "{") depth += 1;
+      else if (char === "}") {
+        depth -= 1;
+        if (depth === 0) return index + 1;
+      }
+    }
+    index += 1;
+  }
+  return null;
+}
+
+/** Returns the decoded answer, its references, and where the object ends. */
+function readJsonAnswer(
+  text: string,
+  start: number,
+  valueStart: number
+): { answer: string; references: string; end: number } | null {
+  const end = objectEnd(text, start);
+  if (end !== null) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end));
+      if (parsed && typeof parsed.answer === "string") {
+        const references = typeof parsed.references === "string" ? parsed.references : "";
+        return { answer: parsed.answer, references, end };
+      }
+    } catch {
+      // fall through to salvage
+    }
+  }
+
+  // Broken or truncated JSON: salvage the answer string and drop the rest, so a
+  // half-arrived object never shows up as raw text.
+  if (text.charAt(valueStart) !== '"') return null;
+  const stringEnd = jsonStringEnd(text, valueStart);
+  if (stringEnd === null) {
+    return {
+      answer: decodeJsonEscapes(text.slice(valueStart + 1)),
+      references: "",
+      end: text.length,
+    };
+  }
+  return {
+    answer: decodeJsonEscapes(text.slice(valueStart + 1, stringEnd - 1)),
+    references: "",
+    end: Math.max(end ?? text.length, stringEnd),
+  };
+}
+
+/**
+ * Unwraps `{"answer": "..."}` payloads the model appended (or answered with).
+ * The cursor only moves forward past text already unwrapped, so a JSON example
+ * *inside* an answer is left as content.
+ */
+function unwrapJsonAnswers(text: string, codeSpan: RegExp): string {
+  let result = text;
+  let cursor = 0;
+  for (let pass = 0; pass < MAX_UNWRAP_PASSES; pass += 1) {
+    const spans = codeSpans(result, codeSpan);
+    const match = [...result.matchAll(JSON_ANSWER_START)].find((m) => {
+      const at = m.index ?? 0;
+      return at >= cursor && !spans.some(([from, to]) => at >= from && at < to);
+    });
+    if (!match) break;
+    const at = match.index ?? 0;
+    const escapedValue = result.slice(at + match[0].length, at + match[0].length + 2) === '\\"';
+    if (match[0].includes("\\") || escapedValue) {
+      // The payload was JSON-encoded a second time: undo one level and let the
+      // next pass read the now-ordinary object.
+      const end = escapedObjectEnd(result, at) ?? result.length;
+      result =
+        result.slice(0, at) + decodeJsonEscapes(result.slice(at, end)) + result.slice(end);
+      continue;
+    }
+    const span = readJsonAnswer(result, at, at + match[0].length);
+    if (!span) break;
+    const answer = span.answer.trim();
+    let head = result.slice(0, at).trim();
+    const tail = result.slice(span.end).trim();
+    let keepAnswer = answer;
+    if (head && answer.startsWith(head)) head = "";
+    else if (answer.length >= 20 && head.includes(answer)) keepAnswer = "";
+    let references = span.references.trim();
+    if (references && keepAnswer.includes(references)) references = "";
+    const body = [keepAnswer, references].filter(Boolean).join("\n\n");
+    const kept = [head, body].filter(Boolean).join("\n\n");
+    result = [kept, tail].filter(Boolean).join("\n\n");
+    cursor = kept.length;
+  }
+  return result;
+}
+
+/**
+ * Turns literal `\n` runs and `\"` inside anchor tags into real characters.
+ * Narrow enough that `C:\new\folder` and a regex like `\d+\n` survive, but a
+ * message whose Markdown was escaped is converted throughout: a half-converted
+ * answer (one real newline, one visible `\n`) reads worse than one left alone.
+ */
+function unescapeLiterals(text: string, codeSpan: RegExp): string {
+  if (!text.includes("\\")) return text;
+  const isEscapedNewline = (run: string, offset: number, full: string): boolean => {
+    const count = run.split("\\n").length - 1;
+    if (count >= 2) return true;
+    const before = full.charAt(offset - 1);
+    const after = full.slice(offset + run.length, offset + run.length + 3);
+    if (before && SENTENCE_END.includes(before) && !/^[a-z]/.test(after)) return true;
+    return MD_BLOCK_START.test(after);
+  };
+  return mapOutsideCode(text, codeSpan, (segment) => {
+    const withAnchors = segment.replace(ANCHOR_TAG, (tag) =>
+      tag.replace(/\\"/g, '"').replace(/\\'/g, "'")
+    );
+    let escaped = false;
+    withAnchors.replace(LITERAL_NEWLINES, (run, offset: number, full: string) => {
+      if (isEscapedNewline(run, offset, full)) escaped = true;
+      return run;
+    });
+    if (!escaped) return withAnchors;
+    // The segment is escaped Markdown, so convert every run in it.
+    return withAnchors.replace(LITERAL_NEWLINES, (run) =>
+      "\n".repeat(run.split("\\n").length - 1)
+    );
+  });
+}
 
 function stripTags(text: string): string {
   return text.replace(/<[^>]+>/g, "").trim();
@@ -63,31 +376,61 @@ export function labelForStorageUrl(
   return fallback;
 }
 
+/** Schemes we are willing to turn into a clickable link. */
+const ALLOWED_URL_SCHEME = /^(?:https?|mailto):/i;
+const ANY_URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/** A relative href, or one with an allowed scheme. */
+function isSafeHref(href: string): boolean {
+  // Browsers ignore control characters and spaces inside a scheme ("java\tscript:").
+  // eslint-disable-next-line no-control-regex
+  const url = String(href || "").replace(/[\u0000-\u0020]/g, "");
+  return ALLOWED_URL_SCHEME.test(url) || !ANY_URL_SCHEME.test(url);
+}
+
 function toMarkdownLink(label: string, href: string): string {
   const safeLabel = (label || labelForStorageUrl(href)).replace(/[\[\]]/g, "").trim();
-  return `[${safeLabel || "Uploaded document"}](${href})`;
+  const text = safeLabel || "Uploaded document";
+  // A `javascript:`/`data:` href becomes plain text rather than a link.
+  if (!isSafeHref(href)) return text;
+  return `[${text}](${href})`;
 }
 
 /**
  * Rewrite chat message content so storage URLs never appear as visible raw text.
  * Safe to run on every assistant message before ReactMarkdown.
  */
-export function sanitizeChatMarkdown(content: string): string {
+export function sanitizeChatMarkdown(
+  content: string,
+  options: { streaming?: boolean } = {}
+): string {
   if (!content) return content;
 
-  let result = content;
+  // 0) Model/tool output the UI should never show: search-tool citation markers,
+  // an appended {"answer": ...} JSON payload, and literal \n / \" escapes.
+  // Half-arrived markup is only clipped while the stream is open — on a
+  // finished message the same text is content, and clipping it would lose it.
+  const incoming = options.streaming ? dropTrailingPartials(content) : content;
+  const codeSpan = options.streaming ? CODE_SPAN_STREAMING : CODE_SPAN_FINISHED;
+  let result = unescapeLiterals(
+    unwrapJsonAnswers(stripCitationTokens(incoming, codeSpan), codeSpan),
+    codeSpan
+  );
 
-  // 1) Well-formed HTML anchors → markdown (with short labels for storage URLs)
-  result = result.replace(HTML_ANCHOR, (_match, _pre, _q, href, _post, inner) => {
-    const text = stripTags(String(inner));
-    const label =
-      text && !looksLikeUrl(text)
-        ? text
-        : isStorageOrSignedUrl(href)
-          ? labelForStorageUrl(href)
-          : text || href;
-    return toMarkdownLink(label, href);
-  });
+  // 1) Well-formed HTML anchors → markdown (with short labels for storage URLs).
+  // Code keeps its tags: an answer showing an <a href> sample is content.
+  result = mapOutsideCode(result, codeSpan, (segment) =>
+    segment.replace(HTML_ANCHOR, (_match, _pre, _q, href, _post, inner) => {
+      const text = stripTags(String(inner));
+      const label =
+        text && !looksLikeUrl(text)
+          ? text
+          : isStorageOrSignedUrl(href)
+            ? labelForStorageUrl(href)
+            : text || href;
+      return toMarkdownLink(label, href);
+    })
+  );
 
   // 2) Broken HTML anchors that leak signed URLs as literal text
   result = result.replace(BROKEN_STORAGE_ANCHOR, (_match, href, maybeLabel) => {
@@ -122,6 +465,13 @@ export function sanitizeChatMarkdown(content: string): string {
     if (before === "](") return url;
     return toMarkdownLink(labelForStorageUrl(url), url);
   });
+
+  // 6) Whatever anchor markup the passes above could not interpret (unquoted
+  // href, no closing tag) would otherwise render as raw HTML. Code is content,
+  // so it keeps its tags.
+  result = mapOutsideCode(result, codeSpan, (segment) =>
+    segment.replace(LEFTOVER_ANCHOR_TAG, "")
+  );
 
   return result;
 }
