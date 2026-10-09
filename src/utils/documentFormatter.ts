@@ -5,6 +5,7 @@ import {
   isFiscalAnalysisDocument,
   resolveFiscalAnalysisTitle,
 } from './formatFiscalAnalysis';
+import { formatBillText, isBillDocument } from './formatBillDocument';
 
 interface DocumentData {
   source: string;
@@ -464,6 +465,19 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         ? formatLocalDate(String(pickFirst(doc_data.analysis_date, rawData?.analysis_date)))
         : undefined,
       source_url: fileUrl || undefined,
+    };
+
+  } else if (isBillDocument({ ...rawData, ...doc_data, source })) {
+    // Empty top-level content (like fiscal); plain bill text is in raw_data.content.
+    const rawContent = String(pickFirst(doc_data.content, rawData?.content) || '');
+    content = formatBillText(rawContent) || 'No content available';
+
+    metadata = {
+      title: baseTitle,
+      last_updated: pickFirst(doc_data.scraped_at, rawData?.scraped_at)
+        ? formatLocalDate(String(pickFirst(doc_data.scraped_at, rawData?.scraped_at)))
+        : undefined,
+      source_url: String(pickFirst(doc_data.source_url, rawData?.source_url) || '') || undefined,
     };
 
   } else {
