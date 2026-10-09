@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.23 (2026-10-09)
+
+### Highlights
+- **Bill citations open the stored bill text (PIP-1280):** A chat citation for a Michigan bill opens `/regulation/<uuid>`. The page shows the version, status, sponsor, and links to Bill Tracker and the legislature. The body is the stored bill text. Keyword search ranks matches before the 300-row cap, and a refresh skips empty HTML. Ship with the backend that serves `GET /documents/{uuid}` for a bill id.
+- **In-app Bill Tracker links show the bill instead of a failed archive:** A chat link such as `/feed?bill_id=...` was sent to `archive-url`, which cannot load our own pages and returned 502. The resource panel now renders that bill's stored text. An external site still uses the archive. Another same-origin page still opens as an in-app link.
+- **Word search can read House and Senate Fiscal Agency analyses from Supabase:** Analyses that were never copied into Mongo are searchable through `fiscal_agency_analysis_search`. Only extracted rows with text are indexed. The table starts empty and fills when the backend sync runs with `--commit`. Overlapping refresh jobs upsert on `analysis_id` instead of failing on a primary-key error.
+
+### Technical details
+- Full commit range: `v0.3.22..v0.3.23`
+- Diff summary: 14 files changed, 769 insertions(+), 17 deletions(-)
+- Bill viewer (PIP-1280): `src/components/BillTextFormatter.tsx`, `src/utils/formatBillDocument.ts`, `src/pages/RegulationDetailsPage.tsx`, `src/components/feed/DocumentViewerPanel.tsx`, `src/components/feed/DocumentViewerOriginalContent.tsx`, `src/utils/documentFormatter.ts`, `src/utils/sourceLabels.ts`
+- In-app bill links: `src/components/ResourcePanel.tsx`, `src/utils/resourceUrl.ts`
+- Migrations: `20261009100000_bill_documents_full_text_search.sql`, `20261009120000_rank_bill_search_before_cap.sql`, `20261009180000_fiscal_agency_analysis_search.sql`, `20261009190000_fiscal_agency_analysis_search_upsert.sql`
+
+### Commits
+- `a6d1546` / `f3bb1a2` / `#140` - Show bill text in the regulation viewer and rank bill keyword search (PIP-1280).
+- `3388f49` / `#142` - Show stored bill text for in-app Bill Tracker links.
+- `7edd335` / `f5f9d26` / `#141` - Add Supabase full-text search for House and Senate Fiscal Agency analyses.
+
+### Deployment notes
+- Deploy **with** backend **v0.3.26**. That API serves bill text and Supabase analysis text to this viewer, and it fills the search tables.
+- `20261009180000_fiscal_agency_analysis_search.sql` and `20261009190000_fiscal_agency_analysis_search_upsert.sql` are already applied on production.
+- `bill_document_search` is already on production. `20261009100000` and `20261009120000` are not recorded in migration history. Record them before the next `supabase db push`. Apply `20261009120000` if the live search function still caps rows before ranking.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.23` at build time if using Sentry.
+
+---
+
 ## v0.3.22 (2026-10-06)
 
 ### Highlights
