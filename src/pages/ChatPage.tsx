@@ -21,6 +21,7 @@ import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
+import rehypeStripUnsafeHtml from "@/utils/rehypeStripUnsafeHtml";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
@@ -2169,7 +2170,7 @@ export default function ChatPage() {
                   <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
-                      rehypePlugins={[rehypeRaw]}
+                      rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
                       components={{
                         a: ({node, href, children, ...props}) => {
                           const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';

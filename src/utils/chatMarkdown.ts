@@ -34,11 +34,13 @@ const BROKEN_STORAGE_ANCHOR =
  * Mirrors backend/agentic_chat/answer_normalizer.py.
  */
 const CITE_TOKEN = "turn\\d+[a-z]+\\d+";
+// Whitespace runs are bounded: an open-ended `[ \t]*` in front of a pattern is
+// retried at every space of a long run, which is quadratic.
 const CITE_MARKER = new RegExp(
-  `([ \\t]*)(\\ue200?)cite[\\ue202\\s]*${CITE_TOKEN}(?:[\\ue202\\s]*${CITE_TOKEN})*\\ue201?`,
+  `([ \\t]{0,16})(\\ue200?)cite[\\ue202\\s]{0,16}${CITE_TOKEN}(?:[\\ue202\\s]{0,16}${CITE_TOKEN})*\\ue201?`,
   "g"
 );
-const BARE_CITE_TOKEN = /[ \t]*\bturn\d+(?:view|search|news)\d+\b/g;
+const BARE_CITE_TOKEN = /[ \t]{0,16}\bturn\d+(?:view|search|news)\d+\b/g;
 const PRIVATE_USE_CHARS = /[\ue000-\uf8ff]/g;
 /** A marker token touching any of these is a URL path or identifier, not a leak. */
 const URLISH_CHARS = "/-._~?=&#%";
@@ -178,6 +180,37 @@ function objectEnd(text: string, start: number): number | null {
   return null;
 }
 
+/**
+ * Index just past the `}` of a JSON object that was encoded twice, or null.
+ * There the object's own quotes are `\"` (one backslash) and quotes inside the
+ * answer are `\\\"` (three or more), which tells them apart.
+ */
+function escapedObjectEnd(text: string, start: number): number | null {
+  let depth = 0;
+  let inString = false;
+  let index = start;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      let runEnd = index;
+      while (text.charAt(runEnd) === "\\") runEnd += 1;
+      const quoted = text.charAt(runEnd) === '"';
+      if (quoted && runEnd - index === 1) inString = !inString;
+      index = runEnd + (quoted ? 1 : 0);
+      continue;
+    }
+    if (!inString) {
+      if (char === "{") depth += 1;
+      else if (char === "}") {
+        depth -= 1;
+        if (depth === 0) return index + 1;
+      }
+    }
+    index += 1;
+  }
+  return null;
+}
+
 /** Returns the decoded answer, its references, and where the object ends. */
 function readJsonAnswer(
   text: string,
@@ -235,7 +268,9 @@ function unwrapJsonAnswers(text: string): string {
     if (match[0].includes("\\") || escapedValue) {
       // The payload was JSON-encoded a second time: undo one level and let the
       // next pass read the now-ordinary object.
-      result = result.slice(0, at) + decodeJsonEscapes(result.slice(at));
+      const end = escapedObjectEnd(result, at) ?? result.length;
+      result =
+        result.slice(0, at) + decodeJsonEscapes(result.slice(at, end)) + result.slice(end);
       continue;
     }
     const span = readJsonAnswer(result, at, at + match[0].length);
