@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { prepareSnapshotHtml } from "@/utils/iframeSnapshotUtils";
 import { useBillDocumentHtml } from "@/hooks/useBillDetail";
 import { hasReadableBillText } from "@/utils/billTextHtml";
+import { BillHtmlFrame } from "@/components/feed/BillDocumentText";
 import {
   billDocumentLabel,
   billTextStage,
@@ -19,14 +19,8 @@ const BILL_TEXT_MISSING = "Bill text isn't available for this bill.";
 const VERSION_TEXT_MISSING = "This version's text isn't available.";
 
 interface BillTextPanelProps {
-  /** Versions of the bill text; each gets a chip. */
+  /** Versions of the bill text; each gets a chip. Analyses never belong here (FB-15). */
   documents: DbBillDocument[];
-  /**
-   * Analyses stored next to the bill text. They are not versions, so they get
-   * no chip of their own, but `preferredDocumentId` can open one (Documents tab
-   * "View text").
-   */
-  analysisDocuments?: DbBillDocument[];
   fullTextUrl?: string | null;
   /** When set, jump to this document (e.g. from Documents tab). */
   preferredDocumentId?: string | null;
@@ -45,7 +39,6 @@ function documentsKey(docs: DbBillDocument[]): string {
 
 export function BillTextPanel({
   documents,
-  analysisDocuments = [],
   fullTextUrl,
   preferredDocumentId,
   isCurrentSession = true,
@@ -64,12 +57,6 @@ export function BillTextPanel({
     () => defaultBillTextVersion(versions, fullTextUrl),
     [versions, fullTextUrl]
   );
-  const analysisKey = documentsKey(analysisDocuments);
-  const analysisDocs = useMemo(
-    () => sortBillTextVersions(analysisDocuments),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [analysisKey]
-  );
 
   const [selectedId, setSelectedId] = useState<string | null>(
     () => defaultDoc?.id ?? null
@@ -80,17 +67,14 @@ export function BillTextPanel({
 
   useEffect(() => {
     const preferred = Boolean(
-      preferredDocumentId &&
-        [...versions, ...analysisDocs].some((d) => d.id === preferredDocumentId)
+      preferredDocumentId && versions.some((d) => d.id === preferredDocumentId)
     );
     setSelectedId(preferred ? preferredDocumentId! : defaultDoc?.id ?? null);
     setAutoPicked(!preferred);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferredDocumentId, defaultDoc?.id, versionsKey, analysisKey]);
+  }, [preferredDocumentId, defaultDoc?.id, versionsKey]);
 
-  const selectedAnalysis = analysisDocs.find((d) => d.id === selectedId) ?? null;
-  const selectedMeta =
-    selectedAnalysis ?? versions.find((d) => d.id === selectedId) ?? defaultDoc;
+  const selectedMeta = versions.find((d) => d.id === selectedId) ?? defaultDoc;
 
   const {
     data: htmlRow,
@@ -103,7 +87,6 @@ export function BillTextPanel({
     () => (hasReadableBillText(htmlRow?.html_content) ? htmlRow!.html_content : null),
     [htmlRow]
   );
-  const snapshotHtml = useMemo(() => (html ? prepareSnapshotHtml(html) : ""), [html]);
   const selectedLoaded = htmlRow?.id === selectedId && !isFetching;
 
   // The default (say a Public Act stored as a blank or firewall page) can have
@@ -122,9 +105,8 @@ export function BillTextPanel({
   }, [autoPicked, selectedLoaded, html, error, versions, selectedId, defaultDoc?.id]);
 
   const versionLabels = useMemo(() => billVersionLabels(versions), [versions]);
-  const analysisLabels = useMemo(() => billVersionLabels(analysisDocs), [analysisDocs]);
 
-  if (documents.length === 0 && !selectedAnalysis) {
+  if (documents.length === 0) {
     if (isCurrentSession) {
       return <p className="text-sm text-muted-foreground">{TEXT_NOT_AVAILABLE}</p>;
     }
@@ -153,7 +135,7 @@ export function BillTextPanel({
   const fallingBack = autoPicked && selectedLoaded && !html && !error;
   const showLoading = ((isLoading || isFetching) && !html) || fallingBack;
   const labelOf = (doc: DbBillDocument | null) =>
-    doc ? versionLabels.get(doc.id) ?? analysisLabels.get(doc.id) ?? billDocumentLabel(doc) : "";
+    doc ? versionLabels.get(doc.id) ?? billDocumentLabel(doc) : "";
   const selectedLabel = labelOf(selectedMeta);
   const defaultLabel = labelOf(defaultDoc);
   // The default is the bill's best stage (Public Act, then enrolled, concurred,
@@ -163,7 +145,10 @@ export function BillTextPanel({
   let versionNote = "";
   if (selectedMeta && defaultDoc) {
     if (selectedMeta.id !== defaultDoc.id) {
-      if (autoPicked) {
+      if (autoPicked && showLoading) {
+        // Mid fallback: this version may have no text either, so name none yet.
+        versionNote = "";
+      } else if (autoPicked) {
         versionNote = `${defaultLabel} text not available · showing ${selectedLabel}`;
       } else {
         versionNote = defaultStage
@@ -177,12 +162,8 @@ export function BillTextPanel({
     } else {
       versionNote = `Showing: ${selectedLabel}`;
     }
-  } else if (selectedAnalysis) {
-    versionNote = `Viewing: ${selectedLabel}`;
   }
 
-  // An analysis opened from the Documents tab shows as one more chip while open.
-  const chips = selectedAnalysis ? [...versions, selectedAnalysis] : versions;
   const pick = (id: string) => {
     setAutoPicked(false);
     setSelectedId(id);
@@ -195,7 +176,7 @@ export function BillTextPanel({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {chips.map((doc) => {
+          {versions.map((doc) => {
             const selected = doc.id === selectedId;
             return (
               <button
@@ -244,15 +225,11 @@ export function BillTextPanel({
       )}
 
       {!showLoading && html && (
-        <div className="rounded-md border overflow-hidden bg-white min-h-[60vh]">
-          <iframe
-            key={selectedId}
-            title={`Bill text — ${selectedLabel || "document"}`}
-            srcDoc={snapshotHtml}
-            sandbox="allow-same-origin"
-            className="w-full min-h-[60vh] h-[65vh] border-0 bg-white"
-          />
-        </div>
+        <BillHtmlFrame
+          key={selectedId}
+          html={html}
+          title={`Bill text — ${selectedLabel || "document"}`}
+        />
       )}
     </div>
   );

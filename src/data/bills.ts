@@ -781,17 +781,34 @@ export function isBillAnalysisDocument(
 }
 
 /**
- * The versions of the bill text itself: no analysis rows, and none already
- * listed as a fiscal analysis (matched by file URL).
+ * A bill's documents split into versions of the bill text and the analyses
+ * stored next to it, both best first. Copies of fiscal analyses that are listed
+ * on their own (same file URL) are left out of both.
  */
-export function billTextDocuments<T extends BillDocumentMeta>(
+export function splitBillDocuments<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  analyses: Array<Pick<DbFiscalAgencyAnalysis, "file_url">> = [],
+  fullTextUrl?: string | null
+): { versions: T[]; storedAnalyses: T[] } {
+  const fiscalUrls = new Set(analyses.map((item) => item.file_url));
+  const versions: T[] = [];
+  const storedAnalyses: T[] = [];
+  for (const doc of docs) {
+    if (fiscalUrls.has(doc.file_url)) continue;
+    (isBillAnalysisDocument(doc) ? storedAnalyses : versions).push(doc);
+  }
+  return {
+    versions: sortBillTextVersions(versions, fullTextUrl),
+    storedAnalyses: sortBillTextVersions(storedAnalyses),
+  };
+}
+
+/** The versions of the bill text itself, best first (see `splitBillDocuments`). */
+export function billTextDocuments<T extends BillDocumentMeta & { created_at?: string }>(
   docs: T[],
   analyses: Array<Pick<DbFiscalAgencyAnalysis, "file_url">> = []
 ): T[] {
-  const analysisUrls = new Set(analyses.map((item) => item.file_url));
-  return docs.filter(
-    (doc) => !isBillAnalysisDocument(doc) && !analysisUrls.has(doc.file_url)
-  );
+  return splitBillDocuments(docs, analyses).versions;
 }
 
 export function billTextStage(doc: Pick<DbBillDocument, "document_type" | "file_url">): BillTextStage | null {
@@ -802,9 +819,12 @@ export function billTextStage(doc: Pick<DbBillDocument, "document_type" | "file_
   return STAGE_URL_PATTERNS.find(([pattern]) => pattern.test(url))?.[1] ?? null;
 }
 
+/** Rank of a document with no known stage: after every staged version. */
+const UNKNOWN_STAGE_RANK = BILL_TEXT_PRIORITY.length;
+
 function billTextRank(doc: BillDocumentMeta): number {
   const stage = billTextStage(doc);
-  return stage ? BILL_TEXT_PRIORITY.indexOf(stage) : BILL_TEXT_PRIORITY.length;
+  return stage ? BILL_TEXT_PRIORITY.indexOf(stage) : UNKNOWN_STAGE_RANK;
 }
 
 /**
@@ -843,7 +863,7 @@ export function defaultBillTextVersion<T extends BillDocumentMeta>(
 ): T | null {
   const [best] = sorted;
   if (!best) return null;
-  if (billTextRank(best) < BILL_TEXT_PRIORITY.length) return best;
+  if (billTextRank(best) < UNKNOWN_STAGE_RANK) return best;
   return (fullTextUrl && sorted.find((doc) => doc.file_url === fullTextUrl)) || best;
 }
 
