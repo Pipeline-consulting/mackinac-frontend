@@ -202,11 +202,12 @@ function buildBillsQuery(
     // Order the *parent* bills rows by the embedded to-one score column.
     // (`referencedTable` in .order() only sorts rows inside the embed — a
     // no-op for a one-row embed — which left the feed in UUID order.)
-    // nullsFirst:false keeps unscored bills at the end in both directions:
-    // "no score yet" is not the same as "scored low".
+    // Least relevant first puts unscored bills at the top so a missing score
+    // is visible. Most relevant first keeps them last: no score is not a
+    // high score.
     query = query.order("bill_relevance_scores(score)", {
       ascending: sort === "relevance_asc",
-      nullsFirst: false,
+      nullsFirst: sort === "relevance_asc",
     });
     // Tie-break equal/missing scores by recency so that tail stays useful.
     query = query.order("last_action_at", {
