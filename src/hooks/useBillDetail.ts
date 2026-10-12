@@ -246,7 +246,12 @@ async function fetchFiscalAnalysesForBill(args: {
     .select(ANALYSIS_LIST_SELECT)
     .in("id", uniqueIds)
     .eq("status", "extracted")
-    .order("analysis_date", { ascending: true });
+    // Newest first: the Analyses tab opens on the first row. Undated rows go
+    // last; same-day rows put the most recently scraped first, then id so the
+    // order never changes between loads.
+    .order("analysis_date", { ascending: false, nullsFirst: false })
+    .order("scraped_at", { ascending: false })
+    .order("id", { ascending: true });
 
   if (error && isMissingFiscalTable(error)) return [];
   if (error) throw error;
