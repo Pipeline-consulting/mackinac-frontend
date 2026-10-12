@@ -1,44 +1,80 @@
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { prepareSnapshotHtml } from "@/utils/iframeSnapshotUtils";
 import { useBillDocumentHtml } from "@/hooks/useBillDetail";
+import { hasReadableBillText } from "@/utils/billTextHtml";
+import { BillHtmlFrame } from "@/components/feed/BillDocumentText";
 import {
   billDocumentLabel,
-  pickDefaultBillDocument,
+  billTextStage,
+  billVersionLabels,
+  defaultBillTextVersion,
+  sortBillTextVersions,
   type DbBillDocument,
 } from "@/data/bills";
 
+const TEXT_NOT_AVAILABLE = "Text not yet available from the Legislature.";
+// An older bill's text is not coming, so it never says "yet".
+const BILL_TEXT_MISSING = "Bill text isn't available for this bill.";
+const VERSION_TEXT_MISSING = "This version's text isn't available.";
+
 interface BillTextPanelProps {
+  /** Versions of the bill text; each gets a chip. Analyses never belong here (FB-15). */
   documents: DbBillDocument[];
   fullTextUrl?: string | null;
-  /** When set, jump to this document version (e.g. from Documents tab). */
+  /** When set, jump to this document (e.g. from Documents tab). */
   preferredDocumentId?: string | null;
+  /** Current-session text may still be published; older bills' text is not coming. */
+  isCurrentSession?: boolean;
+  /** The bill has analyses on the Documents tab. */
+  hasAnalyses?: boolean;
+  /** Switches the sheet to its Documents tab; without it there is no link. */
+  onShowDocuments?: () => void;
+}
+
+/** Everything the order and labels read, so a refetch that changes any of it re-sorts. */
+function documentsKey(docs: DbBillDocument[]): string {
+  return docs.map((d) => `${d.id}|${d.document_type}|${d.file_url}|${d.created_at}`).join(",");
 }
 
 export function BillTextPanel({
   documents,
   fullTextUrl,
   preferredDocumentId,
+  isCurrentSession = true,
+  hasAnalyses = false,
+  onShowDocuments,
 }: BillTextPanelProps) {
+  // Parents may pass a fresh array each render; key on the contents so the
+  // chip the user picked is not reset by an unrelated re-render.
+  const versionsKey = documentsKey(documents);
+  const versions = useMemo(
+    () => sortBillTextVersions(documents, fullTextUrl),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [versionsKey, fullTextUrl]
+  );
   const defaultDoc = useMemo(
-    () => pickDefaultBillDocument(documents, fullTextUrl),
-    [documents, fullTextUrl]
+    () => defaultBillTextVersion(versions, fullTextUrl),
+    [versions, fullTextUrl]
   );
 
   const [selectedId, setSelectedId] = useState<string | null>(
     () => defaultDoc?.id ?? null
   );
+  // True while the shown version is the panel's own pick, not the user's. Only
+  // then may it move on to an earlier version when this one has no text.
+  const [autoPicked, setAutoPicked] = useState(true);
 
   useEffect(() => {
-    if (preferredDocumentId && documents.some((d) => d.id === preferredDocumentId)) {
-      setSelectedId(preferredDocumentId);
-      return;
-    }
-    setSelectedId(defaultDoc?.id ?? null);
-  }, [preferredDocumentId, defaultDoc?.id, documents]);
+    const preferred = Boolean(
+      preferredDocumentId && versions.some((d) => d.id === preferredDocumentId)
+    );
+    setSelectedId(preferred ? preferredDocumentId! : defaultDoc?.id ?? null);
+    setAutoPicked(!preferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferredDocumentId, defaultDoc?.id, versionsKey]);
 
-  const selectedMeta = documents.find((d) => d.id === selectedId) ?? defaultDoc;
+  const selectedMeta = versions.find((d) => d.id === selectedId) ?? defaultDoc;
 
   const {
     data: htmlRow,
@@ -47,29 +83,106 @@ export function BillTextPanel({
     error,
   } = useBillDocumentHtml(selectedId);
 
+  const html = useMemo(
+    () => (hasReadableBillText(htmlRow?.html_content) ? htmlRow!.html_content : null),
+    [htmlRow]
+  );
+  const selectedLoaded = htmlRow?.id === selectedId && !isFetching;
+
+  // The default (say a Public Act stored as a blank or firewall page) can have
+  // no text while an earlier version does: open the newest version that has
+  // some. If none has, go back to the default and say the text is missing.
+  useEffect(() => {
+    if (!autoPicked || !selectedLoaded || html || error) return;
+    const index = versions.findIndex((d) => d.id === selectedId);
+    const next = index >= 0 ? versions[index + 1] : undefined;
+    if (next) {
+      setSelectedId(next.id);
+    } else {
+      setAutoPicked(false);
+      setSelectedId(defaultDoc?.id ?? null);
+    }
+  }, [autoPicked, selectedLoaded, html, error, versions, selectedId, defaultDoc?.id]);
+
+  const versionLabels = useMemo(() => billVersionLabels(versions), [versions]);
+
   if (documents.length === 0) {
+    if (isCurrentSession) {
+      return <p className="text-sm text-muted-foreground">{TEXT_NOT_AVAILABLE}</p>;
+    }
     return (
       <p className="text-sm text-muted-foreground">
-        No bill text available for this bill.
+        {BILL_TEXT_MISSING}
+        {hasAnalyses && onShowDocuments && (
+          <>
+            {" Analyses are on the "}
+            <button
+              type="button"
+              onClick={onShowDocuments}
+              className="font-medium text-shakespeare-600 hover:underline"
+            >
+              Documents tab
+            </button>
+            .
+          </>
+        )}
       </p>
     );
   }
 
-  const html = htmlRow?.html_content?.trim() ? htmlRow.html_content : null;
-  const snapshotHtml = html ? prepareSnapshotHtml(html) : "";
-  const showLoading = (isLoading || isFetching) && !html;
+  // While the panel moves past a version with no text, keep the spinner up
+  // instead of flashing "Text not yet available" for each one.
+  const fallingBack = autoPicked && selectedLoaded && !html && !error;
+  const showLoading = ((isLoading || isFetching) && !html) || fallingBack;
+  const labelOf = (doc: DbBillDocument | null) =>
+    doc ? versionLabels.get(doc.id) ?? billDocumentLabel(doc) : "";
+  const selectedLabel = labelOf(selectedMeta);
+  const defaultLabel = labelOf(defaultDoc);
+  // The default is the bill's best stage (Public Act, then enrolled, concurred,
+  // engrossed, introduced). A document of no known stage is shown as it is.
+  const defaultStage = defaultDoc ? billTextStage(defaultDoc) : null;
+
+  let versionNote = "";
+  if (selectedMeta && defaultDoc) {
+    if (selectedMeta.id !== defaultDoc.id) {
+      if (autoPicked && showLoading) {
+        // Mid fallback: this version may have no text either, so name none yet.
+        versionNote = "";
+      } else if (autoPicked) {
+        versionNote = `${defaultLabel} text not available · showing ${selectedLabel}`;
+      } else {
+        versionNote = defaultStage
+          ? `Viewing: ${selectedLabel} · latest is ${defaultLabel}`
+          : `Viewing: ${selectedLabel}`;
+      }
+    } else if (defaultStage === "public act") {
+      versionNote = "Public Act (enacted text)";
+    } else if (defaultStage) {
+      versionNote = `Latest version: ${selectedLabel}`;
+    } else {
+      versionNote = `Showing: ${selectedLabel}`;
+    }
+  }
+
+  const pick = (id: string) => {
+    setAutoPicked(false);
+    setSelectedId(id);
+  };
 
   return (
     <div className="space-y-3">
+      {versionNote && (
+        <p className="text-xs font-medium text-foreground/80">{versionNote}</p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {documents.map((doc) => {
+          {versions.map((doc) => {
             const selected = doc.id === selectedId;
             return (
               <button
                 key={doc.id}
                 type="button"
-                onClick={() => setSelectedId(doc.id)}
+                onClick={() => pick(doc.id)}
                 className={cn(
                   "text-[11px] px-2.5 py-1 rounded border font-medium transition-colors",
                   selected
@@ -77,7 +190,7 @@ export function BillTextPanel({
                     : "bg-muted/30 text-muted-foreground hover:bg-muted/50"
                 )}
               >
-                {billDocumentLabel(doc)}
+                {labelOf(doc)}
               </button>
             );
           })}
@@ -107,20 +220,16 @@ export function BillTextPanel({
 
       {!showLoading && !error && !html && (
         <p className="text-sm text-muted-foreground">
-          Bill text HTML is not available for this version.
+          {isCurrentSession ? TEXT_NOT_AVAILABLE : VERSION_TEXT_MISSING}
         </p>
       )}
 
       {!showLoading && html && (
-        <div className="rounded-md border overflow-hidden bg-white min-h-[60vh]">
-          <iframe
-            key={selectedId}
-            title={`Bill text — ${selectedMeta ? billDocumentLabel(selectedMeta) : "document"}`}
-            srcDoc={snapshotHtml}
-            sandbox="allow-same-origin"
-            className="w-full min-h-[60vh] h-[65vh] border-0 bg-white"
-          />
-        </div>
+        <BillHtmlFrame
+          key={selectedId}
+          html={html}
+          title={`Bill text — ${selectedLabel || "document"}`}
+        />
       )}
     </div>
   );

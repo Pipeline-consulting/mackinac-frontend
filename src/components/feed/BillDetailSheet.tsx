@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ExternalLink, Eye, Globe, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
@@ -49,6 +49,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import type { DbBillNote } from "@/data/bills";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
@@ -57,12 +58,16 @@ import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
+  DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
   DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
+  billVersionLabels,
+  isBillAnalysisDocument,
+  splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
@@ -107,6 +112,7 @@ export function BillDetailSheet({
   const { user } = useAuth();
   const [tab, setTab] = useState("summary");
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
+  const [openAnalysisDocId, setOpenAnalysisDocId] = useState<string | null>(null);
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(
     null
   );
@@ -126,6 +132,7 @@ export function BillDetailSheet({
     if (!open) return;
     setTab("summary");
     setPreferredDocId(null);
+    setOpenAnalysisDocId(null);
     setSelectedAnalysisId(null);
     setNoteDraft("");
     setEditingNoteId(null);
@@ -170,11 +177,26 @@ export function BillDetailSheet({
     setTab("analyses");
   };
 
-  const analysisFileUrls = new Set(analyses.map((item) => item.file_url));
-  const visibleDocuments = documents.filter(
-    (doc) => !analysisFileUrls.has(doc.file_url)
-  );
-  const documentTabCount = visibleDocuments.length + analyses.length;
+  // Versions of the bill text, then the analyses stored next to it, best first
+  // the way the Full text chips are. Versions open in Full text; a stored
+  // analysis opens in place here, since Full text only shows bill text (FB-15).
+  const { textDocuments, analysisDocuments, documentRows } = useMemo(() => {
+    const { versions, storedAnalyses } = splitBillDocuments(documents, analyses, fullTextUrl);
+    const labels = new Map([
+      ...billVersionLabels(versions),
+      ...billVersionLabels(storedAnalyses),
+    ]);
+    return {
+      textDocuments: versions,
+      analysisDocuments: storedAnalyses,
+      documentRows: [...versions, ...storedAnalyses].map((doc) => ({
+        doc,
+        label: labels.get(doc.id) ?? billDocumentLabel(doc),
+        isAnalysis: isBillAnalysisDocument(doc),
+      })),
+    };
+  }, [documents, analyses, fullTextUrl]);
+  const documentTabCount = documentRows.length + analyses.length;
 
   const handleAddNote = () => {
     if (!billId || !noteDraft.trim() || addingNoteRef.current) return;
@@ -925,36 +947,36 @@ export function BillDetailSheet({
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {visibleDocuments.map((doc) => (
-                        <li
-                          key={doc.id}
-                          className="flex items-stretch gap-2 rounded-md border p-3"
-                        >
-                          <a
-                            href={doc.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {billDocumentLabel(doc)}
-                              </p>
-                              {doc.document_type && (
-                                <p className="text-xs text-muted-foreground capitalize">
-                                  {doc.document_type}
-                                </p>
-                              )}
+                      {documentRows.map(({ doc, label, isAnalysis }) => (
+                        <li key={doc.id} className="rounded-md border p-3">
+                          <div className="flex items-stretch gap-2">
+                            <a
+                              href={doc.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
+                            >
+                              <p className="text-sm font-medium truncate min-w-0">{label}</p>
+                              <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                            </a>
+                            <button
+                              type="button"
+                              aria-expanded={isAnalysis ? openAnalysisDocId === doc.id : undefined}
+                              onClick={() =>
+                                isAnalysis
+                                  ? setOpenAnalysisDocId((current) => (current === doc.id ? null : doc.id))
+                                  : viewDocumentText(doc.id)
+                              }
+                              className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                            >
+                              {isAnalysis && openAnalysisDocId === doc.id ? "Hide text" : "View text"}
+                            </button>
+                          </div>
+                          {isAnalysis && openAnalysisDocId === doc.id && (
+                            <div className="mt-3">
+                              <StoredAnalysisText documentId={doc.id} label={label} />
                             </div>
-                            <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => viewDocumentText(doc.id)}
-                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
-                          >
-                            View text
-                          </button>
+                          )}
                         </li>
                       ))}
                       {analyses.map((item) => (
@@ -1027,9 +1049,12 @@ export function BillDetailSheet({
 
                 <TabsContent value="full-text" className="mt-4">
                   <BillTextPanel
-                    documents={documents}
+                    documents={textDocuments}
                     fullTextUrl={fullTextUrl}
                     preferredDocumentId={preferredDocId}
+                    isCurrentSession={bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
+                    hasAnalyses={analysisDocuments.length + analyses.length > 0}
+                    onShowDocuments={() => setTab("documents")}
                   />
                 </TabsContent>
               </div>

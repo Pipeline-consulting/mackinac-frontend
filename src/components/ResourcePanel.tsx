@@ -17,6 +17,7 @@ import {
   type ResourcePanelResource,
 } from "@/contexts/ResourcePanelContext";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { DEFAULT_LEGISLATIVE_CYCLE, billTextDocuments } from "@/data/bills";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -87,13 +88,8 @@ function appPath(url: string): string {
 function BillTextPreview({ billId }: { billId: string }) {
   const { data, isLoading, error } = useBillDetail(billId);
   const documents = useMemo(
-    () =>
-      (data?.documents ?? []).filter((doc) => {
-        const type = (doc.document_type || "").toLowerCase();
-        const fileUrl = (doc.file_url || "").toLowerCase();
-        return type !== "analysis" && !fileUrl.includes("/billanalysis/");
-      }),
-    [data?.documents]
+    () => billTextDocuments(data?.documents ?? [], data?.analyses ?? []),
+    [data?.documents, data?.analyses]
   );
 
   if (isLoading) {
@@ -117,7 +113,11 @@ function BillTextPreview({ billId }: { billId: string }) {
 
   return (
     <div className="p-4">
-      <BillTextPanel documents={documents} fullTextUrl={data?.raw.full_text_url} />
+      <BillTextPanel
+        documents={documents}
+        fullTextUrl={data?.raw.full_text_url}
+        isCurrentSession={data?.bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
+      />
     </div>
   );
 }

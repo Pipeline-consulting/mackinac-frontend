@@ -707,26 +707,46 @@ export function fiscalAnalysisRowLabel(
   return `${item.agency} · Analysis`;
 }
 
-/** Most authoritative bill text version first (mirrors scraper select_full_text_url). */
-export const BILL_TEXT_PRIORITY = ["enrolled", "engrossed", "introduced"] as const;
+/** Bill text stages, best first: the enacted Public Act ranks above every earlier version. */
+export const BILL_TEXT_PRIORITY = [
+  "public act",
+  "enrolled",
+  "concurred",
+  "engrossed",
+  "introduced",
+] as const;
+
+export type BillTextStage = (typeof BILL_TEXT_PRIORITY)[number];
+
+/** Concurrence and Public Act rows are stored untyped; their file URL names the stage. */
+const STAGE_URL_PATTERNS: Array<[RegExp, BillTextStage]> = [
+  [/\/publicact\//i, "public act"],
+  [/\/billenrolled\//i, "enrolled"],
+  [/\/billconcurred\//i, "concurred"],
+  [/\/billengrossed\//i, "engrossed"],
+  [/\/billintroduced\//i, "introduced"],
+];
 
 type BillDocumentMeta = Pick<
   DbBillDocument,
   "id" | "name" | "document_type" | "file_url"
 >;
 
-/** Human label for a scraped bill document version. */
-export function billDocumentLabel(doc: BillDocumentMeta): string {
-  const type = (doc.document_type || "").toLowerCase();
-  if (type === "enrolled") return "Enrolled";
-  if (type === "engrossed") return "Engrossed";
-  if (type === "introduced") return "Introduced";
-  if (type === "analysis") return "Analysis";
+const STAGE_LABELS: Record<BillTextStage, string> = {
+  "public act": "Public Act",
+  enrolled: "Enrolled",
+  concurred: "Concurred",
+  engrossed: "Engrossed",
+  introduced: "Introduced",
+};
 
-  const url = doc.file_url.toLowerCase();
-  if (url.includes("/publicact/")) return "Public Act";
-  if (url.includes("/billconcurred/")) return "Concurred";
-  if (url.includes("/billanalysis/")) return "Analysis";
+/** Human label for a scraped bill document version; the same stage it is ranked by. */
+export function billDocumentLabel(doc: BillDocumentMeta): string {
+  if (isBillAnalysisDocument(doc)) return "Analysis";
+  const stage = billTextStage(doc);
+  if (stage) return STAGE_LABELS[stage];
+  // Not a stage in the version order, so it is listed after them.
+  if (/\/billconferencereport\//i.test(doc.file_url || "")) return "Conference report";
 
   const name = doc.name?.trim();
   if (name && name.toLowerCase() !== "unknown") {
@@ -736,24 +756,121 @@ export function billDocumentLabel(doc: BillDocumentMeta): string {
 }
 
 /**
- * Pick the default document to show as Bill text.
- * Prefer enrolled → engrossed → introduced, then match full_text_url, else first doc.
+ * Labels for an already sorted list, best first: a repeated label gets
+ * "(earlier)", "(earlier 2)"… so two Engrossed copies can be told apart.
  */
-export function pickDefaultBillDocument(
-  docs: BillDocumentMeta[],
+export function billVersionLabels(sorted: BillDocumentMeta[]): Map<string, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    sorted.map((doc) => {
+      const label = billDocumentLabel(doc);
+      const count = seen.get(label) ?? 0;
+      seen.set(label, count + 1);
+      return [doc.id, count === 0 ? label : `${label} (earlier${count > 1 ? ` ${count}` : ""})`];
+    })
+  );
+}
+
+/** Analysis rows saved next to the bill text; they are not versions of the bill. */
+export function isBillAnalysisDocument(
+  doc: Pick<DbBillDocument, "document_type" | "file_url">
+): boolean {
+  const type = (doc.document_type || "").toLowerCase();
+  const fileUrl = (doc.file_url || "").toLowerCase();
+  return type === "analysis" || fileUrl.includes("/billanalysis/");
+}
+
+/**
+ * A bill's documents split into versions of the bill text and the analyses
+ * stored next to it, both best first. Copies of fiscal analyses that are listed
+ * on their own (same file URL) are left out of both.
+ */
+export function splitBillDocuments<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  analyses: Array<Pick<DbFiscalAgencyAnalysis, "file_url">> = [],
   fullTextUrl?: string | null
-): BillDocumentMeta | null {
-  if (docs.length === 0) return null;
-
-  for (const priority of BILL_TEXT_PRIORITY) {
-    const match = docs.find((d) => (d.document_type || "").toLowerCase() === priority);
-    if (match) return match;
+): { versions: T[]; storedAnalyses: T[] } {
+  const fiscalUrls = new Set(analyses.map((item) => item.file_url));
+  const versions: T[] = [];
+  const storedAnalyses: T[] = [];
+  for (const doc of docs) {
+    if (fiscalUrls.has(doc.file_url)) continue;
+    (isBillAnalysisDocument(doc) ? storedAnalyses : versions).push(doc);
   }
+  return {
+    versions: sortBillTextVersions(versions, fullTextUrl),
+    storedAnalyses: sortBillTextVersions(storedAnalyses),
+  };
+}
 
-  if (fullTextUrl) {
-    const byUrl = docs.find((d) => d.file_url === fullTextUrl);
-    if (byUrl) return byUrl;
-  }
+/** The versions of the bill text itself, best first (see `splitBillDocuments`). */
+export function billTextDocuments<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  analyses: Array<Pick<DbFiscalAgencyAnalysis, "file_url">> = []
+): T[] {
+  return splitBillDocuments(docs, analyses).versions;
+}
 
-  return docs[0] ?? null;
+export function billTextStage(doc: Pick<DbBillDocument, "document_type" | "file_url">): BillTextStage | null {
+  const type = (doc.document_type || "").toLowerCase();
+  const typed = BILL_TEXT_PRIORITY.find((stage) => stage === type);
+  if (typed) return typed;
+  const url = doc.file_url || "";
+  return STAGE_URL_PATTERNS.find(([pattern]) => pattern.test(url))?.[1] ?? null;
+}
+
+/** Rank of a document with no known stage: after every staged version. */
+const UNKNOWN_STAGE_RANK = BILL_TEXT_PRIORITY.length;
+
+function billTextRank(doc: BillDocumentMeta): number {
+  const stage = billTextStage(doc);
+  return stage ? BILL_TEXT_PRIORITY.indexOf(stage) : UNKNOWN_STAGE_RANK;
+}
+
+/**
+ * Bill text versions, best first: Public Act → enrolled → concurred →
+ * engrossed → introduced → the rest, and newest first within each. A bill's
+ * documents are inserted in one batch, so `created_at` often ties; the
+ * scraper's own pick (`full_text_url`) then wins, and after that the id, so
+ * the order is the same on every load and sorting a sorted list changes nothing.
+ */
+export function sortBillTextVersions<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  fullTextUrl?: string | null
+): T[] {
+  return [...docs].sort((a, b) => {
+    const byRank = billTextRank(a) - billTextRank(b);
+    if (byRank !== 0) return byRank;
+    const byTime =
+      new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
+    if (byTime !== 0 && !Number.isNaN(byTime)) return byTime;
+    const aPick = fullTextUrl && a.file_url === fullTextUrl ? 1 : 0;
+    const bPick = fullTextUrl && b.file_url === fullTextUrl ? 1 : 0;
+    if (aPick !== bPick) return bPick - aPick;
+    return b.id.localeCompare(a.id);
+  });
+}
+
+/**
+ * The default among versions already sorted by `sortBillTextVersions`: the
+ * first one when it has a known stage (the Public Act if the bill became law,
+ * else the newest enrolled, concurred, engrossed or introduced version). With
+ * no known stage, the bill's full_text_url, else the first version listed.
+ */
+export function defaultBillTextVersion<T extends BillDocumentMeta>(
+  sorted: T[],
+  fullTextUrl?: string | null
+): T | null {
+  const [best] = sorted;
+  if (!best) return null;
+  if (billTextRank(best) < UNKNOWN_STAGE_RANK) return best;
+  return (fullTextUrl && sorted.find((doc) => doc.file_url === fullTextUrl)) || best;
+}
+
+/** Pick the default document to show as Bill text (see `defaultBillTextVersion`). */
+export function pickDefaultBillDocument<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  fullTextUrl?: string | null
+): T | null {
+  return defaultBillTextVersion(sortBillTextVersions(docs, fullTextUrl), fullTextUrl);
 }
