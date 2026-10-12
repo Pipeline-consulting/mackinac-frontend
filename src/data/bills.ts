@@ -735,20 +735,84 @@ export function billDocumentLabel(doc: BillDocumentMeta): string {
   return "Document";
 }
 
+/** Analysis rows saved next to the bill text; they are not versions of the bill. */
+export function isBillAnalysisDocument(
+  doc: Pick<DbBillDocument, "document_type" | "file_url">
+): boolean {
+  const type = (doc.document_type || "").toLowerCase();
+  const fileUrl = (doc.file_url || "").toLowerCase();
+  return type === "analysis" || fileUrl.includes("/billanalysis/");
+}
+
 /**
- * Pick the default document to show as Bill text.
- * Prefer enrolled → engrossed → introduced, then match full_text_url, else first doc.
+ * The versions of the bill text itself: no analysis rows, and none already
+ * listed as a fiscal analysis (matched by file URL).
  */
-export function pickDefaultBillDocument(
-  docs: BillDocumentMeta[],
+export function billTextDocuments<T extends BillDocumentMeta>(
+  docs: T[],
+  analyses: Array<Pick<DbFiscalAgencyAnalysis, "file_url">> = []
+): T[] {
+  const analysisUrls = new Set(analyses.map((item) => item.file_url));
+  return docs.filter(
+    (doc) => !isBillAnalysisDocument(doc) && !analysisUrls.has(doc.file_url)
+  );
+}
+
+function billTextRank(doc: BillDocumentMeta): number {
+  const index = BILL_TEXT_PRIORITY.indexOf(
+    (doc.document_type || "").toLowerCase() as (typeof BILL_TEXT_PRIORITY)[number]
+  );
+  return index === -1 ? BILL_TEXT_PRIORITY.length : index;
+}
+
+/**
+ * Bill text versions, best first: enrolled → engrossed → introduced → the
+ * rest, and newest first within each. A bill's documents are inserted in one
+ * batch, so `created_at` often ties; the scraper's own pick (`full_text_url`)
+ * then wins, and after that the later row (the scraper lists versions oldest
+ * to newest).
+ */
+export function sortBillTextVersions<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
   fullTextUrl?: string | null
-): BillDocumentMeta | null {
+): T[] {
+  return docs
+    .map((doc, index) => ({ doc, index }))
+    .sort((a, b) => {
+      const byRank = billTextRank(a.doc) - billTextRank(b.doc);
+      if (byRank !== 0) return byRank;
+      const byTime =
+        new Date(b.doc.created_at ?? 0).getTime() -
+        new Date(a.doc.created_at ?? 0).getTime();
+      if (byTime !== 0 && !Number.isNaN(byTime)) return byTime;
+      const aPick = fullTextUrl && a.doc.file_url === fullTextUrl ? 1 : 0;
+      const bPick = fullTextUrl && b.doc.file_url === fullTextUrl ? 1 : 0;
+      if (aPick !== bPick) return bPick - aPick;
+      return b.index - a.index;
+    })
+    .map((entry) => entry.doc);
+}
+
+/** Later stages of the bill that are stored as untyped documents. */
+const LATER_STAGE_URL = /\/(?:publicact|billconcurred)\//i;
+
+export function isLaterBillStage(doc: Pick<DbBillDocument, "file_url">): boolean {
+  return LATER_STAGE_URL.test(doc.file_url || "");
+}
+
+/**
+ * Pick the default document to show as Bill text: the newest enrolled, else
+ * engrossed, else introduced version. With none of those, the bill's
+ * full_text_url, else the first document.
+ */
+export function pickDefaultBillDocument<T extends BillDocumentMeta & { created_at?: string }>(
+  docs: T[],
+  fullTextUrl?: string | null
+): T | null {
   if (docs.length === 0) return null;
 
-  for (const priority of BILL_TEXT_PRIORITY) {
-    const match = docs.find((d) => (d.document_type || "").toLowerCase() === priority);
-    if (match) return match;
-  }
+  const [best] = sortBillTextVersions(docs, fullTextUrl);
+  if (billTextRank(best) < BILL_TEXT_PRIORITY.length) return best;
 
   if (fullTextUrl) {
     const byUrl = docs.find((d) => d.file_url === fullTextUrl);

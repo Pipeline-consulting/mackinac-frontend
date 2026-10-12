@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ExternalLink, Eye, Globe, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
@@ -63,6 +63,8 @@ import {
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
+  billTextDocuments,
+  isBillAnalysisDocument,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
@@ -175,6 +177,12 @@ export function BillDetailSheet({
     (doc) => !analysisFileUrls.has(doc.file_url)
   );
   const documentTabCount = visibleDocuments.length + analyses.length;
+  // Full text lists bill versions only; analysis rows live on the Documents and
+  // Analyses tabs. Memoized so the panel's chip selection survives re-renders.
+  const textDocuments = useMemo(
+    () => billTextDocuments(documents, analyses),
+    [documents, analyses]
+  );
 
   const handleAddNote = () => {
     if (!billId || !noteDraft.trim() || addingNoteRef.current) return;
@@ -948,13 +956,15 @@ export function BillDetailSheet({
                             </div>
                             <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
                           </a>
-                          <button
-                            type="button"
-                            onClick={() => viewDocumentText(doc.id)}
-                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
-                          >
-                            View text
-                          </button>
+                          {!isBillAnalysisDocument(doc) && (
+                            <button
+                              type="button"
+                              onClick={() => viewDocumentText(doc.id)}
+                              className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                            >
+                              View text
+                            </button>
+                          )}
                         </li>
                       ))}
                       {analyses.map((item) => (
@@ -1027,7 +1037,7 @@ export function BillDetailSheet({
 
                 <TabsContent value="full-text" className="mt-4">
                   <BillTextPanel
-                    documents={documents}
+                    documents={textDocuments}
                     fullTextUrl={fullTextUrl}
                     preferredDocumentId={preferredDocId}
                   />

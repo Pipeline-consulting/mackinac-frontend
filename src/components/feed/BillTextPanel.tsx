@@ -3,11 +3,16 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prepareSnapshotHtml } from "@/utils/iframeSnapshotUtils";
 import { useBillDocumentHtml } from "@/hooks/useBillDetail";
+import { hasReadableBillText } from "@/utils/billTextHtml";
 import {
   billDocumentLabel,
+  isLaterBillStage,
   pickDefaultBillDocument,
+  sortBillTextVersions,
   type DbBillDocument,
 } from "@/data/bills";
+
+const TEXT_NOT_AVAILABLE = "Text not yet available from the Legislature.";
 
 interface BillTextPanelProps {
   documents: DbBillDocument[];
@@ -21,9 +26,18 @@ export function BillTextPanel({
   fullTextUrl,
   preferredDocumentId,
 }: BillTextPanelProps) {
+  // Parents may pass a fresh array each render; key on the ids so the chip the
+  // user picked is not reset by an unrelated re-render.
+  const documentIds = documents.map((d) => d.id).join(",");
+  const versions = useMemo(
+    () => sortBillTextVersions(documents, fullTextUrl),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [documentIds, fullTextUrl]
+  );
   const defaultDoc = useMemo(
     () => pickDefaultBillDocument(documents, fullTextUrl),
-    [documents, fullTextUrl]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [documentIds, fullTextUrl]
   );
 
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -36,7 +50,8 @@ export function BillTextPanel({
       return;
     }
     setSelectedId(defaultDoc?.id ?? null);
-  }, [preferredDocumentId, defaultDoc?.id, documents]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferredDocumentId, defaultDoc?.id, documentIds]);
 
   const selectedMeta = documents.find((d) => d.id === selectedId) ?? defaultDoc;
 
@@ -48,22 +63,52 @@ export function BillTextPanel({
   } = useBillDocumentHtml(selectedId);
 
   if (documents.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        No bill text available for this bill.
-      </p>
-    );
+    return <p className="text-sm text-muted-foreground">{TEXT_NOT_AVAILABLE}</p>;
   }
 
-  const html = htmlRow?.html_content?.trim() ? htmlRow.html_content : null;
+  const html = hasReadableBillText(htmlRow?.html_content) ? htmlRow!.html_content : null;
   const snapshotHtml = html ? prepareSnapshotHtml(html) : "";
   const showLoading = (isLoading || isFetching) && !html;
 
+  const seenLabels = new Map<string, number>();
+  const chipLabels = new Map(
+    versions.map((doc) => {
+      const label = billDocumentLabel(doc);
+      const seen = seenLabels.get(label) ?? 0;
+      seenLabels.set(label, seen + 1);
+      return [doc.id, seen === 0 ? label : `${label} (earlier${seen > 1 ? ` ${seen}` : ""})`] as const;
+    })
+  );
+
+  const selectedLabel = selectedMeta ? chipLabels.get(selectedMeta.id) ?? "" : "";
+  const defaultLabel = defaultDoc ? chipLabels.get(defaultDoc.id) ?? "" : "";
+  const laterStages = selectedMeta && selectedMeta.id === defaultDoc?.id
+    ? [...new Set(versions.filter((doc) => isLaterBillStage(doc)).map(billDocumentLabel))]
+    : [];
+  let versionNote = "";
+  if (selectedMeta && defaultDoc) {
+    if (isLaterBillStage(selectedMeta)) {
+      // A concurrence or Public Act comes after any engrossed or enrolled text.
+      versionNote = `Viewing: ${selectedLabel}`;
+    } else if (selectedMeta.id !== defaultDoc.id) {
+      versionNote = `Viewing: ${selectedLabel} · latest is ${defaultLabel}`;
+    } else if (!isLaterBillStage(defaultDoc) && ["Enrolled", "Engrossed", "Introduced"].includes(selectedLabel)) {
+      versionNote = laterStages.length
+        ? `Latest ${selectedLabel} version · ${laterStages.join(" and ")} also available`
+        : `Latest version: ${selectedLabel}`;
+    } else {
+      versionNote = `Showing: ${selectedLabel}`;
+    }
+  }
+
   return (
     <div className="space-y-3">
+      {versionNote && (
+        <p className="text-xs font-medium text-foreground/80">{versionNote}</p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {documents.map((doc) => {
+          {versions.map((doc) => {
             const selected = doc.id === selectedId;
             return (
               <button
@@ -77,7 +122,7 @@ export function BillTextPanel({
                     : "bg-muted/30 text-muted-foreground hover:bg-muted/50"
                 )}
               >
-                {billDocumentLabel(doc)}
+                {chipLabels.get(doc.id)}
               </button>
             );
           })}
@@ -106,9 +151,7 @@ export function BillTextPanel({
       )}
 
       {!showLoading && !error && !html && (
-        <p className="text-sm text-muted-foreground">
-          Bill text HTML is not available for this version.
-        </p>
+        <p className="text-sm text-muted-foreground">{TEXT_NOT_AVAILABLE}</p>
       )}
 
       {!showLoading && html && (
