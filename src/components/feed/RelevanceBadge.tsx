@@ -4,7 +4,11 @@ import { RELEVANCE_ALGO_VERSION } from "@/data/bills";
 import { useComputeRelevance } from "@/hooks/useComputeRelevance";
 import { cn } from "@/lib/utils";
 
-/** Below this completeness, show "Not enough data" instead of a misleading low %. */
+/**
+ * Below this completeness, show "Not enough data" instead of a misleading low %.
+ * `bill_relevance_scores.not_enough_data` (PIP-1323) uses the same 0.4 to sort
+ * these bills last, so change both together.
+ */
 const LOW_COMPLETENESS_THRESHOLD = 0.4;
 
 interface RelevanceBadgeProps {
