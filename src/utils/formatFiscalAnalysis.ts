@@ -8,6 +8,8 @@
  * turns that extract into markdown a researcher can actually read.
  */
 
+import { RUNNING_HEADER_RE, extractFootnotes, findSecHeadings } from "@/utils/fiscalAnalysisLayout";
+
 export const FISCAL_ANALYSES_SOURCE =
   "Michigan House and Senate Fiscal Agency Analyses";
 
@@ -63,8 +65,7 @@ const LETTERHEAD_PATTERNS: RegExp[] = [
   /\bBill Analysis @\s+\S+/gi,
   /\bSAS\\[A-Za-z0-9\\]+\b/g,
   /[■▪]/g,
-  /\bHouse Fiscal Agency\s+(?:House|Senate)\s+Bill\s+\d+(?:\s+\([^)]+\))?\s+as\s+(?:passed|enacted|reported|introduced|enrolled)(?:\s+by\s+the\s+(?:House|Senate))?\b/gi,
-  /\bHouse Fiscal Agency\s+(?:SB|HB|S\.B\.|H\.B\.)\s+\d+(?:\s+\([^)]+\))?\s+as\s+(?:passed|enacted|reported|introduced|enrolled)(?:\s+by\s+the\s+(?:House|Senate))?\b/gi,
+  RUNNING_HEADER_RE,
   /\bHouse Fiscal Agency\s+\d{1,3}\s+\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi,
 ];
 
@@ -348,6 +349,18 @@ function wrapSentences(text: string): string {
     .trim();
 }
 
+function renderWithSecHeadings(text: string): string {
+  const headings = findSecHeadings(text);
+  if (!headings.length) return paragraphize(text);
+  const parts: string[] = [paragraphize(text.slice(0, headings[0].start).trim())];
+  headings.forEach((heading, i) => {
+    parts.push(`### ${heading.heading}`);
+    const next = i + 1 < headings.length ? headings[i + 1].start : text.length;
+    parts.push(paragraphize(text.slice(heading.end, next).trim()));
+  });
+  return parts.filter(Boolean).join("\n\n");
+}
+
 function renderSectionBody(raw: string): string {
   const cleaned = collapseWs(raw);
   if (!cleaned) return "";
@@ -355,7 +368,7 @@ function renderSectionBody(raw: string): string {
     .replace(/\s+(Proposed MCL\b)/g, "\n\n$1")
     .replace(/\s+(MCL\s+\d)/g, "\n\n$1");
   const listed = formatBoilerplateSections(formatDashedLists(cited));
-  return paragraphize(listed);
+  return renderWithSecHeadings(listed);
 }
 
 export function extractFiscalHeading(rawContent?: string | null): string {
@@ -378,12 +391,20 @@ export function resolveFiscalAnalysisTitle(
 export function formatFiscalAnalysisBody(raw?: string | null): string {
   if (!raw || !raw.trim()) return "";
 
-  const cleaned = stripFooter(stripLetterhead(collapseWs(raw))).replace(
+  // Footnotes are found by the running header that follows them, so they come
+  // out before the letterhead is stripped.
+  const { text: withoutNotes, notes } = extractFootnotes(collapseWs(raw));
+  const cleaned = stripFooter(stripLetterhead(withoutNotes)).replace(
     /\(\s*For more information,\s*see BACKGROUND\.?\s*\)/gi,
     "(For more information, see Background)"
   );
   if (!cleaned) return "";
 
+  const body = formatAnalysisSections(cleaned);
+  return notes.length ? `${body}\n\n## Footnotes\n\n${notes.join("\n\n")}` : body;
+}
+
+function formatAnalysisSections(cleaned: string): string {
   const { rest } = extractCapsTitle(cleaned);
   const { lead, meta, body } = splitMetaAndBody(rest || cleaned);
   const blocks: string[] = [];
