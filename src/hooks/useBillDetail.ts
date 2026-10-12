@@ -123,7 +123,10 @@ export function useBillDetail(billId: string | null) {
           .from("bill_documents")
           .select("id,bill_id,name,document_type,file_url,file_type,source,created_at,updated_at")
           .eq("bill_id", billId)
-          .order("created_at", { ascending: true }),
+          // A bill's versions share one insert timestamp; id keeps their order
+          // the same on every load.
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
         supabase
           .from("bill_notes")
           .select("*")

@@ -57,6 +57,7 @@ import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
+  DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
   DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
@@ -64,7 +65,9 @@ import {
   STATUS_LABELS,
   billDocumentLabel,
   billTextDocuments,
+  billVersionLabels,
   isBillAnalysisDocument,
+  sortBillTextVersions,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
@@ -172,17 +175,26 @@ export function BillDetailSheet({
     setTab("analyses");
   };
 
-  const analysisFileUrls = new Set(analyses.map((item) => item.file_url));
-  const visibleDocuments = documents.filter(
-    (doc) => !analysisFileUrls.has(doc.file_url)
-  );
-  const documentTabCount = visibleDocuments.length + analyses.length;
-  // Full text lists bill versions only; analysis rows live on the Documents and
-  // Analyses tabs. Memoized so the panel's chip selection survives re-renders.
-  const textDocuments = useMemo(
-    () => billTextDocuments(documents, analyses),
-    [documents, analyses]
-  );
+  // Bill documents, minus copies of the fiscal analyses listed below them, split
+  // into versions of the bill text and the analyses stored next to it. Both are
+  // listed best first, the way the Full text chips are.
+  const { textDocuments, analysisDocuments, documentRows } = useMemo(() => {
+    const versions = sortBillTextVersions(billTextDocuments(documents, analyses), fullTextUrl);
+    const analysisUrls = new Set(analyses.map((item) => item.file_url));
+    const stored = sortBillTextVersions(
+      documents.filter((doc) => isBillAnalysisDocument(doc) && !analysisUrls.has(doc.file_url))
+    );
+    const labels = new Map([...billVersionLabels(versions), ...billVersionLabels(stored)]);
+    return {
+      textDocuments: versions,
+      analysisDocuments: stored,
+      documentRows: [...versions, ...stored].map((doc) => ({
+        doc,
+        label: labels.get(doc.id) ?? billDocumentLabel(doc),
+      })),
+    };
+  }, [documents, analyses, fullTextUrl]);
+  const documentTabCount = documentRows.length + analyses.length;
 
   const handleAddNote = () => {
     if (!billId || !noteDraft.trim() || addingNoteRef.current) return;
@@ -933,7 +945,7 @@ export function BillDetailSheet({
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {visibleDocuments.map((doc) => (
+                      {documentRows.map(({ doc, label }) => (
                         <li
                           key={doc.id}
                           className="flex items-stretch gap-2 rounded-md border p-3"
@@ -944,27 +956,16 @@ export function BillDetailSheet({
                             rel="noopener noreferrer"
                             className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
                           >
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {billDocumentLabel(doc)}
-                              </p>
-                              {doc.document_type && (
-                                <p className="text-xs text-muted-foreground capitalize">
-                                  {doc.document_type}
-                                </p>
-                              )}
-                            </div>
+                            <p className="text-sm font-medium truncate min-w-0">{label}</p>
                             <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
                           </a>
-                          {!isBillAnalysisDocument(doc) && (
-                            <button
-                              type="button"
-                              onClick={() => viewDocumentText(doc.id)}
-                              className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
-                            >
-                              View text
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => viewDocumentText(doc.id)}
+                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                          >
+                            View text
+                          </button>
                         </li>
                       ))}
                       {analyses.map((item) => (
@@ -1038,8 +1039,12 @@ export function BillDetailSheet({
                 <TabsContent value="full-text" className="mt-4">
                   <BillTextPanel
                     documents={textDocuments}
+                    analysisDocuments={analysisDocuments}
                     fullTextUrl={fullTextUrl}
                     preferredDocumentId={preferredDocId}
+                    isCurrentSession={bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
+                    hasAnalyses={analysisDocuments.length + analyses.length > 0}
+                    onShowDocuments={() => setTab("documents")}
                   />
                 </TabsContent>
               </div>

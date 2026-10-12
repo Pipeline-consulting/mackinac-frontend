@@ -17,7 +17,7 @@ import {
   type ResourcePanelResource,
 } from "@/contexts/ResourcePanelContext";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
-import { billTextDocuments } from "@/data/bills";
+import { DEFAULT_LEGISLATIVE_CYCLE, billTextDocuments } from "@/data/bills";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -113,7 +113,11 @@ function BillTextPreview({ billId }: { billId: string }) {
 
   return (
     <div className="p-4">
-      <BillTextPanel documents={documents} fullTextUrl={data?.raw.full_text_url} />
+      <BillTextPanel
+        documents={documents}
+        fullTextUrl={data?.raw.full_text_url}
+        isCurrentSession={data?.bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
+      />
     </div>
   );
 }
