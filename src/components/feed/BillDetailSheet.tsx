@@ -73,6 +73,7 @@ import {
   impactAreaBadgeClass,
   mclSectionFromToken,
   statusLabel,
+  trimFeedCardTitle,
   type BillDepartment,
   type BillPriority,
   type BillStatusDb,
@@ -146,6 +147,9 @@ export function BillDetailSheet({
   const mclRefDocs = useMclRefDocs(
     (bill?.mclRefs ?? []).map(mclSectionFromToken)
   );
+  // Header shows the subject; the section list and tie-bar stay under "Full official title".
+  const shortTitle = trimFeedCardTitle(bill?.title ?? "");
+  const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
@@ -339,9 +343,18 @@ export function BillDetailSheet({
                       {formatCycleLabel(bill.legislativeCycle)}
                     </Badge>
                     <SheetTitle className="text-lg font-semibold leading-snug">
-                      {bill.title}
+                      {shortTitle}
                     </SheetTitle>
                   </div>
+                  {titleIsTrimmed && (
+                    <details className="group text-xs text-muted-foreground">
+                      <summary className="cursor-pointer select-none hover:text-foreground">
+                        <span className="group-open:hidden">Show full official title</span>
+                        <span className="hidden group-open:inline">Hide full official title</span>
+                      </summary>
+                      <p className="mt-1 leading-relaxed break-words">{bill.title}</p>
+                    </details>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {bill.sponsor}
                     {bill.committee && bill.committee !== "—" && (
