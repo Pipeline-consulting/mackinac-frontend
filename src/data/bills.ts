@@ -505,13 +505,18 @@ export function cleanBillDescription(description: string | null | undefined): st
 }
 
 const AMENDS_MARKER = /\bAmends\b/i;
+// Case-sensitive: the legislature starts the section list with a capital
+// "Creates", while a lowercase "creates" can sit inside the subject itself.
+const CREATES_MARKER = /\bCreates\b/;
 const TIE_BAR_MARKER = /TIE BAR WITH/i;
 const MIN_FEED_CARD_TITLE = 8;
 
 /**
- * Shorten a legislature title for the feed card. Cuts before "Amends" or
- * "TIE BAR WITH". Does not match the verb "amend" ("A bill to amend…") or
- * "Amendments". Display-only — keep FeedBill.title full for bill detail.
+ * Shorten a legislature title for the feed card and the bill detail header.
+ * Cuts before the first "Amends", "Creates" or "TIE BAR WITH". Does not match
+ * the verb "amend" ("A bill to amend…") or "Amendments". Display-only — keep
+ * FeedBill.title full; the detail header offers it under "Show full official
+ * title". Mirrors `subject_title` in the backend `bill_summary.py`.
  *
  * "…enact. Amends secs. 16335…" → "…enact"
  * "TIE BAR WITH: SB 12" only → unchanged (marker at start)
@@ -521,11 +526,11 @@ export function trimFeedCardTitle(title: string): string {
   const trimmed = title.trim();
   if (!trimmed) return trimmed;
 
-  const amends = trimmed.match(AMENDS_MARKER);
-  const tieBar = trimmed.match(TIE_BAR_MARKER);
   let cut = trimmed.length;
-  if (amends?.index != null) cut = Math.min(cut, amends.index);
-  if (tieBar?.index != null) cut = Math.min(cut, tieBar.index);
+  for (const marker of [AMENDS_MARKER, CREATES_MARKER, TIE_BAR_MARKER]) {
+    const index = trimmed.match(marker)?.index;
+    if (index != null) cut = Math.min(cut, index);
+  }
   if (cut === 0 || cut === trimmed.length) return trimmed;
 
   const kept = trimmed.slice(0, cut).replace(/[\s.;,:-]+$/g, "").trim();
