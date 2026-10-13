@@ -9,6 +9,7 @@ import { useAiPositionSuggestion } from "@/hooks/useAiPositionSuggestion";
 import {
   POSITION_OPTIONS,
   STATUS_BADGE_COLORS,
+  trimFeedCardTitle,
   type FeedBill,
   type McppPositionValue,
 } from "@/data/bills";
@@ -96,7 +97,9 @@ export function BackfillRow({
         <span className="text-xs font-semibold whitespace-nowrap shrink-0 w-20">
           {bill.billNumber}
         </span>
-        <span className="text-sm truncate flex-1 min-w-0">{bill.title}</span>
+        <span className="text-sm truncate flex-1 min-w-0" title={bill.title}>
+          {trimFeedCardTitle(bill.title)}
+        </span>
         <span
           className={cn(
             "rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 hidden sm:inline",
