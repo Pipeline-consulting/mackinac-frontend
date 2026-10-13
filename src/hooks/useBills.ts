@@ -114,6 +114,12 @@ function buildBillsQuery(
     visibilityFilter !== "all";
 
   let select = selectForMode(mode);
+  // PostgREST can only order parents by an embedded column that the embed
+  // selects, so the PIP-1323 flag has to be in the select list as well as in
+  // the order, or the database answers 42703 and the fallback hides the bug.
+  if (options.notEnoughDataLast && sortByRelevance && select.includes("algo_version)")) {
+    select = select.replace("algo_version)", "algo_version, not_enough_data)");
+  }
   if (needsInnerPosition && mode !== "bills-only") {
     select = select.replace(
       "mcpp_positions(",
