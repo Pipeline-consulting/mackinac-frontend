@@ -5,6 +5,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 ## Unreleased
 
 ### Highlights
+- **"Not enough data" bills now sort after scored bills (PIP-1323 fix):** The relevance sorts ordered by `bill_relevance_scores(not_enough_data)` without selecting that column in the embed, so PostgREST answered 42703 and the feed quietly fell back to ordering by score alone. The feed and the backfill page now select the column when sorting by relevance. No migration; `20261013090000_bill_relevance_not_enough_data.sql` is already applied on prod.
 - **Bill Documents lists HFA/SFA analyses (PIP-1275):** The Documents tab includes House and Senate Fiscal Agency rows (badge **Fiscal analysis**) after the bill versions. View text opens the existing Analyses tab on that file. Analyses stays. The same PDF is not listed twice.
 - **Fiscal analysis citation page (PIP-1275):** Opening an HFA/SFA citation (`/regulation/{id}` and the chat right-hand viewer) renders a staff-analysis memo — disclaimer, agency/stage/date, bills and Public Acts, official PDF, and sectioned body (Summary, Content, Rationale, Arguments, Fiscal Impact). The PDF extract is still one run-on string in Mongo; `formatFiscalAnalysis.ts` strips page letterhead and turns the known headers into markdown. Same formatter is used on the Bill Tracker Analyses tab.
 - **Fiscal analysis citation badge (PIP-1275):** Chat/Library recently-viewed chips label `Michigan House and Senate Fiscal Agency Analyses` as Fiscal analysis. Ship with the backend corpus ingest.
@@ -23,6 +24,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - **Bill Feed never hides topic-excluded bills (PIP-1086):** The default feed and stat tiles no longer filter on `relevance_excluded`. Floored bills show `1% · Out of scope` (with the triggering topics) instead of disappearing or reading as a normal low score. Bill detail states the reason.
 
 ### Technical details
+- PIP-1323 fix: `src/hooks/useBills.ts` (`buildBillsQuery` adds `not_enough_data` to the relevance embed when `notEnoughDataLast` and a relevance sort are set; the 42703 fallback is unchanged).
 - Analyses tab (PIP-1275): `BillAnalysesPanel.tsx`, `useBillDetail.ts`, `BillDetailSheet.tsx`; types in `src/integrations/supabase/types.ts`; migration `20261002160000_fiscal_agency_analyses.sql`. Documents tab lists the same rows with `fiscalAnalysisRowLabel` / a Fiscal analysis badge; View text selects that id and opens Analyses.
 - Bill Tracker access (PIP-1244): migration `20260930100000_open_bill_tracker_to_mackinac_org.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requireBillTracker`; Settings column is display-only; edge functions `send-expert-request` and `send-private-visibility-alert` check the email domain
 - Bill Tracker access: migrations `20260921160000_add_bill_tracker_role.sql`, `20260921160001_bill_tracker_access.sql`; `src/lib/roles.ts`; `ProtectedRoute` `requiredAnyRole`; Settings switch + copy user list; edge functions `send-expert-request`, `send-private-visibility-alert`, `manage-user-roles`; `src/lib/api.ts` bills helpers send Bearer
