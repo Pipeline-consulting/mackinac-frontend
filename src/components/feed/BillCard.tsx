@@ -8,6 +8,7 @@ import {
   DEPARTMENT_LABELS,
   type FeedBill,
   isDummyReintroduction,
+  priorityLabel,
   STATUS_BADGE_COLORS,
   impactAreaBadgeClass,
   impactAreaBorderClass,
@@ -23,6 +24,7 @@ const PRIORITY_TEXT: Record<string, string> = {
   high: "text-red-600 font-semibold",
   medium: "text-amber-700 font-medium",
   low: "text-muted-foreground",
+  unimportant: "text-muted-foreground/70 italic",
 };
 
 export function BillCard({ bill, onOpen }: BillCardProps) {
@@ -102,12 +104,11 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
               <>
                 <span className="mx-1.5">&middot;</span>
                 <span
-                  className={cn(
-                    "capitalize",
+                  className={
                     PRIORITY_TEXT[bill.priority] ?? "text-muted-foreground"
-                  )}
+                  }
                 >
-                  {bill.priority.charAt(0).toUpperCase() + bill.priority.slice(1)}
+                  {priorityLabel(bill.priority)}
                 </span>
               </>
             )}

@@ -110,6 +110,12 @@ export function useUpsertMcppPosition() {
         positionSetAt: data.set_at ?? null,
       };
 
+      // The Positioned and High priority tiles count these fields; the feed
+      // pages are patched in place below, but the counts must be refetched.
+      if (variables.priority !== undefined || variables.position !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: ["bills", "stats"] });
+      }
+
       // Patch infinite feed pages in place for snappy UI.
       queryClient.setQueriesData(
         { queryKey: ["bills", "feed"] },
@@ -163,6 +169,14 @@ export function useUpsertMcppPosition() {
       );
     },
     onError: (error: Error) => {
+      // A rejected value names the table too, so check it before the
+      // missing-table case or a new priority reads as a Position failure.
+      if (error.message?.includes("mcpp_positions_priority_check")) {
+        toast.error(
+          "Priority save failed — this priority needs the latest Bill Tracker migration."
+        );
+        return;
+      }
       toast.error(
         error.message?.includes("mcpp_positions") ||
           error.message?.includes("schema cache")
