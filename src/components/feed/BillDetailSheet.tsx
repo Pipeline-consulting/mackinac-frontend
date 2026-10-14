@@ -62,6 +62,7 @@ import {
   DEPARTMENT_OPTIONS,
   DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
+  PRIORITY_UNSET,
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
@@ -411,7 +412,8 @@ export function BillDetailSheet({
                     onValueChange={(v) =>
                       upsertPosition.mutate({
                         billId: bill.id,
-                        priority: v as BillPriority,
+                        priority:
+                          v === PRIORITY_UNSET ? null : (v as BillPriority),
                       })
                     }
                   >
@@ -424,6 +426,13 @@ export function BillDetailSheet({
                           {label}
                         </SelectItem>
                       ))}
+                      {bill.priority && (
+                        <SelectItem value={PRIORITY_UNSET}>
+                          <span className="text-muted-foreground">
+                            Clear priority
+                          </span>
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </ControlField>

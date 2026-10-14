@@ -52,10 +52,12 @@ const POSITION_LABELS: Record<string, string> = {
   no_position: "No position",
 };
 
+// Keep in sync with PRIORITY_OPTIONS in src/data/bills.ts.
 const PRIORITY_LABELS: Record<string, string> = {
   high: "High",
   medium: "Medium",
   low: "Low",
+  unimportant: "Unimportant",
 };
 
 interface OneOff {

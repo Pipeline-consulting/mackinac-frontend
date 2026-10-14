@@ -45,7 +45,12 @@ export type McppPositionValue =
   | "neutral"
   | "no_position";
 
-export type BillPriority = "high" | "medium" | "low";
+/**
+ * `unimportant` is an explicit "no impact" triage rejection (PIP-1352), the same
+ * value Quorum calls Unimportant. It is a priority, not a stance, and never
+ * touches Position or Watch.
+ */
+export type BillPriority = "high" | "medium" | "low" | "unimportant";
 
 /**
  * Filter value for the position control.
@@ -168,7 +173,23 @@ export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
   { value: "high", label: "High" },
   { value: "medium", label: "Medium" },
   { value: "low", label: "Low" },
+  // Label wording is pending Cami's confirmation (PIP-1352). The SPA reads it
+  // from here; the emails keep their own copy (PRIORITY_LABELS in
+  // send-expert-request, titleCase in send-private-visibility-alert).
+  { value: "unimportant", label: "Unimportant" },
 ];
+
+/** Display label for a stored priority; unknown values pass through as-is. */
+export function priorityLabel(value: string): string {
+  return PRIORITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+/**
+ * Sentinel for the "clear the priority" option in a Select (same reason as
+ * DEPARTMENT_UNASSIGNED). NULL means never triaged, which PIP-1352 keeps
+ * distinct from Low and Unimportant, so a wrong pick must be undoable.
+ */
+export const PRIORITY_UNSET = "__unset__" as const;
 
 /** Biennial Michigan legislative cycles to probe when discovering sessions. */
 export const KNOWN_LEGISLATIVE_CYCLES = [
