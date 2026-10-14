@@ -88,6 +88,8 @@ function buildBillsQuery(
   options: {
     range: QueryRange;
     search: SearchApply | null;
+    /** Order "Not enough data" bills after scored ones (needs the PIP-1323 column). */
+    notEnoughDataLast?: boolean;
   }
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
@@ -112,6 +114,12 @@ function buildBillsQuery(
     visibilityFilter !== "all";
 
   let select = selectForMode(mode);
+  // PostgREST can only order parents by an embedded column that the embed
+  // selects, so the PIP-1323 flag has to be in the select list as well as in
+  // the order, or the database answers 42703 and the fallback hides the bug.
+  if (options.notEnoughDataLast && sortByRelevance && select.includes("algo_version)")) {
+    select = select.replace("algo_version)", "algo_version, not_enough_data)");
+  }
   if (needsInnerPosition && mode !== "bills-only") {
     select = select.replace(
       "mcpp_positions(",
@@ -198,15 +206,25 @@ function buildBillsQuery(
     query = query.or(keywordOrFilter(search.query));
   }
 
-  if (sortByRelevance && mode === "full") {
+  // Every mode that still selects the relevance embed can order by it.
+  if (sortByRelevance && (mode === "full" || mode === "no-requests")) {
     // Order the *parent* bills rows by the embedded to-one score column.
     // (`referencedTable` in .order() only sorts rows inside the embed — a
     // no-op for a one-row embed — which left the feed in UUID order.)
-    // nullsFirst:false keeps unscored bills at the end in both directions:
-    // "no score yet" is not the same as "scored low".
+    // Least relevant first puts unscored bills at the top so a missing score
+    // is visible. Most relevant first keeps them last: no score is not a
+    // high score.
+    // In both directions a bill shown as "Not enough data" comes after every
+    // scored bill: its score is real but built on too little data (PIP-1323).
+    if (options.notEnoughDataLast) {
+      query = query.order("bill_relevance_scores(not_enough_data)", {
+        ascending: true,
+        nullsFirst: sort === "relevance_asc",
+      });
+    }
     query = query.order("bill_relevance_scores(score)", {
       ascending: sort === "relevance_asc",
-      nullsFirst: false,
+      nullsFirst: sort === "relevance_asc",
     });
     // Tie-break equal/missing scores by recency so that tail stays useful.
     query = query.order("last_action_at", {
@@ -259,6 +277,18 @@ function filtersForMode(
   };
 }
 
+/**
+ * When the database last answered that `bill_relevance_scores.not_enough_data`
+ * does not exist (its migration not applied yet). Later pages skip the column
+ * for a few minutes, then try again so an open tab picks it up once applied.
+ */
+let notEnoughDataMissingAt = 0;
+const NOT_ENOUGH_DATA_RETRY_MS = 5 * 60 * 1000;
+
+function isMissingNotEnoughDataColumn(error: { message?: string; code?: string } | null) {
+  return Boolean(error?.message?.includes("not_enough_data")) && error?.code === "42703";
+}
+
 async function runBillsQuery(
   filters: BillFeedFilters,
   mode: EmbedMode,
@@ -269,24 +299,36 @@ async function runBillsQuery(
 ) {
   let currentMode = mode;
   let currentFilters = filtersForMode(filters, currentMode);
-  let result = await buildBillsQuery(currentFilters, currentMode, options);
+  const run = () =>
+    buildBillsQuery(currentFilters, currentMode, {
+      ...options,
+      notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
+    });
+  let result = await run();
+
+  // Checked first: the error names bill_relevance_scores, and the embed
+  // fallback below would otherwise drop every relevance badge.
+  if (result.error && isMissingNotEnoughDataColumn(result.error)) {
+    notEnoughDataMissingAt = Date.now();
+    result = await run();
+  }
 
   if (result.error && isMissingEmbed(result.error, "bill_relevance_scores")) {
     currentMode = "no-relevance";
     currentFilters = filtersForMode(filters, currentMode);
-    result = await buildBillsQuery(currentFilters, currentMode, options);
+    result = await run();
   }
 
   if (result.error && isMissingEmbed(result.error, "bill_expert_requests")) {
     currentMode = "no-requests";
     currentFilters = filtersForMode(filters, currentMode);
-    result = await buildBillsQuery(currentFilters, currentMode, options);
+    result = await run();
   }
 
   if (result.error && isMissingEmbed(result.error, "mcpp_positions")) {
     currentMode = "bills-only";
     currentFilters = filtersForMode(filters, currentMode);
-    result = await buildBillsQuery(currentFilters, currentMode, options);
+    result = await run();
   }
 
   if (result.error) throw result.error;

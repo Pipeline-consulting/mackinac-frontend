@@ -1056,7 +1056,9 @@ export function ChatPanel({
                           }
                         }}
                       >
-                        {sanitizeChatMarkdown(message.content)}
+                        {sanitizeChatMarkdown(message.content, {
+                          streaming: message.isStreaming,
+                        })}
                       </ReactMarkdown>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}
                       {message.documentUpdate && (

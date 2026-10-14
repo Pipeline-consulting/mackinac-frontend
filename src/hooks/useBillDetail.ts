@@ -19,6 +19,8 @@ export interface BillDetailData {
   analyses: DbFiscalAgencyAnalysis[];
   /** Display name/email for bill.positionSetBy, when resolvable. */
   positionSetterLabel: string | null;
+  /** Display name/email per note author_id, when resolvable. */
+  noteAuthors: Record<string, string>;
 }
 
 export interface BillDocumentHtml {
@@ -43,6 +45,24 @@ function isMissingEmbed(
     msg.includes("could not find a relationship") ||
     error.code === "PGRST200"
   );
+}
+
+/** Display label (name, else email) for each user id whose profile is readable. */
+export async function fetchProfileLabels(
+  userIds: string[]
+): Promise<Record<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return {};
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, name, email")
+    .in("id", ids);
+  const labels: Record<string, string> = {};
+  for (const profile of data ?? []) {
+    const label = profile.name?.trim() || profile.email?.trim();
+    if (label) labels[profile.id] = label;
+  }
+  return labels;
 }
 
 function sortNotesPinnedFirst(notes: DbBillNote[]): DbBillNote[] {
@@ -103,7 +123,10 @@ export function useBillDetail(billId: string | null) {
           .from("bill_documents")
           .select("id,bill_id,name,document_type,file_url,file_type,source,created_at,updated_at")
           .eq("bill_id", billId)
-          .order("created_at", { ascending: true }),
+          // A bill's versions share one insert timestamp; id keeps their order
+          // the same on every load.
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
         supabase
           .from("bill_notes")
           .select("*")
@@ -125,32 +148,33 @@ export function useBillDetail(billId: string | null) {
       const raw = billRes.data as unknown as DbBill;
       const bill = mapDbBillToFeedBill(raw);
 
-      let positionSetterLabel: string | null = null;
-      if (bill.positionSetBy) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("name, email")
-          .eq("id", bill.positionSetBy)
-          .maybeSingle();
-        positionSetterLabel =
-          profile?.name?.trim() ||
-          profile?.email?.trim() ||
-          null;
-      }
+      const notes = notesMissing ? [] : normalizeNotes(notesRes.data ?? []);
+      // One profiles lookup covers the position setter and every note author.
+      const [labels, analyses] = await Promise.all([
+        fetchProfileLabels([
+          ...(bill.positionSetBy ? [bill.positionSetBy] : []),
+          ...notes.map((note) => note.author_id),
+        ]),
+        fetchFiscalAnalysesForBill({
+          billId,
+          legislativeCycle: raw.legislative_cycle,
+          billType: raw.bill_type,
+          billNumber: raw.bill_number,
+        }),
+      ]);
+      const positionSetterLabel = bill.positionSetBy
+        ? labels[bill.positionSetBy] ?? null
+        : null;
 
       return {
         bill,
         raw,
         history: (historyRes.data ?? []) as DbBillStatusHistory[],
         documents: (docsRes.data ?? []) as DbBillDocument[],
-        notes: notesMissing ? [] : normalizeNotes(notesRes.data ?? []),
-        analyses: await fetchFiscalAnalysesForBill({
-          billId,
-          legislativeCycle: raw.legislative_cycle,
-          billType: raw.bill_type,
-          billNumber: raw.bill_number,
-        }),
+        notes,
+        analyses,
         positionSetterLabel,
+        noteAuthors: labels,
       };
     },
   });
@@ -225,7 +249,12 @@ async function fetchFiscalAnalysesForBill(args: {
     .select(ANALYSIS_LIST_SELECT)
     .in("id", uniqueIds)
     .eq("status", "extracted")
-    .order("analysis_date", { ascending: true });
+    // Newest first: the Analyses tab opens on the first row. Undated rows go
+    // last; same-day rows put the most recently scraped first, then id so the
+    // order never changes between loads.
+    .order("analysis_date", { ascending: false, nullsFirst: false })
+    .order("scraped_at", { ascending: false })
+    .order("id", { ascending: true });
 
   if (error && isMissingFiscalTable(error)) return [];
   if (error) throw error;

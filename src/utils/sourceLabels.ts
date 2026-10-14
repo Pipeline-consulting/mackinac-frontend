@@ -14,6 +14,7 @@ const SOURCE_BADGE_LABELS: Record<string, string> = {
   'Michigan Attorney General Opinions': 'AG Opinion',
   'Michigan House and Senate Fiscal Agency Analyses': 'Fiscal analysis',
   'Michigan Legislature Bills': 'Bill',
+  'Michigan Historical Session Laws': 'Session Law (Historical)',
 };
 
 const SOURCE_BADGE_STYLES: Record<string, string> = {
@@ -24,6 +25,7 @@ const SOURCE_BADGE_STYLES: Record<string, string> = {
   'Michigan Attorney General Opinions': 'bg-rose-100 text-rose-700',
   'Michigan House and Senate Fiscal Agency Analyses': 'bg-sky-100 text-sky-700',
   'Michigan Legislature Bills': 'bg-indigo-100 text-indigo-700',
+  'Michigan Historical Session Laws': 'bg-stone-100 text-stone-700',
 };
 
 const DEFAULT_BADGE_STYLE = 'bg-muted text-muted-foreground';

@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { ExternalLink, Eye, Globe, Loader2, Pin, PinOff } from "lucide-react";
+import { ExternalLink, Eye, Globe, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -41,10 +41,15 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { BillSummaryUnavailableError } from "@/lib/api";
 import {
   useAddBillNote,
+  useDeleteBillNote,
   useToggleBillNotePin,
+  useUpdateBillNote,
   useUpsertMcppPosition,
 } from "@/hooks/useMcppPosition";
+import { useAuth } from "@/contexts/AuthContext";
+import type { DbBillNote } from "@/data/bills";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
@@ -53,17 +58,22 @@ import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
+  DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
   DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   STATUS_BADGE_COLORS,
   STATUS_LABELS,
   billDocumentLabel,
+  billVersionLabels,
+  isBillAnalysisDocument,
+  splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
   impactAreaBadgeClass,
   mclSectionFromToken,
   statusLabel,
+  trimFeedCardTitle,
   type BillDepartment,
   type BillPriority,
   type BillStatusDb,
@@ -98,12 +108,23 @@ export function BillDetailSheet({
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
+  const updateNote = useUpdateBillNote();
+  const deleteNote = useDeleteBillNote();
+  const { user } = useAuth();
   const [tab, setTab] = useState("summary");
   const [preferredDocId, setPreferredDocId] = useState<string | null>(null);
+  const [openAnalysisDocId, setOpenAnalysisDocId] = useState<string | null>(null);
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(
     null
   );
   const [noteDraft, setNoteDraft] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [noteToDelete, setNoteToDelete] = useState<DbBillNote | null>(null);
+  // A double click lands before the disabled button re-renders; refs update
+  // synchronously, so the second click is ignored.
+  const addingNoteRef = useRef(false);
+  const savingNoteRef = useRef(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [askExpertOpen, setAskExpertOpen] = useState(false);
   const expertRequest = useExpertRequest(billId);
@@ -112,8 +133,12 @@ export function BillDetailSheet({
     if (!open) return;
     setTab("summary");
     setPreferredDocId(null);
+    setOpenAnalysisDocId(null);
     setSelectedAnalysisId(null);
     setNoteDraft("");
+    setEditingNoteId(null);
+    setEditDraft("");
+    setNoteToDelete(null);
     setPublishConfirmOpen(false);
     setAskExpertOpen(false);
   }, [billId, open]);
@@ -122,10 +147,23 @@ export function BillDetailSheet({
   const mclRefDocs = useMclRefDocs(
     (bill?.mclRefs ?? []).map(mclSectionFromToken)
   );
+  // Header shows the subject; the section list and tie-bar stay under "Full official title".
+  const shortTitle = trimFeedCardTitle(bill?.title ?? "");
+  const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
   const history = data?.history ?? [];
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
+  const noteAuthors = data?.noteAuthors ?? {};
+
+  // The note being edited can vanish (deleted in another tab); release the
+  // single-editor lock so the other notes' Edit buttons work again.
+  useEffect(() => {
+    if (editingNoteId && !notes.some((note) => note.id === editingNoteId)) {
+      setEditingNoteId(null);
+      setEditDraft("");
+    }
+  }, [editingNoteId, notes]);
   const fullTextUrl = data?.raw.full_text_url ?? null;
   const positionSetterLabel = data?.positionSetterLabel;
 
@@ -143,19 +181,71 @@ export function BillDetailSheet({
     setTab("analyses");
   };
 
-  const analysisFileUrls = new Set(analyses.map((item) => item.file_url));
-  const visibleDocuments = documents.filter(
-    (doc) => !analysisFileUrls.has(doc.file_url)
-  );
-  const documentTabCount = visibleDocuments.length + analyses.length;
+  // Versions of the bill text, then the analyses stored next to it, best first
+  // the way the Full text chips are. Versions open in Full text; a stored
+  // analysis opens in place here, since Full text only shows bill text (FB-15).
+  const { textDocuments, analysisDocuments, documentRows } = useMemo(() => {
+    const { versions, storedAnalyses } = splitBillDocuments(documents, analyses, fullTextUrl);
+    const labels = new Map([
+      ...billVersionLabels(versions),
+      ...billVersionLabels(storedAnalyses),
+    ]);
+    return {
+      textDocuments: versions,
+      analysisDocuments: storedAnalyses,
+      documentRows: [...versions, ...storedAnalyses].map((doc) => ({
+        doc,
+        label: labels.get(doc.id) ?? billDocumentLabel(doc),
+        isAnalysis: isBillAnalysisDocument(doc),
+      })),
+    };
+  }, [documents, analyses, fullTextUrl]);
+  const documentTabCount = documentRows.length + analyses.length;
 
   const handleAddNote = () => {
-    if (!billId || !noteDraft.trim()) return;
+    if (!billId || !noteDraft.trim() || addingNoteRef.current) return;
+    addingNoteRef.current = true;
     addNote.mutate(
       { billId, content: noteDraft },
       {
         onSuccess: () => setNoteDraft(""),
+        onSettled: () => {
+          addingNoteRef.current = false;
+        },
       }
+    );
+  };
+
+  const startEditingNote = (note: DbBillNote) => {
+    setEditingNoteId(note.id);
+    setEditDraft(note.content);
+  };
+
+  const handleSaveNoteEdit = (note: DbBillNote) => {
+    const content = editDraft.trim();
+    if (!billId || !content || savingNoteRef.current) return;
+    if (content === note.content.trim()) {
+      setEditingNoteId(null);
+      return;
+    }
+    savingNoteRef.current = true;
+    updateNote.mutate(
+      { billId, noteId: note.id, content },
+      {
+        onSuccess: () =>
+          setEditingNoteId((current) => (current === note.id ? null : current)),
+        onSettled: () => {
+          savingNoteRef.current = false;
+        },
+      }
+    );
+  };
+
+  const confirmDeleteNote = () => {
+    if (!billId || !noteToDelete) return;
+    deleteNote.mutate(
+      { billId, noteId: noteToDelete.id },
+      { onSettled: () => setNoteToDelete(null) }
     );
   };
 
@@ -253,9 +343,18 @@ export function BillDetailSheet({
                       {formatCycleLabel(bill.legislativeCycle)}
                     </Badge>
                     <SheetTitle className="text-lg font-semibold leading-snug">
-                      {bill.title}
+                      {shortTitle}
                     </SheetTitle>
                   </div>
+                  {titleIsTrimmed && (
+                    <details className="group text-xs text-muted-foreground">
+                      <summary className="cursor-pointer select-none hover:text-foreground">
+                        <span className="group-open:hidden">Show full official title</span>
+                        <span className="hidden group-open:inline">Hide full official title</span>
+                      </summary>
+                      <p className="mt-1 leading-relaxed break-words">{bill.title}</p>
+                    </details>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {bill.sponsor}
                     {bill.committee && bill.committee !== "—" && (
@@ -715,8 +814,8 @@ export function BillDetailSheet({
                     </div>
                     {addNote.isError && (
                       <p className="text-xs text-destructive">
-                        Failed to save note. Ensure the bill_notes migration is
-                        applied.
+                        Couldn&apos;t save the note. Your text is still here, so
+                        you can try again.
                       </p>
                     )}
                   </div>
@@ -731,9 +830,75 @@ export function BillDetailSheet({
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm whitespace-pre-wrap flex-1">
-                            {note.content}
-                          </p>
+                          {editingNoteId === note.id ? (
+                            <div className="flex-1 space-y-2">
+                              <Textarea
+                                value={editDraft}
+                                onChange={(e) => setEditDraft(e.target.value)}
+                                aria-label="Edit note"
+                                className="min-h-[80px] text-sm"
+                                autoFocus
+                              />
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={updateNote.isPending}
+                                  onClick={() => setEditingNoteId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={!editDraft.trim() || updateNote.isPending}
+                                  onClick={() => handleSaveNoteEdit(note)}
+                                >
+                                  {updateNote.isPending ? (
+                                    <>
+                                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                      Saving…
+                                    </>
+                                  ) : (
+                                    "Save"
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap flex-1 min-w-0 [overflow-wrap:anywhere]">
+                              {note.content}
+                            </p>
+                          )}
+                          {note.author_id === user?.id && editingNoteId !== note.id && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                title="Edit note"
+                                aria-label="Edit note"
+                                // One editor at a time, so an open draft is never dropped.
+                                disabled={editingNoteId !== null}
+                                onClick={() => startEditingNote(note)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                title="Delete note"
+                                aria-label="Delete note"
+                                onClick={() => setNoteToDelete(note)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -762,7 +927,21 @@ export function BillDetailSheet({
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-2">
                           {note.is_pinned ? "Pinned · " : ""}
+                          <span className="font-medium text-foreground/80">
+                            {noteAuthors[note.author_id] ??
+                              (note.author_id === user?.id
+                                ? user.name?.trim() || user.email
+                                : undefined) ??
+                              "Unknown user"}
+                          </span>
+                          {" · "}
                           {format(new Date(note.created_at), "MMM d, yyyy · h:mm a")}
+                          {note.edited_at && (
+                            <>
+                              {" · edited "}
+                              {format(new Date(note.edited_at), "MMM d, yyyy · h:mm a")}
+                            </>
+                          )}
                         </p>
                       </li>
                     ))}
@@ -781,36 +960,36 @@ export function BillDetailSheet({
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {visibleDocuments.map((doc) => (
-                        <li
-                          key={doc.id}
-                          className="flex items-stretch gap-2 rounded-md border p-3"
-                        >
-                          <a
-                            href={doc.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {billDocumentLabel(doc)}
-                              </p>
-                              {doc.document_type && (
-                                <p className="text-xs text-muted-foreground capitalize">
-                                  {doc.document_type}
-                                </p>
-                              )}
+                      {documentRows.map(({ doc, label, isAnalysis }) => (
+                        <li key={doc.id} className="rounded-md border p-3">
+                          <div className="flex items-stretch gap-2">
+                            <a
+                              href={doc.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex flex-1 items-center justify-between gap-2 min-w-0 hover:opacity-80 transition-opacity"
+                            >
+                              <p className="text-sm font-medium truncate min-w-0">{label}</p>
+                              <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                            </a>
+                            <button
+                              type="button"
+                              aria-expanded={isAnalysis ? openAnalysisDocId === doc.id : undefined}
+                              onClick={() =>
+                                isAnalysis
+                                  ? setOpenAnalysisDocId((current) => (current === doc.id ? null : doc.id))
+                                  : viewDocumentText(doc.id)
+                              }
+                              className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
+                            >
+                              {isAnalysis && openAnalysisDocId === doc.id ? "Hide text" : "View text"}
+                            </button>
+                          </div>
+                          {isAnalysis && openAnalysisDocId === doc.id && (
+                            <div className="mt-3">
+                              <StoredAnalysisText documentId={doc.id} label={label} />
                             </div>
-                            <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => viewDocumentText(doc.id)}
-                            className="shrink-0 text-xs font-medium text-shakespeare-600 hover:underline px-1"
-                          >
-                            View text
-                          </button>
+                          )}
                         </li>
                       ))}
                       {analyses.map((item) => (
@@ -883,9 +1062,12 @@ export function BillDetailSheet({
 
                 <TabsContent value="full-text" className="mt-4">
                   <BillTextPanel
-                    documents={documents}
+                    documents={textDocuments}
                     fullTextUrl={fullTextUrl}
                     preferredDocumentId={preferredDocId}
+                    isCurrentSession={bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
+                    hasAnalyses={analysisDocuments.length + analyses.length > 0}
+                    onShowDocuments={() => setTab("documents")}
                   />
                 </TabsContent>
               </div>
@@ -918,6 +1100,37 @@ export function BillDetailSheet({
               }}
             >
               {upsertPosition.isPending ? "Publishing…" : "Publish"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={noteToDelete !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleteNote.isPending) setNoteToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The note is removed for everyone on the team. This can&apos;t be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteNote.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteNote.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                confirmDeleteNote();
+              }}
+            >
+              {deleteNote.isPending ? "Deleting…" : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

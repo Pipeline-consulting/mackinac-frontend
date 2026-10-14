@@ -53,6 +53,12 @@ import { constructSourceUrl } from "@/utils/urlUtils";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { billViewerChrome, isBillDocument } from "@/utils/formatBillDocument";
 import { BillTextFormatter } from "@/components/BillTextFormatter";
+import { AgOpinionFormatter } from "@/components/AgOpinionFormatter";
+import {
+  agOpinionMclSections,
+  agOpinionViewerChrome,
+  isAgOpinionDocument,
+} from "@/utils/formatAgOpinion";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -208,7 +214,9 @@ export default function RegulationDetailsPage() {
     const fiscal = isFiscalAnalysisDocument(content) || isFiscalAnalysisDocument(documentData);
     const viewerChrome = fiscal
       ? fiscalViewerChrome({ ...content, content: content.content || documentData.content })
-      : billViewerChrome(content);
+      : isAgOpinionDocument(content)
+        ? agOpinionViewerChrome(content)
+        : billViewerChrome(content);
 
     return {
       id: content._id || documentData.id || id,
@@ -785,6 +793,18 @@ export default function RegulationDetailsPage() {
                                 status={formattedDocument.raw_data?.status}
                                 sponsor={formattedDocument.raw_data?.sponsor}
                                 billTrackerUrl={formattedDocument.raw_data?.bill_tracker_url}
+                                searchQuery={searchQuery}
+                                currentMatchIndex={currentMatchIndex}
+                                onMatchesFound={setMatchCount}
+                              />
+                            ) : isAgOpinionDocument(formattedDocument) ? (
+                              <AgOpinionFormatter
+                                content={formattedDocument.content}
+                                title={formattedDocument.metadata?.title}
+                                opinionLabel={formattedDocument.raw_data?.opinion_label}
+                                year={formattedDocument.raw_data?.year}
+                                mclSections={agOpinionMclSections(formattedDocument.raw_data)}
+                                disclaimer={formattedDocument.raw_data?.disclaimer}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}

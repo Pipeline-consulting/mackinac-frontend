@@ -5,9 +5,11 @@ import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocument
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
 import { BillTextFormatter } from "@/components/BillTextFormatter";
+import { AgOpinionFormatter } from "@/components/AgOpinionFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { isBillDocument } from "@/utils/formatBillDocument";
+import { agOpinionMclSections, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -78,6 +80,18 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               status={formattedDocument.raw_data?.status}
               sponsor={formattedDocument.raw_data?.sponsor}
               billTrackerUrl={formattedDocument.raw_data?.bill_tracker_url}
+              searchQuery={searchQuery}
+              currentMatchIndex={currentMatchIndex}
+              onMatchesFound={onMatchesFound}
+            />
+          ) : isAgOpinionDocument(formattedDocument) ? (
+            <AgOpinionFormatter
+              content={formattedDocument.content}
+              title={formattedDocument.metadata?.title}
+              opinionLabel={formattedDocument.raw_data?.opinion_label}
+              year={formattedDocument.raw_data?.year}
+              mclSections={agOpinionMclSections(formattedDocument.raw_data)}
+              disclaimer={formattedDocument.raw_data?.disclaimer}
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
               onMatchesFound={onMatchesFound}

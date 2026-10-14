@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.12 (cd3cf9e)"
+    PostgrestVersion: "12.2.12"
   }
   public: {
     Tables: {
@@ -523,6 +523,48 @@ export type Database = {
           },
         ]
       }
+      bill_document_search: {
+        Row: {
+          bill_document_id: string
+          bill_id: string
+          bill_type: string
+          legislative_cycle: string
+          refreshed_at: string
+          tsv: unknown
+        }
+        Insert: {
+          bill_document_id: string
+          bill_id: string
+          bill_type: string
+          legislative_cycle: string
+          refreshed_at?: string
+          tsv: unknown
+        }
+        Update: {
+          bill_document_id?: string
+          bill_id?: string
+          bill_type?: string
+          legislative_cycle?: string
+          refreshed_at?: string
+          tsv?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_document_search_bill_document_id_fkey"
+            columns: ["bill_document_id"]
+            isOneToOne: true
+            referencedRelation: "bill_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_document_search_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_documents: {
         Row: {
           bill_id: string
@@ -932,6 +974,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      bill_scrape_runs: {
+        Row: {
+          checkbox: string | null
+          created_at: string
+          detail_fetched: number
+          error_summary: string | null
+          errors: number
+          existing_changed: number
+          finished_at: string | null
+          id: string
+          inserted: number
+          legislative_cycle: string | null
+          list_rows: number
+          list_skipped: number
+          mode: string
+          run_id: string
+          session: string | null
+          skipped: number
+          started_at: string
+          status: string
+          updated: number
+          updated_at: string
+          written_bill_ids: string[]
+        }
+        Insert: {
+          checkbox?: string | null
+          created_at?: string
+          detail_fetched?: number
+          error_summary?: string | null
+          errors?: number
+          existing_changed?: number
+          finished_at?: string | null
+          id?: string
+          inserted?: number
+          legislative_cycle?: string | null
+          list_rows?: number
+          list_skipped?: number
+          mode: string
+          run_id: string
+          session?: string | null
+          skipped?: number
+          started_at?: string
+          status: string
+          updated?: number
+          updated_at?: string
+          written_bill_ids?: string[]
+        }
+        Update: {
+          checkbox?: string | null
+          created_at?: string
+          detail_fetched?: number
+          error_summary?: string | null
+          errors?: number
+          existing_changed?: number
+          finished_at?: string | null
+          id?: string
+          inserted?: number
+          legislative_cycle?: string | null
+          list_rows?: number
+          list_skipped?: number
+          mode?: string
+          run_id?: string
+          session?: string | null
+          skipped?: number
+          started_at?: string
+          status?: string
+          updated?: number
+          updated_at?: string
+          written_bill_ids?: string[]
+        }
+        Relationships: []
       }
       bill_status_history: {
         Row: {
@@ -1349,6 +1463,38 @@ export type Database = {
             foreignKeyName: "fiscal_agency_analysis_public_acts_analysis_id_fkey"
             columns: ["analysis_id"]
             isOneToOne: false
+            referencedRelation: "fiscal_agency_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fiscal_agency_analysis_search: {
+        Row: {
+          agency: string
+          analysis_id: string
+          refreshed_at: string
+          session: string
+          tsv: unknown
+        }
+        Insert: {
+          agency: string
+          analysis_id: string
+          refreshed_at?: string
+          session: string
+          tsv: unknown
+        }
+        Update: {
+          agency?: string
+          analysis_id?: string
+          refreshed_at?: string
+          session?: string
+          tsv?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_agency_analysis_search_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: true
             referencedRelation: "fiscal_agency_analyses"
             referencedColumns: ["id"]
           },
@@ -2600,6 +2746,163 @@ export type Database = {
         }
         Relationships: []
       }
+      quorum_position_history: {
+        Row: {
+          bill_id: string | null
+          bill_number: string | null
+          id: string
+          ingested_at: string
+          introduced_date: string | null
+          issue_areas: string[]
+          issues: string[]
+          label: string | null
+          label_tier: string
+          notes: string | null
+          package_id: string | null
+          priority_raw: string | null
+          quorum_id: number
+          session: string | null
+          source_files: string[]
+          source_key: string
+          source_link: string | null
+          stance_raw: string | null
+          status: string | null
+          updated_at: string
+        }
+        Insert: {
+          bill_id?: string | null
+          bill_number?: string | null
+          id?: string
+          ingested_at?: string
+          introduced_date?: string | null
+          issue_areas?: string[]
+          issues?: string[]
+          label?: string | null
+          label_tier: string
+          notes?: string | null
+          package_id?: string | null
+          priority_raw?: string | null
+          quorum_id: number
+          session?: string | null
+          source_files?: string[]
+          source_key: string
+          source_link?: string | null
+          stance_raw?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bill_id?: string | null
+          bill_number?: string | null
+          id?: string
+          ingested_at?: string
+          introduced_date?: string | null
+          issue_areas?: string[]
+          issues?: string[]
+          label?: string | null
+          label_tier?: string
+          notes?: string | null
+          package_id?: string | null
+          priority_raw?: string | null
+          quorum_id?: number
+          session?: string | null
+          source_files?: string[]
+          source_key?: string
+          source_link?: string | null
+          stance_raw?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quorum_position_history_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      raw_scrape_docs: {
+        Row: {
+          created_at: string
+          doc_key: string
+          id: string
+          payload: Json
+          run_id: string
+          scraped_at: string
+          section_number: string | null
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          doc_key: string
+          id?: string
+          payload: Json
+          run_id: string
+          scraped_at?: string
+          section_number?: string | null
+          source: string
+        }
+        Update: {
+          created_at?: string
+          doc_key?: string
+          id?: string
+          payload?: Json
+          run_id?: string
+          scraped_at?: string
+          section_number?: string | null
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "raw_scrape_docs_run_fkey"
+            columns: ["source", "run_id"]
+            isOneToOne: false
+            referencedRelation: "raw_scrape_runs"
+            referencedColumns: ["source", "run_id"]
+          },
+        ]
+      }
+      raw_scrape_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          doc_count: number
+          id: string
+          run_id: string
+          source: string
+          started_at: string
+          stats: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          doc_count?: number
+          id?: string
+          run_id: string
+          source: string
+          started_at?: string
+          stats?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          doc_count?: number
+          id?: string
+          run_id?: string
+          source?: string
+          started_at?: string
+          stats?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       regulations: {
         Row: {
           created_at: string
@@ -2670,6 +2973,66 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      session_law_acts: {
+        Row: {
+          act_number: number
+          act_title: string
+          act_year: number
+          approved_date: string | null
+          content_hash: string | null
+          created_at: string
+          full_text: string
+          id: string
+          mcl_sections_cited: Json
+          page_end: number | null
+          page_start: number | null
+          partial: boolean
+          partial_reason: string
+          session_type: string
+          source: string
+          updated_at: string
+          volume_file: string
+        }
+        Insert: {
+          act_number: number
+          act_title?: string
+          act_year: number
+          approved_date?: string | null
+          content_hash?: string | null
+          created_at?: string
+          full_text: string
+          id?: string
+          mcl_sections_cited?: Json
+          page_end?: number | null
+          page_start?: number | null
+          partial?: boolean
+          partial_reason?: string
+          session_type?: string
+          source?: string
+          updated_at?: string
+          volume_file?: string
+        }
+        Update: {
+          act_number?: number
+          act_title?: string
+          act_year?: number
+          approved_date?: string | null
+          content_hash?: string | null
+          created_at?: string
+          full_text?: string
+          id?: string
+          mcl_sections_cited?: Json
+          page_end?: number | null
+          page_start?: number | null
+          partial?: boolean
+          partial_reason?: string
+          session_type?: string
+          source?: string
+          updated_at?: string
+          volume_file?: string
+        }
+        Relationships: []
       }
       sources: {
         Row: {
@@ -3036,6 +3399,7 @@ export type Database = {
           website_topic: string
         }[]
       }
+      can_access_bill_tracker: { Args: { _user_id: string }; Returns: boolean }
       claim_due_recurring_tasks: {
         Args: { p_limit: number }
         Returns: {
@@ -3056,13 +3420,49 @@ export type Database = {
         }
         Returns: boolean
       }
-      can_access_bill_tracker: {
-        Args: { _user_id: string }
-        Returns: boolean
-      }
       is_project_member: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
+      }
+      refresh_bill_document_search: {
+        Args: { p_bill_ids?: string[]; p_cycle?: string }
+        Returns: number
+      }
+      refresh_fiscal_agency_analysis_search: {
+        Args: { p_ids: string[] }
+        Returns: number
+      }
+      search_bill_documents: {
+        Args: {
+          bill_types?: string[]
+          cycle?: string
+          max_rows?: number
+          q: string
+        }
+        Returns: {
+          bill_document_id: string
+          bill_id: string
+          bill_number: string
+          bill_type: string
+          file_url: string
+          legislative_cycle: string
+          rank: number
+          snippet: string
+          status: string
+          title: string
+        }[]
+      }
+      search_fiscal_agency_analyses: {
+        Args: { max_rows?: number; q: string }
+        Returns: {
+          agency: string
+          file_url: string
+          id: string
+          rank: number
+          session: string
+          snippet: string
+          title: string
+        }[]
       }
     }
     Enums: {
@@ -3091,12 +3491,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3120,11 +3520,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3145,11 +3545,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3170,11 +3570,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3187,11 +3587,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
