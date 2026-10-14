@@ -56,16 +56,24 @@ const FALLBACK_TITLE_RE = /^(HFA|SFA|Fiscal)\s+analysis of\b/i;
 const BILL_START_RE = /(?:S\.B\.|H\.B\.|Senate Bill|House Bill)\s+\d+/i;
 
 const LETTERHEAD_PATTERNS: RegExp[] = [
-  /\bPage\s+\d+\s+of\s+\d+\b/gi,
+  // Before the page stamp: a header with no stage is only found by the
+  // "Page N of M" that follows it.
+  RUNNING_HEADER_RE,
+  /\bPage\s+\d+\s+of\s+\d+(?:\s+Pages?)?\b/gi,
   /\b(?:sb|hb)\s*\d+\s*\/\s*\d{2,4}\b/gi,
   /\bLegislative Analysis\b/gi,
+  // Older House letterhead: "Mitchell Bean, Director Phone: (517) 373-8080",
+  // "Mary Ann Cleary, Director Phone: …".
+  /\b[A-Z][a-z]+(?:\s+(?:[A-Z]\.|[A-Z][a-z]+)){1,2},\s+Director(?=\s+Phone:)/g,
   /\bPhone:\s*\(\d{3}\)\s*\d{3}-\d{4}\b/gi,
   /https?:\/\/www\.house\.mi\.gov\/hfa\/?/gi,
-  /\bAnalysis available at(?:\s+https?:\/\/www\.legislature\.mi\.gov\/?)?/gi,
+  /\bAnalysis available (?:at|@)(?:\s+https?:\/\/www\.(?:legislature\.mi\.gov|michiganlegislature\.org)\/?)?/gi,
   /\bBill Analysis @\s+\S+/gi,
-  /\bSAS\\[A-Za-z0-9\\]+\b/g,
+  // Senate Fiscal Agency file path at the foot of a page: "S1112\s824sa.",
+  // "A0102\s1005ea", "S0304\S4930SA", "SAS\1920\s6116sa", "SAS\Floor2324\hb4084",
+  // "floor\sb992a".
+  /(?<![\w\\])(?:SAS\\)?(?:[SAH]?\d{4}|[Ff]loors?\d{0,4}|[a-z]{1,8})\\[A-Za-z]{1,4}\d{1,6}[A-Za-z]{0,3}\b\.?/g,
   /[■▪]/g,
-  RUNNING_HEADER_RE,
   /\bHouse Fiscal Agency\s+\d{1,3}\s+\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi,
 ];
 
