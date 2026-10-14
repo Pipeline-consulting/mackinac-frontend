@@ -25,6 +25,27 @@ export function isExternalHttpUrl(url: string): boolean {
   return url.startsWith("http://") || url.startsWith("https://");
 }
 
+/** True when the URL is this app (relative, or the same origin as the page). */
+export function isSameOriginUrl(url: string): boolean {
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    return new URL(url, window.location.origin).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Bill Tracker deep link: `/feed?bill_id=<uuid>`, absolute or relative. */
+export function extractBillIdFromUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (parsed.pathname !== "/feed") return null;
+    return parsed.searchParams.get("bill_id");
+  } catch {
+    return null;
+  }
+}
+
 export function isLikelyPdfUrl(url: string): boolean {
   try {
     const pathname = new URL(url, window.location.origin).pathname.toLowerCase();

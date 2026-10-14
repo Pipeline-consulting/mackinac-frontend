@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ExternalLink, Loader2, ShieldAlert, X } from "lucide-react";
 
 import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPanel";
@@ -15,13 +16,17 @@ import {
   useResourcePanel,
   type ResourcePanelResource,
 } from "@/contexts/ResourcePanelContext";
+import { BillTextPanel } from "@/components/feed/BillTextPanel";
+import { useBillDetail } from "@/hooks/useBillDetail";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
+  extractBillIdFromUrl,
   extractDocIdFromUrl,
   hostnameFromUrl,
   isExternalHttpUrl,
   isLikelyPdfUrl,
+  isSameOriginUrl,
 } from "@/utils/resourceUrl";
 
 /** Slide-over for linked resources. External URLs use archive-url snapshots (live iframes are usually blocked). */
@@ -69,6 +74,65 @@ export function ResourcePanel() {
   );
 }
 
+function appPath(url: string): string {
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Bill Tracker links stay in the app and show the stored bill text. */
+function BillTextPreview({ billId }: { billId: string }) {
+  const { data, isLoading, error } = useBillDetail(billId);
+  const documents = useMemo(
+    () =>
+      (data?.documents ?? []).filter((doc) => {
+        const type = (doc.document_type || "").toLowerCase();
+        const fileUrl = (doc.file_url || "").toLowerCase();
+        return type !== "analysis" && !fileUrl.includes("/billanalysis/");
+      }),
+    [data?.documents]
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-3 p-6 text-sm">
+        <p className="text-destructive">Could not load this bill.</p>
+        <Link to={appPath(`/feed?bill_id=${billId}`)} className="text-shakespeare-600 hover:underline">
+          Open in Bill Tracker
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4">
+      <BillTextPanel documents={documents} fullTextUrl={data?.raw.full_text_url} />
+    </div>
+  );
+}
+
+function InAppLink({ url }: { url: string }) {
+  return (
+    <div className="space-y-3 p-6 text-sm">
+      <p className="text-muted-foreground">This link is a page in JACK.</p>
+      <Link to={appPath(url)} className="text-shakespeare-600 hover:underline">
+        Open this page
+      </Link>
+    </div>
+  );
+}
+
 interface ResourcePanelBodyProps {
   resource: ResourcePanelResource;
   onClose: () => void;
@@ -84,6 +148,8 @@ function ResourcePanelBody({
 }: ResourcePanelBodyProps) {
   const { url, title } = resource;
   const docInfo = extractDocIdFromUrl(url);
+  const billId = extractBillIdFromUrl(url);
+  const sameOrigin = isSameOriginUrl(url);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Restore scroll when reopening the same URL in this session.
@@ -145,7 +211,9 @@ function ResourcePanelBody({
           <div className="h-full min-h-[50vh]">
             <DocumentViewerPanel docId={docInfo.docId} hideSaveAction />
           </div>
-        ) : isExternalHttpUrl(url) ? (
+        ) : billId ? (
+          <BillTextPreview billId={billId} />
+        ) : isExternalHttpUrl(url) && !sameOrigin ? (
           <ExternalResourcePreview
             key={url}
             url={url}
@@ -154,6 +222,8 @@ function ResourcePanelBody({
             setSessionState={setSessionState}
             onOpenOriginal={openInNewTab}
           />
+        ) : sameOrigin ? (
+          <InAppLink url={url} />
         ) : (
           <UnsupportedPreview url={url} onOpenOriginal={openInNewTab} />
         )}
