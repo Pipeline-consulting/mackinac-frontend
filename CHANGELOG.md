@@ -2,6 +2,51 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.24 (2026-10-14)
+
+### Highlights
+- **Chat no longer shows raw JSON, HTML, or search-citation tokens (PIP-1313):** Finished and streaming answers unwrap a leaked `{"answer": ...}` payload, turn citation markers into links when a URL is known, and decode escaped newlines and anchors. A filter after `rehype-raw` removes script, iframe, event handlers, and `javascript:` / `data:` URLs. Closed code blocks stay as written. This is the browser side of the same cleanup in backend v0.3.27.
+- **Attorney General opinions render as opinions (PIP-1324):** The side viewer and `/regulation/:id` show the informational-copy notice, opinion number, year, title, MCL citation chips, and the opinion text in paragraphs. Ingestion fields, content hashes, and raw JSON stay hidden. A `preservica:` path is no longer shown as a Source link. Titles longer than the real title are clamped.
+- **Bill notes show the author, and only the author can edit or delete (PIP-1311):** Each note shows "Author · date · time", and an edited note shows when it was edited. Edit and Delete appear on your own notes. Pinning stays available to anyone with Bill Tracker access and does not mark a note edited. Migration `20261010100000_bill_notes_author_edit_delete.sql` enforces the same rules in the database and is already on production.
+- **Full text opens on the most authoritative version (PIP-1322):** The Full text tab opens on the Public Act when the bill became law, otherwise enrolled, concurred, engrossed, then introduced. The tab names the version. A blank copy or a legislature firewall page falls through to the newest version that has readable text. Stored HTML analyses open from the Documents tab, so Full text shows bill text.
+- **Bill detail shows the short title (PIP-1309):** The header, feed card, and backfill row show the subject of the title, cut before "Amends", "Creates", or "TIE BAR WITH". **Show full official title** under the header opens the complete title, including the section list and tie-bar text. Titles with no marker stay as they are. Ship with the backend summary prompt, which uses the same cut.
+- **"Not enough data" bills sort after scored bills (PIP-1323):** Most relevant first and Least relevant first order by the `not_enough_data` flag, then by score. The feed selects that column, so the sort is applied. Unscored bills stay at the end of Most relevant first. Least relevant first still puts unscored bills first (PIP-1129). Migration `20261013090000_bill_relevance_not_enough_data.sql` is already on production.
+- **Fiscal analyses open on the newest write-up, with cleaner headings (PIP-1310):** The viewer strips page letterhead, keeps footnotes, and turns `Sec.` headings into structure. The Analyses tab opens on the newest analysis. A substitute-bill summary is labeled reported. Migration `20261012120000_fiscal_analysis_substitute_stage.sql` is already on production.
+- **Historical session laws have a source label (PIP-859):** `Michigan Historical Session Laws` shows as "Session Law (Historical)". Migration `20261012010000_session_law_acts.sql` is already on production and holds the 7,377 acts. Ship with backend v0.3.27, which serves those acts in chat.
+
+### Technical details
+- Full commit range: `v0.3.23..v0.3.24`
+- Diff summary: 32 files changed, 2413 insertions(+), 216 deletions(-)
+- Chat cleanup (PIP-1313): `src/utils/chatMarkdown.ts`, `src/utils/rehypeStripUnsafeHtml.ts`, `src/pages/ChatPage.tsx`, `src/components/ChatPanel.tsx`, `src/components/chat/ChatMessageBubble.tsx`.
+- AG opinion viewer (PIP-1324): `src/components/AgOpinionFormatter.tsx`, `src/utils/formatAgOpinion.ts`, `src/utils/documentFormatter.ts`, `src/utils/urlUtils.ts`, `src/components/feed/DocumentViewerOriginalContent.tsx`, `src/components/feed/DocumentViewerPanel.tsx`, `src/pages/RegulationDetailsPage.tsx`.
+- Notes (PIP-1311): `src/components/feed/BillDetailSheet.tsx`, `src/hooks/useBillDetail.ts`, `src/hooks/useMcppPosition.ts`, `src/data/bills.ts`. Migration: `20261010100000_bill_notes_author_edit_delete.sql`.
+- Full text versions (PIP-1322): `src/data/bills.ts`, `src/components/feed/BillTextPanel.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/BillDocumentText.tsx`, `src/utils/billTextHtml.ts`, `src/hooks/useBillDetail.ts`.
+- Short titles (PIP-1309): `trimFeedCardTitle` in `src/data/bills.ts`, `BillDetailSheet.tsx`, `BackfillRow.tsx`. Expert and private-visibility emails still send the full title.
+- Relevance sort (PIP-1323, PIP-1129): `src/hooks/useBills.ts`, `src/components/feed/RelevanceBadge.tsx`. Migration: `20261013090000_bill_relevance_not_enough_data.sql`.
+- Fiscal analysis viewer (PIP-1310): `src/utils/fiscalAnalysisLayout.ts`, `src/utils/formatFiscalAnalysis.ts`, `BillDetailSheet.tsx`. Migration: `20261012120000_fiscal_analysis_substitute_stage.sql`.
+- Session laws (PIP-859): `src/utils/sourceLabels.ts`, `src/integrations/supabase/types.ts`. Migration: `20261012010000_session_law_acts.sql`.
+- `package.json` version stays `0.0.0`. The release version is this changelog entry.
+
+### Commits
+- `6edfaa4` / `16d2b10` / `e38c457` / `ef61980` / `#143` - Clean leaked JSON, anchors, and citation tokens in chat markdown (PIP-1313).
+- `3a42076` / `8586052` / `#145` - Render AG opinions in the document viewer and hide ingestion fields (PIP-1324).
+- `602bfa2` / `78d620d` / `#146` - Show note authors and let authors edit and delete their own notes (PIP-1311).
+- `cadcd99` / `#147` - Add the session-law table, source label, and regenerated Supabase types (PIP-859).
+- `85c7ad6` / `#148` - Clean fiscal-analysis headings and footnotes, and label substitute summaries as reported (PIP-1310).
+- `c5d1806` / `#149` - Show unscored bills at the top of Least relevant first (PIP-1129).
+- `ad29e14` / `87b1cf6` / `9ed76cf` / `#150` - Open Full text on the most authoritative version and keep analyses on Documents (PIP-1322).
+- `5de958a` / `#151` - Sort Not enough data bills after scored bills (PIP-1323).
+- `6cdfd61` / `#153` - Select `not_enough_data` so that relevance sort takes effect (PIP-1323).
+- `48cf660` / `#152` - Show the short bill title, with the full official title one click away (PIP-1309).
+
+### Deployment notes
+- Deploy **with** backend **v0.3.27**.
+- These migrations are already applied on production: `20261010100000_bill_notes_author_edit_delete.sql`, `20261012010000_session_law_acts.sql`, `20261012120000_fiscal_analysis_substitute_stage.sql`, `20261013090000_bill_relevance_not_enough_data.sql`.
+- No new `VITE_*` variables. Set `VITE_SENTRY_RELEASE=v0.3.24` at build time if using Sentry.
+- No edge-function redeploy is required for this release.
+
+---
+
 ## v0.3.23 (2026-10-09)
 
 ### Highlights
