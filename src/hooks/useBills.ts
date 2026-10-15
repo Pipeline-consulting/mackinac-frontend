@@ -38,6 +38,8 @@ export interface BillFeedFilters {
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
   search?: string;
+  /** When true, the feed query is not limited to `cycle`. */
+  allSessions?: boolean;
   sort?: BillSortOption;
   pageSize?: number;
 }
@@ -130,12 +132,12 @@ function buildBillsQuery(
     select = `${select}, bill_user_tag_bills!inner(tag_id)`;
   }
 
-  let query = supabase
-    .from("bills")
-    .select(select, {
-      count: "exact",
-    })
-    .eq("legislative_cycle", cycle);
+  let query = supabase.from("bills").select(select, {
+    count: "exact",
+  });
+  if (!filters.allSessions) {
+    query = query.eq("legislative_cycle", cycle);
+  }
 
   const chamberTypes = billTypesForChamber(filters.chamber ?? "all");
   if (chamberTypes) {

@@ -149,6 +149,7 @@ export default function FeedPage() {
   const impactFilter = searchParams.get("impact") || "all";
   const sort = parseSort(searchParams.get("sort"));
   const debouncedSearch = (searchParams.get("q") || "").trim();
+  const allSessions = searchParams.get("all_sessions") === "1";
   const billIdFromUrl = searchParams.get("bill_id");
 
   const [searchQuery, setSearchQuery] = useState(debouncedSearch);
@@ -209,6 +210,7 @@ export default function FeedPage() {
       watch: watchFilter,
       tag: tagFilter,
       search: debouncedSearch,
+      allSessions,
       sort,
     }),
     [
@@ -223,6 +225,7 @@ export default function FeedPage() {
       watchFilter,
       tagFilter,
       debouncedSearch,
+      allSessions,
       sort,
     ]
   );
@@ -303,6 +306,7 @@ export default function FeedPage() {
     chamberFilter !== "all" ||
     watchFilter ||
     tagFilter !== "all" ||
+    allSessions ||
     !!debouncedSearch;
 
   const toolbarHasActiveFilters =
@@ -322,6 +326,7 @@ export default function FeedPage() {
       params.delete("visibility");
       params.delete("tag");
       params.delete("q");
+      params.delete("all_sessions");
     });
   };
 
@@ -381,6 +386,7 @@ export default function FeedPage() {
     tagFilter,
     userTags,
     searchQuery,
+    allSessions,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
     onPositionChange: (value: PositionFilter) => {
@@ -412,6 +418,12 @@ export default function FeedPage() {
     onClearSearch: () => {
       setSearchQuery("");
       updateParams((params) => params.delete("q"));
+    },
+    onAllSessionsChange: (value: boolean) => {
+      updateParams((params) => {
+        if (value) params.set("all_sessions", "1");
+        else params.delete("all_sessions");
+      });
     },
     onClearAll: clearSidebarFilters,
   };
@@ -578,6 +590,7 @@ export default function FeedPage() {
                           key={bill.id}
                           bill={bill}
                           tags={tagsByBill[bill.id]}
+                          showSession={allSessions}
                           onOpen={handleOpenBill}
                         />
                       ))}
@@ -592,6 +605,7 @@ export default function FeedPage() {
                     key={bill.id}
                     bill={bill}
                     tags={tagsByBill[bill.id]}
+                    showSession={allSessions}
                     onOpen={handleOpenBill}
                   />
                 ))}

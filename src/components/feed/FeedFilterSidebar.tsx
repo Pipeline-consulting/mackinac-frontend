@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -41,6 +42,7 @@ export interface FeedFilterSidebarProps {
   tagFilter: string;
   userTags: BillUserTag[];
   searchQuery: string;
+  allSessions: boolean;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
   onPositionChange: (value: PositionFilter) => void;
@@ -53,6 +55,7 @@ export interface FeedFilterSidebarProps {
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
+  onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
   /** Hide the "Filters" heading (e.g. when a Sheet already provides a title). */
@@ -72,6 +75,7 @@ export function FeedFilterSidebar({
   tagFilter,
   userTags,
   searchQuery,
+  allSessions,
   hasActiveFilters,
   onCycleChange,
   onPositionChange,
@@ -84,6 +88,7 @@ export function FeedFilterSidebar({
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
+  onAllSessionsChange,
   onClearAll,
   className,
   hideHeading = false,
@@ -146,8 +151,33 @@ export function FeedFilterSidebar({
         </div>
 
         <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <Label
+              htmlFor="feed-all-sessions"
+              className="text-xs font-medium cursor-pointer"
+            >
+              Search all sessions
+            </Label>
+            <Switch
+              id="feed-all-sessions"
+              checked={allSessions}
+              onCheckedChange={onAllSessionsChange}
+            />
+          </div>
+          {allSessions && (
+            <p className="text-[11px] text-muted-foreground">
+              Results include every session.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Cycle</Label>
-          <Select value={cycle} onValueChange={onCycleChange}>
+          <Select
+            value={cycle}
+            onValueChange={onCycleChange}
+            disabled={allSessions}
+          >
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Session" />
             </SelectTrigger>
