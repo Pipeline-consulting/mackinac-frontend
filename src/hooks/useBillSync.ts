@@ -24,7 +24,7 @@ export function useBillSyncRuns(options?: {
       const active = runs.some(
         (run) => run.status === "queued" || run.status === "running"
       );
-      return active ? 4000 : false;
+      return active ? 30000 : false;
     },
   });
 

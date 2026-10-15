@@ -36,17 +36,6 @@ export function newLabel(run: BillSyncRun): string {
   return run.inserted === 1 ? "1 new" : `${run.inserted} new`;
 }
 
-export function alsoLabel(run: BillSyncRun): string {
-  if (run.mode === "new_only") {
-    const count = run.existing_changed;
-    if (count === 1) return "1 changed, left for the next scheduled sync";
-    return `${count} changed, left for the next scheduled sync`;
-  }
-  const count = run.updated;
-  if (count === 1) return "1 updated";
-  return `${count} updated`;
-}
-
 export function formatEastern(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
@@ -103,11 +92,7 @@ function completeLine(run: BillSyncRun): string {
         ? `${run.inserted} new bills saved`
         : "No new bills";
   const names = billLabels(run);
-  const left =
-    run.existing_changed === 1
-      ? "1 changed, left for the next scheduled sync"
-      : `${run.existing_changed} changed, left for the next scheduled sync`;
-  return [saved, names, left].filter(Boolean).join(" · ");
+  return [saved, names].filter(Boolean).join(" · ");
 }
 
 function withSession(line: string): string {

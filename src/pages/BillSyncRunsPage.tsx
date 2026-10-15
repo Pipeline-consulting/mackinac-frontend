@@ -19,7 +19,6 @@ import {
 import { useBillSyncControls, useBillSyncRuns } from "@/hooks/useBillSync";
 import type { BillSyncRun } from "@/lib/api";
 import {
-  alsoLabel,
   billLabel,
   formatDuration,
   formatEastern,
@@ -57,8 +56,7 @@ function RunExpansion({ run }: { run: BillSyncRun }) {
 
   return (
     <p className="text-sm text-muted-foreground">
-      Scanned {run.list_rows.toLocaleString()} rows. {run.inserted} inserted,{" "}
-      {run.updated} updated, {run.existing_changed} existing changed
+      Scanned {run.list_rows.toLocaleString()} rows. {run.inserted} inserted
       {run.errors ? `, ${run.errors} errors` : ""}.
       {run.error_summary ? ` ${run.error_summary}` : ""}
     </p>
@@ -124,7 +122,6 @@ export default function BillSyncRunsPage() {
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Duration</TableHead>
                 <TableHead>New</TableHead>
-                <TableHead>Also</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -143,11 +140,10 @@ export default function BillSyncRunsPage() {
                       <TableCell>{statusLabel(run.status)}</TableCell>
                       <TableCell className="text-right">{formatDuration(run)}</TableCell>
                       <TableCell>{newLabel(run)}</TableCell>
-                      <TableCell>{alsoLabel(run)}</TableCell>
                     </TableRow>
                     {open ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="bg-muted/30">
+                        <TableCell colSpan={6} className="bg-muted/30">
                           <RunExpansion run={run} />
                         </TableCell>
                       </TableRow>
