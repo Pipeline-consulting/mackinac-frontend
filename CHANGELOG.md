@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.25 (2026-10-15)
+
+### Highlights
+- **Short titles also cut before "Repeals" (PIP-1309 follow-up):** A title like HB 6224's "…tax act; repeal. Repeals 2025 PA 23 (MCL 205.901 - 205.913)." now shows "…tax act; repeal" on the feed card, the backfill row and the bill detail header (35 current-session bills). **Show full official title** still opens the whole title, with the repealed acts and any tie bar. A title that starts with "Repeals" is shown whole. Ship with the backend change so the summary prompt uses the same cut.
+- **Fiscal analyses drop every page header and file code (PIP-1310 follow-up):** The House page header ("House Fiscal Agency HB 5356 (H-4) as adopted Page 3 of 5") was only removed when it ended in passed, enacted, reported, introduced, or enrolled. Headers ending "as referred from Health Policy", "as adopted", "(proposed H-3 substitute)", or with no stage at all stayed in the middle of sentences, and "from House committee" was left behind after "as reported". The footnote above such a header also stayed inline. The header is now read up to the page stamp that ends it, so all of these come out and their footnotes move to **Footnotes**. Senate file codes ("S1112\s824sa.", "floor\hb5807"), the older "Analysis available @ …michiganlegislature.org Page 1 of 3 Pages" letterhead, and "Mitchell Bean, Director" no longer show as text or in the title. Applies to the Analyses tab, the HFA/SFA citation page and chat side viewer, and analysis titles (51 of 2,751 checked titles lose a stray file-code number or gain a title they lacked).
+- **"Unimportant" is a fourth priority (PIP-1352):** Bill detail, the feed Priority filter, and the `/expert-response` page offer **Unimportant** below Low, so bills with no impact can be told apart from meaningful but low-priority ones. Default feed views still show these bills; the filter only narrows. Setting it never changes Position, Watch, or visibility. Bill detail also gets **Clear priority**, so a wrong pick can go back to unset (never triaged), which stays distinct from Low and Unimportant. The expert answer chip reads **Priority: <value>** in an outlined style so it is not mistaken for a second stance.
+
+### Technical details
+- Full commit range: `v0.3.24..v0.3.25`
+- Diff summary: 11 files changed, 157 insertions(+), 30 deletions(-)
+- Repeals cut (PIP-1309): `trimFeedCardTitle` in `src/data/bills.ts`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`.
+- Fiscal page headers (PIP-1310): `src/utils/formatFiscalAnalysis.ts`, `src/utils/fiscalAnalysisLayout.ts`.
+- Unimportant (PIP-1352): `src/data/bills.ts`, `src/hooks/useMcppPosition.ts`, `src/components/feed/ExpertResponseCard.tsx`, `supabase/functions/send-expert-request/index.ts`, `supabase/functions/submit-expert-response/index.ts`. Migration: `supabase/migrations/20261014100000_priority_unimportant.sql`.
+
+### Commits
+- `f2baecd` / `#157` - Cut short titles before Repeals, keeping the full title one click away (PIP-1309).
+- `b8418bb` / `#156` - Strip every fiscal analysis page header and Senate file code (PIP-1310).
+- `947fd41` / `#154` - Add Unimportant as a fourth priority, with Clear priority in bill detail (PIP-1352).
+
+### Deployment notes
+- Deploy this SPA **with** backend **v0.3.28**. Short titles and the summary prompt both cut before "Repeals".
+- Apply `20261014100000_priority_unimportant.sql` before this SPA. Then redeploy `submit-expert-response` and `send-expert-request`. Existing rows stay valid. Position, Watch, and visibility are unchanged.
+- The staging note for PIP-1352 said the word Unimportant was still pending Cami's confirmation. It is in this release because that work is already on staging.
+- Fiscal header cleanup is display only. No migration.
+
+---
+
 ## v0.3.24 (2026-10-14)
 
 ### Highlights
