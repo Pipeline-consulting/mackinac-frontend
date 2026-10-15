@@ -25,8 +25,6 @@ import {
   type ParsedBillSearch,
 } from "@/lib/billSearch";
 
-export type VisibilityFilter = "all" | "public" | "private";
-
 export interface BillFeedFilters {
   cycle?: string;
   chamber?: BillChamber | "all";
@@ -37,14 +35,15 @@ export interface BillFeedFilters {
   department?: DepartmentFilter;
   expert?: string | "all";
   watch?: boolean;
-  visibility?: VisibilityFilter;
+  /** Saved personal tag id, or `"all"`. */
+  tag?: string | "all";
   search?: string;
   sort?: BillSortOption;
   pageSize?: number;
 }
 
 const MCPP_EMBED =
-  "mcpp_positions(position, priority, department, is_published, is_watched, expert_id)";
+  "mcpp_positions(position, priority, department, is_watched, expert_id)";
 const REQUEST_EMBED =
   "bill_expert_requests(status, expert_name, expert_id, requested_at)";
 const RELEVANCE_EMBED =
@@ -102,16 +101,15 @@ function buildBillsQuery(
   const departmentFilter = filters.department ?? "all";
   const expertFilter = filters.expert ?? "all";
   const watchFilter = Boolean(filters.watch);
-  const visibilityFilter = filters.visibility ?? "all";
+  const tagId = filters.tag && filters.tag !== "all" ? filters.tag : null;
 
-  // Inner-join when filtering by a specific stance, any position, priority, watch, or visibility.
+  // Inner-join when filtering by a specific stance, any position, priority, or watch.
   const needsInnerPosition =
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
     expertFilter !== "all" ||
-    watchFilter ||
-    visibilityFilter !== "all";
+    watchFilter;
 
   let select = selectForMode(mode);
   // PostgREST can only order parents by an embedded column that the embed
@@ -125,6 +123,11 @@ function buildBillsQuery(
       "mcpp_positions(",
       "mcpp_positions!inner("
     );
+  }
+  // Separate from the position join so a tag filter does not change how
+  // position, priority, department, expert, or watch are applied.
+  if (tagId) {
+    select = `${select}, bill_user_tag_bills!inner(tag_id)`;
   }
 
   let query = supabase
@@ -178,11 +181,8 @@ function buildBillsQuery(
     query = query.eq("mcpp_positions.is_watched", true);
   }
 
-  if (visibilityFilter !== "all") {
-    query = query.eq(
-      "mcpp_positions.is_published",
-      visibilityFilter === "public"
-    );
+  if (tagId) {
+    query = query.eq("bill_user_tag_bills.tag_id", tagId);
   }
 
   const search = options.search;
@@ -273,7 +273,6 @@ function filtersForMode(
     department: "all",
     expert: "all",
     watch: false,
-    visibility: "all",
   };
 }
 
@@ -305,6 +304,20 @@ async function runBillsQuery(
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
     });
   let result = await run();
+
+  // A missing tag relationship is also PGRST200. The embed fallbacks below
+  // treat every PGRST200 as a missing relevance/request/position table and
+  // would otherwise drop those embeds, then succeed with the tag filter gone.
+  if (
+    result.error &&
+    filters.tag &&
+    filters.tag !== "all" &&
+    (result.error.message ?? "").toLowerCase().includes("bill_user_tag_bills")
+  ) {
+    throw new Error(
+      "Tag filter is unavailable until personal bill tags are migrated."
+    );
+  }
 
   // Checked first: the error names bill_relevance_scores, and the embed
   // fallback below would otherwise drop every relevance badge.

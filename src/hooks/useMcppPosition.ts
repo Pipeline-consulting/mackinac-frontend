@@ -16,7 +16,6 @@ export interface UpsertMcppPositionInput {
   position?: McppPositionValue | null;
   priority?: BillPriority | null;
   department?: BillDepartment | null;
-  isPublished?: boolean | null;
   isWatched?: boolean;
 }
 
@@ -31,8 +30,6 @@ function patchFeedBill(
     priority: patch.priority !== undefined ? patch.priority : bill.priority,
     department:
       patch.department !== undefined ? patch.department : bill.department,
-    isPublished:
-      patch.isPublished !== undefined ? patch.isPublished : bill.isPublished,
     isWatched:
       patch.isWatched !== undefined ? patch.isWatched : bill.isWatched,
     positionSetBy:
@@ -72,7 +69,6 @@ export function useUpsertMcppPosition() {
         position?: McppPositionValue | null;
         priority?: BillPriority | null;
         department?: BillDepartment[];
-        is_published?: boolean | null;
         is_watched?: boolean;
       } = {
         bill_id: input.billId,
@@ -86,9 +82,6 @@ export function useUpsertMcppPosition() {
       if (input.department !== undefined) {
         payload.department = input.department ? [input.department] : [];
       }
-      if (input.isPublished !== undefined) {
-        payload.is_published = input.isPublished;
-      }
       if (input.isWatched !== undefined) {
         payload.is_watched = input.isWatched;
       }
@@ -97,7 +90,7 @@ export function useUpsertMcppPosition() {
         .from("mcpp_positions")
         .upsert(payload, { onConflict: "bill_id" })
         .select(
-          "position, priority, department, is_published, is_watched, set_by, set_at"
+          "position, priority, department, is_watched, set_by, set_at"
         )
         .single();
 
