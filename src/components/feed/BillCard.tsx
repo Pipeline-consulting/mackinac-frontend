@@ -1,4 +1,4 @@
-import { Eye, Globe, Lock, RefreshCw } from "lucide-react";
+import { Eye, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import {
 
 interface BillCardProps {
   bill: FeedBill;
+  tags?: { id: string; name: string }[];
   onOpen: (billId: string) => void;
 }
 
@@ -27,7 +28,7 @@ const PRIORITY_TEXT: Record<string, string> = {
   unimportant: "text-muted-foreground/70 italic",
 };
 
-export function BillCard({ bill, onOpen }: BillCardProps) {
+export function BillCard({ bill, tags = [], onOpen }: BillCardProps) {
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
     ? impactAreaBorderClass(primaryImpact)
@@ -69,24 +70,15 @@ export function BillCard({ bill, onOpen }: BillCardProps) {
                 Watch
               </span>
             )}
-            {bill.isPublished === true && (
+            {tags.map((tag) => (
               <span
-                className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700"
-                title="Public"
+                key={tag.id}
+                className="inline-flex max-w-[140px] items-center rounded-none border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-800"
+                title={tag.name}
               >
-                <Globe className="h-2.5 w-2.5" />
-                Public
+                <span className="truncate">{tag.name}</span>
               </span>
-            )}
-            {bill.isPublished === false && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
-                title="Private"
-              >
-                <Lock className="h-2.5 w-2.5" />
-                Private
-              </span>
-            )}
+            ))}
             <h3 className="text-sm font-semibold leading-snug" title={bill.title}>
               {trimFeedCardTitle(bill.title)}
             </h3>

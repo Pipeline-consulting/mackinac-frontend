@@ -174,8 +174,8 @@ export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
   { value: "medium", label: "Medium" },
   { value: "low", label: "Low" },
   // Label wording is pending Cami's confirmation (PIP-1352). The SPA reads it
-  // from here; the emails keep their own copy (PRIORITY_LABELS in
-  // send-expert-request, titleCase in send-private-visibility-alert).
+  // from here; the expert email keeps its own copy (PRIORITY_LABELS in
+  // send-expert-request).
   { value: "unimportant", label: "Unimportant" },
 ];
 
@@ -304,7 +304,6 @@ export interface DbMcppPosition {
   department: BillDepartment[] | null;
   expert_id?: string | null;
   workflow_status?: string | null;
-  is_published: boolean | null;
   is_watched?: boolean;
   set_by?: string | null;
   set_at?: string;
@@ -485,8 +484,6 @@ export interface FeedBill {
   /** Snapshot name from the live (pending/responded) request, if any. */
   expertName: string | null;
   expertRequestStatus: "pending" | "responded" | null;
-  /** null = visibility never set ("Select visibility"). */
-  isPublished: boolean | null;
   /** Independent tracking flag — not a stance (PIP-993). */
   isWatched: boolean;
   /** auth.users id of who last set the MCPP position row. */
@@ -682,7 +679,6 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
       expertRequest?.status === "pending" || expertRequest?.status === "responded"
         ? expertRequest.status
         : null,
-    isPublished: mcpp?.is_published ?? null,
     isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,

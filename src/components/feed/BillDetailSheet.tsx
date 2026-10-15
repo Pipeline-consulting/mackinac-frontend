@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { toast } from "sonner";
-import { ExternalLink, Eye, Globe, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -30,7 +29,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
 import {
@@ -51,6 +49,7 @@ import type { DbBillNote } from "@/data/bills";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
+import { BillUserTags } from "@/components/feed/BillUserTags";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
@@ -126,7 +125,6 @@ export function BillDetailSheet({
   // synchronously, so the second click is ignored.
   const addingNoteRef = useRef(false);
   const savingNoteRef = useRef(false);
-  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [askExpertOpen, setAskExpertOpen] = useState(false);
   const expertRequest = useExpertRequest(billId);
 
@@ -140,7 +138,6 @@ export function BillDetailSheet({
     setEditingNoteId(null);
     setEditDraft("");
     setNoteToDelete(null);
-    setPublishConfirmOpen(false);
     setAskExpertOpen(false);
   }, [billId, open]);
 
@@ -247,44 +244,6 @@ export function BillDetailSheet({
     deleteNote.mutate(
       { billId, noteId: noteToDelete.id },
       { onSettled: () => setNoteToDelete(null) }
-    );
-  };
-
-  const handleVisibilityChange = (value: string) => {
-    if (!bill) return;
-    if (value === "public" && bill.isPublished !== true) {
-      setPublishConfirmOpen(true);
-      return;
-    }
-    upsertPosition.mutate(
-      {
-        billId: bill.id,
-        isPublished: value === "public",
-      },
-      {
-        onSuccess: () => {
-          if (value !== "private") return;
-          void supabase.functions
-            .invoke("send-private-visibility-alert", {
-              body: { billId: bill.id },
-            })
-            .then(({ error: invokeError }) => {
-              if (invokeError) throw invokeError;
-            })
-            .catch((alertError) => {
-              console.error("Private-visibility alert email failed:", alertError);
-              toast.error("Bill marked private, but the alert email could not be sent.");
-            });
-        },
-      }
-    );
-  };
-
-  const confirmPublish = () => {
-    if (!bill) return;
-    upsertPosition.mutate(
-      { billId: bill.id, isPublished: true },
-      { onSettled: () => setPublishConfirmOpen(false) }
     );
   };
 
@@ -396,7 +355,7 @@ export function BillDetailSheet({
               </div>
 
               {/* MCPP controls row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
                 <ControlField label="MCPP Position">
                   <PositionSelect
                     billId={bill.id}
@@ -472,33 +431,9 @@ export function BillDetailSheet({
                     </SelectContent>
                   </Select>
                 </ControlField>
-
-                <ControlField label="Visibility">
-                  <Select
-                    value={
-                      bill.isPublished === true
-                        ? "public"
-                        : bill.isPublished === false
-                          ? "private"
-                          : undefined
-                    }
-                    onValueChange={handleVisibilityChange}
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Select visibility" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="public">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5" />
-                          Public
-                        </span>
-                      </SelectItem>
-                      <SelectItem value="private">Private</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </ControlField>
               </div>
+
+              <BillUserTags billId={bill.id} />
 
               {bill.positionSetAt && (
                 <p className="text-[11px] text-muted-foreground">
@@ -1084,35 +1019,6 @@ export function BillDetailSheet({
           </div>
         )}
       </SheetContent>
-
-      <AlertDialog
-        open={publishConfirmOpen}
-        onOpenChange={setPublishConfirmOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Make this position public?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Publishing will make this bill&apos;s MCPP position visible as
-              public. You can switch it back to private later.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={upsertPosition.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={upsertPosition.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                confirmPublish();
-              }}
-            >
-              {upsertPosition.isPending ? "Publishing…" : "Publish"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog
         open={noteToDelete !== null}

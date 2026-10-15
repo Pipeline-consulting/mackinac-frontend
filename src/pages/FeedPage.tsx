@@ -46,8 +46,8 @@ import {
   useBillImpactAreas,
   useBills,
   useLegislativeCycles,
-  type VisibilityFilter,
 } from "@/hooks/useBills";
+import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useExperts } from "@/hooks/useExperts";
 
 const POSITION_VALUES = new Set<string>([
@@ -76,12 +76,6 @@ const STATUS_VALUES = new Set<string>([
   "all",
   ...BILL_STATUS_OPTIONS.map((o) => o.value),
 ]);
-const VISIBILITY_VALUES = new Set<VisibilityFilter>([
-  "all",
-  "public",
-  "private",
-]);
-
 function parsePosition(value: string | null): PositionFilter {
   if (value && POSITION_VALUES.has(value)) return value as PositionFilter;
   return "all";
@@ -124,10 +118,8 @@ function parseStatus(value: string | null): BillStatusDb | "all" {
   return "all";
 }
 
-function parseVisibility(value: string | null): VisibilityFilter {
-  if (value && VISIBILITY_VALUES.has(value as VisibilityFilter)) {
-    return value as VisibilityFilter;
-  }
+function parseTag(value: string | null): string {
+  if (value && UUID_RE.test(value)) return value;
   return "all";
 }
 
@@ -152,7 +144,7 @@ export default function FeedPage() {
   const expertFilter = parseExpert(searchParams.get("expert"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
   const watchFilter = searchParams.get("watch") === "1";
-  const visibilityFilter = parseVisibility(searchParams.get("visibility"));
+  const tagFilter = parseTag(searchParams.get("tag"));
   const statusFilter = parseStatus(searchParams.get("status"));
   const impactFilter = searchParams.get("impact") || "all";
   const sort = parseSort(searchParams.get("sort"));
@@ -215,7 +207,7 @@ export default function FeedPage() {
       department: departmentFilter,
       expert: expertFilter,
       watch: watchFilter,
-      visibility: visibilityFilter,
+      tag: tagFilter,
       search: debouncedSearch,
       sort,
     }),
@@ -229,7 +221,7 @@ export default function FeedPage() {
       departmentFilter,
       expertFilter,
       watchFilter,
-      visibilityFilter,
+      tagFilter,
       debouncedSearch,
       sort,
     ]
@@ -247,10 +239,12 @@ export default function FeedPage() {
   const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle);
   const { data: impactAreas = [] } = useBillImpactAreas(cycle);
   const { data: experts = [] } = useExperts();
+  const { data: userTags = [] } = useUserBillTags();
 
   const bills = data?.bills ?? [];
   const totalCount = data?.totalCount ?? 0;
   const loadedCount = data?.loadedCount ?? bills.length;
+  const { data: tagsByBill = {} } = useBillTagsForBills(bills.map((bill) => bill.id));
 
   const groupedBills = useMemo(() => {
     if (sort !== "newest" && sort !== "oldest") return null;
@@ -308,7 +302,7 @@ export default function FeedPage() {
     expertFilter !== "all" ||
     chamberFilter !== "all" ||
     watchFilter ||
-    visibilityFilter !== "all" ||
+    tagFilter !== "all" ||
     !!debouncedSearch;
 
   const toolbarHasActiveFilters =
@@ -326,6 +320,7 @@ export default function FeedPage() {
       params.delete("chamber");
       params.delete("watch");
       params.delete("visibility");
+      params.delete("tag");
       params.delete("q");
     });
   };
@@ -383,7 +378,8 @@ export default function FeedPage() {
     experts,
     chamberFilter,
     watchFilter,
-    visibilityFilter,
+    tagFilter,
+    userTags,
     searchQuery,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
@@ -408,8 +404,8 @@ export default function FeedPage() {
         else params.delete("watch");
       });
     },
-    onVisibilityChange: (value: VisibilityFilter) => {
-      updateParams((params) => setOrDelete(params, "visibility", value));
+    onTagChange: (value: string) => {
+      updateParams((params) => setOrDelete(params, "tag", value));
     },
     onSearchChange: setSearchQuery,
     onSearchSubmit: handleSearchSubmit,
@@ -547,7 +543,9 @@ export default function FeedPage() {
 
             {error && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-                Failed to load bills. Check your connection and try again.
+                {error.message.includes("personal bill tags")
+                  ? error.message
+                  : "Failed to load bills. Check your connection and try again."}
               </div>
             )}
 
@@ -579,6 +577,7 @@ export default function FeedPage() {
                         <BillCard
                           key={bill.id}
                           bill={bill}
+                          tags={tagsByBill[bill.id]}
                           onOpen={handleOpenBill}
                         />
                       ))}
@@ -589,7 +588,12 @@ export default function FeedPage() {
             ) : (
               <div className="space-y-3">
                 {bills.map((bill) => (
-                  <BillCard key={bill.id} bill={bill} onOpen={handleOpenBill} />
+                  <BillCard
+                    key={bill.id}
+                    bill={bill}
+                    tags={tagsByBill[bill.id]}
+                    onOpen={handleOpenBill}
+                  />
                 ))}
               </div>
             )}

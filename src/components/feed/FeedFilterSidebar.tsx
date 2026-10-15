@@ -25,7 +25,8 @@ import {
   type ExpertFilter,
   type PositionFilter,
 } from "@/data/bills";
-import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
+import type { LegislativeCycleOption } from "@/hooks/useBills";
+import type { BillUserTag } from "@/hooks/useBillUserTags";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -37,7 +38,8 @@ export interface FeedFilterSidebarProps {
   experts: DbBillExpert[];
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
-  visibilityFilter: VisibilityFilter;
+  tagFilter: string;
+  userTags: BillUserTag[];
   searchQuery: string;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
@@ -47,7 +49,7 @@ export interface FeedFilterSidebarProps {
   onExpertChange: (value: ExpertFilter) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
-  onVisibilityChange: (value: VisibilityFilter) => void;
+  onTagChange: (value: string) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
@@ -67,7 +69,8 @@ export function FeedFilterSidebar({
   experts,
   chamberFilter,
   watchFilter,
-  visibilityFilter,
+  tagFilter,
+  userTags,
   searchQuery,
   hasActiveFilters,
   onCycleChange,
@@ -77,7 +80,7 @@ export function FeedFilterSidebar({
   onExpertChange,
   onChamberChange,
   onWatchChange,
-  onVisibilityChange,
+  onTagChange,
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
@@ -240,18 +243,22 @@ export function FeedFilterSidebar({
         </label>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Visibility</Label>
-          <Select
-            value={visibilityFilter}
-            onValueChange={(v) => onVisibilityChange(v as VisibilityFilter)}
-          >
+          <Label className="text-xs text-muted-foreground">Your tags</Label>
+          <Select value={tagFilter} onValueChange={onTagChange}>
             <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="All Visibility" />
+              <SelectValue placeholder="All tags" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Visibility</SelectItem>
-              <SelectItem value="public">Public</SelectItem>
-              <SelectItem value="private">Private</SelectItem>
+              <SelectItem value="all">All tags</SelectItem>
+              {userTags.map((tag) => (
+                <SelectItem key={tag.id} value={tag.id}>
+                  {tag.name}
+                </SelectItem>
+              ))}
+              {tagFilter !== "all" &&
+                !userTags.some((tag) => tag.id === tagFilter) && (
+                  <SelectItem value={tagFilter}>Selected tag</SelectItem>
+                )}
             </SelectContent>
           </Select>
         </div>

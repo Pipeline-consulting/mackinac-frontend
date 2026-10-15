@@ -36,9 +36,6 @@ verify_jwt = false
 [functions.send-meeting-notes]
 verify_jwt = false
 
-[functions.send-private-visibility-alert]
-verify_jwt = true
-
 [functions.send-expert-request]
 verify_jwt = true
 
