@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { SmartTable } from './SmartTable';
 import { DocumentLinkWrapper } from './DocumentLinkWrapper';
+import { BILL_NEW_HREF, BILL_STRIKE_HREF } from '@/utils/formatBillDocument';
 
 interface ParsedTableData {
   headers: string[];
@@ -263,8 +264,17 @@ export function ContentParser({
 
   // Custom renderers that intercept text content in various elements
   const markdownComponents = useMemo(() => {
-    if (!searchQuery) return {};
-    
+    // Bill text marks struck and new amendment text as links to these two
+    // addresses (formatBillDocument); every other link renders as before.
+    const billMarkLink = (wrap: (children: any) => any) =>
+      ({ node, href, children, ...props }: any) => {
+        if (href === BILL_STRIKE_HREF) return <del>{wrap(children)}</del>;
+        if (href === BILL_NEW_HREF) return <strong>{wrap(children)}</strong>;
+        return <a href={href} {...props}>{children}</a>;
+      };
+
+    if (!searchQuery) return { a: billMarkLink((children: any) => children) };
+
     const textWrapper = (children: any) => {
       if (typeof children === 'string') {
         return highlightText(children);
@@ -290,6 +300,8 @@ export function ContentParser({
       th: ({ children, ...props }: any) => <th {...props}>{textWrapper(children)}</th>,
       strong: ({ children, ...props }: any) => <strong {...props}>{textWrapper(children)}</strong>,
       em: ({ children, ...props }: any) => <em {...props}>{textWrapper(children)}</em>,
+      del: ({ children, ...props }: any) => <del {...props}>{textWrapper(children)}</del>,
+      a: billMarkLink(textWrapper),
       code: ({ children, ...props }: any) => <code {...props}>{textWrapper(children)}</code>,
       blockquote: ({ children, ...props }: any) => <blockquote {...props}>{textWrapper(children)}</blockquote>,
     };
