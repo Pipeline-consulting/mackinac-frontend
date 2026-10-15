@@ -4,6 +4,7 @@ import { Resend } from "npm:resend@2.0.0";
 import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { ExpertRequestEmail } from "../_shared/ExpertRequestEmail.tsx";
+import { NO_POSITION_DEFAULT_BASIS, shortSuggestionText } from "../_shared/aiSuggestionText.ts";
 import { hashToken, mintToken, tokenExpiresAt } from "../_shared/expertTokens.ts";
 import { userCanAccessBillTracker } from "../_shared/billTrackerAccess.ts";
 import { initSentry, reportError } from "../_shared/sentry.ts";
@@ -170,7 +171,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { data: pending, error: pendingError } = await supabaseClient
       .from("bill_expert_requests")
-      .select("id, expert_id, expert_email, email_error")
+      .select("id, expert_id, expert_email, email_error, note, requested_by")
       .eq("bill_id", billId)
       .eq("status", "pending")
       .maybeSingle();
@@ -263,33 +264,92 @@ const handler = async (req: Request): Promise<Response> => {
       if (cancelError) throw cancelError;
     }
 
-    const { data: profile } = await supabaseClient
-      .from("profiles")
-      .select("name, email")
-      .eq("id", user.id)
-      .maybeSingle();
-    const assignerName =
-      profile?.name?.trim() || profile?.email?.trim() || user.email || "A colleague";
-    const assignerFirstName = firstNameOf(assignerName);
+    // A resend from the bill card carries no note: the request still belongs to
+    // whoever made it, so the email names them as the assigner and keeps their
+    // stored note. A resend with a new note makes the resender its author
+    // (stored as requested_by below).
+    const keepsRequest = Boolean(body.resend && !note);
+    const storedNote =
+      keepsRequest && typeof pending?.note === "string" && pending.note.trim()
+        ? pending.note.trim()
+        : null;
+    const emailNote = note ?? storedNote;
+    const requesterId =
+      keepsRequest && pending?.requested_by && pending.requested_by !== user.id
+        ? pending.requested_by
+        : null;
 
-    const { data: summaryRow } = await supabaseClient
-      .from("bill_generated_summaries")
-      .select("summary")
-      .eq("bill_id", billId)
-      .is("superseded_by", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Independent reads for the email, in parallel.
+    const [
+      { data: profile },
+      { data: requester },
+      { data: summaryRow },
+      { data: positionRow },
+      { data: suggestionRow, error: suggestionError },
+    ] = await Promise.all([
+      supabaseClient.from("profiles").select("name, email").eq("id", user.id).maybeSingle(),
+      requesterId
+        ? supabaseClient.from("profiles").select("name, email").eq("id", requesterId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabaseClient
+        .from("bill_generated_summaries")
+        .select("summary")
+        .eq("bill_id", billId)
+        .is("superseded_by", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabaseClient
+        .from("mcpp_positions")
+        .select("position, priority")
+        .eq("bill_id", billId)
+        .maybeSingle(),
+      // JACK's active suggestion, the same row the bill page shows (newest not
+      // superseded). Optional: a failed read leaves it out of the email.
+      supabaseClient
+        .from("ai_position_suggestions")
+        .select("position, basis_summary, rationale")
+        .eq("bill_id", billId)
+        .is("superseded_by", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const senderName =
+      profile?.name?.trim() || profile?.email?.trim() || user.email || "A colleague";
+    const requesterName = requester?.name?.trim() || requester?.email?.trim() || null;
+    // The original requester when someone else resends; the sender when that
+    // requester's profile is gone.
+    const assignerName = requesterName ?? senderName;
+    // A stored note whose author cannot be named gets a plain "Note" label
+    // rather than the resender's name.
+    const noteAuthorFirstName =
+      requesterId && !requesterName ? null : firstNameOf(assignerName);
+
     const generatedSummary =
       typeof summaryRow?.summary === "string" && summaryRow.summary.trim()
         ? summaryRow.summary.trim()
         : null;
 
-    const { data: positionRow } = await supabaseClient
-      .from("mcpp_positions")
-      .select("position, priority")
-      .eq("bill_id", billId)
-      .maybeSingle();
+    if (suggestionError) {
+      console.error("Could not read the AI position suggestion", { billId, suggestionError });
+    }
+    // The basis summary the bill page shows; when it is empty, the first
+    // sentence or two of the rationale; for "No position" with neither, the
+    // bill page's default text.
+    const aiSuggestion = suggestionRow?.position
+      ? {
+          positionLabel:
+            POSITION_LABELS[suggestionRow.position] ?? titleCase(suggestionRow.position) ?? "",
+          basis:
+            shortSuggestionText(suggestionRow.basis_summary) ??
+            shortSuggestionText(suggestionRow.rationale) ??
+            (suggestionRow.position === "no_position"
+              ? shortSuggestionText(NO_POSITION_DEFAULT_BASIS)
+              : null),
+        }
+      : null;
 
     const token = mintToken();
     const tokenHash = await hashToken(token);
@@ -305,6 +365,9 @@ const handler = async (req: Request): Promise<Response> => {
           token_expires_at: expiresAt,
           email_error: null,
           note: note ?? undefined,
+          // The note and its author stay together, so a later resend credits
+          // the person who wrote it.
+          requested_by: note ? user.id : undefined,
         })
         .eq("id", pending.id);
       if (updateError) throw updateError;
@@ -399,13 +462,14 @@ const handler = async (req: Request): Promise<Response> => {
       React.createElement(ExpertRequestEmail, {
         expertFirstName,
         assignerName,
-        assignerFirstName,
         billDisplay,
         billTitle,
         statusLabel,
         summary: generatedSummary ?? "",
         summaryUnavailable: !generatedSummary,
-        assignerNote: note,
+        assignerNote: emailNote,
+        noteAuthorFirstName,
+        aiSuggestion,
         currentPosition: positionRow?.position
           ? POSITION_LABELS[positionRow.position] ?? titleCase(positionRow.position)
           : null,
