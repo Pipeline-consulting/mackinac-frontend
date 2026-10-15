@@ -2129,3 +2129,78 @@ export async function generateBillSummary(
 
   return response.json();
 }
+
+/** One legislature list-scan, scheduled or started from the feed (PIP-1128). */
+export interface BillSyncFoundItem {
+  source_id: string | null;
+  bill_type: string | null;
+  bill_number: string | null;
+  title: string;
+  result: string;
+}
+
+export interface BillSyncRun {
+  run_id: string;
+  status: string;
+  mode: string;
+  trigger: string | null;
+  phase: string | null;
+  legislative_cycle: string | null;
+  session: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  list_rows: number;
+  detail_fetched: number;
+  inserted: number;
+  updated: number;
+  existing_changed: number;
+  errors: number;
+  error_summary: string | null;
+  found: BillSyncFoundItem[];
+  requested_by: string | null;
+  requested_by_name: string | null;
+  requested_by_email: string | null;
+}
+
+export interface StartBillSyncResponse {
+  started: boolean;
+  run: BillSyncRun;
+}
+
+async function readBillSyncError(response: Response, fallback: string): Promise<never> {
+  const errorData = await response.json().catch(() => ({}));
+  const detail =
+    typeof errorData.detail === 'string' ? errorData.detail : fallback;
+  throw new Error(detail);
+}
+
+/** Queue a current-session new-bills check. A run already in progress is returned. */
+export async function startBillSync(): Promise<StartBillSyncResponse> {
+  const response = await fetch(`${API_BASE_URL}/bills/sync`, {
+    method: 'POST',
+    headers: await billApiHeaders(),
+  });
+  if (!response.ok) {
+    return readBillSyncError(response, `Failed to start bill check: ${response.status}`);
+  }
+  return response.json();
+}
+
+/** Recent bill scrape runs for the feed status line and the runs log. */
+export async function listBillSyncRuns(options?: {
+  limit?: number;
+  trigger?: 'manual' | 'schedule';
+  cycle?: string;
+}): Promise<BillSyncRun[]> {
+  const params = new URLSearchParams();
+  params.set('limit', String(options?.limit ?? 50));
+  params.set('cycle', options?.cycle ?? '2025-2026');
+  if (options?.trigger) params.set('trigger', options.trigger);
+  const response = await fetch(`${API_BASE_URL}/bills/sync/runs?${params}`, {
+    headers: await billApiHeaders(),
+  });
+  if (!response.ok) {
+    return readBillSyncError(response, `Failed to load sync runs: ${response.status}`);
+  }
+  return response.json();
+}

@@ -45,6 +45,7 @@ import ArchivePage from "./pages/ArchivePage";
 import StylePage from "./pages/StylePage";
 import FeedPage from "./pages/FeedPage";
 import BillBackfillPage from "./pages/BillBackfillPage";
+import BillSyncRunsPage from "./pages/BillSyncRunsPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ExpertResponsePage from "./pages/ExpertResponsePage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
@@ -119,6 +120,11 @@ const App = () => (
                           <Route path="feed/backfill" element={
                             <ProtectedRoute requireBillTracker>
                               <BillBackfillPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="feed/sync" element={
+                            <ProtectedRoute requireBillTracker>
+                              <BillSyncRunsPage />
                             </ProtectedRoute>
                           } />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
