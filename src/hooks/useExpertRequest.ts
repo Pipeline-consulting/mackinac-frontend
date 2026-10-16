@@ -7,6 +7,11 @@ import {
   type FeedBill,
 } from "@/data/bills";
 import type { BillDetailData } from "@/hooks/useBillDetail";
+import { suggestionKey } from "@/hooks/useAiPositionSuggestion";
+import { generateAiPositionSuggestion } from "@/lib/api";
+
+/** Longest a send waits for JACK; past this the email goes without a suggestion. */
+const SUGGESTION_WAIT_MS = 120_000;
 
 export function expertRequestQueryKey(billId: string | null | undefined) {
   return ["bill-expert-request", billId] as const;
@@ -82,6 +87,32 @@ async function invokeSendExpertRequest(input: SendExpertRequestInput) {
   return data as { id: string; emailSent: boolean; emailError?: string };
 }
 
+/**
+ * Make sure the bill has a JACK suggestion before send-expert-request builds
+ * the email, which shows the bill's active suggestion. The backend returns the
+ * stored one at once and only generates when there is none. A failure or a
+ * slow run never blocks the send: the email just has no suggestion block, and
+ * a late result is still saved for the bill page.
+ */
+async function ensureAiSuggestion(
+  queryClient: ReturnType<typeof useQueryClient>,
+  billId: string
+) {
+  const generation = generateAiPositionSuggestion(billId)
+    .then((result) => {
+      queryClient.setQueryData(suggestionKey(billId), result);
+    })
+    .catch((error) => {
+      console.warn("JACK suggestion unavailable; sending without it", error);
+    });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SUGGESTION_WAIT_MS);
+  });
+  await Promise.race([generation, timeout]);
+  clearTimeout(timer);
+}
+
 function invalidateBillQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   billId: string
@@ -95,7 +126,10 @@ export function useSendExpertRequest() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: invokeSendExpertRequest,
+    mutationFn: async (input: SendExpertRequestInput) => {
+      await ensureAiSuggestion(queryClient, input.billId);
+      return invokeSendExpertRequest(input);
+    },
     onSuccess: (result, variables) => {
       invalidateBillQueries(queryClient, variables.billId);
       if (result.emailSent) {

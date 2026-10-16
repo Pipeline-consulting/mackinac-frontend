@@ -6,7 +6,7 @@ import {
   type AiPositionSuggestionResponse,
 } from "@/lib/api";
 
-const suggestionKey = (billId: string) => ["bills", "ai-suggestion", billId];
+export const suggestionKey = (billId: string) => ["bills", "ai-suggestion", billId];
 
 /** Load the stored AI position suggestion for a bill (null = none yet). */
 export function useAiPositionSuggestion(billId: string | undefined) {
