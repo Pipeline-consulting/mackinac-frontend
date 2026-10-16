@@ -83,6 +83,42 @@ function calloutBlock(background: string, accent: string, children: React.ReactN
   );
 }
 
+/**
+ * Two sections in one callout, split by a thin rule. The rule is a cell
+ * border with cell padding, which Outlook keeps; it drops padding on divs.
+ */
+function dividedSections(top: React.ReactNode[], bottom: React.ReactNode[], ruleColor: string) {
+  return React.createElement(
+    "table",
+    {
+      key: "sections",
+      role: "presentation",
+      width: "100%",
+      cellPadding: "0",
+      cellSpacing: "0",
+      style: { borderCollapse: "collapse" },
+    },
+    React.createElement(
+      "tbody",
+      null,
+      React.createElement(
+        "tr",
+        null,
+        React.createElement("td", { style: { paddingBottom: "12px" } }, ...top)
+      ),
+      React.createElement(
+        "tr",
+        null,
+        React.createElement(
+          "td",
+          { style: { borderTop: `1px solid ${ruleColor}`, paddingTop: "12px" } },
+          ...bottom
+        )
+      )
+    )
+  );
+}
+
 /** The note keeps the assigner's line breaks (Outlook ignores white-space: pre-wrap). */
 function noteLines(note: string) {
   return note
@@ -136,6 +172,54 @@ export const ExpertRequestEmail = ({
   noPositionLabel,
 }: ExpertRequestEmailProps): JSX.Element => {
   const summaryBody = summaryUnavailable ? UNAVAILABLE_SUMMARY : summary;
+
+  const noteSection = assignerNote
+    ? [
+        React.createElement(
+          "div",
+          { key: "note-label", style: SECTION_LABEL_STYLE },
+          noteAuthorFirstName ? `NOTE FROM ${noteAuthorFirstName.toUpperCase()}` : "NOTE"
+        ),
+        React.createElement(
+          "div",
+          { key: "note-body", style: { fontSize: "14.5px", lineHeight: "1.6", color: "#0f172a" } },
+          ...noteLines(assignerNote)
+        ),
+      ]
+    : null;
+
+  const suggestionSection = aiSuggestion
+    ? [
+        React.createElement(
+          "div",
+          { key: "jack-label", style: SECTION_LABEL_STYLE },
+          "JACK'S SUGGESTED POSITION (AI)"
+        ),
+        React.createElement(
+          "div",
+          {
+            key: "jack-position",
+            style: { fontSize: "15px", fontWeight: "700", color: "#0f172a", marginBottom: "4px" },
+          },
+          aiSuggestion.positionLabel
+        ),
+        aiSuggestion.basis
+          ? React.createElement(
+              "div",
+              { key: "jack-basis", style: { fontSize: "14px", lineHeight: "1.6", color: "#334155" } },
+              aiSuggestion.basis
+            )
+          : null,
+        React.createElement(
+          "div",
+          {
+            key: "jack-disclaimer",
+            style: { fontSize: "12.5px", color: "#64748b", marginTop: "8px", fontStyle: "italic" },
+          },
+          "This is an AI suggestion for you to confirm or override. It is not MCPP's position."
+        ),
+      ]
+    : null;
 
   return React.createElement(
     "html",
@@ -193,20 +277,16 @@ export const ExpertRequestEmail = ({
             { style: { fontSize: "15px", margin: "0 0 18px" } },
             `${expertFirstName} — ${assignerName} assigned this bill to you for a position and priority.`
           ),
-          // The assigner's note comes first: it is what the expert most needs to see.
-          assignerNote
-            ? calloutBlock("#fffbeb", "#f59e0b", [
-                React.createElement(
-                  "div",
-                  { key: "label", style: SECTION_LABEL_STYLE },
-                  noteAuthorFirstName ? `NOTE FROM ${noteAuthorFirstName.toUpperCase()}` : "NOTE"
-                ),
-                React.createElement(
-                  "div",
-                  { key: "body", style: { fontSize: "14.5px", lineHeight: "1.6", color: "#0f172a" } },
-                  ...noteLines(assignerNote)
-                ),
-              ])
+          // The notes come first: the assigner's note, then JACK's suggestion,
+          // in one block. It is what the expert most needs to see.
+          noteSection || suggestionSection
+            ? calloutBlock(
+                "#fffbeb",
+                "#f59e0b",
+                noteSection && suggestionSection
+                  ? [dividedSections(noteSection, suggestionSection, "#fde68a")]
+                  : noteSection ?? suggestionSection ?? []
+              )
             : null,
           React.createElement(
             "div",
@@ -314,38 +394,6 @@ export const ExpertRequestEmail = ({
                 )
               : null
           ),
-          aiSuggestion
-            ? calloutBlock("#f0f9ff", "#0ea5e9", [
-                React.createElement(
-                  "div",
-                  { key: "label", style: SECTION_LABEL_STYLE },
-                  "JACK'S SUGGESTED POSITION (AI)"
-                ),
-                React.createElement(
-                  "div",
-                  {
-                    key: "position",
-                    style: { fontSize: "15px", fontWeight: "700", color: "#0f172a", marginBottom: "4px" },
-                  },
-                  aiSuggestion.positionLabel
-                ),
-                aiSuggestion.basis
-                  ? React.createElement(
-                      "div",
-                      { key: "basis", style: { fontSize: "14px", lineHeight: "1.6", color: "#334155" } },
-                      aiSuggestion.basis
-                    )
-                  : null,
-                React.createElement(
-                  "div",
-                  {
-                    key: "disclaimer",
-                    style: { fontSize: "12.5px", color: "#64748b", marginTop: "8px", fontStyle: "italic" },
-                  },
-                  "This is an AI suggestion for you to confirm or override. It is not MCPP's position."
-                ),
-              ])
-            : null,
           React.createElement(
             "a",
             {
