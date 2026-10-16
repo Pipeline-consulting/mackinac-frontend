@@ -26,7 +26,18 @@ function applyHighlightToContainer(container: HTMLElement, highlight: Highlight)
   const fullText = container.textContent || "";
   const normalizedFullText = fullText.replace(/\s+/g, " ");
 
-  const matchIndex = normalizedFullText.indexOf(normalizedHighlightText);
+  let matchIndex = normalizedFullText.indexOf(normalizedHighlightText);
+  // Text now shown in capitals (bill headings) still finds a highlight saved on
+  // its original case. Lowercasing must keep the length, or offsets would drift.
+  const lowerFullText = normalizedFullText.toLowerCase();
+  const lowerHighlightText = normalizedHighlightText.toLowerCase();
+  if (
+    matchIndex === -1 &&
+    lowerFullText.length === normalizedFullText.length &&
+    lowerHighlightText.length === normalizedHighlightText.length
+  ) {
+    matchIndex = lowerFullText.indexOf(lowerHighlightText);
+  }
   if (matchIndex === -1) {
     return false;
   }
