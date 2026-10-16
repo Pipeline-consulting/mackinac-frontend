@@ -216,7 +216,7 @@ export const ExpertRequestEmail = ({
             key: "jack-disclaimer",
             style: { fontSize: "12.5px", color: "#64748b", marginTop: "8px", fontStyle: "italic" },
           },
-          "This is an AI suggestion for you to confirm or override. It is not MCPP's position."
+          "AI generated position"
         ),
       ]
     : null;
