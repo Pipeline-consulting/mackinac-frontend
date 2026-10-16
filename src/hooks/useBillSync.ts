@@ -53,7 +53,18 @@ export function useStartBillSync() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: startBillSync,
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.run.trigger === "manual") {
+        queryClient.setQueryData<BillSyncRun[]>(
+          billSyncRunsKey(1, "manual"),
+          (current) => {
+            const rest = (current ?? []).filter(
+              (run) => run.run_id !== result.run.run_id
+            );
+            return [result.run, ...rest];
+          }
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["bill-sync-runs"] });
     },
   });
