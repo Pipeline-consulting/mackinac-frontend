@@ -41,27 +41,102 @@ export function hasReadableBillText(html: string | null | undefined): boolean {
  */
 export type BillTextMark = "strike" | "new";
 export type BillTextRun = { text: string; mark?: BillTextMark };
+/**
+ * Where the legislature's page places a paragraph, as the Full text tab shows
+ * it: first line indented, centered and bold ("THE PEOPLE OF THE STATE OF
+ * MICHIGAN ENACT:"), centered, or, when unset, a flush-left line that
+ * continues the paragraph above.
+ */
+export type BillTextLayout = "indent" | "heading" | "centered";
 export type BillTextBlock =
-  | { kind: "paragraph"; runs: BillTextRun[] }
+  | { kind: "paragraph"; runs: BillTextRun[]; layout?: BillTextLayout }
   | { kind: "table"; rows: BillTextRun[][][] };
 
 // Each pattern is matched against one class name of the element.
 // Margin line numbers ("1", "2", …) sit in their own paragraphs.
 const SKIP_CLASS = /^LineNumbering$/i;
-// "A bill to amend …, entitled" / "Public health code," / "by amending …".
-const TITLE_CLASS = /^BillTitle(?:Line\d+)?$/i;
 // The rest of a paragraph that a page break cut ("Statutepartialparagraph").
 const CONTINUED_CLASS = /partialparagraph$/i;
-// "the people of the state of michigan enact:" is uppercase only through CSS.
-const UPPERCASE_CLASS = /^Enactment$/i;
-const STRIKE_CLASS = /^FormattedStrike$/;
-const NEW_CLASS = /^FormattedNew$/;
+// Layout of the legislature's Word template classes, as the page stylesheet sets
+// them: the current template (2025 on) and the `mibill*` one before it (2017-2024).
+// The stylesheet itself never reaches the viewer: `GET /documents/{uuid}` sends
+// only the page body.
+// Centered and bold: "HOUSE BILL NO. 4001", "THE PEOPLE OF THE STATE OF MICHIGAN ENACT:".
+const HEADING_CLASS =
+  /^(?:Enactment|ChamberSubstituteFor|LongBillNumber(?:Sub)?|AltMeasureLongBillNo|EnrollBillNum|mibill(?:enactment|longbillnumber|billnumber))$/i;
+// Centered: "STATE OF MICHIGAN", "Act No. 9", page headers.
+const CENTERED_CLASS =
+  /^(?:ActTitle|EnrollCenter(?:Date)?|EnrollEnact|EnrollHeading|EnrollSOM|PageHeader|mibill(?:header|actno|acttitle|approvegovernor(?:date)?|articletitle|chapter|effectivedateheading|enact|filesecretaryofstate(?:date)?|legislature|nonstatutecenter|part|publicactno|ruleschaptertitle|session|state|statutecenter))$/i;
+// Flush-left lines that continue the paragraph above: the title's second and
+// third lines, signature lines. Any other paragraph starts its own, indented,
+// so a class missing here never merges paragraphs.
+const FLUSH_CLASS =
+  /^(?:(?:mi)?BillTitleLine\d+|Enroll(?:Sig\w*|Approved)|mibill(?:clerkofrepsig|secofsenatesig|secofstatesig|governorsig)\w*|mibillapproveddate)$/i;
+// Uppercase only through the stylesheet ("the peoplE of the state of michigan enact:").
+const UPPERCASE_CLASS =
+  /^(?:Enactment|ChamberSubstituteFor|LongBillNumber(?:Sub)?|AltMeasureLongBillNo|ActTitle|EnrollHeading|EnrollSOM|mibill(?:enactment|longbillnumber|header|acttitle|articletitle|chapter|legislature|part|ruleschaptertitle|session|state))$/i;
+// Headings the browser draws bold without any style ("HOUSE BILL No. 4045" in an h1).
+const BOLD_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6"]);
+const STRIKE_CLASS = /^(?:FormattedStrike|mibillstrike)$/i;
+const NEW_CLASS = /^(?:FormattedNew|mibillnew)$/i;
 const STRIKE_TAGS = new Set(["S", "STRIKE", "DEL"]);
 const PARAGRAPH_TAGS = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "LI"]);
 const SKIPPED_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "HEAD", "TEMPLATE"]);
 
 function hasClass(el: Element, pattern: RegExp): boolean {
   return (el.getAttribute("class") || "").split(/\s+/).some((name) => pattern.test(name));
+}
+
+const CSS_PROPERTIES = {
+  "text-align": /(?:^|;)\s*text-align\s*:([^;]*)/gi,
+  "text-indent": /(?:^|;)\s*text-indent\s*:([^;]*)/gi,
+  "font-weight": /(?:^|;)\s*font-weight\s*:([^;]*)/gi,
+  "text-transform": /(?:^|;)\s*text-transform\s*:([^;]*)/gi,
+};
+
+/** The last value of a property in an inline style; later ones win, as in the browser. */
+function cssValue(declarations: string, property: keyof typeof CSS_PROPERTIES): string {
+  let value = "";
+  for (const match of declarations.matchAll(CSS_PROPERTIES[property])) value = match[1].trim().toLowerCase();
+  return value;
+}
+
+const BOLD_SELECTOR = 'b, strong, [style*="font-weight:bold" i]';
+
+/** Bold set on the words, not the paragraph: `<p align=center><b>HOUSE BILL NO. 4001</b></p>`. */
+function allTextBold(el: Element): boolean {
+  const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let any = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim()) continue;
+    if (!node.parentElement?.closest(BOLD_SELECTOR)) return false;
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * Inline style over the class, over the `align` attribute: the browser's order
+ * (`align` is a presentational hint any class rule overrides).
+ */
+function paragraphStyle(el: Element): { layout?: BillTextLayout; uppercase: boolean } {
+  const style = el.getAttribute("style") || "";
+  const uppercase = hasClass(el, UPPERCASE_CLASS) || cssValue(style, "text-transform") === "uppercase";
+  const heading = hasClass(el, HEADING_CLASS);
+  const align =
+    cssValue(style, "text-align") ||
+    (heading || hasClass(el, CENTERED_CLASS) ? "center" : (el.getAttribute("align") || "").toLowerCase());
+  if (align === "center") {
+    const bold =
+      heading ||
+      BOLD_TAGS.has(el.tagName) ||
+      /^(?:bold|[6-9]00)$/.test(cssValue(style, "font-weight")) ||
+      allTextBold(el);
+    return { layout: bold ? "heading" : "centered", uppercase };
+  }
+  const indent = cssValue(style, "text-indent");
+  const flush = indent ? !(parseFloat(indent) > 0) : hasClass(el, FLUSH_CLASS);
+  return { layout: flush ? undefined : "indent", uppercase };
 }
 
 function runsOf(root: Element, uppercase = false): BillTextRun[] {
@@ -151,14 +226,13 @@ export function billHtmlBlocks(html: string | null | undefined): BillTextBlock[]
   if (typeof DOMParser === "undefined") return null;
   const doc = new DOMParser().parseFromString(html, "text/html");
   const blocks: BillTextBlock[] = [];
-  let previousTitle = false;
 
-  const addParagraph = (runs: BillTextRun[], joinPrevious: boolean) => {
+  const addParagraph = (runs: BillTextRun[], layout?: BillTextLayout, joinPrevious = false) => {
     const last = blocks[blocks.length - 1];
     if (joinPrevious && last?.kind === "paragraph") {
       last.runs = trimRuns([...last.runs, { text: " " }, ...runs]);
     } else {
-      blocks.push({ kind: "paragraph", runs });
+      blocks.push({ kind: "paragraph", runs, layout });
     }
   };
 
@@ -167,16 +241,14 @@ export function billHtmlBlocks(html: string | null | undefined): BillTextBlock[]
     if (el.tagName === "TABLE") {
       const rows = tableRows(el);
       if (rows.length) blocks.push({ kind: "table", rows });
-      previousTitle = false;
       return;
     }
     if (PARAGRAPH_TAGS.has(el.tagName)) {
       if (hasClass(el, SKIP_CLASS)) return;
-      const runs = runsOf(el, hasClass(el, UPPERCASE_CLASS));
+      const { layout, uppercase } = paragraphStyle(el);
+      const runs = runsOf(el, uppercase);
       if (!runs.length) return;
-      const title = hasClass(el, TITLE_CLASS);
-      addParagraph(runs, (title && previousTitle) || hasClass(el, CONTINUED_CLASS));
-      previousTitle = title;
+      addParagraph(runs, layout, hasClass(el, CONTINUED_CLASS));
       return;
     }
     el.childNodes.forEach((child) => {
@@ -184,8 +256,7 @@ export function billHtmlBlocks(html: string | null | undefined): BillTextBlock[]
         visit(child as Element);
       } else if (child.nodeType === 3 && (child.textContent || "").trim()) {
         // Loose text outside any paragraph still reads as its own paragraph.
-        addParagraph([{ text: (child.textContent || "").replace(/\s+/g, " ").trim() }], false);
-        previousTitle = false;
+        addParagraph([{ text: (child.textContent || "").replace(/\s+/g, " ").trim() }], "indent");
       }
     });
   };

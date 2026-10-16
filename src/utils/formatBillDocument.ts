@@ -6,10 +6,12 @@
  * text fragment, so paragraphs are rebuilt from the HTML when it is there.
  */
 
+import { statusLabel, type BillStatusDb } from "@/data/bills";
 import {
   billHtmlBlocks,
   hasReadableBillText,
   type BillTextBlock,
+  type BillTextLayout,
   type BillTextRun,
 } from "@/utils/billTextHtml";
 import { escapeMarkdownInline, escapeMarkdownLineStart } from "@/utils/markdownEscape";
@@ -40,8 +42,6 @@ export function isBillDocument(
   return (doc.source || "").trim() === BILLS_SOURCE;
 }
 
-const SECTION_LINE_RE = /^((?:Enacting\s+)?[Ss]ec(?:tion|\.)\s+[\w.-]+\.?)(\s|$)/;
-
 /**
  * Struck and new text are written as links to these two addresses, and
  * `ContentParser` renders them as `<del>` and `<strong>`. `~~` and `**` cannot
@@ -63,10 +63,20 @@ function runsToMarkdown(runs: BillTextRun[]): string {
     .join("");
 }
 
-function paragraphToMarkdown(runs: BillTextRun[]): string {
+/**
+ * Layout as the Full text tab shows it (`.bill-text` in index.css): paragraphs
+ * open with a first-line indent, and centered lines are headings, bold at h4 and
+ * regular at h5. The indent is CSS, not spaces in the text, so saved highlights
+ * (matched against the text) stay where they were made.
+ */
+const HEADING_PREFIX: Partial<Record<BillTextLayout, string>> = {
+  heading: "#### ",
+  centered: "##### ",
+};
+
+function paragraphToMarkdown(runs: BillTextRun[], layout?: BillTextLayout): string {
   const line = escapeMarkdownLineStart(runsToMarkdown(runs));
-  // "Sec. 57e." opens a section; bold it unless the paragraph is already new text.
-  return runs[0]?.mark ? line : line.replace(SECTION_LINE_RE, "**$1**$2");
+  return `${(layout && HEADING_PREFIX[layout]) || ""}${line}`;
 }
 
 function tableToMarkdown(rows: BillTextRun[][][]): string {
@@ -77,11 +87,25 @@ function tableToMarkdown(rows: BillTextRun[][][]): string {
   return [line(head), line(Array(width).fill("---")), ...body.map(line)].join("\n");
 }
 
+/**
+ * A flush-left line ('"Workforce opportunity wage act,"' under the indented "A
+ * bill to amend …") continues the paragraph above after a line break. It reads
+ * the same as on the page, since paragraphs have no gap between them.
+ */
 export function billBlocksToMarkdown(blocks: BillTextBlock[]): string {
-  return blocks
-    .map((block) => (block.kind === "table" ? tableToMarkdown(block.rows) : paragraphToMarkdown(block.runs)))
-    .filter(Boolean)
-    .join("\n\n");
+  const parts: string[] = [];
+  blocks.forEach((block, i) => {
+    if (block.kind === "table") {
+      parts.push(tableToMarkdown(block.rows));
+      return;
+    }
+    const line = paragraphToMarkdown(block.runs, block.layout);
+    const previous = blocks[i - 1];
+    const flush = !block.layout && previous?.kind === "paragraph" && !(previous.layout && HEADING_PREFIX[previous.layout]);
+    if (flush) parts[parts.length - 1] += `\\\n${line}`;
+    else parts.push(line);
+  });
+  return parts.join("\n\n");
 }
 
 // A line of the plain-text copy that starts a new paragraph: a subsection or
@@ -123,11 +147,21 @@ export function formatBillText(raw?: string | null): string {
   );
   const paragraphs: string[] = [];
   for (const line of lines) {
-    if (!paragraphs.length || PARAGRAPH_START_RE.test(line) || ENACTMENT_RE.test(line)) paragraphs.push(line);
-    else paragraphs[paragraphs.length - 1] += ` ${line}`;
+    // The enactment clause is a heading of its own; nothing joins it.
+    const afterEnactment = ENACTMENT_RE.test(paragraphs[paragraphs.length - 1] ?? "");
+    if (!paragraphs.length || afterEnactment || PARAGRAPH_START_RE.test(line) || ENACTMENT_RE.test(line)) {
+      paragraphs.push(line);
+    } else {
+      paragraphs[paragraphs.length - 1] += ` ${line}`;
+    }
   }
+  // Laid out as the page would be: the enactment clause centered, the rest indented.
   return paragraphs
-    .map((paragraph) => paragraphToMarkdown([{ text: paragraph }]))
+    .map((paragraph) =>
+      ENACTMENT_RE.test(paragraph)
+        ? paragraphToMarkdown([{ text: paragraph.toUpperCase() }], "heading")
+        : paragraphToMarkdown([{ text: paragraph }])
+    )
     .join("\n\n");
 }
 
@@ -139,6 +173,11 @@ export function formatBillBody(html?: string | null, text?: string | null): stri
   const blocks = html && hasReadableBillText(html) ? billHtmlBlocks(html) : null;
   if (blocks && blocks.length) return billBlocksToMarkdown(blocks);
   return formatBillText(text);
+}
+
+/** "in_committee" -> "In Committee", the label on the Bill Tracker status chip. */
+export function billStatusLabel(status?: string | null): string {
+  return status ? statusLabel(status as BillStatusDb) : "";
 }
 
 export function billViewerChrome(doc: BillLike | null | undefined): {
@@ -153,7 +192,7 @@ export function billViewerChrome(doc: BillLike | null | undefined): {
     .join(" ");
   return {
     title: doc.title || label || "Michigan bill",
-    division: [doc.version_label, doc.status].filter(Boolean).join(" · ") || "Michigan Legislature",
+    division: [doc.version_label, billStatusLabel(doc.status)].filter(Boolean).join(" · ") || "Michigan Legislature",
     sourceUrl: doc.source_url || undefined,
   };
 }
