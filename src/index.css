@@ -316,6 +316,33 @@ body.resizing * {
   @apply bg-muted/50 transition-colors;
 }
 
+/* Bill text laid out like the Bill Tracker Full text tab (the legislature's
+   page): Courier, lines 1.5 apart, no gap between paragraphs, centered headings. */
+.prose.bill-text {
+  font-family: "Courier New", Courier, monospace;
+}
+
+/* The page's half-inch first-line indent: five characters of Courier. */
+.prose.bill-text p {
+  @apply mb-0;
+  line-height: 1.5;
+  text-indent: 3em;
+}
+
+.prose.bill-text h4,
+.prose.bill-text h5 {
+  @apply text-base text-center my-0;
+  line-height: 1.5;
+}
+
+.prose.bill-text h4 {
+  @apply font-bold;
+}
+
+.prose.bill-text h5 {
+  @apply font-normal;
+}
+
 /* TipTap Editor Styles */
 .ProseMirror {
   outline: none;

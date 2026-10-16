@@ -19,6 +19,7 @@ import {
   sortFieldFromOption,
   type FeedBill,
 } from "@/data/bills";
+import { billNumberPageWindow } from "@/lib/billNumberPage";
 import {
   escapeIlike,
   parseBillSearch,
@@ -38,6 +39,8 @@ export interface BillFeedFilters {
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
   search?: string;
+  /** When true, the feed query is not limited to `cycle`. */
+  allSessions?: boolean;
   sort?: BillSortOption;
   pageSize?: number;
 }
@@ -68,7 +71,7 @@ type SearchApply =
   | { kind: "bill_number_exact"; billNumber: string }
   | { kind: "bill_number_residual"; billNumber: string };
 
-type QueryRange = { from: number; to: number } | "all";
+type QueryRange = { from: number; to: number };
 
 function keywordOrFilter(raw: string): string {
   const q = escapeIlike(raw);
@@ -130,12 +133,12 @@ function buildBillsQuery(
     select = `${select}, bill_user_tag_bills!inner(tag_id)`;
   }
 
-  let query = supabase
-    .from("bills")
-    .select(select, {
-      count: "exact",
-    })
-    .eq("legislative_cycle", cycle);
+  let query = supabase.from("bills").select(select, {
+    count: "exact",
+  });
+  if (!filters.allSessions) {
+    query = query.eq("legislative_cycle", cycle);
+  }
 
   const chamberTypes = billTypesForChamber(filters.chamber ?? "all");
   if (chamberTypes) {
@@ -236,13 +239,7 @@ function buildBillsQuery(
   }
 
   query = query.order("id", { ascending: true });
-
-  if (options.range !== "all") {
-    query = query.range(options.range.from, options.range.to);
-  } else {
-    // Exact bill-number tier is at most one row per bill_type (8 types).
-    query = query.limit(16);
-  }
+  query = query.range(options.range.from, options.range.to);
 
   return query;
 }
@@ -369,36 +366,30 @@ async function fetchRankedBillNumberPage(
   billNumber: string
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
-  const from = page * pageSize;
-  const to = from + pageSize - 1;
+  const requested = billNumberPageWindow(page, pageSize, 0);
 
   const exact = await runBillsQuery(filters, "full", {
-    range: "all",
+    range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
   });
 
-  const exactCount = exact.count;
-  const exactSlice =
-    from < exactCount ? exact.data.slice(from, to + 1) : [];
-  const residualNeed = pageSize - exactSlice.length;
-  const residualFrom = from < exactCount ? 0 : from - exactCount;
-  const residualTo =
-    residualNeed > 0 ? residualFrom + residualNeed - 1 : residualFrom;
-
+  // The exact query is already this page's window. PostgREST still returns
+  // the full exact count, which is what places the residual tier.
+  const window = billNumberPageWindow(page, pageSize, exact.count);
   const residual = await runBillsQuery(filters, exact.mode, {
     range:
-      residualNeed > 0
-        ? { from: residualFrom, to: residualTo }
+      window.residualNeed > 0
+        ? { from: window.residualFrom, to: window.residualTo }
         : { from: 0, to: 0 },
     search: { kind: "bill_number_residual", billNumber },
   });
 
-  const residualRows = residualNeed > 0 ? residual.data : [];
-  const rows = [...exactSlice, ...residualRows];
+  const residualRows = window.residualNeed > 0 ? residual.data : [];
+  const rows = [...exact.data, ...residualRows];
 
   return {
     bills: mapPageBills(rows, filters.position),
-    totalCount: exactCount + residual.count,
+    totalCount: exact.count + residual.count,
     page,
     pageSize,
   };
