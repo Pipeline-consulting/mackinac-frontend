@@ -10,6 +10,7 @@ import {
   isDummyReintroduction,
   priorityLabel,
   STATUS_BADGE_COLORS,
+  formatCycleLabel,
   impactAreaBadgeClass,
   impactAreaBorderClass,
   trimFeedCardTitle,
@@ -18,6 +19,8 @@ import {
 interface BillCardProps {
   bill: FeedBill;
   tags?: { id: string; name: string }[];
+  /** Show the bill's legislative session. Used when the feed spans every cycle. */
+  showSession?: boolean;
   onOpen: (billId: string) => void;
 }
 
@@ -28,7 +31,12 @@ const PRIORITY_TEXT: Record<string, string> = {
   unimportant: "text-muted-foreground/70 italic",
 };
 
-export function BillCard({ bill, tags = [], onOpen }: BillCardProps) {
+export function BillCard({
+  bill,
+  tags = [],
+  showSession = false,
+  onOpen,
+}: BillCardProps) {
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
     ? impactAreaBorderClass(primaryImpact)
@@ -58,6 +66,14 @@ export function BillCard({ bill, tags = [], onOpen }: BillCardProps) {
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {bill.billNumber}
             </span>
+            {showSession && (
+              <Badge
+                variant="outline"
+                className="text-[10px] px-1.5 py-0 shrink-0"
+              >
+                {formatCycleLabel(bill.legislativeCycle)}
+              </Badge>
+            )}
             <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
               {bill.chamber}
             </Badge>
