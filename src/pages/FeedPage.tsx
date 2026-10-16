@@ -348,7 +348,8 @@ export default function FeedPage() {
             departmentFilter === "all" &&
             expertFilter === "all" &&
             !debouncedSearch &&
-            chamberFilter === "all"
+            chamberFilter === "all" &&
+            !allSessions
           ? "tracked"
           : null;
 

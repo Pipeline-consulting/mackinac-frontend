@@ -162,10 +162,11 @@ export function FeedFilterSidebar({
               id="feed-all-sessions"
               checked={allSessions}
               onCheckedChange={onAllSessionsChange}
+              aria-describedby="feed-all-sessions-hint"
             />
           </div>
           {allSessions && (
-            <p className="text-[11px] text-muted-foreground">
+            <p id="feed-all-sessions-hint" className="text-[11px] text-muted-foreground">
               Results include every session.
             </p>
           )}
