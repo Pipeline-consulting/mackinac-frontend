@@ -144,6 +144,7 @@ export default function FeedPage() {
   const expertFilter = parseExpert(searchParams.get("expert"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
   const watchFilter = searchParams.get("watch") === "1";
+  const skippedCommitteeFilter = searchParams.get("skipped_committee") === "1";
   const tagFilter = parseTag(searchParams.get("tag"));
   const statusFilter = parseStatus(searchParams.get("status"));
   const impactFilter = searchParams.get("impact") || "all";
@@ -208,6 +209,7 @@ export default function FeedPage() {
       department: departmentFilter,
       expert: expertFilter,
       watch: watchFilter,
+      skippedCommittee: skippedCommitteeFilter,
       tag: tagFilter,
       search: debouncedSearch,
       allSessions,
@@ -223,6 +225,7 @@ export default function FeedPage() {
       departmentFilter,
       expertFilter,
       watchFilter,
+      skippedCommitteeFilter,
       tagFilter,
       debouncedSearch,
       allSessions,
@@ -305,6 +308,7 @@ export default function FeedPage() {
     expertFilter !== "all" ||
     chamberFilter !== "all" ||
     watchFilter ||
+    skippedCommitteeFilter ||
     tagFilter !== "all" ||
     allSessions ||
     !!debouncedSearch;
@@ -323,6 +327,7 @@ export default function FeedPage() {
       params.delete("expert");
       params.delete("chamber");
       params.delete("watch");
+      params.delete("skipped_committee");
       params.delete("visibility");
       params.delete("tag");
       params.delete("q");
@@ -384,6 +389,7 @@ export default function FeedPage() {
     experts,
     chamberFilter,
     watchFilter,
+    skippedCommitteeFilter,
     tagFilter,
     userTags,
     searchQuery,
@@ -409,6 +415,12 @@ export default function FeedPage() {
       updateParams((params) => {
         if (value) params.set("watch", "1");
         else params.delete("watch");
+      });
+    },
+    onSkippedCommitteeChange: (value: boolean) => {
+      updateParams((params) => {
+        if (value) params.set("skipped_committee", "1");
+        else params.delete("skipped_committee");
       });
     },
     onTagChange: (value: string) => {

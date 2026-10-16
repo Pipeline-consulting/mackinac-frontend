@@ -39,6 +39,7 @@ export interface FeedFilterSidebarProps {
   experts: DbBillExpert[];
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
+  skippedCommitteeFilter: boolean;
   tagFilter: string;
   userTags: BillUserTag[];
   searchQuery: string;
@@ -51,6 +52,7 @@ export interface FeedFilterSidebarProps {
   onExpertChange: (value: ExpertFilter) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
+  onSkippedCommitteeChange: (value: boolean) => void;
   onTagChange: (value: string) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
@@ -72,6 +74,7 @@ export function FeedFilterSidebar({
   experts,
   chamberFilter,
   watchFilter,
+  skippedCommitteeFilter,
   tagFilter,
   userTags,
   searchQuery,
@@ -84,6 +87,7 @@ export function FeedFilterSidebar({
   onExpertChange,
   onChamberChange,
   onWatchChange,
+  onSkippedCommitteeChange,
   onTagChange,
   onSearchChange,
   onSearchSubmit,
@@ -272,6 +276,21 @@ export function FeedFilterSidebar({
           <Eye className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-xs font-medium">Watch</span>
         </label>
+
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40">
+            <Checkbox
+              checked={skippedCommitteeFilter}
+              onCheckedChange={(checked) =>
+                onSkippedCommitteeChange(checked === true)
+              }
+            />
+            <span className="text-xs font-medium">Skipped committee</span>
+          </label>
+          <p className="text-[11px] text-muted-foreground">
+            Reached the floor without a standing-committee report.
+          </p>
+        </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Your tags</Label>
