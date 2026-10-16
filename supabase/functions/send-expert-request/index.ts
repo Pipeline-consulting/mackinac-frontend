@@ -22,6 +22,7 @@ const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
 const EXPERT_EMAIL_EXCEPTIONS = [
   "hassan@boostpanda.ai",
   "brian@pipeline.app",
+  "i.saudshakeel@gmail.com",
 ] as const;
 
 function isAllowedExpertEmail(email: string): boolean {
