@@ -149,6 +149,7 @@ export function BillDetailSheet({
   const shortTitle = trimFeedCardTitle(bill?.title ?? "");
   const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
   const history = data?.history ?? [];
+  const skippedCommittee = history.some((entry) => entry.skipped_committee);
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
   const notes = data?.notes ?? [];
@@ -660,6 +661,18 @@ export function BillDetailSheet({
                 </TabsContent>
 
                 <TabsContent value="status" className="mt-4 space-y-6">
+                  {skippedCommittee && (
+                    <div
+                      role="status"
+                      className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-3"
+                    >
+                      <Badge variant="destructive">Skipped Committee</Badge>
+                      <p className="mt-2 text-sm">
+                        This bill reached the floor without a standing-committee
+                        report.
+                      </p>
+                    </div>
+                  )}
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
                       Progress
@@ -691,11 +704,30 @@ export function BillDetailSheet({
                     </h4>
                     <ol className="space-y-3 border-l-2 border-border ml-2 pl-4">
                       {history.map((entry) => (
-                        <li key={entry.id} className="relative">
-                          <span className="absolute -left-[1.35rem] top-1.5 h-2 w-2 rounded-full bg-shakespeare-500" />
+                        <li
+                          key={entry.id}
+                          className={cn(
+                            "relative",
+                            entry.skipped_committee &&
+                              "rounded-r-md bg-destructive/5 pr-2"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "absolute -left-[1.35rem] top-1.5 h-2 w-2 rounded-full",
+                              entry.skipped_committee
+                                ? "bg-destructive"
+                                : "bg-shakespeare-500"
+                            )}
+                          />
                           <p className="text-sm font-medium leading-snug">
                             {entry.action}
                           </p>
+                          {entry.skipped_committee && (
+                            <p className="text-xs font-medium text-destructive mt-0.5">
+                              Skipped committee
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground mt-0.5">
                             {entry.action_date && (
                               <span>

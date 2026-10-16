@@ -36,6 +36,8 @@ export interface BillFeedFilters {
   department?: DepartmentFilter;
   expert?: string | "all";
   watch?: boolean;
+  /** Bills with at least one `bill_status_history.skipped_committee` row. */
+  skippedCommittee?: boolean;
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
   search?: string;
@@ -104,6 +106,7 @@ function buildBillsQuery(
   const departmentFilter = filters.department ?? "all";
   const expertFilter = filters.expert ?? "all";
   const watchFilter = Boolean(filters.watch);
+  const skippedCommitteeFilter = Boolean(filters.skippedCommittee);
   const tagId = filters.tag && filters.tag !== "all" ? filters.tag : null;
 
   // Inner-join when filtering by a specific stance, any position, priority, or watch.
@@ -131,6 +134,11 @@ function buildBillsQuery(
   // position, priority, department, expert, or watch are applied.
   if (tagId) {
     select = `${select}, bill_user_tag_bills!inner(tag_id)`;
+  }
+  // Separate from the position join, same as tags. One embedded id keeps the
+  // payload to a single matching history row per bill.
+  if (skippedCommitteeFilter) {
+    select = `${select}, bill_status_history!inner(id)`;
   }
 
   let query = supabase.from("bills").select(select, {
@@ -182,6 +190,12 @@ function buildBillsQuery(
 
   if (watchFilter) {
     query = query.eq("mcpp_positions.is_watched", true);
+  }
+
+  if (skippedCommitteeFilter) {
+    query = query
+      .eq("bill_status_history.skipped_committee", true)
+      .limit(1, { referencedTable: "bill_status_history" });
   }
 
   if (tagId) {
@@ -314,6 +328,15 @@ async function runBillsQuery(
     throw new Error(
       "Tag filter is unavailable until personal bill tags are migrated."
     );
+  }
+
+  if (result.error && filters.skippedCommittee) {
+    const msg = (result.error.message ?? "").toLowerCase();
+    if (msg.includes("bill_status_history") || msg.includes("skipped_committee")) {
+      throw new Error(
+        "Skipped committee filter is unavailable until the latest Bill Tracker migration is applied."
+      );
+    }
   }
 
   // Checked first: the error names bill_relevance_scores, and the embed
