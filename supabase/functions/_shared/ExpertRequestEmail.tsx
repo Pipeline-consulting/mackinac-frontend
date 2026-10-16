@@ -1,4 +1,5 @@
 import React from "npm:react@18.3.1";
+import { POSITION_DEFINITIONS } from "./billDefinitions.ts";
 
 export interface ExpertRequestEmailProps {
   expertFirstName: string;
@@ -320,6 +321,7 @@ export const ExpertRequestEmail = ({
                 )
               )
             ),
+            positionKey(),
             React.createElement(
               "div",
               { style: { fontSize: "12.5px", color: "#64748b", marginTop: "4px" } },
@@ -331,3 +333,44 @@ export const ExpertRequestEmail = ({
     )
   );
 };
+
+/**
+ * What each answer means, under the buttons, so an expert can choose without
+ * opening JACK (PIP-1327). One row per position in cells, with cell padding
+ * Outlook keeps; the 8px inset lines it up with the buttons.
+ */
+function positionKey() {
+  return React.createElement(
+    "table",
+    {
+      role: "presentation",
+      width: "100%",
+      cellPadding: "0",
+      cellSpacing: "0",
+      style: { borderCollapse: "collapse" },
+    },
+    React.createElement(
+      "tbody",
+      null,
+      ...POSITION_DEFINITIONS.map((item) =>
+        React.createElement(
+          "tr",
+          { key: item.value },
+          React.createElement(
+            "td",
+            {
+              style: {
+                padding: "2px 8px",
+                fontSize: "12.5px",
+                lineHeight: "1.5",
+                color: "#475569",
+              },
+            },
+            React.createElement("b", { style: { color: "#0f172a" } }, `${item.term}:`),
+            ` ${item.definition}`
+          )
+        )
+      )
+    )
+  );
+}

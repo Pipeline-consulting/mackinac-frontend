@@ -57,6 +57,11 @@ import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import {
+  PositionDefinitionsHelp,
+  PriorityDefinitionsHelp,
+} from "@/components/feed/DefinitionsHelp";
+import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
+import {
   DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
   DEPARTMENT_UNASSIGNED,
@@ -267,9 +272,11 @@ export function BillDetailSheet({
 
         {!isLoading && !error && bill && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {/* A native title, not a Radix tooltip: the sheet autofocuses this
+                button on open, and a focus-opened tooltip would pop up every time. */}
             <button
               type="button"
-              title={bill.isWatched ? "Unwatch bill" : "Watch bill"}
+              title={`${bill.isWatched ? "Unwatch bill" : "Watch bill"}\n${WATCHING_TOOLTIP}`}
               aria-pressed={bill.isWatched}
               aria-label={bill.isWatched ? "Unwatch bill" : "Watch bill"}
               disabled={upsertPosition.isPending}
@@ -356,7 +363,10 @@ export function BillDetailSheet({
 
               {/* MCPP controls row */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-                <ControlField label="MCPP Position">
+                <ControlField
+                  label="MCPP Position"
+                  help={<PositionDefinitionsHelp />}
+                >
                   <PositionSelect
                     billId={bill.id}
                     value={bill.position}
@@ -365,7 +375,10 @@ export function BillDetailSheet({
                   />
                 </ControlField>
 
-                <ControlField label="Priority">
+                <ControlField
+                  label="Priority"
+                  help={<PriorityDefinitionsHelp />}
+                >
                   <Select
                     value={bill.priority ?? undefined}
                     onValueChange={(v) =>
@@ -1056,16 +1069,22 @@ export function BillDetailSheet({
 
 function ControlField({
   label,
+  help,
   children,
 }: {
   label: string;
+  /** Definitions helper shown after the label. */
+  help?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5 min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
+      <div className="flex items-center gap-1">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {label}
+        </p>
+        {help}
+      </div>
       {children}
     </div>
   );

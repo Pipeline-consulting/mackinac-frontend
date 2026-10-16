@@ -26,6 +26,11 @@ import {
   type ExpertFilter,
   type PositionFilter,
 } from "@/data/bills";
+import {
+  PositionDefinitionsHelp,
+  PriorityDefinitionsHelp,
+  WatchingDefinitionHelp,
+} from "@/components/feed/DefinitionsHelp";
 import type { LegislativeCycleOption } from "@/hooks/useBills";
 import type { BillUserTag } from "@/hooks/useBillUserTags";
 
@@ -241,7 +246,10 @@ export function FeedFilterSidebar({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Position</Label>
+          <div className="flex items-center gap-1">
+            <Label className="text-xs text-muted-foreground">Position</Label>
+            <PositionDefinitionsHelp />
+          </div>
           <Select
             value={positionFilter}
             onValueChange={(v) => onPositionChange(v as PositionFilter)}
@@ -264,14 +272,18 @@ export function FeedFilterSidebar({
           </Select>
         </div>
 
-        <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40">
-          <Checkbox
-            checked={watchFilter}
-            onCheckedChange={(checked) => onWatchChange(checked === true)}
-          />
-          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-xs font-medium">Watch</span>
-        </label>
+        {/* The helper sits outside the label so clicking it does not toggle the filter. */}
+        <div className="flex items-center rounded-md border hover:bg-muted/40">
+          <label className="flex flex-1 items-center gap-2 px-3 py-2 cursor-pointer">
+            <Checkbox
+              checked={watchFilter}
+              onCheckedChange={(checked) => onWatchChange(checked === true)}
+            />
+            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs font-medium">Watch</span>
+          </label>
+          <WatchingDefinitionHelp className="mr-3" />
+        </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Your tags</Label>
@@ -295,7 +307,10 @@ export function FeedFilterSidebar({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Priority</Label>
+          <div className="flex items-center gap-1">
+            <Label className="text-xs text-muted-foreground">Priority</Label>
+            <PriorityDefinitionsHelp />
+          </div>
           <Select
             value={priorityFilter}
             onValueChange={(v) => onPriorityChange(v as BillPriority | "all")}
