@@ -406,6 +406,8 @@ export interface DbBillStatusHistory {
   action_hash: string;
   source: string;
   created_at: string;
+  /** True when this line is a floor step with no standing-committee report in that chamber (PIP-883). */
+  skipped_committee?: boolean;
 }
 
 export interface DbBillDocument {
