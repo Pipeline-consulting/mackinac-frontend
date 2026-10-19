@@ -1,4 +1,5 @@
 import { Loader2, Sparkles } from "lucide-react";
+import { OutOfScopeBadge } from "@/components/feed/DefinitionsHelp";
 import { Button } from "@/components/ui/button";
 import { RELEVANCE_ALGO_VERSION } from "@/data/bills";
 import { useComputeRelevance } from "@/hooks/useComputeRelevance";
@@ -35,21 +36,16 @@ export function RelevanceBadge({
 }: RelevanceBadgeProps) {
   const { mutate, isPending } = useComputeRelevance();
 
-  // Distinct from a genuine low score: number + "Out of scope", not just "1% relevant".
+  // The floor score is not a relevance judgment, so no percentage (PIP-1327).
   if (isExcluded) {
-    const topics = exclusionTopics.length
-      ? `Mackinac does not engage on: ${exclusionTopics.join(", ")}`
-      : "Every assigned topic is on Mackinac's always-exclude list";
     return (
-      <span
+      <OutOfScopeBadge
+        topics={exclusionTopics}
         className={cn(
-          "rounded-full border px-2 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground shrink-0",
+          "rounded-full border px-2 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground shrink-0 hover:text-foreground",
           className
         )}
-        title={topics}
-      >
-        {score ?? 1}% · Out of scope
-      </span>
+      />
     );
   }
 
