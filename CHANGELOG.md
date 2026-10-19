@@ -2,6 +2,31 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.26 (2026-10-19)
+
+### Highlights
+- **Definitions key for positions, priorities, Watching and Out of scope (PIP-1327):** An info icon next to **MCPP Position** and **Priority** on bill detail, and next to the **Position** and **Priority** filters in the feed, opens the definitions on hover or click (click keeps it open; Escape or a click outside closes it). The Position key ends with Watching, so the eye toggle is findable; the eye toggle, the **Watch** filter and the Watch chip on feed cards also explain Watching. The expert response page shows each definition under its position and priority choice, and the Assign an Expert email lists the four positions under the answer buttons. Bills at the relevance exclusion floor show **Out of scope** with no percentage on feed cards, bill detail and the backfill list. The bill detail line that names the excluded topics stays. Unimportant's definition is a placeholder ("Unimportant") until Cami's wording is posted on PIP-1352.
+- **One more Ask an Expert test address:** `i.saudshakeel@gmail.com` can be assigned a bill, along with the existing test addresses `hassan@boostpanda.ai` and `brian@pipeline.app`. Any `@mackinac.org` address is unchanged.
+
+### Technical details
+- Full commit range: `v0.3.25..v0.3.26`
+- Diff summary: 14 files changed, 524 insertions(+), 31 deletions(-)
+- Definitions: `src/components/feed/DefinitionsHelp.tsx`, `supabase/functions/_shared/billDefinitions.ts`, `src/data/billDefinitions.ts`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/components/feed/RelevanceBadge.tsx`, `src/components/feed/BillCard.tsx`, `src/pages/ExpertResponsePage.tsx`, `supabase/functions/_shared/ExpertRequestEmail.tsx`.
+- Test address: `src/data/bills.ts`, `supabase/functions/send-expert-request/index.ts`. Migration: `supabase/migrations/20261016210000_expert_email_extra_test_address.sql` (already applied).
+
+### Commits
+- `b21b1bf` / `#165` - Add the definitions key for positions, priorities, Watching and Out of scope (PIP-1327).
+- `ac8baac` / `#165` - Allow `i.saudshakeel@gmail.com` to receive Ask an Expert test mail.
+- `b57bc03` / `#165` - Drop the 1% score from the Unreleased PIP-1086 note.
+
+### Deployment notes
+- `20261016210000_expert_email_extra_test_address.sql` is already applied. Both email checks already allow `i.saudshakeel@gmail.com`. Do not apply it again.
+- Redeploy `send-expert-request` so the email lists the four positions. Production and dev share that function, so the new email goes live for both at once.
+- Deploy this SPA. No new `VITE_*` variable. Set `VITE_SENTRY_RELEASE=v0.3.26` at build time if using Sentry.
+- This SPA does not require backend v0.3.29. They can ship together.
+
+---
+
 ## v0.3.25 (2026-10-19)
 
 ### Highlights
