@@ -8,14 +8,16 @@ interface DocumentTabsProps {
   activeTabId: string | null;
   onTabClick: (tabId: string) => void;
   onTabClose: (tabId: string) => void;
+  /** Shown once more than one tab is open; with one, its own X does the same. */
+  onCloseAll?: () => void;
 }
 
-export function DocumentTabs({ tabs, activeTabId, onTabClick, onTabClose }: DocumentTabsProps) {
+export function DocumentTabs({ tabs, activeTabId, onTabClick, onTabClose, onCloseAll }: DocumentTabsProps) {
   if (tabs.length === 0) return null;
 
   return (
-    <div className="border-b border-border bg-muted/30">
-      <ScrollArea className="w-full">
+    <div className="flex border-b border-border bg-muted/30">
+      <ScrollArea className="min-w-0 flex-1">
         <div className="flex">
           {tabs.map((tab) => (
             <div
@@ -48,6 +50,17 @@ export function DocumentTabs({ tabs, activeTabId, onTabClick, onTabClose }: Docu
         </div>
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
+      {onCloseAll && tabs.length > 1 && (
+        // Outside the scroll area so it stays reachable however many tabs are open.
+        <button
+          type="button"
+          onClick={onCloseAll}
+          title="Close all tabs"
+          className="shrink-0 whitespace-nowrap border-l border-border px-3 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          Close all
+        </button>
+      )}
     </div>
   );
 }
