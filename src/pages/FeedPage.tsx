@@ -6,6 +6,7 @@ import { BillCard } from "@/components/feed/BillCard";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
+import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
 import {
   SessionStatsStrip,
   type SessionStatKey,
@@ -47,8 +48,17 @@ import {
   useBills,
   useLegislativeCycles,
 } from "@/hooks/useBills";
+import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
+import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useExperts } from "@/hooks/useExperts";
+import {
+  FEED_QUERY_KEYS,
+  FEED_SIDEBAR_KEYS,
+  FEED_TOOLBAR_KEYS,
+  applyFeedQuery,
+  canonicalFeedQuery,
+} from "@/lib/billFeedQuery";
 
 const POSITION_VALUES = new Set<string>([
   "all",
@@ -174,6 +184,14 @@ export default function FeedPage() {
     );
   };
 
+  // Restores the last filters/sort when the feed opens bare, and saves changes.
+  const feedReady = useBillFeedPersistence(searchParams, updateParams);
+  const { data: savedViews = [] } = useBillFeedViews();
+  const currentQuery = canonicalFeedQuery(searchParams);
+  const defaultQuery = canonicalFeedQuery(
+    savedViews.find((view) => view.isDefault)?.query ?? ""
+  );
+
   // Deep-link: ?bill_id=<uuid> opens the detail sheet (detail hook fetches by id).
   useEffect(() => {
     if (billIdFromUrl) {
@@ -241,9 +259,14 @@ export default function FeedPage() {
     hasNextPage,
     fetchNextPage,
     error,
-  } = useBills(filters);
-  const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle);
-  const { data: impactAreas = [] } = useBillImpactAreas(cycle);
+  } = useBills(filters, { enabled: feedReady });
+  // Held back with the list: a restore can change the cycle these depend on.
+  const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle, {
+    enabled: feedReady,
+  });
+  const { data: impactAreas = [] } = useBillImpactAreas(cycle, {
+    enabled: feedReady,
+  });
   const { data: experts = [] } = useExperts();
   const { data: userTags = [] } = useUserBillTags();
 
@@ -301,46 +324,62 @@ export default function FeedPage() {
     setSelectedBillId(null);
   };
 
-  const sidebarHasActiveFilters =
-    positionFilter !== "all" ||
-    priorityFilter !== "all" ||
-    departmentFilter !== "all" ||
-    expertFilter !== "all" ||
-    chamberFilter !== "all" ||
-    watchFilter ||
-    skippedCommitteeFilter ||
-    tagFilter !== "all" ||
-    allSessions ||
-    !!debouncedSearch;
+  // With a default view, "clear" means "back to the default", so both clear
+  // buttons reset everything and show only while the feed differs from it.
+  const hasDefaultView = defaultQuery !== "";
+  const differsFromDefault = currentQuery !== defaultQuery;
 
-  const toolbarHasActiveFilters =
-    statusFilter !== "all" ||
-    impactFilter !== "all" ||
-    sort !== "newest";
+  const sidebarHasActiveFilters = hasDefaultView
+    ? differsFromDefault
+    : positionFilter !== "all" ||
+      priorityFilter !== "all" ||
+      departmentFilter !== "all" ||
+      expertFilter !== "all" ||
+      chamberFilter !== "all" ||
+      watchFilter ||
+      skippedCommitteeFilter ||
+      tagFilter !== "all" ||
+      allSessions ||
+      !!debouncedSearch;
+
+  const toolbarHasActiveFilters = hasDefaultView
+    ? differsFromDefault
+    : statusFilter !== "all" || impactFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
-    setSearchQuery("");
+    setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
     updateParams((params) => {
-      params.delete("position");
-      params.delete("priority");
-      params.delete("department");
-      params.delete("expert");
-      params.delete("chamber");
-      params.delete("watch");
-      params.delete("skipped_committee");
       params.delete("visibility");
-      params.delete("tag");
-      params.delete("q");
-      params.delete("all_sessions");
+      applyFeedQuery(
+        params,
+        defaultQuery,
+        hasDefaultView ? FEED_QUERY_KEYS : FEED_SIDEBAR_KEYS
+      );
     });
   };
 
   const clearToolbarFilters = () => {
+    // Without a default view this clears only status/impact/sort; search stays.
+    if (hasDefaultView) {
+      setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    }
     updateParams((params) => {
-      params.delete("status");
-      params.delete("impact");
-      params.delete("sort");
+      applyFeedQuery(
+        params,
+        defaultQuery,
+        hasDefaultView ? FEED_QUERY_KEYS : FEED_TOOLBAR_KEYS
+      );
     });
+  };
+
+  const handleApplyView = (query: string) => {
+    setSearchQuery(new URLSearchParams(query).get("q") ?? "");
+    updateParams((params) => {
+      applyFeedQuery(params, query);
+      params.delete("bill_id");
+    });
+    setDetailOpen(false);
+    setSelectedBillId(null);
   };
 
   const activeStat: SessionStatKey | null =
@@ -487,6 +526,12 @@ export default function FeedPage() {
               </span>
 
               <div className="flex items-center gap-2 ml-auto flex-wrap">
+                <FeedSavedViews
+                  currentQuery={currentQuery}
+                  views={savedViews}
+                  onApply={handleApplyView}
+                />
+
                 <Select
                   value={statusFilter}
                   onValueChange={(v) =>
@@ -574,7 +619,7 @@ export default function FeedPage() {
               </div>
             )}
 
-            {isLoading ? (
+            {isLoading || !feedReady ? (
               <div className="space-y-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} className="h-24 w-full rounded-lg" />
