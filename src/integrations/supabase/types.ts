@@ -1103,6 +1103,60 @@ export type Database = {
           },
         ]
       }
+      bill_user_tag_bills: {
+        Row: {
+          bill_id: string
+          created_at: string
+          tag_id: string
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          tag_id: string
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_user_tag_bills_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_user_tag_bills_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "bill_user_tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_user_tags: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       bills: {
         Row: {
           bill_number: string
@@ -1743,10 +1797,8 @@ export type Database = {
           department: string[]
           expert_id: string | null
           id: string
-          is_published: boolean | null
           is_watched: boolean
           position: string | null
-          previous_is_published: boolean | null
           priority: string | null
           set_at: string
           set_by: string | null
@@ -1758,10 +1810,8 @@ export type Database = {
           department?: string[]
           expert_id?: string | null
           id?: string
-          is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
-          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null
@@ -1773,10 +1823,8 @@ export type Database = {
           department?: string[]
           expert_id?: string | null
           id?: string
-          is_published?: boolean | null
           is_watched?: boolean
           position?: string | null
-          previous_is_published?: boolean | null
           priority?: string | null
           set_at?: string
           set_by?: string | null

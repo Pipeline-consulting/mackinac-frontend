@@ -5,7 +5,7 @@ import {
   isFiscalAnalysisDocument,
   resolveFiscalAnalysisTitle,
 } from './formatFiscalAnalysis';
-import { formatBillText, isBillDocument } from './formatBillDocument';
+import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 
 interface DocumentData {
@@ -476,9 +476,12 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     };
 
   } else if (isBillDocument({ ...rawData, ...doc_data, source })) {
-    // Empty top-level content (like fiscal); plain bill text is in raw_data.content.
+    // Empty top-level content (like fiscal). The page body is in
+    // raw_data.html_content and a plain-text copy in raw_data.content.
     const rawContent = String(pickFirst(doc_data.content, rawData?.content) || '');
-    content = formatBillText(rawContent) || 'No content available';
+    const htmlContent = pickFirst(doc_data.html_content, rawData?.html_content);
+    const rawHtml = typeof htmlContent === 'string' ? htmlContent : htmlContent?.html_content || '';
+    content = formatBillBody(rawHtml, rawContent) || 'No content available';
 
     metadata = {
       title: baseTitle,

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ContentParser } from "@/components/ContentParser";
 import { getSourceBadge } from "@/utils/sourceLabels";
-import { BILLS_SOURCE, BILL_TEXT_DISCLAIMER } from "@/utils/formatBillDocument";
+import { BILLS_SOURCE, BILL_TEXT_DISCLAIMER, billStatusLabel } from "@/utils/formatBillDocument";
 
 interface BillTextFormatterProps {
   content: string;
@@ -71,7 +71,7 @@ export function BillTextFormatter({
         {billTitle && <p className="mt-2 text-sm text-foreground">{billTitle}</p>}
 
         <p className="mt-2 text-sm text-muted-foreground">
-          {[status ? `Status: ${status}` : "", sponsor ? `Sponsor: ${sponsor}` : ""]
+          {[status ? `Status: ${billStatusLabel(status)}` : "", sponsor ? `Sponsor: ${sponsor}` : ""]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -90,7 +90,7 @@ export function BillTextFormatter({
 
       <ContentParser
         content={content}
-        className="prose prose-base max-w-none"
+        className="prose prose-base bill-text max-w-none"
         searchQuery={searchQuery}
         currentMatchIndex={currentMatchIndex}
         onMatchesFound={onMatchesFound}

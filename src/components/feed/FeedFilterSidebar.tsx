@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -25,7 +26,8 @@ import {
   type ExpertFilter,
   type PositionFilter,
 } from "@/data/bills";
-import type { LegislativeCycleOption, VisibilityFilter } from "@/hooks/useBills";
+import type { LegislativeCycleOption } from "@/hooks/useBills";
+import type { BillUserTag } from "@/hooks/useBillUserTags";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -37,8 +39,11 @@ export interface FeedFilterSidebarProps {
   experts: DbBillExpert[];
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
-  visibilityFilter: VisibilityFilter;
+  skippedCommitteeFilter: boolean;
+  tagFilter: string;
+  userTags: BillUserTag[];
   searchQuery: string;
+  allSessions: boolean;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
   onPositionChange: (value: PositionFilter) => void;
@@ -47,10 +52,12 @@ export interface FeedFilterSidebarProps {
   onExpertChange: (value: ExpertFilter) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
-  onVisibilityChange: (value: VisibilityFilter) => void;
+  onSkippedCommitteeChange: (value: boolean) => void;
+  onTagChange: (value: string) => void;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onClearSearch: () => void;
+  onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
   /** Hide the "Filters" heading (e.g. when a Sheet already provides a title). */
@@ -67,8 +74,11 @@ export function FeedFilterSidebar({
   experts,
   chamberFilter,
   watchFilter,
-  visibilityFilter,
+  skippedCommitteeFilter,
+  tagFilter,
+  userTags,
   searchQuery,
+  allSessions,
   hasActiveFilters,
   onCycleChange,
   onPositionChange,
@@ -77,10 +87,12 @@ export function FeedFilterSidebar({
   onExpertChange,
   onChamberChange,
   onWatchChange,
-  onVisibilityChange,
+  onSkippedCommitteeChange,
+  onTagChange,
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
+  onAllSessionsChange,
   onClearAll,
   className,
   hideHeading = false,
@@ -143,8 +155,34 @@ export function FeedFilterSidebar({
         </div>
 
         <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <Label
+              htmlFor="feed-all-sessions"
+              className="text-xs font-medium cursor-pointer"
+            >
+              Search all sessions
+            </Label>
+            <Switch
+              id="feed-all-sessions"
+              checked={allSessions}
+              onCheckedChange={onAllSessionsChange}
+              aria-describedby="feed-all-sessions-hint"
+            />
+          </div>
+          {allSessions && (
+            <p id="feed-all-sessions-hint" className="text-[11px] text-muted-foreground">
+              Results include every session.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Cycle</Label>
-          <Select value={cycle} onValueChange={onCycleChange}>
+          <Select
+            value={cycle}
+            onValueChange={onCycleChange}
+            disabled={allSessions}
+          >
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Session" />
             </SelectTrigger>
@@ -240,18 +278,37 @@ export function FeedFilterSidebar({
         </label>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Visibility</Label>
-          <Select
-            value={visibilityFilter}
-            onValueChange={(v) => onVisibilityChange(v as VisibilityFilter)}
-          >
+          <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40">
+            <Checkbox
+              checked={skippedCommitteeFilter}
+              onCheckedChange={(checked) =>
+                onSkippedCommitteeChange(checked === true)
+              }
+            />
+            <span className="text-xs font-medium">Skipped committee</span>
+          </label>
+          <p className="text-[11px] text-muted-foreground">
+            Reached the floor without a standing-committee report.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Your tags</Label>
+          <Select value={tagFilter} onValueChange={onTagChange}>
             <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="All Visibility" />
+              <SelectValue placeholder="All tags" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Visibility</SelectItem>
-              <SelectItem value="public">Public</SelectItem>
-              <SelectItem value="private">Private</SelectItem>
+              <SelectItem value="all">All tags</SelectItem>
+              {userTags.map((tag) => (
+                <SelectItem key={tag.id} value={tag.id}>
+                  {tag.name}
+                </SelectItem>
+              ))}
+              {tagFilter !== "all" &&
+                !userTags.some((tag) => tag.id === tagFilter) && (
+                  <SelectItem value={tagFilter}>Selected tag</SelectItem>
+                )}
             </SelectContent>
           </Select>
         </div>

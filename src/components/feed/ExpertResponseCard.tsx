@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   POSITION_OPTIONS,
-  PRIORITY_OPTIONS,
+  priorityLabel,
   type DbBillExpertRequest,
   type McppPositionValue,
 } from "@/data/bills";
@@ -90,9 +90,9 @@ export function ExpertResponseCard({
   const positionLabel =
     POSITION_OPTIONS.find((o) => o.value === request.response_position)
       ?.label ?? request.response_position;
-  const priorityLabel =
-    PRIORITY_OPTIONS.find((o) => o.value === request.response_priority)
-      ?.label ?? null;
+  const responsePriorityLabel = request.response_priority
+    ? priorityLabel(request.response_priority)
+    : null;
 
   return (
     <div className={cn("flex flex-col gap-2.5 bg-background p-4", className)}>
@@ -110,9 +110,9 @@ export function ExpertResponseCard({
             {positionLabel}
           </span>
         )}
-        {priorityLabel && (
-          <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">
-            {priorityLabel} priority
+        {responsePriorityLabel && (
+          <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+            Priority: {responsePriorityLabel}
           </span>
         )}
       </div>

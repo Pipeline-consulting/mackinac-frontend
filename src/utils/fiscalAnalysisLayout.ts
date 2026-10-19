@@ -5,18 +5,31 @@
  * by its text shape alone.
  */
 
-// "House Fiscal Agency HBs 6247, 6248, and 6249 as introduced": the running
-// header lands in the middle of a sentence on every page. It lists one bill or
-// several ("HB 4962 and SBs 370, 540, and 542 as enacted", "SBs 512 (S-4) and
-// 513 (S-4) as passed", "HB 4148 and HJR E", "SB 209 and related bills"),
-// and nothing but bill references sits between the agency name and "as <stage>".
+// "House Fiscal Agency HBs 6247, 6248, and 6249 as introduced Page 2 of 4": the
+// running header lands in the middle of a sentence on every page. What follows
+// the bills varies too much to list ("as reported from House committee", "as
+// referred from Health Policy", "(proposed H-3 substitute)", "CR-1", or
+// nothing), so the header is read up to the page stamp that ends it. Real
+// headers run under 80 characters and hold no sentence punctuation besides
+// "et al." and "etc.".
 const BILL_KIND = String.raw`(?:SBs?|HBs?|S\.B\.s?|H\.B\.s?|[HS]JRs?|(?:House|Senate)\s+Bills?)`;
+const BILL_START = String.raw`${BILL_KIND}\s+(?:\d|[A-Z]{1,2}\b)`;
+const HEADER_UP_TO_PAGE = String.raw`${BILL_START}(?:[^.;!?]|\bet\s+al\.|\betc\.){0,100}?(?=\s+Page\s+\d+\s+of\s+\d+\b)`;
+
+// Older House analyses end the header with a date instead: "HB 4513-4514 10/12/11".
+const HEADER_WITH_DATE = String.raw`${BILL_START}[^.;!?]{0,40}?\s+\d{1,2}\/\d{1,2}\/\d{2,4}\b`;
+
+// No page stamp after it: the header is only trusted with a bill list and a
+// stage ("SBs 512 (S-4) and 513 (S-4) as passed", "HB 4148 and HJR E as
+// enacted", "SB 209 and related bills as reported from House committee").
 const BILL_REF = String.raw`(?:\d+|[A-Z]{1,2})(?:\s+\((?:proposed\s+)?[HS]-\d+(?:\s+substitutes?)?\))?`;
 const BILL_JOIN = String.raw`(?:\s*,\s*(?:and\s+)?|\s+(?:and|&|to|through)\s+|\s*[-–]\s*)`;
 const BILL_LIST = String.raw`${BILL_KIND}\s+${BILL_REF}(?:${BILL_JOIN}(?:${BILL_KIND}\s+)?${BILL_REF})*(?:\s+and\s+related\s+bills)?`;
+const STAGE = String.raw`as\s+(?:re-)?(?:passed|enacted|reported|introduced|enrolled|adopted|referred|discharged)\b(?:\s+(?:by|from)\s+(?:the\s+)?(?:(?:House|Senate)\s+)?(?:committee|House|Senate)\b)?`;
+const HEADER_WITH_STAGE = String.raw`${BILL_LIST}\s+${STAGE}`;
 
 export const RUNNING_HEADER_RE = new RegExp(
-  String.raw`\b(?:House|Senate)\s+Fiscal\s+Agency\s+${BILL_LIST}\s+as\s+(?:passed|enacted|reported|introduced|enrolled)(?:\s+by\s+the\s+(?:House|Senate))?\b`,
+  String.raw`\b(?:House|Senate)\s+Fiscal\s+Agency\s+(?:${HEADER_UP_TO_PAGE}|${HEADER_WITH_DATE}|${HEADER_WITH_STAGE})`,
   "gi"
 );
 

@@ -349,7 +349,9 @@ export function AskExpertModal({
                 Send request
               </Button>
               <p className="text-[12.5px] text-muted-foreground">
-                The email carries the bill and your note.
+                {sendRequest.isPending
+                  ? "Getting JACK's suggested position, then sending. This can take a minute."
+                  : "The email carries the bill, your note and JACK's suggested position."}
               </p>
             </div>
           </div>

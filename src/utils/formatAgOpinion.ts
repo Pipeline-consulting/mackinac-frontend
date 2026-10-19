@@ -6,6 +6,7 @@
  * `opinion_suffix`, hashes, run ids) are never shown.
  */
 import { AG_OPINIONS_SOURCE } from "@/constants/agOpinions";
+import { escapeMarkdown } from "@/utils/markdownEscape";
 import { httpUrlOrUndefined } from "@/utils/urlUtils";
 
 export const AG_OPINION_DOCUMENT_TYPE = "ag_opinion";
@@ -41,16 +42,6 @@ const LIST_MARKER = /(?:^|[\s"(])\d{1,2}$/;
 
 /** A sentence end followed by the start of the next sentence. */
 const SENTENCE_BOUNDARY = /([.?!]["')\]]*)\s+(?=["(]?[A-Z])/g;
-
-/** Characters ReactMarkdown would otherwise read as formatting. */
-const MARKDOWN_SPECIALS = /([\\`*_[\]<>~|])/g;
-
-function escapeMarkdown(paragraph: string): string {
-  return paragraph
-    .replace(MARKDOWN_SPECIALS, "\\$1")
-    .replace(/^(\d+)([.)])(\s)/, "$1\\$2$3")
-    .replace(/^([-+#])/, "\\$1");
-}
 
 /**
  * Flat opinion text -> Markdown paragraphs. Text is never dropped or reordered:

@@ -3,6 +3,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { SmartTable } from './SmartTable';
 import { DocumentLinkWrapper } from './DocumentLinkWrapper';
+import { BILL_NEW_HREF, BILL_STRIKE_HREF } from '@/utils/formatBillDocument';
+
+const MATCH_CLASS = 'bg-yellow-200 dark:bg-yellow-900';
+const CURRENT_MATCH_CLASS = 'bg-amber-400 dark:bg-amber-600';
 
 interface ParsedTableData {
   headers: string[];
@@ -153,19 +157,28 @@ export function ContentParser({
       return;
     }
 
-    // Count matches for callback
-    const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    const matches = content.match(regex);
-    const matchCount = matches ? matches.length : 0;
-    
-    onMatchesFound?.(matchCount);
+    // Count the marks shown, not matches in the markdown source, which also
+    // holds link targets and escape characters.
+    onMatchesFound?.(contentRef.current?.querySelectorAll('mark[data-search-match]').length ?? 0);
   }, [content, searchQuery, onMatchesFound, isJSON]);
+
+  // Marks are numbered as React renders them, which is not document order (a
+  // paragraph numbers its own text before its bold or struck children), so the
+  // current match and the scroll target did not line up. Renumber them in
+  // document order once they are in the DOM.
+  React.useLayoutEffect(() => {
+    if (isJSON || !searchQuery) return;
+    contentRef.current?.querySelectorAll<HTMLElement>('mark[data-search-match]').forEach((mark, i) => {
+      mark.dataset.searchMatch = String(i);
+      mark.className = i === currentMatchIndex ? CURRENT_MATCH_CLASS : MATCH_CLASS;
+    });
+  });
 
   // Auto-scroll to current match
   React.useEffect(() => {
     if (searchQuery && currentMatchIndex >= 0) {
       setTimeout(() => {
-        const currentMatch = document.querySelector(`[data-search-match="${currentMatchIndex}"]`);
+        const currentMatch = contentRef.current?.querySelector(`[data-search-match="${currentMatchIndex}"]`);
         if (currentMatch) {
           currentMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -251,7 +264,7 @@ export function ContentParser({
             <mark
               key={i}
               data-search-match={matchIdx}
-              className={isCurrent ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}
+              className={isCurrent ? CURRENT_MATCH_CLASS : MATCH_CLASS}
             >
               {part.text}
             </mark>
@@ -263,8 +276,17 @@ export function ContentParser({
 
   // Custom renderers that intercept text content in various elements
   const markdownComponents = useMemo(() => {
-    if (!searchQuery) return {};
-    
+    // Bill text marks struck and new amendment text as links to these two
+    // addresses (formatBillDocument); every other link renders as before.
+    const billMarkLink = (wrap: (children: any) => any) =>
+      ({ node, href, children, ...props }: any) => {
+        if (href === BILL_STRIKE_HREF) return <del>{wrap(children)}</del>;
+        if (href === BILL_NEW_HREF) return <strong>{wrap(children)}</strong>;
+        return <a href={href} {...props}>{children}</a>;
+      };
+
+    if (!searchQuery) return { a: billMarkLink((children: any) => children) };
+
     const textWrapper = (children: any) => {
       if (typeof children === 'string') {
         return highlightText(children);
@@ -290,6 +312,8 @@ export function ContentParser({
       th: ({ children, ...props }: any) => <th {...props}>{textWrapper(children)}</th>,
       strong: ({ children, ...props }: any) => <strong {...props}>{textWrapper(children)}</strong>,
       em: ({ children, ...props }: any) => <em {...props}>{textWrapper(children)}</em>,
+      del: ({ children, ...props }: any) => <del {...props}>{textWrapper(children)}</del>,
+      a: billMarkLink(textWrapper),
       code: ({ children, ...props }: any) => <code {...props}>{textWrapper(children)}</code>,
       blockquote: ({ children, ...props }: any) => <blockquote {...props}>{textWrapper(children)}</blockquote>,
     };

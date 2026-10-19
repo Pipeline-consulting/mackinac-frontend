@@ -45,7 +45,12 @@ export type McppPositionValue =
   | "neutral"
   | "no_position";
 
-export type BillPriority = "high" | "medium" | "low";
+/**
+ * `unimportant` is an explicit "no impact" triage rejection (PIP-1352), the same
+ * value Quorum calls Unimportant. It is a priority, not a stance, and never
+ * touches Position or Watch.
+ */
+export type BillPriority = "high" | "medium" | "low" | "unimportant";
 
 /**
  * Filter value for the position control.
@@ -168,7 +173,23 @@ export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
   { value: "high", label: "High" },
   { value: "medium", label: "Medium" },
   { value: "low", label: "Low" },
+  // Label wording is pending Cami's confirmation (PIP-1352). The SPA reads it
+  // from here; the expert email keeps its own copy (PRIORITY_LABELS in
+  // send-expert-request).
+  { value: "unimportant", label: "Unimportant" },
 ];
+
+/** Display label for a stored priority; unknown values pass through as-is. */
+export function priorityLabel(value: string): string {
+  return PRIORITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+/**
+ * Sentinel for the "clear the priority" option in a Select (same reason as
+ * DEPARTMENT_UNASSIGNED). NULL means never triaged, which PIP-1352 keeps
+ * distinct from Low and Unimportant, so a wrong pick must be undoable.
+ */
+export const PRIORITY_UNSET = "__unset__" as const;
 
 /** Biennial Michigan legislative cycles to probe when discovering sessions. */
 export const KNOWN_LEGISLATIVE_CYCLES = [
@@ -283,7 +304,6 @@ export interface DbMcppPosition {
   department: BillDepartment[] | null;
   expert_id?: string | null;
   workflow_status?: string | null;
-  is_published: boolean | null;
   is_watched?: boolean;
   set_by?: string | null;
   set_at?: string;
@@ -385,6 +405,8 @@ export interface DbBillStatusHistory {
   action_hash: string;
   source: string;
   created_at: string;
+  /** True when this line is a floor step with no standing-committee report in that chamber (PIP-883). */
+  skipped_committee?: boolean;
 }
 
 export interface DbBillDocument {
@@ -464,8 +486,6 @@ export interface FeedBill {
   /** Snapshot name from the live (pending/responded) request, if any. */
   expertName: string | null;
   expertRequestStatus: "pending" | "responded" | null;
-  /** null = visibility never set ("Select visibility"). */
-  isPublished: boolean | null;
   /** Independent tracking flag — not a stance (PIP-993). */
   isWatched: boolean;
   /** auth.users id of who last set the MCPP position row. */
@@ -508,17 +528,21 @@ const AMENDS_MARKER = /\bAmends\b/i;
 // Case-sensitive: the legislature starts the section list with a capital
 // "Creates", while a lowercase "creates" can sit inside the subject itself.
 const CREATES_MARKER = /\bCreates\b/;
+// Case-sensitive like "Creates": the subject itself often ends "; repeal".
+const REPEALS_MARKER = /\bRepeals\b/;
 const TIE_BAR_MARKER = /TIE BAR WITH/i;
 const MIN_FEED_CARD_TITLE = 8;
 
 /**
  * Shorten a legislature title for the feed card and the bill detail header.
- * Cuts before the first "Amends", "Creates" or "TIE BAR WITH". Does not match
- * the verb "amend" ("A bill to amend…") or "Amendments". Display-only — keep
- * FeedBill.title full; the detail header offers it under "Show full official
- * title". Mirrors `subject_title` in the backend `bill_summary.py`.
+ * Cuts before the first "Amends", "Creates", "Repeals" or "TIE BAR WITH". Does
+ * not match the verb "amend" ("A bill to amend…") or "Amendments". Display-only
+ * — keep FeedBill.title full; the detail header offers it under "Show full
+ * official title". Mirrors `subject_title` in the backend `bill_summary.py`.
  *
  * "…enact. Amends secs. 16335…" → "…enact"
+ * "…tax act; repeal. Repeals 2025 PA 23 (MCL …)" → "…tax act; repeal"
+ * "Repeals 2016 PA 389 (MCL …)" → unchanged (marker at start)
  * "TIE BAR WITH: SB 12" only → unchanged (marker at start)
  * "Amendments to the insurance code" → unchanged
  */
@@ -527,7 +551,7 @@ export function trimFeedCardTitle(title: string): string {
   if (!trimmed) return trimmed;
 
   let cut = trimmed.length;
-  for (const marker of [AMENDS_MARKER, CREATES_MARKER, TIE_BAR_MARKER]) {
+  for (const marker of [AMENDS_MARKER, CREATES_MARKER, REPEALS_MARKER, TIE_BAR_MARKER]) {
     const index = trimmed.match(marker)?.index;
     if (index != null) cut = Math.min(cut, index);
   }
@@ -657,7 +681,6 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
       expertRequest?.status === "pending" || expertRequest?.status === "responded"
         ? expertRequest.status
         : null,
-    isPublished: mcpp?.is_published ?? null,
     isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,

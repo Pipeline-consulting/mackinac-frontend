@@ -11,7 +11,7 @@ const corsHeaders = {
 };
 
 const POSITIONS = new Set(["support", "oppose", "neutral", "no_position"]);
-const PRIORITIES = new Set(["high", "medium", "low"]);
+const PRIORITIES = new Set(["high", "medium", "low", "unimportant"]);
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -47,7 +47,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (typeof rawPriority !== "string" || !PRIORITIES.has(rawPriority)) {
       return jsonResponse(
-        { error: "priority must be high, medium, or low", code: "invalid_body" },
+        { error: "priority must be high, medium, low, or unimportant", code: "invalid_body" },
         400
       );
     }

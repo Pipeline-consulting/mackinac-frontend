@@ -1,15 +1,23 @@
 import React from "npm:react@18.3.1";
 
+/** JACK's active AI position suggestion, already labelled and shortened for the email. */
+export interface ExpertEmailAiSuggestion {
+  positionLabel: string;
+  basis: string | null;
+}
+
 export interface ExpertRequestEmailProps {
   expertFirstName: string;
   assignerName: string;
-  assignerFirstName: string;
   billDisplay: string;
   billTitle: string;
   statusLabel: string;
   summary: string;
   summaryUnavailable: boolean;
   assignerNote: string | null;
+  /** Who wrote the note: the original requester on a resend; null when unknown. */
+  noteAuthorFirstName: string | null;
+  aiSuggestion: ExpertEmailAiSuggestion | null;
   currentPosition: string | null;
   currentPriority: string | null;
   fullTextUrl: string | null;
@@ -26,6 +34,97 @@ export interface ExpertRequestEmailProps {
 
 const UNAVAILABLE_SUMMARY =
   "A generated summary is not yet available for this bill. Please read the full bill text before taking a position.";
+
+const SECTION_LABEL_STYLE = {
+  fontSize: "11px",
+  fontWeight: "700",
+  letterSpacing: ".1em",
+  color: "#64748b",
+  marginBottom: "6px",
+};
+
+/**
+ * A highlighted block as a one-cell table: Outlook (MCPP's client) renders
+ * table cell backgrounds and borders reliably, which it does not for divs.
+ * Corners match the bill card; Outlook draws them square. A cell's radius
+ * only shows with separate borders.
+ */
+function calloutBlock(background: string, accent: string, children: React.ReactNode[]) {
+  return React.createElement(
+    "table",
+    {
+      role: "presentation",
+      width: "100%",
+      cellPadding: "0",
+      cellSpacing: "0",
+      style: { borderCollapse: "separate", borderSpacing: "0", marginBottom: "18px" },
+    },
+    React.createElement(
+      "tbody",
+      null,
+      React.createElement(
+        "tr",
+        null,
+        React.createElement(
+          "td",
+          {
+            bgcolor: background,
+            style: {
+              background,
+              borderLeft: `3px solid ${accent}`,
+              borderRadius: "10px",
+              padding: "14px 18px",
+            },
+          },
+          ...children
+        )
+      )
+    )
+  );
+}
+
+/**
+ * Two sections in one callout, split by a thin rule. The rule is a cell
+ * border with cell padding, which Outlook keeps; it drops padding on divs.
+ */
+function dividedSections(top: React.ReactNode[], bottom: React.ReactNode[], ruleColor: string) {
+  return React.createElement(
+    "table",
+    {
+      key: "sections",
+      role: "presentation",
+      width: "100%",
+      cellPadding: "0",
+      cellSpacing: "0",
+      style: { borderCollapse: "collapse" },
+    },
+    React.createElement(
+      "tbody",
+      null,
+      React.createElement(
+        "tr",
+        null,
+        React.createElement("td", { style: { paddingBottom: "12px" } }, ...top)
+      ),
+      React.createElement(
+        "tr",
+        null,
+        React.createElement(
+          "td",
+          { style: { borderTop: `1px solid ${ruleColor}`, paddingTop: "12px" } },
+          ...bottom
+        )
+      )
+    )
+  );
+}
+
+/** The note keeps the assigner's line breaks (Outlook ignores white-space: pre-wrap). */
+function noteLines(note: string) {
+  return note
+    .split(/\r?\n/)
+    .flatMap((line, i) => (i ? [React.createElement("br", { key: `br-${i}` }), line] : [line]));
+}
 
 function positionButton(href: string, label: string) {
   return React.createElement(
@@ -51,13 +150,14 @@ function positionButton(href: string, label: string) {
 export const ExpertRequestEmail = ({
   expertFirstName,
   assignerName,
-  assignerFirstName,
   billDisplay,
   billTitle,
   statusLabel,
   summary,
   summaryUnavailable,
   assignerNote,
+  noteAuthorFirstName,
+  aiSuggestion,
   currentPosition,
   currentPriority,
   fullTextUrl,
@@ -72,6 +172,54 @@ export const ExpertRequestEmail = ({
   noPositionLabel,
 }: ExpertRequestEmailProps): JSX.Element => {
   const summaryBody = summaryUnavailable ? UNAVAILABLE_SUMMARY : summary;
+
+  const noteSection = assignerNote
+    ? [
+        React.createElement(
+          "div",
+          { key: "note-label", style: SECTION_LABEL_STYLE },
+          noteAuthorFirstName ? `NOTE FROM ${noteAuthorFirstName.toUpperCase()}` : "NOTE"
+        ),
+        React.createElement(
+          "div",
+          { key: "note-body", style: { fontSize: "14.5px", lineHeight: "1.6", color: "#0f172a" } },
+          ...noteLines(assignerNote)
+        ),
+      ]
+    : null;
+
+  const suggestionSection = aiSuggestion
+    ? [
+        React.createElement(
+          "div",
+          { key: "jack-label", style: SECTION_LABEL_STYLE },
+          "JACK'S SUGGESTED POSITION (AI)"
+        ),
+        React.createElement(
+          "div",
+          {
+            key: "jack-position",
+            style: { fontSize: "15px", fontWeight: "700", color: "#0f172a", marginBottom: "4px" },
+          },
+          aiSuggestion.positionLabel
+        ),
+        aiSuggestion.basis
+          ? React.createElement(
+              "div",
+              { key: "jack-basis", style: { fontSize: "14px", lineHeight: "1.6", color: "#334155" } },
+              aiSuggestion.basis
+            )
+          : null,
+        React.createElement(
+          "div",
+          {
+            key: "jack-disclaimer",
+            style: { fontSize: "12.5px", color: "#64748b", marginTop: "8px", fontStyle: "italic" },
+          },
+          "AI generated position"
+        ),
+      ]
+    : null;
 
   return React.createElement(
     "html",
@@ -129,6 +277,17 @@ export const ExpertRequestEmail = ({
             { style: { fontSize: "15px", margin: "0 0 18px" } },
             `${expertFirstName} — ${assignerName} assigned this bill to you for a position and priority.`
           ),
+          // The notes come first: the assigner's note, then JACK's suggestion,
+          // in one block. It is what the expert most needs to see.
+          noteSection || suggestionSection
+            ? calloutBlock(
+                "#fffbeb",
+                "#f59e0b",
+                noteSection && suggestionSection
+                  ? [dividedSections(noteSection, suggestionSection, "#fde68a")]
+                  : noteSection ?? suggestionSection ?? []
+              )
+            : null,
           React.createElement(
             "div",
             {
@@ -235,30 +394,6 @@ export const ExpertRequestEmail = ({
                 )
               : null
           ),
-          assignerNote
-            ? React.createElement(
-                "div",
-                { style: { marginBottom: "18px" } },
-                React.createElement(
-                  "div",
-                  {
-                    style: {
-                      fontSize: "11px",
-                      fontWeight: "700",
-                      letterSpacing: ".1em",
-                      color: "#64748b",
-                      marginBottom: "6px",
-                    },
-                  },
-                  `${assignerFirstName.toUpperCase()}'S NOTE`
-                ),
-                React.createElement(
-                  "div",
-                  { style: { fontSize: "14px", lineHeight: "1.6", color: "#334155" } },
-                  assignerNote
-                )
-              )
-            : null,
           React.createElement(
             "a",
             {

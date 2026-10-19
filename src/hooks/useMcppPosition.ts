@@ -16,7 +16,6 @@ export interface UpsertMcppPositionInput {
   position?: McppPositionValue | null;
   priority?: BillPriority | null;
   department?: BillDepartment | null;
-  isPublished?: boolean | null;
   isWatched?: boolean;
 }
 
@@ -31,8 +30,6 @@ function patchFeedBill(
     priority: patch.priority !== undefined ? patch.priority : bill.priority,
     department:
       patch.department !== undefined ? patch.department : bill.department,
-    isPublished:
-      patch.isPublished !== undefined ? patch.isPublished : bill.isPublished,
     isWatched:
       patch.isWatched !== undefined ? patch.isWatched : bill.isWatched,
     positionSetBy:
@@ -72,7 +69,6 @@ export function useUpsertMcppPosition() {
         position?: McppPositionValue | null;
         priority?: BillPriority | null;
         department?: BillDepartment[];
-        is_published?: boolean | null;
         is_watched?: boolean;
       } = {
         bill_id: input.billId,
@@ -86,9 +82,6 @@ export function useUpsertMcppPosition() {
       if (input.department !== undefined) {
         payload.department = input.department ? [input.department] : [];
       }
-      if (input.isPublished !== undefined) {
-        payload.is_published = input.isPublished;
-      }
       if (input.isWatched !== undefined) {
         payload.is_watched = input.isWatched;
       }
@@ -97,7 +90,7 @@ export function useUpsertMcppPosition() {
         .from("mcpp_positions")
         .upsert(payload, { onConflict: "bill_id" })
         .select(
-          "position, priority, department, is_published, is_watched, set_by, set_at"
+          "position, priority, department, is_watched, set_by, set_at"
         )
         .single();
 
@@ -109,6 +102,12 @@ export function useUpsertMcppPosition() {
         positionSetBy: data.set_by ?? null,
         positionSetAt: data.set_at ?? null,
       };
+
+      // The Positioned and High priority tiles count these fields; the feed
+      // pages are patched in place below, but the counts must be refetched.
+      if (variables.priority !== undefined || variables.position !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: ["bills", "stats"] });
+      }
 
       // Patch infinite feed pages in place for snappy UI.
       queryClient.setQueriesData(
@@ -163,6 +162,14 @@ export function useUpsertMcppPosition() {
       );
     },
     onError: (error: Error) => {
+      // A rejected value names the table too, so check it before the
+      // missing-table case or a new priority reads as a Position failure.
+      if (error.message?.includes("mcpp_positions_priority_check")) {
+        toast.error(
+          "Priority save failed — this priority needs the latest Bill Tracker migration."
+        );
+        return;
+      }
       toast.error(
         error.message?.includes("mcpp_positions") ||
           error.message?.includes("schema cache")
