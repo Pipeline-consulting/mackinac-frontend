@@ -441,11 +441,15 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
   };
 }
 
-export function useBills(filters: BillFeedFilters) {
+export function useBills(
+  filters: BillFeedFilters,
+  options: { enabled?: boolean } = {}
+) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
 
   return useInfiniteQuery({
     queryKey: ["bills", "feed", filters],
+    enabled: options.enabled ?? true,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam),
     getNextPageParam: (lastPage) => {
@@ -468,9 +472,13 @@ export function useBills(filters: BillFeedFilters) {
   });
 }
 
-export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
+export function useBillFeedStats(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: ["bills", "stats", cycle],
+    enabled: options.enabled ?? true,
     queryFn: async (): Promise<BillFeedStats> => {
       const [trackedRes, positionedRes, highPriorityRes] = await Promise.all([
         supabase
@@ -523,9 +531,13 @@ export function useBillFeedStats(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
 }
 
 /** Distinct impact areas for filter dropdown (sample from recent bills). */
-export function useBillImpactAreas(cycle: string = DEFAULT_LEGISLATIVE_CYCLE) {
+export function useBillImpactAreas(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: ["bills", "impact-areas", cycle],
+    enabled: options.enabled ?? true,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("bills")

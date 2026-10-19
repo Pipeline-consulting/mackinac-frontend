@@ -735,6 +735,54 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_feed_state: {
+        Row: {
+          last_query: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          last_query?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          last_query?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      bill_feed_views: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          query: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          query: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          query?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       bill_generated_summaries: {
         Row: {
           bill_id: string
