@@ -2,9 +2,11 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
-## v0.3.25 (2026-10-16)
+## v0.3.25 (2026-10-19)
 
 ### Highlights
+- **Skipped Committee warning on the status timeline (PIP-883):** The Status tab shows a warning when any history row has `skipped_committee`, and marks those lines. The feed card is unchanged. Filters has a Skipped committee checkbox under Watch (`?skipped_committee=1`) that lists bills with at least one flagged history row. Clear All Filters turns it off. `20261016220000_bill_skipped_committee.sql` is already on production, and the backend backfill has already been run (3,291 bills flagged). Ship with the backend that writes the flag.
+- **Assign an Expert email: note first, and JACK's suggested position (PIP-1354):** The assigner's note is the first block of the email, above the bill summary, labelled **Note from {first name}** and keeping its line breaks. When the bill has an active AI position suggestion, the email shows it under the note: the position, the same short basis the bill page shows (two sentences at most, without `[1]` citation markers), and the line "AI generated position". When the bill has no suggestion yet, **Send request** and **Resend email** first ask JACK to generate one, and the dialog says it can take a minute. If generation fails or takes over two minutes, the email goes without a suggestion. **Resend** keeps the stored note and names the person who made the request, even when someone else presses Resend. No migration. Redeploy `send-expert-request`.
 - **Search all sessions on the Bill Tracker (PIP-1247):** A switch under Search, off by default, runs the current query across every session instead of the selected cycle. Cards then show the session next to the bill number. The cycle dropdown is disabled while the switch is on, and Clear All Filters turns it off. A bare bill number is paged, not capped at 16, so matches past the first session still appear. A keyword such as "insurance" across every session took 3.3s for the first page (3,889 matches) versus 427ms on the current session; an exact bill number stayed under 300ms. A trigram index is the follow-up if that keyword wait is too slow.
 - **Check for new bills (PIP-1128):** The Bill Tracker header has an outline **Check for new bills** button and a **Runs** link to `/feed/sync`. The button always checks the 2025–2026 session. A quiet line under the title appears while that manual check is queued or running, and for 60 minutes after it finishes or fails. Scheduled syncs do not change the header. The runs page lists the latest 50 current-session scans; a row expands to the bills that scan found. The button stays on Checking bills… as soon as the POST returns, because that manual run is written into the runs cache before the click unlocks. A scheduled run that blocked the click stays on the notice and is not added to the manual list. Ship with the backend `POST /bills/sync` change.
 - **Personal tags replace Public/Private on the Bill Tracker (PIP-1127):** The Visibility control, feed badges, sidebar filter, and the private-bill alert email are gone. On a bill, a small **+ Add tag** button opens the field; Enter saves the tag (reused from that person's saved names) and the field closes. Tags are square chips. The feed filters by one tag; those tags stay private to them. Bills that were Private get a note, "Position kept private". Position, priority, department, watch, and the other filters are unchanged.
@@ -15,7 +17,9 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 
 ### Technical details
 - Full commit range: `v0.3.24..v0.3.25`
-- Diff summary: 42 files changed, 2033 insertions(+), 576 deletions(-)
+- Diff summary: 49 files changed, 2478 insertions(+), 630 deletions(-)
+- Skipped committee (PIP-883): `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/pages/FeedPage.tsx`, `src/hooks/useBills.ts`. Migration `20261016220000_bill_skipped_committee.sql` is already on production. `src/integrations/supabase/types.ts` was not hand-edited for this column.
+- Assign an Expert email (PIP-1354): `supabase/functions/send-expert-request/index.ts`, `supabase/functions/_shared/ExpertRequestEmail.tsx`, `supabase/functions/_shared/aiSuggestionText.ts`, `src/hooks/useExpertRequest.ts`, `src/components/feed/AskExpertModal.tsx`. No migration. Redeploy `send-expert-request`.
 - Search all sessions (PIP-1247): `?all_sessions=1` in `src/pages/FeedPage.tsx` and `src/components/feed/FeedFilterSidebar.tsx`. `useBills` skips `.eq("legislative_cycle")` only when that flag is set. Bare bill numbers are paged with `.range()` (`src/lib/billNumberPage.ts`). `BillCard` shows the session when `showSession` is set.
 - On-demand check (PIP-1128): `src/components/feed/FeedHeader.tsx`, `src/components/feed/BillSyncControls.tsx`, `src/pages/BillSyncRunsPage.tsx` (`/feed/sync`), `src/hooks/useBillSync.ts`, `src/lib/billSyncFormat.ts`, `src/lib/api.ts` (`startBillSync`, `listBillSyncRuns`). Migrations: `20261015210000_bill_scrape_run_on_demand.sql` (already on production) and `20261016170000_one_active_bill_scrape_run.sql` (not applied). The SPA does not read `bill_scrape_runs` directly.
 - Personal tags (PIP-1127): `src/components/feed/BillUserTags.tsx`, `src/hooks/useBillUserTags.ts`, feed `?tag=`. Migration `20261015190000_personal_bill_tags.sql` is already on production (notes for private bills, then drop `is_published`). Deleted `send-private-visibility-alert` and `PrivateVisibilityAlertEmail.tsx`.
@@ -25,6 +29,9 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - Unimportant (PIP-1352): `src/data/bills.ts`, `src/hooks/useMcppPosition.ts`, `src/components/feed/ExpertResponseCard.tsx`, `supabase/functions/send-expert-request/index.ts`, `supabase/functions/submit-expert-response/index.ts`. Migration `20261014100000_priority_unimportant.sql` is already on production.
 
 ### Commits
+- `2c57e4c` / `#166` - Warn on the status timeline and filter bills that skipped committee (PIP-883).
+- `49fd28f` / `0197798` / `0287200` / `d9291d9` / `#163` - Put the assigner's note first in the Assign an Expert email and add JACK's suggested position (PIP-1354).
+- `6142d79` / `#167` - Require a problem and a solution in every pull request description.
 - `109520e` / `7677312` / `#164` - Add a search-all-sessions toggle, and page bare bill numbers (PIP-1247).
 - `d3fe7ac` / `ae1c7fe` / `6e50764` / `#161` - Add a feed button and runs log for on-demand bill checks (PIP-1128).
 - `ed20a74` / `#160` - Replace bill visibility with personal tags (PIP-1127).
@@ -35,8 +42,9 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - `947fd41` / `#154` - Add Unimportant as a fourth priority, with Clear priority in bill detail (PIP-1352).
 
 ### Deployment notes
-- Deploy this SPA **with** backend **v0.3.28**. Short titles and the summary prompt both cut before "Repeals". The Check for new bills button calls that API.
-- Already on production: `20261014100000_priority_unimportant.sql`, `20261015190000_personal_bill_tags.sql`, and `20261015210000_bill_scrape_run_on_demand.sql`. Apply `20261016170000_one_active_bill_scrape_run.sql` before the API. It is not applied, and it fails if two queued or running scrape rows already exist.
+- Deploy this SPA **with** backend **v0.3.28**. Short titles and the summary prompt both cut before "Repeals". The Check for new bills button calls that API. The Skipped committee warning reads the flag that API writes.
+- Already on production: `20261014100000_priority_unimportant.sql`, `20261015190000_personal_bill_tags.sql`, `20261015210000_bill_scrape_run_on_demand.sql`, and `20261016220000_bill_skipped_committee.sql`. The skipped-committee backfill has already been run. Apply `20261016170000_one_active_bill_scrape_run.sql` before the API. It is not applied, and it fails if two queued or running scrape rows already exist.
+- PIP-1354: redeploy `send-expert-request` and deploy this SPA. Either order works. With the old function, a suggestion generated by the SPA is saved and still does not appear in the email. The function lives in the Supabase project that production and dev share, so the new email goes live for both at once.
 - `20261015190000` already dropped `is_published`. The production SPA still selects that column, so the feed errors until this SPA is deployed. After this SPA is up, undeploy `send-private-visibility-alert`. It is still deployed, and this SPA no longer calls it.
 - Redeploy `submit-expert-response` and `send-expert-request` so an expert can pick Unimportant. Position and Watch are unchanged. The staging note for PIP-1352 said the word Unimportant was still pending Cami's confirmation. It is in this release because that work is already on staging.
 - PIP-1247, PIP-1310, and PIP-1353 are display and query changes. No new migration and no new `VITE_*` variable. Set `VITE_SENTRY_RELEASE=v0.3.25` at build time if using Sentry.
