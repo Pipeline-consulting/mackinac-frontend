@@ -314,7 +314,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -405,14 +405,14 @@ export default function ChatPage() {
     setIsLoadingConversation(false);
     setWebSearchEnabled(true);
 
-    openTabs.forEach((tab) => closeTab(tab.id));
+    closeAllTabs();
 
     sessionStorage.removeItem("forceNewChat");
     sessionStorage.removeItem("activeConversationId");
     sessionStorage.removeItem(snapshotStorageKey);
 
     navigate("/chat", { replace: true });
-  }, [openTabs, closeTab, navigate, snapshotStorageKey]);
+  }, [closeAllTabs, navigate, snapshotStorageKey]);
 
   useEffect(() => {
     const isForcedNewChat =
@@ -492,21 +492,32 @@ export default function ChatPage() {
     closeTab(tabId);
   }, [captureChatScrollPosition, closeTab]);
 
+  const closeAllDocumentTabs = useCallback(() => {
+    captureChatScrollPosition();
+    closeAllTabs();
+  }, [captureChatScrollPosition, closeAllTabs]);
+
   useLayoutEffect(() => {
     const container = chatContainerRef.current;
     if (!container) return;
 
+    // The container is `scroll-smooth`; jump straight back instead of animating
+    // up from the top of the rebuilt container.
+    const previousBehavior = container.style.scrollBehavior;
+    container.style.scrollBehavior = "auto";
     container.scrollTop = chatScrollTopRef.current;
+    container.style.scrollBehavior = previousBehavior;
   }, [isDocumentPanelOpen]);
 
-  // Attach scroll listener
+  // Attach scroll listener. Opening or closing the document panel moves the chat
+  // into a different parent, which rebuilds the scroll container, so re-attach.
   useEffect(() => {
     const container = chatContainerRef.current;
     if (container) {
       container.addEventListener('scroll', handleScroll);
       return () => container.removeEventListener('scroll', handleScroll);
     }
-  }, [handleScroll]);
+  }, [handleScroll, isDocumentPanelOpen]);
 
   // Determine if we should show the welcome screen
   // Don't show welcome screen when loading a conversation from URL parameter
@@ -2581,6 +2592,7 @@ export default function ChatPage() {
                   activeTabId={activeTabId}
                   onTabClick={setActiveTab}
                   onTabClose={closeDocumentTab}
+                  onCloseAll={closeAllDocumentTabs}
                 />
                 {activeTabId && (
                   <div className="flex-1 overflow-hidden">
