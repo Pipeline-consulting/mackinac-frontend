@@ -11,6 +11,12 @@ import {
   type BillPriority,
   type McppPositionValue,
 } from "@/data/bills";
+import {
+  POSITION_DEFINITIONS,
+  PRIORITY_DEFINITIONS,
+  PRIORITY_DEFINITIONS_NOTE,
+  type BillDefinition,
+} from "@/data/billDefinitions";
 import { cn } from "@/lib/utils";
 
 const POSITIONS = new Set(POSITION_OPTIONS.map((o) => o.value));
@@ -215,6 +221,7 @@ export default function ExpertResponsePage() {
                           ? "bg-red-700 text-white border-red-700"
                           : "bg-slate-900 text-white border-slate-900"
                       }
+                      description={definitionOf(POSITION_DEFINITIONS, option.value)}
                       onClick={() => setPosition(option.value)}
                     >
                       {option.label}
@@ -223,15 +230,21 @@ export default function ExpertResponsePage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wide">
-                  Priority
-                </p>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide">
+                    Priority
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {PRIORITY_DEFINITIONS_NOTE}
+                  </p>
+                </div>
                 <div className="flex flex-col gap-1.5">
                   {PRIORITY_OPTIONS.map((option) => (
                     <ChoiceButton
                       key={option.value}
                       selected={priority === option.value}
                       selectedClassName="bg-slate-900 text-white border-slate-900"
+                      description={definitionOf(PRIORITY_DEFINITIONS, option.value)}
                       onClick={() => setPriority(option.value)}
                     >
                       {option.label}
@@ -278,14 +291,24 @@ export default function ExpertResponsePage() {
   );
 }
 
+function definitionOf(
+  definitions: readonly BillDefinition[],
+  value: string
+): string | null {
+  return definitions.find((item) => item.value === value)?.definition ?? null;
+}
+
 function ChoiceButton({
   selected,
   selectedClassName,
+  description,
   onClick,
   children,
 }: {
   selected: boolean;
   selectedClassName: string;
+  /** What the choice means (PIP-1327), under its label. */
+  description?: string | null;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -300,6 +323,16 @@ function ChoiceButton({
     >
       {children}
       {selected ? " ✓" : ""}
+      {description && (
+        <span
+          className={cn(
+            "mt-0.5 block text-xs font-normal leading-snug",
+            selected ? "text-white/80" : "text-slate-500"
+          )}
+        >
+          {description}
+        </span>
+      )}
     </button>
   );
 }

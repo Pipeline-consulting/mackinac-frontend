@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import { PositionSelect } from "@/components/feed/PositionSelect";
+import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import {
   DEPARTMENT_LABELS,
   type FeedBill,
@@ -48,7 +49,11 @@ export function BillCard({
     <Card
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(bill.id)}
+      onClick={(e) => {
+        // A control inside the card that handled the click (the definitions
+        // helper) marks it so; anything else opens the bill.
+        if (!e.defaultPrevented) onOpen(bill.id);
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -80,7 +85,7 @@ export function BillCard({
             {bill.isWatched && (
               <span
                 className="inline-flex items-center gap-0.5 rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700"
-                title="Watching"
+                title={WATCHING_TOOLTIP}
               >
                 <Eye className="h-2.5 w-2.5" />
                 Watch
