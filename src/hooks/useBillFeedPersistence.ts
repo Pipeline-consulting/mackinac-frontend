@@ -17,9 +17,12 @@ type Phase = "loading" | "restoring" | "ready";
  *
  * Opening the feed with none of them in the URL restores what the user last had.
  * The default view is used only when nothing was ever saved; otherwise it is
- * where the Clear buttons go. A URL that names any feed param wins, so shared
- * links and deep links behave as before; `bill_id` is never touched. After
- * that, every change to the URL is saved.
+ * where the Clear buttons go. A URL that names any feed param is shown as-is, so
+ * shared links and deep links behave as before; `bill_id` is never touched.
+ *
+ * Only changes the user makes on this visit are saved. Landing on a link (e.g.
+ * Backfill's `/feed?cycle=…`) must not replace the remembered filters, so the
+ * URL the visit starts on is the baseline, not something to save.
  *
  * Returns `true` once the URL is settled and the feed can fetch. Until then the
  * page should not query bills, or it would flash the unfiltered list first.
@@ -43,23 +46,31 @@ export function useBillFeedPersistence(
 
   useEffect(() => {
     if (phase !== "loading" || !loaded) return;
-    lastSaved.current = canonicalFeedQuery(state.data ?? "");
 
+    // `undefined` means the read failed, so what was saved is unknown. Restoring
+    // nothing (not even the default view) keeps the stored filters intact.
     // `??`, not `||`: a saved "" means the user cleared everything on purpose.
     const defaultQuery = views.data?.find((view) => view.isDefault)?.query;
-    const target = canonicalFeedQuery(state.data ?? defaultQuery ?? "");
+    const target =
+      state.data === undefined
+        ? ""
+        : canonicalFeedQuery(state.data ?? defaultQuery ?? "");
     if (!bare || !target) {
+      lastSaved.current = current;
       setPhase("ready");
       return;
     }
     update.current((params) => applyFeedQuery(params, target));
     setPhase("restoring");
-  }, [phase, loaded, bare, state.data, views.data]);
+  }, [phase, loaded, bare, current, state.data, views.data]);
 
   // Hold the feed back until the URL carries the restored query. Any non-empty
   // query ends the wait, so a click that lands first cannot leave it stuck.
   useEffect(() => {
-    if (phase === "restoring" && current !== "") setPhase("ready");
+    if (phase === "restoring" && current !== "") {
+      lastSaved.current = current;
+      setPhase("ready");
+    }
   }, [phase, current]);
 
   useEffect(() => {
