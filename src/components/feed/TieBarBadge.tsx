@@ -11,27 +11,26 @@ interface TieBarBadgeProps {
 }
 
 /**
- * "Tie-barred (n)" on a feed card (PIP-1316). Hover names the other bills;
- * a click lists them as links. Events stop here so the card does not also
- * open the bill underneath.
+ * "Tie-barred (n)" on a feed card (PIP-1316), n being the whole package, the
+ * same count bill detail and the apply dialog show. A click lists the other
+ * bills as links; there is no hover tooltip, so the names show once, in one
+ * style. Events stop here so the card does not also open the bill underneath.
  */
 export function TieBarBadge({ billId, pkg, onOpenBill }: TieBarBadgeProps) {
   const [open, setOpen] = useState(false);
   const others = pkg.members.filter((member) => member.id !== billId);
-  const names = others.map((member) => member.key).join(", ");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          title={`Tie-barred with ${names}`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Link2 className="h-2.5 w-2.5" />
-          Tie-barred ({others.length})
+          Tie-barred ({pkg.members.length})
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -42,7 +41,8 @@ export function TieBarBadge({ billId, pkg, onOpenBill }: TieBarBadgeProps) {
       >
         <p className="text-xs font-semibold">Tie-barred package</p>
         <p className="mb-2 text-[11px] text-muted-foreground">
-          These bills only take effect together.
+          This bill and {others.length} other {others.length === 1 ? "bill" : "bills"} only take
+          effect together.
         </p>
         <ul className="max-h-56 space-y-0.5 overflow-y-auto">
           {others.map((member) => (

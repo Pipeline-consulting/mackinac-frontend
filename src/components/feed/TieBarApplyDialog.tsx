@@ -132,6 +132,14 @@ export function TieBarApplyDialog({
   // A failed read cannot show conflicts, so nothing beyond this bill is saved.
   const packageTargets = applyToPackage && fresh ? [...selected] : [];
   const targetIds = [billId, ...packageTargets];
+  // A bill already set to something else is left alone unless ticked, so
+  // "all n bills" would overstate what Save does.
+  const someDiffer =
+    fresh &&
+    trackedOthers.some((member) => {
+      const current = states.data?.get(member.id!)?.[field] ?? null;
+      return current !== null && current !== value;
+    });
 
   const handleSave = () => {
     save.mutate(
@@ -186,9 +194,11 @@ export function TieBarApplyDialog({
             onCheckedChange={(checked) => setApplyToPackage(checked === true)}
           />
           <span className="text-sm font-medium">
-            {pkg
-              ? `Apply to all ${trackedOthers.length + 1} bills in this package`
-              : "Apply to all bills in this package"}
+            {someDiffer
+              ? "Apply to the bills that are not set yet. Tick a bill below to replace its current value."
+              : pkg
+                ? `Apply to all ${trackedOthers.length + 1} bills in this package`
+                : "Apply to all bills in this package"}
           </span>
         </label>
 

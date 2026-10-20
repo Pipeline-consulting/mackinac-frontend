@@ -7,6 +7,13 @@ import { STATUS_BADGE_COLORS } from "@/data/bills";
 import { useTieBarMemberStates } from "@/hooks/useTieBarPackages";
 import type { TieBarPackage } from "@/lib/tieBars";
 
+/**
+ * Lists with more than four other bills collapse behind "Show all n bills"
+ * (HB 5016 has 15), so a long package does not push the rest of the bill
+ * down. Smaller ones, the common case, stay open.
+ */
+const COLLAPSE_OVER = 5;
+
 interface TieBarPackageRowProps {
   billId: string;
   pkg: TieBarPackage;
@@ -24,6 +31,62 @@ export function TieBarPackageRow({ billId, pkg, onOpenBill }: TieBarPackageRowPr
   const index = tracked.findIndex((member) => member.id === billId);
   const prev = index > 0 ? tracked[index - 1] : null;
   const next = index >= 0 && index < tracked.length - 1 ? tracked[index + 1] : null;
+
+  const list = (
+    <ul className="max-h-56 divide-y divide-indigo-100 overflow-y-auto rounded-md border border-indigo-100 bg-background">
+      {pkg.members.map((member) => {
+        const state = member.id ? states.data?.get(member.id) : undefined;
+        const isCurrent = member.id === billId;
+        const position = state?.position ? POSITION_STYLES[state.position] : null;
+        return (
+          <li
+            key={member.key}
+            className={cn("flex items-center gap-2 px-2.5 py-1.5 text-xs", isCurrent && "bg-indigo-50")}
+          >
+            {member.id && onOpenBill && !isCurrent ? (
+              <button
+                type="button"
+                onClick={() => onOpenBill(member.id!)}
+                className="shrink-0 font-semibold text-shakespeare-600 hover:underline"
+              >
+                {member.key}
+              </button>
+            ) : (
+              <span className={cn("shrink-0 font-semibold", !member.id && "text-muted-foreground")}>
+                {member.key}
+              </span>
+            )}
+            {isCurrent && <span className="shrink-0 text-[10px] text-indigo-700">This bill</span>}
+            <span className="min-w-0 flex-1 truncate text-muted-foreground" title={state?.shortTitle}>
+              {member.id ? state?.shortTitle ?? "" : "Not in the tracker"}
+            </span>
+            {state && (
+              <span
+                className={cn(
+                  "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                  STATUS_BADGE_COLORS[state.statusLabel] || "bg-slate-100 text-slate-600"
+                )}
+              >
+                {state.statusLabel}
+              </span>
+            )}
+            {state && (
+              <span
+                className={cn(
+                  "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium",
+                  position && state.position
+                    ? cn("text-white", OPTION_ICON_BG[state.position])
+                    : "border text-muted-foreground"
+                )}
+              >
+                {position?.label ?? "No position set"}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <section aria-label="Tie-barred package" className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3">
@@ -68,59 +131,18 @@ export function TieBarPackageRow({ billId, pkg, onOpenBill }: TieBarPackageRowPr
         )}
       </div>
 
-      <ul className="max-h-56 divide-y divide-indigo-100 overflow-y-auto rounded-md border border-indigo-100 bg-background">
-        {pkg.members.map((member) => {
-          const state = member.id ? states.data?.get(member.id) : undefined;
-          const isCurrent = member.id === billId;
-          const position = state?.position ? POSITION_STYLES[state.position] : null;
-          return (
-            <li
-              key={member.key}
-              className={cn("flex items-center gap-2 px-2.5 py-1.5 text-xs", isCurrent && "bg-indigo-50")}
-            >
-              {member.id && onOpenBill && !isCurrent ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenBill(member.id!)}
-                  className="shrink-0 font-semibold text-shakespeare-600 hover:underline"
-                >
-                  {member.key}
-                </button>
-              ) : (
-                <span className={cn("shrink-0 font-semibold", !member.id && "text-muted-foreground")}>
-                  {member.key}
-                </span>
-              )}
-              {isCurrent && <span className="shrink-0 text-[10px] text-indigo-700">This bill</span>}
-              <span className="min-w-0 flex-1 truncate text-muted-foreground" title={state?.shortTitle}>
-                {member.id ? state?.shortTitle ?? "" : "Not in the tracker"}
-              </span>
-              {state && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                    STATUS_BADGE_COLORS[state.statusLabel] || "bg-slate-100 text-slate-600"
-                  )}
-                >
-                  {state.statusLabel}
-                </span>
-              )}
-              {state && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium",
-                    position && state.position
-                      ? cn("text-white", OPTION_ICON_BG[state.position])
-                      : "border text-muted-foreground"
-                  )}
-                >
-                  {position?.label ?? "No position set"}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {pkg.members.length > COLLAPSE_OVER ? (
+        // Same open/close pattern as "Show full official title" in the header.
+        <details className="group">
+          <summary className="cursor-pointer select-none text-xs text-muted-foreground hover:text-foreground">
+            <span className="group-open:hidden">Show all {pkg.members.length} bills</span>
+            <span className="hidden group-open:inline">Hide all {pkg.members.length} bills</span>
+          </summary>
+          <div className="mt-2">{list}</div>
+        </details>
+      ) : (
+        list
+      )}
     </section>
   );
 }
