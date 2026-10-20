@@ -18,7 +18,16 @@ interface UseTieBarApplyInput {
  */
 export function useTieBarApply({ billId, title, pkg, packagesPending }: UseTieBarApplyInput) {
   const [change, setChange] = useState<TieBarChange | null>(null);
-  useEffect(() => setChange(null), [billId]);
+  // A change made before packages loaded on a bill with no clause of its own:
+  // only other titles can say whether it is in a package, so it waits.
+  const [queued, setQueued] = useState<{
+    change: TieBarChange;
+    saveThisBillOnly: () => void;
+  } | null>(null);
+  useEffect(() => {
+    setChange(null);
+    setQueued(null);
+  }, [billId]);
 
   const hasOwnClause = useMemo(() => parseTieBarRefs(title).length > 0, [title]);
   const inPackage = Boolean(pkg?.members.some((member) => member.id && member.id !== billId));
@@ -29,16 +38,32 @@ export function useTieBarApply({ billId, title, pkg, packagesPending }: UseTieBa
 
   const request = useCallback(
     (next: TieBarChange, saveThisBillOnly: () => void) => {
-      if (!offersPackage) {
-        saveThisBillOnly();
+      if (offersPackage) {
+        // After the menu or select has closed: a dialog opened while Radix is
+        // still closing it can leave the page unclickable.
+        setTimeout(() => setChange(next), 0);
         return;
       }
-      // After the menu or select has closed: a dialog opened while Radix is
-      // still closing it can leave the page unclickable.
-      setTimeout(() => setChange(next), 0);
+      // A bill only named by another bill's clause (HB 4033 by HB 4034) has
+      // nothing in its own title; until packages load it may still be in one.
+      if (packagesPending) {
+        setQueued({ change: next, saveThisBillOnly });
+        return;
+      }
+      saveThisBillOnly();
     },
-    [offersPackage]
+    [offersPackage, packagesPending]
   );
+
+  // Packages resolved: a queued change goes to the dialog if the bill turned
+  // out to be in a package, otherwise it saves as it would have. A failed
+  // package load also ends here and saves the one bill.
+  useEffect(() => {
+    if (!queued || packagesPending) return;
+    setQueued(null);
+    if (inPackage) setChange(queued.change);
+    else queued.saveThisBillOnly();
+  }, [queued, packagesPending, inPackage]);
 
   return {
     offersPackage,

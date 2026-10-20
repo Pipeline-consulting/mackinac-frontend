@@ -236,6 +236,13 @@ export function useUpsertMcppPackage() {
         .select("set_by, set_at");
 
       if (error) throw error;
+      // One statement, so a short count should not happen; if it ever does,
+      // say so rather than report the whole package as saved.
+      if ((data?.length ?? 0) !== payload.length) {
+        throw new Error(
+          `Saved ${data?.length ?? 0} of ${payload.length} bills. Reload the bill to check the package.`
+        );
+      }
       return (data?.[0] ?? { set_by: user?.id ?? null, set_at: setAt }) as DbMcppPosition;
     },
     onSuccess: async (data, variables) => {

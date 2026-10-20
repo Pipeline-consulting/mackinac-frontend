@@ -139,6 +139,11 @@ export interface TieBarMemberState {
   department: BillDepartment | null;
 }
 
+/**
+ * The row the select below returns. The generated types cannot read an
+ * embedded select string, so the embed's shape (`mcpp_positions(position,
+ * priority, department)`, one row or none) comes from DbBill instead.
+ */
 type MemberRow = Pick<DbBill, "id" | "bill_type" | "bill_number" | "title" | "status" | "mcpp_positions">;
 
 /** Current status, position, priority and department of package bills, by id. */
@@ -147,7 +152,10 @@ export function useTieBarMemberStates(ids: string[], enabled = true) {
   return useQuery({
     queryKey: ["bills", "tie-bar-members", sortedIds],
     enabled: enabled && sortedIds.length > 0,
-    staleTime: 0,
+    // Saves invalidate this, so the Package row can reuse it while moving
+    // through the package. The apply dialog does not rely on it: it always
+    // refetches when it opens.
+    staleTime: 30_000,
     queryFn: async (): Promise<Map<string, TieBarMemberState>> => {
       const { data, error } = await supabase
         .from("bills")
