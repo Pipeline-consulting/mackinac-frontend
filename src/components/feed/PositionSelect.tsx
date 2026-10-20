@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -70,6 +71,8 @@ interface PositionSelectProps {
    * tie-barred package first (PIP-1316).
    */
   onPick?: (position: McppPositionValue) => void;
+  /** Disables it while a save made through onPick (not tracked here) runs. */
+  disabled?: boolean;
 }
 
 export function PositionSelect({
@@ -78,8 +81,10 @@ export function PositionSelect({
   className,
   size = "sm",
   onPick,
+  disabled = false,
 }: PositionSelectProps) {
-  const { mutate, isPending } = useUpsertMcppPosition();
+  const { mutate, isPending: savingHere } = useUpsertMcppPosition();
+  const isPending = savingHere || disabled;
   // Unknown/legacy DB values must not crash the feed (MACKINAC-FRONTEND-7).
   const style = (value && POSITION_STYLES[value]) || UNSET_STYLE;
 
@@ -101,7 +106,7 @@ export function PositionSelect({
           )}
         >
           {style.icon}
-          <span className="whitespace-nowrap">{style.label}</span>
+          <span className="truncate">{style.label}</span>
           <ChevronDown
             className={cn(
               "ml-auto shrink-0 opacity-80",
@@ -137,6 +142,7 @@ export function PositionSelect({
                 {optStyle.icon}
               </span>
               {opt.label}
+              {opt.value === value && <Check className="ml-auto h-3.5 w-3.5" aria-label="Current" />}
             </DropdownMenuItem>
           );
         })}

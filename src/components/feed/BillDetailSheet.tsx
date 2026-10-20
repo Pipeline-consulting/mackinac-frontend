@@ -162,12 +162,15 @@ export function BillDetailSheet({
     pkg: tieBarPackage,
     packagesPending: tieBarPackages.pending,
   });
-  // Position, priority and department share the apply-to-package choice.
+  // Position, priority and department share the apply-to-package choice. As on
+  // the feed card, re-picking the current value still offers the package but
+  // does not resave this bill on its own.
   const changeOrOfferPackage = (change: TieBarChange) => {
     if (!bill) return;
-    tieBar.request(change, () =>
-      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value })
-    );
+    tieBar.request(change, () => {
+      if (change.value === bill[change.field]) return;
+      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
+    });
   };
   const mclRefDocs = useMclRefDocs(
     (bill?.mclRefs ?? []).map(mclSectionFromToken)
