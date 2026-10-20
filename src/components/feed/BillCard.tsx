@@ -4,6 +4,11 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import { PositionSelect } from "@/components/feed/PositionSelect";
+import { TieBarApplyDialog } from "@/components/feed/TieBarApplyDialog";
+import { TieBarBadge } from "@/components/feed/TieBarBadge";
+import { useTieBarApply } from "@/hooks/useTieBarApply";
+import { useUpsertMcppPosition } from "@/hooks/useMcppPosition";
+import type { TieBarPackage } from "@/lib/tieBars";
 import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import {
   DEPARTMENT_LABELS,
@@ -22,6 +27,10 @@ interface BillCardProps {
   tags?: { id: string; name: string }[];
   /** Show the bill's legislative session. Used when the feed spans every cycle. */
   showSession?: boolean;
+  /** The bill's tie-barred package, when it has one (PIP-1316). */
+  tieBarPackage?: TieBarPackage;
+  /** Packages are still loading, so a missing one may only be "not yet". */
+  tieBarPackagesPending?: boolean;
   onOpen: (billId: string) => void;
 }
 
@@ -36,8 +45,17 @@ export function BillCard({
   bill,
   tags = [],
   showSession = false,
+  tieBarPackage,
+  tieBarPackagesPending = false,
   onOpen,
 }: BillCardProps) {
+  const upsertPosition = useUpsertMcppPosition();
+  const tieBar = useTieBarApply({
+    billId: bill.id,
+    title: bill.title,
+    pkg: tieBarPackage,
+    packagesPending: tieBarPackagesPending,
+  });
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
     ? impactAreaBorderClass(primaryImpact)
@@ -50,11 +68,15 @@ export function BillCard({
       role="button"
       tabIndex={0}
       onClick={(e) => {
+        // Portaled popups (menus, dialogs) bubble through React but are not
+        // inside the card in the DOM; only clicks on the card itself open it.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         // A control inside the card that handled the click (the definitions
         // helper) marks it so; anything else opens the bill.
         if (!e.defaultPrevented) onOpen(bill.id);
       }}
       onKeyDown={(e) => {
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen(bill.id);
@@ -82,6 +104,9 @@ export function BillCard({
             <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
               {bill.chamber}
             </Badge>
+            {tieBarPackage && (
+              <TieBarBadge billId={bill.id} pkg={tieBarPackage} onOpenBill={onOpen} />
+            )}
             {bill.isWatched && (
               <span
                 className="inline-flex items-center gap-0.5 rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700"
@@ -199,7 +224,18 @@ export function BillCard({
             exclusionTopics={bill.relevanceExclusionTopics}
             algoVersion={bill.relevanceAlgoVersion}
           />
-          <PositionSelect billId={bill.id} value={bill.position} />
+          <PositionSelect
+            billId={bill.id}
+            value={bill.position}
+            onPick={(position) =>
+              tieBar.request({ field: "position", value: position }, () =>
+                upsertPosition.mutate({ billId: bill.id, position })
+              )
+            }
+          />
+          {(tieBar.offersPackage || tieBar.dialog.open) && (
+            <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
+          )}
         </div>
       </div>
     </Card>

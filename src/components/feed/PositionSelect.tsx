@@ -65,6 +65,11 @@ interface PositionSelectProps {
   className?: string;
   /** Compact sizing for feed cards. */
   size?: "sm" | "md";
+  /**
+   * Handles a pick instead of saving it here, e.g. to offer the bill's
+   * tie-barred package first (PIP-1316).
+   */
+  onPick?: (position: McppPositionValue) => void;
 }
 
 export function PositionSelect({
@@ -72,6 +77,7 @@ export function PositionSelect({
   value,
   className,
   size = "sm",
+  onPick,
 }: PositionSelectProps) {
   const { mutate, isPending } = useUpsertMcppPosition();
   // Unknown/legacy DB values must not crash the feed (MACKINAC-FRONTEND-7).
@@ -117,7 +123,8 @@ export function PositionSelect({
               disabled={isPending}
               onClick={(e) => {
                 e.stopPropagation();
-                mutate({ billId, position: opt.value });
+                if (onPick) onPick(opt.value);
+                else mutate({ billId, position: opt.value });
               }}
               className="gap-2 cursor-pointer"
             >

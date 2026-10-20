@@ -52,6 +52,7 @@ import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useExperts } from "@/hooks/useExperts";
+import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import {
   FEED_QUERY_KEYS,
   FEED_SIDEBAR_KEYS,
@@ -274,6 +275,7 @@ export default function FeedPage() {
   const totalCount = data?.totalCount ?? 0;
   const loadedCount = data?.loadedCount ?? bills.length;
   const { data: tagsByBill = {} } = useBillTagsForBills(bills.map((bill) => bill.id));
+  const tieBarPackages = useTieBarPackages(bills.map((bill) => bill.legislativeCycle));
 
   const groupedBills = useMemo(() => {
     if (sort !== "newest" && sort !== "oldest") return null;
@@ -649,6 +651,8 @@ export default function FeedPage() {
                           bill={bill}
                           tags={tagsByBill[bill.id]}
                           showSession={allSessions}
+                          tieBarPackage={tieBarPackages.packageFor(bill.id)}
+                          tieBarPackagesPending={tieBarPackages.pending}
                           onOpen={handleOpenBill}
                         />
                       ))}
@@ -664,6 +668,8 @@ export default function FeedPage() {
                     bill={bill}
                     tags={tagsByBill[bill.id]}
                     showSession={allSessions}
+                    tieBarPackage={tieBarPackages.packageFor(bill.id)}
+                          tieBarPackagesPending={tieBarPackages.pending}
                     onOpen={handleOpenBill}
                   />
                 ))}
@@ -705,6 +711,7 @@ export default function FeedPage() {
         billId={selectedBillId}
         open={detailOpen}
         onOpenChange={handleDetailOpenChange}
+        onOpenBill={handleOpenBill}
       />
     </div>
   );
