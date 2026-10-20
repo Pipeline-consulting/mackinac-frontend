@@ -30,3 +30,4 @@ test/
 tests/
 
 supabase/.temp/
+supabase/.branches/
