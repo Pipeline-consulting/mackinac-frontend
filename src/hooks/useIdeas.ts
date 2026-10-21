@@ -80,7 +80,7 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
 
       // Filter by search
       if (search.trim()) {
-        const searchLower = search.toLowerCase();
+        const searchLower = search.trim().toLowerCase();
         enrichedIdeas = enrichedIdeas.filter(idea =>
           idea.title.toLowerCase().includes(searchLower) ||
           (idea.description?.toLowerCase().includes(searchLower) ?? false)
@@ -98,7 +98,9 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
 
       return enrichedIdeas;
     },
-    enabled: true,
+    // Without a user id the user_id filter above is skipped, so My Feedback would
+    // list everyone's items. Wait for the id (it is in the query key).
+    enabled: filter !== 'my_ideas' || Boolean(user?.id),
   });
 }
 

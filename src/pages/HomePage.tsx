@@ -38,7 +38,7 @@ export default function HomePage() {
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
   
   // Document tabs state
-  const { openTabs, activeTabId, openTab, closeTab, setActiveTab: setActiveDocTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab } = useDocumentTabs();
   
   // MAC Navigation state
   const [macDepartments, setMacDepartments] = useState<DropdownDepartment[]>([]);
@@ -577,6 +577,7 @@ export default function HomePage() {
                   activeTabId={activeTabId}
                   onTabClick={setActiveDocTab}
                   onTabClose={closeTab}
+                  onCloseAll={closeAllTabs}
                 />
                 {activeTabId && (
                   <div className="flex-1 min-h-0 overflow-hidden">

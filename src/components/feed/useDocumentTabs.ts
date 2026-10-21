@@ -26,7 +26,6 @@ export function useDocumentTabs() {
       // Check if tab already exists
       const existingIndex = prev.findIndex(tab => tab.id === doc.id);
       if (existingIndex !== -1) {
-        setActiveTabId(doc.id);
         // File tab ids are derived from the storage pathname, so the signed url in
         // doc may be a freshly re-signed one even though the tab already existed.
         // Merge it in so the viewer never keeps using an expired token.
@@ -37,30 +36,37 @@ export function useDocumentTabs() {
         }
         return prev;
       }
-      setActiveTabId(doc.id);
       return [...prev, doc];
     });
+    // Outside the updater: an updater runs later, during render, so setting the
+    // active tab inside it landed after a caller's own setActiveTab (a restored
+    // chat opened on its last tab instead of the one that was active).
+    setActiveTabId(doc.id);
   }, []);
 
   const closeTab = useCallback((tabId: string) => {
     setOpenTabs(prev => {
+      const closedIndex = prev.findIndex(tab => tab.id === tabId);
+      if (closedIndex === -1) return prev;
       const newTabs = prev.filter(tab => tab.id !== tabId);
-      
-      // If closing the active tab, switch to the previous tab or null
-      if (activeTabId === tabId) {
-        const closedIndex = prev.findIndex(tab => tab.id === tabId);
-        if (newTabs.length > 0) {
-          // Try to select the tab before the closed one, or the first tab
-          const newActiveIndex = Math.min(closedIndex, newTabs.length - 1);
-          setActiveTabId(newTabs[newActiveIndex >= 0 ? newActiveIndex : 0]?.id || null);
-        } else {
-          setActiveTabId(null);
-        }
-      }
-      
+
+      // Reads the current active tab, not a closure copy, so several closes in a
+      // row cannot leave it on a tab that is already gone. If the active tab is
+      // closed, the one now at its index (or the last) becomes active.
+      setActiveTabId(currentActive => {
+        if (currentActive !== tabId) return currentActive;
+        if (newTabs.length === 0) return null;
+        return newTabs[Math.min(closedIndex, newTabs.length - 1)].id;
+      });
+
       return newTabs;
     });
-  }, [activeTabId]);
+  }, []);
+
+  const closeAllTabs = useCallback(() => {
+    setOpenTabs([]);
+    setActiveTabId(null);
+  }, []);
 
   const setActiveTab = useCallback((tabId: string) => {
     setActiveTabId(tabId);
@@ -71,6 +77,7 @@ export function useDocumentTabs() {
     activeTabId,
     openTab,
     closeTab,
+    closeAllTabs,
     setActiveTab,
   };
 }
