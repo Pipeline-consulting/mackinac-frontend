@@ -214,6 +214,23 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
 // File tabs carry a signed URL, which goes stale and must never be restored from a
 // snapshot (unlike regulation tabs, which only store an id and refetch their content).
 // Re-clicking the citation reopens the tab with a fresh URL instead.
+const DOCUMENT_ID_RE = /^[0-9a-f]{24}$/i;
+const DOCUMENT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function regulationPathForSource(source: { id?: string; url?: string; document_url?: string }): string | undefined {
+  const explicit = source.document_url || source.url;
+  if (explicit) return explicit;
+  const id = source.id || "";
+  if (DOCUMENT_ID_RE.test(id) || DOCUMENT_UUID_RE.test(id)) {
+    return `/regulation/${id}`;
+  }
+  return undefined;
+}
+
+function sourceSnippetText(content: unknown): string {
+  return String(content ?? "").replace(/\*\*/g, "");
+}
+
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
   return rawTabs.filter((tab): tab is DocumentTab => {
@@ -2325,8 +2342,7 @@ export default function ChatPage() {
                   </summary>
                   <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
-                      const sourceUrl = source.document_url || source.url ||
-                        (source.id && /^[0-9a-f]{24}$/i.test(source.id) ? `/regulation/${source.id}` : undefined);
+                      const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
@@ -2359,7 +2375,7 @@ export default function ChatPage() {
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                            {source.content.slice(0, 150)}...
+                            {sourceSnippetText(source.content).slice(0, 150)}...
                           </div>}
                         </div>
                       );
