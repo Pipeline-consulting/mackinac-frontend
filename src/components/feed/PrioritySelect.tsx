@@ -96,7 +96,7 @@ export function PrioritySelect({
           )}
         >
           {style.icon}
-          <span className="truncate whitespace-nowrap">{label}</span>
+          <span className="truncate">{label}</span>
           <ChevronDown className="ml-auto h-3 w-3 shrink-0 opacity-80" />
         </button>
       </DropdownMenuTrigger>
