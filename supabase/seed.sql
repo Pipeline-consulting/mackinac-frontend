@@ -134,3 +134,52 @@ select public.refresh_bill_document_search(
   array['11111111-1111-4111-8111-111111111111']::uuid[],
   null
 );
+
+-- Tie-barred packages (PIP-1316). HB 6061-6065 list each other, as the real
+-- titles do. HB 4034 names HB 4033, which names nobody: a one-way tie-bar
+-- still puts both in one package. HB 6063 already has Support, so applying a
+-- position to the package has a conflict to show. HB 5016-5021 is a six-bill
+-- package, long enough for bill detail to collapse its list (only HB 5016
+-- names all five; the others name HB 5016 back).
+insert into public.bills (
+  id, bill_type, bill_number, legislative_cycle, title, description,
+  sponsor, status, status_raw, last_action, last_action_at, introduced_date,
+  impact_areas, source_id
+)
+select
+  id::uuid, 'HB', num, '2025-2026',
+  subject || ' TIE BAR WITH: ' || tie_bar,
+  'Local fixture for the tie-barred package view.',
+  'Local Sponsor', 'in_committee', 'In committee (local fixture)',
+  'Referred to the Committee on Finance', '2026-03-10', '2026-03-10',
+  array['Taxes'], '2025-HB-' || num
+from (values
+  ('61616161-6061-4061-8061-000000006061', '6061', 'Local fixture: student loan credit for workers who stayed; provide for.', 'HB 6062''26, HB 6063''26, HB 6064''26, HB 6065''26'),
+  ('61616161-6062-4062-8062-000000006062', '6062', 'Local fixture: student loan credit for workers who relocated; provide for.', 'HB 6061''26, HB 6063''26, HB 6064''26, HB 6065''26'),
+  ('61616161-6063-4063-8063-000000006063', '6063', 'Local fixture: employer student loan credit, graduates; provide for.', 'HB 6061''26, HB 6062''26, HB 6064''26, HB 6065''26'),
+  ('61616161-6064-4064-8064-000000006064', '6064', 'Local fixture: employer student loan credit, non-graduates; provide for.', 'HB 6061''26, HB 6062''26, HB 6063''26, HB 6065''26'),
+  ('61616161-6065-4065-8065-000000006065', '6065', 'Local fixture: make it in Michigan tax credit program; create.', 'HB 6061''26, HB 6062''26, HB 6063''26, HB 6064''26'),
+  ('40344034-4034-4034-8034-000000004034', '4034', 'Local fixture: conforming amendment to the sales tax act; provide for.', 'HB 4033''25'),
+  ('50165016-5016-4016-8016-000000005016', '5016', 'Local fixture: school aid budget; make appropriations.', 'HB 5017''25, HB 5018''25, HB 5019''25, HB 5020''25, HB 5021''25'),
+  ('50175017-5017-4017-8017-000000005017', '5017', 'Local fixture: school aid budget, transportation; provide for.', 'HB 5016''25'),
+  ('50185018-5018-4018-8018-000000005018', '5018', 'Local fixture: school aid budget, special education; provide for.', 'HB 5016''25'),
+  ('50195019-5019-4019-8019-000000005019', '5019', 'Local fixture: school aid budget, at-risk pupils; provide for.', 'HB 5016''25'),
+  ('50205020-5020-4020-8020-000000005020', '5020', 'Local fixture: school aid budget, literacy coaches; provide for.', 'HB 5016''25'),
+  ('50215021-5021-4021-8021-000000005021', '5021', 'Local fixture: school aid budget, school safety; provide for.', 'HB 5016''25')
+) as fixture(id, num, subject, tie_bar);
+
+insert into public.bills (
+  id, bill_type, bill_number, legislative_cycle, title, description,
+  sponsor, status, status_raw, last_action, last_action_at, introduced_date,
+  impact_areas, source_id
+) values (
+  '40334033-4033-4033-8033-000000004033', 'HB', '4033', '2025-2026',
+  'Local fixture: sales tax exemption for a local program; provide for.',
+  'Local fixture: names no tie-bar itself; HB 4034 names it.',
+  'Local Sponsor', 'committee_passed', 'Reported (local fixture)',
+  'Reported with recommendation', '2026-03-12', '2026-02-20',
+  array['Taxes'], '2025-HB-4033'
+);
+
+insert into public.mcpp_positions (bill_id, position, priority, department, is_watched)
+values ('61616161-6063-4063-8063-000000006063', 'support', 'medium', array['fiscal'], false);

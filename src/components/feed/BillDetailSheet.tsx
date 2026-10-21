@@ -51,6 +51,10 @@ import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { BillUserTags } from "@/components/feed/BillUserTags";
 import { PositionSelect } from "@/components/feed/PositionSelect";
+import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarApplyDialog";
+import { TieBarPackageRow } from "@/components/feed/TieBarPackageRow";
+import { useTieBarApply } from "@/hooks/useTieBarApply";
+import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
@@ -98,12 +102,15 @@ interface BillDetailSheetProps {
   billId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opens another bill in this sheet, e.g. one in the same tie-barred package. */
+  onOpenBill?: (billId: string) => void;
 }
 
 export function BillDetailSheet({
   billId,
   open,
   onOpenChange,
+  onOpenBill,
 }: BillDetailSheetProps) {
   const { data, isLoading, error } = useBillDetail(billId);
   const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
@@ -147,6 +154,21 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  const tieBarPackages = useTieBarPackages(bill ? [bill.legislativeCycle] : []);
+  const tieBarPackage = bill ? tieBarPackages.packageFor(bill.id) : undefined;
+  const tieBar = useTieBarApply({
+    billId: bill?.id ?? "",
+    title: bill?.title ?? "",
+    pkg: tieBarPackage,
+    packagesPending: tieBarPackages.pending,
+  });
+  // Position, priority and department share the apply-to-package choice.
+  const changeOrOfferPackage = (change: TieBarChange) => {
+    if (!bill) return;
+    tieBar.request(change, () =>
+      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value })
+    );
+  };
   const mclRefDocs = useMclRefDocs(
     (bill?.mclRefs ?? []).map(mclSectionFromToken)
   );
@@ -373,6 +395,9 @@ export function BillDetailSheet({
                     value={bill.position}
                     size="md"
                     className="w-full justify-between"
+                    onPick={(position) =>
+                      changeOrOfferPackage({ field: "position", value: position })
+                    }
                   />
                 </ControlField>
 
@@ -380,13 +405,14 @@ export function BillDetailSheet({
                   label="Priority"
                   help={<PriorityDefinitionsHelp />}
                 >
+                  {/* Always controlled ("" shows the placeholder): a pick cancelled
+                      in the package dialog must snap back to the saved value. */}
                   <Select
-                    value={bill.priority ?? undefined}
+                    value={bill.priority ?? ""}
                     onValueChange={(v) =>
-                      upsertPosition.mutate({
-                        billId: bill.id,
-                        priority:
-                          v === PRIORITY_UNSET ? null : (v as BillPriority),
+                      changeOrOfferPackage({
+                        field: "priority",
+                        value: v === PRIORITY_UNSET ? null : (v as BillPriority),
                       })
                     }
                   >
@@ -412,14 +438,14 @@ export function BillDetailSheet({
 
                 <ControlField label="Department">
                   <Select
-                    value={bill.department ?? undefined}
+                    value={bill.department ?? ""}
                     onValueChange={(v) =>
-                      upsertPosition.mutate({
-                        billId: bill.id,
+                      changeOrOfferPackage({
+                        field: "department",
                         // null clears back to the empty-array state; the nine
                         // departments are all real values, so "no department"
                         // needs its own option to be reachable again.
-                        department:
+                        value:
                           v === DEPARTMENT_UNASSIGNED
                             ? null
                             : (v as BillDepartment),
@@ -458,6 +484,13 @@ export function BillDetailSheet({
                   {" · "}
                   {format(new Date(bill.positionSetAt), "MMM d, yyyy · h:mm a")}
                 </p>
+              )}
+
+              {tieBarPackage && (
+                <TieBarPackageRow billId={bill.id} pkg={tieBarPackage} onOpenBill={onOpenBill} />
+              )}
+              {(tieBar.offersPackage || tieBar.dialog.open) && (
+                <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
               )}
             </SheetHeader>
 
