@@ -22,6 +22,8 @@ import {
 import { billNumberPageWindow } from "@/lib/billNumberPage";
 import {
   escapeIlike,
+  keywordOrGroup,
+  keywordSearchFilter,
   parseBillSearch,
   type ParsedBillSearch,
 } from "@/lib/billSearch";
@@ -74,17 +76,6 @@ type SearchApply =
   | { kind: "bill_number_residual"; billNumber: string };
 
 type QueryRange = { from: number; to: number };
-
-function keywordOrFilter(raw: string): string {
-  const q = escapeIlike(raw);
-  return [
-    `title.ilike.%${q}%`,
-    `description.ilike.%${q}%`,
-    `sponsor.ilike.%${q}%`,
-    `bill_number.ilike.%${q}%`,
-    `source_id.ilike.%${q}%`,
-  ].join(",");
-}
 
 function buildBillsQuery(
   filters: BillFeedFilters,
@@ -212,15 +203,15 @@ function buildBillsQuery(
   } else if (search?.kind === "bill_number_residual") {
     query = query
       .neq("bill_number", search.billNumber)
-      .or(keywordOrFilter(search.billNumber));
+      .or(keywordOrGroup(search.billNumber));
   } else if (search?.kind === "bill_number") {
-    query = query.or(keywordOrFilter(search.billNumber));
+    query = query.or(keywordOrGroup(search.billNumber));
   } else if (search?.kind === "sponsor_initial") {
     query = query
       .ilike("sponsor", `${search.initial}%`)
       .ilike("sponsor", `% ${escapeIlike(search.lastName)}`);
   } else if (search?.kind === "keyword") {
-    query = query.or(keywordOrFilter(search.query));
+    query = query.or(keywordSearchFilter(search.query));
   }
 
   // Every mode that still selects the relevance embed can order by it.
