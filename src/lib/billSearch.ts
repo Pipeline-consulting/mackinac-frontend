@@ -5,6 +5,10 @@
  * Bill identity is split in the DB (`bill_type` + digits-only `bill_number`).
  * Display is `HB 4103`. Classify prefixed/numeric queries before sponsor-initial
  * so "SB 40" is never read as initial S + "B 40".
+ *
+ * PIP-1375: a keyword of several words requires every word (AND). Each word
+ * may match any of the five columns (OR). Word order does not matter.
+ * "R. Miller" and "SB 40" are classified before this split.
  */
 
 import type { BillType } from "@/data/bills";
@@ -72,4 +76,41 @@ export function parseBillSearch(
   }
 
   return { kind: "keyword", query };
+}
+
+/** Words in a keyword query. Empty pieces from extra spaces are dropped. */
+export function keywordTerms(query: string): string[] {
+  return query.trim().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * PostgREST splits an `or()` value on commas, dots, and parentheses.
+ * Quote a pattern that contains those so the word stays one operand.
+ */
+function ilikeOperand(raw: string): string {
+  const pattern = `%${escapeIlike(raw)}%`;
+  if (!/[,.:()"]/.test(pattern)) return pattern;
+  return `"${pattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/** One word matched against any of the five columns a single-word search uses. */
+export function keywordOrGroup(raw: string): string {
+  const q = ilikeOperand(raw);
+  return [
+    `title.ilike.${q}`,
+    `description.ilike.${q}`,
+    `sponsor.ilike.${q}`,
+    `bill_number.ilike.${q}`,
+    `source_id.ilike.${q}`,
+  ].join(",");
+}
+
+/**
+ * Filter string for `.or()`. One word is the five-column group unchanged.
+ * Several words become `and(or(word1), or(word2), ...)`.
+ */
+export function keywordSearchFilter(query: string): string {
+  const groups = keywordTerms(query).map((term) => keywordOrGroup(term));
+  if (groups.length <= 1) return groups[0] ?? keywordOrGroup(query);
+  return `and(${groups.map((group) => `or(${group})`).join(",")})`;
 }
