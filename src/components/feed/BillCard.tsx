@@ -4,7 +4,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
 import { PositionSelect } from "@/components/feed/PositionSelect";
-import { TieBarApplyDialog } from "@/components/feed/TieBarApplyDialog";
+import { PrioritySelect } from "@/components/feed/PrioritySelect";
+import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarApplyDialog";
 import { TieBarBadge } from "@/components/feed/TieBarBadge";
 import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useUpsertMcppPosition } from "@/hooks/useMcppPosition";
@@ -14,7 +15,6 @@ import {
   DEPARTMENT_LABELS,
   type FeedBill,
   isDummyReintroduction,
-  priorityLabel,
   STATUS_BADGE_COLORS,
   formatCycleLabel,
   impactAreaBadgeClass,
@@ -34,13 +34,6 @@ interface BillCardProps {
   onOpen: (billId: string) => void;
 }
 
-const PRIORITY_TEXT: Record<string, string> = {
-  high: "text-red-600 font-semibold",
-  medium: "text-amber-700 font-medium",
-  low: "text-muted-foreground",
-  unimportant: "text-muted-foreground/70 italic",
-};
-
 export function BillCard({
   bill,
   tags = [],
@@ -56,6 +49,15 @@ export function BillCard({
     pkg: tieBarPackage,
     packagesPending: tieBarPackagesPending,
   });
+  // Position and priority share the apply-to-package choice, as on bill
+  // detail. Re-picking the current value still offers the package, to copy it
+  // to the other bills, but does not resave this bill on its own.
+  const changeOrOfferPackage = (change: TieBarChange) => {
+    tieBar.request(change, () => {
+      if (change.value === bill[change.field]) return;
+      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
+    });
+  };
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
     ? impactAreaBorderClass(primaryImpact)
@@ -83,7 +85,7 @@ export function BillCard({
         }
       }}
       className={cn(
-        "border-l-4 p-4 transition-colors hover:bg-muted/40 cursor-pointer",
+        "@container border-l-4 p-4 transition-colors hover:bg-muted/40 cursor-pointer",
         borderColor
       )}
     >
@@ -136,18 +138,6 @@ export function BillCard({
               <>
                 <span className="mx-1.5">&middot;</span>
                 <span>{bill.committee}</span>
-              </>
-            )}
-            {bill.priority && (
-              <>
-                <span className="mx-1.5">&middot;</span>
-                <span
-                  className={
-                    PRIORITY_TEXT[bill.priority] ?? "text-muted-foreground"
-                  }
-                >
-                  {priorityLabel(bill.priority)}
-                </span>
               </>
             )}
           </p>
@@ -224,15 +214,24 @@ export function BillCard({
             exclusionTopics={bill.relevanceExclusionTopics}
             algoVersion={bill.relevanceAlgoVersion}
           />
-          <PositionSelect
-            billId={bill.id}
-            value={bill.position}
-            onPick={(position) =>
-              tieBar.request({ field: "position", value: position }, () =>
-                upsertPosition.mutate({ billId: bill.id, position })
-              )
-            }
-          />
+          {/* Side by side on a wide card, stacked on a narrow one so the title
+              keeps its room. One fixed width for both: a new value never
+              resizes the column, so the title does not rewrap (PIP-1317, PIP-956). */}
+          <div className="flex flex-col items-end gap-2 @3xl:flex-row">
+            <PositionSelect
+              billId={bill.id}
+              value={bill.position}
+              disabled={upsertPosition.isPending}
+              className="w-[8.5rem]"
+              onPick={(position) => changeOrOfferPackage({ field: "position", value: position })}
+            />
+            <PrioritySelect
+              value={bill.priority}
+              disabled={upsertPosition.isPending}
+              className="w-[8.5rem]"
+              onPick={(priority) => changeOrOfferPackage({ field: "priority", value: priority })}
+            />
+          </div>
           {(tieBar.offersPackage || tieBar.dialog.open) && (
             <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
           )}
