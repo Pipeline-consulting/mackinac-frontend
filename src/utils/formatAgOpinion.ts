@@ -18,9 +18,31 @@ type AgOpinionLike = {
   opinion_label?: string;
   year?: number | string;
   source_url?: string;
+  is_historical?: boolean;
+  record_type?: string;
+  pdf_pages?: string;
+  volume_file?: string;
+  date_precision?: string;
+  report_year_last?: number | string;
   mcl_citation_links?: Array<{ section?: unknown }> | null;
   cited_mcl_sections?: unknown[] | null;
 };
+
+export function isHistoricalAgDocument(
+  doc: { is_historical?: boolean; document_type?: string } | null | undefined
+): boolean {
+  if (!doc) return false;
+  return doc.is_historical === true || doc.document_type === "ag_historical_report";
+}
+
+export function historicalAgKindLabel(
+  doc: { record_type?: string; document_type?: string } | null | undefined
+): string {
+  const kind = doc?.record_type || (doc?.document_type === "ag_historical_report" ? "report" : "opinion");
+  if (kind === "report") return "Historical annual report";
+  if (kind === "appendix") return "Historical report appendix";
+  return "Historical Attorney General letter";
+}
 
 export function isAgOpinionDocument(
   doc: { source?: string; document_type?: string } | null | undefined
@@ -105,6 +127,24 @@ export function agOpinionMclSections(doc: AgOpinionLike | null | undefined): str
   return [...seen];
 }
 
+export function historicalAgFormatterFields(doc: AgOpinionLike | null | undefined): {
+  historical: boolean;
+  recordType?: string;
+  pdfPages?: string;
+  volumeFile?: string;
+  datePrecision?: string;
+  bookYear?: number | string;
+} {
+  return {
+    historical: isHistoricalAgDocument(doc),
+    recordType: doc?.record_type,
+    pdfPages: doc?.pdf_pages,
+    volumeFile: doc?.volume_file,
+    datePrecision: doc?.date_precision,
+    bookYear: doc?.report_year_last ?? doc?.year,
+  };
+}
+
 export function agOpinionViewerChrome(doc: AgOpinionLike | null | undefined): {
   title: string;
   division: string;
@@ -115,7 +155,10 @@ export function agOpinionViewerChrome(doc: AgOpinionLike | null | undefined): {
   return {
     // The page header, Save dialog and chat prompt use this title too.
     title: shortAgOpinionHeading(doc.title || doc.opinion_label || "Attorney General opinion"),
-    division: ["Attorney General opinion", doc.year ? String(doc.year) : ""]
+    division: [
+      isHistoricalAgDocument(doc) ? historicalAgKindLabel(doc) : "Attorney General opinion",
+      doc.year ? String(doc.year) : "",
+    ]
       .filter(Boolean)
       .join(" · "),
     // Most records carry an internal "preservica:" path, which is not a link.

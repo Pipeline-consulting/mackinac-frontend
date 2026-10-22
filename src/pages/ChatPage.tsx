@@ -27,7 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
-import { AG_OPINION_DISCLAIMER, citesAgOpinion } from "@/constants/agOpinions";
+import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -214,6 +214,23 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
 // File tabs carry a signed URL, which goes stale and must never be restored from a
 // snapshot (unlike regulation tabs, which only store an id and refetch their content).
 // Re-clicking the citation reopens the tab with a fresh URL instead.
+const DOCUMENT_ID_RE = /^[0-9a-f]{24}$/i;
+const DOCUMENT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function regulationPathForSource(source: { id?: string; url?: string; document_url?: string }): string | undefined {
+  const explicit = source.document_url || source.url;
+  if (explicit) return explicit;
+  const id = source.id || "";
+  if (DOCUMENT_ID_RE.test(id) || DOCUMENT_UUID_RE.test(id)) {
+    return `/regulation/${id}`;
+  }
+  return undefined;
+}
+
+function sourceSnippetText(content: unknown): string {
+  return String(content ?? "").replace(/\*\*/g, "");
+}
+
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
   return rawTabs.filter((tab): tab is DocumentTab => {
@@ -2325,8 +2342,7 @@ export default function ChatPage() {
                   </summary>
                   <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
-                      const sourceUrl = source.document_url || source.url ||
-                        (source.id && /^[0-9a-f]{24}$/i.test(source.id) ? `/regulation/${source.id}` : undefined);
+                      const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
@@ -2359,7 +2375,7 @@ export default function ChatPage() {
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                            {source.content.slice(0, 150)}...
+                            {sourceSnippetText(source.content).slice(0, 150)}...
                           </div>}
                         </div>
                       );
@@ -2369,10 +2385,16 @@ export default function ChatPage() {
 
                 {/* Sits outside the collapsed <details> on purpose: the
                     caveat has to be visible without expanding Sources. */}
-                {citesAgOpinion(message.sources) && (
+                {citesCurrentAgOpinion(message.sources) && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_OPINION_DISCLAIMER}</span>
+                  </div>
+                )}
+                {citesHistoricalAgOpinion(message.sources) && (
+                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                    <Info className="mt-px h-3 w-3 shrink-0" />
+                    <span>{AG_HISTORICAL_DISCLAIMER}</span>
                   </div>
                 )}
 

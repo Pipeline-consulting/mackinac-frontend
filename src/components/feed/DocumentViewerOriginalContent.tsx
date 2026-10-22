@@ -9,7 +9,7 @@ import { AgOpinionFormatter } from "@/components/AgOpinionFormatter";
 import { ContentParser } from "@/components/ContentParser";
 import { isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { isBillDocument } from "@/utils/formatBillDocument";
-import { agOpinionMclSections, isAgOpinionDocument } from "@/utils/formatAgOpinion";
+import { agOpinionMclSections, historicalAgFormatterFields, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -92,6 +92,7 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
               year={formattedDocument.raw_data?.year}
               mclSections={agOpinionMclSections(formattedDocument.raw_data)}
               disclaimer={formattedDocument.raw_data?.disclaimer}
+              {...historicalAgFormatterFields(formattedDocument.raw_data)}
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
               onMatchesFound={onMatchesFound}
