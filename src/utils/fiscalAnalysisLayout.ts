@@ -33,6 +33,51 @@ export const RUNNING_HEADER_RE = new RegExp(
   "gi"
 );
 
+// Senate Fiscal Agency page footer: the bill numbers, then the session years
+// ("sb357/358/2526", "sb973-978/2526", "sb512&513/0304", "sb29-34/36-39/2526",
+// "sb180etal./0102", "sb747etc./9798", "hb4102(s-1)/1516"). Every bill of the
+// package is joined on with "/", "&", "-" or ",", and a later bill can repeat
+// its chamber ("sb21&hb4524/9798", "sb966/hb5806/5807/2526"), so the whole run
+// has to go or its tail ("/2526", or "sb21&" in front of the title) is left in
+// the sentence. A run of several bills is only trusted when it ends in
+// a session (Michigan's start in odd years: "2526" is 2025-26), which keeps
+// dates such as "SB 1-10/12/2025" as text. A single bill keeps any year
+// ("sb85/2021", "hb4398/2021"). Nothing is taken in front of a further
+// "/digit", the rest of a date.
+const SESSION_YEARS = (() => {
+  const pairs: string[] = [];
+  for (let year = 1995; year < 2050; year += 2) {
+    const yy = (n: number) => String(n % 100).padStart(2, "0");
+    pairs.push(`${yy(year)}${yy(year + 1)}`);
+  }
+  return `(?:${pairs.join("|")})`;
+})();
+const FOOTER_CHAMBER = String.raw`(?:sb|hb|sjr|hjr)`;
+const FOOTER_BILL = String.raw`\d+[a-z]?(?:\s*\([sh]-\d+\))?`;
+const FOOTER_BILLS = String.raw`${FOOTER_BILL}(?:\s*[/&,-]\s*(?:${FOOTER_CHAMBER}\s*)?${FOOTER_BILL})*`;
+const FOOTER_ET_AL = String.raw`(?:\s*(?:et\s*al|etc)\.?)?`;
+const NOT_A_DATE = String.raw`\b(?!\s*\/\s*\d)`;
+export const BILL_FOOTER_RE = new RegExp(
+  String.raw`\b${FOOTER_CHAMBER}\s*(?:${FOOTER_BILLS}${FOOTER_ET_AL}\s*\/\s*${SESSION_YEARS}|\d+\s*\/\s*\d{2,4})${NOT_A_DATE}`,
+  "gi"
+);
+
+// The same footer with its "sb"/"hb" lost in extraction ("Page 2 of 8 878/2526
+// Sec. 310", "…senate.michigan.gov/sfa 4047/2526 FISCAL IMPACT", "…/sfa 5819
+// 5824 /1112", "…/sfa 559,561&912/2526"). Without the letters it is only
+// trusted straight after the page stamp or the SFA address it prints beside,
+// and with a session: the next page can open on a date ("Page 2 of 4 10/1/2025
+// the department").
+export const BARE_BILL_FOOTER_RE = new RegExp(
+  String.raw`(?<=\bPage\s+\d+\s+of\s+\d+(?:\s+Pages?)?\s+|\bsenate\.michigan\.gov\/sfa\/?\s+)${FOOTER_BILL}(?:(?:\s*[/&,-]\s*|\s+)${FOOTER_BILL})*\s*\/\s*${SESSION_YEARS}${NOT_A_DATE}`,
+  "gi"
+);
+
+export const PAGE_STAMP_RE = /\bPage\s+\d+\s+of\s+\d+(?:\s+Pages?)?\b/gi;
+
+// In this order: the bare footer is read from the page stamp in front of it.
+export const PAGE_FOOTER_PATTERNS: RegExp[] = [BARE_BILL_FOOTER_RE, PAGE_STAMP_RE, BILL_FOOTER_RE];
+
 // A footnote sits at the bottom of its page, so in the flat text it runs up to
 // the next page's running header (or the end of the document):
 //   "…has been 1 https://example.gov/a House Fiscal Agency HBs 5 as introduced"
