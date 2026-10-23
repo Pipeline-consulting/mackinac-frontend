@@ -47,11 +47,14 @@ export function AgOpinionFormatter({
     ? historicalAgKindLabel({ record_type: recordType })
     : badge.label;
   const place = [volumeFile, pdfPages].filter(Boolean).join(" · ");
-  const bookYearNote =
-    historical && datePrecision !== "exact" && bookYear
-      ? `Year of the book: ${bookYear}`
-      : "";
-  const meta = [opinionLabel, year ? String(year) : "", place, bookYearNote].filter(Boolean).join(" · ");
+  const bookYearOnly = historical && datePrecision !== "exact";
+  const bookYearNote = bookYearOnly && bookYear ? `Year of the book: ${bookYear}` : "";
+  const meta = [
+    opinionLabel,
+    bookYearOnly ? "" : year ? String(year) : "",
+    place,
+    bookYearNote,
+  ].filter(Boolean).join(" · ");
   const notice = historical ? AG_HISTORICAL_DISCLAIMER : disclaimer || AG_OPINION_DISCLAIMER;
 
   return (

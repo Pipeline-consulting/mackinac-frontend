@@ -5,7 +5,7 @@
  * live in `raw_data`. Ingestion fields (`raw_data`, `unresolved_citations`,
  * `opinion_suffix`, hashes, run ids) are never shown.
  */
-import { AG_OPINIONS_SOURCE } from "@/constants/agOpinions";
+import { AG_OPINIONS_SOURCE, isHistoricalAgRecord } from "@/constants/agOpinions";
 import { escapeMarkdown } from "@/utils/markdownEscape";
 import { httpUrlOrUndefined } from "@/utils/urlUtils";
 
@@ -29,10 +29,9 @@ type AgOpinionLike = {
 };
 
 export function isHistoricalAgDocument(
-  doc: { is_historical?: boolean; document_type?: string } | null | undefined
+  doc: { is_historical?: boolean | string; document_type?: string } | null | undefined
 ): boolean {
-  if (!doc) return false;
-  return doc.is_historical === true || doc.document_type === "ag_historical_report";
+  return isHistoricalAgRecord(doc);
 }
 
 export function historicalAgKindLabel(

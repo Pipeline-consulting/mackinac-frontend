@@ -30,16 +30,16 @@ function sourceMetadata(source: unknown): AgSource {
   return (source as AgSource) ?? null;
 }
 
-function isHistoricalFlag(value: boolean | string | undefined): boolean {
-  return value === true || value === 'true';
-}
+type HistoricalLike = {
+  is_historical?: boolean | string;
+  document_type?: string;
+} | null | undefined;
 
-/** True when any cited source in a chat message is an AG opinion. */
-export function citesAgOpinion(sources: unknown): boolean {
-  if (!Array.isArray(sources)) return false;
-  return sources.some(
-    (source) => sourceMetadata(source)?.metadata?.source === AG_OPINIONS_SOURCE,
-  );
+/** One check for the document page and the chat banners. */
+export function isHistoricalAgRecord(doc: HistoricalLike): boolean {
+  if (!doc) return false;
+  if (doc.is_historical === true || doc.is_historical === 'true') return true;
+  return doc.document_type === 'ag_historical_report';
 }
 
 /** A current michigan.gov opinion, not one of the 1838–1962 bound reports. */
@@ -47,7 +47,7 @@ export function citesCurrentAgOpinion(sources: unknown): boolean {
   if (!Array.isArray(sources)) return false;
   return sources.some((source) => {
     const meta = sourceMetadata(source)?.metadata;
-    return meta?.source === AG_OPINIONS_SOURCE && !isHistoricalFlag(meta.is_historical);
+    return meta?.source === AG_OPINIONS_SOURCE && !isHistoricalAgRecord(meta);
   });
 }
 
@@ -56,6 +56,6 @@ export function citesHistoricalAgOpinion(sources: unknown): boolean {
   if (!Array.isArray(sources)) return false;
   return sources.some((source) => {
     const meta = sourceMetadata(source)?.metadata;
-    return meta?.source === AG_OPINIONS_SOURCE && isHistoricalFlag(meta.is_historical);
+    return meta?.source === AG_OPINIONS_SOURCE && isHistoricalAgRecord(meta);
   });
 }

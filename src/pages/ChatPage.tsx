@@ -211,9 +211,6 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
   } as Message;
 };
 
-// File tabs carry a signed URL, which goes stale and must never be restored from a
-// snapshot (unlike regulation tabs, which only store an id and refetch their content).
-// Re-clicking the citation reopens the tab with a fresh URL instead.
 const DOCUMENT_ID_RE = /^[0-9a-f]{24}$/i;
 const DOCUMENT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -231,6 +228,9 @@ function sourceSnippetText(content: unknown): string {
   return String(content ?? "").replace(/\*\*/g, "");
 }
 
+// File tabs carry a signed URL, which goes stale and must never be restored from a
+// snapshot (unlike regulation tabs, which only store an id and refetch their content).
+// Re-clicking the citation reopens the tab with a fresh URL instead.
 const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   if (!Array.isArray(rawTabs)) return [];
   return rawTabs.filter((tab): tab is DocumentTab => {
