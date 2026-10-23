@@ -156,7 +156,13 @@ export function agOpinionViewerChrome(doc: AgOpinionLike | null | undefined): {
     title: shortAgOpinionHeading(doc.title || doc.opinion_label || "Attorney General opinion"),
     division: [
       isHistoricalAgDocument(doc) ? historicalAgKindLabel(doc) : "Attorney General opinion",
-      doc.year ? String(doc.year) : "",
+      // An undated book stores the volume year on the letter. The page body
+      // already says "Year of the book", so the subtitle leaves that year off.
+      isHistoricalAgDocument(doc) && doc.date_precision !== "exact"
+        ? ""
+        : doc.year
+          ? String(doc.year)
+          : "",
     ]
       .filter(Boolean)
       .join(" · "),
