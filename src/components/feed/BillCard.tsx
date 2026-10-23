@@ -17,10 +17,9 @@ import {
   isDummyReintroduction,
   STATUS_BADGE_COLORS,
   formatCycleLabel,
-  impactAreaBadgeClass,
-  impactAreaBorderClass,
   trimFeedCardTitle,
 } from "@/data/bills";
+import { labelBadgeClass, labelBorderClass } from "@/data/labelColors";
 
 interface BillCardProps {
   bill: FeedBill;
@@ -60,7 +59,7 @@ export function BillCard({
   };
   const primaryImpact = bill.impactAreas[0];
   const borderColor = primaryImpact
-    ? impactAreaBorderClass(primaryImpact)
+    ? labelBorderClass(primaryImpact)
     : "border-l-slate-300";
   // TODO: replace with real cross_cycle_links when available
   const showReintroduction = isDummyReintroduction(bill.id);
@@ -183,7 +182,7 @@ export function BillCard({
                 key={area}
                 className={cn(
                   "text-[10px] px-2 py-0.5 rounded-full border font-medium max-w-[200px] truncate",
-                  impactAreaBadgeClass(area)
+                  labelBadgeClass(area)
                 )}
                 title={area}
               >
