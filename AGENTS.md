@@ -79,7 +79,7 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
 **Public:** `/login`, `/reset-password`, `/setup-account`, `/verify-otp`, `/expert-response`, `/privacy/mackinac-notes`
 
-**MainLayout (authenticated):** `/` and `/chat`, `/library`, `/sources/:id`, `/agents` (Admin), `/projects`, `/projects/:projectId`, document editor and resource popout, `/history`, `/regulation/:id`, `/feedback` (Admin), `/settings`, `/ideas`, `/feed` and `/feed/backfill` (Admin or `bill_tracker`), `/archive/:archiveId`, `/ai-notes-management`, `/style`
+**MainLayout (authenticated):** `/` and `/chat`, `/library`, `/sources/:id`, `/agents` (Admin), `/projects`, `/projects/:projectId`, document editor and resource popout, `/history`, `/regulation/:id`, `/feedback` (Admin), `/settings`, `/ideas`, `/feed`, `/feed/backfill` and `/my-bills` (Admin or `bill_tracker`), `/archive/:archiveId`, `/ai-notes-management`, `/style`
 
 **Standalone:** `/ai-notes`, `/ai-notes/:eventId`
 

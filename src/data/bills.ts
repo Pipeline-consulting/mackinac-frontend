@@ -160,6 +160,13 @@ export function isAllowedExpertEmail(email: string): boolean {
 export const EXPERT_REQUEST_LIST_SELECT =
   "id, bill_id, expert_id, expert_name, expert_email, note, requested_by, requested_at, status, response_position, response_priority, response_reasoning, responded_at, email_sent_at, email_error";
 
+export const POSITION_CHIP: Record<McppPositionValue, string> = {
+  support: "bg-emerald-700 text-white",
+  oppose: "bg-red-700 text-white",
+  neutral: "bg-amber-600 text-white",
+  no_position: "bg-slate-500 text-white",
+};
+
 export const POSITION_OPTIONS: {
   value: McppPositionValue;
   label: string;

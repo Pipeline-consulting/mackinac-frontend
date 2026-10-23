@@ -1,23 +1,16 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  POSITION_CHIP,
   POSITION_OPTIONS,
   priorityLabel,
   type DbBillExpertRequest,
-  type McppPositionValue,
 } from "@/data/bills";
 import {
   useCancelExpertRequest,
   useSendExpertRequest,
 } from "@/hooks/useExpertRequest";
 import { cn } from "@/lib/utils";
-
-const POSITION_CHIP: Record<McppPositionValue, string> = {
-  support: "bg-emerald-700 text-white",
-  oppose: "bg-red-700 text-white",
-  neutral: "bg-amber-600 text-white",
-  no_position: "bg-slate-500 text-white",
-};
 
 interface ExpertResponseCardProps {
   billId: string;
