@@ -1376,6 +1376,105 @@ export type Database = {
           },
         ]
       }
+      court_opinions: {
+        Row: {
+          case_name: string
+          case_name_full: string | null
+          case_name_short: string | null
+          char_count: number
+          citation_count: number
+          citations: Json
+          cl_source: string
+          cluster_id: number
+          content_hash: string
+          court_id: string
+          court_name: string
+          courtlistener_url: string
+          created_at: string
+          date_filed: string
+          disposition: string | null
+          docket_number: string | null
+          extraction_method: string
+          filepath_pdf_harvard: string | null
+          full_text: string
+          id: string
+          judges: string | null
+          keep_reason: string
+          official_citation: string | null
+          opinions: Json
+          precedential_status: string
+          regional_citation: string | null
+          snapshot_date: string
+          summary: string | null
+          syllabus: string | null
+          updated_at: string
+        }
+        Insert: {
+          case_name: string
+          case_name_full?: string | null
+          case_name_short?: string | null
+          char_count: number
+          citation_count?: number
+          citations?: Json
+          cl_source: string
+          cluster_id: number
+          content_hash: string
+          court_id: string
+          court_name: string
+          courtlistener_url: string
+          created_at?: string
+          date_filed: string
+          disposition?: string | null
+          docket_number?: string | null
+          extraction_method: string
+          filepath_pdf_harvard?: string | null
+          full_text: string
+          id?: string
+          judges?: string | null
+          keep_reason: string
+          official_citation?: string | null
+          opinions?: Json
+          precedential_status: string
+          regional_citation?: string | null
+          snapshot_date: string
+          summary?: string | null
+          syllabus?: string | null
+          updated_at?: string
+        }
+        Update: {
+          case_name?: string
+          case_name_full?: string | null
+          case_name_short?: string | null
+          char_count?: number
+          citation_count?: number
+          citations?: Json
+          cl_source?: string
+          cluster_id?: number
+          content_hash?: string
+          court_id?: string
+          court_name?: string
+          courtlistener_url?: string
+          created_at?: string
+          date_filed?: string
+          disposition?: string | null
+          docket_number?: string | null
+          extraction_method?: string
+          filepath_pdf_harvard?: string | null
+          full_text?: string
+          id?: string
+          judges?: string | null
+          keep_reason?: string
+          official_citation?: string | null
+          opinions?: Json
+          precedential_status?: string
+          regional_citation?: string | null
+          snapshot_date?: string
+          summary?: string | null
+          syllabus?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       files: {
         Row: {
           created_at: string
