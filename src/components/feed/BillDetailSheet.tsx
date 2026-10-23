@@ -65,6 +65,7 @@ import {
   PriorityDefinitionsHelp,
 } from "@/components/feed/DefinitionsHelp";
 import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
+import { labelBadgeClass } from "@/data/labelColors";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
@@ -79,7 +80,6 @@ import {
   splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
-  impactAreaBadgeClass,
   mclSectionFromToken,
   statusLabel,
   trimFeedCardTitle,
@@ -162,12 +162,15 @@ export function BillDetailSheet({
     pkg: tieBarPackage,
     packagesPending: tieBarPackages.pending,
   });
-  // Position, priority and department share the apply-to-package choice.
+  // Position, priority and department share the apply-to-package choice. As on
+  // the feed card, re-picking the current value still offers the package but
+  // does not resave this bill on its own.
   const changeOrOfferPackage = (change: TieBarChange) => {
     if (!bill) return;
-    tieBar.request(change, () =>
-      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value })
-    );
+    tieBar.request(change, () => {
+      if (change.value === bill[change.field]) return;
+      upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
+    });
   };
   const mclRefDocs = useMclRefDocs(
     (bill?.mclRefs ?? []).map(mclSectionFromToken)
@@ -669,7 +672,7 @@ export function BillDetailSheet({
                           key={area}
                           className={cn(
                             "text-[10px] px-2 py-0.5 rounded-full border font-medium",
-                            impactAreaBadgeClass(area)
+                            labelBadgeClass(area)
                           )}
                         >
                           {area}

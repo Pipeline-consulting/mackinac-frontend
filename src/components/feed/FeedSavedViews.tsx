@@ -98,7 +98,17 @@ export function FeedSavedViews({ currentQuery, views, onApply }: FeedSavedViewsP
             <span className="truncate">{activeView?.name ?? "Saved views"}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 p-3 space-y-3">
+        <PopoverContent
+          align="end"
+          className="w-80 p-3 space-y-3"
+          onEscapeKeyDown={(e) => {
+            // While renaming, Escape cancels the rename and keeps the menu open.
+            if (renamingId) {
+              e.preventDefault();
+              setRenamingId(null);
+            }
+          }}
+        >
           {views.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No saved views yet. Set filters and a sort, then name the view below.
@@ -116,10 +126,6 @@ export function FeedSavedViews({ currentQuery, views, onApply }: FeedSavedViewsP
                         onChange={(e) => setRenameValue(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") commitRename(view);
-                          if (e.key === "Escape") {
-                            e.stopPropagation();
-                            setRenamingId(null);
-                          }
                         }}
                         className="h-7 text-xs"
                         aria-label={`Rename ${view.name}`}
@@ -224,7 +230,9 @@ export function FeedSavedViews({ currentQuery, views, onApply }: FeedSavedViewsP
                 maxLength={BILL_FEED_VIEW_NAME_MAX}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && newName.trim() && currentQuery) handleSave();
+                  if (e.key === "Enter" && newName.trim() && currentQuery && !createView.isPending) {
+                    handleSave();
+                  }
                 }}
                 placeholder="Name this view"
                 className="h-8 text-xs"
