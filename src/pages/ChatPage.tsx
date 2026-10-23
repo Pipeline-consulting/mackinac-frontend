@@ -27,7 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
-import { AG_OPINION_DISCLAIMER, citesAgOpinion } from "@/constants/agOpinions";
+import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -2385,10 +2385,16 @@ export default function ChatPage() {
 
                 {/* Sits outside the collapsed <details> on purpose: the
                     caveat has to be visible without expanding Sources. */}
-                {citesAgOpinion(message.sources) && (
+                {citesCurrentAgOpinion(message.sources) && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_OPINION_DISCLAIMER}</span>
+                  </div>
+                )}
+                {citesHistoricalAgOpinion(message.sources) && (
+                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                    <Info className="mt-px h-3 w-3 shrink-0" />
+                    <span>{AG_HISTORICAL_DISCLAIMER}</span>
                   </div>
                 )}
 

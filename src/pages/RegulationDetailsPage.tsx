@@ -57,6 +57,7 @@ import { AgOpinionFormatter } from "@/components/AgOpinionFormatter";
 import {
   agOpinionMclSections,
   agOpinionViewerChrome,
+  historicalAgFormatterFields,
   isAgOpinionDocument,
 } from "@/utils/formatAgOpinion";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
@@ -805,6 +806,7 @@ export default function RegulationDetailsPage() {
                                 year={formattedDocument.raw_data?.year}
                                 mclSections={agOpinionMclSections(formattedDocument.raw_data)}
                                 disclaimer={formattedDocument.raw_data?.disclaimer}
+                                {...historicalAgFormatterFields(formattedDocument.raw_data)}
                                 searchQuery={searchQuery}
                                 currentMatchIndex={currentMatchIndex}
                                 onMatchesFound={setMatchCount}
