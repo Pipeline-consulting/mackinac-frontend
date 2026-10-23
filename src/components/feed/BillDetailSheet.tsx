@@ -65,6 +65,7 @@ import {
   PriorityDefinitionsHelp,
 } from "@/components/feed/DefinitionsHelp";
 import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
+import { labelBadgeClass } from "@/data/labelColors";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
@@ -79,7 +80,6 @@ import {
   splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
-  impactAreaBadgeClass,
   mclSectionFromToken,
   statusLabel,
   trimFeedCardTitle,
@@ -672,7 +672,7 @@ export function BillDetailSheet({
                           key={area}
                           className={cn(
                             "text-[10px] px-2 py-0.5 rounded-full border font-medium",
-                            impactAreaBadgeClass(area)
+                            labelBadgeClass(area)
                           )}
                         >
                           {area}
