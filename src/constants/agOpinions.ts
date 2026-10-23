@@ -19,12 +19,43 @@ export const AG_OPINION_DISCLAIMER =
   'Attorney General. An AG opinion is an interpretation of law, not enacted law, and is ' +
   'not a Mackinac Center position.';
 
-/** True when any cited source in a chat message is an AG opinion. */
-export function citesAgOpinion(sources: unknown): boolean {
+export const AG_HISTORICAL_DISCLAIMER =
+  'Informational copy from a historical bound report of the Michigan Attorney General, ' +
+  '1838–1962. It is not a current opinion from michigan.gov, and it is not a Mackinac ' +
+  'Center position.';
+
+type AgSource = { metadata?: { source?: string; is_historical?: boolean | string } } | null;
+
+function sourceMetadata(source: unknown): AgSource {
+  return (source as AgSource) ?? null;
+}
+
+type HistoricalLike = {
+  is_historical?: boolean | string;
+  document_type?: string;
+} | null | undefined;
+
+/** One check for the document page and the chat banners. */
+export function isHistoricalAgRecord(doc: HistoricalLike): boolean {
+  if (!doc) return false;
+  if (doc.is_historical === true || doc.is_historical === 'true') return true;
+  return doc.document_type === 'ag_historical_report';
+}
+
+/** A current michigan.gov opinion, not one of the 1838–1962 bound reports. */
+export function citesCurrentAgOpinion(sources: unknown): boolean {
   if (!Array.isArray(sources)) return false;
-  return sources.some(
-    (source) =>
-      (source as { metadata?: { source?: string } } | null)?.metadata?.source ===
-      AG_OPINIONS_SOURCE,
-  );
+  return sources.some((source) => {
+    const meta = sourceMetadata(source)?.metadata;
+    return meta?.source === AG_OPINIONS_SOURCE && !isHistoricalAgRecord(meta);
+  });
+}
+
+/** A letter or book from the 1838–1962 bound reports. */
+export function citesHistoricalAgOpinion(sources: unknown): boolean {
+  if (!Array.isArray(sources)) return false;
+  return sources.some((source) => {
+    const meta = sourceMetadata(source)?.metadata;
+    return meta?.source === AG_OPINIONS_SOURCE && isHistoricalAgRecord(meta);
+  });
 }
