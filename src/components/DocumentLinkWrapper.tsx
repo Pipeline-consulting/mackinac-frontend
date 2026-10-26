@@ -1,7 +1,9 @@
 import { useCallback } from "react";
 import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
+import { buildCopyPayload } from "@/utils/chatCopy";
 
-interface DocumentLinkWrapperProps {
+interface DocumentLinkWrapperProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "onAuxClick" | "onCopy"> {
   children: React.ReactNode;
   className?: string;
 }
@@ -15,10 +17,11 @@ interface DocumentLinkWrapperProps {
  * - Middle mouse button (button === 1)
  * - Native browser "Open Link in New Tab" via right-click (we don't preventDefault on contextmenu)
  *
- * Also strips presentation styles on copy so pasting into Word does not
- * introduce unwanted borders (PIP-797).
+ * Also cleans what a selection copy puts on the clipboard: presentation styles
+ * go so pasting into Word does not introduce unwanted borders (PIP-797), and
+ * links become absolute and lose the app's conversation id (PIP-1399).
  */
-export function DocumentLinkWrapper({ children, className }: DocumentLinkWrapperProps) {
+export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLinkWrapperProps) {
   const resourcePanel = useOptionalResourcePanel();
 
   const handleClick = useCallback(
@@ -65,34 +68,27 @@ export function DocumentLinkWrapper({ children, className }: DocumentLinkWrapper
   // Strip Tailwind classes and inline styles from copied content so borders/backgrounds
   // used for on-screen styling (tables, blockquotes, code blocks, bordered cards) don't
   // get carried into the clipboard HTML — pasting that into Word renders them as visible
-  // border lines around paragraphs.
+  // border lines around paragraphs. Links are rewritten as well: the rendered ones are
+  // app-relative paths that carry the conversation id and go dead once pasted elsewhere.
   const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
     const selection = window.getSelection();
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
 
-    const range = selection.getRangeAt(0);
-    const fragment = range.cloneContents();
+    const fragment = selection.getRangeAt(0).cloneContents();
+    const text = selection.toString();
+    const { html } = buildCopyPayload(fragment, {
+      base: document.baseURI,
+      plainText: text,
+    });
 
-    const stripPresentation = (node: Node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        const el = node as HTMLElement;
-        el.removeAttribute("style");
-        el.removeAttribute("class");
-      }
-      node.childNodes.forEach(stripPresentation);
-    };
-    stripPresentation(fragment);
-
-    const container = document.createElement("div");
-    container.appendChild(fragment);
-
-    e.clipboardData.setData("text/html", container.innerHTML);
-    e.clipboardData.setData("text/plain", selection.toString());
+    e.clipboardData.setData("text/html", html);
+    e.clipboardData.setData("text/plain", text);
     e.preventDefault();
   }, []);
 
   return (
     <div
+      {...rest}
       className={className}
       onClick={handleClick}
       onAuxClick={handleAuxClick}
