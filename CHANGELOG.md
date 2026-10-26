@@ -2,6 +2,61 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.27 (2026-10-26)
+
+### Highlights
+- **Court Opinion badge (PIP-912):** Library → Recently Viewed labels `Michigan Court Opinions` as Court Opinion. Ship with the backend that serves those documents. `20261021140000_court_opinions.sql` is already applied.
+- **Historical Attorney General letters (PIP-1258):** A letter or book from 1838–1962 shows as historical, with its book file and PDF pages. When the exact day was not read, the page says "Year of the book" and the subtitle leaves that year off. Chat shows the bound-report note when a cited source is historical, and the michigan.gov note when it is a current opinion. An answer that cites both shows both notes. `20261022180000_ag_opinion_historical_documents.sql` is already applied. Ship with the backend that writes `is_historical`.
+- **Fiscal analysis rows in chat Sources (PIP-1378):** A House or Senate Fiscal Agency source whose id is a UUID now opens `/regulation/{id}`, the same way a Library document does. Snippets no longer show the `**` marks left in older saved conversations. Titles on conversations already saved come from the paired API change. Ship the two together.
+- **Bill labels are colored by category (PIP-1382):** A label such as "Environmental protection: sewage" is colored by the words before the colon, so every label in that category shares one color. Related categories share a color: Education is orange, every tax category is red, Energy and Public utilities are yellow, Environment and natural resources are green, Health and human services are blue, Local government is indigo, Crime and the courts are pink, Labor and occupations are purple, Business and commerce are lime, Transportation is cyan, Elections and the legislature are teal, Appropriations are fuchsia, and State government is slate. Labels outside those groups are an outlined grey pill. The left edge of a bill card follows its first label. Front end only.
+- **Senate analyses no longer show "/2526" in the middle of a sentence (PIP-1380):** The whole Senate Fiscal Agency page footer is removed, including a package list such as "sb357/358/2526", a footer that repeats the chamber, and one that lost its "sb" or "hb" in extraction. Rendering happens when the analysis is opened, so nothing is re-saved. House analyses are unchanged.
+- **Set Priority from the bill list (PIP-1317):** Each Bill Tracker card has a Priority dropdown next to Position (High, Medium, Low, Unimportant, and Clear priority once one is set). It saves the same row as bill detail, including the tie-bar package choice. The list is not reloaded, and re-picking the current value on a single bill does not resave it. Front end only.
+- **Tie-barred bill packages (PIP-1316):** Bills that only take effect together show as one package. Feed cards get a Tie-barred (n) badge. Bill detail has a Package row and previous / next through the package. A long list collapses behind Show all. Setting a position, priority, or department on a tie-barred bill can apply to the package: bills not set yet are ticked, and a bill already set to something different changes only if you tick it. Packages are read both ways from the "TIE BAR WITH" clause. Front end only.
+- **Bill Tracker search matches every word (PIP-1375):** Searching `licensing occupations` requires each word, in any order, in the bill number, title, description, or sponsor. One word is unchanged. `SB 40` and `R. Miller` still use the exact-number and sponsor-initial search.
+- **Bill Tracker keeps filters, and saved views (PIP-1315, PIP-1372):** Leaving the Bill Tracker and coming back restores the filters, sort, and search, including after a refresh or on another device. Saved views store that set under a name, and one view can be the default. A link that names a filter opens as written and does not replace what is saved. Escape on a rename keeps the menu open, and a second Enter while a view is saving is ignored. `20261019100000_bill_feed_views.sql` is already applied.
+- **My Feedback opens on the newest item (PIP-1321):** My Feedback lists the most recently created item first. Editing a title or changing status does not move it. All Feedback still ranks by votes. Search ignores spaces before or after the text.
+- **Close all document tabs (PIP-828):** The document tab bar in Chat and the Library gets a Close all button once two or more tabs are open. One click closes every tab. With one tab open the button is hidden. The Projects page tab bar is unchanged.
+
+### Technical details
+- Full commit range: `v0.3.26..v0.3.27`
+- Diff summary: 55 files changed, 5065 insertions(+), 297 deletions(-)
+- Court opinions (PIP-912): `src/utils/sourceLabels.ts`, `src/pages/HomePage.tsx`. Migration `supabase/migrations/20261021140000_court_opinions.sql` (already applied).
+- Historical Attorney General letters (PIP-1258): `src/utils/formatAgOpinion.ts`, `src/components/AgOpinionFormatter.tsx`, `src/constants/agOpinions.ts`, `src/pages/ChatPage.tsx`, `src/pages/RegulationDetailsPage.tsx`. Migration `supabase/migrations/20261022180000_ag_opinion_historical_documents.sql` (already applied).
+- Fiscal source links (PIP-1378): `src/pages/ChatPage.tsx`, `src/utils/formatFiscalAnalysis.ts`.
+- Label colors (PIP-1382): `src/data/labelColors.ts`, `src/data/labelColors.test.ts`, `src/data/bills.ts`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`.
+- Senate footers (PIP-1380): `src/utils/fiscalAnalysisLayout.ts`, `src/utils/formatFiscalAnalysis.ts`, `src/utils/fiscalAnalysisLayout.test.ts`.
+- Priority on the card (PIP-1317): `src/components/feed/PrioritySelect.tsx`, `src/components/feed/BillCard.tsx`, `src/hooks/useMcppPosition.ts`.
+- Tie-bar packages (PIP-1316): `src/lib/tieBars.ts`, `src/hooks/useTieBarPackages.ts`, `src/hooks/useTieBarApply.ts`, `src/components/feed/TieBarBadge.tsx`, `src/components/feed/TieBarPackageRow.tsx`, `src/components/feed/TieBarApplyDialog.tsx`.
+- Search (PIP-1375): `src/lib/billSearch.ts`, `src/hooks/useBills.ts`.
+- Saved filters and views (PIP-1315, PIP-1372): `src/hooks/useBillFeedPersistence.ts`, `src/hooks/useBillFeedViews.ts`, `src/components/feed/FeedSavedViews.tsx`, `src/pages/FeedPage.tsx`. Migration `supabase/migrations/20261019100000_bill_feed_views.sql` (already applied).
+- My Feedback (PIP-1321): `src/hooks/useIdeas.ts`, `src/pages/IdeasPage.tsx`.
+- Close all (PIP-828): `src/components/feed/DocumentTabs.tsx`, `src/components/feed/useDocumentTabs.ts`, `src/pages/ChatPage.tsx`.
+- Local development only: `scripts/bootstrap-local.sh`, `supabase/migrations/20250901000000_local_baseline.sql`, `docs/local-development.md`. The bootstrap commit also vendors migrations that are already on production (`20260515110000_project_sharing.sql`, `20260515130000_conversation_sharing.sql`, `20260911150000_quorum_position_history.sql`, `20261019120000_project_files.sql`) so a local database can replay them.
+
+### Commits
+- `b5372e8` / `1fb49f6` / `#180` - Add the court opinions table and the Court Opinion badge (PIP-912).
+- `0a374c8` / `418b633` / `49e6f4a` / `b51dd37` / `#179` - Show pre-1963 Attorney General letters as historical (PIP-1258).
+- `d1a7fac` / `da1802c` / `#176` - Link fiscal analysis sources and hide search asterisks (PIP-1378).
+- `18a9f94` / `#178` - Color bill labels by category (PIP-1382).
+- `ada6eb6` / `4ae66ef` / `#177` - Strip the whole Senate analysis page footer (PIP-1380).
+- `7db555e` / `a815f4c` / `#175` - Set Priority from the bill list (PIP-1317).
+- `aa255fb` / `2009438` / `5729a33` / `#173` - Group tie-barred bills into packages (PIP-1316).
+- `6d3c770` / `#174` - Require every word in Bill Tracker search (PIP-1375).
+- `a673fa4` / `92634c9` / `#168` - Keep Bill Tracker filters and save named views (PIP-1315).
+- `c39f80f` / `#181` - Keep the Saved views menu open when Escape cancels a rename (PIP-1372).
+- `8b51bf1` / `#172` - Open My Feedback on the newest item (PIP-1321).
+- `378ad46` / `#171` - Add Close all on the document tab bar (PIP-828).
+- `d69b3ac` / `#170` - Add a local Supabase bootstrap for development.
+
+### Deployment notes
+- Ship this SPA with backend v0.3.30. Court opinions, historical Attorney General letters, and fiscal-analysis titles need both. The Bill Tracker changes do not need a new API.
+- Already applied. Do not apply again: `20261019100000_bill_feed_views.sql`, `20261021140000_court_opinions.sql`, `20261022180000_ag_opinion_historical_documents.sql`.
+- Do not apply `20250901000000_local_baseline.sql` to production. It is the local database bootstrap. The older migration files added beside it are already on production.
+- No edge function to redeploy. No new `VITE_*` variable.
+- Deploy the SPA. Set `VITE_SENTRY_RELEASE=v0.3.27` at build time if using Sentry.
+
+---
+
 ## v0.3.26 (2026-10-19)
 
 ### Highlights
