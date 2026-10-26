@@ -185,8 +185,11 @@ export function buildCopyPayload(
     source instanceof DocumentFragment ? source : source.cloneNode(true)
   );
 
-  // The user's own highlights are for them, not for whoever gets the paste.
-  container.querySelectorAll("mark[data-highlight-id]").forEach(unwrap);
+  // The user's own highlights and search hits are for them, not for whoever
+  // gets the paste (a bare <mark> pastes with a yellow background).
+  container
+    .querySelectorAll("mark[data-highlight-id], mark[data-search-match]")
+    .forEach(unwrap);
 
   container.querySelectorAll("*").forEach((el) => {
     for (const name of el.getAttributeNames()) {

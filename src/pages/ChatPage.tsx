@@ -70,11 +70,11 @@ const parseReferences = (content: string) => {
     });
   }
 
-  // Return content without reference links and references as HTML
-  const cleanContent = content.replace(referencePattern, '$1');
+  // The links stay in the answer as well: copying the answer needs them to
+  // keep its citations as hyperlinks and footnotes (PIP-1399).
   const references = foundReferences.length > 0 ? foundReferences.map(ref => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}</a>`).join('<br>') : null;
   return {
-    content: cleanContent,
+    content,
     references
   };
 };
@@ -2317,9 +2317,29 @@ export default function ChatPage() {
                     References
                   </summary>
                   <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground">
-                    <div dangerouslySetInnerHTML={{
-                      __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
-                    }} />
+                    {/* Same as Sources below: the href carries no conversation id, so
+                        "Copy link address" and drag stay clean, and the click adds it
+                        when it navigates (PIP-1399). */}
+                    <div
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                        const link = (e.target as HTMLElement).closest('a');
+                        const href = link?.getAttribute('href') ?? '';
+                        if (!link || !href.startsWith('/')) return;
+                        e.preventDefault();
+                        const title = link.textContent?.trim() || href;
+                        const docInfo = extractDocIdFromUrl(href);
+                        if (docInfo) {
+                          openDocumentTab({ id: docInfo.docId, title, regulationId: title });
+                        } else {
+                          const separator = href.includes('?') ? '&' : '?';
+                          navigate(`${href}${separator}from=chat&conversation=${conversationId}`);
+                        }
+                      }}
+                      dangerouslySetInnerHTML={{
+                        __html: normalizeLinksInHTML(message.streamingReferences || message.references || '')
+                      }}
+                    />
                   </DocumentLinkWrapper>
                 </details>}
                 
