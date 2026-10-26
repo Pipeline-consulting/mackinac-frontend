@@ -21,7 +21,7 @@ export interface UpsertMcppPositionInput {
 
 function patchFeedBill(
   bill: FeedBill,
-  patch: UpsertMcppPositionInput,
+  patch: Omit<UpsertMcppPositionInput, "billId">,
   meta?: Pick<FeedBill, "positionSetBy" | "positionSetAt">
 ): FeedBill {
   return {
@@ -53,6 +53,130 @@ function sortNotesPinnedFirst(notes: DbBillNote[]): DbBillNote[] {
   });
 }
 
+type McppPatch = Omit<UpsertMcppPositionInput, "billId">;
+
+type McppPayload = {
+  bill_id: string;
+  set_at: string;
+  set_by?: string | null;
+  position?: McppPositionValue | null;
+  priority?: BillPriority | null;
+  department?: BillDepartment[];
+  is_watched?: boolean;
+};
+
+function buildMcppPayload(
+  billId: string,
+  patch: McppPatch,
+  userId: string | undefined,
+  setAt: string
+): McppPayload {
+  const payload: McppPayload = { bill_id: billId, set_at: setAt };
+  if (userId) payload.set_by = userId;
+  if (patch.position !== undefined) payload.position = patch.position;
+  if (patch.priority !== undefined) payload.priority = patch.priority;
+  // Single-select in, one-element array out: the array shape is confined to
+  // this line so nothing else in the app deals with it (BT-36).
+  if (patch.department !== undefined) {
+    payload.department = patch.department ? [patch.department] : [];
+  }
+  if (patch.isWatched !== undefined) {
+    payload.is_watched = patch.isWatched;
+  }
+  return payload;
+}
+
+/** Feed pages, detail sheets and counts after the same patch saved on `billIds`. */
+async function applyMcppPatchToCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  billIds: string[],
+  patch: McppPatch,
+  saved: Pick<DbMcppPosition, "set_by" | "set_at">
+) {
+  const meta = {
+    positionSetBy: saved.set_by ?? null,
+    positionSetAt: saved.set_at ?? null,
+  };
+  const ids = new Set(billIds);
+
+  // The Positioned and High priority tiles count these fields; the feed
+  // pages are patched in place below, but the counts must be refetched.
+  if (patch.priority !== undefined || patch.position !== undefined) {
+    void queryClient.invalidateQueries({ queryKey: ["bills", "stats"] });
+  }
+  // Package rows and the apply-to-package dialog show these values too.
+  void queryClient.invalidateQueries({ queryKey: ["bills", "tie-bar-members"] });
+
+  // Patch infinite feed pages in place for snappy UI.
+  queryClient.setQueriesData(
+    { queryKey: ["bills", "feed"] },
+    (old: unknown) => {
+      if (!old || typeof old !== "object") return old;
+      const feed = old as {
+        pages?: Array<{ bills: FeedBill[]; [k: string]: unknown }>;
+        pageParams?: unknown[];
+      };
+      if (!feed.pages) return old;
+      return {
+        ...feed,
+        pages: feed.pages.map((page) => ({
+          ...page,
+          bills: page.bills.map((b) =>
+            ids.has(b.id) ? patchFeedBill(b, patch, meta) : b
+          ),
+        })),
+      };
+    }
+  );
+
+  let positionSetterLabel: string | null | undefined;
+  if (saved.set_by) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("name, email")
+      .eq("id", saved.set_by)
+      .maybeSingle();
+    positionSetterLabel =
+      profile?.name?.trim() ||
+      profile?.email?.trim() ||
+      null;
+  }
+
+  for (const billId of ids) {
+    queryClient.setQueryData(
+      ["bills", "detail", billId],
+      (old: BillDetailData | undefined) => {
+        if (!old) return old;
+        return {
+          ...old,
+          bill: patchFeedBill(old.bill, patch, meta),
+          positionSetterLabel:
+            positionSetterLabel !== undefined
+              ? positionSetterLabel
+              : old.positionSetterLabel,
+        };
+      }
+    );
+  }
+}
+
+function toastMcppError(error: Error) {
+  // A rejected value names the table too, so check it before the
+  // missing-table case or a new priority reads as a Position failure.
+  if (error.message?.includes("mcpp_positions_priority_check")) {
+    toast.error(
+      "Priority save failed — this priority needs the latest Bill Tracker migration."
+    );
+    return;
+  }
+  toast.error(
+    error.message?.includes("mcpp_positions") ||
+      error.message?.includes("schema cache")
+      ? "Position save failed — apply the mcpp_positions migration first."
+      : error.message || "Failed to save position"
+  );
+}
+
 export function useUpsertMcppPosition() {
   const queryClient = useQueryClient();
 
@@ -62,33 +186,12 @@ export function useUpsertMcppPosition() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      const payload: {
-        bill_id: string;
-        set_at: string;
-        set_by?: string | null;
-        position?: McppPositionValue | null;
-        priority?: BillPriority | null;
-        department?: BillDepartment[];
-        is_watched?: boolean;
-      } = {
-        bill_id: input.billId,
-        set_at: new Date().toISOString(),
-      };
-      if (user?.id) payload.set_by = user.id;
-      if (input.position !== undefined) payload.position = input.position;
-      if (input.priority !== undefined) payload.priority = input.priority;
-      // Single-select in, one-element array out: the array shape is confined to
-      // this line so nothing else in the app deals with it (BT-36).
-      if (input.department !== undefined) {
-        payload.department = input.department ? [input.department] : [];
-      }
-      if (input.isWatched !== undefined) {
-        payload.is_watched = input.isWatched;
-      }
-
       const { data, error } = await supabase
         .from("mcpp_positions")
-        .upsert(payload, { onConflict: "bill_id" })
+        .upsert(
+          buildMcppPayload(input.billId, input, user?.id, new Date().toISOString()),
+          { onConflict: "bill_id" }
+        )
         .select(
           "position, priority, department, is_watched, set_by, set_at"
         )
@@ -98,85 +201,54 @@ export function useUpsertMcppPosition() {
       return data as DbMcppPosition;
     },
     onSuccess: async (data, variables) => {
-      const meta = {
-        positionSetBy: data.set_by ?? null,
-        positionSetAt: data.set_at ?? null,
-      };
-
-      // The Positioned and High priority tiles count these fields; the feed
-      // pages are patched in place below, but the counts must be refetched.
-      if (variables.priority !== undefined || variables.position !== undefined) {
-        void queryClient.invalidateQueries({ queryKey: ["bills", "stats"] });
-      }
-
-      // Patch infinite feed pages in place for snappy UI.
-      queryClient.setQueriesData(
-        { queryKey: ["bills", "feed"] },
-        (old: unknown) => {
-          if (!old || typeof old !== "object") return old;
-          const feed = old as {
-            pages?: Array<{ bills: FeedBill[]; [k: string]: unknown }>;
-            pageParams?: unknown[];
-          };
-          if (!feed.pages) return old;
-          return {
-            ...feed,
-            pages: feed.pages.map((page) => ({
-              ...page,
-              bills: page.bills.map((b) =>
-                b.id === variables.billId
-                  ? patchFeedBill(b, variables, meta)
-                  : b
-              ),
-            })),
-          };
-        }
-      );
-
-      let positionSetterLabel: string | null | undefined;
-      if (data.set_by) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("name, email")
-          .eq("id", data.set_by)
-          .maybeSingle();
-        positionSetterLabel =
-          profile?.name?.trim() ||
-          profile?.email?.trim() ||
-          null;
-      }
-
-      queryClient.setQueryData(
-        ["bills", "detail", variables.billId],
-        (old: BillDetailData | undefined) => {
-          if (!old) return old;
-          return {
-            ...old,
-            bill: patchFeedBill(old.bill, variables, meta),
-            positionSetterLabel:
-              positionSetterLabel !== undefined
-                ? positionSetterLabel
-                : old.positionSetterLabel,
-          };
-        }
-      );
+      await applyMcppPatchToCaches(queryClient, [variables.billId], variables, data);
     },
-    onError: (error: Error) => {
-      // A rejected value names the table too, so check it before the
-      // missing-table case or a new priority reads as a Position failure.
-      if (error.message?.includes("mcpp_positions_priority_check")) {
-        toast.error(
-          "Priority save failed — this priority needs the latest Bill Tracker migration."
+    onError: toastMcppError,
+  });
+}
+
+export interface UpsertMcppPackageInput {
+  billIds: string[];
+  patch: Pick<UpsertMcppPositionInput, "position" | "priority" | "department">;
+}
+
+/**
+ * The same position, priority or department on several bills (a tie-barred
+ * package, PIP-1316) in one statement, so they either all save or none do.
+ * Each row records who set it and when, as a single-bill save does.
+ */
+export function useUpsertMcppPackage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: UpsertMcppPackageInput): Promise<DbMcppPosition> => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const setAt = new Date().toISOString();
+      const payload = [...new Set(input.billIds)].map((billId) =>
+        buildMcppPayload(billId, input.patch, user?.id, setAt)
+      );
+
+      const { data, error } = await supabase
+        .from("mcpp_positions")
+        .upsert(payload, { onConflict: "bill_id" })
+        .select("set_by, set_at");
+
+      if (error) throw error;
+      // One statement, so a short count should not happen; if it ever does,
+      // say so rather than report the whole package as saved.
+      if ((data?.length ?? 0) !== payload.length) {
+        throw new Error(
+          `Saved ${data?.length ?? 0} of ${payload.length} bills. Reload the bill to check the package.`
         );
-        return;
       }
-      toast.error(
-        error.message?.includes("mcpp_positions") ||
-          error.message?.includes("schema cache")
-          ? "Position save failed — apply the mcpp_positions migration first."
-          : error.message || "Failed to save position"
-      );
+      return (data?.[0] ?? { set_by: user?.id ?? null, set_at: setAt }) as DbMcppPosition;
     },
+    onSuccess: async (data, variables) => {
+      await applyMcppPatchToCaches(queryClient, variables.billIds, variables.patch, data);
+    },
+    onError: toastMcppError,
   });
 }
 

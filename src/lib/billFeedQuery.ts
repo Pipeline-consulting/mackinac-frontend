@@ -1,0 +1,89 @@
+import { DEFAULT_LEGISLATIVE_CYCLE } from "@/data/bills";
+
+/** URL params the sidebar owns (the "Clear All Filters" group). */
+export const FEED_SIDEBAR_KEYS = [
+  "position",
+  "priority",
+  "department",
+  "expert",
+  "chamber",
+  "watch",
+  "skipped_committee",
+  "tag",
+  "q",
+  "all_sessions",
+] as const;
+
+/** URL params the toolbar above the list owns (the toolbar "Clear" group). */
+export const FEED_TOOLBAR_KEYS = ["status", "impact", "sort"] as const;
+
+/** Every param that describes what the feed shows. `bill_id` is deliberately absent. */
+export const FEED_QUERY_KEYS = [
+  "cycle",
+  ...FEED_SIDEBAR_KEYS,
+  ...FEED_TOOLBAR_KEYS,
+] as const;
+
+type FeedQueryKey = (typeof FEED_QUERY_KEYS)[number];
+
+const FLAG_KEYS = new Set<string>(["watch", "skipped_committee", "all_sessions"]);
+
+/** True when the feed treats this value the same as the param being absent. */
+function isDefaultValue(key: FeedQueryKey, value: string): boolean {
+  if (FLAG_KEYS.has(key)) return value !== "1";
+  if (key === "q") return false;
+  if (key === "cycle") return value === DEFAULT_LEGISLATIVE_CYCLE;
+  if (key === "sort") return value === "newest";
+  return value === "all";
+}
+
+/**
+ * Stable string for the filters, sort and search in a feed URL: known keys only,
+ * fixed order, defaults and `bill_id` dropped. Two URLs that show the same feed
+ * give the same string, so it is safe to store and compare.
+ */
+export function canonicalFeedQuery(
+  source: URLSearchParams | string,
+  keys: readonly FeedQueryKey[] = FEED_QUERY_KEYS
+): string {
+  const params = new URLSearchParams(source);
+  const out = new URLSearchParams();
+  for (const key of keys) {
+    const value = normalizeValue(key, params.get(key));
+    if (!value || isDefaultValue(key, value)) continue;
+    out.set(key, value);
+  }
+  return out.toString();
+}
+
+function normalizeValue(key: FeedQueryKey, raw: string | null): string | null {
+  if (key === "q") return raw?.trim() ?? null;
+  // Pre-PIP-1038 links used ?sort=relevance; the feed reads it as relevance_desc.
+  if (key === "sort" && raw === "relevance") return "relevance_desc";
+  return raw;
+}
+
+/**
+ * True when the URL names any feed param, even with a default value. Only a
+ * URL with none of them is "bare" and gets the saved state restored into it.
+ */
+export function hasFeedParams(params: URLSearchParams): boolean {
+  return FEED_QUERY_KEYS.some((key) => params.has(key));
+}
+
+/**
+ * Replace `keys` in `params` with their values from `query`, leaving every other
+ * param (notably `bill_id`) alone. An empty `query` just clears the keys.
+ */
+export function applyFeedQuery(
+  params: URLSearchParams,
+  query: string,
+  keys: readonly FeedQueryKey[] = FEED_QUERY_KEYS
+): void {
+  const incoming = new URLSearchParams(query);
+  for (const key of keys) {
+    const value = incoming.get(key);
+    if (value) params.set(key, value);
+    else params.delete(key);
+  }
+}

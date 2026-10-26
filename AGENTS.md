@@ -18,16 +18,25 @@ Pair with the backend repo's [AGENTS.md](../Mackinac-Research-API/AGENTS.md) whe
 
 ## Setup and run
 
+Start this project locally with Docker. Full steps, ports, sample data, and the safety rules are in [docs/local-development.md](docs/local-development.md). Do not point a local run at production Supabase, production Mongo, or a production Pinecone index.
+
+The backend checkout must be a sibling directory named `mackinac-backend`. Run this repo first. `./scripts/bootstrap-local.sh` starts local Supabase in Docker (Postgres, Auth, Storage, Studio, and edge functions), writes gitignored `.env.development.local`, and resets the local database.
+
 ```bash
+./scripts/bootstrap-local.sh
 npm install
-npm run dev          # Vite dev server on port 8080
+npm run dev          # http://127.0.0.1:8080
 npm run build        # Production build → dist/
 npm run build:dev    # Development-mode build
 npm run lint         # ESLint
 npm run preview      # Preview production build locally
 ```
 
-Copy `.env.example` to `.env` — never commit `.env`.
+Sign in at http://127.0.0.1:8080 as `dev@mackinac.org` / `LocalDev-mackinac-1`. Then, in `mackinac-backend`, run `./scripts/bootstrap-local.sh` and start the API on port 8000. That script starts local Mongo and loads the sample corpus.
+
+`.env.example` is the hosted-project template. Never commit `.env`.
+
+The compose files below run the SPA in a container. Local Supabase and Mongo come from the bootstrap scripts above.
 
 Docker: see [README.Docker.md](README.Docker.md).
 
@@ -182,6 +191,7 @@ Canonical examples:
 
 ## Deep docs
 
+- [docs/local-development.md](docs/local-development.md) — local Docker stack, bootstrap scripts, and sample data
 - [README.md](README.md) — setup and Supabase auth overview
 - [README.Docker.md](README.Docker.md) — Docker env injection via `public/env-config.js`
 - [STORAGE_SETUP.md](STORAGE_SETUP.md) — avatars bucket and RLS

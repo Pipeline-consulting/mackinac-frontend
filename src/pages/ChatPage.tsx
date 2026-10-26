@@ -27,7 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
-import { AG_OPINION_DISCLAIMER, citesAgOpinion } from "@/constants/agOpinions";
+import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -211,6 +211,23 @@ const deserializeSnapshotMessage = (rawMessage: unknown): Message | null => {
   } as Message;
 };
 
+const DOCUMENT_ID_RE = /^[0-9a-f]{24}$/i;
+const DOCUMENT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function regulationPathForSource(source: { id?: string; url?: string; document_url?: string }): string | undefined {
+  const explicit = source.document_url || source.url;
+  if (explicit) return explicit;
+  const id = source.id || "";
+  if (DOCUMENT_ID_RE.test(id) || DOCUMENT_UUID_RE.test(id)) {
+    return `/regulation/${id}`;
+  }
+  return undefined;
+}
+
+function sourceSnippetText(content: unknown): string {
+  return String(content ?? "").replace(/\*\*/g, "");
+}
+
 // File tabs carry a signed URL, which goes stale and must never be restored from a
 // snapshot (unlike regulation tabs, which only store an id and refetch their content).
 // Re-clicking the citation reopens the tab with a fresh URL instead.
@@ -314,7 +331,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, closeTab, setActiveTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -405,14 +422,14 @@ export default function ChatPage() {
     setIsLoadingConversation(false);
     setWebSearchEnabled(true);
 
-    openTabs.forEach((tab) => closeTab(tab.id));
+    closeAllTabs();
 
     sessionStorage.removeItem("forceNewChat");
     sessionStorage.removeItem("activeConversationId");
     sessionStorage.removeItem(snapshotStorageKey);
 
     navigate("/chat", { replace: true });
-  }, [openTabs, closeTab, navigate, snapshotStorageKey]);
+  }, [closeAllTabs, navigate, snapshotStorageKey]);
 
   useEffect(() => {
     const isForcedNewChat =
@@ -492,21 +509,32 @@ export default function ChatPage() {
     closeTab(tabId);
   }, [captureChatScrollPosition, closeTab]);
 
+  const closeAllDocumentTabs = useCallback(() => {
+    captureChatScrollPosition();
+    closeAllTabs();
+  }, [captureChatScrollPosition, closeAllTabs]);
+
   useLayoutEffect(() => {
     const container = chatContainerRef.current;
     if (!container) return;
 
+    // The container is `scroll-smooth`; jump straight back instead of animating
+    // up from the top of the rebuilt container.
+    const previousBehavior = container.style.scrollBehavior;
+    container.style.scrollBehavior = "auto";
     container.scrollTop = chatScrollTopRef.current;
+    container.style.scrollBehavior = previousBehavior;
   }, [isDocumentPanelOpen]);
 
-  // Attach scroll listener
+  // Attach scroll listener. Opening or closing the document panel moves the chat
+  // into a different parent, which rebuilds the scroll container, so re-attach.
   useEffect(() => {
     const container = chatContainerRef.current;
     if (container) {
       container.addEventListener('scroll', handleScroll);
       return () => container.removeEventListener('scroll', handleScroll);
     }
-  }, [handleScroll]);
+  }, [handleScroll, isDocumentPanelOpen]);
 
   // Determine if we should show the welcome screen
   // Don't show welcome screen when loading a conversation from URL parameter
@@ -2314,8 +2342,7 @@ export default function ChatPage() {
                   </summary>
                   <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
-                      const sourceUrl = source.document_url || source.url ||
-                        (source.id && /^[0-9a-f]{24}$/i.test(source.id) ? `/regulation/${source.id}` : undefined);
+                      const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
@@ -2348,7 +2375,7 @@ export default function ChatPage() {
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
-                            {source.content.slice(0, 150)}...
+                            {sourceSnippetText(source.content).slice(0, 150)}...
                           </div>}
                         </div>
                       );
@@ -2358,10 +2385,16 @@ export default function ChatPage() {
 
                 {/* Sits outside the collapsed <details> on purpose: the
                     caveat has to be visible without expanding Sources. */}
-                {citesAgOpinion(message.sources) && (
+                {citesCurrentAgOpinion(message.sources) && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_OPINION_DISCLAIMER}</span>
+                  </div>
+                )}
+                {citesHistoricalAgOpinion(message.sources) && (
+                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                    <Info className="mt-px h-3 w-3 shrink-0" />
+                    <span>{AG_HISTORICAL_DISCLAIMER}</span>
                   </div>
                 )}
 
@@ -2581,6 +2614,7 @@ export default function ChatPage() {
                   activeTabId={activeTabId}
                   onTabClick={setActiveTab}
                   onTabClose={closeDocumentTab}
+                  onCloseAll={closeAllDocumentTabs}
                 />
                 {activeTabId && (
                   <div className="flex-1 overflow-hidden">

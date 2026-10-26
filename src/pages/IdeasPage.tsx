@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { IdeaCard } from '@/components/ideas/IdeaCard';
 import { IdeaDetailDialog } from '@/components/ideas/IdeaDetailDialog';
 import { SubmitIdeaDialog } from '@/components/ideas/SubmitIdeaDialog';
-import { useIdeas, type Idea, type FilterType } from '@/hooks/useIdeas';
+import { useIdeas, type Idea, type FilterType, type SortType } from '@/hooks/useIdeas';
 import { IDEA_STATUS_FILTERS } from '@/constants/ideaStatus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,9 @@ export default function IdeasPage() {
   const [selectedIdeaId, setSelectedIdeaId] = useState<string | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
-  const { data: ideas, isLoading } = useIdeas(filter, 'most_voted', search);
+  // My Feedback opens on the latest item; All Feedback keeps ranking by votes.
+  const sort: SortType = filter === 'my_ideas' ? 'newest' : 'most_voted';
+  const { data: ideas, isLoading } = useIdeas(filter, sort, search);
 
   const filteredIdeas = statusFilter
     ? (ideas ?? []).filter((i) => i.status === statusFilter)

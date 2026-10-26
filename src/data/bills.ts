@@ -240,38 +240,6 @@ export const STATUS_BADGE_COLORS: Record<string, string> = {
   Died: "bg-slate-100 text-slate-500 border-slate-200",
 };
 
-/** Deterministic chip color from impact area string hash. */
-const IMPACT_PALETTE = [
-  "bg-amber-500/10 text-amber-800 border-amber-500/20",
-  "bg-blue-500/10 text-blue-800 border-blue-500/20",
-  "bg-purple-500/10 text-purple-800 border-purple-500/20",
-  "bg-green-500/10 text-green-800 border-green-500/20",
-  "bg-red-500/10 text-red-800 border-red-500/20",
-  "bg-slate-500/10 text-slate-800 border-slate-500/20",
-  "bg-orange-500/10 text-orange-800 border-orange-500/20",
-  "bg-emerald-500/10 text-emerald-800 border-emerald-500/20",
-];
-
-export function impactAreaBadgeClass(area: string): string {
-  let hash = 0;
-  for (let i = 0; i < area.length; i++) {
-    hash = (hash + area.charCodeAt(i) * (i + 1)) % IMPACT_PALETTE.length;
-  }
-  return IMPACT_PALETTE[hash] ?? IMPACT_PALETTE[0];
-}
-
-export function impactAreaBorderClass(area: string): string {
-  const badge = impactAreaBadgeClass(area);
-  if (badge.includes("amber")) return "border-l-amber-500";
-  if (badge.includes("blue")) return "border-l-blue-500";
-  if (badge.includes("purple")) return "border-l-purple-500";
-  if (badge.includes("green")) return "border-l-green-500";
-  if (badge.includes("red")) return "border-l-red-500";
-  if (badge.includes("orange")) return "border-l-orange-500";
-  if (badge.includes("emerald")) return "border-l-emerald-500";
-  return "border-l-slate-400";
-}
-
 /** Formula C (PIP-1078). Older rows stay visible until someone clicks Relevance. */
 export const RELEVANCE_ALGO_VERSION = "relevance-v1.3.0";
 

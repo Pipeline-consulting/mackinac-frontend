@@ -8,7 +8,12 @@
  * turns that extract into markdown a researcher can actually read.
  */
 
-import { RUNNING_HEADER_RE, extractFootnotes, findSecHeadings } from "@/utils/fiscalAnalysisLayout";
+import {
+  PAGE_FOOTER_PATTERNS,
+  RUNNING_HEADER_RE,
+  extractFootnotes,
+  findSecHeadings,
+} from "@/utils/fiscalAnalysisLayout";
 
 export const FISCAL_ANALYSES_SOURCE =
   "Michigan House and Senate Fiscal Agency Analyses";
@@ -59,8 +64,7 @@ const LETTERHEAD_PATTERNS: RegExp[] = [
   // Before the page stamp: a header with no stage is only found by the
   // "Page N of M" that follows it.
   RUNNING_HEADER_RE,
-  /\bPage\s+\d+\s+of\s+\d+(?:\s+Pages?)?\b/gi,
-  /\b(?:sb|hb)\s*\d+\s*\/\s*\d{2,4}\b/gi,
+  ...PAGE_FOOTER_PATTERNS,
   /\bLegislative Analysis\b/gi,
   // Older House letterhead: "Mitchell Bean, Director Phone: (517) 373-8080",
   // "Mary Ann Cleary, Director Phone: …".
