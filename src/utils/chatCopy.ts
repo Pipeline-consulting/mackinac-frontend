@@ -105,6 +105,22 @@ function isPresentationAttribute(name: string): boolean {
   );
 }
 
+const BOLD_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "STRONG", "B", "TH"]);
+const TEXT_BLOCK_TAGS = new Set(["DIV", "P", "LI", "TD", "BLOCKQUOTE", "DD", "DT"]);
+
+/**
+ * With every style stripped, the paste target picks the weight, and Gmail has
+ * made a whole pasted answer bold after a heading. So say it outright: bold
+ * where the answer is bold, normal on the blocks of text. Only blocks get the
+ * normal weight, so a link inside bold text still inherits the bold.
+ */
+function setFontWeights(container: HTMLElement) {
+  container.querySelectorAll<HTMLElement>("*").forEach((el) => {
+    if (BOLD_TAGS.has(el.tagName)) el.style.fontWeight = "700";
+    else if (TEXT_BLOCK_TAGS.has(el.tagName)) el.style.fontWeight = "400";
+  });
+}
+
 function unwrap(el: Element) {
   el.replaceWith(...Array.from(el.childNodes));
 }
@@ -229,6 +245,7 @@ export function buildCopyPayload(
     text += `\n\nSources\n${sources.map(({ n, url, label }) => `[${n}] ${label} — ${url}`).join("\n")}`;
   }
 
+  setFontWeights(container);
   return { html: container.innerHTML, text };
 }
 
