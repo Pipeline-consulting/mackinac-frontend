@@ -1,3 +1,10 @@
+/** Hosts that serve this app. Their links are converted to relative paths in the UI. */
+export const INTERNAL_DOMAINS = [
+  'mackinac-center.pipeline.app',
+  'research.mackinac.org',
+  'mackinac.org'
+];
+
 /**
  * Normalizes internal app links to be domain-agnostic by converting absolute URLs
  * to relative paths, while preserving external links (like legislature.mi.gov) unchanged.
@@ -11,15 +18,8 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
   try {
     const url = new URL(href);
     
-    // List of your own domains
-    const internalDomains = [
-      'mackinac-center.pipeline.app',
-      'research.mackinac.org',
-      'mackinac.org'
-    ];
-    
     // If it's one of your internal domains, convert to relative path
-    if (internalDomains.some(domain => url.hostname.includes(domain))) {
+    if (INTERNAL_DOMAINS.some(domain => url.hostname.includes(domain))) {
       let relativePath = url.pathname + url.search + url.hash;
       
       // If we have a conversation ID and the URL doesn't already have one, append it along with from=chat

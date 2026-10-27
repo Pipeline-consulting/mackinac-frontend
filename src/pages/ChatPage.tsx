@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, Copy, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -50,6 +50,7 @@ import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
 
@@ -69,11 +70,11 @@ const parseReferences = (content: string) => {
     });
   }
 
-  // Return content without reference links and references as HTML
-  const cleanContent = content.replace(referencePattern, '$1');
+  // The links stay in the answer as well: copying the answer needs them to
+  // keep its citations as hyperlinks and footnotes (PIP-1399).
   const references = foundReferences.length > 0 ? foundReferences.map(ref => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}</a>`).join('<br>') : null;
   return {
-    content: cleanContent,
+    content,
     references
   };
 };
@@ -1747,22 +1748,6 @@ export default function ChatPage() {
     ));
     setFeedbackOpen(true);
   };
-  const handleCopyMessage = async (content: string) => {
-    try {
-      await navigator.clipboard.writeText(content);
-      toast({
-        title: "Copied to clipboard",
-        description: "Message content has been copied."
-      });
-    } catch (error) {
-      toast({
-        title: "Copy failed",
-        description: "Unable to copy to clipboard.",
-        variant: "destructive"
-      });
-    }
-  };
-
   const handleRegenerateMessage = async (messageId: string) => {
     if (!user || isLoading) return;
     
@@ -2132,6 +2117,7 @@ export default function ChatPage() {
             {messages.map(message => <div
               key={message.id} 
               data-message-id={message.id}
+              data-copy-scope
               className={`flex gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"} transition-all duration-200 ease-out`}
             >
               {message.sender === "ai" && (
@@ -2195,13 +2181,15 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
+                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
                       components={{
                         a: ({node, href, children, ...props}) => {
-                          const transformedHref = normalizeInternalLinks(href || '', conversationId) ?? '';
+                          // No conversation id in the href, so "Copy link address" and drag
+                          // stay clean; the click below adds it when it navigates (PIP-1399).
+                          const transformedHref = normalizeInternalLinks(href || '') ?? '';
                           const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
                           const childText = typeof children === 'string'
                             ? children
@@ -2329,9 +2317,29 @@ export default function ChatPage() {
                     References
                   </summary>
                   <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground">
-                    <div dangerouslySetInnerHTML={{
-                      __html: normalizeLinksInHTML(message.streamingReferences || message.references || '', conversationId)
-                    }} />
+                    {/* Same as Sources below: the href carries no conversation id, so
+                        "Copy link address" and drag stay clean, and the click adds it
+                        when it navigates (PIP-1399). */}
+                    <div
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                        const link = (e.target as HTMLElement).closest('a');
+                        const href = link?.getAttribute('href') ?? '';
+                        if (!link || !href.startsWith('/')) return;
+                        e.preventDefault();
+                        const title = link.textContent?.trim() || href;
+                        const docInfo = extractDocIdFromUrl(href);
+                        if (docInfo) {
+                          openDocumentTab({ id: docInfo.docId, title, regulationId: title });
+                        } else {
+                          const separator = href.includes('?') ? '&' : '?';
+                          navigate(`${href}${separator}from=chat&conversation=${conversationId}`);
+                        }
+                      }}
+                      dangerouslySetInnerHTML={{
+                        __html: normalizeLinksInHTML(message.streamingReferences || message.references || '')
+                      }}
+                    />
                   </DocumentLinkWrapper>
                 </details>}
                 
@@ -2447,9 +2455,7 @@ export default function ChatPage() {
                   </Button>
                   
                   {/* Copy message */}
-                  <Button variant="ghost" size="sm" onClick={() => handleCopyMessage(message.content)} className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10" title="Copy message">
-                    <Copy className="h-4 w-4" />
-                  </Button>
+                  <CopyMessageButton />
                 </div>}
               </div>}
             </div>)}
