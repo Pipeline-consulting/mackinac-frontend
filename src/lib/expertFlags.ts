@@ -7,18 +7,24 @@ interface FlagTarget {
 
 /**
  * Why an expert cannot be flagged on a bill, or null when they can. The
- * assigned expert is matched by roster id, and by email too: a one-off send
- * has no roster id, and a roster expert may be assigned under another id row.
+ * assigned expert is matched by the position row's roster id, by the live
+ * request's roster id, and by its email: a one-off send has no roster id, and
+ * a roster expert may be assigned under another id row. send-expert-flag runs
+ * the same checks (sameEmail in _shared/expertEmailCommon.ts).
  */
 export function flagBlock(input: {
   expert: FlagTarget;
   assignedExpertId: string | null | undefined;
+  /** The roster id on the live request, if any. */
+  requestExpertId?: string | null;
   assignedEmail: string | null | undefined;
   flaggedExpertIds: readonly string[];
 }): FlagBlock | null {
-  const { expert, assignedExpertId, assignedEmail, flaggedExpertIds } = input;
+  const { expert, assignedExpertId, requestExpertId, assignedEmail, flaggedExpertIds } =
+    input;
   if (
     assignedExpertId === expert.id ||
+    (requestExpertId != null && requestExpertId === expert.id) ||
     (assignedEmail != null &&
       assignedEmail.trim().toLowerCase() === expert.email.trim().toLowerCase())
   ) {

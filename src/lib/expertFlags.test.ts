@@ -65,6 +65,19 @@ test("an already flagged expert is blocked", () => {
   );
 });
 
+test("the live request's roster id blocks too, even when the position row and email differ", () => {
+  assert.equal(
+    flagBlock({
+      expert,
+      assignedExpertId: null,
+      requestExpertId: "e1",
+      assignedEmail: "old-address@mackinac.org",
+      flaggedExpertIds: [],
+    }),
+    "assigned"
+  );
+});
+
 test("the first visit keeps the newest flag shown", () => {
   assert.equal(nextSeenMark(null, "2026-10-02T00:00:00.123456+00:00"), "2026-10-02T00:00:00.123456+00:00");
 });

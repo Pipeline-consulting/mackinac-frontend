@@ -28,6 +28,7 @@ import {
   parseBillSearch,
   type ParsedBillSearch,
 } from "@/lib/billSearch";
+import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -319,9 +320,6 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
   return Boolean(error?.message?.includes("not_enough_data")) && error?.code === "42703";
 }
 
-const FLAGS_UNAVAILABLE =
-  "Flags are unavailable until the latest Bill Tracker migration is applied.";
-
 /**
  * When the database last answered that `bill_expert_flags` does not exist.
  * Like `notEnoughDataMissingAt`, later pages skip the flags embed for a few
@@ -329,8 +327,16 @@ const FLAGS_UNAVAILABLE =
  */
 let flagsMissingAt = 0;
 
-function isMissingFlagsTable(error: { message?: string } | null) {
-  return Boolean(error?.message?.toLowerCase().includes("bill_expert_flags"));
+/**
+ * The flags table is not migrated yet: PGRST200 when it is embedded, PGRST205
+ * or 42P01 when it is read directly. The code and the table name must both
+ * match, so another error that names the table (a permission error, say)
+ * still reaches the page.
+ */
+function isMissingFlagsTable(error: { message?: string; code?: string } | null) {
+  if (!error) return false;
+  const missingCode = error.code === "PGRST200" || isMissingTable(error);
+  return missingCode && (error.message ?? "").toLowerCase().includes("bill_expert_flags");
 }
 
 /** Every bill the expert is assigned to or flagged on. */
@@ -339,11 +345,14 @@ async function billIdsForExpert(expertId: string): Promise<string[]> {
     supabase.from("mcpp_positions").select("bill_id").eq("expert_id", expertId),
     supabase.from("bill_expert_flags").select("bill_id").eq("expert_id", expertId),
   ]);
-  if (flagged.error && isMissingFlagsTable(flagged.error)) {
-    throw new Error(FLAGS_UNAVAILABLE);
-  }
   if (assigned.error) throw assigned.error;
-  if (flagged.error) throw flagged.error;
+  // Before the PIP-1397 migration nobody is flagged, so "Either" is the
+  // assigned bills alone.
+  if (flagged.error && isMissingFlagsTable(flagged.error)) {
+    flagsMissingAt = Date.now();
+  } else if (flagged.error) {
+    throw flagged.error;
+  }
   return [
     ...new Set([
       ...(assigned.data ?? []).map((row) => row.bill_id),
@@ -362,13 +371,18 @@ async function runBillsQuery(
 ) {
   let currentMode = mode;
   let currentFilters = filtersForMode(filters, currentMode);
-  let withFlags = Date.now() - flagsMissingAt > NOT_ENOUGH_DATA_RETRY_MS;
+  const expertChosen = Boolean(filters.expert && filters.expert !== "all");
+  const flaggedOnly = expertChosen && filters.expertRole === "flagged";
+  // Without the flags table nobody is flagged (the migration's own rule), so
+  // the Flagged filter matches no bills rather than failing.
+  const noFlaggedBills = { mode: currentMode, data: [] as DbBill[], count: 0 };
   const eitherIds =
-    filters.expert &&
-    filters.expert !== "all" &&
-    filters.expertRole === "either"
-      ? await billIdsForExpert(filters.expert)
+    expertChosen && filters.expertRole === "either"
+      ? await billIdsForExpert(filters.expert as string)
       : null;
+  const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
+  if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
+  let withFlags = !flagsKnownMissing;
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
       ...options,
@@ -381,10 +395,8 @@ async function runBillsQuery(
   // Checked before the embed fallbacks below: a missing flags table is also
   // PGRST200, and those would otherwise drop the relevance embed instead.
   if (result.error && isMissingFlagsTable(result.error)) {
-    if (filters.expert && filters.expert !== "all" && filters.expertRole === "flagged") {
-      throw new Error(FLAGS_UNAVAILABLE);
-    }
     flagsMissingAt = Date.now();
+    if (flaggedOnly) return noFlaggedBills;
     withFlags = false;
     result = await run();
   }

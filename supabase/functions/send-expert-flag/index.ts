@@ -9,6 +9,7 @@ import {
   firstNameOf,
   isAllowedExpertEmail,
   resolveEmailBase,
+  sameEmail,
   titleCase,
 } from "../_shared/expertEmailCommon.ts";
 import { userCanAccessBillTracker } from "../_shared/billTrackerAccess.ts";
@@ -153,7 +154,7 @@ const handler = async (req: Request): Promise<Response> => {
     const alreadyAssigned =
       positionRow?.expert_id === expert.id ||
       liveRequest?.expert_id === expert.id ||
-      liveRequest?.expert_email?.trim().toLowerCase() === expert.email.trim().toLowerCase();
+      sameEmail(liveRequest?.expert_email, expert.email);
     if (alreadyAssigned) {
       return jsonResponse(
         {
@@ -188,12 +189,20 @@ const handler = async (req: Request): Promise<Response> => {
     }
     const flagId = flag.id;
 
-    // From here the flag is saved; nothing below may fail the request.
-    const recordEmailError = async (message: string) => {
-      await supabaseClient
+    // From here the flag is saved; nothing below may fail the request. A
+    // failed bookkeeping write is logged and reported, never returned.
+    const updateFlag = async (fields: Record<string, string | null>) => {
+      const { error } = await supabaseClient
         .from("bill_expert_flags")
-        .update({ email_error: message })
+        .update(fields)
         .eq("id", flagId);
+      if (error) {
+        console.error("Could not record the email result on the flag", { flagId, error });
+        await reportError(error);
+      }
+    };
+    const recordEmailError = async (message: string) => {
+      await updateFlag({ email_error: message });
       return jsonResponse({ id: flagId, emailSent: false, emailError: message }, 200);
     };
 
@@ -261,10 +270,7 @@ const handler = async (req: Request): Promise<Response> => {
         );
       }
 
-      await supabaseClient
-        .from("bill_expert_flags")
-        .update({ email_sent_at: new Date().toISOString(), email_error: null })
-        .eq("id", flagId);
+      await updateFlag({ email_sent_at: new Date().toISOString(), email_error: null });
 
       console.log(`Expert flag emailed for ${billDisplay} to ${expert.email}`);
       return jsonResponse({ id: flagId, emailSent: true }, 200);

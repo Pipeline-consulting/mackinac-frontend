@@ -8,9 +8,11 @@ import { NO_POSITION_DEFAULT_BASIS, shortSuggestionText } from "../_shared/aiSug
 import {
   EMAIL_RE,
   STATUS_LABELS,
+  exactIlike,
   firstNameOf,
   isAllowedExpertEmail,
   resolveEmailBase,
+  sameEmail,
   titleCase,
 } from "../_shared/expertEmailCommon.ts";
 import { hashToken, mintToken, tokenExpiresAt } from "../_shared/expertTokens.ts";
@@ -78,7 +80,7 @@ async function clearFlagsForAssignee(
     const { data: rosterMatches, error: rosterError } = await supabaseClient
       .from("bill_experts")
       .select("id")
-      .ilike("email", expertEmail.replace(/[\\%_]/g, "\\$&"));
+      .ilike("email", exactIlike(expertEmail));
     if (rosterError) throw rosterError;
     const ids = [
       ...new Set([
@@ -228,8 +230,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (pending && !body.resend) {
-      const sameExpert =
-        pending.expert_email.trim().toLowerCase() === expertEmail.toLowerCase();
+      const sameExpert = sameEmail(pending.expert_email, expertEmail);
       if (sameExpert) {
         return jsonResponse(
           {

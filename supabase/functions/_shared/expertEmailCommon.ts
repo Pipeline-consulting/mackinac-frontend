@@ -19,6 +19,23 @@ export function isAllowedExpertEmail(email: string): boolean {
   return (EXPERT_EMAIL_EXCEPTIONS as readonly string[]).includes(normalized);
 }
 
+/**
+ * Whether two addresses name the same person. Keep in step with flagBlock in
+ * src/lib/expertFlags.ts, which the dialog uses to grey out the same experts.
+ */
+export function sameEmail(
+  a: string | null | undefined,
+  b: string | null | undefined
+): boolean {
+  if (!a || !b) return false;
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** An exact, case-insensitive ilike pattern for a value (escapes % _ and \). */
+export function exactIlike(value: string): string {
+  return value.trim().replace(/[%_\\]/g, "\\$&");
+}
+
 export const STATUS_LABELS: Record<string, string> = {
   introduced: "Introduced",
   in_committee: "In Committee",

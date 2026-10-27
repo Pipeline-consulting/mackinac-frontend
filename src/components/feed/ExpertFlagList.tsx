@@ -13,9 +13,17 @@ interface ExpertFlagListProps {
  * shows nothing until someone is flagged.
  */
 export function ExpertFlagList({ billId }: ExpertFlagListProps) {
-  const { data: flags = [] } = useBillFlags(billId);
+  const { data: flags = [], isError } = useBillFlags(billId);
   const remove = useRemoveFlag();
 
+  // A failed read is said out loud, so it never passes for "nobody flagged".
+  if (isError) {
+    return (
+      <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50/50 px-[18px] py-3 text-[13px] text-amber-900">
+        Could not load the experts flagged on this bill. Refresh to try again.
+      </p>
+    );
+  }
   if (flags.length === 0) return null;
 
   return (

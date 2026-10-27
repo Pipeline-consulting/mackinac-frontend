@@ -206,7 +206,11 @@ export default function FeedPage() {
   // "Me" is the roster expert whose email is the login, the same join My Bills
   // uses. A login that is not on the roster matches nothing.
   const { user } = useAuth();
-  const { data: experts = [], isLoading: expertsLoading } = useExperts();
+  const {
+    data: experts = [],
+    isLoading: expertsLoading,
+    isSuccess: expertsLoaded,
+  } = useExperts();
   const myExpertId = useMemo(() => {
     const email = user?.email?.trim().toLowerCase();
     if (!email) return null;
@@ -462,7 +466,8 @@ export default function FeedPage() {
     expertRole,
     experts,
     hasMyExpert: myExpertId !== null,
-    notOnRoster: !expertsLoading && myExpertId === null,
+    // Only once the roster has loaded: a failed read is not "not on the roster".
+    notOnRoster: expertsLoaded && myExpertId === null,
     chamberFilter,
     watchFilter,
     skippedCommitteeFilter,

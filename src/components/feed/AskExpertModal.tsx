@@ -111,7 +111,7 @@ export function AskExpertModal({
     open &&
     requestLocked &&
     startedAs === "request" &&
-    (step === "confirm" || step === "oneoff");
+    (step === "confirm" || step === "oneoff" || step === "add");
   useEffect(() => {
     if (!lockedMidRequest) return;
     setSelected(null);
@@ -130,6 +130,7 @@ export function AskExpertModal({
     flagBlock({
       expert,
       assignedExpertId,
+      requestExpertId: liveRequest?.expert_id,
       assignedEmail: liveRequest?.expert_email,
       flaggedExpertIds,
     });
@@ -432,6 +433,8 @@ export function AskExpertModal({
                 className="font-medium text-sky-700 hover:underline"
                 onClick={() => {
                   resetForm();
+                  setNotice(null);
+                  setStartedAs(intent);
                   setStep("add");
                 }}
               >
@@ -444,6 +447,7 @@ export function AskExpertModal({
                   className="font-medium text-sky-700 hover:underline"
                   onClick={() => {
                     resetForm();
+                    setNotice(null);
                     setStartedAs("request");
                     setStep("oneoff");
                   }}
@@ -454,7 +458,10 @@ export function AskExpertModal({
               <button
                 type="button"
                 className="ml-auto font-medium text-muted-foreground hover:text-foreground"
-                onClick={() => setStep("manage")}
+                onClick={() => {
+                  setNotice(null);
+                  setStep("manage");
+                }}
               >
                 Manage experts
               </button>

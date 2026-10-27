@@ -21,7 +21,6 @@ export const FLAGS_QUERY_KEY = ["bills", "flags"] as const;
 interface FlagExpertEmbed {
   first_name: string;
   last_name: string;
-  email: string;
   is_active: boolean;
 }
 
@@ -51,7 +50,7 @@ export function useBillFlags(billId: string | null | undefined) {
       const { data, error } = await supabase
         .from("bill_expert_flags")
         .select(
-          `${EXPERT_FLAG_SELECT}, bill_experts(first_name, last_name, email, is_active)`
+          `${EXPERT_FLAG_SELECT}, bill_experts(first_name, last_name, is_active)`
         )
         .eq("bill_id", billId ?? "")
         .order("flagged_at", { ascending: false });
@@ -182,7 +181,8 @@ export interface RadarItem {
   flaggedBy: string | null;
 }
 
-const RADAR_LIMIT = 500;
+/** The radar lists the newest flags up to this many and says so when it is cut. */
+export const RADAR_LIMIT = 500;
 
 /**
  * The bills flagged for the logged-in expert. The login email is matched to the

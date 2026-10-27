@@ -13,7 +13,7 @@ import {
   type AssignmentScope,
   type ExpertAssignment,
 } from "@/hooks/useExpertAssignments";
-import { useMarkRadarSeen, useRadarFlags } from "@/hooks/useExpertFlags";
+import { RADAR_LIMIT, useMarkRadarSeen, useRadarFlags } from "@/hooks/useExpertFlags";
 import { useExperts } from "@/hooks/useExperts";
 import { countByState } from "@/lib/expertAssignments";
 
@@ -190,6 +190,12 @@ export default function MyBillsPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              {radarRows.length >= RADAR_LIMIT && (
+                <p className="text-xs text-muted-foreground">
+                  Showing your newest {RADAR_LIMIT} flagged bills. Older ones are still
+                  on each bill.
+                </p>
+              )}
               {radarRows.map((item) => (
                 <RadarFlagCard
                   key={item.flagId}
