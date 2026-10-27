@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   POSITION_CHIP,
-  POSITION_OPTIONS,
+  positionLabel,
   priorityLabel,
   type DbBillExpertRequest,
 } from "@/data/bills";
@@ -80,9 +80,6 @@ export function ExpertResponseCard({
     );
   }
 
-  const positionLabel =
-    POSITION_OPTIONS.find((o) => o.value === request.response_position)
-      ?.label ?? request.response_position;
   const responsePriorityLabel = request.response_priority
     ? priorityLabel(request.response_priority)
     : null;
@@ -100,7 +97,7 @@ export function ExpertResponseCard({
               POSITION_CHIP[request.response_position]
             )}
           >
-            {positionLabel}
+            {positionLabel(request.response_position)}
           </span>
         )}
         {responsePriorityLabel && (

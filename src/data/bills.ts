@@ -188,6 +188,10 @@ export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
 ];
 
 /** Display label for a stored priority; unknown values pass through as-is. */
+export function positionLabel(value: string): string {
+  return POSITION_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
 export function priorityLabel(value: string): string {
   return PRIORITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
@@ -576,13 +580,16 @@ export function extractMcppPosition(
   return row;
 }
 
-/** Latest request: show pending/responded; a newer cancel hides older answers. */
-export function extractLiveExpertRequest(
-  embedded: DbBill["bill_expert_requests"]
-): DbBillExpertRequest | null {
+/**
+ * Latest request: show pending/responded; a newer cancel hides older answers.
+ * Only `requested_at` and `status` are read, so a slim embed works too.
+ */
+export function extractLiveExpertRequest<
+  T extends Pick<DbBillExpertRequest, "requested_at" | "status">,
+>(embedded: T | T[] | null | undefined): T | null {
   if (!embedded) return null;
   const rows = (Array.isArray(embedded) ? embedded : [embedded]).filter(
-    (row): row is DbBillExpertRequest => Boolean(row?.requested_at)
+    (row): row is T => Boolean(row?.requested_at)
   );
   rows.sort(
     (a, b) =>

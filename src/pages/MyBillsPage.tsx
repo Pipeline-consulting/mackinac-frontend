@@ -70,13 +70,16 @@ export default function MyBillsPage() {
       <div className="px-6 py-6 max-w-4xl mx-auto w-full space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My Bills</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {tab === "to-me"
-              ? "Bills assigned to you for a position."
-              : everyone
-                ? "Every bill assigned to an expert, and whether they have replied."
-                : "Bills you assigned to an expert, and whether they have replied."}
-          </p>
+          {/* Held back while the roster loads: an expert's default view is not known yet. */}
+          {!settling && (
+            <p className="text-sm text-muted-foreground mt-1">
+              {tab === "to-me"
+                ? "Bills assigned to you for a position."
+                : everyone
+                  ? "Every bill assigned to an expert, and whether they have replied."
+                  : "Bills you assigned to an expert, and whether they have replied."}
+            </p>
+          )}
         </div>
 
         {isRosterExpert && (
@@ -104,7 +107,7 @@ export default function MyBillsPage() {
           </Tabs>
         )}
 
-        {tab === "by-me" && (
+        {!settling && tab === "by-me" && (
           <ToggleGroup
             type="single"
             variant="outline"

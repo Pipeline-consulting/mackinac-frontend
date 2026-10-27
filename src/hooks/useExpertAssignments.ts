@@ -18,8 +18,13 @@ export type AssignmentScope = "by-me" | "to-me" | "all";
 
 export const ASSIGNMENTS_QUERY_KEY = ["bills", "assignments"] as const;
 
-/** More than any one person has open; keeps the payload bounded. */
-const ASSIGNMENTS_LIMIT = 500;
+/**
+ * Caps that keep the payload bounded. Waiting and answered rows are fetched
+ * separately so a long answer history can never crowd out a waiting request,
+ * and waiting rows come oldest first, so a cap could only drop the newest.
+ */
+const WAITING_LIMIT = 1000;
+const ANSWERED_LIMIT = 500;
 
 // `all_requests` is the bill's whole request history, so the newest-request
 // rule can be applied exactly as the feed card and bill page apply it.
@@ -78,9 +83,7 @@ function toAssignment(
   if (!bill) return null;
   // Only the bill's live request counts: a newer request, even a cancelled
   // one, replaces this one. It reads only `requested_at` and `status`.
-  const live = extractLiveExpertRequest(
-    bill.all_requests as DbBillExpertRequest[] | null
-  );
+  const live = extractLiveExpertRequest(bill.all_requests);
   if (live?.id !== row.id) return null;
 
   // Superseded suggestions are filtered in the query; the newest one left is
@@ -127,30 +130,41 @@ interface AssignmentFilter {
   by: string;
 }
 
+function assignmentsQuery(
+  scope: AssignmentScope,
+  by: string,
+  status: "pending" | "responded"
+) {
+  let query = supabase
+    .from("bill_expert_requests")
+    .select(ASSIGNMENT_SELECT)
+    .eq("status", status)
+    .is("bills.ai_position_suggestions.superseded_by", null);
+  if (scope === "by-me") query = query.eq("requested_by", by);
+  else if (scope === "to-me") query = query.ilike("expert_email", escapeIlike(by));
+  return query;
+}
+
 async function fetchAssignments(
   scope: AssignmentScope,
   { by }: AssignmentFilter
 ): Promise<ExpertAssignment[]> {
-  let query = supabase
-    .from("bill_expert_requests")
-    .select(ASSIGNMENT_SELECT)
-    .in("status", ["pending", "responded"])
-    .is("bills.ai_position_suggestions.superseded_by", null);
-  if (scope === "by-me") query = query.eq("requested_by", by);
-  else if (scope === "to-me") query = query.ilike("expert_email", escapeIlike(by));
-
-  // Pending sorts before responded, so the cap can only cut old answers,
-  // never the long-waiting requests the page lists first.
-  const { data, error } = await query
-    .order("status", { ascending: true })
-    .order("requested_at", { ascending: false })
-    .limit(ASSIGNMENTS_LIMIT);
+  const [waiting, answered] = await Promise.all([
+    // Longest-waiting first: those are the ones the page exists to show.
+    assignmentsQuery(scope, by, "pending")
+      .order("requested_at", { ascending: true })
+      .limit(WAITING_LIMIT),
+    assignmentsQuery(scope, by, "responded")
+      .order("responded_at", { ascending: false, nullsFirst: false })
+      .limit(ANSWERED_LIMIT),
+  ]);
+  const error = waiting.error ?? answered.error;
   if (error) {
     if (isMissingTable(error)) return [];
     throw error;
   }
 
-  const rows = (data ?? []) as unknown as AssignmentRowDb[];
+  const rows = [...(waiting.data ?? []), ...(answered.data ?? [])] as unknown as AssignmentRowDb[];
   // Your own name adds nothing on the list you made yourself.
   const assignerLabels =
     scope === "by-me"

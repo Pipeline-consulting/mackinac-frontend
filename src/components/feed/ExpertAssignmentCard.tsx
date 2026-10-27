@@ -5,18 +5,14 @@ import { Card } from "@/components/ui/card";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
   POSITION_CHIP,
-  POSITION_OPTIONS,
   formatCycleLabel,
+  positionLabel,
   priorityLabel,
   trimFeedCardTitle,
 } from "@/data/bills";
 import type { AssignmentScope, ExpertAssignment } from "@/hooks/useExpertAssignments";
 import { daysWaiting, isLinkExpired, waitingLabel } from "@/lib/expertAssignments";
 import { cn } from "@/lib/utils";
-
-function positionLabel(value: string): string {
-  return POSITION_OPTIONS.find((option) => option.value === value)?.label ?? value;
-}
 
 function shortDate(iso: string): string {
   const date = new Date(iso);
