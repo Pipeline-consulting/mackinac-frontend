@@ -7,6 +7,7 @@ import {
   type FeedBill,
 } from "@/data/bills";
 import type { BillDetailData } from "@/hooks/useBillDetail";
+import { ASSIGNMENTS_QUERY_KEY } from "@/hooks/useExpertAssignments";
 import { suggestionKey } from "@/hooks/useAiPositionSuggestion";
 import { generateAiPositionSuggestion } from "@/lib/api";
 
@@ -119,6 +120,7 @@ function invalidateBillQueries(
 ) {
   void queryClient.invalidateQueries({ queryKey: expertRequestQueryKey(billId) });
   void queryClient.invalidateQueries({ queryKey: ["bills", "feed"] });
+  void queryClient.invalidateQueries({ queryKey: ASSIGNMENTS_QUERY_KEY });
   void queryClient.invalidateQueries({ queryKey: ["bills", "detail", billId] });
 }
 
@@ -182,6 +184,7 @@ export function useCancelExpertRequest() {
     },
     onSuccess: (_data, variables) => {
       queryClient.setQueryData(expertRequestQueryKey(variables.billId), null);
+      void queryClient.invalidateQueries({ queryKey: ASSIGNMENTS_QUERY_KEY });
       queryClient.setQueriesData(
         { queryKey: ["bills", "feed"] },
         (old: unknown) => {

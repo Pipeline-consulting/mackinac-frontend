@@ -48,6 +48,7 @@ import BillBackfillPage from "./pages/BillBackfillPage";
 import BillSyncRunsPage from "./pages/BillSyncRunsPage";
 import OTPVerificationPage from "./pages/OTPVerificationPage";
 import ExpertResponsePage from "./pages/ExpertResponsePage";
+import MyBillsPage from "./pages/MyBillsPage";
 import ChromeExtensionPrivacyPolicyPage from "./pages/ChromeExtensionPrivacyPolicyPage";
 
 const queryClient = new QueryClient();
@@ -125,6 +126,11 @@ const App = () => (
                           <Route path="feed/sync" element={
                             <ProtectedRoute requireBillTracker>
                               <BillSyncRunsPage />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="my-bills" element={
+                            <ProtectedRoute requireBillTracker>
+                              <MyBillsPage />
                             </ProtectedRoute>
                           } />
                           <Route path="archive/:archiveId" element={<ArchivePage />} />
