@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Select,
   SelectContent,
@@ -15,6 +16,8 @@ import {
 import {
   CHAMBERS,
   DEPARTMENT_OPTIONS,
+  EXPERT_FILTER_ME,
+  EXPERT_FILTER_ROLES,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
   expertDisplayName,
@@ -24,6 +27,7 @@ import {
   type DbBillExpert,
   type DepartmentFilter,
   type ExpertFilter,
+  type ExpertFilterRole,
   type PositionFilter,
 } from "@/data/bills";
 import {
@@ -41,7 +45,12 @@ export interface FeedFilterSidebarProps {
   priorityFilter: BillPriority | "all";
   departmentFilter: DepartmentFilter;
   expertFilter: ExpertFilter;
+  expertRole: ExpertFilterRole;
   experts: DbBillExpert[];
+  /** The roster expert behind the login, if any; adds a "Me" option. */
+  hasMyExpert: boolean;
+  /** The roster has loaded and this login is not on it, so "Me" matches nothing. */
+  notOnRoster: boolean;
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
   skippedCommitteeFilter: boolean;
@@ -55,6 +64,7 @@ export interface FeedFilterSidebarProps {
   onPriorityChange: (value: BillPriority | "all") => void;
   onDepartmentChange: (value: DepartmentFilter) => void;
   onExpertChange: (value: ExpertFilter) => void;
+  onExpertRoleChange: (value: ExpertFilterRole) => void;
   onChamberChange: (value: BillChamber | "all") => void;
   onWatchChange: (value: boolean) => void;
   onSkippedCommitteeChange: (value: boolean) => void;
@@ -76,7 +86,10 @@ export function FeedFilterSidebar({
   priorityFilter,
   departmentFilter,
   expertFilter,
+  expertRole,
   experts,
+  hasMyExpert,
+  notOnRoster,
   chamberFilter,
   watchFilter,
   skippedCommitteeFilter,
@@ -90,6 +103,7 @@ export function FeedFilterSidebar({
   onPriorityChange,
   onDepartmentChange,
   onExpertChange,
+  onExpertRoleChange,
   onChamberChange,
   onWatchChange,
   onSkippedCommitteeChange,
@@ -234,6 +248,11 @@ export function FeedFilterSidebar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Experts</SelectItem>
+              {/* Kept for a shared or restored "expert=me" link, so the select
+                  never shows blank. */}
+              {(hasMyExpert || expertFilter === EXPERT_FILTER_ME) && (
+                <SelectItem value={EXPERT_FILTER_ME}>Me</SelectItem>
+              )}
               {experts
                 .filter(
                   (expert) =>
@@ -247,6 +266,35 @@ export function FeedFilterSidebar({
                 ))}
             </SelectContent>
           </Select>
+          {expertFilter === EXPERT_FILTER_ME && notOnRoster && (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              You are not on the expert roster, so no bills match Me.
+            </p>
+          )}
+          {expertFilter !== "all" && (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={expertRole}
+              onValueChange={(value) => {
+                // Clicking the selected item reports "", which would clear the choice.
+                if (value) onExpertRoleChange(value as ExpertFilterRole);
+              }}
+              aria-label="Match bills this expert is"
+              className="w-full"
+            >
+              {EXPERT_FILTER_ROLES.map(({ value, label }) => (
+                <ToggleGroupItem
+                  key={value}
+                  value={value}
+                  className="h-8 flex-1 px-2 text-xs"
+                >
+                  {label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
         </div>
 
         <div className="space-y-1.5">

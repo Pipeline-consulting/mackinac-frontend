@@ -58,6 +58,9 @@ verify_jwt = false
 [functions.send-expert-request]
 verify_jwt = true
 
+[functions.send-expert-flag]
+verify_jwt = true
+
 [functions.get-expert-request]
 verify_jwt = false
 

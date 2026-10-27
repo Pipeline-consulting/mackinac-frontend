@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Flag } from "lucide-react";
 
 import { ExpertAssignmentCard } from "@/components/feed/ExpertAssignmentCard";
+import { RadarFlagCard } from "@/components/feed/RadarFlagCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -12,13 +13,14 @@ import {
   type AssignmentScope,
   type ExpertAssignment,
 } from "@/hooks/useExpertAssignments";
+import { useMarkRadarSeen, useRadarFlags } from "@/hooks/useExpertFlags";
 import { useExperts } from "@/hooks/useExperts";
 import { countByState } from "@/lib/expertAssignments";
 
-type MyBillsTab = "by-me" | "to-me";
+type MyBillsTab = "by-me" | "to-me" | "radar";
 
 function parseTab(value: string | null): MyBillsTab | null {
-  return value === "by-me" || value === "to-me" ? value : null;
+  return value === "by-me" || value === "to-me" || value === "radar" ? value : null;
 }
 
 function tabLabel(label: string, rows: ExpertAssignment[] | undefined) {
@@ -45,13 +47,17 @@ export default function MyBillsPage() {
     enabled: isRosterExpert,
   });
 
+  // Flags carry no reply, so this tab has no waiting or answered state.
+  const radar = useRadarFlags(user?.email?.trim(), isRosterExpert);
+
   const everyone = searchParams.get("assigned") === "everyone";
   const allStaff = useExpertAssignments("all", null, { enabled: everyone });
 
   const requestedTab = parseTab(searchParams.get("tab"));
   // Experts land on what is waiting on them; everyone else on what they sent.
+  // The expert tabs only exist for a roster expert.
   const tab: MyBillsTab =
-    requestedTab === "to-me" && !isRosterExpert
+    requestedTab && requestedTab !== "by-me" && !isRosterExpert
       ? "by-me"
       : requestedTab ?? (isRosterExpert ? "to-me" : "by-me");
   // Hold off until the roster says whether the expert tab exists, unless the
@@ -60,8 +66,17 @@ export default function MyBillsPage() {
 
   const scope: AssignmentScope =
     tab === "to-me" ? "to-me" : everyone ? "all" : "by-me";
-  const active = tab === "to-me" ? toMe : everyone ? allStaff : byMe;
-  const rows = active.data ?? [];
+  const active =
+    tab === "radar" ? radar : tab === "to-me" ? toMe : everyone ? allStaff : byMe;
+  const radarRows = radar.data ?? [];
+  // Opening the tab clears the nav badge; the cards keep the previous visit to
+  // mark what is new.
+  const radarSeenBefore = useMarkRadarSeen(
+    user?.id,
+    tab === "radar" && radar.isSuccess,
+    radar.data?.[0]?.flaggedAt
+  );
+  const rows = tab === "radar" ? [] : ((active.data ?? []) as ExpertAssignment[]);
   const { outstanding, responded } = countByState(rows);
   const firstAnswered = rows.findIndex((row) => row.state === "responded");
 
@@ -73,11 +88,13 @@ export default function MyBillsPage() {
           {/* Held back while the roster loads: an expert's default view is not known yet. */}
           {!settling && (
             <p className="text-sm text-muted-foreground mt-1">
-              {tab === "to-me"
-                ? "Bills assigned to you for a position."
-                : everyone
-                  ? "Every bill assigned to an expert, and whether they have replied."
-                  : "Bills you assigned to an expert, and whether they have replied."}
+              {tab === "radar"
+                ? "Bills flagged for your awareness. Nothing is needed from you."
+                : tab === "to-me"
+                  ? "Bills assigned to you for a position."
+                  : everyone
+                    ? "Every bill assigned to an expert, and whether they have replied."
+                    : "Bills you assigned to an expert, and whether they have replied."}
             </p>
           )}
         </div>
@@ -99,6 +116,11 @@ export default function MyBillsPage() {
             <TabsList className="h-auto flex-wrap justify-start">
               <TabsTrigger value="to-me">
                 {tabLabel("Assigned to me", toMe.data)}
+              </TabsTrigger>
+              <TabsTrigger value="radar">
+                {radar.data && radar.data.length > 0
+                  ? `On my radar (${radar.data.length})`
+                  : "On my radar"}
               </TabsTrigger>
               <TabsTrigger value="by-me">
                 {tabLabel("Assignments", everyone ? allStaff.data : byMe.data)}
@@ -137,7 +159,7 @@ export default function MyBillsPage() {
           </ToggleGroup>
         )}
 
-        {!settling && !active.isLoading && !active.error && rows.length > 0 && (
+        {!settling && tab !== "radar" && !active.isLoading && !active.error && rows.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {outstanding} waiting on a reply · {responded} answered
           </p>
@@ -145,7 +167,9 @@ export default function MyBillsPage() {
 
         {active.error && (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-            Failed to load assignments. Check your connection and try again.
+            {tab === "radar"
+              ? "Failed to load flagged bills. Check your connection and try again."
+              : "Failed to load assignments. Check your connection and try again."}
           </div>
         )}
 
@@ -155,6 +179,30 @@ export default function MyBillsPage() {
               <Skeleton key={i} className="h-24 w-full rounded-lg" />
             ))}
           </div>
+        ) : tab === "radar" ? (
+          !active.error && radarRows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
+              <Flag className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-base font-medium mb-2">Nothing is on your radar</h3>
+              <p className="text-sm text-muted-foreground text-center max-w-sm">
+                Bills a colleague flags for your awareness will show up here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {radarRows.map((item) => (
+                <RadarFlagCard
+                  key={item.flagId}
+                  item={item}
+                  isNew={
+                    radarSeenBefore === null ||
+                    new Date(item.flaggedAt).getTime() > radarSeenBefore
+                  }
+                  onOpen={(billId) => navigate(`/feed?bill_id=${billId}`)}
+                />
+              ))}
+            </div>
+          )
         ) : !active.error && rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 border-2 border-dashed border-border rounded-lg">
             <ClipboardList className="h-12 w-12 text-muted-foreground mb-4" />

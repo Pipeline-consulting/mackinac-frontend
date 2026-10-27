@@ -57,6 +57,7 @@ import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
+import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
@@ -498,47 +499,58 @@ export function BillDetailSheet({
             </SheetHeader>
 
             <div className="shrink-0 px-6 pt-4">
-              {expertRequest.data ? (
-                <div className="grid overflow-hidden rounded-xl border border-slate-200 sm:grid-cols-2">
-                  <AiSuggestionCard
-                    billId={bill.id}
-                    className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
-                  />
-                  <ExpertResponseCard
-                    billId={bill.id}
-                    request={expertRequest.data}
-                  />
-                </div>
-              ) : (
-                <div className="overflow-hidden rounded-xl border border-sky-200">
+              <div
+                className={cn(
+                  "overflow-hidden rounded-xl border",
+                  expertRequest.data ? "border-slate-200" : "border-sky-200"
+                )}
+              >
+                {expertRequest.data ? (
+                  <div className="grid sm:grid-cols-2">
+                    <AiSuggestionCard
+                      billId={bill.id}
+                      className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
+                    />
+                    <ExpertResponseCard
+                      billId={bill.id}
+                      request={expertRequest.data}
+                    />
+                  </div>
+                ) : (
                   <AiSuggestionCard
                     billId={bill.id}
                     className="rounded-none border-0 border-b-0"
                   />
-                  <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                        Assign an expert
-                      </div>
-                      <p className="text-[13.5px] text-slate-600">
-                        Not settled? Send this bill to one expert for a position.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
-                      onClick={() => setAskExpertOpen(true)}
-                    >
+                )}
+                {/* Stays after an expert is assigned: the dialog then offers only
+                    the flag, so more experts can be made aware (PIP-1397). */}
+                <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                       Assign an expert
-                    </Button>
+                    </div>
+                    <p className="text-[13.5px] text-slate-600">
+                      {expertRequest.data
+                        ? "One expert is assigned. You can still flag others to make them aware."
+                        : "Not settled? Send this bill to one expert for a position, or just make them aware."}
+                    </p>
                   </div>
+                  <Button
+                    type="button"
+                    className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
+                    onClick={() => setAskExpertOpen(true)}
+                  >
+                    Assign an expert
+                  </Button>
                 </div>
-              )}
+              </div>
+              <ExpertFlagList billId={bill.id} />
               <AskExpertModal
                 open={askExpertOpen}
                 onOpenChange={setAskExpertOpen}
                 billId={bill.id}
                 billNumber={bill.billNumber}
+                assignedExpertId={bill.expertId}
               />
             </div>
 

@@ -12,6 +12,7 @@ import {
 import { fetchProfileLabels } from "@/hooks/useBillDetail";
 import { escapeIlike } from "@/lib/billSearch";
 import { compareAssignments, type AssignmentState } from "@/lib/expertAssignments";
+import { isMissingTable } from "@/lib/supabaseErrors";
 
 /** `all`: every staffer's assignments, so outstanding ones can be chased. */
 export type AssignmentScope = "by-me" | "to-me" | "all";
@@ -115,14 +116,6 @@ function toAssignment(
     aiPosition: suggestion?.position ?? null,
     aiBasis: suggestion?.basis_summary?.trim() || null,
   };
-}
-
-/**
- * Only a table that does not exist yet reads as "no assignments". A broken
- * embed or a permission error must reach the page's error banner.
- */
-function isMissingTable(error: { code?: string }) {
-  return error.code === "PGRST205" || error.code === "42P01";
 }
 
 interface AssignmentFilter {

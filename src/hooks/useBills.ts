@@ -11,6 +11,7 @@ import {
   type BillFeedStats,
   type BillPriority,
   type DepartmentFilter,
+  type ExpertFilterRole,
   type PositionFilter,
   billTypesForChamber,
   isRelevanceSort,
@@ -37,6 +38,8 @@ export interface BillFeedFilters {
   priority?: BillPriority | "all";
   department?: DepartmentFilter;
   expert?: string | "all";
+  /** What the expert filter matches; only used when a specific expert is chosen. */
+  expertRole?: ExpertFilterRole;
   watch?: boolean;
   /** Bills with at least one `bill_status_history.skipped_committee` row. */
   skippedCommittee?: boolean;
@@ -53,6 +56,13 @@ const MCPP_EMBED =
   "mcpp_positions(position, priority, department, is_watched, expert_id)";
 const REQUEST_EMBED =
   "bill_expert_requests(status, expert_name, expert_id, requested_at)";
+// Who is flagged for awareness, shown on the card. Added to whichever embed
+// mode runs, and dropped on its own if the flags table is not migrated yet.
+const FLAG_EMBED =
+  "bill_expert_flags(expert_id, bill_experts(first_name, last_name))";
+// The same table again, inner-joined, so filtering on one expert's flag does
+// not hide the bill's other flags from the card.
+const FLAG_FILTER_EMBED = "flag_filter:bill_expert_flags!inner(expert_id)";
 const RELEVANCE_EMBED =
   "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
 const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
@@ -85,6 +95,10 @@ function buildBillsQuery(
     search: SearchApply | null;
     /** Order "Not enough data" bills after scored ones (needs the PIP-1323 column). */
     notEnoughDataLast?: boolean;
+    /** Select the flags embed for the card marker. */
+    withFlags?: boolean;
+    /** Bills assigned to or flagged for the chosen expert (the "Either" filter). */
+    eitherIds?: string[] | null;
   }
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
@@ -96,6 +110,7 @@ function buildBillsQuery(
   const priorityFilter = filters.priority ?? "all";
   const departmentFilter = filters.department ?? "all";
   const expertFilter = filters.expert ?? "all";
+  const expertRole = filters.expertRole ?? "assigned";
   const watchFilter = Boolean(filters.watch);
   const skippedCommitteeFilter = Boolean(filters.skippedCommittee);
   const tagId = filters.tag && filters.tag !== "all" ? filters.tag : null;
@@ -105,10 +120,13 @@ function buildBillsQuery(
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
-    expertFilter !== "all" ||
+    (expertFilter !== "all" && expertRole === "assigned") ||
     watchFilter;
 
   let select = selectForMode(mode);
+  if (options.withFlags && mode !== "bills-only") {
+    select = `${select}, ${FLAG_EMBED}`;
+  }
   // PostgREST can only order parents by an embedded column that the embed
   // selects, so the PIP-1323 flag has to be in the select list as well as in
   // the order, or the database answers 42703 and the fallback hides the bug.
@@ -125,6 +143,9 @@ function buildBillsQuery(
   // position, priority, department, expert, or watch are applied.
   if (tagId) {
     select = `${select}, bill_user_tag_bills!inner(tag_id)`;
+  }
+  if (expertFilter !== "all" && expertRole === "flagged") {
+    select = `${select}, ${FLAG_FILTER_EMBED}`;
   }
   // Separate from the position join, same as tags. One embedded id keeps the
   // payload to a single matching history row per bill.
@@ -176,7 +197,15 @@ function buildBillsQuery(
   }
 
   if (expertFilter !== "all") {
-    query = query.eq("mcpp_positions.expert_id", expertFilter);
+    if (expertRole === "assigned") {
+      query = query.eq("mcpp_positions.expert_id", expertFilter);
+    } else if (expertRole === "flagged") {
+      query = query.eq("flag_filter.expert_id", expertFilter);
+    } else {
+      // PostgREST cannot OR across two embedded tables, so "Either" is the
+      // ids found for the expert by `billIdsForExpert`.
+      query = query.in("id", options.eitherIds ?? []);
+    }
   }
 
   if (watchFilter) {
@@ -290,6 +319,39 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
   return Boolean(error?.message?.includes("not_enough_data")) && error?.code === "42703";
 }
 
+const FLAGS_UNAVAILABLE =
+  "Flags are unavailable until the latest Bill Tracker migration is applied.";
+
+/**
+ * When the database last answered that `bill_expert_flags` does not exist.
+ * Like `notEnoughDataMissingAt`, later pages skip the flags embed for a few
+ * minutes instead of sending a query that is sure to fail first.
+ */
+let flagsMissingAt = 0;
+
+function isMissingFlagsTable(error: { message?: string } | null) {
+  return Boolean(error?.message?.toLowerCase().includes("bill_expert_flags"));
+}
+
+/** Every bill the expert is assigned to or flagged on. */
+async function billIdsForExpert(expertId: string): Promise<string[]> {
+  const [assigned, flagged] = await Promise.all([
+    supabase.from("mcpp_positions").select("bill_id").eq("expert_id", expertId),
+    supabase.from("bill_expert_flags").select("bill_id").eq("expert_id", expertId),
+  ]);
+  if (flagged.error && isMissingFlagsTable(flagged.error)) {
+    throw new Error(FLAGS_UNAVAILABLE);
+  }
+  if (assigned.error) throw assigned.error;
+  if (flagged.error) throw flagged.error;
+  return [
+    ...new Set([
+      ...(assigned.data ?? []).map((row) => row.bill_id),
+      ...(flagged.data ?? []).map((row) => row.bill_id),
+    ]),
+  ];
+}
+
 async function runBillsQuery(
   filters: BillFeedFilters,
   mode: EmbedMode,
@@ -300,12 +362,32 @@ async function runBillsQuery(
 ) {
   let currentMode = mode;
   let currentFilters = filtersForMode(filters, currentMode);
+  let withFlags = Date.now() - flagsMissingAt > NOT_ENOUGH_DATA_RETRY_MS;
+  const eitherIds =
+    filters.expert &&
+    filters.expert !== "all" &&
+    filters.expertRole === "either"
+      ? await billIdsForExpert(filters.expert)
+      : null;
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
       ...options,
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
+      withFlags,
+      eitherIds,
     });
   let result = await run();
+
+  // Checked before the embed fallbacks below: a missing flags table is also
+  // PGRST200, and those would otherwise drop the relevance embed instead.
+  if (result.error && isMissingFlagsTable(result.error)) {
+    if (filters.expert && filters.expert !== "all" && filters.expertRole === "flagged") {
+      throw new Error(FLAGS_UNAVAILABLE);
+    }
+    flagsMissingAt = Date.now();
+    withFlags = false;
+    result = await run();
+  }
 
   // A missing tag relationship is also PGRST200. The embed fallbacks below
   // treat every PGRST200 as a missing relevance/request/position table and

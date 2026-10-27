@@ -31,6 +31,8 @@ import {
   CHAMBERS,
   DEFAULT_LEGISLATIVE_CYCLE,
   DEPARTMENT_OPTIONS,
+  EXPERT_FILTER_ME,
+  EXPERT_FILTER_ROLES,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
   groupDateKey,
@@ -40,6 +42,7 @@ import {
   type BillStatusDb,
   type DepartmentFilter,
   type ExpertFilter,
+  type ExpertFilterRole,
   type PositionFilter,
 } from "@/data/bills";
 import {
@@ -51,6 +54,7 @@ import {
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
+import { useAuth } from "@/contexts/AuthContext";
 import { useExperts } from "@/hooks/useExperts";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import {
@@ -105,9 +109,19 @@ function parseDepartment(value: string | null): DepartmentFilter {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Matches no bill: the "Me" filter for a login that is not on the roster. */
+const NO_EXPERT_ID = "00000000-0000-0000-0000-000000000000";
+
 function parseExpert(value: string | null): ExpertFilter {
+  if (value === EXPERT_FILTER_ME) return value;
   if (value && UUID_RE.test(value)) return value;
   return "all";
+}
+
+function parseExpertRole(value: string | null): ExpertFilterRole {
+  return EXPERT_FILTER_ROLES.some((role) => role.value === value)
+    ? (value as ExpertFilterRole)
+    : "assigned";
 }
 
 function parseChamber(value: string | null): BillChamber | "all" {
@@ -153,6 +167,7 @@ export default function FeedPage() {
   const priorityFilter = parsePriority(searchParams.get("priority"));
   const departmentFilter = parseDepartment(searchParams.get("department"));
   const expertFilter = parseExpert(searchParams.get("expert"));
+  const expertRole = parseExpertRole(searchParams.get("expert_role"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
   const watchFilter = searchParams.get("watch") === "1";
   const skippedCommitteeFilter = searchParams.get("skipped_committee") === "1";
@@ -187,6 +202,18 @@ export default function FeedPage() {
 
   // Restores the last filters/sort when the feed opens bare, and saves changes.
   const feedReady = useBillFeedPersistence(searchParams, updateParams);
+
+  // "Me" is the roster expert whose email is the login, the same join My Bills
+  // uses. A login that is not on the roster matches nothing.
+  const { user } = useAuth();
+  const { data: experts = [], isLoading: expertsLoading } = useExperts();
+  const myExpertId = useMemo(() => {
+    const email = user?.email?.trim().toLowerCase();
+    if (!email) return null;
+    return experts.find((expert) => expert.email.toLowerCase() === email)?.id ?? null;
+  }, [experts, user?.email]);
+  const queryExpert =
+    expertFilter === EXPERT_FILTER_ME ? (myExpertId ?? NO_EXPERT_ID) : expertFilter;
   const { data: savedViews = [] } = useBillFeedViews();
   const currentQuery = canonicalFeedQuery(searchParams);
   const defaultQuery = canonicalFeedQuery(
@@ -226,7 +253,8 @@ export default function FeedPage() {
       position: positionFilter,
       priority: priorityFilter,
       department: departmentFilter,
-      expert: expertFilter,
+      expert: queryExpert,
+      expertRole,
       watch: watchFilter,
       skippedCommittee: skippedCommitteeFilter,
       tag: tagFilter,
@@ -242,7 +270,8 @@ export default function FeedPage() {
       positionFilter,
       priorityFilter,
       departmentFilter,
-      expertFilter,
+      queryExpert,
+      expertRole,
       watchFilter,
       skippedCommitteeFilter,
       tagFilter,
@@ -260,7 +289,10 @@ export default function FeedPage() {
     hasNextPage,
     fetchNextPage,
     error,
-  } = useBills(filters, { enabled: feedReady });
+  } = useBills(filters, {
+    // "Me" cannot be resolved until the roster has loaded.
+    enabled: feedReady && !(expertFilter === EXPERT_FILTER_ME && expertsLoading),
+  });
   // Held back with the list: a restore can change the cycle these depend on.
   const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle, {
     enabled: feedReady,
@@ -268,7 +300,6 @@ export default function FeedPage() {
   const { data: impactAreas = [] } = useBillImpactAreas(cycle, {
     enabled: feedReady,
   });
-  const { data: experts = [] } = useExperts();
   const { data: userTags = [] } = useUserBillTags();
 
   const bills = data?.bills ?? [];
@@ -409,6 +440,7 @@ export default function FeedPage() {
         // has to clear it too or it silently highlights nothing.
         params.delete("department");
         params.delete("expert");
+        params.delete("expert_role");
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
@@ -427,7 +459,10 @@ export default function FeedPage() {
     priorityFilter,
     departmentFilter,
     expertFilter,
+    expertRole,
     experts,
+    hasMyExpert: myExpertId !== null,
+    notOnRoster: !expertsLoading && myExpertId === null,
     chamberFilter,
     watchFilter,
     skippedCommitteeFilter,
@@ -447,7 +482,16 @@ export default function FeedPage() {
       updateParams((params) => setOrDelete(params, "department", value));
     },
     onExpertChange: (value: ExpertFilter) => {
-      updateParams((params) => setOrDelete(params, "expert", value));
+      updateParams((params) => {
+        setOrDelete(params, "expert", value);
+        // The role only means something with a specific expert chosen.
+        if (value === "all") params.delete("expert_role");
+      });
+    },
+    onExpertRoleChange: (value: ExpertFilterRole) => {
+      updateParams((params) =>
+        setOrDelete(params, "expert_role", value, "assigned")
+      );
     },
     onChamberChange: (value: BillChamber | "all") => {
       updateParams((params) => setOrDelete(params, "chamber", value));
