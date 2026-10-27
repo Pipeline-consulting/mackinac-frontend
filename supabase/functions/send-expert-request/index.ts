@@ -497,7 +497,13 @@ const handler = async (req: Request): Promise<Response> => {
         subject: `Assigned to you: ${billDisplay} (position and priority)`,
         html: emailHtml,
       });
-      if (sendResult.error) throw sendResult.error;
+      // Resend returns a plain { name, message } object, not an Error, so
+      // wrap it or the stored email_error reads "[object Object]".
+      if (sendResult.error) {
+        throw new Error(
+          sendResult.error.message || sendResult.error.name || "Resend rejected the email"
+        );
+      }
 
       await supabaseClient
         .from("bill_expert_requests")

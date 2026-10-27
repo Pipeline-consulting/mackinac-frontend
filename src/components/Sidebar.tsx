@@ -13,6 +13,7 @@ import {
   ArrowRightStartOnRectangleIcon,
   PlusIcon,
   NewspaperIcon,
+  ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/solid";
 import { MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
@@ -139,6 +140,9 @@ export function Sidebar() {
                 <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
                 {canAccessBillTracker(user) && (
                   <NavItem to="/feed" icon={<NewspaperIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+                )}
+                {canAccessBillTracker(user) && (
+                  <NavItem to="/my-bills" icon={<ClipboardDocumentCheckIcon className="h-5 w-5" />} label="My Bills" isActive={isActive("/my-bills")} />
                 )}
 
                 {user?.roles?.includes('admin') && (
