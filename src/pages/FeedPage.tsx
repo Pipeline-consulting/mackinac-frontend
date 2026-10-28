@@ -47,6 +47,7 @@ import {
 } from "@/data/bills";
 import {
   EITHER_TOO_MANY,
+  isBillFeedTimeout,
   useBillFeedStats,
   useBillImpactAreas,
   useBills,
@@ -667,14 +668,16 @@ export default function FeedPage() {
 
             {error && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-                {error.message.includes("personal bill tags") ||
-                error.message === EITHER_TOO_MANY
-                  ? error.message
-                  : "Failed to load bills. Check your connection and try again."}
+                {isBillFeedTimeout(error)
+                  ? "This search took too long. Try a bill type (e.g. HB 5875) or turn off Search all sessions."
+                  : error.message.includes("personal bill tags") ||
+                      error.message === EITHER_TOO_MANY
+                    ? error.message
+                    : "Failed to load bills. Check your connection and try again."}
               </div>
             )}
 
-            {isLoading || !feedReady ? (
+            {error ? null : isLoading || !feedReady ? (
               <div className="space-y-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Skeleton key={i} className="h-24 w-full rounded-lg" />
@@ -729,7 +732,7 @@ export default function FeedPage() {
               </div>
             )}
 
-            {hasNextPage && (
+            {!error && hasNextPage && (
               <div className="flex items-center justify-center pt-4">
                 <Button
                   variant="outline"
