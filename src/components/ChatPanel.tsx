@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, Copy, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
+import { Send, Bot, User, Loader2, Paperclip, FileText, Image as ImageIcon, File, ThumbsUp, ThumbsDown, X, MessageCircle, ExternalLink, History, Check, ListChecks, Repeat } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -25,6 +25,7 @@ import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -883,15 +884,6 @@ export function ChatPanel({
     }
   };
 
-  // Handle copy message
-  const handleCopyMessage = (content: string) => {
-    navigator.clipboard.writeText(content);
-    toast({
-      title: "Copied",
-      description: "Message copied to clipboard",
-    });
-  };
-
   if (isCollapsed) {
     return (
       <div className="h-full w-full border-r border-border bg-background">
@@ -1014,7 +1006,7 @@ export function ChatPanel({
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
           {messages.map((message) => (
-            <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
+            <div key={message.id} data-copy-scope className={`flex gap-3 ${message.sender === "user" ? "justify-end" : ""}`}>
               {message.sender === "ai" && (
                 <Avatar className="h-8 w-8 shrink-0">
                   <AvatarFallback className="bg-primary text-primary-foreground">
@@ -1031,6 +1023,8 @@ export function ChatPanel({
                 }`}>
                   {message.sender === "ai" ? (
                     <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
+                      {/* Only the answer is copied, not the notices and task cards below it. */}
+                      <div data-copy-root>
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
@@ -1060,6 +1054,7 @@ export function ChatPanel({
                           streaming: message.isStreaming,
                         })}
                       </ReactMarkdown>
+                      </div>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}
                       {message.documentUpdate && (
                         <div className="mt-2 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/30 px-2 py-1.5 text-xs">
@@ -1270,14 +1265,7 @@ export function ChatPanel({
                     >
                       <ThumbsDown className={`h-3 w-3 ${message.feedback?.liked === false ? "text-red-600" : ""}`} />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 p-0"
-                      onClick={() => handleCopyMessage(message.content)}
-                    >
-                      <Copy className="h-3 w-3" />
-                    </Button>
+                    <CopyMessageButton size="sm" />
                   </div>
                 )}
               </div>

@@ -7,8 +7,11 @@ import {
   type FeedBill,
 } from "@/data/bills";
 import type { BillDetailData } from "@/hooks/useBillDetail";
+import { ASSIGNMENTS_QUERY_KEY } from "@/hooks/useExpertAssignments";
+import { FLAGS_QUERY_KEY } from "@/hooks/useExpertFlags";
 import { suggestionKey } from "@/hooks/useAiPositionSuggestion";
 import { generateAiPositionSuggestion } from "@/lib/api";
+import { edgeFunctionErrorMessage } from "@/lib/supabaseErrors";
 
 /** Longest a send waits for JACK; past this the email goes without a suggestion. */
 const SUGGESTION_WAIT_MS = 120_000;
@@ -78,11 +81,7 @@ async function invokeSendExpertRequest(input: SendExpertRequestInput) {
     },
   });
   if (error) {
-    const payload =
-      data && typeof data === "object"
-        ? (data as { error?: string })
-        : null;
-    throw new Error(payload?.error || error.message || "Failed to send request");
+    throw new Error(await edgeFunctionErrorMessage(error, "Failed to send request"));
   }
   return data as { id: string; emailSent: boolean; emailError?: string };
 }
@@ -119,7 +118,10 @@ function invalidateBillQueries(
 ) {
   void queryClient.invalidateQueries({ queryKey: expertRequestQueryKey(billId) });
   void queryClient.invalidateQueries({ queryKey: ["bills", "feed"] });
+  void queryClient.invalidateQueries({ queryKey: ASSIGNMENTS_QUERY_KEY });
   void queryClient.invalidateQueries({ queryKey: ["bills", "detail", billId] });
+  // A new assignment clears the assignee's flag on the bill.
+  void queryClient.invalidateQueries({ queryKey: FLAGS_QUERY_KEY });
 }
 
 export function useSendExpertRequest() {
@@ -182,6 +184,7 @@ export function useCancelExpertRequest() {
     },
     onSuccess: (_data, variables) => {
       queryClient.setQueryData(expertRequestQueryKey(variables.billId), null);
+      void queryClient.invalidateQueries({ queryKey: ASSIGNMENTS_QUERY_KEY });
       queryClient.setQueriesData(
         { queryKey: ["bills", "feed"] },
         (old: unknown) => {

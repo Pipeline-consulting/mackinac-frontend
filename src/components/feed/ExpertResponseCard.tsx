@@ -1,23 +1,16 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  POSITION_OPTIONS,
+  POSITION_CHIP,
+  positionLabel,
   priorityLabel,
   type DbBillExpertRequest,
-  type McppPositionValue,
 } from "@/data/bills";
 import {
   useCancelExpertRequest,
   useSendExpertRequest,
 } from "@/hooks/useExpertRequest";
 import { cn } from "@/lib/utils";
-
-const POSITION_CHIP: Record<McppPositionValue, string> = {
-  support: "bg-emerald-700 text-white",
-  oppose: "bg-red-700 text-white",
-  neutral: "bg-amber-600 text-white",
-  no_position: "bg-slate-500 text-white",
-};
 
 interface ExpertResponseCardProps {
   billId: string;
@@ -87,9 +80,6 @@ export function ExpertResponseCard({
     );
   }
 
-  const positionLabel =
-    POSITION_OPTIONS.find((o) => o.value === request.response_position)
-      ?.label ?? request.response_position;
   const responsePriorityLabel = request.response_priority
     ? priorityLabel(request.response_priority)
     : null;
@@ -107,7 +97,7 @@ export function ExpertResponseCard({
               POSITION_CHIP[request.response_position]
             )}
           >
-            {positionLabel}
+            {positionLabel(request.response_position)}
           </span>
         )}
         {responsePriorityLabel && (

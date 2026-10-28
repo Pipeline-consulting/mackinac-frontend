@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,8 +25,13 @@ import {
   useSetExpertActive,
   useUpdateExpert,
 } from "@/hooks/useExperts";
-import { useSendExpertRequest } from "@/hooks/useExpertRequest";
+import { useFlagExpert, useBillFlags } from "@/hooks/useExpertFlags";
+import { useExpertRequest, useSendExpertRequest } from "@/hooks/useExpertRequest";
+import { flagBlock } from "@/lib/expertFlags";
 import { cn } from "@/lib/utils";
+
+/** `request` asks for a position; `flag` only puts the bill on their radar (PIP-1397). */
+export type ExpertIntent = "request" | "flag";
 
 type Step = "pick" | "confirm" | "add" | "oneoff" | "manage" | "edit";
 
@@ -43,6 +48,8 @@ interface AskExpertModalProps {
   onOpenChange: (open: boolean) => void;
   billId: string;
   billNumber: string;
+  /** The roster expert assigned to the bill, if any; they cannot also be flagged. */
+  assignedExpertId?: string | null;
 }
 
 export function AskExpertModal({
@@ -50,17 +57,31 @@ export function AskExpertModal({
   onOpenChange,
   billId,
   billNumber,
+  assignedExpertId = null,
 }: AskExpertModalProps) {
   const { data: experts = [], isLoading } = useExperts();
   const addExpert = useAddExpert();
   const updateExpert = useUpdateExpert();
   const setActive = useSetExpertActive();
   const sendRequest = useSendExpertRequest();
+  const flagExpert = useFlagExpert();
+  const liveRequest = useExpertRequest(billId).data ?? null;
+  const { data: flags = [] } = useBillFlags(billId);
 
+  // Assignment stays one per bill: with a live request, the only thing left to
+  // do here is flag.
+  const requestLocked = Boolean(liveRequest);
+
+  const [intentChoice, setIntentChoice] = useState<ExpertIntent>("request");
+  const intent: ExpertIntent = requestLocked ? "flag" : intentChoice;
+  const [notice, setNotice] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("pick");
   const [search, setSearch] = useState("");
   const [note, setNote] = useState("");
   const [selected, setSelected] = useState<SelectedTarget | null>(null);
+  // What the user chose when they left the list, so a lock that arrives later
+  // can tell a request in progress from a flag.
+  const [startedAs, setStartedAs] = useState<ExpertIntent | null>(null);
   const [editing, setEditing] = useState<DbBillExpert | null>(null);
   const [form, setForm] = useState({
     firstName: "",
@@ -71,13 +92,48 @@ export function AskExpertModal({
 
   useEffect(() => {
     if (!open) return;
+    setIntentChoice("request");
+    setNotice(null);
+    sendingRef.current = false;
     setStep("pick");
     setSearch("");
     setNote("");
     setSelected(null);
+    setStartedAs(null);
     setEditing(null);
     setForm({ firstName: "", lastName: "", email: "", focusArea: "" });
   }, [open, billId]);
+
+  // Someone else assigned the bill while this dialog was mid-request: the
+  // request would now go out as a flag, or not at all for a one-off email, so
+  // go back to the list and say why.
+  const lockedMidRequest =
+    open &&
+    requestLocked &&
+    startedAs === "request" &&
+    (step === "confirm" || step === "oneoff" || step === "add");
+  useEffect(() => {
+    if (!lockedMidRequest) return;
+    setSelected(null);
+    setStartedAs(null);
+    setStep("pick");
+    setNotice(
+      "This bill was just assigned to an expert, so you can only flag others now."
+    );
+  }, [lockedMidRequest]);
+
+  const flaggedExpertIds = useMemo(
+    () => flags.map((flag) => flag.expertId),
+    [flags]
+  );
+  const blockFor = (expert: DbBillExpert) =>
+    flagBlock({
+      expert,
+      assignedExpertId,
+      requestExpertId: liveRequest?.expert_id,
+      assignedEmail: liveRequest?.expert_email,
+      flaggedExpertIds,
+    });
 
   const activeExperts = useMemo(
     () => experts.filter((expert) => expert.is_active),
@@ -99,6 +155,23 @@ export function AskExpertModal({
   }, [activeExperts, search]);
 
   const selectExpert = (expert: DbBillExpert) => {
+    if (intent === "flag") {
+      const block = blockFor(expert);
+      if (block) {
+        const name = expertDisplayName(expert.first_name, expert.last_name);
+        setNotice(
+          block === "assigned"
+            ? `${name} is already assigned to this bill, so they already have it.`
+            : `${name} is already flagged on this bill.`
+        );
+        // The notice shows on the list, which is also where "Add an expert"
+        // returns to when the new expert turns out to be blocked.
+        setStep("pick");
+        return;
+      }
+    }
+    setNotice(null);
+    setStartedAs(intent);
     setSelected({
       expertId: expert.id,
       firstName: expert.first_name,
@@ -170,8 +243,33 @@ export function AskExpertModal({
     );
   };
 
+  // A double click lands before the disabled button re-renders. A second call
+  // would fail as a duplicate and, as the latest call, swallow the first
+  // call's onSuccess, leaving the dialog open on a saved send.
+  const sendingRef = useRef(false);
+
   const handleSend = () => {
-    if (!selected) return;
+    if (!selected || sendingRef.current) return;
+    if (intent === "flag") {
+      if (!selected.expertId) return;
+      sendingRef.current = true;
+      flagExpert.mutate(
+        {
+          billId,
+          expertId: selected.expertId,
+          note,
+          expertName: expertDisplayName(selected.firstName, selected.lastName),
+        },
+        {
+          onSuccess: () => onOpenChange(false),
+          onSettled: () => {
+            sendingRef.current = false;
+          },
+        }
+      );
+      return;
+    }
+    sendingRef.current = true;
     sendRequest.mutate(
       selected.expertId
         ? {
@@ -190,20 +288,30 @@ export function AskExpertModal({
           },
       {
         onSuccess: () => onOpenChange(false),
+        onSettled: () => {
+          sendingRef.current = false;
+        },
       }
     );
   };
 
+  const flagging = intent === "flag";
+  const sending = flagging ? flagExpert.isPending : sendRequest.isPending;
+
   const title =
     step === "confirm" && selected
-      ? `Send to ${expertDisplayName(selected.firstName, selected.lastName)}`
+      ? flagging
+        ? `Flag ${expertDisplayName(selected.firstName, selected.lastName)}`
+        : `Send to ${expertDisplayName(selected.firstName, selected.lastName)}`
       : step === "add"
         ? "Add an expert"
         : step === "oneoff"
           ? "Send to someone not on the roster"
           : step === "manage" || step === "edit"
             ? "Manage experts"
-            : "Assign an expert";
+            : flagging
+              ? "Flag an expert"
+              : "Assign an expert";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -213,17 +321,59 @@ export function AskExpertModal({
             <DialogTitle className="text-base">{title}</DialogTitle>
             {step === "pick" && (
               <span className="ml-auto text-xs text-muted-foreground">
-                {billNumber} · one expert per bill
+                {billNumber} ·{" "}
+                {flagging ? "flag as many as you like" : "one expert per bill"}
               </span>
             )}
           </div>
           <DialogDescription className="sr-only">
-            Choose an expert, add a note, and send a position request.
+            {flagging
+              ? "Choose an expert, add a note, and make them aware of this bill."
+              : "Choose an expert, add a note, and send a position request."}
           </DialogDescription>
         </DialogHeader>
 
         {step === "pick" && (
           <div className="space-y-3">
+            <div
+              role="radiogroup"
+              aria-label="What do you need from them?"
+              className="grid grid-cols-2 gap-2"
+            >
+              <IntentOption
+                selected={!flagging}
+                disabled={requestLocked}
+                title="Request their position"
+                hint={
+                  requestLocked
+                    ? "This bill already has an assigned expert."
+                    : "Emails them and asks for a position and priority."
+                }
+                onSelect={() => {
+                  setIntentChoice("request");
+                  setNotice(null);
+                }}
+              />
+              <IntentOption
+                selected={flagging}
+                title="Just make them aware"
+                hint="Sends an FYI email. No response needed."
+                onSelect={() => {
+                  setIntentChoice("flag");
+                  setNotice(null);
+                }}
+              />
+            </div>
+
+            {notice && (
+              <p
+                role="alert"
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                {notice}
+              </p>
+            )}
+
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -252,6 +402,11 @@ export function AskExpertModal({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-semibold">
                         {expertDisplayName(expert.first_name, expert.last_name)}
+                        {flagging && blockFor(expert) && (
+                          <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">
+                            {blockFor(expert) === "assigned" ? "assigned" : "flagged"}
+                          </span>
+                        )}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {[expert.focus_area, expert.email]
@@ -278,25 +433,35 @@ export function AskExpertModal({
                 className="font-medium text-sky-700 hover:underline"
                 onClick={() => {
                   resetForm();
+                  setNotice(null);
+                  setStartedAs(intent);
                   setStep("add");
                 }}
               >
                 Add an expert
               </button>
-              <button
-                type="button"
-                className="font-medium text-sky-700 hover:underline"
-                onClick={() => {
-                  resetForm();
-                  setStep("oneoff");
-                }}
-              >
-                Send to another email
-              </button>
+              {/* A flag goes to a roster expert only. */}
+              {!flagging && (
+                <button
+                  type="button"
+                  className="font-medium text-sky-700 hover:underline"
+                  onClick={() => {
+                    resetForm();
+                    setNotice(null);
+                    setStartedAs("request");
+                    setStep("oneoff");
+                  }}
+                >
+                  Send to another email
+                </button>
+              )}
               <button
                 type="button"
                 className="ml-auto font-medium text-muted-foreground hover:text-foreground"
-                onClick={() => setStep("manage")}
+                onClick={() => {
+                  setNotice(null);
+                  setStep("manage");
+                }}
               >
                 Manage experts
               </button>
@@ -333,25 +498,27 @@ export function AskExpertModal({
               <Textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Why are you pulling this person in?"
+                placeholder={
+                  flagging
+                    ? "Why should this be on their radar?"
+                    : "Why are you pulling this person in?"
+                }
                 className="min-h-[84px] text-[13.5px]"
               />
             </div>
             <div className="flex items-center gap-3.5 border-t pt-3.5">
-              <Button
-                type="button"
-                onClick={handleSend}
-                disabled={sendRequest.isPending}
-              >
-                {sendRequest.isPending && (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                )}
-                Send request
+              <Button type="button" onClick={handleSend} disabled={sending}>
+                {sending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                {flagging ? "Flag for awareness" : "Send request"}
               </Button>
               <p className="text-[12.5px] text-muted-foreground">
-                {sendRequest.isPending
-                  ? "Getting JACK's suggested position, then sending. This can take a minute."
-                  : "The email carries the bill, your note and JACK's suggested position."}
+                {flagging
+                  ? sending
+                    ? "Saving the flag, then sending the email."
+                    : "They get an FYI email with the bill and your note. No reply is needed."
+                  : sending
+                    ? "Getting JACK's suggested position, then sending. This can take a minute."
+                    : "The email carries the bill, your note and JACK's suggested position."}
               </p>
             </div>
           </div>
@@ -453,6 +620,41 @@ export function AskExpertModal({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function IntentOption({
+  selected,
+  disabled = false,
+  title,
+  hint,
+  onSelect,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  title: string;
+  hint: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(
+        "rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        selected
+          ? "border-sky-600 bg-sky-50"
+          : "border-slate-200 hover:bg-slate-50"
+      )}
+    >
+      <span className="block text-[13px] font-semibold">{title}</span>
+      <span className="block text-[11.5px] leading-snug text-muted-foreground">
+        {hint}
+      </span>
+    </button>
   );
 }
 

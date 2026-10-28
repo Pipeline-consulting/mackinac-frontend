@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.28 (2026-10-28)
+
+### Highlights
+- **Flag an expert on a bill for awareness (PIP-1397):** The Assign an Expert dialog asks what you need: **Request their position** (still the default) or **Just make them aware**. A flag sends an FYI email with the bill, its status, the plain-English summary, who flagged it, an optional note, and a link to **On my radar**. It does not create a request, and it does not change position, priority, department, Watch, or the assigned expert. A bill can have several flagged experts and one assigned expert. Flagging the assigned expert, or one already flagged, is blocked. Assigning an expert who is flagged removes that flag. Bill detail lists **On their radar**. Feed cards show an amber **Flagged** chip. The Expert filter adds **Me** and **Assigned / Flagged / Either** (`expert_role`; assigned stays the default). A roster expert gets an **On my radar** tab in **My Bills**, and the nav item counts flags newer than the last time that tab was opened on this browser. The flag is saved before the email is sent. `20261027120000_expert_flags.sql` is already applied.
+- **Copying a chat response no longer leaks internal links (PIP-1399):** **Copy** writes HTML with absolute links and plain text with link labels only. The conversation id and `from=chat` are left off, and the pasted HTML states its font weight so Gmail does not show the whole answer in bold. **Copy with sources** numbers each link and lists the URLs. Citation links in the answer and in References no longer carry the conversation id. Clicking still opens the document. This applies to the main chat and the project chat. Front end only.
+- **My Bills for expert assignments (PIP-1095):** **My Bills** lists the bills you assigned to an expert, waiting first and longest-waiting at the top, then the answered ones. **Mine / Everyone** shows the whole team's assignments. Each row shows the expert, the note, JACK's current suggestion, and either the wait or the expert's answer. A failed email and an expired reply link are marked. An expert whose login is on the roster also gets **Assigned to me**. Waiting and answered rows are loaded separately, so the row cap does not drop the longest waits. A failed Assign an Expert email stores Resend's reason. The **On my radar** tab is the PIP-1397 flag list. No new migration for this view.
+
+### Technical details
+- Full commit range: `v0.3.27..v0.3.28`
+- Diff summary: 41 files changed, 3672 insertions(+), 242 deletions(-)
+- Flags (PIP-1397): `src/components/feed/AskExpertModal.tsx`, `src/components/feed/ExpertFlagList.tsx`, `src/components/feed/RadarFlagCard.tsx`, `src/hooks/useExpertFlags.ts`, `src/lib/expertFlags.ts`, `src/pages/MyBillsPage.tsx`, `src/components/Sidebar.tsx`, `src/components/feed/FeedFilterSidebar.tsx`, `src/hooks/useBills.ts`. Edge functions: `supabase/functions/send-expert-flag/index.ts`, `supabase/functions/_shared/ExpertFlagEmail.tsx`, `supabase/functions/_shared/expertEmailCommon.ts`, `supabase/functions/send-expert-request/index.ts`. Migration `supabase/migrations/20261027120000_expert_flags.sql` (already applied). `src/integrations/supabase/types.ts` includes `bill_expert_flags`.
+- Copy (PIP-1399): `src/utils/chatCopy.ts`, `src/components/chat/CopyMessageButton.tsx`, `src/components/DocumentLinkWrapper.tsx`, `src/pages/ChatPage.tsx`, `src/components/ChatPanel.tsx`, `src/utils/linkTransform.ts`.
+- My Bills (PIP-1095): `src/pages/MyBillsPage.tsx`, `src/hooks/useExpertAssignments.ts`, `src/components/feed/ExpertAssignmentCard.tsx`, `src/lib/expertAssignments.ts`, `src/App.tsx`, `src/components/Sidebar.tsx`, `src/hooks/useExpertRequest.ts`. `AGENTS.md` lists `/my-bills`.
+
+### Commits
+- `2d79c58` / `c977903` / `0065b2a` / `cb4fd31` / `#185` - Flag an expert on a bill for awareness (PIP-1397).
+- `2cfa12a` / `67f6c95` / `7116959` / `#184` - Copy chat answers as clean text and real links (PIP-1399).
+- `30c6951` / `f75730c` / `#182` - Add My Bills for expert assignments (PIP-1095).
+
+### Deployment notes
+- This SPA does not need backend v0.3.31. Flagging, My Bills, and chat copy are frontend and Supabase.
+- `20261027120000_expert_flags.sql` is already applied on the shared database. Do not apply it again.
+- Deploy `send-expert-flag` and redeploy `send-expert-request` with the SPA. Production and staging share those functions, so a redeploy updates both at once.
+- No new `VITE_*` variable. Set `VITE_SENTRY_RELEASE=v0.3.28` at build time if using Sentry.
+
+---
+
 ## v0.3.27 (2026-10-26)
 
 ### Highlights

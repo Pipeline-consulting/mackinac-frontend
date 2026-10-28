@@ -126,7 +126,19 @@ export type ExpertRequestStatus =
   | "cancelled"
   | "expired";
 
+/** A roster expert's id, `"me"` (the logged-in expert), or `"all"`. */
 export type ExpertFilter = string | "all";
+
+export const EXPERT_FILTER_ME = "me";
+
+/** Which relationship the expert filter matches (PIP-1397). */
+export type ExpertFilterRole = "assigned" | "flagged" | "either";
+
+export const EXPERT_FILTER_ROLES: { value: ExpertFilterRole; label: string }[] = [
+  { value: "assigned", label: "Assigned" },
+  { value: "flagged", label: "Flagged" },
+  { value: "either", label: "Either" },
+];
 
 export function expertDisplayName(
   firstName: string,
@@ -160,6 +172,17 @@ export function isAllowedExpertEmail(email: string): boolean {
 export const EXPERT_REQUEST_LIST_SELECT =
   "id, bill_id, expert_id, expert_name, expert_email, note, requested_by, requested_at, status, response_position, response_priority, response_reasoning, responded_at, email_sent_at, email_error";
 
+/** A flag only puts a bill on an expert's radar; it never asks for a reply (PIP-1397). */
+export const EXPERT_FLAG_SELECT =
+  "id, bill_id, expert_id, note, flagged_by, flagged_at, email_sent_at, email_error";
+
+export const POSITION_CHIP: Record<McppPositionValue, string> = {
+  support: "bg-emerald-700 text-white",
+  oppose: "bg-red-700 text-white",
+  neutral: "bg-amber-600 text-white",
+  no_position: "bg-slate-500 text-white",
+};
+
 export const POSITION_OPTIONS: {
   value: McppPositionValue;
   label: string;
@@ -181,6 +204,10 @@ export const PRIORITY_OPTIONS: { value: BillPriority; label: string }[] = [
 ];
 
 /** Display label for a stored priority; unknown values pass through as-is. */
+export function positionLabel(value: string): string {
+  return POSITION_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
 export function priorityLabel(value: string): string {
   return PRIORITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
@@ -309,6 +336,26 @@ export interface DbBillExpertRequest {
   email_error: string | null;
 }
 
+export interface DbBillExpertFlag {
+  id: string;
+  bill_id: string;
+  expert_id: string;
+  note: string | null;
+  flagged_by: string | null;
+  flagged_at: string;
+  email_sent_at: string | null;
+  email_error: string | null;
+}
+
+/** The slim flag the feed embeds on each bill: who is flagged, by name. */
+export interface DbBillFlagEmbed {
+  expert_id: string;
+  bill_experts:
+    | { first_name: string; last_name: string }
+    | { first_name: string; last_name: string }[]
+    | null;
+}
+
 export interface DbBillNote {
   id: string;
   bill_id: string;
@@ -358,6 +405,8 @@ export interface DbBill {
   mcpp_positions?: DbMcppPosition | DbMcppPosition[] | null;
   /** PostgREST embed — latest asks; used for the card name + answered flag. */
   bill_expert_requests?: DbBillExpertRequest | DbBillExpertRequest[] | null;
+  /** PostgREST embed — experts flagged for awareness (PIP-1397). */
+  bill_expert_flags?: DbBillFlagEmbed | DbBillFlagEmbed[] | null;
 }
 
 export interface DbBillStatusHistory {
@@ -455,6 +504,8 @@ export interface FeedBill {
   /** Snapshot name from the live (pending/responded) request, if any. */
   expertName: string | null;
   expertRequestStatus: "pending" | "responded" | null;
+  /** Experts flagged for awareness. Separate from the one assigned expert. */
+  flaggedExperts: { expertId: string; name: string }[];
   /** Independent tracking flag — not a stance (PIP-993). */
   isWatched: boolean;
   /** auth.users id of who last set the MCPP position row. */
@@ -569,13 +620,16 @@ export function extractMcppPosition(
   return row;
 }
 
-/** Latest request: show pending/responded; a newer cancel hides older answers. */
-export function extractLiveExpertRequest(
-  embedded: DbBill["bill_expert_requests"]
-): DbBillExpertRequest | null {
+/**
+ * Latest request: show pending/responded; a newer cancel hides older answers.
+ * Only `requested_at` and `status` are read, so a slim embed works too.
+ */
+export function extractLiveExpertRequest<
+  T extends Pick<DbBillExpertRequest, "requested_at" | "status">,
+>(embedded: T | T[] | null | undefined): T | null {
   if (!embedded) return null;
   const rows = (Array.isArray(embedded) ? embedded : [embedded]).filter(
-    (row): row is DbBillExpertRequest => Boolean(row?.requested_at)
+    (row): row is T => Boolean(row?.requested_at)
   );
   rows.sort(
     (a, b) =>
@@ -587,6 +641,26 @@ export function extractLiveExpertRequest(
     return latest;
   }
   return null;
+}
+
+/** Flagged experts by name, A to Z. Deactivated experts keep their name. */
+export function extractFlaggedExperts(
+  embedded: DbBillFlagEmbed | DbBillFlagEmbed[] | null | undefined
+): FeedBill["flaggedExperts"] {
+  if (!embedded) return [];
+  return (Array.isArray(embedded) ? embedded : [embedded])
+    .map((flag) => {
+      const expert = Array.isArray(flag.bill_experts)
+        ? flag.bill_experts[0]
+        : flag.bill_experts;
+      return {
+        expertId: flag.expert_id,
+        name: expert
+          ? expertDisplayName(expert.first_name, expert.last_name)
+          : "Expert",
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** "MCL 206.30" → "206.30" — Mongo `section_number` stores the bare number. */
@@ -650,6 +724,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
       expertRequest?.status === "pending" || expertRequest?.status === "responded"
         ? expertRequest.status
         : null,
+    flaggedExperts: extractFlaggedExperts(row.bill_expert_flags),
     isWatched: Boolean(mcpp?.is_watched),
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,

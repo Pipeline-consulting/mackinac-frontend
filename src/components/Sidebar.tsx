@@ -13,6 +13,7 @@ import {
   ArrowRightStartOnRectangleIcon,
   PlusIcon,
   NewspaperIcon,
+  ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/solid";
 import { MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
@@ -33,6 +34,8 @@ import { useProjects, Project } from "@/contexts/ProjectsContext";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 import { NotificationsPopout } from "./NotificationsPopout";
 import { canAccessBillTracker } from "@/lib/roles";
+import { useRadarBadgeCount } from "@/hooks/useExpertFlags";
+import { badgeLabel } from "@/lib/expertFlags";
 
 export function Sidebar() {
   const location = useLocation();
@@ -43,6 +46,12 @@ export function Sidebar() {
   const { getStarredProjects, toggleProjectStar } = useProjects();
   const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
   const [submitFeedbackOpen, setSubmitFeedbackOpen] = useState(false);
+  // Flags added for this login since they last opened On my radar.
+  const { data: radarBadge = 0 } = useRadarBadgeCount(
+    user?.id,
+    user?.email,
+    canAccessBillTracker(user)
+  );
   
   const starredProjects = getStarredProjects();
   
@@ -139,6 +148,15 @@ export function Sidebar() {
                 <NavItem to="/library" icon={<BookOpenIcon className="h-5 w-5" />} label="Library" isActive={isActive("/library")} />
                 {canAccessBillTracker(user) && (
                   <NavItem to="/feed" icon={<NewspaperIcon className="h-5 w-5" />} label="Feed" isActive={isActive("/feed")} />
+                )}
+                {canAccessBillTracker(user) && (
+                  <NavItem
+                    to={radarBadge > 0 ? "/my-bills?tab=radar" : "/my-bills"}
+                    icon={<ClipboardDocumentCheckIcon className="h-5 w-5" />}
+                    label="My Bills"
+                    isActive={isActive("/my-bills")}
+                    badge={radarBadge}
+                  />
                 )}
 
                 {user?.roles?.includes('admin') && (
@@ -240,9 +258,11 @@ interface NavItemProps {
   icon: React.ReactNode;
   label: string;
   isActive: boolean;
+  /** A count shown on the icon; hidden at zero. */
+  badge?: number;
 }
 
-function NavItem({ to, icon, label, isActive }: NavItemProps) {
+function NavItem({ to, icon, label, isActive, badge = 0 }: NavItemProps) {
   return (
     <Link to={to} className="w-full flex justify-center mb-2">
       <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
@@ -251,7 +271,17 @@ function NavItem({ to, icon, label, isActive }: NavItemProps) {
         <div className={`p-2.5 rounded-xl transition-colors ${
           isActive ? 'bg-mine-shaft-900' : 'hover:bg-mine-shaft-900/50'
         }`}>
-          {icon}
+          <span className="relative block">
+            {icon}
+            {badge > 0 && (
+              <span
+                className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-white"
+                aria-label={`${badge} new flagged ${badge === 1 ? "bill" : "bills"}`}
+              >
+                {badgeLabel(badge)}
+              </span>
+            )}
+          </span>
         </div>
         <span className="text-[10px] font-medium">{label}</span>
       </div>
