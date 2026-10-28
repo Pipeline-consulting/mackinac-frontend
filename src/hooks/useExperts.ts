@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { FLAGS_QUERY_KEY } from "@/hooks/useExpertFlags";
 import {
   EMAIL_FORMAT_RE,
   EXPERT_EMAIL_DOMAIN_ERROR,
@@ -186,6 +187,8 @@ export function useUpdateExpert() {
         (old: DbBillExpert[] | undefined) =>
           (old ?? []).map((row) => (row.id === expert.id ? expert : row))
       );
+      // Flag lists show the expert's name and an "inactive" tag.
+      void queryClient.invalidateQueries({ queryKey: FLAGS_QUERY_KEY });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to update expert");
@@ -218,6 +221,8 @@ export function useSetExpertActive() {
         (old: DbBillExpert[] | undefined) =>
           (old ?? []).map((row) => (row.id === expert.id ? expert : row))
       );
+      // Flag lists show the expert's name and an "inactive" tag.
+      void queryClient.invalidateQueries({ queryKey: FLAGS_QUERY_KEY });
       toast.success(
         expert.is_active
           ? `${expertDisplayName(expert.first_name, expert.last_name)} is active again`

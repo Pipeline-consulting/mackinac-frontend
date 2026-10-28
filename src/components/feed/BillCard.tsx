@@ -1,4 +1,4 @@
-import { Eye, RefreshCw } from "lucide-react";
+import { Eye, Flag, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -166,6 +166,22 @@ export function BillCard({
                 {bill.expertName ?? "Expert"}
                 {bill.expertRequestStatus === "responded" ? " · answered" : ""}
                 {bill.expertRequestStatus === "pending" ? " · awaiting" : ""}
+              </span>
+            )}
+            {bill.flaggedExperts.length > 0 && (
+              /* Awareness only, so it reads apart from the dark "assigned" chip. */
+              <span
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-medium bg-amber-50 text-amber-800 border-amber-200 max-w-[200px]"
+                title={`Flagged for awareness: ${bill.flaggedExperts
+                  .map((expert) => expert.name)
+                  .join(", ")}`}
+              >
+                <Flag className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate">
+                  {bill.flaggedExperts.length === 1
+                    ? `Flagged: ${bill.flaggedExperts[0].name}`
+                    : `Flagged: ${bill.flaggedExperts.length} experts`}
+                </span>
               </span>
             )}
             <span

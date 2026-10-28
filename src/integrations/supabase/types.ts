@@ -618,6 +618,57 @@ export type Database = {
           },
         ]
       }
+      bill_expert_flags: {
+        Row: {
+          bill_id: string
+          created_at: string
+          email_error: string | null
+          email_sent_at: string | null
+          expert_id: string
+          flagged_at: string
+          flagged_by: string | null
+          id: string
+          note: string | null
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          expert_id: string
+          flagged_at?: string
+          flagged_by?: string | null
+          id?: string
+          note?: string | null
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          expert_id?: string
+          flagged_at?: string
+          flagged_by?: string | null
+          id?: string
+          note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_expert_flags_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_expert_flags_expert_id_fkey"
+            columns: ["expert_id"]
+            isOneToOne: false
+            referencedRelation: "bill_experts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_expert_requests: {
         Row: {
           bill_id: string

@@ -6,6 +6,7 @@ export const FEED_SIDEBAR_KEYS = [
   "priority",
   "department",
   "expert",
+  "expert_role",
   "chamber",
   "watch",
   "skipped_committee",
@@ -34,6 +35,8 @@ function isDefaultValue(key: FeedQueryKey, value: string): boolean {
   if (key === "q") return false;
   if (key === "cycle") return value === DEFAULT_LEGISLATIVE_CYCLE;
   if (key === "sort") return value === "newest";
+  // Matching the assigned expert is what the filter did before flags existed.
+  if (key === "expert_role") return value === "assigned";
   return value === "all";
 }
 

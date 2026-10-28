@@ -5,6 +5,16 @@ import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { ExpertRequestEmail } from "../_shared/ExpertRequestEmail.tsx";
 import { NO_POSITION_DEFAULT_BASIS, shortSuggestionText } from "../_shared/aiSuggestionText.ts";
+import {
+  EMAIL_RE,
+  STATUS_LABELS,
+  exactIlike,
+  firstNameOf,
+  isAllowedExpertEmail,
+  resolveEmailBase,
+  sameEmail,
+  titleCase,
+} from "../_shared/expertEmailCommon.ts";
 import { hashToken, mintToken, tokenExpiresAt } from "../_shared/expertTokens.ts";
 import { userCanAccessBillTracker } from "../_shared/billTrackerAccess.ts";
 import { initSentry, reportError } from "../_shared/sentry.ts";
@@ -16,35 +26,6 @@ const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MACKINAC_EMAIL_DOMAIN = "mackinac.org";
-const EXPERT_EMAIL_EXCEPTIONS = [
-  "hassan@boostpanda.ai",
-  "brian@pipeline.app",
-  "i.saudshakeel@gmail.com",
-] as const;
-
-function isAllowedExpertEmail(email: string): boolean {
-  const normalized = email.trim().toLowerCase();
-  if (!EMAIL_RE.test(normalized)) return false;
-  const at = normalized.lastIndexOf("@");
-  if (at < 0) return false;
-  if (normalized.slice(at + 1) === MACKINAC_EMAIL_DOMAIN) return true;
-  return (EXPERT_EMAIL_EXCEPTIONS as readonly string[]).includes(normalized);
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  introduced: "Introduced",
-  in_committee: "In Committee",
-  committee_passed: "Committee Passed",
-  passed_house: "Passed House",
-  passed_senate: "Passed Senate",
-  enrolled: "Enrolled",
-  signed: "Signed",
-  vetoed: "Vetoed",
-  died: "Died",
 };
 
 const POSITION_LABELS: Record<string, string> = {
@@ -78,28 +59,6 @@ interface SendExpertRequestBody {
   appBaseUrl?: string;
 }
 
-function resolveEmailBase(requested: unknown): string | null {
-  const configuredRaw = Deno.env.get("APP_BASE_URL");
-  const configured = configuredRaw ? configuredRaw.replace(/\/$/, "") : null;
-
-  if (typeof requested === "string" && requested.trim()) {
-    try {
-      const origin = new URL(requested.trim()).origin;
-      const host = new URL(origin).hostname;
-      const isLocal = host === "localhost" || host === "127.0.0.1";
-      const matchesProd =
-        Boolean(configured) && new URL(configured).origin === origin;
-      if (isLocal || matchesProd) {
-        return origin;
-      }
-    } catch {
-      // fall through
-    }
-  }
-
-  return configured;
-}
-
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -107,17 +66,44 @@ function jsonResponse(body: unknown, status: number): Response {
   });
 }
 
-function firstNameOf(fullName: string): string {
-  const trimmed = fullName.trim();
-  return trimmed.split(/\s+/)[0] || trimmed;
-}
-
-function titleCase(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return value
-    .split("_")
-    .join(" ")
-    .replace(/^./, (c) => c.toUpperCase());
+/**
+ * Removes the assignee's flag on the bill. A one-off email can still belong to
+ * a roster expert, so roster rows are matched by email as well as by id. Not
+ * atomic with send-expert-flag's "already assigned" check; see the race note
+ * there.
+ */
+async function clearFlagsForAssignee(
+  supabaseClient: ReturnType<typeof createClient>,
+  billId: string,
+  expertId: string | null,
+  expertEmail: string
+) {
+  try {
+    const { data: rosterMatches, error: rosterError } = await supabaseClient
+      .from("bill_experts")
+      .select("id")
+      .ilike("email", exactIlike(expertEmail));
+    if (rosterError) throw rosterError;
+    const ids = [
+      ...new Set([
+        ...(expertId ? [expertId] : []),
+        ...(rosterMatches ?? []).map((row: { id: string }) => row.id),
+      ]),
+    ];
+    if (ids.length === 0) return;
+    const { error: deleteError } = await supabaseClient
+      .from("bill_expert_flags")
+      .delete()
+      .eq("bill_id", billId)
+      .in("expert_id", ids);
+    // Before the PIP-1397 migration there are no flags to clear.
+    if (deleteError && deleteError.code !== "PGRST205" && deleteError.code !== "42P01") {
+      throw deleteError;
+    }
+  } catch (error) {
+    console.error("Could not clear the assignee's flag", { billId, error });
+    await reportError(error);
+  }
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -246,8 +232,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (pending && !body.resend) {
-      const sameExpert =
-        pending.expert_email.trim().toLowerCase() === expertEmail.toLowerCase();
+      const sameExpert = sameEmail(pending.expert_email, expertEmail);
       if (sameExpert) {
         return jsonResponse(
           {
@@ -410,6 +395,13 @@ const handler = async (req: Request): Promise<Response> => {
         throw insertError;
       }
       requestId = inserted.id;
+    }
+
+    // The assigned expert cannot also be flagged on the bill (PIP-1397). An
+    // assignment supersedes awareness, so their flag goes. Best effort: a
+    // failure here never undoes the assignment.
+    if (!body.resend) {
+      await clearFlagsForAssignee(supabaseClient, billId, expertId, expertEmail);
     }
 
     const { error: positionUpsertError } = await supabaseClient

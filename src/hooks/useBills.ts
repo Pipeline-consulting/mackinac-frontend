@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BILLS_PAGE_SIZE,
@@ -11,6 +11,7 @@ import {
   type BillFeedStats,
   type BillPriority,
   type DepartmentFilter,
+  type ExpertFilterRole,
   type PositionFilter,
   billTypesForChamber,
   isRelevanceSort,
@@ -27,6 +28,7 @@ import {
   parseBillSearch,
   type ParsedBillSearch,
 } from "@/lib/billSearch";
+import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -37,6 +39,8 @@ export interface BillFeedFilters {
   priority?: BillPriority | "all";
   department?: DepartmentFilter;
   expert?: string | "all";
+  /** What the expert filter matches; only used when a specific expert is chosen. */
+  expertRole?: ExpertFilterRole;
   watch?: boolean;
   /** Bills with at least one `bill_status_history.skipped_committee` row. */
   skippedCommittee?: boolean;
@@ -53,6 +57,13 @@ const MCPP_EMBED =
   "mcpp_positions(position, priority, department, is_watched, expert_id)";
 const REQUEST_EMBED =
   "bill_expert_requests(status, expert_name, expert_id, requested_at)";
+// Who is flagged for awareness, shown on the card. Added to whichever embed
+// mode runs, and dropped on its own if the flags table is not migrated yet.
+const FLAG_EMBED =
+  "bill_expert_flags(expert_id, bill_experts(first_name, last_name))";
+// The same table again, inner-joined, so filtering on one expert's flag does
+// not hide the bill's other flags from the card.
+const FLAG_FILTER_EMBED = "flag_filter:bill_expert_flags!inner(expert_id)";
 const RELEVANCE_EMBED =
   "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
 const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
@@ -85,6 +96,10 @@ function buildBillsQuery(
     search: SearchApply | null;
     /** Order "Not enough data" bills after scored ones (needs the PIP-1323 column). */
     notEnoughDataLast?: boolean;
+    /** Select the flags embed for the card marker. */
+    withFlags?: boolean;
+    /** Bills assigned to or flagged for the chosen expert (the "Either" filter). */
+    eitherIds?: string[] | null;
   }
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
@@ -96,6 +111,7 @@ function buildBillsQuery(
   const priorityFilter = filters.priority ?? "all";
   const departmentFilter = filters.department ?? "all";
   const expertFilter = filters.expert ?? "all";
+  const expertRole = filters.expertRole ?? "assigned";
   const watchFilter = Boolean(filters.watch);
   const skippedCommitteeFilter = Boolean(filters.skippedCommittee);
   const tagId = filters.tag && filters.tag !== "all" ? filters.tag : null;
@@ -105,10 +121,13 @@ function buildBillsQuery(
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
     departmentFilter !== "all" ||
-    expertFilter !== "all" ||
+    (expertFilter !== "all" && expertRole === "assigned") ||
     watchFilter;
 
   let select = selectForMode(mode);
+  if (options.withFlags && mode !== "bills-only") {
+    select = `${select}, ${FLAG_EMBED}`;
+  }
   // PostgREST can only order parents by an embedded column that the embed
   // selects, so the PIP-1323 flag has to be in the select list as well as in
   // the order, or the database answers 42703 and the fallback hides the bug.
@@ -125,6 +144,9 @@ function buildBillsQuery(
   // position, priority, department, expert, or watch are applied.
   if (tagId) {
     select = `${select}, bill_user_tag_bills!inner(tag_id)`;
+  }
+  if (expertFilter !== "all" && expertRole === "flagged") {
+    select = `${select}, ${FLAG_FILTER_EMBED}`;
   }
   // Separate from the position join, same as tags. One embedded id keeps the
   // payload to a single matching history row per bill.
@@ -176,7 +198,15 @@ function buildBillsQuery(
   }
 
   if (expertFilter !== "all") {
-    query = query.eq("mcpp_positions.expert_id", expertFilter);
+    if (expertRole === "assigned") {
+      query = query.eq("mcpp_positions.expert_id", expertFilter);
+    } else if (expertRole === "flagged") {
+      query = query.eq("flag_filter.expert_id", expertFilter);
+    } else {
+      // PostgREST cannot OR across two embedded tables, so "Either" is the
+      // ids found for the expert by `billIdsForExpert`.
+      query = query.in("id", options.eitherIds ?? []);
+    }
   }
 
   if (watchFilter) {
@@ -290,22 +320,117 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
   return Boolean(error?.message?.includes("not_enough_data")) && error?.code === "42703";
 }
 
+/**
+ * When the database last answered that `bill_expert_flags` does not exist.
+ * Like `notEnoughDataMissingAt`, later pages skip the flags embed for a few
+ * minutes instead of sending a query that is sure to fail first.
+ */
+let flagsMissingAt = 0;
+
+/**
+ * The flags table is not migrated yet: PGRST200 when it is embedded, PGRST205
+ * or 42P01 when it is read directly. The code and the table name must both
+ * match, so another error that names the table (a permission error, say)
+ * still reaches the page.
+ */
+function isMissingFlagsTable(error: { message?: string; code?: string } | null) {
+  if (!error) return false;
+  const missingCode = error.code === "PGRST200" || isMissingTable(error);
+  return missingCode && (error.message ?? "").toLowerCase().includes("bill_expert_flags");
+}
+
+/**
+ * "Either" sends its bill ids in the URL (`id=in.(…)`, about 37 characters a
+ * bill). Past this many the URL nears common proxy limits, so the filter says
+ * so instead of failing with a 414.
+ */
+const EITHER_MAX_IDS = 200;
+
+export const EITHER_TOO_MANY =
+  "This expert has too many bills to show Assigned or flagged at once. Pick one session, or choose Assigned or Flagged.";
+
+/**
+ * Every bill the expert is assigned to or flagged on, in one session (or all
+ * of them for "All sessions"), so the id list stays as short as the feed.
+ */
+async function billIdsForExpert(
+  expertId: string,
+  cycle: string | null
+): Promise<string[]> {
+  const [assigned, flagged] = await Promise.all(
+    (["mcpp_positions", "bill_expert_flags"] as const).map((table) =>
+      cycle
+        ? supabase
+            .from(table)
+            .select("bill_id, bills!inner(legislative_cycle)")
+            .eq("expert_id", expertId)
+            .eq("bills.legislative_cycle", cycle)
+        : supabase.from(table).select("bill_id").eq("expert_id", expertId)
+    )
+  );
+  if (assigned.error) throw assigned.error;
+  // Before the PIP-1397 migration nobody is flagged, so "Either" is the
+  // assigned bills alone.
+  if (flagged.error && isMissingFlagsTable(flagged.error)) {
+    flagsMissingAt = Date.now();
+  } else if (flagged.error) {
+    throw flagged.error;
+  }
+  const rows = [...(assigned.data ?? []), ...(flagged.data ?? [])] as unknown as {
+    bill_id: string;
+  }[];
+  const ids = [...new Set(rows.map((row) => row.bill_id))];
+  if (ids.length > EITHER_MAX_IDS) throw new Error(EITHER_TOO_MANY);
+  return ids;
+}
+
+/** Resolves the "Either" ids once per filter state; see `useBills`. */
+type EitherIdsResolver = (expertId: string, cycle: string | null) => Promise<string[]>;
+
 async function runBillsQuery(
   filters: BillFeedFilters,
   mode: EmbedMode,
   options: {
     range: QueryRange;
     search: SearchApply | null;
+    resolveEitherIds: EitherIdsResolver;
   }
 ) {
   let currentMode = mode;
   let currentFilters = filtersForMode(filters, currentMode);
+  const expertChosen = Boolean(filters.expert && filters.expert !== "all");
+  const flaggedOnly = expertChosen && filters.expertRole === "flagged";
+  // Without the flags table nobody is flagged (the migration's own rule), so
+  // the Flagged filter matches no bills rather than failing.
+  const noFlaggedBills = { mode: currentMode, data: [] as DbBill[], count: 0 };
+  const eitherIds =
+    expertChosen && filters.expertRole === "either"
+      ? await options.resolveEitherIds(
+          filters.expert as string,
+          filters.allSessions ? null : (filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE)
+        )
+      : null;
+  const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
+  if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
+  let withFlags = !flagsKnownMissing;
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
-      ...options,
+      range: options.range,
+      search: options.search,
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
+      withFlags,
+      eitherIds,
     });
   let result = await run();
+
+  // Checked before the embed fallbacks below: a missing flags table is also
+  // PGRST200, and those would otherwise drop the relevance embed instead.
+  if (result.error && isMissingFlagsTable(result.error)) {
+    flagsMissingAt = Date.now();
+    if (flaggedOnly) return noFlaggedBills;
+    withFlags = false;
+    result = await run();
+  }
 
   // A missing tag relationship is also PGRST200. The embed fallbacks below
   // treat every PGRST200 as a missing relevance/request/position table and
@@ -377,7 +502,8 @@ function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined
 async function fetchRankedBillNumberPage(
   filters: BillFeedFilters,
   page: number,
-  billNumber: string
+  billNumber: string,
+  resolveEitherIds: EitherIdsResolver
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const requested = billNumberPageWindow(page, pageSize, 0);
@@ -385,6 +511,7 @@ async function fetchRankedBillNumberPage(
   const exact = await runBillsQuery(filters, "full", {
     range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
+    resolveEitherIds,
   });
 
   // The exact query is already this page's window. PostgREST still returns
@@ -396,6 +523,7 @@ async function fetchRankedBillNumberPage(
         ? { from: window.residualFrom, to: window.residualTo }
         : { from: 0, to: 0 },
     search: { kind: "bill_number_residual", billNumber },
+    resolveEitherIds,
   });
 
   const residualRows = window.residualNeed > 0 ? residual.data : [];
@@ -409,12 +537,16 @@ async function fetchRankedBillNumberPage(
   };
 }
 
-async function fetchBillsPage(filters: BillFeedFilters, page: number) {
+async function fetchBillsPage(
+  filters: BillFeedFilters,
+  page: number,
+  resolveEitherIds: EitherIdsResolver
+) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const parsed = parseBillSearch(filters.search);
 
   if (parsed?.kind === "bill_number") {
-    return fetchRankedBillNumberPage(filters, page, parsed.billNumber);
+    return fetchRankedBillNumberPage(filters, page, parsed.billNumber, resolveEitherIds);
   }
 
   const from = page * pageSize;
@@ -422,6 +554,7 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
   const result = await runBillsQuery(filters, "full", {
     range: { from, to },
     search: parsed,
+    resolveEitherIds,
   });
 
   return {
@@ -437,12 +570,25 @@ export function useBills(
   options: { enabled?: boolean } = {}
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
+  const queryClient = useQueryClient();
+  // Cached under the feed key, so every page and both bill-number passes share
+  // one lookup, and a flag or assignment (which invalidates ["bills", "feed"])
+  // makes the next page look again.
+  const resolveEitherIds: EitherIdsResolver = (expertId, cycle) =>
+    queryClient.fetchQuery({
+      queryKey: ["bills", "feed", "either-ids", expertId, cycle],
+      queryFn: () => billIdsForExpert(expertId, cycle),
+      staleTime: 60_000,
+    });
 
   return useInfiniteQuery({
     queryKey: ["bills", "feed", filters],
     enabled: options.enabled ?? true,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam),
+    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam, resolveEitherIds),
+    // Too many "Either" bills will not change on a retry; say so at once.
+    retry: (failureCount, error) =>
+      error.message !== EITHER_TOO_MANY && failureCount < 3,
     getNextPageParam: (lastPage) => {
       const loaded = (lastPage.page + 1) * lastPage.pageSize;
       if (loaded >= lastPage.totalCount) return undefined;
