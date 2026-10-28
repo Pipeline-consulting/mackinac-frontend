@@ -161,7 +161,7 @@ export function AskExpertModal({
         const name = expertDisplayName(expert.first_name, expert.last_name);
         setNotice(
           block === "assigned"
-            ? `${name} is already assigned to this bill, so there is no need to flag them.`
+            ? `${name} is already assigned to this bill, so they already have it.`
             : `${name} is already flagged on this bill.`
         );
         // The notice shows on the list, which is also where "Add an expert"
@@ -347,7 +347,7 @@ export function AskExpertModal({
                 hint={
                   requestLocked
                     ? "This bill already has an assigned expert."
-                    : "Emails them for a position and priority."
+                    : "Emails them and asks for a position and priority."
                 }
                 onSelect={() => {
                   setIntentChoice("request");
@@ -357,7 +357,7 @@ export function AskExpertModal({
               <IntentOption
                 selected={flagging}
                 title="Just make them aware"
-                hint="Emails an FYI. Nothing is asked of them."
+                hint="Sends an FYI email. No response needed."
                 onSelect={() => {
                   setIntentChoice("flag");
                   setNotice(null);
@@ -509,7 +509,7 @@ export function AskExpertModal({
             <div className="flex items-center gap-3.5 border-t pt-3.5">
               <Button type="button" onClick={handleSend} disabled={sending}>
                 {sending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                {flagging ? "Flag expert" : "Send request"}
+                {flagging ? "Flag for awareness" : "Send request"}
               </Button>
               <p className="text-[12.5px] text-muted-foreground">
                 {flagging

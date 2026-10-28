@@ -51,6 +51,8 @@ export interface FeedFilterSidebarProps {
   hasMyExpert: boolean;
   /** The roster has loaded and this login is not on it, so "Me" matches nothing. */
   notOnRoster: boolean;
+  /** The roster could not be read, so "Me" cannot be matched to anyone. */
+  rosterFailed: boolean;
   chamberFilter: BillChamber | "all";
   watchFilter: boolean;
   skippedCommitteeFilter: boolean;
@@ -90,6 +92,7 @@ export function FeedFilterSidebar({
   experts,
   hasMyExpert,
   notOnRoster,
+  rosterFailed,
   chamberFilter,
   watchFilter,
   skippedCommitteeFilter,
@@ -266,6 +269,11 @@ export function FeedFilterSidebar({
                 ))}
             </SelectContent>
           </Select>
+          {expertFilter === EXPERT_FILTER_ME && rosterFailed && (
+            <p role="alert" className="text-[11px] leading-snug text-destructive">
+              Could not load the expert roster, so Me cannot be matched. Refresh to try again.
+            </p>
+          )}
           {expertFilter === EXPERT_FILTER_ME && notOnRoster && (
             <p className="text-[11px] leading-snug text-muted-foreground">
               You are not on the expert roster, so no bills match Me.

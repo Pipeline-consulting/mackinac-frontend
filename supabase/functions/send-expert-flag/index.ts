@@ -127,6 +127,13 @@ const handler = async (req: Request): Promise<Response> => {
     // The assigned expert is the one on the bill's position row, or the one
     // behind its newest pending/responded request (a one-off send has no
     // roster id, so the email is compared as well).
+    //
+    // Known race, accepted: this check and the insert below are separate round
+    // trips, and send-expert-request clears the assignee's flag the same way.
+    // If one person flags an expert while another assigns them to the same
+    // bill, the expert can end up both assigned and flagged. It needs two
+    // staff on one bill within a request's round trip, and the X on the flag
+    // fixes it; closing it would need both writes to lock the bill row.
     const [
       { data: positionRow, error: positionError },
       { data: latestRequest, error: requestError },
@@ -158,7 +165,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (alreadyAssigned) {
       return jsonResponse(
         {
-          error: `${expert.first_name} ${expert.last_name} is already assigned to this bill, so there is no need to flag them.`,
+          error: `${expert.first_name} ${expert.last_name} is already assigned to this bill, so they already have it.`,
           code: "already_assigned",
         },
         409

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BILLS_PAGE_SIZE,
@@ -339,12 +339,35 @@ function isMissingFlagsTable(error: { message?: string; code?: string } | null) 
   return missingCode && (error.message ?? "").toLowerCase().includes("bill_expert_flags");
 }
 
-/** Every bill the expert is assigned to or flagged on. */
-async function billIdsForExpert(expertId: string): Promise<string[]> {
-  const [assigned, flagged] = await Promise.all([
-    supabase.from("mcpp_positions").select("bill_id").eq("expert_id", expertId),
-    supabase.from("bill_expert_flags").select("bill_id").eq("expert_id", expertId),
-  ]);
+/**
+ * "Either" sends its bill ids in the URL (`id=in.(…)`, about 37 characters a
+ * bill). Past this many the URL nears common proxy limits, so the filter says
+ * so instead of failing with a 414.
+ */
+const EITHER_MAX_IDS = 200;
+
+export const EITHER_TOO_MANY =
+  "This expert has too many bills to show Assigned or flagged at once. Pick one session, or choose Assigned or Flagged.";
+
+/**
+ * Every bill the expert is assigned to or flagged on, in one session (or all
+ * of them for "All sessions"), so the id list stays as short as the feed.
+ */
+async function billIdsForExpert(
+  expertId: string,
+  cycle: string | null
+): Promise<string[]> {
+  const [assigned, flagged] = await Promise.all(
+    (["mcpp_positions", "bill_expert_flags"] as const).map((table) =>
+      cycle
+        ? supabase
+            .from(table)
+            .select("bill_id, bills!inner(legislative_cycle)")
+            .eq("expert_id", expertId)
+            .eq("bills.legislative_cycle", cycle)
+        : supabase.from(table).select("bill_id").eq("expert_id", expertId)
+    )
+  );
   if (assigned.error) throw assigned.error;
   // Before the PIP-1397 migration nobody is flagged, so "Either" is the
   // assigned bills alone.
@@ -353,13 +376,16 @@ async function billIdsForExpert(expertId: string): Promise<string[]> {
   } else if (flagged.error) {
     throw flagged.error;
   }
-  return [
-    ...new Set([
-      ...(assigned.data ?? []).map((row) => row.bill_id),
-      ...(flagged.data ?? []).map((row) => row.bill_id),
-    ]),
-  ];
+  const rows = [...(assigned.data ?? []), ...(flagged.data ?? [])] as unknown as {
+    bill_id: string;
+  }[];
+  const ids = [...new Set(rows.map((row) => row.bill_id))];
+  if (ids.length > EITHER_MAX_IDS) throw new Error(EITHER_TOO_MANY);
+  return ids;
 }
+
+/** Resolves the "Either" ids once per filter state; see `useBills`. */
+type EitherIdsResolver = (expertId: string, cycle: string | null) => Promise<string[]>;
 
 async function runBillsQuery(
   filters: BillFeedFilters,
@@ -367,6 +393,7 @@ async function runBillsQuery(
   options: {
     range: QueryRange;
     search: SearchApply | null;
+    resolveEitherIds: EitherIdsResolver;
   }
 ) {
   let currentMode = mode;
@@ -378,14 +405,18 @@ async function runBillsQuery(
   const noFlaggedBills = { mode: currentMode, data: [] as DbBill[], count: 0 };
   const eitherIds =
     expertChosen && filters.expertRole === "either"
-      ? await billIdsForExpert(filters.expert as string)
+      ? await options.resolveEitherIds(
+          filters.expert as string,
+          filters.allSessions ? null : (filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE)
+        )
       : null;
   const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
   if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
   let withFlags = !flagsKnownMissing;
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
-      ...options,
+      range: options.range,
+      search: options.search,
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
       withFlags,
       eitherIds,
@@ -471,7 +502,8 @@ function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined
 async function fetchRankedBillNumberPage(
   filters: BillFeedFilters,
   page: number,
-  billNumber: string
+  billNumber: string,
+  resolveEitherIds: EitherIdsResolver
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const requested = billNumberPageWindow(page, pageSize, 0);
@@ -479,6 +511,7 @@ async function fetchRankedBillNumberPage(
   const exact = await runBillsQuery(filters, "full", {
     range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
+    resolveEitherIds,
   });
 
   // The exact query is already this page's window. PostgREST still returns
@@ -490,6 +523,7 @@ async function fetchRankedBillNumberPage(
         ? { from: window.residualFrom, to: window.residualTo }
         : { from: 0, to: 0 },
     search: { kind: "bill_number_residual", billNumber },
+    resolveEitherIds,
   });
 
   const residualRows = window.residualNeed > 0 ? residual.data : [];
@@ -503,12 +537,16 @@ async function fetchRankedBillNumberPage(
   };
 }
 
-async function fetchBillsPage(filters: BillFeedFilters, page: number) {
+async function fetchBillsPage(
+  filters: BillFeedFilters,
+  page: number,
+  resolveEitherIds: EitherIdsResolver
+) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const parsed = parseBillSearch(filters.search);
 
   if (parsed?.kind === "bill_number") {
-    return fetchRankedBillNumberPage(filters, page, parsed.billNumber);
+    return fetchRankedBillNumberPage(filters, page, parsed.billNumber, resolveEitherIds);
   }
 
   const from = page * pageSize;
@@ -516,6 +554,7 @@ async function fetchBillsPage(filters: BillFeedFilters, page: number) {
   const result = await runBillsQuery(filters, "full", {
     range: { from, to },
     search: parsed,
+    resolveEitherIds,
   });
 
   return {
@@ -531,12 +570,25 @@ export function useBills(
   options: { enabled?: boolean } = {}
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
+  const queryClient = useQueryClient();
+  // Cached under the feed key, so every page and both bill-number passes share
+  // one lookup, and a flag or assignment (which invalidates ["bills", "feed"])
+  // makes the next page look again.
+  const resolveEitherIds: EitherIdsResolver = (expertId, cycle) =>
+    queryClient.fetchQuery({
+      queryKey: ["bills", "feed", "either-ids", expertId, cycle],
+      queryFn: () => billIdsForExpert(expertId, cycle),
+      staleTime: 60_000,
+    });
 
   return useInfiniteQuery({
     queryKey: ["bills", "feed", filters],
     enabled: options.enabled ?? true,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam),
+    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam, resolveEitherIds),
+    // Too many "Either" bills will not change on a retry; say so at once.
+    retry: (failureCount, error) =>
+      error.message !== EITHER_TOO_MANY && failureCount < 3,
     getNextPageParam: (lastPage) => {
       const loaded = (lastPage.page + 1) * lastPage.pageSize;
       if (loaded >= lastPage.totalCount) return undefined;

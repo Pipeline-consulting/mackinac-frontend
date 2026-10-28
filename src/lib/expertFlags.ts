@@ -48,6 +48,18 @@ export function nextSeenMark(
   return newestTime >= storedTime ? newest ?? null : stored;
 }
 
+/**
+ * With no seen mark (a new browser, or cleared storage) only flags from the
+ * last two weeks count as new, so old flags the expert already read elsewhere
+ * do not light up the badge.
+ */
+export const FIRST_VISIT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** The point after which a flag counts as new on the badge and the radar. */
+export function newSince(mark: string | null, now: number): string {
+  return mark ?? new Date(now - FIRST_VISIT_WINDOW_MS).toISOString();
+}
+
 /** The nav badge: a count, capped so it never outgrows the icon. */
 export function badgeLabel(count: number): string {
   return count > 9 ? "9+" : String(count);

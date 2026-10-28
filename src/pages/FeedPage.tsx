@@ -46,6 +46,7 @@ import {
   type PositionFilter,
 } from "@/data/bills";
 import {
+  EITHER_TOO_MANY,
   useBillFeedStats,
   useBillImpactAreas,
   useBills,
@@ -210,6 +211,7 @@ export default function FeedPage() {
     data: experts = [],
     isLoading: expertsLoading,
     isSuccess: expertsLoaded,
+    isError: rosterFailed,
   } = useExperts();
   const myExpertId = useMemo(() => {
     const email = user?.email?.trim().toLowerCase();
@@ -468,6 +470,7 @@ export default function FeedPage() {
     hasMyExpert: myExpertId !== null,
     // Only once the roster has loaded: a failed read is not "not on the roster".
     notOnRoster: expertsLoaded && myExpertId === null,
+    rosterFailed,
     chamberFilter,
     watchFilter,
     skippedCommitteeFilter,
@@ -664,7 +667,8 @@ export default function FeedPage() {
 
             {error && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-                {error.message.includes("personal bill tags")
+                {error.message.includes("personal bill tags") ||
+                error.message === EITHER_TOO_MANY
                   ? error.message
                   : "Failed to load bills. Check your connection and try again."}
               </div>

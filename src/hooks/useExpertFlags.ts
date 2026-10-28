@@ -12,7 +12,7 @@ import {
 } from "@/data/bills";
 import { fetchProfileLabels } from "@/hooks/useBillDetail";
 import { escapeIlike } from "@/lib/billSearch";
-import { nextSeenMark } from "@/lib/expertFlags";
+import { newSince, nextSeenMark } from "@/lib/expertFlags";
 import { edgeFunctionErrorMessage, isMissingTable } from "@/lib/supabaseErrors";
 
 /** Flags are written by an edge function and read by the pages below. */
@@ -281,13 +281,11 @@ export function useRadarBadgeCount(
     queryFn: async (): Promise<number> => {
       if (!userId || !email) return 0;
       // A count, not rows: the badge runs for every Bill Tracker login.
-      let query = supabase
+      const { count, error } = await supabase
         .from("bill_expert_flags")
         .select("id, bill_experts!inner(email)", { count: "exact", head: true })
-        .ilike("bill_experts.email", escapeIlike(email.trim()));
-      const seen = readRadarSeenMark(userId);
-      if (seen) query = query.gt("flagged_at", seen);
-      const { count, error } = await query;
+        .ilike("bill_experts.email", escapeIlike(email.trim()))
+        .gt("flagged_at", newSince(readRadarSeenMark(userId), Date.now()));
       if (error) {
         if (isMissingTable(error)) return 0;
         throw error;
@@ -312,8 +310,7 @@ export function useMarkRadarSeen(
   const queryClient = useQueryClient();
   const previous = useRef<number | null | undefined>(undefined);
   if (previous.current === undefined && userId) {
-    const mark = readRadarSeenMark(userId);
-    previous.current = mark ? Date.parse(mark) : null;
+    previous.current = Date.parse(newSince(readRadarSeenMark(userId), Date.now()));
   }
 
   useEffect(() => {

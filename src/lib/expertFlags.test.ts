@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { badgeLabel, flagBlock, nextSeenMark } from "./expertFlags.ts";
+import { FIRST_VISIT_WINDOW_MS, badgeLabel, flagBlock, newSince, nextSeenMark } from "./expertFlags.ts";
 
 const expert = { id: "e1", email: "Hohman@Mackinac.org" };
 
@@ -108,6 +108,16 @@ test("an empty radar or unreadable date keeps the stored mark", () => {
   assert.equal(nextSeenMark(null, undefined), null);
   assert.equal(nextSeenMark("2026-10-03T00:00:00+00:00", "not a date"), "2026-10-03T00:00:00+00:00");
   assert.equal(nextSeenMark("garbage", "2026-10-03T00:00:00+00:00"), "2026-10-03T00:00:00+00:00");
+});
+
+test("with a seen mark, new means after it", () => {
+  assert.equal(newSince("2026-10-01T00:00:00+00:00", Date.parse("2026-10-27T00:00:00Z")), "2026-10-01T00:00:00+00:00");
+});
+
+test("with no seen mark, only the last two weeks count as new", () => {
+  const now = Date.parse("2026-10-27T00:00:00Z");
+  assert.equal(newSince(null, now), "2026-10-13T00:00:00.000Z");
+  assert.equal(Date.parse(newSince(null, now)), now - FIRST_VISIT_WINDOW_MS);
 });
 
 test("the badge caps at 9+", () => {

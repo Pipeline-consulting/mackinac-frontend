@@ -68,7 +68,9 @@ function jsonResponse(body: unknown, status: number): Response {
 
 /**
  * Removes the assignee's flag on the bill. A one-off email can still belong to
- * a roster expert, so roster rows are matched by email as well as by id.
+ * a roster expert, so roster rows are matched by email as well as by id. Not
+ * atomic with send-expert-flag's "already assigned" check; see the race note
+ * there.
  */
 async function clearFlagsForAssignee(
   supabaseClient: ReturnType<typeof createClient>,
