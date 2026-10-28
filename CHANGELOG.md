@@ -2,6 +2,26 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.29 (2026-10-29)
+
+### Highlights
+- **Search all sessions no longer freezes the Bill Tracker:** The access check ran once per bill, so a search across every session (about 81,600 bills) hit the 8-second statement timeout, the page retried it, and the next search stayed stuck. The Bill Tracker policies now check access once per query. Who can read or write does not change. A new search cancels the one already running. A statement timeout is not retried. When a search fails, the previous cards are hidden, and a timeout says to try a bill type or turn off Search all sessions. `20261029000000_bill_tracker_rls_check_access_once.sql` is already applied on production.
+
+### Technical details
+- Full commit range: `v0.3.28..v0.3.29`
+- Diff summary: 4 files changed, 354 insertions(+), 12 deletions(-)
+- Migration `supabase/migrations/20261029000000_bill_tracker_rls_check_access_once.sql` (already applied). It rewrites the `can_access_bill_tracker` policies, and the owner checks, to a once-per-query form. `src/hooks/useBills.ts` passes the abort signal and does not retry statement timeout `57014`. `src/pages/FeedPage.tsx` shows the timeout message and drops the previous cards on failure.
+
+### Commits
+- `8acc8db` / `#187` - Stop Search all sessions from freezing the Bill Tracker feed.
+
+### Deployment notes
+- `20261029000000_bill_tracker_rls_check_access_once.sql` is already applied on production. Do not apply it again.
+- This SPA does not need backend v0.3.32.
+- No edge function to redeploy. No new `VITE_*` variable. Set `VITE_SENTRY_RELEASE=v0.3.29` at build time if using Sentry.
+
+---
+
 ## v0.3.28 (2026-10-28)
 
 ### Highlights

@@ -100,6 +100,8 @@ function buildBillsQuery(
     withFlags?: boolean;
     /** Bills assigned to or flagged for the chosen expert (the "Either" filter). */
     eitherIds?: string[] | null;
+    /** Cancels the request when a newer feed search replaces this one. */
+    signal?: AbortSignal;
   }
 ) {
   const cycle = filters.cycle ?? DEFAULT_LEGISLATIVE_CYCLE;
@@ -157,6 +159,9 @@ function buildBillsQuery(
   let query = supabase.from("bills").select(select, {
     count: "exact",
   });
+  if (options.signal) {
+    query = query.abortSignal(options.signal);
+  }
   if (!filters.allSessions) {
     query = query.eq("legislative_cycle", cycle);
   }
@@ -387,6 +392,20 @@ async function billIdsForExpert(
 /** Resolves the "Either" ids once per filter state; see `useBills`. */
 type EitherIdsResolver = (expertId: string, cycle: string | null) => Promise<string[]>;
 
+/** Postgres cancels the feed query at the API statement timeout (57014). */
+export function isBillFeedTimeout(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const message =
+    "message" in error ? String((error as { message?: unknown }).message ?? "") : "";
+  return code === "57014" || message.toLowerCase().includes("statement timeout");
+}
+
+function isAbortError(error: { message?: string } | null, signal?: AbortSignal) {
+  if (signal?.aborted) return true;
+  return (error?.message ?? "").toLowerCase().includes("abort");
+}
+
 async function runBillsQuery(
   filters: BillFeedFilters,
   mode: EmbedMode,
@@ -394,6 +413,7 @@ async function runBillsQuery(
     range: QueryRange;
     search: SearchApply | null;
     resolveEitherIds: EitherIdsResolver;
+    signal?: AbortSignal;
   }
 ) {
   let currentMode = mode;
@@ -420,8 +440,14 @@ async function runBillsQuery(
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
       withFlags,
       eitherIds,
+      signal: options.signal,
     });
   let result = await run();
+
+  // An aborted search must not fall through into another query.
+  if (isAbortError(result.error, options.signal)) {
+    throw result.error ?? new DOMException("The operation was aborted.", "AbortError");
+  }
 
   // Checked before the embed fallbacks below: a missing flags table is also
   // PGRST200, and those would otherwise drop the relevance embed instead.
@@ -503,7 +529,8 @@ async function fetchRankedBillNumberPage(
   filters: BillFeedFilters,
   page: number,
   billNumber: string,
-  resolveEitherIds: EitherIdsResolver
+  resolveEitherIds: EitherIdsResolver,
+  signal?: AbortSignal
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const requested = billNumberPageWindow(page, pageSize, 0);
@@ -512,6 +539,7 @@ async function fetchRankedBillNumberPage(
     range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
     resolveEitherIds,
+    signal,
   });
 
   // The exact query is already this page's window. PostgREST still returns
@@ -524,6 +552,7 @@ async function fetchRankedBillNumberPage(
         : { from: 0, to: 0 },
     search: { kind: "bill_number_residual", billNumber },
     resolveEitherIds,
+    signal,
   });
 
   const residualRows = window.residualNeed > 0 ? residual.data : [];
@@ -540,13 +569,20 @@ async function fetchRankedBillNumberPage(
 async function fetchBillsPage(
   filters: BillFeedFilters,
   page: number,
-  resolveEitherIds: EitherIdsResolver
+  resolveEitherIds: EitherIdsResolver,
+  signal?: AbortSignal
 ) {
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const parsed = parseBillSearch(filters.search);
 
   if (parsed?.kind === "bill_number") {
-    return fetchRankedBillNumberPage(filters, page, parsed.billNumber, resolveEitherIds);
+    return fetchRankedBillNumberPage(
+      filters,
+      page,
+      parsed.billNumber,
+      resolveEitherIds,
+      signal
+    );
   }
 
   const from = page * pageSize;
@@ -555,6 +591,7 @@ async function fetchBillsPage(
     range: { from, to },
     search: parsed,
     resolveEitherIds,
+    signal,
   });
 
   return {
@@ -585,10 +622,16 @@ export function useBills(
     queryKey: ["bills", "feed", filters],
     enabled: options.enabled ?? true,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBillsPage(filters, pageParam, resolveEitherIds),
-    // Too many "Either" bills will not change on a retry; say so at once.
+    queryFn: ({ pageParam, signal }) =>
+      fetchBillsPage(filters, pageParam, resolveEitherIds, signal),
+    // A timeout is not transient, and too many "Either" bills will not
+    // change on a retry. One retry for anything else, then stop, so a slow
+    // search cannot hold the database through three more attempts.
     retry: (failureCount, error) =>
-      error.message !== EITHER_TOO_MANY && failureCount < 3,
+      failureCount < 1 &&
+      error.message !== EITHER_TOO_MANY &&
+      !isBillFeedTimeout(error) &&
+      !isAbortError(error),
     getNextPageParam: (lastPage) => {
       const loaded = (lastPage.page + 1) * lastPage.pageSize;
       if (loaded >= lastPage.totalCount) return undefined;
