@@ -4,6 +4,7 @@ import { api, MCL_SOURCE_ID } from "@/lib/api";
 import {
   extractMclSections,
   normalizeMclSection,
+  splitStoppedAnswer,
   type MclDocs,
   type MclResolution,
 } from "@/utils/mclReferences";
@@ -173,18 +174,22 @@ export interface MclChatMessage {
   content?: string;
   streamingAnswer?: string;
   isStreaming?: boolean;
+  /** Stopped by the reader: the last word may be cut off (PIP-1415). */
+  stopped?: boolean;
 }
 
-const sectionsByMessage = new Map<string, { text: string; sections: string[] }>();
+const sectionsByMessage = new Map<string, { text: string; stopped: boolean; sections: string[] }>();
 
 /** The sections named by a finished answer, cached per message and text. */
 function sectionsOf(message: MclChatMessage): string[] {
   const text = message.streamingAnswer || message.content || "";
+  const stopped = message.stopped === true;
   const cached = sectionsByMessage.get(message.id);
-  if (cached && cached.text === text) return cached.sections;
-  const sections = extractMclSections(sanitizeChatMarkdown(text));
+  if (cached && cached.text === text && cached.stopped === stopped) return cached.sections;
+  const scanned = stopped ? splitStoppedAnswer(text)[0] : text;
+  const sections = extractMclSections(sanitizeChatMarkdown(scanned));
   if (sectionsByMessage.size > 2000) sectionsByMessage.clear();
-  sectionsByMessage.set(message.id, { text, sections });
+  sectionsByMessage.set(message.id, { text, stopped, sections });
   return sections;
 }
 

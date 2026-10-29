@@ -1479,8 +1479,14 @@ export const api = {
     onFinal?: (data: any) => void,
     onCompletion?: (data: any) => void,
     onError?: (error: string) => void,
-    options?: { mode?: "classic" | "agentic"; onAnswerReset?: () => void }
+    options?: {
+      mode?: "classic" | "agentic";
+      onAnswerReset?: () => void;
+      /** Abort to stop the request; the backend cancels it when the connection closes. */
+      signal?: AbortSignal;
+    }
   ): Promise<void> {
+    const signal = options?.signal;
     try {
       const formData = new FormData();
       formData.append('user_id', user_id);
@@ -1512,7 +1518,8 @@ export const api = {
         : "/simple_chat_stream";
       const response = await fetch(`${API_BASE_URL}${streamPath}`, {
         method: 'POST',
-        body: formData
+        body: formData,
+        signal
       });
 
       if (!response.ok) {
@@ -1530,12 +1537,14 @@ export const api = {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        
+
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
-        
+
         for (const line of lines) {
+          // Stopped: nothing more from this request should reach the screen.
+          if (signal?.aborted) return;
           if (line.trim() === '') continue;
           
           if (line.startsWith('data: ')) {
@@ -1571,6 +1580,8 @@ export const api = {
         }
       }
     } catch (error) {
+      // A stop is not a failure: the caller already showed the stopped state.
+      if (signal?.aborted) return;
       console.error('Streaming error:', error);
       onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
     }

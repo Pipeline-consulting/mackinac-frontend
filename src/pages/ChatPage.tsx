@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Square } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -28,7 +28,7 @@ import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
 import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
-import { linkMclReferences } from "@/utils/mclReferences";
+import { linkMclReferences, splitStoppedAnswer } from "@/utils/mclReferences";
 import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
@@ -113,6 +113,8 @@ interface Message {
     feedbackText?: string;
   };
   isStreaming?: boolean;
+  /** The reader stopped this answer before it finished; `content` is the part they saw. */
+  stopped?: boolean;
   sources?: any[];
   metadata?: any;
   references?: string | null;
@@ -129,6 +131,7 @@ interface Message {
     references?: string | null;
     sources?: any[];
     timestamp: Date;
+    stopped?: boolean;
   }>;
   currentVersionIndex?: number;
 
@@ -136,6 +139,23 @@ interface Message {
   timeToFirstTokenMs?: number;
   /** Client-only: when we started waiting for stream (ms since epoch). */
   streamStartMs?: number;
+}
+
+/** A streaming answer the reader stopped: keep what arrived and mark it. */
+function stopStreamingMessage(msg: Message): Message {
+  if (!msg.isStreaming) return msg;
+  const partial = msg.streamingAnswer ?? msg.content;
+  const currentIdx = msg.currentVersionIndex ?? 0;
+  return {
+    ...msg,
+    content: partial,
+    streamingAnswer: undefined,
+    isStreaming: false,
+    stopped: true,
+    ...(msg.versions
+      ? { versions: msg.versions.map((v, i) => (i === currentIdx ? { ...v, stopped: true } : v)) }
+      : {}),
+  };
 }
 
 type ConversationHistoryItem = {
@@ -276,6 +296,16 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<StandardChatInputRef>(null);
+  // The request that is streaming an answer right now, so Stop can end it.
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const beginStream = () => {
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
+    return controller;
+  };
+  const endStream = (controller: AbortController) => {
+    if (streamAbortRef.current === controller) streamAbortRef.current = null;
+  };
   const [showScrollButton, setShowScrollButton] = useState(false);
   // Track whether we've scrolled to position the current streaming AI message
   const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
@@ -911,6 +941,25 @@ export default function ChatPage() {
           };
           setMessages(prev => [...prev, aiMessage]);
 
+          const controller = beginStream();
+
+          // Remove the message parameter from URL to prevent re-sending, but keep conversation context
+          // Use window.history.replaceState to avoid triggering useEffect
+          const clearAutoSendUrl = (convId?: string) => {
+            const newSearchParams = new URLSearchParams(window.location.search);
+            newSearchParams.delete('message');
+            newSearchParams.delete('from');
+
+            if (convId) {
+              newSearchParams.set('conversation', convId);
+            }
+
+            const newUrl = newSearchParams.toString()
+              ? `/chat?${newSearchParams.toString()}`
+              : '/chat';
+            window.history.replaceState({}, '', newUrl);
+          };
+
           try {
             if (api.simpleChatStream) {
               
@@ -977,20 +1026,7 @@ export default function ChatPage() {
                     setConversationId(data.conversation_id);
                   }
                   
-                  // Remove the message parameter from URL to prevent re-sending, but keep conversation context
-                  // Use window.history.replaceState to avoid triggering useEffect
-                  const newSearchParams = new URLSearchParams(window.location.search);
-                  newSearchParams.delete('message');
-                  newSearchParams.delete('from');
-                  
-                  if (data.conversation_id) {
-                    newSearchParams.set('conversation', data.conversation_id);
-                  }
-                  
-                  const newUrl = newSearchParams.toString() 
-                    ? `/chat?${newSearchParams.toString()}` 
-                    : '/chat';
-                  window.history.replaceState({}, '', newUrl);
+                  clearAutoSendUrl(data.conversation_id);
                   
                   setTimeout(() => saveConversationToHistory(), 100);
                 },
@@ -1009,6 +1045,7 @@ export default function ChatPage() {
                 },
                 {
                   mode: "agentic",
+                  signal: controller.signal,
                   onAnswerReset: () => {
                     setMessages(prev => prev.map(msg =>
                       msg.id === aiMessageId ? { ...msg, streamingAnswer: '' } : msg
@@ -1016,6 +1053,8 @@ export default function ChatPage() {
                   },
                 }
               );
+              // Stopped before it finished: no completion arrives to tidy the URL.
+              if (controller.signal.aborted) clearAutoSendUrl(currentConversationId);
             }
           } catch (error) {
             console.error('Auto-send streaming error:', error);
@@ -1029,6 +1068,8 @@ export default function ChatPage() {
                 : msg
             ));
             setIsLoading(false);
+          } finally {
+            endStream(controller);
           }
         };
         
@@ -1073,6 +1114,8 @@ export default function ChatPage() {
           references: msg.references || null,
           sources: msg.sources || [], // Preserve sources from stored conversation
           metadata: msg.metadata || undefined,
+          // An answer the reader stopped is saved with what they had seen.
+          ...(msg.role === 'assistant' && msg.stopped === true ? { stopped: true } : {}),
           // Parse references for past conversations to ensure proper display
           ...(msg.role === 'assistant' && msg.content ? (() => {
             const { content, references } = parseReferences(msg.content);
@@ -1528,6 +1571,8 @@ export default function ChatPage() {
     };
     setMessages(prev => [...prev, aiMessage]);
 
+    const controller = beginStream();
+
     // Use the new simple chat stream API with fallback to legacy implementation
     try {
       // Try the new simple chat stream API first
@@ -1612,6 +1657,7 @@ export default function ChatPage() {
           },
           {
             mode: "agentic",
+            signal: controller.signal,
             onAnswerReset: () => {
               setMessages(prev => prev.map(msg =>
                 msg.id === aiMessageId ? { ...msg, streamingAnswer: '' } : msg
@@ -1730,8 +1776,25 @@ export default function ChatPage() {
         isStreaming: false
       } : msg));
       setIsLoading(false);
+    } finally {
+      endStream(controller);
     }
   };
+
+  // Stop the answer that is streaming: end the request (the backend cancels it
+  // when the connection closes), keep what arrived and mark it stopped, and make
+  // the chat ready for the next message.
+  const handleStopGeneration = () => {
+    const controller = streamAbortRef.current;
+    if (!controller) return;
+    streamAbortRef.current = null;
+    controller.abort();
+    setMessages(prev => prev.map(stopStreamingMessage));
+    setIsLoading(false);
+    // The backend saved the turn; list the chat as a finished answer would.
+    setTimeout(() => saveConversationToHistory(), 100);
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -1783,7 +1846,8 @@ export default function ChatPage() {
           answer: msg.answer,
           references: msg.references,
           sources: msg.sources,
-          timestamp: msg.timestamp
+          timestamp: msg.timestamp,
+          stopped: msg.stopped
         }];
         
         // Add new streaming version
@@ -1806,6 +1870,7 @@ export default function ChatPage() {
           references: null,
           sources: [],
           isStreaming: true,
+          stopped: false,
           streamingAnswer: "",
           streamingReferences: "",
           streamStartMs: Date.now(),
@@ -1816,6 +1881,8 @@ export default function ChatPage() {
     }));
     
     setIsLoading(true);
+
+    const controller = beginStream();
     
     try {
       if (api.simpleChatStream) {
@@ -1934,6 +2001,7 @@ export default function ChatPage() {
                   answer: versions[previousIdx]?.answer || msg.answer,
                   references: versions[previousIdx]?.references || msg.references,
                   sources: versions[previousIdx]?.sources || msg.sources,
+                  stopped: versions[previousIdx]?.stopped,
                   isStreaming: false
                 };
               }
@@ -1943,6 +2011,7 @@ export default function ChatPage() {
           },
           {
             mode: "agentic",
+            signal: controller.signal,
             onAnswerReset: () => {
               setMessages(prev => prev.map(msg => {
                 if (msg.id !== messageId) return msg;
@@ -1967,6 +2036,8 @@ export default function ChatPage() {
         variant: "destructive",
       });
       setIsLoading(false);
+    } finally {
+      endStream(controller);
     }
   };
 
@@ -1982,7 +2053,8 @@ export default function ChatPage() {
           content: version.content,
           answer: version.answer,
           references: version.references,
-          sources: version.sources
+          sources: version.sources,
+          stopped: version.stopped
         };
       }
       return msg;
@@ -2001,7 +2073,8 @@ export default function ChatPage() {
           content: version.content,
           answer: version.answer,
           references: version.references,
-          sources: version.sources
+          sources: version.sources,
+          stopped: version.stopped
         };
       }
       return msg;
@@ -2312,16 +2385,31 @@ export default function ChatPage() {
                       }}
                     >
                       {(() => {
+                        // A stopped answer is cut off mid-sentence, like a streaming one.
+                        const partial = message.isStreaming || message.stopped;
                         const answer = sanitizeChatMarkdown(message.streamingAnswer || message.content, {
-                          streaming: message.isStreaming,
+                          streaming: partial,
                         });
-                        // A streaming answer is partial: "MCL 333.22" may be the start of
-                        // another section, so it is linked once it finishes.
-                        return message.isStreaming ? answer : linkMclReferences(answer, mclDocs);
+                        // A streaming answer ends mid-text: "MCL 333.22" may be the start of
+                        // another section, so it is linked once it finishes. A stopped one
+                        // will not finish: everything but its last word is linked.
+                        if (message.isStreaming) return answer;
+                        if (message.stopped) {
+                          const [complete, tail] = splitStoppedAnswer(answer);
+                          return linkMclReferences(complete, mclDocs) + tail;
+                        }
+                        return linkMclReferences(answer, mclDocs);
                       })()}
                     </ReactMarkdown>
                   </DocumentLinkWrapper>
                 </ChatHighlightedContent>}
+
+                {message.stopped && (
+                  <div role="status" className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>Response stopped</span>
+                  </div>
+                )}
                 
                 {(message.references || message.streamingReferences) && <details className="mt-3 group">
                   <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
@@ -2531,6 +2619,7 @@ export default function ChatPage() {
                   value={input}
                   onChange={setInput}
                   onSubmit={handleSendMessage}
+                  onStop={handleStopGeneration}
                   placeholder={isLoadingTemplates ? "Loading templates..." : "Type your message..."}
                   disabled={uploadingFiles || isLoadingTemplates}
                   isLoading={isLoading}
