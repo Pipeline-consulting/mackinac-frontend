@@ -13,6 +13,7 @@ import { fetchProfileLabels } from "@/hooks/useBillDetail";
 import { escapeIlike } from "@/lib/billSearch";
 import { compareAssignments, type AssignmentState } from "@/lib/expertAssignments";
 import { isMissingTable } from "@/lib/supabaseErrors";
+import { rewriteSuggestionOpening } from "../../supabase/functions/_shared/aiSuggestionText.ts";
 
 /** `all`: every staffer's assignments, so outstanding ones can be chased. */
 export type AssignmentScope = "by-me" | "to-me" | "all";
@@ -114,7 +115,7 @@ function toAssignment(
     responsePriority: row.response_priority,
     responseReasoning: row.response_reasoning?.trim() || null,
     aiPosition: suggestion?.position ?? null,
-    aiBasis: suggestion?.basis_summary?.trim() || null,
+    aiBasis: rewriteSuggestionOpening(suggestion?.position, suggestion?.basis_summary),
   };
 }
 
