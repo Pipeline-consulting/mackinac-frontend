@@ -306,6 +306,12 @@ export default function ChatPage() {
   const endStream = (controller: AbortController) => {
     if (streamAbortRef.current === controller) streamAbortRef.current = null;
   };
+  // A request the reader left (New Chat, another conversation) keeps running and
+  // may finish while a newer one is streaming; only the current request may end
+  // the loading state, or the newer answer would lose its Stop button.
+  const endLoading = (controller: AbortController) => {
+    if (streamAbortRef.current === controller) setIsLoading(false);
+  };
   const [showScrollButton, setShowScrollButton] = useState(false);
   // Track whether we've scrolled to position the current streaming AI message
   const hasScrolledToCurrentMessageRef = useRef<string | null>(null);
@@ -1019,7 +1025,7 @@ export default function ChatPage() {
                 },
                 (data) => {
                   console.log('Auto-send completion:', data);
-                  setIsLoading(false);
+                  endLoading(controller);
                   
                   // Update conversation ID if returned
                   if (data.conversation_id) {
@@ -1041,7 +1047,7 @@ export default function ChatPage() {
                         }
                       : msg
                   ));
-                  setIsLoading(false);
+                  endLoading(controller);
                 },
                 {
                   mode: "agentic",
@@ -1067,7 +1073,7 @@ export default function ChatPage() {
                   }
                 : msg
             ));
-            setIsLoading(false);
+            endLoading(controller);
           } finally {
             endStream(controller);
           }
@@ -1638,7 +1644,7 @@ export default function ChatPage() {
           // onCompletion
           (data) => {
             console.log('Completion data:', data);
-            setIsLoading(false);
+            endLoading(controller);
             setTimeout(() => saveConversationToHistory(), 100);
           },
           // onError
@@ -1653,7 +1659,7 @@ export default function ChatPage() {
                   }
                 : msg
             ));
-            setIsLoading(false);
+            endLoading(controller);
           },
           {
             mode: "agentic",
@@ -1750,7 +1756,7 @@ export default function ChatPage() {
                     }
                     return msg;
                   }));
-                  setIsLoading(false);
+                  endLoading(controller);
                   setTimeout(() => saveConversationToHistory(), 100);
                 } else if (data.type === 'error' || data.error) {
                   // Handle error
@@ -1759,7 +1765,7 @@ export default function ChatPage() {
                     content: data.error || 'An error occurred while processing your message.',
                     isStreaming: false
                   } : msg));
-                  setIsLoading(false);
+                  endLoading(controller);
                 }
               } catch (parseError) {
                 console.error('Error parsing SSE data:', parseError);
@@ -1775,7 +1781,7 @@ export default function ChatPage() {
         content: 'Sorry, I encountered an error while processing your message. Please try again.',
         isStreaming: false
       } : msg));
-      setIsLoading(false);
+      endLoading(controller);
     } finally {
       endStream(controller);
     }
@@ -1981,7 +1987,7 @@ export default function ChatPage() {
           // onCompletion callback
           (data) => {
             console.log('Regeneration complete:', data);
-            setIsLoading(false);
+            endLoading(controller);
             setTimeout(() => saveConversationToHistory(), 100);
           },
           // onError callback
@@ -2007,7 +2013,7 @@ export default function ChatPage() {
               }
               return msg;
             }));
-            setIsLoading(false);
+            endLoading(controller);
           },
           {
             mode: "agentic",
@@ -2035,7 +2041,7 @@ export default function ChatPage() {
         description: "Unable to regenerate the response. Please try again.",
         variant: "destructive",
       });
-      setIsLoading(false);
+      endLoading(controller);
     } finally {
       endStream(controller);
     }
