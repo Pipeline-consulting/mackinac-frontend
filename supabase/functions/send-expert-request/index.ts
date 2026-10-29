@@ -4,7 +4,11 @@ import { Resend } from "npm:resend@2.0.0";
 import React from "npm:react@18.3.1";
 import { renderToStaticMarkup } from "npm:react-dom@18.3.1/server";
 import { ExpertRequestEmail } from "../_shared/ExpertRequestEmail.tsx";
-import { NO_POSITION_DEFAULT_BASIS, shortSuggestionText } from "../_shared/aiSuggestionText.ts";
+import {
+  NO_POSITION_DEFAULT_BASIS,
+  rewriteSuggestionOpening,
+  shortSuggestionText,
+} from "../_shared/aiSuggestionText.ts";
 import {
   EMAIL_RE,
   STATUS_LABELS,
@@ -329,8 +333,12 @@ const handler = async (req: Request): Promise<Response> => {
           positionLabel:
             POSITION_LABELS[suggestionRow.position] ?? titleCase(suggestionRow.position) ?? "",
           basis:
-            shortSuggestionText(suggestionRow.basis_summary) ??
-            shortSuggestionText(suggestionRow.rationale) ??
+            shortSuggestionText(
+              rewriteSuggestionOpening(suggestionRow.position, suggestionRow.basis_summary),
+            ) ??
+            shortSuggestionText(
+              rewriteSuggestionOpening(suggestionRow.position, suggestionRow.rationale),
+            ) ??
             (suggestionRow.position === "no_position"
               ? shortSuggestionText(NO_POSITION_DEFAULT_BASIS)
               : null),
