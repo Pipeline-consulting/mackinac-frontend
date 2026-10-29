@@ -408,6 +408,28 @@ body.resizing * {
   @apply underline;
 }
 
+/* Find in conversation (PIP-1419): matches are painted with the CSS Custom
+   Highlight API, so the chat's text is never rewritten. */
+::highlight(chat-search) {
+  background-color: rgb(254 240 138);
+  color: inherit;
+}
+
+::highlight(chat-search-current) {
+  background-color: rgb(251 146 60);
+  color: inherit;
+}
+
+.dark ::highlight(chat-search) {
+  background-color: rgb(113 63 18);
+  color: inherit;
+}
+
+.dark ::highlight(chat-search-current) {
+  background-color: rgb(194 65 12);
+  color: inherit;
+}
+
 /* Safe area for mobile bottom navigation */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0);
