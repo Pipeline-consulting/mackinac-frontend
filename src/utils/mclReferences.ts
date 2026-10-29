@@ -34,14 +34,18 @@ export function normalizeMclSection(section: string): string {
   return section.trim().toLowerCase();
 }
 
-// `333.2221`, `388.1764l`. The first section after "MCL" may be short
-// (`15.231`, `8.3a`); the ones after it (a range end, a list member) need at
-// least three digits so "MCL 333.2221 - 5.25 percent" is not read as a range.
-const SECTION = String.raw`\d{1,3}\.\d{1,5}[a-zA-Z]?(?![\w]|\.\d)`;
-const SECTION_NEXT = String.raw`\d{1,3}\.\d{3,5}[a-zA-Z]?(?![\w]|\.\d)`;
+// `333.2221`, `388.1764l`, `205.54aa`. The first section after "MCL" may be
+// short (`15.231`, `8.3a`). A later section (a range end, a list member) is
+// either 3+ digits, or 1–2 digits with a letter (`8.3b`, `400.57e`), so
+// "MCL 333.2221 - 5.25 percent" is not read as a range. Two trailing letters
+// are the longest suffix in the corpus; a third letter fails the lookahead.
+const LETTERS = String.raw`[a-zA-Z]{0,2}`;
+const SECTION = String.raw`\d{1,3}\.\d{1,5}${LETTERS}(?![\w]|\.\d)`;
+const SECTION_NEXT = String.raw`\d{1,3}\.(?:\d{3,5}${LETTERS}|\d{1,2}[a-zA-Z]{1,2})(?![\w]|\.\d)`;
 // `333.2221–.2230`: a range end that drops the chapter, which it shares with
-// the section before it.
-const SECTION_SHORT = String.raw`\.\d{3,5}[a-zA-Z]?(?![\w]|\.\d)`;
+// the section before it. A short lettered end (`.3b`, `.57e`) is included;
+// `.25` is not.
+const SECTION_SHORT = String.raw`\.(?:\d{3,5}${LETTERS}|\d{1,2}[a-zA-Z]{1,2})(?![\w]|\.\d)`;
 // `(1)`, `(1)(a)`, `(1)(a)(ii)`: part of the cite, not of the section number.
 const SUBSECTIONS = String.raw`(?:\((?:\d{1,3}|[a-zA-Z]{1,4})\))*`;
 const JOIN_WORD = String.raw`(?:to|through|thru|[\u2013\u2014-]|,|;|and|or|&)`;
@@ -164,52 +168,15 @@ export function extractMclSections(text: string): string[] {
 }
 
 /**
- * A label that is itself a citation: another MCL section, an AG opinion, an
- * administrative rule, or a case ("McCormick v. Carrier"). Descriptive text such
- * as "Income Tax Act § 30a" is not, since it can name the same statute.
- */
-const OTHER_CITATION = /^\s*(?:mcls?\s|oag\s+\d|r\s+\d{1,3}\.\d)|\sv\.?\s/i;
-
-interface LinkInfo {
-  label: string;
-  section: string | null;
-  href: string;
-}
-
-/** Every link in the text with its MCL section (if its label names one). */
-function collectLinks(segments: string[]): LinkInfo[] {
-  const links: LinkInfo[] = [];
-  for (const segment of segments) {
-    for (const match of segment.matchAll(SKIP_OR_REF)) {
-      const link = match.groups?.link;
-      if (!link || link.startsWith("!")) continue;
-      const parts = LINK_PARTS.exec(link);
-      if (!parts) continue;
-      links.push({ label: parts[1], section: citedSection(parts[1]), href: parts[2] });
-    }
-  }
-  return links;
-}
-
-function codeFreeSegments(text: string): string[] {
-  const segments: string[] = [];
-  mapOutsideCode(text, (segment) => {
-    segments.push(segment);
-    return segment;
-  });
-  return segments;
-}
-
-/**
  * Link MCL references to their statute records.
  *
  * - Plain `MCL 333.2221` becomes a link when the section is in the corpus, and
  *   stays text when it is not (or has not been looked up).
  * - A link labelled `MCL <section>` that opens an app document which is not a
- *   record of that section is repointed to the right one. If the section is not
- *   in the corpus and the same URL is also given to a link with a different
- *   label (the agent reused another document's URL), the link is dropped to
- *   plain text rather than left pointing at the wrong document.
+ *   record of that section is repointed to the right one. If the section is
+ *   confirmed not to be in the corpus, that in-app link is dropped to plain
+ *   text rather than left pointing at some other document. An external page
+ *   (legislature.mi.gov) is left alone.
  * - Everything else is returned byte for byte.
  */
 export function linkMclReferences(text: string, docs: MclDocs): string {
@@ -234,16 +201,6 @@ const linkedByDocs = new WeakMap<MclDocs, Map<string, string>>();
 const MAX_CACHED_TEXTS = 500;
 
 function link(text: string, docs: MclDocs): string {
-  // Labels that share each destination, to spot a URL given to two different cites.
-  const labelsByHref = new Map<string, Set<string>>();
-  for (const link of collectLinks(codeFreeSegments(text))) {
-    const key = internalDocId(link.href) ?? link.href;
-    const label = link.section ? `mcl ${link.section}` : link.label.trim().toLowerCase();
-    const labels = labelsByHref.get(key) ?? new Set<string>();
-    labels.add(label);
-    labelsByHref.set(key, labels);
-  }
-
   return mapOutsideCode(text, (segment) =>
     segment.replace(SKIP_OR_REF, (whole, ...args) => {
       const g = args[args.length - 1] as Record<string, string | undefined>;
@@ -261,13 +218,9 @@ function link(text: string, docs: MclDocs): string {
           if (resolution.docIds.has(docId)) return whole;
           return `[${parts[1]}](/regulation/${resolution.docId})`;
         }
-        // Not in the corpus (or an unusable id): only a URL the agent also gave
-        // to a different citation is known to be wrong.
-        const own = `mcl ${section}`;
-        const sharedWithOther = [...(labelsByHref.get(docId) ?? [])].some(
-          (label) => label !== own && OTHER_CITATION.test(label)
-        );
-        return sharedWithOther && !resolution ? parts[1].replace(/\\([[\]])/g, "$1") : whole;
+        // Confirmed missing: an in-app link cannot open this statute.
+        if (!resolution) return parts[1].replace(/\\([[\]])/g, "$1");
+        return whole;
       }
 
       if (g.ref) return linkReference(g.ref, docs);

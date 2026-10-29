@@ -20,6 +20,15 @@ const DOCS: MclDocs = new Map<string, MclResolution | null>([
   ["388.1764l", found("lll764")],
   ["388.1618", found("sch1618")],
   ["15.231", found("foia231")],
+  ["205.54aa", found("tax54aa")],
+  ["168.509aa", found("elec509aa")],
+  ["8.3a", found("con3a")],
+  ["8.3b", found("con3b")],
+  ["117.4a", found("home4a")],
+  ["117.4b", found("home4b")],
+  ["380.1212", found("sch1212")],
+  ["380.1351a", found("sch1351a")],
+  ["400.57e", found("soc57e")],
   ["999.9999", null],
 ]);
 
@@ -83,6 +92,17 @@ describe("plain-text references (symptom B)", () => {
     );
   });
 
+  it("links a two-letter section and does not rewrite it as the one-letter sibling", () => {
+    const linked = linkMclReferences("MCL 205.54aa exempts sales", DOCS);
+    assert.equal(linked, "[MCL 205.54aa](/regulation/tax54aa) exempts sales");
+    assert.equal(linked.includes("205.54a)"), false);
+    assert.equal(linkMclReferences("MCL 205.54aaa", DOCS), "MCL 205.54aaa");
+    assert.equal(
+      linkMclReferences("MCL 168.509aa", DOCS),
+      "[MCL 168.509aa](/regulation/elec509aa)"
+    );
+  });
+
   it("links a short section number", () => {
     assert.equal(
       linkMclReferences("FOIA, MCL 15.231, requires", DOCS),
@@ -130,6 +150,21 @@ describe("plain-text references (symptom B)", () => {
     assert.equal(
       linkMclReferences("MCL 333.2221 - 5.25 percent", DOCS),
       "[MCL 333.2221](/regulation/aaa111) - 5.25 percent"
+    );
+  });
+
+  it("links a short lettered range and a short lettered list member", () => {
+    assert.equal(
+      linkMclReferences("MCL 8.3a to 8.3b", DOCS),
+      "[MCL 8.3a](/regulation/con3a) to [8.3b](/regulation/con3b)"
+    );
+    assert.equal(
+      linkMclReferences("MCLs 380.1212, 380.1351a and 400.57e", DOCS),
+      "[MCLs 380.1212](/regulation/sch1212), [380.1351a](/regulation/sch1351a) and [400.57e](/regulation/soc57e)"
+    );
+    assert.equal(
+      linkMclReferences("MCL 117.4a and MCL 117.4b", DOCS),
+      "[MCL 117.4a](/regulation/home4a) and [MCL 117.4b](/regulation/home4b)"
     );
   });
 
@@ -193,9 +228,14 @@ describe("review fixes", () => {
     assert.deepEqual(extractMclSections("MCL 333.2221 to .2230"), ["333.2221", "333.2230"]);
   });
 
-  it("keeps a link whose shared URL is only described, not cited, by the other label", () => {
-    const text = "[MCL 999.9999](/regulation/x) and [Income Tax Act § 30a](/regulation/x)";
-    assert.equal(linkMclReferences(text, DOCS), text);
+  it("drops an in-app link to a missing section even when the other label is only a description", () => {
+    assert.equal(
+      linkMclReferences(
+        "[MCL 999.9999](/regulation/x) and [Income Tax Act § 30a](/regulation/x)",
+        DOCS
+      ),
+      "MCL 999.9999 and [Income Tax Act § 30a](/regulation/x)"
+    );
   });
 
   it("drops a link whose URL is shared with a case citation", () => {
@@ -314,9 +354,31 @@ describe("links that point at the wrong document (symptom A)", () => {
     );
   });
 
-  it("keeps a link to a section not in the corpus when its URL is not shared", () => {
-    const text = "[MCL 999.9999](/regulation/maybe-right)";
+  it("drops a unique in-app link when the section is not in the corpus", () => {
+    assert.equal(
+      linkMclReferences("[MCL 999.9999](/regulation/maybe-right)", DOCS),
+      "MCL 999.9999"
+    );
+  });
+
+  it("keeps an external link when the section is not in the corpus", () => {
+    const text = "[MCL 999.9999](https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-999-9999)";
     assert.equal(linkMclReferences(text, DOCS), text);
+  });
+
+  it("repoints a localhost link that opens the wrong document", () => {
+    assert.equal(
+      linkMclReferences("[MCL 500.3135](http://localhost:8080/regulation/mccormick)", DOCS),
+      "[MCL 500.3135](/regulation/statute3135)"
+    );
+    assert.equal(
+      linkMclReferences("[MCL 500.3135](http://127.0.0.1:8080/regulation/mccormick)", DOCS),
+      "[MCL 500.3135](/regulation/statute3135)"
+    );
+    assert.equal(
+      linkMclReferences("[MCL 205.54aa](http://localhost:8080/regulation/WRONG)", DOCS),
+      "[MCL 205.54aa](/regulation/tax54aa)"
+    );
   });
 
   it("leaves a link alone while its section is not looked up", () => {
