@@ -2,6 +2,33 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.30 (2026-10-30)
+
+### Highlights
+- **MCL references in chat now link to the statute, and a wrong link is corrected (PIP-1420):** A statute named in plain text, such as "(MCL 333.2221)", is now a link to that section. In the main chat it opens in the side viewer. In a document chat or the project chat panel it opens the statute page in a new tab. This covers lettered sections, including two letters (MCL 388.1764l, MCL 205.54aa), a section sign or "Section", ranges (MCL 333.2221 to 333.2230, the short form 333.2221–.2230, and a short lettered continuation such as MCL 8.3a to 8.3b), and lists (MCLs 333.2221, 333.2301 and § 333.2305). The link text stays as the agent wrote it. A link labelled with an MCL section that opens some other document (MCL 500.3135 opening McCormick v. Carrier, and MCL 388.1618 sharing the OAG 6888 URL) is repointed to the statute record for that section, including when the link uses this page's host or localhost. A section the corpus does not hold stays plain text, and an in-app link that pointed at some other document is dropped to plain text. An external link such as legislature.mi.gov stays. An answer is linked once it finishes, so a half-typed number never links to the wrong section. A failed lookup still links sections this session already resolved. Each section is looked up once per session. Saved chats are covered, because the fix is made when the answer is displayed. Code blocks are left alone. Front end only.
+- **AI suggestion text opens with the suggested position (PIP-1422):** The short explanation under the suggestion badge, the same text in the Assign an Expert email, and the My Bills suggestion tooltip now open with "The suggested position on this bill is Support" (or Oppose, Neutral, or No position). They used to open with "The answer recommends…". The badge, the position value, and any position a person already saved stay as they are. Suggestions already stored are rewritten when they are shown or emailed. They are not generated again. Redeploy `send-expert-request` with backend v0.3.33. The full agent paragraph is unchanged.
+- **Search within a chat (PIP-1419):** A long chat can be searched without scrolling. Press **Ctrl+F** (**Cmd+F** on Mac; Ctrl+F on a Mac keeps its usual meaning) while you are in the chat, or click the magnifier next to Share. Typing highlights every match in the questions and the answers, shows how many there are ("3 of 12"), and scrolls to the first one. **Enter** and **Shift+Enter**, or the arrow buttons, move to the next and previous match and wrap at the ends. **Esc** or the X closes the bar. Matching ignores case, treats a run of spaces or line breaks as one space, finds a phrase even where bold or italic splits it, and never matches the address behind a link. A match does not run from one paragraph into the next. Hidden text is not counted until it is shown. More than 2,000 matches shows the first 2,000 and says so. The count updates while a reply is still streaming, without moving off the current match. Switching chats with the bar open starts at that chat's first match. On the welcome screen, and after a click in the side viewer or the history panel, Ctrl/Cmd+F stays the browser's. Starting a new chat closes the bar. Highlights use the CSS Custom Highlight API, so the chat is not rewritten. Chrome or Edge 105+, Safari 17.2+, or Firefox 140+ colour the matches. In an older browser the count and next/previous still work. The side viewer's own Search document box is unchanged apart from accessible labels. Front end only.
+
+### Technical details
+- Full commit range: `v0.3.29..v0.3.30`
+- Diff summary: 21 files changed, 2100 insertions(+), 50 deletions(-)
+- MCL links (PIP-1420): `src/utils/mclReferences.ts`, `src/utils/mclLookup.ts`, `src/hooks/useMclRefDocs.ts`, `src/pages/ChatPage.tsx`, `src/components/chat/ChatMessageBubble.tsx`, `src/components/ChatPanel.tsx`, `src/utils/linkTransform.ts`. Tests: `src/utils/mclReferences.test.ts`, `src/utils/mclLookup.test.ts`.
+- Suggestion opening (PIP-1422): `supabase/functions/_shared/aiSuggestionText.ts` (`rewriteSuggestionOpening`), `supabase/functions/send-expert-request/index.ts`, `src/hooks/useExpertAssignments.ts`. Tests: `supabase/functions/_shared/aiSuggestionText.test.ts`.
+- In-chat search (PIP-1419): `src/utils/chatSearch.ts`, `src/utils/chatSearchDom.ts`, `src/hooks/useChatSearch.ts`, `src/components/chat/ChatSearch.tsx`, `src/components/chat/ChatSearchBar.tsx`, `src/pages/ChatPage.tsx`, `src/components/DocumentSearch.tsx`, `src/index.css`. Tests: `src/utils/chatSearch.test.ts`.
+
+### Commits
+- `4404269` / `4b35a9a` / `#190` - Link plain-text MCL references in chat and repoint links that open another document (PIP-1420).
+- `372d72e` / `#189` - Use the suggested-position opening in the expert email and My Bills (PIP-1422).
+- `28126fa` / `#191` - Search for a word or phrase within a chat (PIP-1419).
+
+### Deployment notes
+- Deploy this SPA **with** backend **v0.3.33**. Redeploy `send-expert-request` in the same release. The email and the API must both rewrite the old "The answer recommends…" opening.
+- No new migration. No new `VITE_*` variable. `20261029000000_bill_tracker_rls_check_access_once.sql` from v0.3.29 is already applied. Do not apply it again.
+- Set `VITE_SENTRY_RELEASE=v0.3.30` at build time if using Sentry.
+- MCL linking and in-chat search are applied when the page renders. Saved chats do not need a rewrite. Do not press Generate on a bill suggestion as part of this release.
+
+---
+
 ## v0.3.29 (2026-10-29)
 
 ### Highlights

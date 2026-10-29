@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -27,6 +27,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
+import { linkMclReferences } from "@/utils/mclReferences";
+import { ChatSearch, type ChatSearchHandle } from "@/components/chat/ChatSearch";
+import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
 import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
@@ -281,6 +285,11 @@ export default function ChatPage() {
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
+
+  // The statute record for each MCL section the answers name, so plain-text
+  // references become links and a link that opens another document is repointed
+  // (PIP-1420).
+  const mclDocs = useMclDocsForMessages(messages);
 
   // Store active conversation in sessionStorage for persistence across navigation
   useEffect(() => {
@@ -541,6 +550,13 @@ export default function ChatPage() {
   // Don't show welcome screen when loading a conversation from URL parameter
   const conversationParam = searchParams.get('conversation');
   const showWelcomeScreen = messages.length === 0 && !conversationParam && !isLoadingConversation;
+
+  // Find in conversation (PIP-1419). The pane is the chat column; state rather
+  // than a ref so the search follows it when the side viewer opens and the
+  // column is rebuilt. The search state lives in <ChatSearch> so typing does not
+  // re-render every answer on this page.
+  const [chatPane, setChatPane] = useState<HTMLDivElement | null>(null);
+  const chatSearchRef = useRef<ChatSearchHandle>(null);
 
   // Function to set greeting message (no animation) - used after template changes
   const startTypingGreeting = (customMessage?: string) => {
@@ -2067,8 +2083,23 @@ export default function ChatPage() {
     }
   };
 
+  // One search button, shown in the page's button group, or inside the chat
+  // column while the side viewer or highlight drawer hides that group.
+  const searchChatButton = (className: string) => (
+    <Button
+      variant="outline"
+      size="sm"
+      className={className}
+      onClick={() => chatSearchRef.current?.open()}
+      aria-label="Search this chat"
+      title={`Search this chat (${FIND_SHORTCUT_LABEL})`}
+    >
+      <Search className="h-3.5 w-3.5" />
+    </Button>
+  );
+
   const chatArea = (
-    <div className="flex flex-col min-w-0 h-full">
+    <div ref={setChatPane} tabIndex={-1} className="relative flex flex-col min-w-0 h-full outline-none">
         {/* Document context banner - shows when chatting about a specific document */}
         {docId && showDocBanner && documentData && (
           <DocumentContextBanner
@@ -2106,7 +2137,10 @@ export default function ChatPage() {
       ) : (
         <>
           <div className="flex-1 relative">
-            <div ref={chatContainerRef} className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
+            {/* Below the document banner, so it never covers the banner's close button. */}
+            {(isDocumentPanelOpen || isHighlightDrawerOpen) &&
+              searchChatButton("absolute right-5 top-3 z-20 h-8 w-8 p-0 bg-background/90 shadow-sm backdrop-blur")}
+            <div ref={chatContainerRef} data-chat-scroll className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
               <div className="max-w-3xl mx-auto p-4 space-y-4">
             {isLoadingConversation && messages.length === 0 && (
               <div className="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground flex items-center gap-2">
@@ -2131,7 +2165,7 @@ export default function ChatPage() {
               )}
               {message.sender === "user" ? <div className="flex items-start gap-3 max-w-2xl p-3 rounded-lg bg-muted">
                 <div className="flex-1">
-                  {message.content && <p className="text-sm text-foreground">{message.content}</p>}
+                  {message.content && <p data-chat-search-text className="text-sm text-foreground">{message.content}</p>}
                   {message.attachments && message.attachments.length > 0 && <DocumentLinkWrapper className={`${message.content ? 'mt-3' : ''}`}>
                     <div className={`grid gap-2 ${message.attachments.length === 1 ? 'grid-cols-1 max-w-xs' : message.attachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {message.attachments.map(attachment => {
@@ -2181,7 +2215,7 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root>
+                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
@@ -2304,9 +2338,14 @@ export default function ChatPage() {
                         }
                       }}
                     >
-                      {sanitizeChatMarkdown(message.streamingAnswer || message.content, {
-                        streaming: message.isStreaming,
-                      })}
+                      {(() => {
+                        const answer = sanitizeChatMarkdown(message.streamingAnswer || message.content, {
+                          streaming: message.isStreaming,
+                        });
+                        // A streaming answer is partial: "MCL 333.22" may be the start of
+                        // another section, so it is linked once it finishes.
+                        return message.isStreaming ? answer : linkMclReferences(answer, mclDocs);
+                      })()}
                     </ReactMarkdown>
                   </DocumentLinkWrapper>
                 </ChatHighlightedContent>}
@@ -2551,6 +2590,7 @@ export default function ChatPage() {
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
           <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
+            {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
             {conversationId && !isSharedView && (
               <Button
                 variant="outline"
@@ -2640,6 +2680,13 @@ export default function ChatPage() {
           </div>
         )}
       </div>
+
+      <ChatSearch
+        ref={chatSearchRef}
+        pane={chatPane}
+        enabled={!showWelcomeScreen}
+        conversationId={conversationId}
+      />
 
       <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
