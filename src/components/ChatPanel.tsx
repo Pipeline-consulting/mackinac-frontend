@@ -24,6 +24,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
+import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
+import { linkMclReferences } from "@/utils/mclReferences";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import {
@@ -139,6 +141,8 @@ export function ChatPanel({
   const projectMode = Boolean(projectId);
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
+  // MCL references in answers become links to the statute (PIP-1420).
+  const mclDocs = useMclDocsForMessages(messages);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string>("");
@@ -1050,9 +1054,9 @@ export function ChatPanel({
                           }
                         }}
                       >
-                        {sanitizeChatMarkdown(message.content, {
-                          streaming: message.isStreaming,
-                        })}
+                        {message.isStreaming
+                          ? sanitizeChatMarkdown(message.content, { streaming: true })
+                          : linkMclReferences(sanitizeChatMarkdown(message.content), mclDocs)}
                       </ReactMarkdown>
                       </div>
                       {message.isStreaming && <Loader2 className="h-3 w-3 animate-spin inline ml-1" />}

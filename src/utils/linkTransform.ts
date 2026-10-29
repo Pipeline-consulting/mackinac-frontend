@@ -5,6 +5,23 @@ export const INTERNAL_DOMAINS = [
   'mackinac.org'
 ];
 
+/** Loopback names the local API stamps into citation links. Exact, so `localhost.evil.com` stays external. */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+function pageHostname(): string | undefined {
+  if (typeof globalThis.location === 'undefined') return undefined;
+  return globalThis.location.hostname;
+}
+
+/** A host whose `/regulation` and `/document` links belong to this app. */
+export function isAppHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (LOOPBACK_HOSTS.has(host)) return true;
+  const pageHost = pageHostname()?.toLowerCase();
+  if (pageHost && host === pageHost) return true;
+  return INTERNAL_DOMAINS.some(domain => host.includes(domain));
+}
+
 /**
  * Normalizes internal app links to be domain-agnostic by converting absolute URLs
  * to relative paths, while preserving external links (like legislature.mi.gov) unchanged.
@@ -19,7 +36,7 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
     const url = new URL(href);
     
     // If it's one of your internal domains, convert to relative path
-    if (INTERNAL_DOMAINS.some(domain => url.hostname.includes(domain))) {
+    if (isAppHost(url.hostname)) {
       let relativePath = url.pathname + url.search + url.hash;
       
       // If we have a conversation ID and the URL doesn't already have one, append it along with from=chat

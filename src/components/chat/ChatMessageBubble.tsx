@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Bot } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -6,6 +7,8 @@ import remarkGfm from "remark-gfm";
 import { StreamingTimer } from "@/components/chat/StreamingTimer";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
+import { linkMclReferences } from "@/utils/mclReferences";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -33,6 +36,11 @@ export function ChatMessageBubble({
   className,
 }: ChatMessageBubbleProps) {
   const isUser = role === "user";
+  // MCL references in the answer become links to the statute (PIP-1420).
+  const messageId = useId();
+  const mclDocs = useMclDocsForMessages(
+    isUser ? [] : [{ id: messageId, sender: "ai", content, isStreaming }]
+  );
   const timeToFirstTokenSeconds =
     typeof timeToFirstTokenMs === "number" ? (timeToFirstTokenMs / 1000).toFixed(1) : null;
 
@@ -98,7 +106,9 @@ export function ChatMessageBubble({
                 },
               }}
             >
-              {sanitizeChatMarkdown(content, { streaming: isStreaming })}
+              {isStreaming
+                ? sanitizeChatMarkdown(content, { streaming: true })
+                : linkMclReferences(sanitizeChatMarkdown(content), mclDocs)}
             </ReactMarkdown>
           </DocumentLinkWrapper>
         )}

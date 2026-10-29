@@ -27,6 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
 import { useDocument } from "@/hooks/useDocument";
 import { normalizeInternalLinks, normalizeLinksInHTML } from "@/utils/linkTransform";
+import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
+import { linkMclReferences } from "@/utils/mclReferences";
 import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
@@ -281,6 +283,11 @@ export default function ChatPage() {
 
   // Fetch document data when docId is present
   const { data: documentData } = useDocument(docId || undefined);
+
+  // The statute record for each MCL section the answers name, so plain-text
+  // references become links and a link that opens another document is repointed
+  // (PIP-1420).
+  const mclDocs = useMclDocsForMessages(messages);
 
   // Store active conversation in sessionStorage for persistence across navigation
   useEffect(() => {
@@ -2304,9 +2311,14 @@ export default function ChatPage() {
                         }
                       }}
                     >
-                      {sanitizeChatMarkdown(message.streamingAnswer || message.content, {
-                        streaming: message.isStreaming,
-                      })}
+                      {(() => {
+                        const answer = sanitizeChatMarkdown(message.streamingAnswer || message.content, {
+                          streaming: message.isStreaming,
+                        });
+                        // A streaming answer is partial: "MCL 333.22" may be the start of
+                        // another section, so it is linked once it finishes.
+                        return message.isStreaming ? answer : linkMclReferences(answer, mclDocs);
+                      })()}
                     </ReactMarkdown>
                   </DocumentLinkWrapper>
                 </ChatHighlightedContent>}
