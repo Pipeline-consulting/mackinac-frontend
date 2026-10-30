@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   extractMclSections,
   linkMclReferences,
+  splitStoppedAnswer,
   type MclDocs,
   type MclResolution,
 } from "./mclReferences.ts";
@@ -424,5 +425,25 @@ describe("caching", () => {
     assert.equal(linkMclReferences(text, before), text);
     const after = new Map<string, MclResolution | null>([["333.2221", found("aaa111")]]);
     assert.equal(linkMclReferences(text, after), "See ([MCL 333.2221](/regulation/aaa111)).");
+  });
+});
+
+describe("splitStoppedAnswer", () => {
+  it("holds back the last word, which may be cut off", () => {
+    assert.deepEqual(splitStoppedAnswer("See MCL 333.2221 and MCL 333.22"), ["See MCL 333.2221 and MCL ", "333.22"]);
+  });
+
+  it("keeps a complete answer whole when it ends in a space", () => {
+    assert.deepEqual(splitStoppedAnswer("See MCL 333.2221. "), ["See MCL 333.2221. ", ""]);
+    assert.deepEqual(splitStoppedAnswer(""), ["", ""]);
+  });
+
+  it("links the complete part only", () => {
+    const docs = new Map<string, MclResolution | null>([["333.2221", found("aaa111")]]);
+    const [complete, tail] = splitStoppedAnswer("See MCL 333.2221 and (MCL 333.22");
+    assert.equal(
+      linkMclReferences(complete, docs) + tail,
+      "See [MCL 333.2221](/regulation/aaa111) and (MCL 333.22"
+    );
   });
 });

@@ -196,6 +196,16 @@ export function linkMclReferences(text: string, docs: MclDocs): string {
   return linked;
 }
 
+/**
+ * An answer the reader stopped, split into its complete part and its last word.
+ * The last word may be cut off ("MCL 333.22" may be the start of another
+ * section), so only the complete part is looked up and linked.
+ */
+export function splitStoppedAnswer(text: string): [complete: string, tail: string] {
+  const cut = text.search(/\S*$/);
+  return [text.slice(0, cut), text.slice(cut)];
+}
+
 /** Linked text per lookup result; a new result (new map) starts a new cache. */
 const linkedByDocs = new WeakMap<MclDocs, Map<string, string>>();
 const MAX_CACHED_TEXTS = 500;
