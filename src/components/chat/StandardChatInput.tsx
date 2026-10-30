@@ -1,5 +1,5 @@
 import { useRef, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Send, Paperclip, Globe, Brain, Mic, MicOff, Loader2 } from "lucide-react";
+import { Send, Paperclip, Globe, Brain, Mic, MicOff, Loader2, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,6 +17,8 @@ export interface StandardChatInputProps {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
+  /** While `isLoading`, the send button becomes a Stop button that calls this. */
+  onStop?: () => void;
   placeholder?: string;
   disabled?: boolean;
   isLoading?: boolean;
@@ -57,6 +59,7 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
       value,
       onChange,
       onSubmit,
+      onStop,
       placeholder = "Type your message...",
       disabled = false,
       isLoading = false,
@@ -109,6 +112,7 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
     const hasRightControls = templates.length > 0;
     const isInputDisabled = disabled || isLoading || isRecording || isProcessing;
     const isSendDisabled = !value.trim() || isLoading || disabled || isRecording || isProcessing;
+    const showStop = isLoading && !!onStop;
 
     return (
       <div className={cn("w-full", className)}>
@@ -257,19 +261,32 @@ export const StandardChatInput = forwardRef<StandardChatInputRef, StandardChatIn
                 </Select>
               )}
 
-              <Button
-                size="sm"
-                onClick={onSubmit}
-                disabled={isSendDisabled}
-                className="h-9 px-3 sm:h-8"
-                type="button"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              {showStop ? (
+                <Button
+                  size="sm"
+                  onClick={onStop}
+                  className="h-9 px-3 sm:h-8"
+                  type="button"
+                  aria-label="Stop generating"
+                  title="Stop generating"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={onSubmit}
+                  disabled={isSendDisabled}
+                  className="h-9 px-3 sm:h-8"
+                  type="button"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              )}
             </div>
           </div>
         </div>
