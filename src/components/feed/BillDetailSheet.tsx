@@ -726,7 +726,7 @@ export function BillDetailSheet({
                           <li key={entry.id}>
                             <p className="text-sm">{entry.action}</p>
                             {entry.action_date && (
-                              <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                              <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
                                 <Badge
                                   variant="outline"
                                   className="text-[10px] px-1.5 py-0 font-medium"
@@ -737,7 +737,7 @@ export function BillDetailSheet({
                                   new Date(entry.action_date + "T12:00:00"),
                                   "MMM d, yyyy"
                                 )}
-                              </p>
+                              </div>
                             )}
                           </li>
                         ))}
