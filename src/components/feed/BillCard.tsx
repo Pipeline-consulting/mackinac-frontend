@@ -13,8 +13,10 @@ import type { TieBarPackage } from "@/lib/tieBars";
 import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import {
   DEPARTMENT_LABELS,
+  FEED_CARD_DEPARTMENT_LIMIT,
   type FeedBill,
   isDummyReintroduction,
+  sameFieldValue,
   STATUS_BADGE_COLORS,
   formatCycleLabel,
   trimFeedCardTitle,
@@ -53,7 +55,7 @@ export function BillCard({
   // to the other bills, but does not resave this bill on its own.
   const changeOrOfferPackage = (change: TieBarChange) => {
     tieBar.request(change, () => {
-      if (change.value === bill[change.field]) return;
+      if (sameFieldValue(change.value, bill[change.field])) return;
       upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
     });
   };
@@ -142,14 +144,26 @@ export function BillCard({
           </p>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {bill.department && (
-              /* Ownership label, so it leads the row. Neutral scheme on purpose
-                 — it must not compete with the semantic status colors. */
+            {/* Ownership labels, so they lead the row. Neutral scheme on purpose
+                — they must not compete with the semantic status colors. Past the
+                limit the rest fold into one "+n" chip that names them on hover. */}
+            {bill.departments.slice(0, FEED_CARD_DEPARTMENT_LIMIT).map((department) => (
               <span
+                key={department}
                 className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-muted text-muted-foreground max-w-[200px] truncate"
-                title={`Department: ${DEPARTMENT_LABELS[bill.department]}`}
+                title={`Department: ${DEPARTMENT_LABELS[department]}`}
               >
-                {DEPARTMENT_LABELS[bill.department]}
+                {DEPARTMENT_LABELS[department]}
+              </span>
+            ))}
+            {bill.departments.length > FEED_CARD_DEPARTMENT_LIMIT && (
+              <span
+                className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-muted text-muted-foreground"
+                title={`Departments: ${bill.departments
+                  .map((department) => DEPARTMENT_LABELS[department])
+                  .join(", ")}`}
+              >
+                +{bill.departments.length - FEED_CARD_DEPARTMENT_LIMIT}
               </span>
             )}
             {(bill.expertName || bill.expertId) && (

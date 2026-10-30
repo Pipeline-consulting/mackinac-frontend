@@ -30,12 +30,13 @@ import {
   BILL_STATUS_OPTIONS,
   CHAMBERS,
   DEFAULT_LEGISLATIVE_CYCLE,
-  DEPARTMENT_OPTIONS,
   EXPERT_FILTER_ME,
   EXPERT_FILTER_ROLES,
   POSITION_OPTIONS,
   PRIORITY_OPTIONS,
+  formatDepartmentParam,
   groupDateKey,
+  parseDepartmentParam,
   type BillChamber,
   type BillPriority,
   type BillSortOption,
@@ -77,10 +78,6 @@ const PRIORITY_VALUES = new Set<string>([
   "all",
   ...PRIORITY_OPTIONS.map((o) => o.value),
 ]);
-const DEPARTMENT_VALUES = new Set<string>([
-  "all",
-  ...DEPARTMENT_OPTIONS.map((o) => o.value),
-]);
 const CHAMBER_VALUES = new Set<string>(["all", ...CHAMBERS]);
 const SORT_VALUES = new Set<BillSortOption>([
   "newest",
@@ -100,11 +97,6 @@ function parsePosition(value: string | null): PositionFilter {
 
 function parsePriority(value: string | null): BillPriority | "all" {
   if (value && PRIORITY_VALUES.has(value)) return value as BillPriority | "all";
-  return "all";
-}
-
-function parseDepartment(value: string | null): DepartmentFilter {
-  if (value && DEPARTMENT_VALUES.has(value)) return value as DepartmentFilter;
   return "all";
 }
 
@@ -167,7 +159,13 @@ export default function FeedPage() {
   const cycle = searchParams.get("cycle") || DEFAULT_LEGISLATIVE_CYCLE;
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
-  const departmentFilter = parseDepartment(searchParams.get("department"));
+  const departmentParam = searchParams.get("department");
+  // Memoized: it is a dependency of `filters`, and a new array every render
+  // would make that a new object every render.
+  const departmentFilter = useMemo(
+    () => parseDepartmentParam(departmentParam),
+    [departmentParam]
+  );
   const expertFilter = parseExpert(searchParams.get("expert"));
   const expertRole = parseExpertRole(searchParams.get("expert_role"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
@@ -373,7 +371,7 @@ export default function FeedPage() {
     ? differsFromDefault
     : positionFilter !== "all" ||
       priorityFilter !== "all" ||
-      departmentFilter !== "all" ||
+      departmentFilter.length > 0 ||
       expertFilter !== "all" ||
       chamberFilter !== "all" ||
       watchFilter ||
@@ -429,7 +427,7 @@ export default function FeedPage() {
         ? "positioned"
         : positionFilter === "all" &&
             priorityFilter === "all" &&
-            departmentFilter === "all" &&
+            departmentFilter.length === 0 &&
             expertFilter === "all" &&
             !debouncedSearch &&
             chamberFilter === "all" &&
@@ -488,7 +486,9 @@ export default function FeedPage() {
       updateParams((params) => setOrDelete(params, "priority", value));
     },
     onDepartmentChange: (value: DepartmentFilter) => {
-      updateParams((params) => setOrDelete(params, "department", value));
+      updateParams((params) =>
+        setOrDelete(params, "department", formatDepartmentParam(value))
+      );
     },
     onExpertChange: (value: ExpertFilter) => {
       updateParams((params) => {

@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/select";
 import {
   CHAMBERS,
-  DEPARTMENT_OPTIONS,
   EXPERT_FILTER_ME,
   EXPERT_FILTER_ROLES,
   POSITION_OPTIONS,
@@ -30,6 +29,7 @@ import {
   type ExpertFilterRole,
   type PositionFilter,
 } from "@/data/bills";
+import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
 import {
   PositionDefinitionsHelp,
   PriorityDefinitionsHelp,
@@ -222,22 +222,12 @@ export function FeedFilterSidebar({
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Department</Label>
-          <Select
+          <DepartmentMultiSelect
             value={departmentFilter}
-            onValueChange={(v) => onDepartmentChange(v as DepartmentFilter)}
-          >
-            <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="All Departments" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Departments</SelectItem>
-              {DEPARTMENT_OPTIONS.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={onDepartmentChange}
+            placeholder="All Departments"
+            className="text-xs"
+          />
         </div>
 
         <div className="space-y-1.5">

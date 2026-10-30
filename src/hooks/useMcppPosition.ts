@@ -15,7 +15,11 @@ export interface UpsertMcppPositionInput {
   billId: string;
   position?: McppPositionValue | null;
   priority?: BillPriority | null;
-  department?: BillDepartment | null;
+  /**
+   * The bill's full set of departments; empty clears it. Already in taxonomy
+   * order: the picker produces them that way and reads normalize them again.
+   */
+  departments?: BillDepartment[];
   isWatched?: boolean;
 }
 
@@ -28,8 +32,10 @@ function patchFeedBill(
     ...bill,
     position: patch.position !== undefined ? patch.position : bill.position,
     priority: patch.priority !== undefined ? patch.priority : bill.priority,
-    department:
-      patch.department !== undefined ? patch.department : bill.department,
+    departments:
+      patch.departments !== undefined
+        ? patch.departments
+        : bill.departments,
     isWatched:
       patch.isWatched !== undefined ? patch.isWatched : bill.isWatched,
     positionSetBy:
@@ -75,10 +81,8 @@ function buildMcppPayload(
   if (userId) payload.set_by = userId;
   if (patch.position !== undefined) payload.position = patch.position;
   if (patch.priority !== undefined) payload.priority = patch.priority;
-  // Single-select in, one-element array out: the array shape is confined to
-  // this line so nothing else in the app deals with it (BT-36).
-  if (patch.department !== undefined) {
-    payload.department = patch.department ? [patch.department] : [];
+  if (patch.departments !== undefined) {
+    payload.department = patch.departments;
   }
   if (patch.isWatched !== undefined) {
     payload.is_watched = patch.isWatched;
@@ -209,7 +213,7 @@ export function useUpsertMcppPosition() {
 
 export interface UpsertMcppPackageInput {
   billIds: string[];
-  patch: Pick<UpsertMcppPositionInput, "position" | "priority" | "department">;
+  patch: Pick<UpsertMcppPositionInput, "position" | "priority" | "departments">;
 }
 
 /**
