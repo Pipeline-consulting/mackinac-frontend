@@ -445,6 +445,7 @@ export function BillDetailSheet({
                     value={bill.departments}
                     placeholder="Assign"
                     disabled={upsertPosition.isPending}
+                    commitOnUnmount
                     onChange={(departments) =>
                       changeOrOfferPackage({ field: "departments", value: departments })
                     }

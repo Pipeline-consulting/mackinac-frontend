@@ -172,7 +172,9 @@ export function TieBarApplyDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // Not dismissable while the package save runs, so the Department list
+    // behind it cannot be opened for a second edit before the save lands.
+    <Dialog open={open} onOpenChange={(next) => !save.isPending && onOpenChange(next)}>
       <DialogContent
         className="sm:max-w-lg"
         // The feed card around a trigger opens the bill on click and Enter;
@@ -282,7 +284,12 @@ export function TieBarApplyDialog({
         )}
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button type="button" onClick={handleSave} disabled={save.isPending || waiting}>

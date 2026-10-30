@@ -27,6 +27,12 @@ interface DepartmentMultiSelectProps {
   className?: string;
   /** Set while a save is running, so a second edit cannot start from the old set. */
   disabled?: boolean;
+  /**
+   * Keep the ticks if the list unmounts while open. Only right when `onChange`
+   * is safe to call during teardown: a filter's `onChange` writes the URL, which
+   * on a Back press would send the user back to the page they just left.
+   */
+  commitOnUnmount?: boolean;
 }
 
 function departmentLabels(departments: BillDepartment[]): string {
@@ -44,6 +50,7 @@ export function DepartmentMultiSelect({
   placeholder,
   className,
   disabled = false,
+  commitOnUnmount = false,
 }: DepartmentMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<BillDepartment[]>(value);
@@ -64,17 +71,19 @@ export function DepartmentMultiSelect({
   };
 
   // The list can unmount while open (Back closes the bill panel under it).
-  // Keep the ticks then too, as closing the list would.
+  // With `commitOnUnmount`, keep the ticks then too, as closing the list would;
+  // without it, an unconfirmed draft is dropped.
   const latestRef = useRef({ open, draft, value, onChange });
   latestRef.current = { open, draft, value, onChange };
   useEffect(() => {
+    if (!commitOnUnmount) return;
     const latest = latestRef;
     const discard = discardRef;
     return () => {
       const { open, draft, value, onChange } = latest.current;
       if (open && !discard.current && !sameFieldValue(draft, value)) onChange(draft);
     };
-  }, []);
+  }, [commitOnUnmount]);
 
   const toggle = (department: BillDepartment, checked: boolean) =>
     setDraft((current) =>
