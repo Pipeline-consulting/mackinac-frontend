@@ -57,6 +57,7 @@ import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
+import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
 import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
@@ -69,8 +70,6 @@ import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import { labelBadgeClass } from "@/data/labelColors";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
-  DEPARTMENT_OPTIONS,
-  DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   PRIORITY_UNSET,
   STATUS_BADGE_COLORS,
@@ -82,9 +81,9 @@ import {
   fiscalAnalysisRowLabel,
   formatCycleLabel,
   mclSectionFromToken,
+  sameFieldValue,
   statusLabel,
   trimFeedCardTitle,
-  type BillDepartment,
   type BillPriority,
   type BillStatusDb,
 } from "@/data/bills";
@@ -163,13 +162,14 @@ export function BillDetailSheet({
     pkg: tieBarPackage,
     packagesPending: tieBarPackages.pending,
   });
-  // Position, priority and department share the apply-to-package choice. As on
-  // the feed card, re-picking the current value still offers the package but
-  // does not resave this bill on its own.
+  // Position, priority and departments share the apply-to-package choice. As on
+  // the feed card, re-picking the current position still offers the package but
+  // does not resave this bill on its own. The priority and department controls
+  // only report a different value, so they cannot be re-picked.
   const changeOrOfferPackage = (change: TieBarChange) => {
     if (!bill) return;
     tieBar.request(change, () => {
-      if (change.value === bill[change.field]) return;
+      if (sameFieldValue(change.value, bill[change.field])) return;
       upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
     });
   };
@@ -441,39 +441,14 @@ export function BillDetailSheet({
                 </ControlField>
 
                 <ControlField label="Department">
-                  <Select
-                    value={bill.department ?? ""}
-                    onValueChange={(v) =>
-                      changeOrOfferPackage({
-                        field: "department",
-                        // null clears back to the empty-array state; the nine
-                        // departments are all real values, so "no department"
-                        // needs its own option to be reachable again.
-                        value:
-                          v === DEPARTMENT_UNASSIGNED
-                            ? null
-                            : (v as BillDepartment),
-                      })
+                  <DepartmentMultiSelect
+                    value={bill.departments}
+                    placeholder="Assign"
+                    disabled={upsertPosition.isPending}
+                    onChange={(departments) =>
+                      changeOrOfferPackage({ field: "departments", value: departments })
                     }
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Assign" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DEPARTMENT_OPTIONS.map(({ value, label }) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                      {bill.department && (
-                        <SelectItem value={DEPARTMENT_UNASSIGNED}>
-                          <span className="text-muted-foreground">
-                            Unassigned
-                          </span>
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
+                  />
                 </ControlField>
               </div>
 

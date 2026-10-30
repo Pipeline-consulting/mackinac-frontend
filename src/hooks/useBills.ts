@@ -111,7 +111,7 @@ function buildBillsQuery(
   const ascending = sortAscendingFromOption(sort);
   const positionFilter = filters.position ?? "all";
   const priorityFilter = filters.priority ?? "all";
-  const departmentFilter = filters.department ?? "all";
+  const departmentFilter = filters.department ?? [];
   const expertFilter = filters.expert ?? "all";
   const expertRole = filters.expertRole ?? "assigned";
   const watchFilter = Boolean(filters.watch);
@@ -122,7 +122,7 @@ function buildBillsQuery(
   const needsInnerPosition =
     (positionFilter !== "all" && positionFilter !== "unset") ||
     priorityFilter !== "all" ||
-    departmentFilter !== "all" ||
+    departmentFilter.length > 0 ||
     (expertFilter !== "all" && expertRole === "assigned") ||
     watchFilter;
 
@@ -196,10 +196,10 @@ function buildBillsQuery(
     query = query.eq("mcpp_positions.priority", priorityFilter);
   }
 
-  // `department=cs.{slug}` — "has this department", so it keeps working
-  // unchanged if the UI ever goes multi-select (BT-36).
-  if (departmentFilter !== "all") {
-    query = query.contains("mcpp_positions.department", [departmentFilter]);
+  // `department=ov.{a,b}` — "has any of these", so a bill with several
+  // departments shows under each one picked. The GIN index serves it.
+  if (departmentFilter.length > 0) {
+    query = query.overlaps("mcpp_positions.department", departmentFilter);
   }
 
   if (expertFilter !== "all") {
@@ -307,7 +307,7 @@ function filtersForMode(
     ...filters,
     position: "all",
     priority: "all",
-    department: "all",
+    department: [],
     expert: "all",
     watch: false,
   };
