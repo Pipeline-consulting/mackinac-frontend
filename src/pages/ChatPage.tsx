@@ -1295,6 +1295,11 @@ export default function ChatPage() {
     // Close history drawer as soon as a conversation is selected.
     setIsHistoryPanelOpen(false);
 
+    // An answer still streaming in the conversation being left finishes and is
+    // saved, as with New Chat; Stop here must not abort it.
+    streamAbortRef.current = null;
+    setIsLoading(false);
+
     // Update URL FIRST, before loading data
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
     navigate(`/chat?conversation=${conversationIdToLoad}`, { replace: true });
@@ -1804,6 +1809,18 @@ export default function ChatPage() {
     if (!controller) return;
     streamAbortRef.current = null;
     controller.abort();
+    // Stopped before any answer text arrived: give the question back so it can
+    // be edited and resent. Not for a regenerate: that question was answered.
+    const streaming = messages[messages.length - 1];
+    const question = messages[messages.length - 2];
+    if (
+      streaming?.isStreaming &&
+      (streaming.streamingAnswer ?? streaming.content).trim() === "" &&
+      (streaming.versions?.length ?? 0) <= 1 &&
+      question?.sender === "user"
+    ) {
+      setInput(question.content);
+    }
     setMessages(prev => prev.map(stopStreamingMessage));
     setIsLoading(false);
     // The backend saved the turn; list the chat as a finished answer would.

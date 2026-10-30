@@ -129,6 +129,8 @@ export interface ConversationMessageRecord {
   sources?: any[];
   references?: any[];
   metadata?: Record<string, any>;
+  /** Set by the backend on an answer the user stopped (PIP-1415). */
+  stopped?: boolean;
 }
 
 export interface ConversationDetailResponse {
