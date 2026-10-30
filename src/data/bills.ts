@@ -739,6 +739,31 @@ export function sortAscendingFromOption(option: BillSortOption): boolean {
   return option === "oldest";
 }
 
+const EASTERN_TIME_ZONE = "America/Detroit";
+
+/** Calendar day in Michigan, YYYY-MM-DD. Journal dates are compared to this. */
+export function easternTodayISO(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: EASTERN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) return "";
+  return `${year}-${month}-${day}`;
+}
+
+/** True when the legislature dated this row after today in Michigan. */
+export function isUpcomingActionDate(
+  actionDate: string | null | undefined,
+  today: string = easternTodayISO()
+): boolean {
+  return Boolean(actionDate && today && actionDate > today);
+}
+
 export function groupDateKey(isoDate: string | null): string {
   if (!isoDate) return "No date";
   const d = new Date(isoDate + "T12:00:00");

@@ -81,6 +81,7 @@ import {
   splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
+  isUpcomingActionDate,
   mclSectionFromToken,
   statusLabel,
   trimFeedCardTitle,
@@ -180,6 +181,13 @@ export function BillDetailSheet({
   const shortTitle = trimFeedCardTitle(bill?.title ?? "");
   const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
   const history = data?.history ?? [];
+  const upcomingHistory = history
+    .filter((entry) => isUpcomingActionDate(entry.action_date))
+    .sort((a, b) => {
+      const byDate = (a.action_date ?? "").localeCompare(b.action_date ?? "");
+      if (byDate !== 0) return byDate;
+      return (a.sequence ?? 0) - (b.sequence ?? 0);
+    });
   const skippedCommittee = history.some((entry) => entry.skipped_committee);
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
@@ -708,6 +716,34 @@ export function BillDetailSheet({
                       )}
                     </div>
                   )}
+                  {upcomingHistory.length > 0 && (
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-2">
+                        Upcoming
+                      </p>
+                      <ul className="space-y-2">
+                        {upcomingHistory.map((entry) => (
+                          <li key={entry.id}>
+                            <p className="text-sm">{entry.action}</p>
+                            {entry.action_date && (
+                              <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 font-medium"
+                                >
+                                  Upcoming
+                                </Badge>
+                                {format(
+                                  new Date(entry.action_date + "T12:00:00"),
+                                  "MMM d, yyyy"
+                                )}
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {bill.sourceUrl && (
                     <a
                       href={bill.sourceUrl}
@@ -789,7 +825,15 @@ export function BillDetailSheet({
                               Skipped committee
                             </p>
                           )}
-                          <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground mt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground mt-0.5">
+                            {isUpcomingActionDate(entry.action_date) && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1.5 py-0 font-medium"
+                              >
+                                Upcoming
+                              </Badge>
+                            )}
                             {entry.action_date && (
                               <span>
                                 {format(
