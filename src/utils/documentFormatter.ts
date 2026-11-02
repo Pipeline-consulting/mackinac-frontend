@@ -7,6 +7,7 @@ import {
 } from './formatFiscalAnalysis';
 import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
+import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
 
 interface DocumentData {
   source: string;
@@ -507,9 +508,11 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
   } else {
     // Default format for other sources: the body plus plain values only. Objects,
     // arrays and ingestion fields (raw_data, hashes, run ids) are never printed.
-    const formattedContent = addParagraphBreaks(
-      String(pickFirst(doc_data.content, rawData?.content) || 'No content available')
-    );
+    const rawBody = String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
+    // addParagraphBreaks would split every "N. Y." and "Am. Rep." of an opinion's citations.
+    const formattedContent = isCourtOpinionDocument({ ...rawData, ...doc_data, source })
+      ? formatCourtOpinionText(rawBody)
+      : addParagraphBreaks(rawBody);
     const isPlain = (value: unknown) =>
       ['string', 'number', 'boolean'].includes(typeof value) && String(value).trim() !== '';
     const details = Object.entries(doc_data)
