@@ -34,6 +34,8 @@ const CLOSING_RE = /[.?!;,:][”"’')\]]*$/;
 const PARAGRAPH_OPENER_RE = /^[A-Z“"‘'([§\d*]/;
 const PAGE_NUMBER_RE = /^[-–—]\s*\d{1,4}\s*[-–—]$/;
 const NUMBER_ONLY_RE = /^\d{1,4}$/;
+// A page number has at most three digits; a lone four-digit number is a year or an amount.
+const PAGE_NUMBER_VALUE_RE = /^\d{1,3}$/;
 // "*253": the page break of the printed reporter, set inside the sentence it interrupts.
 const PAGE_MARKER_RE = /^\*\d+$/;
 const LIST_MARKER_RE = /^(?:\(\s*[a-z0-9]{1,5}\s*\)|\d{1,2}\.|[IVX]{1,5}\.|[A-H]\.)\s+\S/;
@@ -86,7 +88,7 @@ function withoutPageNumbers(raw: string): string {
       const indent = plain.length - plain.trimStart().length;
       const pageNumber =
         PAGE_NUMBER_RE.test(text) ||
-        (NUMBER_ONLY_RE.test(text) && indent >= PAGE_NUMBER_INDENT && pageBreakNear(i));
+        (PAGE_NUMBER_VALUE_RE.test(text) && indent >= PAGE_NUMBER_INDENT && pageBreakNear(i));
       if (!pageNumber) return row;
       return row.includes("\f") ? "\f" : "";
     })
@@ -110,11 +112,24 @@ function toLines(raw: string): { lines: Line[]; paddedBlanks: boolean } {
     lines.push({ text: text.replace(/\s+/g, " "), indent, gap, trailingSpace: /\s$/.test(source) });
     gap = 0;
   }
-  return { lines, paddedBlanks: padded > empty };
+  // A few stray padded blank lines in a one-paragraph-per-line opinion do not make it fragmented.
+  return { lines, paddedBlanks: padded > empty && padded * 5 >= lines.length };
 }
 
 function isFootnoteNumber({ text, indent }: Line): boolean {
   return NUMBER_ONLY_RE.test(text) && indent >= MIN_INDENT && indent < PAGE_NUMBER_INDENT;
+}
+
+/**
+ * The first line of an indented block quotation can sit where a centered line
+ * would, so what is under it decides: a line that carries on in lower case, or
+ * that starts directly below it and is not set further in, is the same sentence.
+ */
+function runsOnToNextLine(lines: Line[], i: number): boolean {
+  const next = lines[i + 1];
+  if (!next) return false;
+  if (/^[a-z]/.test(next.text)) return true;
+  return next.gap === 0 && next.indent <= lines[i].indent;
 }
 
 /**
@@ -130,7 +145,9 @@ function isHeading(lines: Line[], i: number, prevHeading: boolean, shape: Shape)
   const hasLetters = /[A-Za-z]/.test(text);
   const centered =
     indent >= CENTERED_INDENT && text.length <= 70 && indent + text.length <= shape.rightEdge - CENTER_MARGIN;
-  if (!closes && hasLetters && (indent >= RIGHT_ALIGNED_INDENT || centered)) return true;
+  if (!closes && hasLetters && (indent >= RIGHT_ALIGNED_INDENT || (centered && !runsOnToNextLine(lines, i)))) {
+    return true;
+  }
   const standsAlone =
     !prev ||
     prevHeading ||
@@ -197,9 +214,11 @@ function tidy(paragraph: string): string {
 }
 
 /**
- * Opinion text -> Markdown paragraphs. Text is never dropped or reordered:
- * lines of one paragraph are joined with a space, and only page numbers are
- * removed. Page markers (*253) stay where the page turned, inside the sentence.
+ * Opinion text -> Markdown paragraphs. Text is never reordered, and the only
+ * text removed is a page number: a dashed number ("-3-"), or a bare number of
+ * one to three digits indented 20 or more columns that sits next to a form feed
+ * or ends the text. Lines of one paragraph are joined with a space. Page markers
+ * (*253) stay where the page turned, inside the sentence.
  */
 export function formatCourtOpinionText(raw?: string | null): string {
   const { lines, paddedBlanks } = toLines(String(raw || ""));

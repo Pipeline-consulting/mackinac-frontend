@@ -385,6 +385,135 @@ describe("review fixes", () => {
   });
 });
 
+describe("block quotations inside a full opinion (PR review)", () => {
+  // The body text sets the right edge at column 96; the quote's first line then
+  // ends at 83, which a heading check on its own would take for a centered line.
+  it("keeps a statute quotation one paragraph (People v. Seadorf, Court of Appeals, 2017)", () => {
+    const raw =
+      "        When a “defendant pleads guilty, the court, by questioning the defendant, must establish\n" +
+      "support for a finding that the defendant is guilty of the offense charged or the offense to which\n" +
+      "the defendant is pleading. MCR 6.302(D)(1). “The court may not accept a plea of guilty . . .\n" +
+      "unless it is convinced that the plea is understanding, voluntary, and accurate.” MCR 6.302(A).\n\n" +
+      "       Defendant claims he was only guilty of violating MCL 750.145c(4), which states:\n\n" +
+      "               A person who knowingly possesses or knowingly seeks and accesses any\n" +
+      "       child sexually abusive material is guilty of a felony punishable by imprisonment\n" +
+      "       for not more than 4 years or a fine of not more than $10,000.00, or both, if that\n" +
+      "       person knows, has reason to know, or should reasonably be expected to know the\n" +
+      "       child is a child or that the child sexually abusive material includes a child or that\n" +
+      "       the depiction constituting the child sexually abusive material appears to include a\n" +
+      "       child, or that person has not taken reasonable precautions to determine the age of\n" +
+      "       the child.\n\n" +
+      "Defendant believes that his guilty plea was not accurate or appropriate because he only\n" +
+      "downloaded image files for personal use; therefore, he should not be found guilty of the 20-year\n" +
+      "felony for child sexually abusive activity because there was no sufficient factual basis to support\n" +
+      "his guilty plea.\n";
+    const out = paragraphs(formatCourtOpinionText(raw));
+    assert.equal(out.length, 4, out.join("\n---\n"));
+    assert.equal(out[1], "Defendant claims he was only guilty of violating MCL 750.145c(4), which states:");
+    assert.ok(
+      out[2].startsWith("A person who knowingly possesses or knowingly seeks and accesses any child sexually abusive material is guilty"),
+      out[2]
+    );
+    assert.ok(out[2].endsWith("to determine the age of the child."), out[2]);
+    assert.ok(out[3].startsWith("Defendant believes that his guilty plea"), out[3]);
+  });
+
+  it("keeps a quotation from a double-spaced opinion one paragraph (Studier v. Retirement Board, Supreme Court, 2005)", () => {
+    const raw =
+      "        The Michigan Public School Employees’ Retirement Board\n\n" +
+      "(board)       began     providing       a    health      care   plan     for   public\n\n" +
+      "school retirees in 1975 pursuant to amendments made by 1974\n\n" +
+      "PA 244 to the former Public School Employees Retirement\n\n" +
+      "Act, 1945 PA 136, which was the predecessor of the current\n\n" +
+      "Public School Employees Retirement Act, 1980 PA 300, MCL\n\n" +
+      "38.1301 et seq.           Since that time, participants in the plan\n\n" +
+      "have     been      required    to      pay    deductibles        and     copays    for\n\n" +
+      "prescription drugs, and the amounts of the deductibles and\n\n" +
+      "for prescription drugs.                 The Court of Appeals succinctly\n\n" +
+      "summarized those amendments as follows:\n\n" +
+      "             The    amendments   modified    the   plan’s\n" +
+      "        prescription drug copayment structure and out-of-\n" +
+      "        pocket maximum for prescription drugs effective\n" +
+      "        April 1, 2000, and also implemented a formulary\n\n";
+    const out = paragraphs(formatCourtOpinionText(raw));
+    assert.equal(
+      out[out.length - 1],
+      "The amendments modified the plan’s prescription drug copayment structure and out-of- pocket maximum for prescription drugs effective April 1, 2000, and also implemented a formulary"
+    );
+    assert.equal(out[out.length - 2].endsWith("summarized those amendments as follows:"), true);
+  });
+
+  it("keeps a quotation whose lines all share one indent one paragraph", () => {
+    const raw =
+      "       The statute at issue is the product of a long legislative process, and its wording matters here:\n\n" +
+      "                A person who knowingly possesses or knowingly seeks and accesses\n" +
+      "                any child sexually abusive material is guilty of a felony punishable\n" +
+      "                by imprisonment for not more than 4 years, or both.\n\n" +
+      "       We agree.\n";
+    assert.deepEqual(paragraphs(formatCourtOpinionText(raw)), [
+      "The statute at issue is the product of a long legislative process, and its wording matters here:",
+      "A person who knowingly possesses or knowingly seeks and accesses any child sexually abusive material is guilty of a felony punishable by imprisonment for not more than 4 years, or both.",
+      "We agree.",
+    ]);
+  });
+
+  it("still sets a centered caption apart from the text under it", () => {
+    const raw =
+      "        When a “defendant pleads guilty, the court, by questioning the defendant, must establish\n\n" +
+      "support for a finding that the defendant is guilty of the offense charged or the offense to which\n\n" +
+      "                           Standard of Review\n\n" +
+      "       We review the question de novo.\n";
+    assert.deepEqual(paragraphs(formatCourtOpinionText(raw)).slice(-2), ["Standard of Review", "We review the question de novo."]);
+  });
+});
+
+describe("a one-paragraph-per-line opinion with a few padded blank lines", () => {
+  // McDonald v. Campbell (Mich. 1878-era): two "\n \n" inside a quoted letter must
+  // not make the whole opinion count as fragmented and glue its paragraphs together.
+  const raw =
+    "[Lead opinion — Campbell]\n\nCampbell, J. \n" +
+    " McDonald sued defendants on an alleged agreement made by them to become personally responsible for the payment of all men employed under one Kennedy in getting out logs. The writing under which he sues was as follows: \n" +
+    " “Alpena, Mich., May 10,1878. \n \n" +
+    " Mr. D, A. Kennedy, Wilson Township, Mich.: \n \n" +
+    " I am told that there are some fears expressed by some of your men that they will not get their pay. You may say to them all, and show them or any of them that we here agree to pay every man you have in your employ, to the last dollar that may be due him for labor, that stays by you until you put in your logs. \n" +
+    " Bewick, Comstock & Co.” \n" +
+    " McDonald was not in the employ of Kennedy when this letter was written, but was afterwards employed by him. The court below charged that no cause of action was made out, and these questions do not become very important. \n" +
+    " *439 At the time this letter was written, as appears from the letter itself as tfell as from other proofs, Kennedy had a number of men in his employ who were unwilling to trust to him personally for pay, and threatened to leave him. \n" +
+    " There is no error in the record, and the judgment must be affirmed with costs. \n" +
+    " The other Justices concurred.";
+
+  it("keeps every line its own paragraph", () => {
+    const out = paragraphs(formatCourtOpinionText(raw));
+    assert.equal(out.length, 11, out.join("\n---\n"));
+    assert.equal(out[1], "Campbell, J.");
+    assert.ok(out[2].startsWith("McDonald sued defendants"), out[2]);
+    assert.equal(out[3], "“Alpena, Mich., May 10,1878.");
+    assert.equal(out[4], "Mr. D, A. Kennedy, Wilson Township, Mich.:");
+    assert.equal(out[6], "Bewick, Comstock & Co.”");
+    assert.ok(out[8].startsWith("\\*439 At the time this letter was written"), out[8]);
+    assert.equal(out[10], "The other Justices concurred.");
+  });
+});
+
+describe("page numbers at the end of the text (PR review)", () => {
+  const tail = (number: string, indent = 49) =>
+    `The opinion text ends here.\n\n\n${" ".repeat(indent)}${number}`;
+
+  it("drops the page number the last page ends with", () => {
+    assert.equal(formatCourtOpinionText(tail("4")), "The opinion text ends here.");
+  });
+
+  it("keeps a number of four digits, which is a year or an amount and not a page", () => {
+    assert.equal(formatCourtOpinionText(tail("1995")), "The opinion text ends here.\n\n1995");
+  });
+
+  it("keeps a number that is not indented as far as a page number", () => {
+    // Real page numbers are centered or flush right; 20 columns is the line between.
+    assert.equal(formatCourtOpinionText(tail("23", 19)), "The opinion text ends here.\n\n23");
+    assert.equal(formatCourtOpinionText(tail("23", 20)), "The opinion text ends here.");
+  });
+});
+
 describe("structure", () => {
   it("keeps a heading on its own line", () => {
     const out = paragraphs(
@@ -395,6 +524,10 @@ describe("structure", () => {
 
   it("escapes markdown characters so the text shows as written", () => {
     assert.equal(formatCourtOpinionText("*253 and a_b"), "\\*253 and a\\_b");
+  });
+
+  it("leaves the \"No content available\" placeholder as it is", () => {
+    assert.equal(formatCourtOpinionText("No content available"), "No content available");
   });
 
   it("returns an empty string for empty text", () => {
