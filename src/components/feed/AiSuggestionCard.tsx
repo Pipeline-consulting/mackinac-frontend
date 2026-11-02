@@ -6,10 +6,12 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
+import { AiGeneratedMeta } from "@/components/feed/AiGeneratedMeta";
 import { Button } from "@/components/ui/button";
 import {
   useAiPositionSuggestion,
   useGenerateAiPositionSuggestion,
+  useIsGeneratingSuggestion,
 } from "@/hooks/useAiPositionSuggestion";
 import type { AiSuggestedPosition } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -25,19 +27,30 @@ const POSITION_STYLES: Record<
 
 interface AiSuggestionCardProps {
   billId: string;
+  /** "HB 4001", named in the message when a run fails. */
+  billLabel?: string;
   className?: string;
 }
 
 /**
  * AI Suggestion card — shows the derived MCPP position suggestion from
- * ai_position_suggestions, or a Generate button when none exists. Never
- * pre-fills the human PositionSelect.
+ * ai_position_suggestions, or a Generate button when none exists, and a
+ * Regenerate control on one that does (it asks the API with force=true and
+ * replaces the stored suggestion). Never pre-fills the human PositionSelect.
  */
-export function AiSuggestionCard({ billId, className }: AiSuggestionCardProps) {
+export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionCardProps) {
   const { data: suggestion, isLoading } = useAiPositionSuggestion(billId);
   const generate = useGenerateAiPositionSuggestion();
 
-  const pending = generate.isPending;
+  const pending = useIsGeneratingSuggestion(billId);
+  const generatedMeta = (createdAt: string) => (
+    <AiGeneratedMeta
+      date={createdAt}
+      note="Requires human review"
+      regenerating={pending}
+      onRegenerate={() => generate.mutate({ billId, force: true, billLabel })}
+    />
+  );
 
   return (
     <div
@@ -64,7 +77,7 @@ export function AiSuggestionCard({ billId, className }: AiSuggestionCardProps) {
             variant="outline"
             className="h-6 px-2 text-[10px] shrink-0"
             disabled={pending}
-            onClick={() => generate.mutate({ billId })}
+            onClick={() => generate.mutate({ billId, billLabel })}
           >
             {pending ? (
               <>
@@ -96,7 +109,7 @@ export function AiSuggestionCard({ billId, className }: AiSuggestionCardProps) {
             {suggestion.basis_summary ??
               "No published recommendation reasonably applies to this bill. A position may already exist in email or memory — it just is not recorded here."}
           </p>
-          <GeneratedAt date={suggestion.created_at} />
+          {generatedMeta(suggestion.created_at)}
         </>
       ) : (
         <>
@@ -123,7 +136,7 @@ export function AiSuggestionCard({ billId, className }: AiSuggestionCardProps) {
             </p>
           )}
 
-          <GeneratedAt date={suggestion.created_at} />
+          {generatedMeta(suggestion.created_at)}
         </>
       )}
     </div>
@@ -146,21 +159,5 @@ function PositionBadge({
       <Icon className="h-3 w-3" />
       {label}
     </span>
-  );
-}
-
-function GeneratedAt({ date }: { date: string }) {
-  const parsed = new Date(date);
-  const formatted = Number.isNaN(parsed.getTime())
-    ? date
-    : parsed.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-  return (
-    <p className="text-[10px] text-muted-foreground">
-      Generated on {formatted} · Requires human review
-    </p>
   );
 }
