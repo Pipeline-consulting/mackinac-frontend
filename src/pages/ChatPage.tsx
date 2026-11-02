@@ -82,6 +82,16 @@ const parseReferences = (content: string) => {
     references
   };
 };
+// What a finished answer carries on screen, the same as when its conversation is
+// reopened from history (loadConversationFromAPI): the links it cites as References,
+// and the documents the search returned as Sources. A live answer used to drop both,
+// so the Sources list and the AG notices only appeared after a reload (PIP-1418).
+const finalAnswerFields = (data: { answer: string; references?: string | null; sources?: unknown[] }) => ({
+  answer: data.answer,
+  content: data.answer,
+  references: parseReferences(data.answer).references || data.references || null,
+  sources: data.sources || [],
+});
 const parseLegalContent = (content: string): LegalSection[] => {
   // Simple legal content parser - splits content into sections
   const sections = content.split('\n\n').filter(section => section.trim().length > 0);
@@ -1022,9 +1032,7 @@ export default function ChatPage() {
                     if (msg.id === aiMessageId) {
                       return { 
                         ...msg, 
-                        answer: data.answer,
-                        references: data.references,
-                        content: data.answer,
+                        ...finalAnswerFields(data),
                         streamingAnswer: undefined,
                         isStreaming: false 
                       };
@@ -1645,9 +1653,7 @@ export default function ChatPage() {
               if (msg.id === aiMessageId) {
                 return { 
                   ...msg, 
-                  answer: data.answer,
-                  references: data.references,
-                  content: data.answer, // Set content to answer for display
+                  ...finalAnswerFields(data), // content is the answer, for display
                   streamingAnswer: undefined,
                   isStreaming: false 
                 };
@@ -1989,20 +1995,14 @@ export default function ChatPage() {
                 
                 updatedVersions[currentIdx] = {
                   ...updatedVersions[currentIdx],
-                  answer: data.answer,
-                  content: data.answer,
-                  references: data.references,
-                  sources: data.sources,
+                  ...finalAnswerFields(data),
                   timestamp: new Date()
                 };
                 
                 return { 
                   ...msg, 
                   versions: updatedVersions,
-                  answer: data.answer,
-                  references: data.references,
-                  content: data.answer,
-                  sources: data.sources,
+                  ...finalAnswerFields(data),
                   streamingAnswer: undefined,
                   isStreaming: false 
                 };
@@ -2542,14 +2542,16 @@ export default function ChatPage() {
                 </details>}
 
                 {/* Sits outside the collapsed <details> on purpose: the
-                    caveat has to be visible without expanding Sources. */}
-                {citesCurrentAgOpinion(message.sources) && (
+                    caveat has to be visible without expanding Sources. It
+                    follows the AG opinions the answer links to, not the ones
+                    the search merely returned (PIP-1418). */}
+                {citesCurrentAgOpinion(message.content, message.sources) && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_OPINION_DISCLAIMER}</span>
                   </div>
                 )}
-                {citesHistoricalAgOpinion(message.sources) && (
+                {citesHistoricalAgOpinion(message.content, message.sources) && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_HISTORICAL_DISCLAIMER}</span>
