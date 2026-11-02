@@ -468,7 +468,7 @@ describe("block quotations inside a full opinion (PR review)", () => {
 });
 
 describe("a one-paragraph-per-line opinion with a few padded blank lines", () => {
-  // McDonald v. Campbell (Mich. 1878-era): two "\n \n" inside a quoted letter must
+  // McDonald v. Bewick, 43 Mich. 438 (1880): two "\n \n" inside a quoted letter must
   // not make the whole opinion count as fragmented and glue its paragraphs together.
   const raw =
     "[Lead opinion — Campbell]\n\nCampbell, J. \n" +
