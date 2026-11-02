@@ -33,6 +33,7 @@ import { useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
 import {
   useBillSummary,
+  useIsRegeneratingSummary,
   useRegenerateBillSummary,
 } from "@/hooks/useBillSummary";
 import { constructSourceUrl } from "@/utils/urlUtils";
@@ -55,6 +56,7 @@ import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarAp
 import { TieBarPackageRow } from "@/components/feed/TieBarPackageRow";
 import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
+import { AiGeneratedMeta } from "@/components/feed/AiGeneratedMeta";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
 import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
@@ -116,8 +118,7 @@ export function BillDetailSheet({
   const { data, isLoading, error } = useBillDetail(billId);
   const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
   const regenerateSummary = useRegenerateBillSummary();
-  const regeneratingThisBill =
-    regenerateSummary.isPending && regenerateSummary.variables === billId;
+  const regeneratingThisBill = useIsRegeneratingSummary(billId ?? undefined);
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
@@ -493,6 +494,7 @@ export function BillDetailSheet({
                   <div className="grid sm:grid-cols-2">
                     <AiSuggestionCard
                       billId={bill.id}
+                      billLabel={bill.billNumber}
                       className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
                     />
                     <ExpertResponseCard
@@ -503,6 +505,7 @@ export function BillDetailSheet({
                 ) : (
                   <AiSuggestionCard
                     billId={bill.id}
+                    billLabel={bill.billNumber}
                     className="rounded-none border-0 border-b-0"
                   />
                 )}
@@ -583,7 +586,7 @@ export function BillDetailSheet({
                       </p>
                     </div>
                   </div>
-                  {generatedSummary.isLoading || regeneratingThisBill ? (
+                  {generatedSummary.isLoading ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Generating summary…
@@ -616,14 +619,11 @@ export function BillDetailSheet({
                           Read full text
                         </button>
                         {billId && (
-                          <button
-                            type="button"
-                            onClick={() => regenerateSummary.mutate(billId)}
-                            disabled={regeneratingThisBill}
-                            className="text-xs text-muted-foreground hover:underline disabled:opacity-50"
-                          >
-                            Regenerate
-                          </button>
+                          <AiGeneratedMeta
+                            date={generatedSummary.data.created_at}
+                            regenerating={regeneratingThisBill}
+                            onRegenerate={() => regenerateSummary.mutate({ billId, billLabel: bill.billNumber })}
+                          />
                         )}
                       </div>
                     </div>
