@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { supabaseFunctionUrl } from '@/lib/supabase';
 import { toast } from 'sonner';
 
 interface AnsweredQuestion {
@@ -59,7 +60,7 @@ export function useVoiceRecording({
     const { data: { session } } = await supabase.auth.getSession();
     
     const response = await fetch(
-      `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-transcribe`,
+      supabaseFunctionUrl('groq-transcribe'),
       {
         method: 'POST',
         headers: {
@@ -87,7 +88,7 @@ export function useVoiceRecording({
     const { data: { session } } = await supabase.auth.getSession();
     
     const response = await fetch(
-      `https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-analyze-answers`,
+      supabaseFunctionUrl('groq-analyze-answers'),
       {
         method: 'POST',
         headers: {
