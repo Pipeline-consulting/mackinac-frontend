@@ -42,7 +42,7 @@ import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
-import { useDocumentTabs, type DocumentTab } from "@/components/feed/useDocumentTabs";
+import { useDocumentTabs, type DocumentTab, type OpenReaderDocument } from "@/components/feed/useDocumentTabs";
 import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
@@ -377,7 +377,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -549,6 +549,12 @@ export default function ChatPage() {
     captureChatScrollPosition();
     openTab(tab);
   }, [captureChatScrollPosition, openTab]);
+
+  // A statute cited inside the document being read opens as a tab beside it (PIP-1381).
+  const openReaderDocument = useCallback<OpenReaderDocument>(
+    ({ id, title }) => openDocumentTab({ id, title, regulationId: title }),
+    [openDocumentTab]
+  );
 
   const closeDocumentTab = useCallback((tabId: string) => {
     captureChatScrollPosition();
@@ -2779,7 +2785,11 @@ export default function ChatPage() {
                     {activeTab?.kind === 'file' ? (
                       <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
                     ) : (
-                      <DocumentViewerPanel docId={activeTabId} />
+                      <DocumentViewerPanel
+                        docId={activeTabId}
+                        onOpenDocument={openReaderDocument}
+                        readerScroll={readerScroll}
+                      />
                     )}
                   </div>
                 )}

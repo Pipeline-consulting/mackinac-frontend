@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   extractMclSections,
   linkMclReferences,
+  mclSectionsInText,
+  splitMclReferences,
   splitStoppedAnswer,
   type MclDocs,
   type MclResolution,
@@ -445,5 +447,68 @@ describe("splitStoppedAnswer", () => {
       linkMclReferences(complete, docs) + tail,
       "See [MCL 333.2221](/regulation/aaa111) and (MCL 333.22"
     );
+  });
+});
+
+describe("text that is not Markdown (PIP-1381)", () => {
+  const joined = (text: string, docs: MclDocs, options = {}) =>
+    splitMclReferences(text, docs, options).map((piece) => text.slice(piece.start, piece.end)).join("");
+
+  it("lists each cited section once, in order", () => {
+    assert.deepEqual(mclSectionsInText("MCL 333.2221 and 333.2301; MCL 333.2221 again, MCL 388.1764L"), [
+      "333.2221",
+      "333.2301",
+      "388.1764l",
+    ]);
+    assert.deepEqual(mclSectionsInText("sections 364 and 364a, 1984 PA 431, 12.5 percent"), []);
+    assert.deepEqual(mclSectionsInText(""), []);
+  });
+
+  it("cuts the text into pieces that cover all of it", () => {
+    const text = "See MCL 333.2221 to .2230, then MCL 500.3135(1)(a) and 12.5 percent.";
+    assert.equal(joined(text, DOCS), text);
+    const linked = splitMclReferences(text, DOCS).filter((piece) => piece.section);
+    assert.deepEqual(
+      linked.map((piece) => [text.slice(piece.start, piece.end), piece.section]),
+      [
+        ["MCL 333.2221", "333.2221"],
+        [".2230", "333.2230"],
+        ["MCL 500.3135(1)(a)", "500.3135"],
+      ]
+    );
+  });
+
+  it("gives a known section its record and a missing one null", () => {
+    const docs: MclDocs = new Map([["333.2221", found("aaa111")], ["333.9999", null]]);
+    const pieces = splitMclReferences("MCL 333.2221 and 333.9999", docs).filter((piece) => piece.section);
+    assert.equal(pieces[0].resolution?.docId, "aaa111");
+    assert.equal(pieces[1].resolution, null);
+  });
+
+  it("leaves a section that was not looked up as plain text", () => {
+    const pieces = splitMclReferences("MCL 333.2221 and 111.2222", new Map([["333.2221", found("aaa111")]]));
+    assert.equal(pieces.filter((piece) => piece.section).length, 1);
+  });
+
+  it("skips the section being read, by number or by record", () => {
+    const text = "MCL 333.2221 and MCL 333.2301";
+    assert.deepEqual(
+      splitMclReferences(text, DOCS, { skipSections: new Set(["333.2221"]) })
+        .filter((piece) => piece.section)
+        .map((piece) => piece.section),
+      ["333.2301"]
+    );
+    assert.deepEqual(
+      splitMclReferences(text, DOCS, { skipDocIds: new Set(["aaa301"]) })
+        .filter((piece) => piece.section)
+        .map((piece) => piece.section),
+      ["333.2221"]
+    );
+    assert.equal(joined(text, DOCS, { skipSections: new Set(["333.2221"]) }), text);
+  });
+
+  it("is one plain piece when nothing is cited, and none for no text", () => {
+    assert.deepEqual(splitMclReferences("No citation here.", DOCS), [{ start: 0, end: 17 }]);
+    assert.deepEqual(splitMclReferences("", DOCS), []);
   });
 });

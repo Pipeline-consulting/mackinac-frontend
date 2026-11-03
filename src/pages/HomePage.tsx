@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { api, MAC_SOURCE_ID, MCL_SOURCE_ID, DropdownDepartment, DropdownBureau, DropdownChapter, DropdownStatute, DropdownSection } from "../lib/api";
 import { formatLocalDate } from "../utils/dateUtils";
 import { FeedDocumentTable } from "../components/FeedDocumentTable";
-import { useDocumentTabs } from "../components/feed/useDocumentTabs";
+import { useDocumentTabs, type OpenReaderDocument } from "../components/feed/useDocumentTabs";
 import { DocumentTabs } from "../components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
 import { MACNavigation } from "../components/library-v2/MACNavigation";
@@ -38,7 +38,7 @@ export default function HomePage() {
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
   
   // Document tabs state
-  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab, readerScroll } = useDocumentTabs();
   
   // MAC Navigation state
   const [macDepartments, setMacDepartments] = useState<DropdownDepartment[]>([]);
@@ -439,6 +439,12 @@ export default function HomePage() {
     });
   };
 
+  // A statute cited inside the document being read opens as a tab beside it (PIP-1381).
+  const openReaderDocument = useCallback<OpenReaderDocument>(
+    ({ id, title }) => openTab({ id, title, regulationId: title }),
+    [openTab]
+  );
+
   const hasOpenTabs = openTabs.length > 0;
   
   // Document list with pagination component for reuse
@@ -584,6 +590,8 @@ export default function HomePage() {
                     <DocumentViewerPanel
                       docId={activeTabId}
                       searchQuery={searchQuery}
+                      onOpenDocument={openReaderDocument}
+                      readerScroll={readerScroll}
                     />
                   </div>
                 )}

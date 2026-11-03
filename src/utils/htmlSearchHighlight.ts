@@ -1,0 +1,125 @@
+/**
+ * In-document search over HTML text (PIP-1381).
+ *
+ * A phrase is found even when a link or a bit of formatting sits inside it:
+ * "MCL 18.1364 and 18.1364a" is one match although each section is its own
+ * link. Text is joined across inline tags only; a paragraph, heading, cell or
+ * line break ends the stretch, so a match never runs from one block into the
+ * next. A match that crosses a tag is marked piece by piece, all pieces with the
+ * same match number, so the tags stay well formed.
+ *
+ * The count is the number of matches that were marked, so the "n of N" beside the
+ * search box and the marks on the page always agree.
+ */
+import { htmlParts } from "./htmlParts.ts";
+
+/** Tags that sit inside a line of text. Any other tag ends the stretch being matched. */
+const INLINE_TAGS = new Set([
+  "a", "abbr", "b", "bdi", "big", "cite", "code", "del", "dfn", "em", "font", "i", "ins",
+  "kbd", "mark", "q", "s", "small", "span", "strike", "strong", "sub", "sup", "time", "u", "var",
+]);
+/** Text inside these is never shown, so never searched. */
+const HIDDEN_TAGS = new Set(["script", "style"]);
+
+const MATCH_CLASS = "bg-yellow-200";
+const CURRENT_MATCH_CLASS = "bg-amber-400";
+
+export interface SearchMatch {
+  start: number;
+  end: number;
+}
+
+function searchPattern(query: string): RegExp {
+  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+}
+
+/** Where a query occurs in a text, case-insensitively. */
+export function findSearchMatches(text: string, query: string): SearchMatch[] {
+  if (!query || !text) return [];
+  return Array.from(text.matchAll(searchPattern(query)), (match) => ({
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+  }));
+}
+
+type Part =
+  | { kind: "text"; value: string }
+  | { kind: "other"; value: string; boundary: boolean };
+
+/** Mark every match of the query in an HTML string. */
+export function highlightHtml(
+  html: string,
+  query: string,
+  currentMatchIndex: number
+): { html: string; count: number } {
+  if (!query || !html) return { html, count: 0 };
+
+  const parts: Part[] = [];
+  let hidden = 0;
+  for (const part of htmlParts(html)) {
+    if (part.kind === "comment") {
+      parts.push({ kind: "other", value: part.value, boundary: false });
+    } else if (part.kind === "tag") {
+      const tag = part.tag;
+      if (tag && HIDDEN_TAGS.has(tag.name)) hidden = Math.max(0, hidden + (tag.closing ? -1 : 1));
+      parts.push({ kind: "other", value: part.value, boundary: !tag || !INLINE_TAGS.has(tag.name) });
+    } else {
+      parts.push(
+        hidden > 0
+          ? { kind: "other", value: part.value, boundary: false }
+          : { kind: "text", value: part.value }
+      );
+    }
+  }
+
+  const marked = parts.map((part) => part.value);
+  const pattern = searchPattern(query);
+  let count = 0;
+
+  const markStretch = (indexes: number[]) => {
+    if (indexes.length === 0) return;
+    const text = indexes.map((i) => parts[i].value).join("");
+    const matches = Array.from(text.matchAll(pattern), (match) => ({
+      start: match.index ?? 0,
+      end: (match.index ?? 0) + match[0].length,
+      number: count++,
+    }));
+    if (matches.length === 0) return;
+
+    let offset = 0;
+    let first = 0;
+    for (const i of indexes) {
+      const value = parts[i].value;
+      const from = offset;
+      const to = offset + value.length;
+      offset = to;
+      // Matches are in order; skip those that ended before this piece of text.
+      while (first < matches.length && matches[first].end <= from) first += 1;
+      let out = "";
+      let cursor = from;
+      for (let m = first; m < matches.length && matches[m].start < to; m += 1) {
+        const start = Math.max(matches[m].start, from);
+        const end = Math.min(matches[m].end, to);
+        const cls = matches[m].number === currentMatchIndex ? CURRENT_MATCH_CLASS : MATCH_CLASS;
+        out +=
+          value.slice(cursor - from, start - from) +
+          `<mark data-search-match="${matches[m].number}" class="${cls}">${value.slice(start - from, end - from)}</mark>`;
+        cursor = end;
+      }
+      marked[i] = out + value.slice(cursor - from);
+    }
+  };
+
+  let stretch: number[] = [];
+  parts.forEach((part, i) => {
+    if (part.kind === "text") {
+      stretch.push(i);
+    } else if (part.boundary) {
+      markStretch(stretch);
+      stretch = [];
+    }
+  });
+  markStretch(stretch);
+
+  return { html: marked.join(""), count };
+}
