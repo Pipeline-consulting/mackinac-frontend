@@ -68,13 +68,15 @@ const parseReferences = (content: string) => {
     references: referencesHtml(content)
   };
 };
-// What a finished answer carries on screen, the same as when its conversation is
-// reopened from history (loadConversationFromAPI): the links it cites as References,
-// and the documents the search returned as Sources. A live answer used to drop both,
-// so the Sources list and the AG notices only appeared after a reload (PIP-1418).
+// A finished answer carries the same fields as one reopened from history
+// (loadConversationFromAPI): the links it cites as References and the documents
+// the search returned as Sources (PIP-1418).
 const finalAnswerFields = (data: { answer: string; references?: string | null; sources?: unknown[] }) => ({
   answer: data.answer,
   content: data.answer,
+  // The agentic stream's final frame sends `references: ""`, so the References
+  // list comes from the answer's own links, escaped by referencesHtml. The
+  // fallback is for a stream that sends its own list.
   references: parseReferences(data.answer).references || data.references || null,
   sources: data.sources || [],
 });

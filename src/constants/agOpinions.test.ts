@@ -128,4 +128,22 @@ describe("AG notices follow the opinions an answer cites (PIP-1418)", () => {
     assert.deepEqual(notices.get("a1"), { current: false, historical: false });
     assert.deepEqual(notices.get("a2"), { current: false, historical: false });
   });
+
+  it("shows both notices when one id is carried by a current and a historical record", () => {
+    const sameIdOld = { ...OAG_6949, metadata: { ...OAG_6949.metadata, is_historical: true } };
+    assert.deepEqual(agOpinionNotices(`See ${link(OAG_6949)}.`, [OAG_6949, sameIdOld]), { current: true, historical: true });
+  });
+
+  it("gives the same notices for a long chat as for each answer read against what came before it", () => {
+    const messages = Array.from({ length: 30 }, (_, turn) => ({
+      id: `a${turn}`,
+      content: `Turn ${turn}: ${link(RETRIEVED[turn % RETRIEVED.length])}`,
+      sources: turn % 4 === 0 ? RETRIEVED : [CAPCON_1],
+    }));
+    const notices = agOpinionNoticesByMessage(messages);
+    messages.forEach((message, index) => {
+      const earlier = messages.slice(0, index + 1).flatMap((m) => m.sources);
+      assert.deepEqual(notices.get(message.id), agOpinionNotices(message.content, earlier), message.id);
+    });
+  });
 });
