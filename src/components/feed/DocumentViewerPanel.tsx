@@ -544,9 +544,8 @@ export function DocumentViewerPanel({
         </div>
       </ScrollArea>
 
-      {/* The original stays in reach while reading: the header above slides
-          away on scroll (PIP-896). A document without one shows no footer. */}
-      {transformedRegulation.sourceUrl && (
+      {/* Footer — resources panel mode */}
+      {hideSaveAction && transformedRegulation.sourceUrl && (
         <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end">
           <a
             href={transformedRegulation.sourceUrl}
