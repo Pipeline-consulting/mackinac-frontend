@@ -50,9 +50,10 @@ const AMPERSAND_ENTITY = /&amp;/gi;
  * The text as the reference matcher should see it, the same length as the
  * original so positions carry over: "MCL&nbsp;18.1364" reads "MCL      18.1364".
  * A range written with an entity ("18.1364&ndash;18.1365", "18.1364&amp;18.1365")
- * reads with the character the page shows, so its later sections link too.
+ * reads with the character it stands for, so its later sections link too. Used
+ * for HTML and plain text alike, so both read a reference the same way.
  */
-function readableText(html: string): string {
+function matchableText(html: string): string {
   return html
     .replace(NBSP_ENTITY, (entity) => " ".repeat(entity.length))
     .replace(SECTION_SIGN_ENTITY, (entity) => "§" + " ".repeat(entity.length - 1))
@@ -83,7 +84,7 @@ export function mclSectionsInHtml(html: string): string[] {
   if (!html || !/MCL/.test(html)) return [];
   const sections = new Set<string>();
   for (const node of textNodes(html)) {
-    for (const section of mclSectionsInText(readableText(node.text))) sections.add(section);
+    for (const section of mclSectionsInText(matchableText(node.text))) sections.add(section);
   }
   return [...sections];
 }
@@ -131,7 +132,7 @@ export function linkMclReferencesInHtml(
   let out = "";
   let last = 0;
   for (const node of textNodes(html)) {
-    const pieces = splitMclReferences(readableText(node.text), docs, options);
+    const pieces = splitMclReferences(matchableText(node.text), docs, options);
     if (!pieces.some((piece) => piece.section)) continue;
     out += html.slice(last, node.start);
     for (const piece of pieces) {
@@ -143,13 +144,20 @@ export function linkMclReferencesInHtml(
   return out + html.slice(last);
 }
 
+/** The sections a plain-text document cites, in order. */
+export function mclSectionsInPlainText(text: string): string[] {
+  if (!text || !/MCL/.test(text)) return [];
+  return mclSectionsInText(matchableText(text));
+}
+
 /** Cut plain text into the runs a reader renders, linking the references it can. */
 export function splitMclReaderText(
   text: string,
   docs: MclDocs,
   context: MclReaderContext = {}
 ): Array<{ text: string; section?: string; docId?: string | null }> {
-  return splitMclReferences(text, docs, skipsOf(context)).map((piece) => ({
+  // Matched on the entity-normalized copy; the runs keep the text as written.
+  return splitMclReferences(matchableText(text), docs, skipsOf(context)).map((piece) => ({
     text: text.slice(piece.start, piece.end),
     ...(piece.section
       ? { section: piece.section, docId: piece.resolution ? piece.resolution.docId : null }

@@ -20,7 +20,17 @@ export interface HtmlPart {
   tag?: HtmlTag;
 }
 
-const HTML_PART = /(<!--[\s\S]*?-->)|(<[^>]*>)|([^<]+)/g;
+// A tag starts with `<` and a name, `/`, `!` or `?`. A `>` inside a quoted
+// attribute does not end it; a tag with an unclosed quote falls back to ending
+// at the first `>`. A `<` that starts no tag ("a < b") is text, so it is never
+// lost from the output.
+const TAG_START = String.raw`<(?:\/?[A-Za-z]|!|\?)`;
+const HTML_PART = new RegExp(
+  String.raw`(<!--[\s\S]*?-->)` +
+    String.raw`|(${TAG_START}(?:[^>"']|"[^"]*"|'[^']*')*>|${TAG_START}[^>]*>)` +
+    String.raw`|([^<]+|<)`,
+  "g"
+);
 
 export function parseHtmlTag(tag: string): HtmlTag | null {
   const found = /^<(\/?)\s*([A-Za-z][\w:-]*)/.exec(tag);

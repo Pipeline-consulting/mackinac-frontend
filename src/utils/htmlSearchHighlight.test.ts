@@ -78,6 +78,46 @@ describe("highlightHtml (PIP-1381)", () => {
   });
 });
 
+describe("highlightHtml reads entities as the page shows them (PIP-1381)", () => {
+  it("finds a typed space where the page has a non-breaking space", () => {
+    const { html, count } = highlightHtml("<p>MCL&nbsp;18.1364 and MCL\u00a018.1365</p>", "MCL 18.13", 0);
+    assert.equal(count, 2);
+    assert.ok(html.includes('class="bg-amber-400">MCL&nbsp;18.13</mark>'), html);
+  });
+
+  it("finds an ampersand written as an entity and keeps the entity whole", () => {
+    const { html, count } = highlightHtml("<p>R&amp;D and R&#38;D</p>", "R&D", 0);
+    assert.equal(count, 2);
+    assert.deepEqual(marks(html).map((m) => m[3]), ["R&amp;D", "R&#38;D"]);
+  });
+
+  it("never marks inside an entity", () => {
+    for (const query of ["nbsp", "amp", "sect", "#160"]) {
+      const html = "<p>A&nbsp;B &amp; C &sect; 1 &#160;</p>";
+      const result = highlightHtml(html, query, 0);
+      assert.equal(result.count, 0, query);
+      assert.equal(result.html, html, query);
+    }
+  });
+
+  it("matches a whole entity at the edge of a match", () => {
+    const { html } = highlightHtml("<p>x&nbsp;y</p>", "x ", 0);
+    assert.deepEqual(marks(html).map((m) => m[3]), ["x&nbsp;"]);
+  });
+
+  it("leaves an entity it does not know as written", () => {
+    const { count } = highlightHtml("<p>a &foo; b</p>", "&foo;", 0);
+    assert.equal(count, 1);
+  });
+
+  it("counts the same matches the page shows across a link with an entity", () => {
+    const html = '<p><a href="/r/1">MCL&nbsp;18.1364</a> and <a href="/r/2">18.1364a</a></p>';
+    const result = highlightHtml(html, "MCL 18.1364 and 18.1364a", 0);
+    assert.equal(result.count, 1);
+    assert.equal(result.html.replace(/<\/?mark[^>]*>/g, ""), html);
+  });
+});
+
 describe("findSearchMatches (PIP-1381)", () => {
   it("gives the position of each match", () => {
     assert.deepEqual(findSearchMatches("Abc abc", "abc"), [

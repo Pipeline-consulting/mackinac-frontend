@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   linkMclReferencesInHtml,
   mclSectionsInHtml,
+  mclSectionsInPlainText,
   splitMclReaderText,
 } from "./mclReaderLinks.ts";
 import type { MclDocs, MclResolution } from "./mclReferences.ts";
@@ -173,5 +174,34 @@ describe("splitMclReaderText (PIP-1381)", () => {
   it("is one plain run when nothing is linked", () => {
     assert.deepEqual(splitMclReaderText("Plain 18.1364 text", BOTH), [{ text: "Plain 18.1364 text" }]);
     assert.deepEqual(splitMclReaderText("", BOTH), []);
+  });
+});
+
+describe("plain text reads entities like HTML does (PIP-1381)", () => {
+  const RANGE = docs({ "18.1364": found("aaa111"), "18.1365": found("ccc333") });
+
+  it("links both sections of a range joined by &amp; or an en dash entity", () => {
+    for (const text of ["MCL 18.1364 &amp; 18.1365", "MCL 18.1364&ndash;18.1365", "MCL 18.1364 &#8211; 18.1365"]) {
+      const runs = splitMclReaderText(text, RANGE);
+      assert.equal(runs.map((run) => run.text).join(""), text, text);
+      assert.deepEqual(runs.filter((run) => run.section).map((run) => run.section), ["18.1364", "18.1365"], text);
+    }
+  });
+
+  it("looks up the same sections the runs link", () => {
+    assert.deepEqual(mclSectionsInPlainText("MCL 18.1364 &amp; 18.1365"), ["18.1364", "18.1365"]);
+    assert.deepEqual(mclSectionsInPlainText("MCL&nbsp;18.1364"), ["18.1364"]);
+    assert.deepEqual(mclSectionsInPlainText("No citation"), []);
+  });
+});
+
+describe("known limit: a citation broken up by a tag (PIP-1381)", () => {
+  it("links the section before the tag and leaves the one after it as text", () => {
+    // Not seen in the statutes checked (citations sit in plain paragraph text).
+    // The second section stays readable text, never a wrong link.
+    const html = "<p>MCL 18.1364 <em>and</em> 18.1364a</p>";
+    const linked = linkMclReferencesInHtml(html, BOTH);
+    assert.match(linked, /<a [^>]*>MCL 18\.1364<\/a> <em>and<\/em> 18\.1364a<\/p>$/);
+    assert.equal(strip(linked), strip(html));
   });
 });

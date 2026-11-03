@@ -2,13 +2,14 @@ import { Fragment, useEffect, useMemo, type MouseEvent, type ReactNode } from 'r
 import { scrollToMatch } from '@/utils/textHighlighter';
 import { findSearchMatches, highlightHtml, type SearchMatch } from '@/utils/htmlSearchHighlight';
 import { useMclSectionDocs } from '@/hooks/useMclRefDocs';
-import { mclSectionsInText, type MclDocs } from '@/utils/mclReferences';
+import type { MclDocs } from '@/utils/mclReferences';
 import {
   MCL_NOT_IN_LIBRARY,
   MCL_XREF_LINK_CLASS,
   MCL_XREF_MISSING_CLASS,
   linkMclReferencesInHtml,
   mclSectionsInHtml,
+  mclSectionsInPlainText,
   splitMclReaderText,
 } from '@/utils/mclReaderLinks';
 import type { OpenReaderDocument } from '@/components/feed/useDocumentTabs';
@@ -37,35 +38,43 @@ function isHtmlContent(value: string): boolean {
   return trimmed.length > 0 && /<\s*\/?\s*[a-z][^>]*>/i.test(trimmed);
 }
 
-/** A run of plain text with the search matches inside it marked (a match may continue into the next run). */
-function markedRun(
-  run: string,
-  runStart: number,
+/**
+ * Each run of plain text with the search matches inside it marked. A match can
+ * run from one run into the next (a phrase through a link); its pieces share the
+ * match number.
+ */
+function markRuns(
+  runs: ReadonlyArray<{ text: string }>,
   matches: SearchMatch[],
-  currentMatchIndex: number,
-  firstMatch: number
-): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  const runEnd = runStart + run.length;
-  let cursor = runStart;
-  for (let m = firstMatch; m < matches.length && matches[m].start < runEnd; m += 1) {
-    if (matches[m].end <= runStart) continue;
-    const start = Math.max(matches[m].start, runStart);
-    const end = Math.min(matches[m].end, runEnd);
-    if (start > cursor) nodes.push(run.slice(cursor - runStart, start - runStart));
-    nodes.push(
-      <mark
-        key={m}
-        data-search-match={m}
-        className={m === currentMatchIndex ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}
-      >
-        {run.slice(start - runStart, end - runStart)}
-      </mark>
-    );
-    cursor = end;
-  }
-  if (cursor < runEnd) nodes.push(run.slice(cursor - runStart));
-  return nodes;
+  currentMatchIndex: number
+): ReactNode[][] {
+  let runStart = 0;
+  let first = 0;
+  return runs.map((run) => {
+    const runEnd = runStart + run.text.length;
+    // Matches are in order; skip those that ended before this run.
+    while (first < matches.length && matches[first].end <= runStart) first += 1;
+    const nodes: ReactNode[] = [];
+    let cursor = runStart;
+    for (let m = first; m < matches.length && matches[m].start < runEnd; m += 1) {
+      const start = Math.max(matches[m].start, runStart);
+      const end = Math.min(matches[m].end, runEnd);
+      if (start > cursor) nodes.push(run.text.slice(cursor - runStart, start - runStart));
+      nodes.push(
+        <mark
+          key={m}
+          data-search-match={m}
+          className={m === currentMatchIndex ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}
+        >
+          {run.text.slice(start - runStart, end - runStart)}
+        </mark>
+      );
+      cursor = end;
+    }
+    if (cursor < runEnd) nodes.push(run.text.slice(cursor - runStart));
+    runStart = runEnd;
+    return nodes;
+  });
 }
 
 function CitationHeader({
@@ -124,7 +133,7 @@ export function MCLDocumentFormatter({
   // for the session, then linked in place of the plain citation.
   const sections = useMemo(() => {
     if (!linkReferences || !content) return NO_SECTIONS;
-    return isHtml ? mclSectionsInHtml(content) : mclSectionsInText(content);
+    return isHtml ? mclSectionsInHtml(content) : mclSectionsInPlainText(content);
   }, [content, isHtml, linkReferences]);
   const looked = useMclSectionDocs(sections);
   const mclDocs = linkReferences ? looked : NO_DOCS;
@@ -165,6 +174,10 @@ export function MCLDocumentFormatter({
     [isHtml, content, searchQuery]
   );
   const matchCount = highlighted ? highlighted.count : textMatches.length;
+  const markedRuns = useMemo(
+    () => markRuns(textRuns, textMatches, currentMatchIndex),
+    [textRuns, textMatches, currentMatchIndex]
+  );
 
   useEffect(() => {
     if (!onMatchesFound) return;
@@ -233,8 +246,6 @@ export function MCLDocumentFormatter({
   // Plain-text MCL content does not carry excerpt/act headers the HTML path can
   // duplicate, so the showFullCitationHeader / showMclOnlyHeader dedup logic
   // above does not apply — render CitationHeader whenever citation fields exist.
-  let runStart = 0;
-  let firstMatch = 0;
   return (
     <div className="legal-document">
       {(actDescription || actDocument || sectionNumber) && (
@@ -250,9 +261,7 @@ export function MCLDocumentFormatter({
             may already have split its text nodes, which React cannot reconcile. */}
         <p key={linkedVersion} className="legal-paragraph whitespace-pre-line">
           {textRuns.map((run, index) => {
-            while (firstMatch < textMatches.length && textMatches[firstMatch].end <= runStart) firstMatch += 1;
-            const shown = markedRun(run.text, runStart, textMatches, currentMatchIndex, firstMatch);
-            runStart += run.text.length;
+            const shown = markedRuns[index];
             if (!run.section) return <Fragment key={index}>{shown}</Fragment>;
             if (run.docId === null || run.docId === undefined) {
               return (

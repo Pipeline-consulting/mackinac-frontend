@@ -10,6 +10,10 @@
  *
  * The count is the number of matches that were marked, so the "n of N" beside the
  * search box and the marks on the page always agree.
+ *
+ * Entities are matched as the character they show: "MCL&nbsp;18.1364" is found by
+ * "MCL 18.1364", and a mark never starts or ends inside an entity, so a search for
+ * "nbsp" or "amp" cannot break one.
  */
 import { htmlParts } from "./htmlParts.ts";
 
@@ -40,6 +44,52 @@ export function findSearchMatches(text: string, query: string): SearchMatch[] {
     start: match.index ?? 0,
     end: (match.index ?? 0) + match[0].length,
   }));
+}
+
+// Entities a statute's text can carry, as the character the page shows. A
+// non-breaking space reads as a space, so a typed space finds it.
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sect: "§", ndash: "–", mdash: "—",
+};
+const ENTITY = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,31}));/gi;
+
+function entityChar(match: RegExpMatchArray): string | null {
+  const [, decimal, hex, name] = match;
+  if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? null;
+  const code = decimal ? Number(decimal) : parseInt(hex, 16);
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return null;
+  return code === 0xa0 ? " " : String.fromCodePoint(code);
+}
+
+/**
+ * A text node as the reader sees it, with where each character starts in the
+ * raw text (and its end at the last index), so a match maps back to whole
+ * entities. An entity it does not know stays as written.
+ */
+function searchableText(raw: string): { text: string; at: number[] } {
+  let text = "";
+  const at: number[] = [];
+  let last = 0;
+  const copy = (from: number, to: number) => {
+    for (let i = from; i < to; i += 1) {
+      text += raw[i] === "\u00a0" ? " " : raw[i];
+      at.push(i);
+    }
+  };
+  for (const match of raw.matchAll(ENTITY)) {
+    const char = entityChar(match);
+    if (char === null) continue;
+    const index = match.index ?? 0;
+    copy(last, index);
+    for (const unit of char.split("")) {
+      text += unit;
+      at.push(index);
+    }
+    last = index + match[0].length;
+  }
+  copy(last, raw.length);
+  at.push(raw.length);
+  return { text, at };
 }
 
 type Part =
@@ -78,7 +128,8 @@ export function highlightHtml(
 
   const markStretch = (indexes: number[]) => {
     if (indexes.length === 0) return;
-    const text = indexes.map((i) => parts[i].value).join("");
+    const shown = indexes.map((i) => searchableText(parts[i].value));
+    const text = shown.map((piece) => piece.text).join("");
     const matches = Array.from(text.matchAll(pattern), (match) => ({
       start: match.index ?? 0,
       end: (match.index ?? 0) + match[0].length,
@@ -88,26 +139,28 @@ export function highlightHtml(
 
     let offset = 0;
     let first = 0;
-    for (const i of indexes) {
+    indexes.forEach((i, piece) => {
       const value = parts[i].value;
+      const { text: pieceText, at } = shown[piece];
+      // Positions below are in the shown text; `at` turns them into raw ones.
       const from = offset;
-      const to = offset + value.length;
+      const to = offset + pieceText.length;
       offset = to;
       // Matches are in order; skip those that ended before this piece of text.
       while (first < matches.length && matches[first].end <= from) first += 1;
       let out = "";
-      let cursor = from;
+      let cursor = 0;
       for (let m = first; m < matches.length && matches[m].start < to; m += 1) {
-        const start = Math.max(matches[m].start, from);
-        const end = Math.min(matches[m].end, to);
+        const start = at[Math.max(matches[m].start, from) - from];
+        const end = at[Math.min(matches[m].end, to) - from];
         const cls = matches[m].number === currentMatchIndex ? CURRENT_MATCH_CLASS : MATCH_CLASS;
         out +=
-          value.slice(cursor - from, start - from) +
-          `<mark data-search-match="${matches[m].number}" class="${cls}">${value.slice(start - from, end - from)}</mark>`;
+          value.slice(cursor, start) +
+          `<mark data-search-match="${matches[m].number}" class="${cls}">${value.slice(start, end)}</mark>`;
         cursor = end;
       }
-      marked[i] = out + value.slice(cursor - from);
-    }
+      marked[i] = out + value.slice(cursor);
+    });
   };
 
   let stretch: number[] = [];
