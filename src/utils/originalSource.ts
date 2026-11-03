@@ -12,6 +12,21 @@ const MAC = "Michigan Administrative Code";
 type Fields = Record<string, unknown> | null | undefined;
 
 /**
+ * A web address that is not one of this app's reader pages (a path starting
+ * with `/regulation/`, on any host: the app runs under more than one). The
+ * backend applies the same rule to the `source_url` it sends.
+ */
+function originalOrUndefined(value: unknown): string | undefined {
+  const url = httpUrlOrUndefined(typeof value === "string" ? value : undefined);
+  if (!url) return undefined;
+  try {
+    return new URL(url).pathname.startsWith("/regulation/") ? undefined : url;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The first stored web address among the records, looked up field by field:
  * `source_url`, then `original_url`, then `url`. A stored path that is not a
  * web address (a `preservica:` file, the app's own `/regulation/` page) is
@@ -20,8 +35,8 @@ type Fields = Record<string, unknown> | null | undefined;
 export function storedOriginalUrl(...records: Fields[]): string | undefined {
   for (const field of ["source_url", "original_url", "url"]) {
     for (const record of records) {
-      const url = httpUrlOrUndefined(typeof record?.[field] === "string" ? (record[field] as string) : undefined);
-      if (url && !/\/regulation\//.test(url)) return url;
+      const url = originalOrUndefined(record?.[field]);
+      if (url) return url;
     }
   }
   return undefined;
@@ -42,9 +57,7 @@ export function originalUrlForChatSource(source: unknown): string | undefined {
   const metadata = (record.metadata && typeof record.metadata === "object"
     ? record.metadata
     : {}) as Record<string, unknown>;
-  const stored = httpUrlOrUndefined(
-    typeof metadata.source_url === "string" ? metadata.source_url : undefined
-  );
+  const stored = originalOrUndefined(metadata.source_url);
   if (stored) return stored;
 
   const kind = String(metadata.source || record.source || "");

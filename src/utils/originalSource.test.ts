@@ -22,9 +22,27 @@ describe("storedOriginalUrl (PIP-896)", () => {
     assert.equal(storedOriginalUrl({ source_url: "  " }, null, undefined), undefined);
     assert.equal(storedOriginalUrl({ source_url: 12 as unknown as string }), undefined);
   });
+
+  it("keeps a site whose path only contains the word regulation", () => {
+    const page = "https://www.michigan.gov/lara/bureau-list/regulation/rules";
+    assert.equal(storedOriginalUrl({ source_url: page }), page);
+  });
+
+  it("keeps the exact record a statute's stored address names", () => {
+    const amended = "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-388-1764l-amended";
+    assert.equal(storedOriginalUrl({ source_url: amended, section_number: "388.1764l" }), amended);
+  });
 });
 
 describe("originalUrlForChatSource (PIP-896)", () => {
+  it("never links the app's own reader page, whatever the host", () => {
+    assert.equal(originalUrlForChatSource({ metadata: { source_url: "https://staging.example/regulation/abc" } }), undefined);
+    assert.equal(
+      originalUrlForChatSource({ metadata: { source: "Michigan Compiled Laws", citation_label: "MCL 1.1", source_url: "https://research.mackinac.org/regulation/x" } }),
+      "https://legislature.mi.gov/Laws/MCL?objectName=MCL-1-1"
+    );
+  });
+
   it("uses the address the backend sends", () => {
     assert.equal(
       originalUrlForChatSource({ metadata: { source: "Michigan Attorney General Opinions", source_url: OAG } }),

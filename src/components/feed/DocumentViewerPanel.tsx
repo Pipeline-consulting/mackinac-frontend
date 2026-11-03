@@ -271,12 +271,17 @@ export function DocumentViewerPanel({
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      // The original: its own page or file on the web, opened in a new tab (PIP-896).
-      sourceUrl: viewerChrome?.sourceUrl || constructSourceUrl(
-        documentData.source || content.source,
-        documentData.section_number || content.section_number,
-        storedOriginalUrl(content, documentData)
-      ),
+      // The original: its own page or file on the web, opened in a new tab
+      // (PIP-896). The stored address comes first: it names the exact record
+      // ("mcl-206-30b", "mcl-388-1764l-amended") where one built from the
+      // section number would not, and it is what chat's Sources list links.
+      sourceUrl: viewerChrome?.sourceUrl
+        || storedOriginalUrl(content, documentData)
+        || constructSourceUrl(
+          documentData.source || content.source,
+          documentData.section_number || content.section_number,
+          undefined
+        ),
       bureau: documentData.bureau,
       section_number: fiscal
         ? ''
