@@ -26,13 +26,13 @@ import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import { constructSourceUrl } from "@/utils/urlUtils";
+import { storedOriginalUrl } from "@/utils/originalSource";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { billViewerChrome } from "@/utils/formatBillDocument";
 import { agOpinionViewerChrome, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
-import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DocumentViewerPanelProps {
@@ -51,17 +51,6 @@ export function DocumentViewerPanel({
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
-  const { openResource } = useResourcePanel();
-
-  const handleExternalSourceClick = (
-    e: React.MouseEvent,
-    sourceUrl: string,
-    label?: string
-  ) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    openResource({ url: sourceUrl, title: label });
-  };
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(docId);
@@ -282,10 +271,11 @@ export function DocumentViewerPanel({
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
+      // The original: its own page or file on the web, opened in a new tab (PIP-896).
       sourceUrl: viewerChrome?.sourceUrl || constructSourceUrl(
         documentData.source || content.source,
         documentData.section_number || content.section_number,
-        content.source_url || documentData.source_url
+        storedOriginalUrl(content, documentData)
       ),
       bureau: documentData.bureau,
       section_number: fiscal
@@ -508,20 +498,11 @@ export function DocumentViewerPanel({
                     href={transformedRegulation.sourceUrl} 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    onClick={(e) =>
-                      handleExternalSourceClick(
-                        e,
-                        transformedRegulation.sourceUrl!,
-                        transformedRegulation.section_number
-                          ? `§ ${transformedRegulation.section_number}`
-                          : transformedRegulation.title
-                      )
-                    }
                     className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline shrink-0"
                   >
                     {isFiscalAnalysisDocument(documentData || transformedRegulation)
                       ? "Official PDF"
-                      : "Source"}
+                      : "Original source"}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </>
@@ -563,26 +544,20 @@ export function DocumentViewerPanel({
         </div>
       </ScrollArea>
 
-      {/* Footer — resources panel mode */}
-      {hideSaveAction && transformedRegulation.sourceUrl && (
+      {/* The original stays in reach while reading: the header above slides
+          away on scroll (PIP-896). A document without one shows no footer. */}
+      {transformedRegulation.sourceUrl && (
         <div className="shrink-0 border-t border-border px-4 py-3 flex items-center justify-end">
           <a
             href={transformedRegulation.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) =>
-              handleExternalSourceClick(
-                e,
-                transformedRegulation.sourceUrl!,
-                transformedRegulation.section_number
-                  ? `§ ${transformedRegulation.section_number}`
-                  : transformedRegulation.title
-              )
-            }
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            Open Source
+            {isFiscalAnalysisDocument(documentData || transformedRegulation)
+              ? "Official PDF"
+              : "Original source"}
           </a>
         </div>
       )}
