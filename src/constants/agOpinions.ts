@@ -36,16 +36,11 @@ type AgSource = {
     url?: unknown;
     source?: string;
     is_historical?: boolean | string;
-    document_type?: string;
   } | null;
 } | null;
 
-function sourceMetadata(source: unknown): AgSource {
-  return (source as AgSource) ?? null;
-}
-
-/** The document id in a link: /regulation/<id>, /document/<id> or ?doc_id=<id>. */
-const DOC_ID_IN_LINK = /(?:\/(?:regulation|document)\/|[?&]doc_id=)([\w-]+)/g;
+/** The document id in a link: /regulation/<id>, /document/<id> or ?doc_id=<id> (raw or `&amp;`-escaped). */
+const DOC_ID_IN_LINK = /(?:\/(?:regulation|document)\/|[?&;]doc_id=)([\w-]+)/g;
 
 /** Ids of the documents a text links to, whether as a markdown link, an anchor or a bare URL. */
 function docIdsLinkedIn(text: unknown): Set<string> {
@@ -60,15 +55,45 @@ function sourceDocIds(source: AgSource): string[] {
   return [...direct, ...urls.flatMap((url) => [...docIdsLinkedIn(url)])];
 }
 
-/** The AG opinions an answer links to. A retrieved one it does not link to is left out. */
-function citedAgSources(answer: unknown, sources: unknown): NonNullable<AgSource>[] {
-  if (!Array.isArray(sources)) return [];
+export type AgNotices = { current: boolean; historical: boolean };
+
+const NO_NOTICES: AgNotices = { current: false, historical: false };
+
+/**
+ * Which notices an answer needs: one for each kind of AG opinion it links to. A
+ * retrieved opinion it does not link to needs none. `sources` is what describes
+ * the linked documents.
+ */
+export function agOpinionNotices(answer: unknown, sources: unknown): AgNotices {
+  if (!Array.isArray(sources)) return NO_NOTICES;
   const linked = docIdsLinkedIn(answer);
-  if (linked.size === 0) return [];
-  return sources
-    .map(sourceMetadata)
-    .filter((source): source is NonNullable<AgSource> => source?.metadata?.source === AG_OPINIONS_SOURCE)
-    .filter((source) => sourceDocIds(source).some((id) => linked.has(id)));
+  if (linked.size === 0) return NO_NOTICES;
+  const cited = (sources as AgSource[]).filter(
+    (source): source is NonNullable<AgSource> =>
+      source?.metadata?.source === AG_OPINIONS_SOURCE && sourceDocIds(source).some((id) => linked.has(id))
+  );
+  return {
+    current: cited.some((source) => !isHistoricalAgRecord(source.metadata)),
+    historical: cited.some((source) => isHistoricalAgRecord(source.metadata)),
+  };
+}
+
+/**
+ * The notices for each message of a chat. An answer can link an opinion an earlier
+ * turn retrieved (the model sees the earlier answers, but each turn's sources hold
+ * only what that turn searched), so every answer is read against the sources of
+ * the conversation up to and including it.
+ */
+export function agOpinionNoticesByMessage(
+  messages: ReadonlyArray<{ id: string; content?: unknown; sources?: unknown }>
+): Map<string, AgNotices> {
+  const notices = new Map<string, AgNotices>();
+  const sourcesSoFar: unknown[] = [];
+  for (const message of messages) {
+    if (Array.isArray(message.sources)) sourcesSoFar.push(...message.sources);
+    notices.set(message.id, agOpinionNotices(message.content, sourcesSoFar));
+  }
+  return notices;
 }
 
 type HistoricalLike = {
@@ -81,14 +106,4 @@ export function isHistoricalAgRecord(doc: HistoricalLike): boolean {
   if (!doc) return false;
   if (doc.is_historical === true || doc.is_historical === 'true') return true;
   return doc.document_type === 'ag_historical_report';
-}
-
-/** The answer cites a current michigan.gov opinion, not one of the 1838–1962 bound reports. */
-export function citesCurrentAgOpinion(answer: unknown, sources: unknown): boolean {
-  return citedAgSources(answer, sources).some((source) => !isHistoricalAgRecord(source.metadata));
-}
-
-/** The answer cites a letter or book from the 1838–1962 bound reports. */
-export function citesHistoricalAgOpinion(answer: unknown, sources: unknown): boolean {
-  return citedAgSources(answer, sources).some((source) => isHistoricalAgRecord(source.metadata));
 }

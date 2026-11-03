@@ -381,7 +381,7 @@ const ALLOWED_URL_SCHEME = /^(?:https?|mailto):/i;
 const ANY_URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 /** A relative href, or one with an allowed scheme. */
-function isSafeHref(href: string): boolean {
+export function isSafeHref(href: string): boolean {
   // Browsers ignore control characters and spaces inside a scheme ("java\tscript:").
   // eslint-disable-next-line no-control-regex
   const url = String(href || "").replace(/[\u0000-\u0020]/g, "");

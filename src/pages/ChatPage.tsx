@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -31,7 +31,7 @@ import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
 import { linkMclReferences, splitStoppedAnswer } from "@/utils/mclReferences";
 import { ChatSearch, type ChatSearchHandle } from "@/components/chat/ChatSearch";
 import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
-import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, citesCurrentAgOpinion, citesHistoricalAgOpinion } from "@/constants/agOpinions";
+import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, agOpinionNoticesByMessage } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -57,29 +57,15 @@ import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
+import { referencesHtml } from "@/utils/chatReferences";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
-  // Simple reference parser - extracts references/citations from content
-  const referencePattern = /\[([^\]]+)\]\(([^)]+)\)/g;
-  const foundReferences: Array<{
-    title: string;
-    url: string;
-  }> = [];
-  let match: RegExpExecArray | null;
-  while ((match = referencePattern.exec(content)) !== null) {
-    foundReferences.push({
-      title: match[1],
-      url: match[2]
-    });
-  }
-
   // The links stay in the answer as well: copying the answer needs them to
   // keep its citations as hyperlinks and footnotes (PIP-1399).
-  const references = foundReferences.length > 0 ? foundReferences.map(ref => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}</a>`).join('<br>') : null;
   return {
     content,
-    references
+    references: referencesHtml(content)
   };
 };
 // What a finished answer carries on screen, the same as when its conversation is
@@ -286,6 +272,7 @@ export default function ChatPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
+  const agNotices = useMemo(() => agOpinionNoticesByMessage(messages), [messages]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -1992,17 +1979,18 @@ export default function ChatPage() {
               if (msg.id === messageId) {
                 const updatedVersions = [...(msg.versions || [])];
                 const currentIdx = msg.currentVersionIndex ?? 0;
-                
+                const fields = finalAnswerFields(data);
+
                 updatedVersions[currentIdx] = {
                   ...updatedVersions[currentIdx],
-                  ...finalAnswerFields(data),
+                  ...fields,
                   timestamp: new Date()
                 };
-                
-                return { 
-                  ...msg, 
+
+                return {
+                  ...msg,
                   versions: updatedVersions,
-                  ...finalAnswerFields(data),
+                  ...fields,
                   streamingAnswer: undefined,
                   isStreaming: false 
                 };
@@ -2545,13 +2533,13 @@ export default function ChatPage() {
                     caveat has to be visible without expanding Sources. It
                     follows the AG opinions the answer links to, not the ones
                     the search merely returned (PIP-1418). */}
-                {citesCurrentAgOpinion(message.content, message.sources) && (
+                {agNotices.get(message.id)?.current && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_OPINION_DISCLAIMER}</span>
                   </div>
                 )}
-                {citesHistoricalAgOpinion(message.content, message.sources) && (
+                {agNotices.get(message.id)?.historical && (
                   <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
                     <Info className="mt-px h-3 w-3 shrink-0" />
                     <span>{AG_HISTORICAL_DISCLAIMER}</span>
