@@ -18,7 +18,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 
 ### Technical details
 - Full commit range: `v0.3.30..v0.3.31`
-- Diff summary: 63 files changed, 3933 insertions(+), 464 deletions(-), plus this changelog.
+- Diff summary: 64 files changed, 3983 insertions(+), 464 deletions(-).
 - Bill Tracker role (PIP-1511): `src/lib/roles.ts`, `src/pages/SettingsPage.tsx`, `src/components/ProtectedRoute.tsx`, `supabase/functions/_shared/billTrackerAccess.ts`. Migration `supabase/migrations/20261104120000_bill_tracker_follows_role.sql` (not applied on production).
 - Original source (PIP-896): `src/utils/originalSource.ts`, `src/components/feed/DocumentViewerPanel.tsx`, `src/pages/RegulationDetailsPage.tsx`, `src/pages/ChatPage.tsx`, `src/components/DocumentLinkWrapper.tsx`. Tests: `src/utils/originalSource.test.ts`.
 - Reader cross-references (PIP-1381): `src/utils/mclReaderLinks.ts`, `src/utils/htmlSearchHighlight.ts`, `src/utils/htmlParts.ts`, `src/utils/readerScroll.ts`, `src/hooks/useRetainedScroll.ts`, `src/components/MCLDocumentFormatter.tsx`, `src/components/feed/DocumentViewerPanel.tsx`, `src/components/highlights/HighlightedContent.tsx`. Tests alongside those utils.
