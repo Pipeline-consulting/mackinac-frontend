@@ -512,3 +512,51 @@ describe("text that is not Markdown (PIP-1381)", () => {
     assert.deepEqual(splitMclReferences("", DOCS), []);
   });
 });
+
+describe("one link per section in each line (PIP-1070)", () => {
+  it("links only the first mention of a section in a line", () => {
+    assert.equal(
+      linkMclReferences("MCL 333.2221 sets it, and MCL 333.2221 also limits it.", DOCS),
+      "[MCL 333.2221](/regulation/aaa111) sets it, and MCL 333.2221 also limits it."
+    );
+  });
+
+  it("links the first mention again in each line or bullet", () => {
+    assert.equal(
+      linkMclReferences("- MCL 333.2221 sets it.\n- MCL 333.2221 limits it.", DOCS),
+      "- [MCL 333.2221](/regulation/aaa111) sets it.\n- [MCL 333.2221](/regulation/aaa111) limits it."
+    );
+  });
+
+  it("does not link a mention when the line already links that section", () => {
+    const text = "MCL 333.2221 sets it ([MCL 333.2221](/regulation/aaa111)).";
+    assert.equal(linkMclReferences(text, DOCS), text);
+  });
+
+  it("still links each different section in the same line", () => {
+    assert.equal(
+      linkMclReferences("MCL 333.2221 and MCL 333.2301, then MCL 333.2221 again.", DOCS),
+      "[MCL 333.2221](/regulation/aaa111) and [MCL 333.2301](/regulation/aaa301), then MCL 333.2221 again."
+    );
+  });
+
+  it("leaves code alone across lines", () => {
+    const text = "```\nMCL 333.2221\n```\nMCL 333.2221 here.";
+    assert.equal(linkMclReferences(text, DOCS), "```\nMCL 333.2221\n```\n[MCL 333.2221](/regulation/aaa111) here.");
+  });
+
+  it("keeps a link whose label runs onto the next line whole", () => {
+    const text = "[MCL 333.2221\n(Public Health Code)](/regulation/aaa111) applies.";
+    assert.equal(linkMclReferences(text, DOCS), text);
+  });
+
+  it("counts a line with inline code as one line", () => {
+    assert.equal(
+      linkMclReferences("MCL 333.2221 sets `x` and MCL 333.2221 again.", DOCS),
+      "[MCL 333.2221](/regulation/aaa111) sets `x` and MCL 333.2221 again."
+    );
+    const linked = "MCL 333.2221 `x` ([MCL 333.2221](/regulation/aaa111)).";
+    assert.equal(linkMclReferences(linked, DOCS), linked);
+  });
+});
+
