@@ -16,6 +16,7 @@ interface DocumentLinkWrapperProps
  * - Shift + click
  * - Middle mouse button (button === 1)
  * - Native browser "Open Link in New Tab" via right-click (we don't preventDefault on contextmenu)
+ * - A link marked `data-open-in-new-tab` (a document's original source, PIP-896)
  *
  * Also cleans what a selection copy puts on the clipboard: presentation styles
  * go so pasting into Word does not introduce unwanted borders (PIP-797), and
@@ -31,6 +32,9 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
 
       const rawHref = link.getAttribute("href");
       if (!rawHref) return;
+
+      // The original source opens in a browser tab, not the preview panel.
+      if (link.hasAttribute("data-open-in-new-tab")) return;
 
       // Only intercept external http/https links — let internal paths and fragments work normally
       if (!rawHref.startsWith("http://") && !rawHref.startsWith("https://")) return;

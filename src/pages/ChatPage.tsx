@@ -57,6 +57,7 @@ import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
+import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referencesHtml } from "@/utils/chatReferences";
 
 // Utility functions for parsing content
@@ -2492,8 +2493,11 @@ export default function ChatPage() {
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
                       const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
+                      // Its own page or file on the web, beside the in-app reader link (PIP-896).
+                      const originalUrl = originalUrlForChatSource(source);
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           {sourceUrl ? (
                             <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
                               if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -2522,6 +2526,20 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
+                          {originalUrl && (
+                            <a
+                              href={originalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-open-in-new-tab
+                              className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                              aria-label={`Original source of ${sourceTitle} (opens in a new tab)`}
+                            >
+                              Original
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          </div>
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
                             {sourceSnippetText(source.content).slice(0, 150)}...
                           </div>}
