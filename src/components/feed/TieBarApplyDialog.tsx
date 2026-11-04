@@ -16,8 +16,11 @@ import { cn } from "@/lib/utils";
 import {
   DEPARTMENT_LABELS,
   POSITION_OPTIONS,
+  isUnsetFieldValue,
   priorityLabel,
+  sameFieldValue,
   type BillDepartment,
+  type BillFieldValue,
   type BillPriority,
   type McppPositionValue,
 } from "@/data/bills";
@@ -28,15 +31,17 @@ import type { TieBarPackage } from "@/lib/tieBars";
 export type TieBarChange =
   | { field: "position"; value: McppPositionValue | null }
   | { field: "priority"; value: BillPriority | null }
-  | { field: "department"; value: BillDepartment | null };
+  | { field: "departments"; value: BillDepartment[] };
 
-function valueLabel(field: TieBarChange["field"], value: string | null): string {
-  if (value === null) return field === "department" ? "Unassigned" : "Not set";
+function valueLabel(field: TieBarChange["field"], value: BillFieldValue): string {
+  if (isUnsetFieldValue(value)) return field === "departments" ? "Unassigned" : "Not set";
+  if (typeof value !== "string") {
+    return value.map((slug) => DEPARTMENT_LABELS[slug as BillDepartment] ?? slug).join(", ");
+  }
   if (field === "position") {
     return POSITION_OPTIONS.find((option) => option.value === value)?.label ?? value;
   }
-  if (field === "priority") return priorityLabel(value);
-  return DEPARTMENT_LABELS[value as BillDepartment] ?? value;
+  return priorityLabel(value);
 }
 
 interface TieBarApplyDialogProps {
@@ -51,7 +56,7 @@ interface TieBarApplyDialogProps {
 }
 
 /**
- * Save a position, priority or department on a tie-barred bill, and offer the
+ * Save a position, priority or departments on a tie-barred bill, and offer the
  * rest of its package (PIP-1316). Bills already set to a different value are
  * listed with that value and are not overwritten unless the user ticks them.
  *
@@ -88,7 +93,7 @@ export function TieBarApplyDialog({
   const hasPackage = Boolean(pkg);
 
   const field = change?.field ?? "position";
-  const value = change?.value ?? null;
+  const value: BillFieldValue = change?.value ?? null;
 
   // Each opening (and the package arriving, if it was still loading) reads
   // the bills fresh and resets the defaults.
@@ -119,7 +124,7 @@ export function TieBarApplyDialog({
     const next = new Set<string>();
     for (const member of others) {
       const state = member.id ? states.data?.get(member.id) : undefined;
-      if (state && state[field] === null && value !== null) next.add(state.id);
+      if (state && isUnsetFieldValue(state[field]) && !isUnsetFieldValue(value)) next.add(state.id);
     }
     setSelected(next);
   }, [open, fresh, others, states.data, field, value]);
@@ -138,7 +143,7 @@ export function TieBarApplyDialog({
     fresh &&
     trackedOthers.some((member) => {
       const current = states.data?.get(member.id!)?.[field] ?? null;
-      return current !== null && current !== value;
+      return !isUnsetFieldValue(current) && !sameFieldValue(current, value);
     });
 
   const handleSave = () => {
@@ -167,7 +172,9 @@ export function TieBarApplyDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // Not dismissable while the package save runs, so the Department list
+    // behind it cannot be opened for a second edit before the save lands.
+    <Dialog open={open} onOpenChange={(next) => !save.isPending && onOpenChange(next)}>
       <DialogContent
         className="sm:max-w-lg"
         // The feed card around a trigger opens the bill on click and Enter;
@@ -177,7 +184,7 @@ export function TieBarApplyDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {value === null
+            {isUnsetFieldValue(value)
               ? `Clear ${field} on ${billNumber}`
               : `Set ${field} to ${valueLabel(field, value)} on ${billNumber}`}
           </DialogTitle>
@@ -233,8 +240,8 @@ export function TieBarApplyDialog({
                   );
                 }
                 const current = state[field];
-                const same = current === value;
-                const conflict = !same && current !== null;
+                const same = sameFieldValue(current, value);
+                const conflict = !same && !isUnsetFieldValue(current);
                 const checked = selected.has(state.id);
                 return (
                   <label
@@ -261,7 +268,7 @@ export function TieBarApplyDialog({
                             ? checked
                               ? `${valueLabel(field, current)} → ${valueLabel(field, value)}`
                               : `Currently ${valueLabel(field, current)}. Tick to change it.`
-                            : value === null
+                            : isUnsetFieldValue(value)
                               ? "Not set"
                               : `Not set → ${valueLabel(field, value)}`}
                       </span>
@@ -277,7 +284,12 @@ export function TieBarApplyDialog({
         )}
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button type="button" onClick={handleSave} disabled={save.isPending || waiting}>

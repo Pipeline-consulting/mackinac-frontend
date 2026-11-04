@@ -12,6 +12,10 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   }
 })
 
+export function supabaseFunctionUrl(name: string): string {
+  return `${supabaseUrl.replace(/\/$/, '')}/functions/v1/${name}`
+}
+
 // Add debug logging
 console.log('Supabase URL:', supabaseUrl)
 console.log('Supabase configured') 

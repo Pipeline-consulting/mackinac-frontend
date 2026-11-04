@@ -110,15 +110,60 @@ export const DEPARTMENT_LABELS: Record<BillDepartment, string> =
     DEPARTMENT_OPTIONS.map(({ value, label }) => [value, label])
   ) as Record<BillDepartment, string>;
 
-/** Filter value for the department control. */
-export type DepartmentFilter = BillDepartment | "all";
+/**
+ * Departments the feed is narrowed to; a bill matches when it has any of them.
+ * Empty means every department.
+ */
+export type DepartmentFilter = BillDepartment[];
+
+const DEPARTMENT_ORDER = new Map<string, number>(
+  DEPARTMENT_OPTIONS.map(({ value }, index) => [value, index])
+);
 
 /**
- * Sentinel for the "clear the department" option in a Select.
- * Radix reserves the empty string for the placeholder, so a real value is
- * needed to represent "unassign this bill" (schema: the empty array).
+ * The known departments in `values`, once each, in taxonomy order. Stored
+ * arrays, filters and URLs all go through this so two lists with the same
+ * departments are the same list.
  */
-export const DEPARTMENT_UNASSIGNED = "__unassigned__" as const;
+export function normalizeDepartments(
+  values: readonly string[] | null | undefined
+): BillDepartment[] {
+  return [...new Set(values ?? [])]
+    .filter((value) => DEPARTMENT_ORDER.has(value))
+    .sort((a, b) => DEPARTMENT_ORDER.get(a)! - DEPARTMENT_ORDER.get(b)!) as BillDepartment[];
+}
+
+/** `?department=labor,fiscal`. A single slug and the old `all` still read. */
+export function parseDepartmentParam(value: string | null): DepartmentFilter {
+  return normalizeDepartments(value?.split(","));
+}
+
+export function formatDepartmentParam(departments: readonly string[]): string {
+  return normalizeDepartments(departments).join(",");
+}
+
+/** A position, priority or department value as the apply-to-package flow sees it. */
+export type BillFieldValue = string | readonly string[] | null;
+
+/** Unset is null, or no departments. */
+export function isUnsetFieldValue(value: BillFieldValue): boolean {
+  return value === null || (typeof value !== "string" && value.length === 0);
+}
+
+/** Departments are the same when they hold the same slugs, in any order. */
+export function sameFieldValue(a: BillFieldValue, b: BillFieldValue): boolean {
+  if (isUnsetFieldValue(a) || isUnsetFieldValue(b)) {
+    return isUnsetFieldValue(a) && isUnsetFieldValue(b);
+  }
+  if (typeof a === "string" || typeof b === "string") return a === b;
+  return formatDepartmentParam(a) === formatDepartmentParam(b);
+}
+
+/**
+ * How many department chips fit on a feed card before the rest collapse into
+ * a "+n" chip. Two keeps the row on a line next to the status chip.
+ */
+export const FEED_CARD_DEPARTMENT_LIMIT = 2;
 
 export type ExpertRequestStatus =
   | "pending"
@@ -213,8 +258,8 @@ export function priorityLabel(value: string): string {
 }
 
 /**
- * Sentinel for the "clear the priority" option in a Select (same reason as
- * DEPARTMENT_UNASSIGNED). NULL means never triaged, which PIP-1352 keeps
+ * Sentinel for the "clear the priority" option in a Select: Radix reserves the
+ * empty string for the placeholder. NULL means never triaged, which PIP-1352 keeps
  * distinct from Low and Unimportant, so a wrong pick must be undoable.
  */
 export const PRIORITY_UNSET = "__unset__" as const;
@@ -493,12 +538,8 @@ export interface FeedBill {
   /** MCPP stance; null = unset ("Set position"). */
   position: McppPositionValue | null;
   priority: BillPriority | null;
-  /**
-   * Single-valued in the view model even though the column is an array —
-   * this is where the single-select decision lives (BT-36). Change here first
-   * when multi-department is confirmed.
-   */
-  department: BillDepartment | null;
+  /** Taxonomy order; empty when the bill has no department. */
+  departments: BillDepartment[];
   /** Current roster assignment; null for unassigned or one-off emails. */
   expertId: string | null;
   /** Snapshot name from the live (pending/responded) request, if any. */
@@ -717,7 +758,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     relevanceAlgoVersion: relevance?.algo_version ?? null,
     position: mcpp?.position ?? null,
     priority: mcpp?.priority ?? null,
-    department: (mcpp?.department?.[0] as BillDepartment) ?? null,
+    departments: normalizeDepartments(mcpp?.department),
     expertId: mcpp?.expert_id ?? expertRequest?.expert_id ?? null,
     expertName: expertRequest?.expert_name ?? null,
     expertRequestStatus:
@@ -737,6 +778,31 @@ export function sortFieldFromOption(option: BillSortOption): BillSortField {
 
 export function sortAscendingFromOption(option: BillSortOption): boolean {
   return option === "oldest";
+}
+
+const EASTERN_TIME_ZONE = "America/Detroit";
+
+/** Calendar day in Michigan, YYYY-MM-DD. Journal dates are compared to this. */
+export function easternTodayISO(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: EASTERN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) return "";
+  return `${year}-${month}-${day}`;
+}
+
+/** True when the legislature dated this row after today in Michigan. */
+export function isUpcomingActionDate(
+  actionDate: string | null | undefined,
+  today: string = easternTodayISO()
+): boolean {
+  return Boolean(actionDate && today && actionDate > today);
 }
 
 export function groupDateKey(isoDate: string | null): string {

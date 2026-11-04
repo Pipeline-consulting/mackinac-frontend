@@ -33,6 +33,7 @@ import { useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
 import {
   useBillSummary,
+  useIsRegeneratingSummary,
   useRegenerateBillSummary,
 } from "@/hooks/useBillSummary";
 import { constructSourceUrl } from "@/utils/urlUtils";
@@ -55,8 +56,10 @@ import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarAp
 import { TieBarPackageRow } from "@/components/feed/TieBarPackageRow";
 import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
+import { AiGeneratedMeta } from "@/components/feed/AiGeneratedMeta";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
+import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
 import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
@@ -69,8 +72,6 @@ import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import { labelBadgeClass } from "@/data/labelColors";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
-  DEPARTMENT_OPTIONS,
-  DEPARTMENT_UNASSIGNED,
   PRIORITY_OPTIONS,
   PRIORITY_UNSET,
   STATUS_BADGE_COLORS,
@@ -81,10 +82,11 @@ import {
   splitBillDocuments,
   fiscalAnalysisRowLabel,
   formatCycleLabel,
+  isUpcomingActionDate,
   mclSectionFromToken,
+  sameFieldValue,
   statusLabel,
   trimFeedCardTitle,
-  type BillDepartment,
   type BillPriority,
   type BillStatusDb,
 } from "@/data/bills";
@@ -116,8 +118,7 @@ export function BillDetailSheet({
   const { data, isLoading, error } = useBillDetail(billId);
   const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
   const regenerateSummary = useRegenerateBillSummary();
-  const regeneratingThisBill =
-    regenerateSummary.isPending && regenerateSummary.variables === billId;
+  const regeneratingThisBill = useIsRegeneratingSummary(billId ?? undefined);
   const upsertPosition = useUpsertMcppPosition();
   const addNote = useAddBillNote();
   const toggleNotePin = useToggleBillNotePin();
@@ -163,13 +164,14 @@ export function BillDetailSheet({
     pkg: tieBarPackage,
     packagesPending: tieBarPackages.pending,
   });
-  // Position, priority and department share the apply-to-package choice. As on
-  // the feed card, re-picking the current value still offers the package but
-  // does not resave this bill on its own.
+  // Position, priority and departments share the apply-to-package choice. As on
+  // the feed card, re-picking the current position still offers the package but
+  // does not resave this bill on its own. The priority and department controls
+  // only report a different value, so they cannot be re-picked.
   const changeOrOfferPackage = (change: TieBarChange) => {
     if (!bill) return;
     tieBar.request(change, () => {
-      if (change.value === bill[change.field]) return;
+      if (sameFieldValue(change.value, bill[change.field])) return;
       upsertPosition.mutate({ billId: bill.id, [change.field]: change.value });
     });
   };
@@ -180,6 +182,13 @@ export function BillDetailSheet({
   const shortTitle = trimFeedCardTitle(bill?.title ?? "");
   const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
   const history = data?.history ?? [];
+  const upcomingHistory = history
+    .filter((entry) => isUpcomingActionDate(entry.action_date))
+    .sort((a, b) => {
+      const byDate = (a.action_date ?? "").localeCompare(b.action_date ?? "");
+      if (byDate !== 0) return byDate;
+      return (a.sequence ?? 0) - (b.sequence ?? 0);
+    });
   const skippedCommittee = history.some((entry) => entry.skipped_committee);
   const documents = data?.documents ?? [];
   const analyses = data?.analyses ?? [];
@@ -441,39 +450,15 @@ export function BillDetailSheet({
                 </ControlField>
 
                 <ControlField label="Department">
-                  <Select
-                    value={bill.department ?? ""}
-                    onValueChange={(v) =>
-                      changeOrOfferPackage({
-                        field: "department",
-                        // null clears back to the empty-array state; the nine
-                        // departments are all real values, so "no department"
-                        // needs its own option to be reachable again.
-                        value:
-                          v === DEPARTMENT_UNASSIGNED
-                            ? null
-                            : (v as BillDepartment),
-                      })
+                  <DepartmentMultiSelect
+                    value={bill.departments}
+                    placeholder="Assign"
+                    disabled={upsertPosition.isPending}
+                    commitOnUnmount
+                    onChange={(departments) =>
+                      changeOrOfferPackage({ field: "departments", value: departments })
                     }
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Assign" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DEPARTMENT_OPTIONS.map(({ value, label }) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                      {bill.department && (
-                        <SelectItem value={DEPARTMENT_UNASSIGNED}>
-                          <span className="text-muted-foreground">
-                            Unassigned
-                          </span>
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
+                  />
                 </ControlField>
               </div>
 
@@ -509,6 +494,7 @@ export function BillDetailSheet({
                   <div className="grid sm:grid-cols-2">
                     <AiSuggestionCard
                       billId={bill.id}
+                      billLabel={bill.billNumber}
                       className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
                     />
                     <ExpertResponseCard
@@ -519,6 +505,7 @@ export function BillDetailSheet({
                 ) : (
                   <AiSuggestionCard
                     billId={bill.id}
+                    billLabel={bill.billNumber}
                     className="rounded-none border-0 border-b-0"
                   />
                 )}
@@ -599,7 +586,7 @@ export function BillDetailSheet({
                       </p>
                     </div>
                   </div>
-                  {generatedSummary.isLoading || regeneratingThisBill ? (
+                  {generatedSummary.isLoading ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Generating summary…
@@ -632,14 +619,11 @@ export function BillDetailSheet({
                           Read full text
                         </button>
                         {billId && (
-                          <button
-                            type="button"
-                            onClick={() => regenerateSummary.mutate(billId)}
-                            disabled={regeneratingThisBill}
-                            className="text-xs text-muted-foreground hover:underline disabled:opacity-50"
-                          >
-                            Regenerate
-                          </button>
+                          <AiGeneratedMeta
+                            date={generatedSummary.data.created_at}
+                            regenerating={regeneratingThisBill}
+                            onRegenerate={() => regenerateSummary.mutate({ billId, billLabel: bill.billNumber })}
+                          />
                         )}
                       </div>
                     </div>
@@ -706,6 +690,34 @@ export function BillDetailSheet({
                           )}
                         </p>
                       )}
+                    </div>
+                  )}
+                  {upcomingHistory.length > 0 && (
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-2">
+                        Upcoming
+                      </p>
+                      <ul className="space-y-2">
+                        {upcomingHistory.map((entry) => (
+                          <li key={entry.id}>
+                            <p className="text-sm">{entry.action}</p>
+                            {entry.action_date && (
+                              <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 font-medium"
+                                >
+                                  Upcoming
+                                </Badge>
+                                {format(
+                                  new Date(entry.action_date + "T12:00:00"),
+                                  "MMM d, yyyy"
+                                )}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
                   {bill.sourceUrl && (
@@ -789,7 +801,15 @@ export function BillDetailSheet({
                               Skipped committee
                             </p>
                           )}
-                          <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground mt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground mt-0.5">
+                            {isUpcomingActionDate(entry.action_date) && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1.5 py-0 font-medium"
+                              >
+                                Upcoming
+                              </Badge>
+                            )}
                             {entry.action_date && (
                               <span>
                                 {format(

@@ -1,4 +1,8 @@
-import { DEFAULT_LEGISLATIVE_CYCLE } from "@/data/bills";
+import {
+  DEFAULT_LEGISLATIVE_CYCLE,
+  formatDepartmentParam,
+  parseDepartmentParam,
+} from "@/data/bills";
 
 /** URL params the sidebar owns (the "Clear All Filters" group). */
 export const FEED_SIDEBAR_KEYS = [
@@ -61,6 +65,9 @@ export function canonicalFeedQuery(
 
 function normalizeValue(key: FeedQueryKey, raw: string | null): string | null {
   if (key === "q") return raw?.trim() ?? null;
+  // One order and only known slugs, so `labor,fiscal` and `fiscal,labor` are
+  // the same view. A bare `all` or unknown value means no department filter.
+  if (key === "department") return formatDepartmentParam(parseDepartmentParam(raw)) || null;
   // Pre-PIP-1038 links used ?sort=relevance; the feed reads it as relevance_desc.
   if (key === "sort" && raw === "relevance") return "relevance_desc";
   return raw;

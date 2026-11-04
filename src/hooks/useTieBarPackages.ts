@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   extractMcppPosition,
   formatBillNumber,
+  normalizeDepartments,
   statusLabel,
   trimFeedCardTitle,
   type BillDepartment,
@@ -136,7 +137,7 @@ export interface TieBarMemberState {
   statusLabel: string;
   position: McppPositionValue | null;
   priority: BillPriority | null;
-  department: BillDepartment | null;
+  departments: BillDepartment[];
 }
 
 /**
@@ -173,7 +174,7 @@ export function useTieBarMemberStates(ids: string[], enabled = true) {
           statusLabel: statusLabel(row.status),
           position: mcpp?.position ?? null,
           priority: mcpp?.priority ?? null,
-          department: mcpp?.department?.[0] ?? null,
+          departments: normalizeDepartments(mcpp?.department),
         });
       }
       return states;

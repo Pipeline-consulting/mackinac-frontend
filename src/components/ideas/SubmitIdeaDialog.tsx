@@ -20,6 +20,7 @@ import {
 import { useCreateIdea } from '@/hooks/useIdeas';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { supabaseFunctionUrl } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface SubmitIdeaDialogProps {
@@ -88,7 +89,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
       formData.append('audio', blob, `recording.${ext}`);
       const { data: { session } } = await supabase.auth.getSession();
       const response = await fetch(
-        'https://jcfjsvbdugtabrvrbvgk.supabase.co/functions/v1/groq-transcribe',
+        supabaseFunctionUrl('groq-transcribe'),
         {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${session?.access_token || ''}` },

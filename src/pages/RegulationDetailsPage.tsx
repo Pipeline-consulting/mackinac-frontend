@@ -49,7 +49,7 @@ import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hook
 import { formatLocalDate } from "@/utils/dateUtils";
 import { api, MCL_SOURCE_ID } from "@/lib/api";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
-import { constructSourceUrl } from "@/utils/urlUtils";
+import { documentOriginalUrl } from "@/utils/originalSource";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { billViewerChrome, isBillDocument } from "@/utils/formatBillDocument";
 import { BillTextFormatter } from "@/components/BillTextFormatter";
@@ -63,7 +63,6 @@ import {
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
-import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 
 interface Regulation {
   id: string;
@@ -100,7 +99,6 @@ export default function RegulationDetailsPage() {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
-  const { openResource } = useResourcePanel();
 
   // TanStack Query hooks
   const { data: documentData, isLoading: isLoadingDocument } = useDocument(id || "");
@@ -235,11 +233,9 @@ export default function RegulationDetailsPage() {
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      sourceUrl: viewerChrome?.sourceUrl || constructSourceUrl(
-        documentData.source || content.source,
-        documentData.section_number || content.section_number,
-        content.source_url || documentData.source_url
-      ),
+      // The same original link as the reader: stored address first, opened in a
+      // new tab (PIP-896).
+      sourceUrl: documentOriginalUrl(viewerChrome?.sourceUrl, content, documentData),
       bureau: documentData.bureau,
       section_number: fiscal
         ? ''
@@ -257,11 +253,7 @@ export default function RegulationDetailsPage() {
         last_updated: viewerChrome?.analysisDate
           || (content.scraped_at ? formatLocalDate(content.scraped_at) : documentData.last_updated),
         effective_status: documentData.effective_status,
-        source_url: viewerChrome?.sourceUrl || constructSourceUrl(
-          documentData.source || content.source,
-          documentData.section_number || content.section_number,
-          content.source_url || documentData.source_url
-        ),
+        source_url: documentOriginalUrl(viewerChrome?.sourceUrl, content, documentData),
       }
     };
   }, [documentData, id]);
@@ -608,21 +600,11 @@ export default function RegulationDetailsPage() {
                           href={(finalRegulation as any).sourceUrl} 
                           target="_blank" 
                           rel="noopener noreferrer"
-                          onClick={(e) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                            e.preventDefault();
-                            openResource({
-                              url: (finalRegulation as any).sourceUrl,
-                              title: (finalRegulation as any).section_number
-                                ? `§ ${(finalRegulation as any).section_number}`
-                                : (finalRegulation as any).title,
-                            });
-                          }}
                           className="text-shakespeare-600 hover:text-shakespeare-700 flex items-center gap-1 hover:underline"
                         >
                           {isFiscalAnalysisDocument(formattedDocument || finalRegulation)
                             ? 'Official PDF'
-                            : `View ${(finalRegulation as any).section_number || 'Source Document'}`}
+                            : 'Original source'}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </>

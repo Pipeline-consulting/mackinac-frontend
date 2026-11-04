@@ -10,9 +10,19 @@ interface HighlightedContentProps {
   children: React.ReactNode;
   documentId: string;
   onHighlightClick?: (highlightId: string) => void;
+  /**
+   * Changes when the document's markup is rebuilt under the highlights (statute
+   * links arriving, PIP-1381): the saved highlights are put on the new markup.
+   */
+  contentVersion?: string | number;
 }
 
-export function HighlightedContent({ children, documentId, onHighlightClick }: HighlightedContentProps) {
+export function HighlightedContent({
+  children,
+  documentId,
+  onHighlightClick,
+  contentVersion = 0,
+}: HighlightedContentProps) {
   const { highlights } = useHighlights();
   const containerRef = useRef<HTMLDivElement>(null);
   const appliedHighlightIdsRef = useRef<Set<string>>(new Set());
@@ -27,7 +37,7 @@ export function HighlightedContent({ children, documentId, onHighlightClick }: H
 
   useEffect(() => {
     appliedHighlightIdsRef.current = new Set();
-  }, [documentId]);
+  }, [documentId, contentVersion]);
 
   const highlightsKey = useMemo(
     () =>
@@ -85,7 +95,7 @@ export function HighlightedContent({ children, documentId, onHighlightClick }: H
       cancelled = true;
       cancelScheduled();
     };
-  }, [highlightsKey]);
+  }, [highlightsKey, contentVersion]);
 
   return (
     <div ref={containerRef} className="highlighted-content">
