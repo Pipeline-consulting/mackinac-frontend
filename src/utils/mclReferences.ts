@@ -239,22 +239,114 @@ function link(text: string, docs: MclDocs): string {
   );
 }
 
-/** Link each section inside one plain-text reference that the corpus holds. */
-function linkReference(ref: string, docs: MclDocs): string {
-  let out = "";
+/** One stretch of a reference: plain text, or the span a section's link covers. */
+export interface MclPiece {
+  start: number;
+  end: number;
+  /** Set on a piece that is a section's link; absent on plain text. */
+  section?: string;
+  resolution?: MclResolution | null;
+}
+
+/**
+ * Cut one plain-text reference into plain pieces and one piece per section the
+ * caller `wants`. The first piece of a reference carries the "MCL" prefix
+ * ("MCL 333.2221"); later sections of a range or list cover just their own number,
+ * or their own "MCL " / "§ " when the list repeats it ("MCL 1.2; MCL 3.4").
+ */
+function referencePieces(
+  ref: string,
+  wants: (section: string) => boolean
+): MclPiece[] {
+  const pieces: MclPiece[] = [];
   let last = 0;
   sectionTokens(ref).forEach((token, index) => {
-    const resolution = docs.get(token.section);
-    if (!usable(resolution)) return;
-    // The first link carries the "MCL" prefix ("[MCL 333.2221](…)"); later
-    // sections of a range or list link just their own number, or their own
-    // "MCL " / "§ " when the list repeats it ("MCL 1.2; MCL 3.4").
+    if (!wants(token.section)) return;
     const repeated = /(?:MCLs?\s+(?:§§?\s*|[Ss]ections?\s+)?|§§?\s*)$/.exec(
       ref.slice(last, token.start)
     );
     const from = index === 0 ? 0 : repeated ? token.start - repeated[0].length : token.start;
-    out += ref.slice(last, from) + `[${ref.slice(from, token.end)}](/regulation/${resolution.docId})`;
+    if (from > last) pieces.push({ start: last, end: from });
+    pieces.push({ start: from, end: token.end, section: token.section });
     last = token.end;
   });
-  return out + ref.slice(last);
+  if (last < ref.length) pieces.push({ start: last, end: ref.length });
+  return pieces;
+}
+
+/** Link each section inside one plain-text reference that the corpus holds. */
+function linkReference(ref: string, docs: MclDocs): string {
+  return referencePieces(ref, (section) => usable(docs.get(section)))
+    .map((piece) => {
+      const text = ref.slice(piece.start, piece.end);
+      if (!piece.section) return text;
+      return `[${text}](/regulation/${(docs.get(piece.section) as MclResolution).docId})`;
+    })
+    .join("");
+}
+
+// ---------------------------------------------------------------------------
+// Text that is not Markdown (the side reader, PIP-1381)
+// ---------------------------------------------------------------------------
+
+const MCL_REF_ANYWHERE = new RegExp(String.raw`\b${MCL_REF.source}`, "g");
+
+/** Every distinct section the text names. The text is plain: no Markdown, no tags. */
+export function mclSectionsInText(text: string): string[] {
+  if (!text || !/MCL/.test(text)) return [];
+  const sections = new Set<string>();
+  for (const match of text.matchAll(MCL_REF_ANYWHERE)) {
+    for (const token of sectionTokens(match[0])) sections.add(token.section);
+  }
+  return [...sections];
+}
+
+export interface MclSplitOptions {
+  /** Sections that must stay text, e.g. the section being read. */
+  skipSections?: ReadonlySet<string>;
+  /** Record ids that must stay text: a section whose record is one of these. */
+  skipDocIds?: ReadonlySet<string>;
+}
+
+/**
+ * Cut plain text into pieces that cover all of it, in order. A piece with a
+ * `section` is a reference to link: `resolution` is the record to open, or
+ * `null` when the section is known not to be in the corpus. A section that was
+ * not looked up (or failed to) stays plain text, as does the section being read.
+ */
+export function splitMclReferences(
+  text: string,
+  docs: MclDocs,
+  options: MclSplitOptions = {}
+): MclPiece[] {
+  if (!text || !/MCL/.test(text)) return text ? [{ start: 0, end: text.length }] : [];
+  const { skipSections, skipDocIds } = options;
+  const wants = (section: string) => {
+    if (!docs.has(section) || skipSections?.has(section)) return false;
+    const resolution = docs.get(section);
+    if (!resolution) return true;
+    if (!usable(resolution)) return false;
+    return !(skipDocIds && [...resolution.docIds].some((id) => skipDocIds.has(id)));
+  };
+  const pieces: MclPiece[] = [];
+  let last = 0;
+  const push = (piece: MclPiece) => {
+    if (piece.end > piece.start) pieces.push(piece);
+  };
+  for (const match of text.matchAll(MCL_REF_ANYWHERE)) {
+    const at = match.index ?? 0;
+    push({ start: last, end: at });
+    for (const piece of referencePieces(match[0], wants)) {
+      push({
+        start: at + piece.start,
+        end: at + piece.end,
+        ...(piece.section
+          ? { section: piece.section, resolution: docs.get(piece.section) ?? null }
+          : {}),
+      });
+    }
+    last = at + match[0].length;
+  }
+  push({ start: last, end: text.length });
+  return pieces;
 }

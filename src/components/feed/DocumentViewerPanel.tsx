@@ -22,6 +22,9 @@ import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
+import { useRetainedScroll } from "@/hooks/useRetainedScroll";
+import type { OpenReaderDocument } from "@/components/feed/useDocumentTabs";
+import type { ReaderScrollStore } from "@/utils/readerScroll";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
@@ -39,6 +42,10 @@ interface DocumentViewerPanelProps {
   searchQuery?: string;
   hideSaveAction?: boolean;
   defaultProjectId?: string;
+  /** Opens a cross-referenced statute in a tab beside this one; without it the link opens a browser tab. */
+  onOpenDocument?: OpenReaderDocument;
+  /** The tab list's scroll positions; only readers with tabs remember where they were (PIP-1381). */
+  readerScroll?: ReaderScrollStore;
 }
 
 export function DocumentViewerPanel({
@@ -46,6 +53,8 @@ export function DocumentViewerPanel({
   searchQuery: initialSearchQuery = '',
   hideSaveAction = false,
   defaultProjectId,
+  onOpenDocument,
+  readerScroll,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
@@ -310,6 +319,8 @@ export function DocumentViewerPanel({
     }
   }, [documentData]);
 
+  useRetainedScroll(docId, activeTab, scrollAreaRef, formattedDocument !== null, readerScroll);
+
   const handleGenerateSummary = useCallback(() => {
     writeSummary({ targetDocId: docId, force: hasSummary });
   }, [docId, hasSummary, writeSummary]);
@@ -332,6 +343,7 @@ export function DocumentViewerPanel({
           contentRef={viewerContentRef}
           onMatchesFound={setMatchCount}
           onHighlightMarkClick={handleHighlightMarkClick}
+          onOpenDocument={onOpenDocument}
         />
       );
     },
@@ -341,6 +353,7 @@ export function DocumentViewerPanel({
       searchQueryLocal,
       currentMatchIndex,
       handleHighlightMarkClick,
+      onOpenDocument,
     ]
   );
 

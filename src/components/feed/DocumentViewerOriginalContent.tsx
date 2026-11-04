@@ -1,4 +1,4 @@
-import { memo, useCallback, type RefObject } from "react";
+import { memo, useCallback, useState, type RefObject } from "react";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
@@ -13,6 +13,7 @@ import { agOpinionMclSections, historicalAgFormatterFields, isAgOpinionDocument 
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
+import type { OpenReaderDocument } from "@/components/feed/useDocumentTabs";
 
 type FormattedDocument = NonNullable<ReturnType<typeof formatDocumentBySource>>;
 
@@ -24,6 +25,7 @@ interface DocumentViewerOriginalContentProps {
   contentRef: RefObject<HTMLDivElement>;
   onMatchesFound: (count: number) => void;
   onHighlightMarkClick: (highlightId: string) => void;
+  onOpenDocument?: OpenReaderDocument;
 }
 
 export const DocumentViewerOriginalContent = memo(function DocumentViewerOriginalContent({
@@ -34,7 +36,11 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
   contentRef,
   onMatchesFound,
   onHighlightMarkClick,
+  onOpenDocument,
 }: DocumentViewerOriginalContentProps) {
+  // Statute links arrive after the text and rebuild its markup; the saved
+  // highlights have to be put on the new markup (PIP-1381).
+  const [linkVersion, setLinkVersion] = useState('');
   const handleHighlightClick = useCallback(
     (highlightId: string) => onHighlightMarkClick(highlightId),
     [onHighlightMarkClick]
@@ -49,7 +55,7 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
   }
 
   return (
-    <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick}>
+    <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick} contentVersion={linkVersion}>
       <div ref={contentRef} className="w-full">
         <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
           {isFiscalAnalysisDocument(formattedDocument) ? (
@@ -150,6 +156,10 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
                 formattedDocument.metadata?.section_number ||
                 formattedDocument.raw_data?.section_number
               }
+              linkReferences
+              docId={docId}
+              onOpenDocument={onOpenDocument}
+              onLinksChange={setLinkVersion}
               searchQuery={searchQuery}
               currentMatchIndex={currentMatchIndex}
               onMatchesFound={onMatchesFound}
