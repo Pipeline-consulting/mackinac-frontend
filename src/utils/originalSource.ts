@@ -42,6 +42,30 @@ export function storedOriginalUrl(...records: Fields[]): string | undefined {
   return undefined;
 }
 
+/**
+ * The original-source link of a document in the reader or on its own page:
+ * the source-specific one when its formatter has it (an AG opinion, a fiscal
+ * PDF, a bill file), else the record's stored address, else a legislature page
+ * built from an MCL section or MAC rule number. The stored address comes
+ * before the built one: it names the exact record ("mcl-206-30b",
+ * "mcl-388-1764l-amended"), and it is what chat's Sources list links.
+ */
+export function documentOriginalUrl(
+  chromeUrl: string | undefined,
+  content: Fields,
+  documentData: Fields
+): string | undefined {
+  if (chromeUrl) return chromeUrl;
+  const stored = storedOriginalUrl(content, documentData);
+  if (stored) return stored;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+  return constructSourceUrl(
+    text(documentData?.source) || text(content?.source),
+    text(documentData?.section_number) || text(content?.section_number),
+    undefined
+  );
+}
+
 const MCL_LABEL = /^\s*MCL\s+(\d{1,3}\.\d{1,5}[a-z]{0,2})\b/i;
 const MAC_LABEL = /^\s*R\s+(\d{1,3}\.\d{1,5}(?:\.\d{1,5}[a-z]?)?)\b/i;
 

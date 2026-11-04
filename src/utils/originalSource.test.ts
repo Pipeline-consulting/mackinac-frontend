@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { originalUrlForChatSource, storedOriginalUrl } from "./originalSource.ts";
+import { documentOriginalUrl, originalUrlForChatSource, storedOriginalUrl } from "./originalSource.ts";
 
 const OAG = "https://www.ag.state.mi.us/opinion/datafiles/2020s/op10410.htm";
 
@@ -81,3 +81,36 @@ describe("originalUrlForChatSource (PIP-896)", () => {
     }
   });
 });
+
+describe("documentOriginalUrl (PIP-896)", () => {
+  const PDF = "https://www.legislature.mi.gov/documents/a.pdf";
+  const STORED = "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-206-30b";
+
+  it("takes the formatter's own link first", () => {
+    assert.equal(documentOriginalUrl(PDF, { source_url: STORED }, {}), PDF);
+  });
+
+  it("takes the stored address before one built from the section", () => {
+    assert.equal(
+      documentOriginalUrl(undefined, { source: "Michigan Compiled Laws", section_number: "206.30", source_url: STORED }, {}),
+      STORED
+    );
+  });
+
+  it("builds the legislature page when nothing is stored", () => {
+    assert.equal(
+      documentOriginalUrl(undefined, { source: "Michigan Compiled Laws", section_number: "206.30" }, { id: "x" }),
+      "https://legislature.mi.gov/Laws/MCL?objectName=MCL-206-30"
+    );
+    assert.equal(
+      documentOriginalUrl(undefined, {}, { source: "Michigan Administrative Code", section_number: "285.112.1" }),
+      "https://legislature.mi.gov/Laws/MAC?objectName=R-285-112-1"
+    );
+  });
+
+  it("has no link when there is nothing to use", () => {
+    assert.equal(documentOriginalUrl(undefined, { source: "Michigan Court Opinions" }, {}), undefined);
+    assert.equal(documentOriginalUrl(undefined, null, undefined), undefined);
+  });
+});
+

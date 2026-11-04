@@ -25,8 +25,7 @@ import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
-import { constructSourceUrl } from "@/utils/urlUtils";
-import { storedOriginalUrl } from "@/utils/originalSource";
+import { documentOriginalUrl } from "@/utils/originalSource";
 import { fiscalViewerChrome, isFiscalAnalysisDocument } from "@/utils/formatFiscalAnalysis";
 import { billViewerChrome } from "@/utils/formatBillDocument";
 import { agOpinionViewerChrome, isAgOpinionDocument } from "@/utils/formatAgOpinion";
@@ -271,17 +270,8 @@ export function DocumentViewerPanel({
       sourceId: documentData.source_id || content.source_id,
       sourceName: documentData.source || content.source,
       description: content.content ? content.content.substring(0, 200) + '...' : 'Regulatory content',
-      // The original: its own page or file on the web, opened in a new tab
-      // (PIP-896). The stored address comes first: it names the exact record
-      // ("mcl-206-30b", "mcl-388-1764l-amended") where one built from the
-      // section number would not, and it is what chat's Sources list links.
-      sourceUrl: viewerChrome?.sourceUrl
-        || storedOriginalUrl(content, documentData)
-        || constructSourceUrl(
-          documentData.source || content.source,
-          documentData.section_number || content.section_number,
-          undefined
-        ),
+      // The original: its own page or file on the web, opened in a new tab (PIP-896).
+      sourceUrl: documentOriginalUrl(viewerChrome?.sourceUrl, content, documentData),
       bureau: documentData.bureau,
       section_number: fiscal
         ? ''
