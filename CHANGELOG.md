@@ -2,6 +2,23 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.32 (2026-11-05)
+
+### Highlights
+- **2016–2021 Supreme Court opinions can be stored (PIP-1404):** `court_opinions.keep_reason` allows `msc-2016-2021-slip`, for published opinions that had no Michigan Reports page in the 30 Sep 2026 CourtListener drop. Orders stay out. No screen changes. The 106 opinions are already in production. Ship with backend v0.3.36.
+
+### Technical details
+- Full commit range: `v0.3.31..v0.3.32`
+- Diff summary: 2 files changed, 32 insertions(+).
+- Migration: `supabase/migrations/20261104160000_court_opinions_msc_slip_keep_reason.sql` (already applied on staging and production).
+
+### Commits
+- `41b8247` - Allow `msc-2016-2021-slip` on `court_opinions` (PIP-1404).
+
+### Deployment notes
+- Do not apply `20261104160000_court_opinions_msc_slip_keep_reason.sql` again. It is already on staging and production. This release puts that file on `main` so the repo matches the database.
+- No SPA redeploy is required. Nothing the browser loads changed.
+
 ## v0.3.31 (2026-11-04)
 
 ### Highlights
