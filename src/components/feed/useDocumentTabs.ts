@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { createReaderScrollStore } from '@/utils/readerScroll';
 
 export interface RegulationDocumentTab {
   id: string;
@@ -17,9 +18,14 @@ export interface FileDocumentTab {
 
 export type DocumentTab = RegulationDocumentTab | FileDocumentTab;
 
+/** Opens a document in a tab beside the one being read (a statute's cross-reference, PIP-1381). */
+export type OpenReaderDocument = (doc: { id: string; title: string }) => void;
+
 export function useDocumentTabs() {
   const [openTabs, setOpenTabs] = useState<DocumentTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  // Only this tab list's readers remember where they were (PIP-1381).
+  const readerScroll = useMemo(() => createReaderScrollStore(), []);
 
   const openTab = useCallback((doc: DocumentTab) => {
     setOpenTabs(prev => {
@@ -45,6 +51,8 @@ export function useDocumentTabs() {
   }, []);
 
   const closeTab = useCallback((tabId: string) => {
+    // A tab opened again later starts at the top, not where it was closed.
+    readerScroll.forget(tabId);
     setOpenTabs(prev => {
       const closedIndex = prev.findIndex(tab => tab.id === tabId);
       if (closedIndex === -1) return prev;
@@ -61,12 +69,13 @@ export function useDocumentTabs() {
 
       return newTabs;
     });
-  }, []);
+  }, [readerScroll]);
 
   const closeAllTabs = useCallback(() => {
+    readerScroll.forgetAll();
     setOpenTabs([]);
     setActiveTabId(null);
-  }, []);
+  }, [readerScroll]);
 
   const setActiveTab = useCallback((tabId: string) => {
     setActiveTabId(tabId);
@@ -79,5 +88,6 @@ export function useDocumentTabs() {
     closeTab,
     closeAllTabs,
     setActiveTab,
+    readerScroll,
   };
 }
