@@ -56,6 +56,8 @@ import {
 } from "@/hooks/useBills";
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
+import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
+import { BILL_EXPANDED_PARAM } from "@/lib/billDetailView";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useAuth } from "@/contexts/AuthContext";
 import { useExperts } from "@/hooks/useExperts";
@@ -178,6 +180,8 @@ export default function FeedPage() {
   const debouncedSearch = (searchParams.get("q") || "").trim();
   const allSessions = searchParams.get("all_sessions") === "1";
   const billIdFromUrl = searchParams.get("bill_id");
+  const expandedInUrl = searchParams.get(BILL_EXPANDED_PARAM) === "1";
+  const [expandedChosen, setExpandedChosen] = useBillDetailExpanded();
 
   const [searchQuery, setSearchQuery] = useState(debouncedSearch);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(
@@ -234,6 +238,26 @@ export default function FeedPage() {
       setDetailOpen(false);
     }
   }, [billIdFromUrl]);
+
+  // A link can ask for the larger view, and so can the user's last choice. The
+  // URL follows, so what is on screen can be shared and nothing is left behind
+  // when the bill closes. It waits for the feed: a second URL change in the same
+  // tick as the filter restore would overwrite it.
+  const detailExpanded = expandedInUrl || expandedChosen;
+  useEffect(() => {
+    if (!feedReady) return;
+    const shouldBeInUrl = Boolean(billIdFromUrl) && detailExpanded;
+    if (shouldBeInUrl === expandedInUrl) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (shouldBeInUrl) next.set(BILL_EXPANDED_PARAM, "1");
+        else next.delete(BILL_EXPANDED_PARAM);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [feedReady, billIdFromUrl, detailExpanded, expandedInUrl, setSearchParams]);
 
   const { data: legislativeCycles = [] } = useLegislativeCycles();
 
@@ -349,6 +373,14 @@ export default function FeedPage() {
       return;
     }
     setDetailOpen(true);
+  };
+
+  const handleExpandedChange = (expanded: boolean) => {
+    setExpandedChosen(expanded);
+    updateParams((params) => {
+      if (expanded) params.set(BILL_EXPANDED_PARAM, "1");
+      else params.delete(BILL_EXPANDED_PARAM);
+    });
   };
 
   const handleCycleChange = (nextCycle: string) => {
@@ -768,6 +800,8 @@ export default function FeedPage() {
         open={detailOpen}
         onOpenChange={handleDetailOpenChange}
         onOpenBill={handleOpenBill}
+        expanded={detailExpanded}
+        onExpandedChange={handleExpandedChange}
       />
     </div>
   );

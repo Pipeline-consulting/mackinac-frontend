@@ -26,6 +26,8 @@ interface BillTextPanelProps {
   preferredDocumentId?: string | null;
   /** Current-session text may still be published; older bills' text is not coming. */
   isCurrentSession?: boolean;
+  /** Overrides the text frame's size, e.g. taller in the larger bill view. */
+  frameClassName?: string;
   /** The bill has analyses on the Documents tab. */
   hasAnalyses?: boolean;
   /** Switches the sheet to its Documents tab; without it there is no link. */
@@ -42,6 +44,7 @@ export function BillTextPanel({
   fullTextUrl,
   preferredDocumentId,
   isCurrentSession = true,
+  frameClassName,
   hasAnalyses = false,
   onShowDocuments,
 }: BillTextPanelProps) {
@@ -229,6 +232,7 @@ export function BillTextPanel({
           key={selectedId}
           html={html}
           title={`Bill text — ${selectedLabel || "document"}`}
+          className={frameClassName}
         />
       )}
     </div>
