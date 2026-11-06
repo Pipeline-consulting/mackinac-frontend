@@ -11,7 +11,8 @@ import {
   type BillSuggestionTier,
 } from "@/lib/billSuggestions";
 
-const SUGGESTION_COLUMNS = "id, bill_type, bill_number, legislative_cycle, title";
+// `description` is the title when a bill has none, as on the feed card.
+const SUGGESTION_COLUMNS = "id, bill_type, bill_number, legislative_cycle, title, description";
 // One array, so a box with nothing to suggest does not see a new list each render.
 const NO_SUGGESTIONS: BillSuggestion[] = [];
 
@@ -85,14 +86,22 @@ async function fetchBillSuggestions(
   scope: SuggestionScope,
   signal: AbortSignal
 ): Promise<BillSuggestion[]> {
-  const found: BillSuggestion[][] = [];
-  let count = 0;
+  // Number tiers cannot overlap (each is one length of number), so they run
+  // together. A word tier runs after them, without the bills already found.
+  const numberTiers = tiers.filter((tier) => tier.kind === "number");
+  const found: BillSuggestion[][] = await Promise.all(
+    numberTiers.map((tier) =>
+      fetchTier(tier, scope, scope.excludeBillIds, BILL_SUGGESTION_LIMIT, signal)
+    )
+  );
   for (const tier of tiers) {
-    const skipIds = [...scope.excludeBillIds, ...found.flat().map((bill) => bill.id)];
-    const rows = await fetchTier(tier, scope, skipIds, BILL_SUGGESTION_LIMIT - count, signal);
-    found.push(rows);
-    count += rows.length;
-    if (count >= BILL_SUGGESTION_LIMIT) break;
+    if (tier.kind === "number") continue;
+    const merged = mergeSuggestions(found);
+    if (merged.length >= BILL_SUGGESTION_LIMIT) break;
+    const skipIds = [...scope.excludeBillIds, ...merged.map((bill) => bill.id)];
+    found.push(
+      await fetchTier(tier, scope, skipIds, BILL_SUGGESTION_LIMIT - merged.length, signal)
+    );
   }
   return mergeSuggestions(found);
 }
@@ -107,13 +116,12 @@ export function useBillSuggestions(
     cycle: string | null;
     priorTo?: string;
     excludeBillIds?: readonly string[];
-    enabled?: boolean;
   }
 ) {
   const query = useDebouncedValue(text.trim(), BILL_SUGGESTION_DEBOUNCE_MS);
   const tiers = useMemo(() => planBillSuggestions(query), [query]);
   const excludeBillIds = options.excludeBillIds ?? [];
-  const enabled = (options.enabled ?? true) && tiers.length > 0;
+  const enabled = tiers.length > 0;
 
   const result = useQuery({
     queryKey: [

@@ -14,7 +14,7 @@ export interface PriorBillLink {
 export const ALREADY_LINKED = "That bill is already linked.";
 
 const PRIOR_EMBED =
-  "prior:bills!cross_cycle_links_prior_bill_id_fkey(id, bill_type, bill_number, legislative_cycle, title)";
+  "prior:bills!cross_cycle_links_prior_bill_id_fkey(id, bill_type, bill_number, legislative_cycle, title, description)";
 
 const linksKey = (billId: string | null) => ["cross-cycle-links", billId] as const;
 

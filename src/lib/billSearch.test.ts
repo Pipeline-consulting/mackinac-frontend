@@ -16,6 +16,13 @@ function orGroups(filter: string): string[] {
 }
 
 describe("parseBillSearch", () => {
+  it("reads a bill type on its own as that type", () => {
+    assert.deepEqual(parseBillSearch("sb"), { kind: "bill_type", billType: "SB" });
+    assert.deepEqual(parseBillSearch(" HJR "), { kind: "bill_type", billType: "HJR" });
+    // A type with a number is still that bill.
+    assert.equal(parseBillSearch("SB 4")?.kind, "exact_bill");
+  });
+
   it("keeps bill numbers and sponsor initials off the keyword path", () => {
     assert.deepEqual(parseBillSearch("SB 40"), {
       kind: "exact_bill",

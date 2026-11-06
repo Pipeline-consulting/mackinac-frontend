@@ -8,7 +8,7 @@ import {
 } from "./billSuggestions.ts";
 
 function bill(id: string): BillSuggestion {
-  return { id, bill_type: "SB", bill_number: id, legislative_cycle: "2025-2026", title: null };
+  return { id, bill_type: "SB", bill_number: id, legislative_cycle: "2025-2026", title: null, description: null };
 }
 
 describe("planBillSuggestions", () => {
@@ -51,7 +51,7 @@ describe("planBillSuggestions", () => {
   it("ranks title matches before the wider keyword match", () => {
     assert.deepEqual(planBillSuggestions("  minimum   wage "), [
       { kind: "title", terms: ["minimum", "wage"] },
-      { kind: "keyword", query: "minimum   wage" },
+      { kind: "keyword", query: "minimum wage" },
     ]);
   });
 
@@ -66,6 +66,12 @@ describe("planBillSuggestions", () => {
     assert.deepEqual(planBillSuggestions("   "), []);
     assert.deepEqual(planBillSuggestions(undefined), []);
     assert.deepEqual(planBillSuggestions("w"), []);
+  });
+
+  it("leaves one-letter words out of a longer query, but keeps digits", () => {
+    assert.deepEqual(planBillSuggestions("tax s")[0], { kind: "title", terms: ["tax"] });
+    assert.deepEqual(planBillSuggestions("tax s")[1], { kind: "keyword", query: "tax" });
+    assert.deepEqual(planBillSuggestions("section 2")[0], { kind: "title", terms: ["section", "2"] });
   });
 });
 

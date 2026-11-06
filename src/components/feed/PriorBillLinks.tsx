@@ -10,7 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatBillNumber, formatCycleLabel, trimFeedCardTitle } from "@/data/bills";
+import {
+  billDisplayTitle,
+  formatBillNumber,
+  formatCycleLabel,
+  trimFeedCardTitle,
+} from "@/data/bills";
 import {
   ALREADY_LINKED,
   useLinkPriorBill,
@@ -41,6 +46,9 @@ function billKey(bill: BillSuggestion) {
 export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBillLinksProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // The link just removed, offered back here: a toast's button cannot be
+  // clicked while the bill's slide-over is open.
+  const [removed, setRemoved] = useState<BillSuggestion | null>(null);
   const { data: links = [], isLoading } = usePriorBillLinks(billId);
   const link = useLinkPriorBill(billId);
   const unlink = useUnlinkPriorBill(billId);
@@ -51,13 +59,30 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
   };
 
   const handlePick = (prior: BillSuggestion) => {
+    if (link.isPending) return; // one link at a time; the dialog closes when it saves
     link.mutate(prior.id, {
       onSuccess: () => {
         toast.success(`Linked ${billKey(prior)} as a prior bill`);
+        setRemoved(null);
         openDialog(false);
       },
       onError: (error) =>
         toast.error(error.message === ALREADY_LINKED ? ALREADY_LINKED : "Could not link the bill"),
+    });
+  };
+
+  const handleUnlink = (linkId: string, prior: BillSuggestion) => {
+    unlink.mutate(linkId, {
+      onSuccess: () => setRemoved(prior),
+      onError: () => toast.error("Could not remove the link"),
+    });
+  };
+
+  const handleUndo = () => {
+    if (!removed || link.isPending) return;
+    link.mutate(removed.id, {
+      onSuccess: () => setRemoved(null),
+      onError: () => toast.error("Could not restore the link"),
     });
   };
 
@@ -104,17 +129,16 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
               <span className="shrink-0 text-muted-foreground">
                 {formatCycleLabel(prior.legislative_cycle)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground" title={prior.title ?? undefined}>
-                {prior.title ? trimFeedCardTitle(prior.title) : ""}
+              <span
+                className="min-w-0 flex-1 truncate text-muted-foreground"
+                title={billDisplayTitle(prior.title, prior.description) || undefined}
+              >
+                {trimFeedCardTitle(billDisplayTitle(prior.title, prior.description))}
               </span>
               <button
                 type="button"
-                onClick={() =>
-                  unlink.mutate(id, {
-                    onError: () => toast.error("Could not remove the link"),
-                  })
-                }
-                disabled={unlink.isPending}
+                onClick={() => handleUnlink(id, prior)}
+                disabled={unlink.isPending && unlink.variables === id}
                 className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
                 aria-label={`Unlink ${billKey(prior)}`}
               >
@@ -123,6 +147,20 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
             </li>
           ))}
         </ul>
+      )}
+
+      {removed && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Unlinked {billKey(removed)}.{" "}
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={link.isPending}
+            className="font-medium text-shakespeare-600 hover:underline disabled:opacity-50"
+          >
+            Undo
+          </button>
+        </p>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={openDialog}>

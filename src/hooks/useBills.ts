@@ -229,7 +229,9 @@ function buildBillsQuery(
   }
 
   const search = options.search;
-  if (search?.kind === "exact_bill") {
+  if (search?.kind === "bill_type") {
+    query = query.eq("bill_type", search.billType);
+  } else if (search?.kind === "exact_bill") {
     query = query
       .eq("bill_type", search.billType)
       .eq("bill_number", search.billNumber);

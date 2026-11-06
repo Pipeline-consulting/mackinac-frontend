@@ -662,7 +662,9 @@ export function BillDetailSheet({
                       </div>
                     </div>
                   )}
+                  {/* Keyed so an offered Undo belongs to this bill only. */}
                   <PriorBillLinks
+                    key={bill.id}
                     billId={bill.id}
                     billLabel={bill.billNumber}
                     cycle={bill.legislativeCycle}

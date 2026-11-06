@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { formatBillNumber, formatCycleLabel, trimFeedCardTitle } from "@/data/bills";
+import {
+  billDisplayTitle,
+  formatBillNumber,
+  formatCycleLabel,
+  trimFeedCardTitle,
+} from "@/data/bills";
 import { useBillSuggestions } from "@/hooks/useBillSuggestions";
 import type { BillSuggestion } from "@/lib/billSuggestions";
 import { cn } from "@/lib/utils";
@@ -69,10 +74,11 @@ export function BillSearchBar({
   const submitIndex = showSubmitRow ? suggestions.length : -1;
   const showList = open && canSuggest;
 
-  // A new or reopened list starts with nothing highlighted, so Enter searches the text.
+  // New text, a new list or a reopened one starts with nothing highlighted, so
+  // Enter searches the text. The rows are still the old text's until typing settles.
   useEffect(() => {
     setActiveIndex(-1);
-  }, [suggestions, showList]);
+  }, [value, suggestions, showList]);
 
   useEffect(() => {
     if (activeIndex >= 0) optionRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
@@ -185,7 +191,7 @@ export function BillSearchBar({
           className="absolute left-0 right-0 top-full mt-1 z-50 max-h-80 overflow-y-auto rounded-md border bg-popover py-1 text-popover-foreground shadow-lg"
         >
           {suggestions.map((bill, index) => {
-            const title = bill.title ? trimFeedCardTitle(bill.title) : "";
+            const fullTitle = billDisplayTitle(bill.title, bill.description);
             const otherSession = cycle === null || bill.legislative_cycle !== cycle;
             return (
               <div
@@ -211,8 +217,8 @@ export function BillSearchBar({
                     {formatCycleLabel(bill.legislative_cycle)}
                   </span>
                 )}
-                <span className="min-w-0 truncate text-muted-foreground" title={bill.title ?? undefined}>
-                  {title || "Untitled"}
+                <span className="min-w-0 truncate text-muted-foreground" title={fullTitle || undefined}>
+                  {trimFeedCardTitle(fullTitle) || "Untitled"}
                 </span>
               </div>
             );

@@ -383,15 +383,17 @@ export default function FeedPage() {
       watchFilter ||
       skippedCommitteeFilter ||
       tagFilter !== "all" ||
-      allSessions ||
-      !!debouncedSearch;
+      allSessions;
 
   const toolbarHasActiveFilters = hasDefaultView
     ? differsFromDefault
     : statusFilter !== "all" || impactFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
-    setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    // Without a default view this clears only the sidebar; search stays.
+    if (hasDefaultView) {
+      setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    }
     updateParams((params) => {
       params.delete("visibility");
       applyFeedQuery(
