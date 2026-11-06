@@ -73,6 +73,7 @@ export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: Subm
   const audioContextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const captureStreamsRef = useRef<MediaStream[]>([]);
   const savedStateRef = useRef<{ type: SubmitType; area: KudosArea | null; description: string } | null>(null);
 
   const createIdea = useCreateIdea();
@@ -122,6 +123,19 @@ export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: Subm
     };
   }, [recordingUrl]);
 
+  // Leaving mid-recording stops the capture, so the browser stops sharing the
+  // screen and the mic instead of recording with no Stop button on screen.
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      captureStreamsRef.current.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+    };
+  }, []);
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
@@ -130,6 +144,7 @@ export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: Subm
 
       let micStream: MediaStream | null = null;
       try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* mic denied */ }
+      captureStreamsRef.current = micStream ? [stream, micStream] : [stream];
 
       const audioCtx = new AudioContext();
       audioContextRef.current = audioCtx;
@@ -165,6 +180,7 @@ export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: Subm
         stream.getTracks().forEach((t) => t.stop());
         micStream?.getTracks().forEach((t) => t.stop());
         audioCtx.close();
+        audioContextRef.current = null;
         setRecordingBlob(blob);
         setRecordingUrl(URL.createObjectURL(blob));
         setIsRecording(false);

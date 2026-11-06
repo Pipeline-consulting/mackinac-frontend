@@ -42,6 +42,9 @@ export default function IdeasPage() {
   const countByStatus = (status: Idea['status'] | null) => countForStatus(ideas ?? [], status);
 
   const openSubmit = (kind: 'feedback' | 'kudos') => {
+    // The dialog is only hidden while it records the screen; switching kind
+    // then would remount it and throw the recording away.
+    if (submitDialogOpen) return;
     setSubmitKind(kind);
     setSubmitDialogOpen(true);
   };
@@ -63,7 +66,7 @@ export default function IdeasPage() {
         <PageHeader
           title="Feedback"
           actions={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={() => openSubmit('kudos')}>
                 <ThumbsUp className="h-4 w-4 mr-2" />
                 Give Kudos
