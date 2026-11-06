@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Loader2, Circle, SlidersHorizontal } from "lucide-react";
 
@@ -193,16 +193,19 @@ export default function FeedPage() {
     setSearchQuery(debouncedSearch);
   }, [debouncedSearch]);
 
-  const updateParams = (mutate: (params: URLSearchParams) => void) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        mutate(next);
-        return next;
-      },
-      { replace: true }
-    );
-  };
+  const updateParams = useCallback(
+    (mutate: (params: URLSearchParams) => void) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          mutate(next);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   // Restores the last filters/sort when the feed opens bare, and saves changes.
   const feedReady = useBillFeedPersistence(searchParams, updateParams);
@@ -240,24 +243,21 @@ export default function FeedPage() {
   }, [billIdFromUrl]);
 
   // A link can ask for the larger view, and so can the user's last choice. The
-  // URL follows, so what is on screen can be shared and nothing is left behind
-  // when the bill closes. It waits for the feed: a second URL change in the same
-  // tick as the filter restore would overwrite it.
+  // URL follows, so a reload keeps the view and nothing is left behind when the
+  // bill closes. The address also carries this user's filters; the sheet's Copy
+  // link is the clean one to share. It waits for the feed: a second URL change
+  // in the same tick as the filter restore would overwrite it.
   const detailExpanded = expandedInUrl || expandedChosen;
+  const expandedParamPresent = searchParams.has(BILL_EXPANDED_PARAM);
   useEffect(() => {
     if (!feedReady) return;
     const shouldBeInUrl = Boolean(billIdFromUrl) && detailExpanded;
-    if (shouldBeInUrl === expandedInUrl) return;
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (shouldBeInUrl) next.set(BILL_EXPANDED_PARAM, "1");
-        else next.delete(BILL_EXPANDED_PARAM);
-        return next;
-      },
-      { replace: true }
-    );
-  }, [feedReady, billIdFromUrl, detailExpanded, expandedInUrl, setSearchParams]);
+    if (shouldBeInUrl === expandedInUrl && (shouldBeInUrl || !expandedParamPresent)) return;
+    updateParams((params) => {
+      if (shouldBeInUrl) params.set(BILL_EXPANDED_PARAM, "1");
+      else params.delete(BILL_EXPANDED_PARAM);
+    });
+  }, [feedReady, billIdFromUrl, detailExpanded, expandedInUrl, expandedParamPresent, updateParams]);
 
   const { data: legislativeCycles = [] } = useLegislativeCycles();
 
@@ -377,10 +377,8 @@ export default function FeedPage() {
 
   const handleExpandedChange = (expanded: boolean) => {
     setExpandedChosen(expanded);
-    updateParams((params) => {
-      if (expanded) params.set(BILL_EXPANDED_PARAM, "1");
-      else params.delete(BILL_EXPANDED_PARAM);
-    });
+    // The URL effect adds it; dropping it here keeps a link's view from holding on.
+    if (!expanded) updateParams((params) => params.delete(BILL_EXPANDED_PARAM));
   };
 
   const handleCycleChange = (nextCycle: string) => {

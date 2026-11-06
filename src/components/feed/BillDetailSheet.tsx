@@ -42,7 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { useBillDetail } from "@/hooks/useBillDetail";
+import { BillNotFoundError, useBillDetail } from "@/hooks/useBillDetail";
 import { useMclRefDocs } from "@/hooks/useMclRefDocs";
 import {
   useBillSummary,
@@ -126,11 +126,14 @@ interface BillDetailSheetProps {
   onExpandedChange?: (expanded: boolean) => void;
 }
 
+// Above the sticky tab bar (z-10), so these stay usable while reading down a bill.
 const HEADER_ICON_BUTTON = cn(
-  "absolute top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors",
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-  "text-muted-foreground opacity-70 hover:bg-secondary hover:opacity-100"
+  "absolute top-4 z-20 inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 );
+const HEADER_ICON_IDLE = "text-muted-foreground opacity-70 hover:bg-secondary hover:opacity-100";
+/** A text frame's height in the larger view. */
+const EXPANDED_FRAME = "h-[78dvh]";
 
 export function BillDetailSheet({
   billId,
@@ -322,8 +325,11 @@ export function BillDetailSheet({
   const copyBillLink = () => {
     if (!billId) return;
     // Started synchronously: Safari only allows a clipboard write inside the click.
-    navigator.clipboard
-      .writeText(expandedBillUrl(window.location.origin, billId))
+    // No clipboard outside HTTPS, where the call itself would throw.
+    const copying =
+      navigator.clipboard?.writeText(expandedBillUrl(window.location.origin, billId)) ??
+      Promise.reject(new Error("Clipboard unavailable"));
+    copying
       .then(() => toast.success("Link copied"))
       .catch(() => toast.error("Unable to copy the link."));
   };
@@ -335,7 +341,8 @@ export function BillDetailSheet({
         className={cn(
           "p-0 gap-0 flex flex-col overflow-hidden",
           showExpanded
-            ? "h-[94vh] w-[min(1000px,96vw)]"
+            ? // Below 768px the panel already fills the screen, so this must not be smaller.
+              "h-[100dvh] w-full md:h-[94dvh] md:w-[min(1000px,96vw)] max-md:rounded-none max-md:border-0"
             : "h-full w-full sm:max-w-[720px]"
         )}
       >
@@ -345,18 +352,16 @@ export function BillDetailSheet({
           </div>
         )}
 
-        {error && (
-          <div className="p-6 text-sm text-destructive">
-            Failed to load bill details.
-          </div>
-        )}
-
-        {!isLoading && !error && billId && !bill && (
+        {error instanceof BillNotFoundError ? (
           <div className="p-6 text-sm text-muted-foreground">
             <SheetTitle className="text-base">Bill not found</SheetTitle>
             <p className="mt-2">This bill may have been removed, or the link may be wrong.</p>
           </div>
-        )}
+        ) : error ? (
+          <div className="p-6 text-sm text-destructive">
+            Failed to load bill details.
+          </div>
+        ) : null}
 
         {!isLoading && !error && bill && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -375,12 +380,9 @@ export function BillDetailSheet({
                 })
               }
               className={cn(
-                "absolute right-12 top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                "disabled:opacity-60",
-                bill.isWatched
-                  ? "bg-sky-50 text-sky-700 hover:bg-sky-100"
-                  : "text-muted-foreground opacity-70 hover:bg-secondary hover:opacity-100"
+                HEADER_ICON_BUTTON,
+                "right-12 disabled:opacity-60",
+                bill.isWatched ? "bg-sky-50 text-sky-700 hover:bg-sky-100" : HEADER_ICON_IDLE
               )}
             >
               <Eye className="h-4 w-4" />
@@ -393,7 +395,8 @@ export function BillDetailSheet({
                 title={showExpanded ? "Back to side panel" : "Open larger view"}
                 aria-label={showExpanded ? "Back to side panel" : "Open larger view"}
                 onClick={() => onExpandedChange(!showExpanded)}
-                className={cn(HEADER_ICON_BUTTON, "right-20")}
+                // Below 768px both views fill the screen, so there is nothing to switch.
+                className={cn(HEADER_ICON_BUTTON, HEADER_ICON_IDLE, "right-20 hidden md:inline-flex")}
               >
                 {showExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </button>
@@ -404,7 +407,7 @@ export function BillDetailSheet({
                 title="Copy link to this view"
                 aria-label="Copy link to this view"
                 onClick={copyBillLink}
-                className={cn(HEADER_ICON_BUTTON, "right-28")}
+                className={cn(HEADER_ICON_BUTTON, HEADER_ICON_IDLE, "right-20 md:right-28")}
               >
                 <Link2 className="h-4 w-4" />
               </button>
@@ -628,7 +631,14 @@ export function BillDetailSheet({
               onValueChange={setTab}
               className="flex flex-col"
             >
-              <TabsList className="sticky top-0 z-10 mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b rounded-none pb-2">
+              <TabsList
+                className={cn(
+                  "sticky top-0 z-10 mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b rounded-none pb-2",
+                  // Clear of the header icons they scroll under. In the panel, tighter
+                  // tabs keep all six on one row beside the icons.
+                  showExpanded ? "pr-28" : onExpandedChange && "pr-20 [&>button]:px-2"
+                )}
+              >
                 <TabsTrigger value="summary">Summary</TabsTrigger>
                 <TabsTrigger value="status">Status timeline</TabsTrigger>
                 <TabsTrigger value="notes">
@@ -1126,7 +1136,11 @@ export function BillDetailSheet({
                           </div>
                           {isAnalysis && openAnalysisDocId === doc.id && (
                             <div className="mt-3">
-                              <StoredAnalysisText documentId={doc.id} label={label} />
+                              <StoredAnalysisText
+                                documentId={doc.id}
+                                label={label}
+                                frameClassName={showExpanded ? EXPANDED_FRAME : undefined}
+                              />
                             </div>
                           )}
                         </li>
@@ -1201,7 +1215,7 @@ export function BillDetailSheet({
 
                 <TabsContent value="full-text" className="mt-4">
                   <BillTextPanel
-                    frameClassName={showExpanded ? "h-[78vh]" : undefined}
+                    frameClassName={showExpanded ? EXPANDED_FRAME : undefined}
                     documents={textDocuments}
                     fullTextUrl={fullTextUrl}
                     preferredDocumentId={preferredDocId}

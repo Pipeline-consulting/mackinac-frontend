@@ -32,7 +32,16 @@ export function BillHtmlFrame({
  * An analysis stored next to the bill text, shown in place on the Documents
  * tab. Full text only ever shows versions of the bill (FB-15).
  */
-export function StoredAnalysisText({ documentId, label }: { documentId: string; label: string }) {
+export function StoredAnalysisText({
+  documentId,
+  label,
+  frameClassName,
+}: {
+  documentId: string;
+  label: string;
+  /** Overrides the frame's size, e.g. taller in the larger bill view. */
+  frameClassName?: string;
+}) {
   const { data, isLoading, error } = useBillDocumentHtml(documentId);
   const html = useMemo(
     () => (hasReadableBillText(data?.html_content) ? data!.html_content : null),
@@ -52,5 +61,5 @@ export function StoredAnalysisText({ documentId, label }: { documentId: string; 
   if (!html) {
     return <p className="text-sm text-muted-foreground">This analysis&apos;s text isn&apos;t available.</p>;
   }
-  return <BillHtmlFrame html={html} title={label} className="min-h-[50vh] h-[55vh]" />;
+  return <BillHtmlFrame html={html} title={label} className={cn("min-h-[50vh] h-[55vh]", frameClassName)} />;
 }

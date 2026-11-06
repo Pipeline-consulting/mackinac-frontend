@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FunctionsHttpError } from "@supabase/functions-js";
 
-import { edgeFunctionErrorMessage, isMissingTable } from "./supabaseErrors.ts";
+import { edgeFunctionErrorMessage, isMissingTable, isRowNotFound } from "./supabaseErrors.ts";
 
 const CLIENT_MESSAGE = "Edge Function returned a non-2xx status code";
 
@@ -12,6 +12,15 @@ function jsonResponse(body: unknown, status: number) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+test("knows a lookup that can never find its row", () => {
+  assert.equal(isRowNotFound({ code: "PGRST116" }), true); // .single() matched nothing
+  assert.equal(isRowNotFound({ code: "22P02" }), true); // not a valid uuid
+  // These can pass on a retry, or are a different problem.
+  assert.equal(isRowNotFound({ code: "57014" }), false);
+  assert.equal(isRowNotFound({ code: "PGRST200" }), false);
+  assert.equal(isRowNotFound(null), false);
+});
 
 test("reads the function's own message from a non-2xx response", async () => {
   const error = new FunctionsHttpError(
