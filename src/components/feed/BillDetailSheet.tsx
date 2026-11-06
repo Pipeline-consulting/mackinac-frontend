@@ -54,6 +54,7 @@ import { BillUserTags } from "@/components/feed/BillUserTags";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarApplyDialog";
 import { TieBarPackageRow } from "@/components/feed/TieBarPackageRow";
+import { PriorBillLinks } from "@/components/feed/PriorBillLinks";
 import { useTieBarApply } from "@/hooks/useTieBarApply";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import { AiGeneratedMeta } from "@/components/feed/AiGeneratedMeta";
@@ -661,6 +662,12 @@ export function BillDetailSheet({
                       </div>
                     </div>
                   )}
+                  <PriorBillLinks
+                    billId={bill.id}
+                    billLabel={bill.billNumber}
+                    cycle={bill.legislativeCycle}
+                    onOpenBill={onOpenBill}
+                  />
                   {bill.impactAreas.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {bill.impactAreas.map((area) => (
