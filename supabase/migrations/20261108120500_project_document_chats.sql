@@ -8,7 +8,7 @@
 -- document_id has no foreign key to project_documents: 8 rows point at
 -- documents that were deleted, and they are copied as they are.
 --
--- Same rules as 20261102120000_research_corpus_tables.sql (id = Mongo _id
+-- Same rules as 20261108120000_research_corpus_tables.sql (id = Mongo _id
 -- hex, extra, mongo_shape, mongo_hash; no defaults on mirrored fields;
 -- service role only).
 

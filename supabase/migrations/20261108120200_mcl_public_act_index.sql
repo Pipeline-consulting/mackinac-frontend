@@ -5,7 +5,7 @@
 -- scripts/build_mcl_act_index.py and read by chat act lookups.
 -- Regenerable from research_documents, so the rebuild is the fallback.
 --
--- Same rules as 20261102120000_research_corpus_tables.sql (extra,
+-- Same rules as 20261108120000_research_corpus_tables.sql (extra,
 -- mongo_shape, mongo_hash; no defaults on mirrored fields; service role only).
 
 create table public.mcl_public_act_index (

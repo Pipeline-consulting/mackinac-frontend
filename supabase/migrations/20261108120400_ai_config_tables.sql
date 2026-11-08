@@ -15,7 +15,7 @@
 -- a template is not atomic in the app today, so is_active is indexed but not
 -- constrained here: a constraint could reject a write the app makes now.
 --
--- Same rules as 20261102120000_research_corpus_tables.sql (id = Mongo _id
+-- Same rules as 20261108120000_research_corpus_tables.sql (id = Mongo _id
 -- hex, extra, mongo_shape, mongo_hash; no defaults on mirrored fields;
 -- service role only).
 

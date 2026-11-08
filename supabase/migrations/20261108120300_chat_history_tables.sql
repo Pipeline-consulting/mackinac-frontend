@@ -13,7 +13,7 @@
 -- the SPA's sidebar metadata, matched by external_conversation_id =
 -- chat_threads.conversation_id.
 --
--- Same rules as 20261102120000_research_corpus_tables.sql (id = Mongo _id
+-- Same rules as 20261108120000_research_corpus_tables.sql (id = Mongo _id
 -- hex, extra, mongo_shape, mongo_hash; no defaults on mirrored fields;
 -- service role only).
 
