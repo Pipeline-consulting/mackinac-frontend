@@ -15,7 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
 import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
-import { canAccessBillTracker, isMackinacOrgEmail } from "../lib/roles";
+import { canAccessBillTracker } from "../lib/roles";
 
 interface TeamMember {
   id: string;
@@ -310,7 +310,7 @@ export default function SettingsPage() {
         return;
       }
 
-      const grantBillTracker = newMemberGrantBillTracker && !isMackinacOrgEmail(newMemberEmail);
+      const grantBillTracker = newMemberGrantBillTracker;
       let billTrackerGrantFailed = false;
       if (grantBillTracker) {
         const createdUserId = createData?.user_id as string | undefined;
@@ -388,7 +388,7 @@ export default function SettingsPage() {
         });
       }
 
-      const grantBillTracker = newMemberGrantBillTracker && !isMackinacOrgEmail(newMemberEmail);
+      const grantBillTracker = newMemberGrantBillTracker;
       let billTrackerGrantFailed = false;
       if (grantBillTracker) {
         const { error: grantError } = await supabase.functions.invoke('manage-user-roles', {
@@ -484,9 +484,6 @@ export default function SettingsPage() {
   };
 
   const handleBillTrackerToggle = async (member: TeamMember, enabled: boolean) => {
-    if (isMackinacOrgEmail(member.email)) {
-      return;
-    }
     if (!beginMemberUpdate(member.id)) {
       return;
     }
@@ -674,27 +671,15 @@ export default function SettingsPage() {
     {
       id: 'bill_tracker',
       header: 'Bill Tracker',
-      cell: (member) => {
-        const mackinac = isMackinacOrgEmail(member.email);
-        return (
-          <div className="flex items-center gap-2">
-            <Switch
-              checked={canAccessBillTracker(member)}
-              disabled={mackinac || !isCurrentUserAdmin}
-              onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
-              onClick={(e) => e.stopPropagation()}
-              aria-label={
-                mackinac
-                  ? `Bill Tracker included for ${member.name}`
-                  : `Bill Tracker access for ${member.name}`
-              }
-            />
-            {mackinac && (
-              <span className="text-xs text-muted-foreground">Included with Mackinac account</span>
-            )}
-          </div>
-        );
-      },
+      cell: (member) => (
+        <Switch
+          checked={canAccessBillTracker(member)}
+          disabled={!isCurrentUserAdmin}
+          onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`Bill Tracker access for ${member.name}`}
+        />
+      ),
     },
     {
       id: 'status',
@@ -933,18 +918,16 @@ export default function SettingsPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      {!isMackinacOrgEmail(newMemberEmail) && (
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            id="grant-bill-tracker"
-                            checked={newMemberGrantBillTracker}
-                            onCheckedChange={(checked) => setNewMemberGrantBillTracker(checked === true)}
-                          />
-                          <label htmlFor="grant-bill-tracker" className="text-sm font-medium">
-                            Grant Bill Tracker
-                          </label>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="grant-bill-tracker"
+                          checked={newMemberGrantBillTracker}
+                          onCheckedChange={(checked) => setNewMemberGrantBillTracker(checked === true)}
+                        />
+                        <label htmlFor="grant-bill-tracker" className="text-sm font-medium">
+                          Grant Bill Tracker
+                        </label>
+                      </div>
                       <DialogFooter className="gap-2">
                         <Button type="button" variant="outline" onClick={handleCopyInviteLink} className="gap-2">
                           <Copy size={16} />

@@ -114,15 +114,16 @@ const INTERNAL_DOC = /^\/(?:regulation|document)\/([^/?#\s]+)/;
 
 const CODE_SPAN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
 
-function mapOutsideCode(text: string, fn: (segment: string) => string): string {
+/** `fn` gets each stretch outside code, and where it starts in `text`. */
+function mapOutsideCode(text: string, fn: (segment: string, offset: number) => string): string {
   let out = "";
   let last = 0;
   for (const match of text.matchAll(CODE_SPAN)) {
     const at = match.index ?? 0;
-    out += fn(text.slice(last, at)) + match[0];
+    out += fn(text.slice(last, at), last) + match[0];
     last = at + match[0].length;
   }
-  return out + fn(text.slice(last));
+  return out + fn(text.slice(last), last);
 }
 
 function usable(resolution: MclResolution | null | undefined): resolution is MclResolution {
@@ -137,6 +138,13 @@ function internalDocId(href: string): string | null {
 function citedSection(label: string): string | null {
   const found = LABEL_CITE.exec(label.replace(/\\([[\]])/g, "$1"));
   return found ? normalizeMclSection(found[1]) : null;
+}
+
+/** The section a markdown link's label cites; none for an image. */
+function linkSection(link: string | undefined): string | null {
+  if (!link || link.startsWith("!")) return null;
+  const parts = LINK_PARTS.exec(link);
+  return parts ? citedSection(parts[1]) : null;
 }
 
 /** Every distinct section the text names, in order, outside code. */
@@ -155,8 +163,7 @@ export function extractMclSections(text: string): string[] {
     for (const match of segment.matchAll(SKIP_OR_REF)) {
       const g = match.groups ?? {};
       if (g.link) {
-        const parts = LINK_PARTS.exec(g.link);
-        const section = parts && !g.link.startsWith("!") ? citedSection(parts[1]) : null;
+        const section = linkSection(g.link);
         if (section) add(section);
       } else if (g.ref) {
         for (const token of sectionTokens(g.ref)) add(token.section);
@@ -210,10 +217,52 @@ export function splitStoppedAnswer(text: string): [complete: string, tail: strin
 const linkedByDocs = new WeakMap<MclDocs, Map<string, string>>();
 const MAX_CACHED_TEXTS = 500;
 
+/** Where each line of `text` starts, for `lineOf`. */
+function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  return starts;
+}
+
+/** The line a position is on: the last line start at or before it. */
+function lineOf(starts: number[], position: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (starts[mid] <= position) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+// A section is linked once per line (a paragraph or a bullet), at its first
+// mention, and not at all when the line already links it (PIP-1070). Lines are
+// counted in the whole text, so inline code does not split one, and a link
+// whose label runs onto the next line is still matched whole.
 function link(text: string, docs: MclDocs): string {
-  return mapOutsideCode(text, (segment) =>
+  const starts = lineStarts(text);
+  const linkedByLine = new Map<number, Set<string>>();
+  const linkedOn = (position: number) => {
+    const line = lineOf(starts, position);
+    let sections = linkedByLine.get(line);
+    if (!sections) {
+      sections = new Set();
+      linkedByLine.set(line, sections);
+    }
+    return sections;
+  };
+  mapOutsideCode(text, (segment, offset) => {
+    for (const match of segment.matchAll(SKIP_OR_REF)) {
+      const section = linkSection(match.groups?.link);
+      if (section) linkedOn(offset + (match.index ?? 0)).add(section);
+    }
+    return segment;
+  });
+  return mapOutsideCode(text, (segment, offset) =>
     segment.replace(SKIP_OR_REF, (whole, ...args) => {
       const g = args[args.length - 1] as Record<string, string | undefined>;
+      const at = args[args.length - 3] as number;
 
       if (g.link) {
         if (g.link.startsWith("!")) return whole;
@@ -233,7 +282,7 @@ function link(text: string, docs: MclDocs): string {
         return whole;
       }
 
-      if (g.ref) return linkReference(g.ref, docs);
+      if (g.ref) return linkReference(g.ref, docs, linkedOn(offset + at));
       return whole;
     })
   );
@@ -275,8 +324,13 @@ function referencePieces(
 }
 
 /** Link each section inside one plain-text reference that the corpus holds. */
-function linkReference(ref: string, docs: MclDocs): string {
-  return referencePieces(ref, (section) => usable(docs.get(section)))
+function linkReference(ref: string, docs: MclDocs, linked: Set<string>): string {
+  const wants = (section: string) => {
+    if (!usable(docs.get(section)) || linked.has(section)) return false;
+    linked.add(section);
+    return true;
+  };
+  return referencePieces(ref, wants)
     .map((piece) => {
       const text = ref.slice(piece.start, piece.end);
       if (!piece.section) return text;
