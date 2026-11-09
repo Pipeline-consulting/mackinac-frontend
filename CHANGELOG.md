@@ -2,6 +2,41 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.33 (2026-11-09)
+
+### Highlights
+- **Kudos on the feedback portal (PIP-394):** The feedback page has a **Give Kudos** button beside **Submit**, and the sidebar Feedback menu has the same action. Kudos are a short "what went well" note with an optional part of the app. They show a green badge, have their own **Kudos** tab, and do not get a status or a vote. Comment notifications say "your kudos" or "your bug report". Migration `20261109220000_feedback_kudos.sql` is already on staging and production. Do not apply it again.
+- **A larger, centered bill view (PIP-1319):** Bill detail can open in a large centered view, about 1000 px wide, from a control at the top right of the side panel. The choice is remembered in this browser. The view has its own link, `/feed?bill_id=<id>&expanded=1`. A link to a bill that does not exist says "Bill not found" at once. Below 768 px the view is full screen. No migration and no backend change.
+- **Bill search suggests bills as you type (PIP-690):** The Bill Tracker search box is in the page header and lists up to 10 matching bills as you type. Picking one opens that bill. Enter still searches the feed. The same box links a bill to an earlier-session version from **Prior sessions** on the bill. `cross_cycle_links` is already on production. No migration.
+- **One MCL link per paragraph (PIP-1070):** A plain "MCL 333.2221" is linked only at its first mention in each paragraph. This matches backend v0.3.37, which makes the words that name a source the link. No migration.
+- **The chat shows the step it is on (PIP-425):** A long answer shows the current step, the steps already finished, and the time so far, instead of only a spinner. After 15 seconds it says it is still working. Ship with backend v0.3.37. No migration.
+- **Mongo mirror tables are in the repo (PIP-1503):** `20261108120000` through `20261108120500` are the tables that hold the live Mongo data. They are already on staging and production. This release puts the files on `main`. Do not apply them again. The SPA does not read them.
+
+### Technical details
+- Full commit range: `v0.3.32..v0.3.33`
+- Diff summary: 55 files changed, 2874 insertions(+), 248 deletions(-).
+- Kudos (PIP-394): `src/pages/IdeasPage.tsx`, `src/components/ideas/SubmitIdeaDialog.tsx`, `src/components/ideas/IdeaCard.tsx`, `src/components/ideas/IdeaDetailDialog.tsx`, `src/components/ideas/TypeBadge.tsx`, `src/components/Sidebar.tsx`, `src/hooks/useIdeas.ts`, `src/constants/ideaType.ts`. Migration `supabase/migrations/20261109220000_feedback_kudos.sql` (already applied). Tests: `src/utils/feedbackFilters.test.ts`.
+- Larger bill view (PIP-1319): `src/components/feed/BillDetailSheet.tsx`, `src/lib/billDetailView.ts`, `src/hooks/useBillDetailExpanded.ts`, `src/pages/FeedPage.tsx`. Tests: `src/lib/billDetailView.test.ts`.
+- Bill search (PIP-690): `src/components/feed/BillSearchBar.tsx`, `src/hooks/useBillSuggestions.ts`, `src/components/feed/PriorBillLinks.tsx`, `src/lib/billSuggestions.ts`. Tests: `src/lib/billSuggestions.test.ts`, `src/lib/billSearch.test.ts`.
+- One MCL link per paragraph (PIP-1070): `src/utils/mclReferences.ts`. Tests: `src/utils/mclReferences.test.ts`.
+- Chat steps (PIP-425): `src/components/chat/StreamingStatus.tsx`, `src/utils/streamStatus.ts`, `src/hooks/useElapsedSeconds.ts`, `src/pages/ChatPage.tsx`. Tests: `src/utils/streamStatus.test.ts`.
+- Mirror tables (PIP-1503): `supabase/migrations/20261108120000_research_corpus_tables.sql` through `20261108120500_project_document_chats.sql` (already applied).
+
+### Commits
+- `1225454` / `4d3de64` / `eefbff6` - Add kudos to the feedback portal (PIP-394, PR #209).
+- `b324456` / `6f9db71` - Add a larger centered bill view (PIP-1319).
+- `8e858f7` / `e41625b` - Suggest bills as you type, and link a prior-session bill (PIP-690).
+- `2a22271` - Link an MCL section once per paragraph (PIP-1070).
+- `2b06932` - Show the chat's current step during a long answer (PIP-425).
+- `35cb5d0` / `1f2a54a` - Add the Supabase mirror tables (PIP-1503).
+
+### Deployment notes
+- Deploy this SPA from `main` with backend v0.3.37. Set `VITE_SENTRY_RELEASE=v0.3.33` at build time if using Sentry.
+- `20261109220000_feedback_kudos.sql` is already on staging and production. Do not apply it again. A kudos can be saved as soon as this SPA is deployed.
+- `20261108120000` through `20261108120500` are already on staging and production. Do not apply them again. They are in this release so `main` matches the database.
+- Do not apply `20261104160000_court_opinions_msc_slip_keep_reason.sql` again. It shipped in v0.3.32.
+- No edge-function redeploy.
+
 ## v0.3.32 (2026-11-05)
 
 ### Highlights

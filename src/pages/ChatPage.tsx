@@ -50,7 +50,7 @@ import { cn } from "@/lib/utils";
 import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
-import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
@@ -59,6 +59,7 @@ import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referencesHtml } from "@/utils/chatReferences";
+import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -140,6 +141,10 @@ interface Message {
   timeToFirstTokenMs?: number;
   /** Client-only: when we started waiting for stream (ms since epoch). */
   streamStartMs?: number;
+  /** Client-only: the steps the backend reported while this answer was on its way (PIP-425). */
+  streamSteps?: readonly string[];
+  /** Client-only: how long the streamed text was when the last step arrived (see showsStepUnderText). */
+  streamStepTextLength?: number;
 }
 
 /** A streaming answer the reader stopped: keep what arrived and mark it. */
@@ -307,6 +312,17 @@ export default function ChatPage() {
   };
   const endStream = (controller: AbortController) => {
     if (streamAbortRef.current === controller) streamAbortRef.current = null;
+  };
+  // Shows what the backend is doing while the answer is on its way (PIP-425).
+  const showStreamStep = (messageId: string, status: string) => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id !== messageId || !msg.isStreaming) return msg;
+      return {
+        ...msg,
+        streamSteps: addStreamStep(msg.streamSteps, status),
+        streamStepTextLength: (msg.streamingAnswer ?? "").length,
+      };
+    }));
   };
   // A request the reader left (New Chat, another conversation) keeps running and
   // may finish while a newer one is streaming; only the current request may end
@@ -1019,9 +1035,7 @@ export default function ChatPage() {
                     return msg;
                   }));
                 },
-                (message) => {
-                  console.log('Auto-send status:', message);
-                },
+                (status) => showStreamStep(aiMessageId, status),
                 (data) => {
                   console.log('Auto-send final data:', data);
                   setMessages(prev => prev.map(msg => {
@@ -1638,10 +1652,7 @@ export default function ChatPage() {
             }));
           },
           // onStatus
-          (message) => {
-            console.log('Status:', message);
-            // You could show status messages in the UI if needed
-          },
+          (status) => showStreamStep(aiMessageId, status),
           // onFinal
           (data) => {
             console.log('Final data received:', data);
@@ -1908,7 +1919,9 @@ export default function ChatPage() {
           streamingAnswer: "",
           streamingReferences: "",
           streamStartMs: Date.now(),
-          timeToFirstTokenMs: undefined
+          timeToFirstTokenMs: undefined,
+          streamSteps: undefined,
+          streamStepTextLength: undefined
         };
       }
       return msg;
@@ -1979,9 +1992,7 @@ export default function ChatPage() {
             }));
           },
           // onStatus callback
-          (message) => {
-            console.log('Regenerate status:', message);
-          },
+          (status) => showStreamStep(messageId, status),
           // onFinal callback
           (data) => {
             setMessages(prev => prev.map(msg => {
@@ -2294,7 +2305,7 @@ export default function ChatPage() {
                   </div>
                 )}
 
-                {message.isStreaming && !message.content && !message.streamingAnswer ? <StreamingTimer isRunning={true} /> : <ChatHighlightedContent
+                {message.isStreaming && !message.content && !message.streamingAnswer ? <StreamingStatus steps={message.streamSteps} startedAt={message.streamStartMs} /> : <ChatHighlightedContent
                   conversationId={conversationId}
                   messageId={message.id}
                   onHighlightClick={(highlightId) => {
@@ -2450,6 +2461,13 @@ export default function ChatPage() {
                     </ReactMarkdown>
                   </DocumentLinkWrapper>
                 </ChatHighlightedContent>}
+
+                {/* The model wrote a sentence, then went to search: keep showing the step. */}
+                {showsStepUnderText(message) && (
+                  <div className="mt-2">
+                    <StreamingStatus compact steps={message.streamSteps} startedAt={message.streamStartMs} />
+                  </div>
+                )}
 
                 {message.stopped && (
                   <div role="status" className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">

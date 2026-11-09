@@ -4,7 +4,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { formatLocalTime } from "@/utils/dateUtils";
-import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { StandardChatInput } from "@/components/chat/StandardChatInput";
 
 interface ChatMessage {
@@ -138,7 +138,7 @@ export function RegulationChatDialog({ open, onOpenChange, regulation }: Regulat
               {isLoading && (
                 <div className="flex justify-start">
                   <div className="bg-muted text-foreground rounded-lg px-3 py-2">
-                    <StreamingTimer isRunning={true} />
+                    <StreamingStatus searching={false} />
                   </div>
                 </div>
               )}

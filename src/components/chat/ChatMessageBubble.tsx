@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { StreamingTimer } from "@/components/chat/StreamingTimer";
+import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
@@ -78,7 +78,7 @@ export function ChatMessageBubble({
         )}
 
         {isStreaming && !content ? (
-          <StreamingTimer isRunning={true} />
+          <StreamingStatus label="Working on it" searching={false} />
         ) : (
           <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
             <ReactMarkdown

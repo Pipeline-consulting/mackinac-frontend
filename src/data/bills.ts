@@ -585,6 +585,14 @@ export function cleanBillDescription(description: string | null | undefined): st
   return trimmed;
 }
 
+/** A bill's title, or its description when it has none. Empty when it has neither. */
+export function billDisplayTitle(
+  title: string | null | undefined,
+  description: string | null | undefined
+): string {
+  return title?.trim() || cleanBillDescription(description);
+}
+
 const AMENDS_MARKER = /\bAmends\b/i;
 // Case-sensitive: the legislature starts the section list with a capital
 // "Creates", while a lowercase "creates" can sit inside the subject itself.
@@ -730,8 +738,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     chamber: chamberFromBillType(row.bill_type),
     legislativeCycle: row.legislative_cycle,
     title:
-      row.title?.trim() ||
-      cleanBillDescription(row.description) ||
+      billDisplayTitle(row.title, row.description) ||
       formatBillNumber(row.bill_type, row.bill_number),
     officialDescription:
       cleanBillDescription(row.description) || row.title?.trim() || "",

@@ -15,7 +15,6 @@ export const FEED_SIDEBAR_KEYS = [
   "watch",
   "skipped_committee",
   "tag",
-  "q",
   "all_sessions",
 ] as const;
 
@@ -25,6 +24,8 @@ export const FEED_TOOLBAR_KEYS = ["status", "impact", "sort"] as const;
 /** Every param that describes what the feed shows. `bill_id` is deliberately absent. */
 export const FEED_QUERY_KEYS = [
   "cycle",
+  // The search box in the page header; it has its own clear button.
+  "q",
   ...FEED_SIDEBAR_KEYS,
   ...FEED_TOOLBAR_KEYS,
 ] as const;

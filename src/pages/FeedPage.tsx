@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Loader2, Circle, SlidersHorizontal } from "lucide-react";
 
 import { BillCard } from "@/components/feed/BillCard";
+import { BillSearchBar } from "@/components/feed/BillSearchBar";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
@@ -56,6 +57,8 @@ import {
 } from "@/hooks/useBills";
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
+import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
+import { BILL_EXPANDED_PARAM } from "@/lib/billDetailView";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useAuth } from "@/contexts/AuthContext";
 import { useExperts } from "@/hooks/useExperts";
@@ -178,6 +181,8 @@ export default function FeedPage() {
   const debouncedSearch = (searchParams.get("q") || "").trim();
   const allSessions = searchParams.get("all_sessions") === "1";
   const billIdFromUrl = searchParams.get("bill_id");
+  const expandedInUrl = searchParams.get(BILL_EXPANDED_PARAM) === "1";
+  const [expandedChosen, setExpandedChosen] = useBillDetailExpanded();
 
   const [searchQuery, setSearchQuery] = useState(debouncedSearch);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(
@@ -189,16 +194,19 @@ export default function FeedPage() {
     setSearchQuery(debouncedSearch);
   }, [debouncedSearch]);
 
-  const updateParams = (mutate: (params: URLSearchParams) => void) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        mutate(next);
-        return next;
-      },
-      { replace: true }
-    );
-  };
+  const updateParams = useCallback(
+    (mutate: (params: URLSearchParams) => void) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          mutate(next);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   // Restores the last filters/sort when the feed opens bare, and saves changes.
   const feedReady = useBillFeedPersistence(searchParams, updateParams);
@@ -234,6 +242,23 @@ export default function FeedPage() {
       setDetailOpen(false);
     }
   }, [billIdFromUrl]);
+
+  // A link can ask for the larger view, and so can the user's last choice. The
+  // URL follows, so a reload keeps the view and nothing is left behind when the
+  // bill closes. The address also carries this user's filters; the sheet's Copy
+  // link is the clean one to share. It waits for the feed: a second URL change
+  // in the same tick as the filter restore would overwrite it.
+  const detailExpanded = expandedInUrl || expandedChosen;
+  const expandedParamPresent = searchParams.has(BILL_EXPANDED_PARAM);
+  useEffect(() => {
+    if (!feedReady) return;
+    const shouldBeInUrl = Boolean(billIdFromUrl) && detailExpanded;
+    if (shouldBeInUrl === expandedInUrl && (shouldBeInUrl || !expandedParamPresent)) return;
+    updateParams((params) => {
+      if (shouldBeInUrl) params.set(BILL_EXPANDED_PARAM, "1");
+      else params.delete(BILL_EXPANDED_PARAM);
+    });
+  }, [feedReady, billIdFromUrl, detailExpanded, expandedInUrl, expandedParamPresent, updateParams]);
 
   const { data: legislativeCycles = [] } = useLegislativeCycles();
 
@@ -324,12 +349,17 @@ export default function FeedPage() {
     return groups;
   }, [bills, sort]);
 
-  const handleSearchSubmit = () => {
-    const q = searchQuery.trim();
+  const handleSearchSubmit = (query: string) => {
+    const q = query.trim();
     updateParams((params) => {
       if (q) params.set("q", q);
       else params.delete("q");
     });
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    updateParams((params) => params.delete("q"));
   };
 
   const handleOpenBill = (billId: string) => {
@@ -349,6 +379,12 @@ export default function FeedPage() {
       return;
     }
     setDetailOpen(true);
+  };
+
+  const handleExpandedChange = (expanded: boolean) => {
+    setExpandedChosen(expanded);
+    // The URL effect adds it; dropping it here keeps a link's view from holding on.
+    if (!expanded) updateParams((params) => params.delete(BILL_EXPANDED_PARAM));
   };
 
   const handleCycleChange = (nextCycle: string) => {
@@ -377,15 +413,17 @@ export default function FeedPage() {
       watchFilter ||
       skippedCommitteeFilter ||
       tagFilter !== "all" ||
-      allSessions ||
-      !!debouncedSearch;
+      allSessions;
 
   const toolbarHasActiveFilters = hasDefaultView
     ? differsFromDefault
     : statusFilter !== "all" || impactFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
-    setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    // Without a default view this clears only the sidebar; search stays.
+    if (hasDefaultView) {
+      setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    }
     updateParams((params) => {
       params.delete("visibility");
       applyFeedQuery(
@@ -475,7 +513,6 @@ export default function FeedPage() {
     skippedCommitteeFilter,
     tagFilter,
     userTags,
-    searchQuery,
     allSessions,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
@@ -520,12 +557,6 @@ export default function FeedPage() {
     onTagChange: (value: string) => {
       updateParams((params) => setOrDelete(params, "tag", value));
     },
-    onSearchChange: setSearchQuery,
-    onSearchSubmit: handleSearchSubmit,
-    onClearSearch: () => {
-      setSearchQuery("");
-      updateParams((params) => params.delete("q"));
-    },
     onAllSessionsChange: (value: boolean) => {
       updateParams((params) => {
         if (value) params.set("all_sessions", "1");
@@ -538,7 +569,21 @@ export default function FeedPage() {
   return (
     <div className="flex-1 overflow-auto">
       <div className="px-6 pt-6 max-w-7xl mx-auto w-full space-y-4 mb-4">
-        <FeedHeader cycle={cycle} />
+        <FeedHeader
+          cycle={cycle}
+          search={
+            <BillSearchBar
+              id="feed-search"
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              onSelect={(bill) => handleOpenBill(bill.id)}
+              onSubmit={handleSearchSubmit}
+              onClear={handleClearSearch}
+              cycle={allSessions ? null : cycle}
+              placeholder="Search by bill number, title, or sponsor..."
+            />
+          }
+        />
         <SessionStatsStrip
           stats={stats}
           isLoading={statsLoading}
@@ -768,6 +813,8 @@ export default function FeedPage() {
         open={detailOpen}
         onOpenChange={handleDetailOpenChange}
         onOpenBill={handleOpenBill}
+        expanded={detailExpanded}
+        onExpandedChange={handleExpandedChange}
       />
     </div>
   );

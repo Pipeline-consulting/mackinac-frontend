@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { isRowNotFound } from "@/lib/supabaseErrors";
 import {
   type DbBill,
   type DbBillDocument,
@@ -87,10 +88,20 @@ function normalizeNotes(rows: unknown[]): DbBillNote[] {
   );
 }
 
+/** The bill does not exist: removed, or a mistyped link. */
+export class BillNotFoundError extends Error {
+  constructor() {
+    super("Bill not found");
+    this.name = "BillNotFoundError";
+  }
+}
+
 export function useBillDetail(billId: string | null) {
   return useQuery({
     queryKey: ["bills", "detail", billId],
     enabled: Boolean(billId),
+    // A missing bill will not appear on a retry; anything else keeps the default three.
+    retry: (failureCount, error) => !(error instanceof BillNotFoundError) && failureCount < 3,
     queryFn: async (): Promise<BillDetailData> => {
       if (!billId) throw new Error("No bill id");
 
@@ -112,6 +123,8 @@ export function useBillDetail(billId: string | null) {
       if (billRes.error && isMissingEmbed(billRes.error, "mcpp_positions")) {
         billRes = await supabase.from("bills").select("*").eq("id", billId).single();
       }
+
+      if (isRowNotFound(billRes.error)) throw new BillNotFoundError();
 
       const [historyRes, docsRes, notesRes] = await Promise.all([
         supabase
