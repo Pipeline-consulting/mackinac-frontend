@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search, ThumbsUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/PageHeader';
@@ -10,22 +10,25 @@ import { useIdeas, type Idea, type FilterType, type SortType } from '@/hooks/use
 import { IDEA_STATUS_FILTERS } from '@/constants/ideaStatus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { countForStatus, filterByStatus } from '@/utils/feedbackFilters';
 
 export default function IdeasPage() {
   const [filter, setFilter] = useState<FilterType>('all');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<Idea['status'] | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+  const [submitKind, setSubmitKind] = useState<'feedback' | 'kudos'>('feedback');
+  const [isRecording, setIsRecording] = useState(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState<string | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
-  // My Feedback opens on the latest item; All Feedback keeps ranking by votes.
-  const sort: SortType = filter === 'my_ideas' ? 'newest' : 'most_voted';
+  // All Feedback ranks by votes; My Feedback and Kudos open on the latest item.
+  const sort: SortType = filter === 'all' ? 'most_voted' : 'newest';
   const { data: ideas, isLoading } = useIdeas(filter, sort, search);
+  // Kudos have no work status, so the status filters do not apply to them (PIP-394).
+  const showStatusFilters = filter !== 'kudos';
 
-  const filteredIdeas = statusFilter
-    ? (ideas ?? []).filter((i) => i.status === statusFilter)
-    : (ideas ?? []);
+  const filteredIdeas = filterByStatus(ideas ?? [], showStatusFilters ? statusFilter : null);
   const selectedIdea = selectedIdeaId
     ? (ideas ?? []).find((idea) => idea.id === selectedIdeaId) ?? null
     : null;
@@ -37,8 +40,15 @@ export default function IdeasPage() {
     }
   }, [detailDialogOpen, selectedIdeaId, selectedIdea, isLoading]);
 
-  const countByStatus = (status: Idea['status'] | null) =>
-    status ? (ideas ?? []).filter((i) => i.status === status).length : (ideas ?? []).length;
+  const countByStatus = (status: Idea['status'] | null) => countForStatus(ideas ?? [], status);
+
+  const openSubmit = (kind: 'feedback' | 'kudos') => {
+    // The dialog is only hidden while it records the screen; switching kind
+    // then would remount it and throw the recording away.
+    if (submitDialogOpen) return;
+    setSubmitKind(kind);
+    setSubmitDialogOpen(true);
+  };
 
   const handleIdeaClick = (idea: Idea) => {
     setSelectedIdeaId(idea.id);
@@ -47,6 +57,7 @@ export default function IdeasPage() {
 
   const TABS: { value: FilterType; label: string }[] = [
     { value: 'all', label: 'All Feedback' },
+    { value: 'kudos', label: 'Kudos' },
     { value: 'my_ideas', label: 'My Feedback' },
   ];
 
@@ -56,10 +67,29 @@ export default function IdeasPage() {
         <PageHeader
           title="Feedback"
           actions={
-            <Button onClick={() => setSubmitDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Submit
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <span className="inline-flex" title={isRecording ? 'Stop the recording first' : undefined}>
+                <Button
+                  variant="outline"
+                  disabled={submitDialogOpen}
+                  className={submitDialogOpen ? 'pointer-events-none' : undefined}
+                  onClick={() => openSubmit('kudos')}
+                >
+                  <ThumbsUp className="h-4 w-4 mr-2" />
+                  Give Kudos
+                </Button>
+              </span>
+              <span className="inline-flex" title={isRecording ? 'Stop the recording first' : undefined}>
+                <Button
+                  disabled={submitDialogOpen}
+                  className={submitDialogOpen ? 'pointer-events-none' : undefined}
+                  onClick={() => openSubmit('feedback')}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Submit
+                </Button>
+              </span>
+            </div>
           }
         />
 
@@ -67,7 +97,12 @@ export default function IdeasPage() {
           {TABS.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => setFilter(tab.value)}
+              onClick={() => {
+                setFilter(tab.value);
+                // A status filter does not apply on Kudos. Clear it so All and
+                // My Feedback do not silently keep it when the user comes back.
+                if (tab.value === 'kudos') setStatusFilter(null);
+              }}
               className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
                 filter === tab.value
                   ? 'border-primary text-foreground'
@@ -90,7 +125,9 @@ export default function IdeasPage() {
               </div>
             ) : filteredIdeas.length === 0 ? (
               <div className="text-center py-12">
-                <p className="text-sm text-muted-foreground">No feedback found.</p>
+                <p className="text-sm text-muted-foreground">
+                  {filter === 'kudos' && !search ? 'No kudos yet. Share something that went well.' : 'No feedback found.'}
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -127,7 +164,7 @@ export default function IdeasPage() {
                 </Button>
               )}
             </div>
-            {IDEA_STATUS_FILTERS.map(({ label, value, dot }) => {
+            {showStatusFilters && IDEA_STATUS_FILTERS.map(({ label, value, dot }) => {
               const count = countByStatus(value);
               const active = statusFilter === value;
               return (
@@ -155,9 +192,13 @@ export default function IdeasPage() {
         </div>
       </div>
 
+      {/* Keyed by kind, so a draft never moves between Submit and Give Kudos. */}
       <SubmitIdeaDialog
+        key={submitKind}
         open={submitDialogOpen}
         onOpenChange={setSubmitDialogOpen}
+        kind={submitKind}
+        onRecordingChange={setIsRecording}
       />
 
       <IdeaDetailDialog
