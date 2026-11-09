@@ -5,7 +5,7 @@ import { countForStatus, filterByStatus, isKudos } from "./feedbackFilters.ts";
 import { IDEA_TYPES, ideaType, kudosAreaLabel, KUDOS_AREAS, type IdeaType } from "../constants/ideaType.ts";
 
 const MIGRATION = readFileSync(
-  new URL("../../supabase/migrations/20261105120000_feedback_kudos.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261109220000_feedback_kudos.sql", import.meta.url),
   "utf8"
 );
 

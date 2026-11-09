@@ -31,6 +31,8 @@ interface SubmitIdeaDialogProps {
   onOpenChange: (open: boolean) => void;
   /** "kudos" shares what went well (PIP-394); "feedback" is an idea or a bug. */
   kind?: 'feedback' | 'kudos';
+  /** True while a screen recording is in progress, so the page can disable its other buttons. */
+  onRecordingChange?: (recording: boolean) => void;
 }
 
 type SubmitType = Exclude<IdeaType, 'kudos'>;
@@ -48,7 +50,7 @@ function formatTime(secs: number) {
   return `${m}:${s}`;
 }
 
-export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: SubmitIdeaDialogProps) {
+export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback', onRecordingChange }: SubmitIdeaDialogProps) {
   const { user } = useAuth();
   const isKudos = kind === 'kudos';
   const [type, setType] = useState<SubmitType>('idea');
@@ -122,6 +124,11 @@ export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback' }: Subm
       audioContextRef.current?.close();
     };
   }, [recordingUrl]);
+
+  useEffect(() => {
+    onRecordingChange?.(isRecording);
+    return () => onRecordingChange?.(false);
+  }, [isRecording, onRecordingChange]);
 
   // Leaving mid-recording stops the capture, so the browser stops sharing the
   // screen and the mic instead of recording with no Stop button on screen.

@@ -18,6 +18,7 @@ export default function IdeasPage() {
   const [statusFilter, setStatusFilter] = useState<Idea['status'] | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [submitKind, setSubmitKind] = useState<'feedback' | 'kudos'>('feedback');
+  const [isRecording, setIsRecording] = useState(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState<string | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
@@ -67,14 +68,27 @@ export default function IdeasPage() {
           title="Feedback"
           actions={
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="outline" onClick={() => openSubmit('kudos')}>
-                <ThumbsUp className="h-4 w-4 mr-2" />
-                Give Kudos
-              </Button>
-              <Button onClick={() => openSubmit('feedback')}>
-                <Plus className="h-4 w-4 mr-2" />
-                Submit
-              </Button>
+              <span className="inline-flex" title={isRecording ? 'Stop the recording first' : undefined}>
+                <Button
+                  variant="outline"
+                  disabled={submitDialogOpen}
+                  className={submitDialogOpen ? 'pointer-events-none' : undefined}
+                  onClick={() => openSubmit('kudos')}
+                >
+                  <ThumbsUp className="h-4 w-4 mr-2" />
+                  Give Kudos
+                </Button>
+              </span>
+              <span className="inline-flex" title={isRecording ? 'Stop the recording first' : undefined}>
+                <Button
+                  disabled={submitDialogOpen}
+                  className={submitDialogOpen ? 'pointer-events-none' : undefined}
+                  onClick={() => openSubmit('feedback')}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Submit
+                </Button>
+              </span>
             </div>
           }
         />
@@ -83,7 +97,12 @@ export default function IdeasPage() {
           {TABS.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => setFilter(tab.value)}
+              onClick={() => {
+                setFilter(tab.value);
+                // A status filter does not apply on Kudos. Clear it so All and
+                // My Feedback do not silently keep it when the user comes back.
+                if (tab.value === 'kudos') setStatusFilter(null);
+              }}
               className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
                 filter === tab.value
                   ? 'border-primary text-foreground'
@@ -179,6 +198,7 @@ export default function IdeasPage() {
         open={submitDialogOpen}
         onOpenChange={setSubmitDialogOpen}
         kind={submitKind}
+        onRecordingChange={setIsRecording}
       />
 
       <IdeaDetailDialog

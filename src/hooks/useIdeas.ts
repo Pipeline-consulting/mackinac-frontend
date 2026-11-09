@@ -80,7 +80,7 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
         return {
           ...idea,
           type: ideaType(idea.type),
-          // `area` comes from migration 20261105120000; the generated types
+          // `area` comes from migration 20261109220000; the generated types
           // gain it once they are regenerated after it is applied.
           area: (idea as { area?: string | null }).area ?? null,
           vote_count: voteCount,
@@ -149,7 +149,7 @@ export function useCreateIdea() {
         screenshot_url: screenshotUrl || null,
       };
       // Only a kudos sends `area`, so ideas and bugs keep working on a
-      // database without the column (migration 20261105120000). The cast
+      // database without the column (migration 20261109220000). The cast
       // goes once the generated types include it.
       const payload = type === 'kudos' ? ({ ...row, area } as TablesInsert<'ideas'>) : row;
       const { data, error } = await supabase

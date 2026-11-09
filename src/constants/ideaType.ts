@@ -1,7 +1,7 @@
 /**
  * Feedback portal types (PIP-394). A kudos shares what went well, next to
  * ideas and bugs. Keep the values in step with the `ideas_type_check` and
- * `ideas_area_check` constraints (migration 20261105120000_feedback_kudos).
+ * `ideas_area_check` constraints (migration 20261109220000_feedback_kudos).
  */
 export const IDEA_TYPES = ['idea', 'bug', 'kudos'] as const;
 
