@@ -28,6 +28,8 @@ import {
 import { useFlagExpert, useBillFlags } from "@/hooks/useExpertFlags";
 import { useExpertRequest, useSendExpertRequest } from "@/hooks/useExpertRequest";
 import { flagBlock } from "@/lib/expertFlags";
+import { isAdmin } from "@/lib/roles";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
 /** `request` asks for a position; `flag` only puts the bill on their radar (PIP-1397). */
@@ -60,6 +62,10 @@ export function AskExpertModal({
   assignedExpertId = null,
 }: AskExpertModalProps) {
   const { data: experts = [], isLoading } = useExperts();
+  // Only an admin adds, edits or deactivates roster experts (PIP-1518). Anyone
+  // with the Bill Tracker picks from the roster or sends to another email.
+  const { user } = useAuth();
+  const canManageRoster = isAdmin(user);
   const addExpert = useAddExpert();
   const updateExpert = useUpdateExpert();
   const setActive = useSetExpertActive();
@@ -83,6 +89,9 @@ export function AskExpertModal({
   // can tell a request in progress from a flag.
   const [startedAs, setStartedAs] = useState<ExpertIntent | null>(null);
   const [editing, setEditing] = useState<DbBillExpert | null>(null);
+  // "Add an expert" from the list adds and selects them for this bill; from
+  // Manage experts it only adds them to the roster.
+  const [addFrom, setAddFrom] = useState<"pick" | "manage">("pick");
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -101,6 +110,7 @@ export function AskExpertModal({
     setSelected(null);
     setStartedAs(null);
     setEditing(null);
+    setAddFrom("pick");
     setForm({ firstName: "", lastName: "", email: "", focusArea: "" });
   }, [open, billId]);
 
@@ -121,6 +131,14 @@ export function AskExpertModal({
       "This bill was just assigned to an expert, so you can only flag others now."
     );
   }, [lockedMidRequest]);
+
+  // Roster screens render only for admins. If the rights go while one is open
+  // (a session refresh without the admin role), go back to the list rather
+  // than leave an empty dialog.
+  const onRosterScreen = step === "add" || step === "edit" || step === "manage";
+  useEffect(() => {
+    if (!canManageRoster && onRosterScreen) setStep("pick");
+  }, [canManageRoster, onRosterScreen]);
 
   const flaggedExpertIds = useMemo(
     () => flags.map((flag) => flag.expertId),
@@ -196,6 +214,13 @@ export function AskExpertModal({
       {
         onSuccess: (expert) => {
           resetForm();
+          if (addFrom === "manage") {
+            toast.success(
+              `${expertDisplayName(expert.first_name, expert.last_name)} is on the roster`
+            );
+            setStep("manage");
+            return;
+          }
           selectExpert(expert);
         },
       }
@@ -389,6 +414,16 @@ export function AskExpertModal({
                 <p className="px-2 py-6 text-center text-sm text-muted-foreground">
                   Loading experts…
                 </p>
+              ) : activeExperts.length === 0 ? (
+                <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+                  {experts.length === 0
+                    ? canManageRoster
+                      ? "No experts on the roster yet. Add one below."
+                      : "No experts on the roster yet. Ask an admin to add one."
+                    : canManageRoster
+                      ? "No active experts. Reactivate one in Manage experts, or add one below."
+                      : "No active experts. Ask an admin to reactivate or add one."}
+                </p>
               ) : filtered.length === 0 ? (
                 <p className="px-2 py-6 text-center text-sm text-muted-foreground">
                   No experts match that search.
@@ -427,45 +462,53 @@ export function AskExpertModal({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-xs">
-              <button
-                type="button"
-                className="font-medium text-sky-700 hover:underline"
-                onClick={() => {
-                  resetForm();
-                  setNotice(null);
-                  setStartedAs(intent);
-                  setStep("add");
-                }}
-              >
-                Add an expert
-              </button>
-              {/* A flag goes to a roster expert only. */}
-              {!flagging && (
-                <button
-                  type="button"
-                  className="font-medium text-sky-700 hover:underline"
-                  onClick={() => {
-                    resetForm();
-                    setNotice(null);
-                    setStartedAs("request");
-                    setStep("oneoff");
-                  }}
-                >
-                  Send to another email
-                </button>
-              )}
-              <button
-                type="button"
-                className="ml-auto font-medium text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setNotice(null);
-                  setStep("manage");
-                }}
-              >
-                Manage experts
-              </button>
-            </div>
+            {/* Without roster rights a flag has no actions here, so no empty bar. */}
+            {(canManageRoster || !flagging) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-xs">
+                {canManageRoster && (
+                  <button
+                    type="button"
+                    className="font-medium text-sky-700 hover:underline"
+                    onClick={() => {
+                      resetForm();
+                      setNotice(null);
+                      setStartedAs(intent);
+                      setAddFrom("pick");
+                      setStep("add");
+                    }}
+                  >
+                    Add an expert
+                  </button>
+                )}
+                {/* A flag goes to a roster expert only. */}
+                {!flagging && (
+                  <button
+                    type="button"
+                    className="font-medium text-sky-700 hover:underline"
+                    onClick={() => {
+                      resetForm();
+                      setNotice(null);
+                      setStartedAs("request");
+                      setStep("oneoff");
+                    }}
+                  >
+                    Send to another email
+                  </button>
+                )}
+                {canManageRoster && (
+                  <button
+                    type="button"
+                    className="ml-auto font-medium text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setNotice(null);
+                      setStep("manage");
+                    }}
+                  >
+                    Manage experts
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -524,7 +567,8 @@ export function AskExpertModal({
           </div>
         )}
 
-        {(step === "add" || step === "oneoff" || step === "edit") && (
+        {(step === "oneoff" ||
+          (canManageRoster && (step === "add" || step === "edit"))) && (
           <ExpertForm
             values={form}
             onChange={setForm}
@@ -533,7 +577,13 @@ export function AskExpertModal({
               updateExpert.isPending
             }
             submitLabel={
-              step === "edit" ? "Save" : step === "oneoff" ? "Continue" : "Save and select"
+              step === "edit"
+                ? "Save"
+                : step === "oneoff"
+                  ? "Continue"
+                  : addFrom === "manage"
+                    ? "Add to roster"
+                    : "Save and select"
             }
             onSubmit={
               step === "edit"
@@ -543,13 +593,13 @@ export function AskExpertModal({
                   : handleAdd
             }
             onBack={() => {
-              if (step === "edit") setStep("manage");
+              if (step === "edit" || (step === "add" && addFrom === "manage")) setStep("manage");
               else setStep("pick");
             }}
           />
         )}
 
-        {step === "manage" && (
+        {step === "manage" && canManageRoster && (
           <div className="space-y-3">
             <div className="max-h-72 space-y-1 overflow-y-auto">
               {experts.map((expert) => (
@@ -609,13 +659,28 @@ export function AskExpertModal({
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-              onClick={() => setStep("pick")}
-            >
-              Back to list
-            </button>
+            <div className="flex items-center gap-4 border-t pt-3 text-xs">
+              <button
+                type="button"
+                className="font-medium text-sky-700 hover:underline"
+                onClick={() => {
+                  resetForm();
+                  // Not part of a send, so a bill assigned meanwhile does not interrupt it.
+                  setStartedAs(null);
+                  setAddFrom("manage");
+                  setStep("add");
+                }}
+              >
+                Add an expert
+              </button>
+              <button
+                type="button"
+                className="ml-auto font-medium text-muted-foreground hover:text-foreground"
+                onClick={() => setStep("pick")}
+              >
+                Back to list
+              </button>
+            </div>
           </div>
         )}
       </DialogContent>
@@ -746,10 +811,13 @@ function ExpertForm({
           {pending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
           {submitLabel}
         </Button>
+        {/* Not while saving: a save that lands after leaving would pull the
+            dialog back to its own next step. */}
         <button
           type="button"
-          className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          className="text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
           onClick={onBack}
+          disabled={pending}
         >
           Back
         </button>

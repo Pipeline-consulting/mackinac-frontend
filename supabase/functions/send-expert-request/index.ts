@@ -215,6 +215,20 @@ const handler = async (req: Request): Promise<Response> => {
           400
         );
       }
+      // A deactivated expert was removed on purpose; typing their address must
+      // not route around that (PIP-1518).
+      const { data: rosterMatch, error: rosterMatchError } = await supabaseClient
+        .from("bill_experts")
+        .select("is_active")
+        .ilike("email", exactIlike(email))
+        .maybeSingle();
+      if (rosterMatchError) throw rosterMatchError;
+      if (rosterMatch && !rosterMatch.is_active) {
+        return jsonResponse(
+          { error: "That expert is deactivated", code: "inactive_expert" },
+          400
+        );
+      }
       expertFirstName = firstName;
       expertName = `${firstName} ${lastName}`;
       expertEmail = email;
