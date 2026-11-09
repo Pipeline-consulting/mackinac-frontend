@@ -7,6 +7,7 @@ import {
   type BackfillNoteStatus,
 } from "@/components/feed/BackfillRow";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
+import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -65,6 +66,7 @@ export default function BillBackfillPage() {
   const [activeBillId, setActiveBillId] = useState<string | null>(null);
   const [detailBillId, setDetailBillId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailExpanded, setDetailExpanded] = useBillDetailExpanded();
   const [sessionPositioned, setSessionPositioned] = useState<Set<string>>(
     () => new Set()
   );
@@ -658,6 +660,8 @@ export default function BillBackfillPage() {
         billId={detailBillId}
         open={detailOpen}
         onOpenChange={setDetailOpen}
+        expanded={detailExpanded}
+        onExpandedChange={setDetailExpanded}
       />
     </div>
   );
