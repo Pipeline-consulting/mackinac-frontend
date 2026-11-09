@@ -7,6 +7,14 @@ export function isMissingTable(error: { code?: string }) {
 }
 
 /**
+ * A lookup by id that can never find a row: `.single()` matched nothing
+ * (PGRST116), or the id is not a valid uuid (22P02). Retrying cannot help.
+ */
+export function isRowNotFound(error: { code?: string } | null | undefined) {
+  return error?.code === "PGRST116" || error?.code === "22P02";
+}
+
+/**
  * The message an edge function sent with a non-2xx response. supabase-js
  * returns `data: null` for those and keeps the response on `error.context`,
  * so the function's own `{ error }` (e.g. "already flagged") has to be read
