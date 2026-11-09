@@ -1,8 +1,6 @@
-import { Eye, Search, X } from "lucide-react";
+import { Eye } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -58,7 +56,6 @@ export interface FeedFilterSidebarProps {
   skippedCommitteeFilter: boolean;
   tagFilter: string;
   userTags: BillUserTag[];
-  searchQuery: string;
   allSessions: boolean;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
@@ -71,9 +68,6 @@ export interface FeedFilterSidebarProps {
   onWatchChange: (value: boolean) => void;
   onSkippedCommitteeChange: (value: boolean) => void;
   onTagChange: (value: string) => void;
-  onSearchChange: (value: string) => void;
-  onSearchSubmit: () => void;
-  onClearSearch: () => void;
   onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
@@ -98,7 +92,6 @@ export function FeedFilterSidebar({
   skippedCommitteeFilter,
   tagFilter,
   userTags,
-  searchQuery,
   allSessions,
   hasActiveFilters,
   onCycleChange,
@@ -111,9 +104,6 @@ export function FeedFilterSidebar({
   onWatchChange,
   onSkippedCommitteeChange,
   onTagChange,
-  onSearchChange,
-  onSearchSubmit,
-  onClearSearch,
   onAllSessionsChange,
   onClearAll,
   className,
@@ -139,41 +129,6 @@ export function FeedFilterSidebar({
               Clear All Filters
             </button>
           )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="feed-search" className="text-xs text-muted-foreground">
-            Search
-          </Label>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="feed-search"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onSearchSubmit()}
-              placeholder="Bill number, title, or sponsor..."
-              className="pl-9 h-9 text-xs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={onClearSearch}
-                className="absolute right-2 top-1/2 -translate-y-1/2"
-                aria-label="Clear search"
-              >
-                <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-              </button>
-            )}
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="w-full h-8 text-xs"
-            onClick={onSearchSubmit}
-          >
-            Search
-          </Button>
         </div>
 
         <div className="space-y-1.5">

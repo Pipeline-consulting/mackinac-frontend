@@ -9,19 +9,23 @@
  * PIP-1375: a keyword of several words requires every word (AND). Each word
  * may match any of the five columns (OR). Word order does not matter.
  * "R. Miller" and "SB 40" are classified before this split.
+ *
+ * PIP-690: a bill type on its own ("SB") lists that type, not a keyword match.
  */
 
 import type { BillType } from "@/data/bills";
 
 export type ParsedBillSearch =
+  | { kind: "bill_type"; billType: BillType }
   | { kind: "exact_bill"; billType: BillType; billNumber: string }
   | { kind: "bill_number"; billNumber: string }
   | { kind: "sponsor_initial"; initial: string; lastName: string }
   | { kind: "keyword"; query: string };
 
 /** Longer prefixes first so HCR/HJR/SCR/SJR win over HR/SR. */
-const BILL_TYPE_RE =
-  /^(HCR|SCR|HJR|SJR|HB|SB|HR|SR)[\s-]*([0-9]+[A-Za-z]?|[A-Za-z])$/i;
+const BILL_TYPES = "HCR|SCR|HJR|SJR|HB|SB|HR|SR";
+const BILL_TYPE_RE = new RegExp(`^(${BILL_TYPES})[\\s-]*([0-9]+[A-Za-z]?|[A-Za-z])$`, "i");
+const BILL_TYPE_ONLY_RE = new RegExp(`^(${BILL_TYPES})$`, "i");
 
 const BARE_NUMBER_RE = /^[0-9]+[A-Za-z]?$/;
 
@@ -49,6 +53,9 @@ export function parseBillSearch(
 ): ParsedBillSearch | null {
   const query = raw?.trim() ?? "";
   if (!query) return null;
+
+  const typeOnly = query.match(BILL_TYPE_ONLY_RE);
+  if (typeOnly) return { kind: "bill_type", billType: typeOnly[1].toUpperCase() as BillType };
 
   const prefixed = query.match(BILL_TYPE_RE);
   if (prefixed) {

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { FileText, Loader2, Circle, SlidersHorizontal } from "lucide-react";
 
 import { BillCard } from "@/components/feed/BillCard";
+import { BillSearchBar } from "@/components/feed/BillSearchBar";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
@@ -324,12 +325,17 @@ export default function FeedPage() {
     return groups;
   }, [bills, sort]);
 
-  const handleSearchSubmit = () => {
-    const q = searchQuery.trim();
+  const handleSearchSubmit = (query: string) => {
+    const q = query.trim();
     updateParams((params) => {
       if (q) params.set("q", q);
       else params.delete("q");
     });
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    updateParams((params) => params.delete("q"));
   };
 
   const handleOpenBill = (billId: string) => {
@@ -377,15 +383,17 @@ export default function FeedPage() {
       watchFilter ||
       skippedCommitteeFilter ||
       tagFilter !== "all" ||
-      allSessions ||
-      !!debouncedSearch;
+      allSessions;
 
   const toolbarHasActiveFilters = hasDefaultView
     ? differsFromDefault
     : statusFilter !== "all" || impactFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
-    setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    // Without a default view this clears only the sidebar; search stays.
+    if (hasDefaultView) {
+      setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    }
     updateParams((params) => {
       params.delete("visibility");
       applyFeedQuery(
@@ -475,7 +483,6 @@ export default function FeedPage() {
     skippedCommitteeFilter,
     tagFilter,
     userTags,
-    searchQuery,
     allSessions,
     hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
@@ -520,12 +527,6 @@ export default function FeedPage() {
     onTagChange: (value: string) => {
       updateParams((params) => setOrDelete(params, "tag", value));
     },
-    onSearchChange: setSearchQuery,
-    onSearchSubmit: handleSearchSubmit,
-    onClearSearch: () => {
-      setSearchQuery("");
-      updateParams((params) => params.delete("q"));
-    },
     onAllSessionsChange: (value: boolean) => {
       updateParams((params) => {
         if (value) params.set("all_sessions", "1");
@@ -538,7 +539,21 @@ export default function FeedPage() {
   return (
     <div className="flex-1 overflow-auto">
       <div className="px-6 pt-6 max-w-7xl mx-auto w-full space-y-4 mb-4">
-        <FeedHeader cycle={cycle} />
+        <FeedHeader
+          cycle={cycle}
+          search={
+            <BillSearchBar
+              id="feed-search"
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              onSelect={(bill) => handleOpenBill(bill.id)}
+              onSubmit={handleSearchSubmit}
+              onClear={handleClearSearch}
+              cycle={allSessions ? null : cycle}
+              placeholder="Search by bill number, title, or sponsor..."
+            />
+          }
+        />
         <SessionStatsStrip
           stats={stats}
           isLoading={statsLoading}

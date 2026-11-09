@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,11 @@ import { DEFAULT_LEGISLATIVE_CYCLE, formatCycleLabel } from "@/data/bills";
 
 interface FeedHeaderProps {
   cycle: string;
+  /** The bill search box, under the title. */
+  search?: ReactNode;
 }
 
-export function FeedHeader({ cycle }: FeedHeaderProps) {
+export function FeedHeader({ cycle, search }: FeedHeaderProps) {
   const backfillLink =
     cycle === DEFAULT_LEGISLATIVE_CYCLE
       ? "/feed/backfill"
@@ -52,6 +55,7 @@ export function FeedHeader({ cycle }: FeedHeaderProps) {
       {sync.error ? (
         <p className="text-xs text-destructive">{sync.error}</p>
       ) : null}
+      {search ? <div className="pt-2 max-w-xl">{search}</div> : null}
     </div>
   );
 }
