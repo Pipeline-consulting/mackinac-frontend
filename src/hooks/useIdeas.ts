@@ -2,8 +2,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { IdeaStatus } from '@/constants/ideaStatus';
+import { ideaType, type IdeaType, type KudosArea } from '@/constants/ideaType';
+import type { TablesInsert } from '@/integrations/supabase/types';
 
-export type { IdeaStatus };
+export type { IdeaStatus, IdeaType };
 
 export interface Idea {
   id: string;
@@ -11,6 +13,10 @@ export interface Idea {
   title: string;
   description: string | null;
   status: IdeaStatus;
+  /** idea, bug or kudos (PIP-394); anything unknown reads as an idea. */
+  type: IdeaType;
+  /** The part of the app a kudos is about (see KUDOS_AREAS), or null. */
+  area: string | null;
   created_at: string;
   updated_at: string;
   vote_count: number;
@@ -20,7 +26,7 @@ export interface Idea {
   author_avatar: string | null;
 }
 
-export type FilterType = 'all' | 'my_ideas';
+export type FilterType = 'all' | 'kudos' | 'my_ideas';
 export type SortType = 'newest' | 'oldest' | 'most_voted';
 
 export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', search: string = '') {
@@ -36,6 +42,9 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
 
       if (filter === 'my_ideas' && user?.id) {
         query = query.eq('user_id', user.id);
+      }
+      if (filter === 'kudos') {
+        query = query.eq('type', 'kudos');
       }
 
       const { data: ideas, error } = await query;
@@ -70,6 +79,10 @@ export function useIdeas(filter: FilterType = 'all', sort: SortType = 'newest', 
 
         return {
           ...idea,
+          type: ideaType(idea.type),
+          // `area` comes from migration 20261109220000; the generated types
+          // gain it once they are regenerated after it is applied.
+          area: (idea as { area?: string | null }).area ?? null,
           vote_count: voteCount,
           user_vote: userVote,
           comment_count: commentCount,
@@ -113,28 +126,35 @@ export function useCreateIdea() {
       title, 
       description,
       type = 'idea',
+      area = null,
       problemStatement,
       desiredOutcome,
       screenshotUrl,
     }: { 
       title: string; 
       description?: string;
-      type?: 'idea' | 'bug';
+      type?: IdeaType;
+      area?: KudosArea | null;
       problemStatement?: string | null;
       desiredOutcome?: string | null;
       screenshotUrl?: string | null;
     }) => {
+      const row: TablesInsert<'ideas'> = {
+        user_id: user!.id,
+        title,
+        description: description || null,
+        type,
+        problem_statement: problemStatement || null,
+        desired_outcome: desiredOutcome || null,
+        screenshot_url: screenshotUrl || null,
+      };
+      // Only a kudos sends `area`, so ideas and bugs keep working on a
+      // database without the column (migration 20261109220000). The cast
+      // goes once the generated types include it.
+      const payload = type === 'kudos' ? ({ ...row, area } as TablesInsert<'ideas'>) : row;
       const { data, error } = await supabase
         .from('ideas')
-        .insert({
-          user_id: user!.id,
-          title,
-          description: description || null,
-          type,
-          problem_statement: problemStatement || null,
-          desired_outcome: desiredOutcome || null,
-          screenshot_url: screenshotUrl || null,
-        })
+        .insert(payload)
         .select()
         .single();
 

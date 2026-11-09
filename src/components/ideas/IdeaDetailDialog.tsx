@@ -13,6 +13,9 @@ import { Separator } from '@/components/ui/separator';
 import { VoteButtons } from './VoteButtons';
 import { StatusBadge } from './StatusBadge';
 import { StatusSelector } from './StatusSelector';
+import { TypeBadge } from './TypeBadge';
+import { isKudos } from '@/utils/feedbackFilters';
+import { IDEA_TYPE_CONFIG } from '@/constants/ideaType';
 import { CommentsSection } from './CommentsSection';
 import { useUpdateIdea, useDeleteIdea, type Idea } from '@/hooks/useIdeas';
 import { useAuth } from '@/contexts/AuthContext';
@@ -92,6 +95,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
 
   if (!idea) return null;
 
+  const kudos = isKudos(idea);
+  const { label: typeLabel, noun } = IDEA_TYPE_CONFIG[idea.type];
+
   const { text: descriptionText, screenshotUrls, recordingUrl, transcription } = idea.description
     ? parseDescription(idea.description)
     : { text: '', screenshotUrls: [], recordingUrl: null, transcription: null };
@@ -115,10 +121,10 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
         title: editTitle.trim(),
         description: editDescription.trim(),
       });
-      toast.success('Idea updated');
+      toast.success(`${typeLabel} updated`);
       setIsEditing(false);
     } catch (error) {
-      toast.error('Failed to update idea');
+      toast.error(`Failed to update this ${noun}`);
     }
   };
 
@@ -134,10 +140,10 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
   const handleDelete = async () => {
     try {
       await deleteIdea.mutateAsync(idea.id);
-      toast.success('Idea deleted');
+      toast.success(`${typeLabel} deleted`);
       onOpenChange(false);
     } catch (error) {
-      toast.error('Failed to delete idea');
+      toast.error(`Failed to delete this ${noun}`);
     }
   };
 
@@ -170,11 +176,13 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
         <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-start gap-4">
-              <VoteButtons
-                ideaId={idea.id}
-                voteCount={idea.vote_count}
-                userVote={idea.user_vote}
-              />
+              {!kudos && (
+                <VoteButtons
+                  ideaId={idea.id}
+                  voteCount={idea.vote_count}
+                  userVote={idea.user_vote}
+                />
+              )}
               <div className="flex-1 min-w-0">
                 {isEditing ? (
                   <div className="space-y-3">
@@ -315,7 +323,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
             </div>
 
             <div className="flex items-center gap-2">
-              {isAdmin ? (
+              <TypeBadge type={idea.type} area={idea.area} />
+              {/* A kudos has no work status to set or show (PIP-394). */}
+              {kudos ? null : isAdmin ? (
                 <StatusSelector
                   status={idea.status}
                   onStatusChange={handleStatusChange}
@@ -365,9 +375,9 @@ export function IdeaDetailDialog({ idea, open, onOpenChange }: IdeaDetailDialogP
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Idea</AlertDialogTitle>
+            <AlertDialogTitle>Delete {typeLabel}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this idea? This action cannot be undone.
+              Are you sure you want to delete this {noun}? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

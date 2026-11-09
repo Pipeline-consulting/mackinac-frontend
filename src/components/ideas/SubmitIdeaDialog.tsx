@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Video, Square, ChevronDown, Lightbulb, Bug, Loader2, ImagePlus } from 'lucide-react';
+import { X, Video, Square, ChevronDown, Loader2, ImagePlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -22,18 +22,23 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { supabaseFunctionUrl } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { IDEA_TYPE_CONFIG, KUDOS_AREAS, type IdeaType, type KudosArea } from '@/constants/ideaType';
+import { IDEA_TYPE_ICONS } from './ideaTypeIcons';
+import { cn } from '@/lib/utils';
 
 interface SubmitIdeaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** "kudos" shares what went well (PIP-394); "feedback" is an idea or a bug. */
+  kind?: 'feedback' | 'kudos';
+  /** True while a screen recording is in progress, so the page can disable its other buttons. */
+  onRecordingChange?: (recording: boolean) => void;
 }
 
-type SubmitType = 'idea' | 'bug';
+type SubmitType = Exclude<IdeaType, 'kudos'>;
 
-const TYPE_CONFIG: Record<SubmitType, { label: string; icon: React.ReactNode }> = {
-  idea: { label: 'Idea', icon: <Lightbulb className="h-3.5 w-3.5" /> },
-  bug:  { label: 'Bug',  icon: <Bug className="h-3.5 w-3.5" /> },
-};
+/** The types the feedback dropdown offers; a kudos has its own button. */
+const SUBMIT_TYPES: SubmitType[] = ['idea', 'bug'];
 
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
@@ -45,9 +50,12 @@ function formatTime(secs: number) {
   return `${m}:${s}`;
 }
 
-export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) {
+export function SubmitIdeaDialog({ open, onOpenChange, kind = 'feedback', onRecordingChange }: SubmitIdeaDialogProps) {
   const { user } = useAuth();
+  const isKudos = kind === 'kudos';
   const [type, setType] = useState<SubmitType>('idea');
+  const TypeIcon = IDEA_TYPE_ICONS[type];
+  const [area, setArea] = useState<KudosArea | null>(null);
   const [description, setDescription] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
@@ -67,7 +75,8 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
   const audioContextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const savedStateRef = useRef<{ type: SubmitType; description: string } | null>(null);
+  const captureStreamsRef = useRef<MediaStream[]>([]);
+  const savedStateRef = useRef<{ type: SubmitType; area: KudosArea | null; description: string } | null>(null);
 
   const createIdea = useCreateIdea();
 
@@ -76,6 +85,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     if (!isRecordingMode && open && savedStateRef.current) {
       const s = savedStateRef.current;
       setType(s.type);
+      setArea(s.area);
       setDescription(s.description);
       savedStateRef.current = null;
     }
@@ -115,14 +125,33 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
     };
   }, [recordingUrl]);
 
+  useEffect(() => {
+    onRecordingChange?.(isRecording);
+    return () => onRecordingChange?.(false);
+  }, [isRecording, onRecordingChange]);
+
+  // Leaving mid-recording stops the capture, so the browser stops sharing the
+  // screen and the mic instead of recording with no Stop button on screen.
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      captureStreamsRef.current.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+    };
+  }, []);
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
 
-      savedStateRef.current = { type, description };
+      savedStateRef.current = { type, area, description };
 
       let micStream: MediaStream | null = null;
       try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* mic denied */ }
+      captureStreamsRef.current = micStream ? [stream, micStream] : [stream];
 
       const audioCtx = new AudioContext();
       audioContextRef.current = audioCtx;
@@ -158,6 +187,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
         stream.getTracks().forEach((t) => t.stop());
         micStream?.getTracks().forEach((t) => t.stop());
         audioCtx.close();
+        audioContextRef.current = null;
         setRecordingBlob(blob);
         setRecordingUrl(URL.createObjectURL(blob));
         setIsRecording(false);
@@ -252,6 +282,7 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
   const resetForm = () => {
     setDescription('');
     setType('idea');
+    setArea(null);
     removeRecording();
     photoUrls.forEach((u) => URL.revokeObjectURL(u));
     setPhotos([]);
@@ -284,17 +315,18 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
       await createIdea.mutateAsync({
         title: description.trim().slice(0, 100),
         description: fullDescription,
-        type,
+        type: isKudos ? 'kudos' : type,
+        area: isKudos ? area : null,
         problemStatement: null,
         desiredOutcome: null,
         screenshotUrl: null,
       });
 
-      toast.success('Feedback submitted');
+      toast.success(isKudos ? 'Thanks for the kudos!' : 'Feedback submitted');
       resetForm();
       onOpenChange(false);
     } catch {
-      toast.error('Failed to submit feedback');
+      toast.error(isKudos ? 'Failed to send kudos' : 'Failed to submit feedback');
     } finally {
       setIsUploading(false);
     }
@@ -305,40 +337,77 @@ export function SubmitIdeaDialog({ open, onOpenChange }: SubmitIdeaDialogProps) 
       <Dialog open={open && !isRecordingMode} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle>Submit Feedback</DialogTitle>
+            <DialogTitle>{isKudos ? 'Share Kudos' : 'Submit Feedback'}</DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">{isKudos ? 'What went well?' : 'Description'}</Label>
+                {!isKudos && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs">
-                      {TYPE_CONFIG[type].icon}
-                      {TYPE_CONFIG[type].label}
+                      <TypeIcon className="h-3.5 w-3.5" />
+                      {IDEA_TYPE_CONFIG[type].label}
                       <ChevronDown className="h-3 w-3" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setType('idea')}>
-                      <Lightbulb className="h-4 w-4 mr-2" /> Idea
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setType('bug')}>
-                      <Bug className="h-4 w-4 mr-2" /> Bug
-                    </DropdownMenuItem>
+                    {SUBMIT_TYPES.map((value) => {
+                      const Icon = IDEA_TYPE_ICONS[value];
+                      return (
+                        <DropdownMenuItem key={value} onClick={() => setType(value)}>
+                          <Icon className="h-4 w-4 mr-2" /> {IDEA_TYPE_CONFIG[value].label}
+                        </DropdownMenuItem>
+                      );
+                    })}
                   </DropdownMenuContent>
                 </DropdownMenu>
+                )}
               </div>
               <Textarea
                 id="description"
-                placeholder="Describe your idea or bug..."
+                placeholder={
+                  isKudos
+                    ? 'Tell us what worked well, like an answer that saved you time...'
+                    : 'Describe your idea or bug...'
+                }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 maxLength={2000}
               />
             </div>
+
+            {isKudos && (
+              <div className="space-y-2">
+                <Label>
+                  Part of the app <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Part of the app">
+                  {KUDOS_AREAS.map((option) => {
+                    const selected = area === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setArea(selected ? null : option.value)}
+                        className={cn(
+                          'rounded-full border px-2.5 py-1 text-xs transition-colors',
+                          selected
+                            ? 'border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400'
+                            : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Attachments */}
             {recordingUrl ? (

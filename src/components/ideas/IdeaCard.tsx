@@ -2,6 +2,8 @@ import { MessageSquare } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { VoteButtons } from './VoteButtons';
 import { StatusBadge } from './StatusBadge';
+import { TypeBadge } from './TypeBadge';
+import { isKudos } from '@/utils/feedbackFilters';
 import { formatDistanceToNow } from 'date-fns';
 import { highlightSearchTerm } from '@/utils/textHighlighter';
 import type { Idea } from '@/hooks/useIdeas';
@@ -30,18 +32,25 @@ export function IdeaCard({ idea, onClick, searchQuery = '' }: IdeaCardProps) {
       onClick={onClick}
     >
       <div className="flex gap-4">
-        <VoteButtons 
-          ideaId={idea.id} 
-          voteCount={idea.vote_count} 
-          userVote={idea.user_vote} 
-        />
+        {/* A kudos is praise, not a request, so it is not voted on or ranked (PIP-394). */}
+        {!isKudos(idea) && (
+          <VoteButtons 
+            ideaId={idea.id} 
+            voteCount={idea.vote_count} 
+            userVote={idea.user_vote} 
+          />
+        )}
         
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm line-clamp-3 flex-1">
               {highlightSearchTerm(getDisplayText(idea.description), searchQuery)}
             </p>
-            <StatusBadge status={idea.status} />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <TypeBadge type={idea.type} area={idea.area} />
+              {/* A kudos has no work status (PIP-394). */}
+              {!isKudos(idea) && <StatusBadge status={idea.status} />}
+            </div>
           </div>
           
           <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">

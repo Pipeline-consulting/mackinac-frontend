@@ -15,7 +15,7 @@ import {
   NewspaperIcon,
   ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/solid";
-import { MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import {
   Popover,
@@ -46,6 +46,8 @@ export function Sidebar() {
   const { getStarredProjects, toggleProjectStar } = useProjects();
   const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
   const [submitFeedbackOpen, setSubmitFeedbackOpen] = useState(false);
+  const [submitKind, setSubmitKind] = useState<'feedback' | 'kudos'>('feedback');
+  const [feedbackRecording, setFeedbackRecording] = useState(false);
   // Flags added for this login since they last opened On my radar.
   const { data: radarBadge = 0 } = useRadarBadgeCount(
     user?.id,
@@ -63,6 +65,14 @@ export function Sidebar() {
     sessionStorage.removeItem('activeConversationId');
     sessionStorage.setItem('forceNewChat', '1');
     navigate('/chat?new=1', { replace: true });
+  };
+
+  const openFeedback = (kind: 'feedback' | 'kudos') => {
+    // The dialog stays open while it records, only hidden. Switching kind
+    // then would remount it and throw the recording away.
+    if (submitFeedbackOpen) return;
+    setSubmitKind(kind);
+    setSubmitFeedbackOpen(true);
   };
 
   const activeConversationId = sessionStorage.getItem('activeConversationId');
@@ -223,13 +233,28 @@ export function Sidebar() {
                   <MessageSquarePlus className="h-4 w-4" />
                   All Feedback
                 </button>
-                <button
-                  onClick={() => setSubmitFeedbackOpen(true)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
-                >
-                  <PlusIcon className="h-4 w-4" />
-                  Submit
-                </button>
+                <span className="block" title={feedbackRecording ? 'Stop the recording first' : undefined}>
+                  <button
+                    type="button"
+                    disabled={submitFeedbackOpen}
+                    onClick={() => openFeedback('kudos')}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <ThumbsUp className="h-4 w-4" />
+                    Give Kudos
+                  </button>
+                </span>
+                <span className="block" title={feedbackRecording ? 'Stop the recording first' : undefined}>
+                  <button
+                    type="button"
+                    disabled={submitFeedbackOpen}
+                    onClick={() => openFeedback('feedback')}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    Submit
+                  </button>
+                </span>
               </HoverCardContent>
             </HoverCard>
           </div>
@@ -246,8 +271,11 @@ export function Sidebar() {
         onOpenChange={setWorkspaceSwitcherOpen}
       />
       <SubmitIdeaDialog
+        key={submitKind}
         open={submitFeedbackOpen}
         onOpenChange={setSubmitFeedbackOpen}
+        kind={submitKind}
+        onRecordingChange={setFeedbackRecording}
       />
     </>
   );
