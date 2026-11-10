@@ -107,6 +107,12 @@ Route table lives in [src/App.tsx](src/App.tsx). Path alias `@/` → `src/`.
 
 Railway clients pass `user_id` in body/query — no Bearer token on those requests, except the five `/bills/*` helpers in `src/lib/api.ts` (PIP-1126). Supabase edge functions use Bearer tokens from the Supabase session.
 
+### Hosted Supabase deploys
+
+A merge to `staging` runs [`.github/workflows/deploy-supabase-staging.yml`](.github/workflows/deploy-supabase-staging.yml). A merge to `main` runs [`.github/workflows/deploy-supabase-production.yml`](.github/workflows/deploy-supabase-production.yml). Each workflow links that environment's project, applies pending files in `supabase/migrations/` (`supabase db push --include-all`), then deploys every function in `supabase/functions/`. A change that stays outside `supabase/` and those workflow files skips the job. New SQL still goes in `supabase/migrations/` as `{timestamp}_{what_this_does}.sql`.
+
+Staging project `cbhbaoloniafavgnqcqv`. Production project `jcfjsvbdugtabrvrbvgk` (`project_id` in `supabase/config.toml`). CI reads the ref from the GitHub Environment secret `SUPABASE_PROJECT_ID`. Leave `project_id` on the production ref. A function that exists only on the hosted project stays there; this deploy does not delete it.
+
 ### Environment variables
 
 Read config through [src/lib/env.ts](src/lib/env.ts) (`window.env` first for Docker, then `import.meta.env`). Do not read `import.meta.env` directly in new code except where existing hooks already do (e.g. inactivity timeout).
