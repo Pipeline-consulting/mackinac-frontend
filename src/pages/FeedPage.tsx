@@ -58,6 +58,7 @@ import {
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
+import { useDepartments } from "@/hooks/useDepartments";
 import { BILL_EXPANDED_PARAM } from "@/lib/billDetailView";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
 import { useAuth } from "@/contexts/AuthContext";
@@ -163,12 +164,23 @@ export default function FeedPage() {
   const positionFilter = parsePosition(searchParams.get("position"));
   const priorityFilter = parsePriority(searchParams.get("priority"));
   const departmentParam = searchParams.get("department");
+  const {
+    departments: departmentList,
+    isSettled: departmentsSettled,
+    isError: departmentsFailed,
+  } = useDepartments();
   // Memoized: it is a dependency of `filters`, and a new array every render
-  // would make that a new object every render.
-  const departmentFilter = useMemo(
-    () => parseDepartmentParam(departmentParam),
-    [departmentParam]
-  );
+  // would make that a new object every render. Admins add and remove
+  // departments (PIP-1523), so a link or saved view can name one that no
+  // longer exists: it is ignored, as an unknown value always was.
+  // When the list cannot be read, the link's departments are kept as they are
+  // rather than dropped against the built-in nine.
+  const departmentFilter = useMemo(() => {
+    const parsed = parseDepartmentParam(departmentParam);
+    if (departmentsFailed) return parsed;
+    const known = new Set(departmentList.map((department) => department.slug));
+    return parsed.filter((slug) => known.has(slug));
+  }, [departmentParam, departmentList, departmentsFailed]);
   const expertFilter = parseExpert(searchParams.get("expert"));
   const expertRole = parseExpertRole(searchParams.get("expert_role"));
   const chamberFilter = parseChamber(searchParams.get("chamber"));
@@ -320,8 +332,12 @@ export default function FeedPage() {
     fetchNextPage,
     error,
   } = useBills(filters, {
-    // "Me" cannot be resolved until the roster has loaded.
-    enabled: feedReady && !(expertFilter === EXPERT_FILTER_ME && expertsLoading),
+    // "Me" cannot be resolved until the roster has loaded, nor a department
+    // filter checked until the department list has.
+    enabled:
+      feedReady &&
+      !(expertFilter === EXPERT_FILTER_ME && expertsLoading) &&
+      (!departmentParam || departmentsSettled),
   });
   // Held back with the list: a restore can change the cycle these depend on.
   const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle, {

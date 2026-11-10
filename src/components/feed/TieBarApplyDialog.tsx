@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  DEPARTMENT_LABELS,
   POSITION_OPTIONS,
   isUnsetFieldValue,
   priorityLabel,
@@ -24,6 +23,7 @@ import {
   type BillPriority,
   type McppPositionValue,
 } from "@/data/bills";
+import { useDepartments } from "@/hooks/useDepartments";
 import { useUpsertMcppPackage } from "@/hooks/useMcppPosition";
 import { useTieBarMemberStates } from "@/hooks/useTieBarPackages";
 import type { TieBarPackage } from "@/lib/tieBars";
@@ -33,10 +33,14 @@ export type TieBarChange =
   | { field: "priority"; value: BillPriority | null }
   | { field: "departments"; value: BillDepartment[] };
 
-function valueLabel(field: TieBarChange["field"], value: BillFieldValue): string {
+function valueLabel(
+  field: TieBarChange["field"],
+  value: BillFieldValue,
+  departmentLabel: (slug: string) => string
+): string {
   if (isUnsetFieldValue(value)) return field === "departments" ? "Unassigned" : "Not set";
   if (typeof value !== "string") {
-    return value.map((slug) => DEPARTMENT_LABELS[slug as BillDepartment] ?? slug).join(", ");
+    return value.map(departmentLabel).join(", ");
   }
   if (field === "position") {
     return POSITION_OPTIONS.find((option) => option.value === value)?.label ?? value;
@@ -72,6 +76,7 @@ export function TieBarApplyDialog({
   packageLoading,
   change,
 }: TieBarApplyDialogProps) {
+  const { labelFor, isRemoved } = useDepartments();
   const others = useMemo(
     () => (pkg?.members ?? []).filter((member) => member.id !== billId),
     [pkg, billId]
@@ -94,6 +99,16 @@ export function TieBarApplyDialog({
 
   const field = change?.field ?? "position";
   const value: BillFieldValue = change?.value ?? null;
+  // A department an admin has since removed can stay on a bill that already
+  // has it but cannot be newly added to one (PIP-1523), so each bill in the
+  // package keeps only the removed ones it already has.
+  const removedHere =
+    change?.field === "departments" ? change.value.filter((slug) => isRemoved(slug)) : [];
+  const valueFor = (current: BillFieldValue): BillFieldValue => {
+    if (removedHere.length === 0 || !Array.isArray(value)) return value;
+    const had = Array.isArray(current) ? current : [];
+    return value.filter((slug) => !removedHere.includes(slug) || had.includes(slug));
+  };
 
   // Each opening (and the package arriving, if it was still loading) reads
   // the bills fresh and resets the defaults.
@@ -124,9 +139,13 @@ export function TieBarApplyDialog({
     const next = new Set<string>();
     for (const member of others) {
       const state = member.id ? states.data?.get(member.id) : undefined;
-      if (state && isUnsetFieldValue(state[field]) && !isUnsetFieldValue(value)) next.add(state.id);
+      if (state && isUnsetFieldValue(state[field]) && !isUnsetFieldValue(valueFor(state[field]))) {
+        next.add(state.id);
+      }
     }
     setSelected(next);
+    // valueFor reads `value` and the removed departments, both set per opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fresh, others, states.data, field, value]);
 
   if (!change) return null;
@@ -143,22 +162,33 @@ export function TieBarApplyDialog({
     fresh &&
     trackedOthers.some((member) => {
       const current = states.data?.get(member.id!)?.[field] ?? null;
-      return !isUnsetFieldValue(current) && !sameFieldValue(current, value);
+      return !isUnsetFieldValue(current) && !sameFieldValue(current, valueFor(current));
     });
 
   const handleSave = () => {
+    const done = () => {
+      toast.success(
+        targetIds.length === 1
+          ? `Saved on ${billNumber}.`
+          : `Saved on ${targetIds.length} bills in the package.`
+      );
+      onOpenChange(false);
+    };
+    // One statement for the whole package, so it all saves or none of it does.
+    const departmentsByBill =
+      change.field === "departments" && removedHere.length > 0
+        ? Object.fromEntries(
+            targetIds.map((id) => [
+              id,
+              id === billId
+                ? change.value
+                : (valueFor(states.data?.get(id)?.departments ?? null) as string[]),
+            ])
+          )
+        : undefined;
     save.mutate(
-      { billIds: targetIds, patch: { [change.field]: change.value } },
-      {
-        onSuccess: () => {
-          toast.success(
-            targetIds.length === 1
-              ? `Saved on ${billNumber}.`
-              : `Saved on ${targetIds.length} bills in the package.`
-          );
-          onOpenChange(false);
-        },
-      }
+      { billIds: targetIds, patch: { [change.field]: change.value }, departmentsByBill },
+      { onSuccess: done }
     );
   };
 
@@ -186,13 +216,21 @@ export function TieBarApplyDialog({
           <DialogTitle>
             {isUnsetFieldValue(value)
               ? `Clear ${field} on ${billNumber}`
-              : `Set ${field} to ${valueLabel(field, value)} on ${billNumber}`}
+              : `Set ${field} to ${valueLabel(field, value, labelFor)} on ${billNumber}`}
           </DialogTitle>
           <DialogDescription>
             {pkg
               ? `${billNumber} is tie-barred with ${others.length} other ${others.length === 1 ? "bill" : "bills"}. They only pass together.`
               : `${billNumber} is tie-barred with other bills. They only pass together.`}
           </DialogDescription>
+          {removedHere.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {removedHere.map(labelFor).join(", ")}{" "}
+              {removedHere.length === 1 ? "was" : "were"} removed from the department list, so{" "}
+              {removedHere.length === 1 ? "it stays" : "they stay"} only on the bills that already
+              have {removedHere.length === 1 ? "it" : "them"}.
+            </p>
+          )}
         </DialogHeader>
 
         <label className="flex items-center gap-2 rounded-md border px-3 py-2 cursor-pointer">
@@ -240,7 +278,8 @@ export function TieBarApplyDialog({
                   );
                 }
                 const current = state[field];
-                const same = sameFieldValue(current, value);
+                const target = valueFor(current);
+                const same = sameFieldValue(current, target);
                 const conflict = !same && !isUnsetFieldValue(current);
                 const checked = selected.has(state.id);
                 return (
@@ -263,14 +302,14 @@ export function TieBarApplyDialog({
                       <span className="font-medium">{state.billNumber}</span>
                       <span className="ml-2 text-xs text-muted-foreground">
                         {same
-                          ? `Already ${valueLabel(field, value)}`
+                          ? `Already ${valueLabel(field, target, labelFor)}`
                           : conflict
                             ? checked
-                              ? `${valueLabel(field, current)} → ${valueLabel(field, value)}`
-                              : `Currently ${valueLabel(field, current)}. Tick to change it.`
-                            : isUnsetFieldValue(value)
+                              ? `${valueLabel(field, current, labelFor)} → ${valueLabel(field, target, labelFor)}`
+                              : `Currently ${valueLabel(field, current, labelFor)}. Tick to change it.`
+                            : isUnsetFieldValue(target)
                               ? "Not set"
-                              : `Not set → ${valueLabel(field, value)}`}
+                              : `Not set → ${valueLabel(field, target, labelFor)}`}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground" title={state.shortTitle}>
                         {state.shortTitle}
