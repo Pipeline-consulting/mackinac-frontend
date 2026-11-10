@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DEPARTMENT_OPTIONS,
+  departmentSlugFor,
   formatDepartmentParam,
+  humanizeDepartmentSlug,
   isUnsetFieldValue,
   normalizeDepartments,
   parseDepartmentParam,
@@ -18,8 +20,29 @@ describe("normalizeDepartments", () => {
     ]);
   });
 
-  it("drops repeats and slugs outside the nine", () => {
-    assert.deepEqual(normalizeDepartments(["labor", "labor", "bogus", "all"]), ["labor"]);
+  it("drops repeats, the old all, and anything that is not a slug", () => {
+    assert.deepEqual(normalizeDepartments(["labor", "labor", "all", "Not A Slug", ""]), ["labor"]);
+  });
+
+  it("keeps a department added later, after the seeded nine (PIP-1523)", () => {
+    assert.deepEqual(normalizeDepartments(["housing", "fiscal", "education"]), [
+      "education",
+      "fiscal",
+      "housing",
+    ]);
+  });
+
+  it("follows the admin's order when given it", () => {
+    const order = new Map([
+      ["housing", 0],
+      ["labor", 1],
+      ["education", 2],
+    ]);
+    assert.deepEqual(normalizeDepartments(["education", "labor", "housing"], order), [
+      "housing",
+      "labor",
+      "education",
+    ]);
   });
 
   it("reads a missing or empty column as no departments", () => {
@@ -47,15 +70,15 @@ describe("department URL param", () => {
     assert.deepEqual(parseDepartmentParam("fiscal,labor"), ["labor", "fiscal"]);
   });
 
-  it("reads absent, all and unknown values as no filter", () => {
+  it("reads absent, all and malformed values as no filter", () => {
     assert.deepEqual(parseDepartmentParam(null), []);
     assert.deepEqual(parseDepartmentParam("all"), []);
-    assert.deepEqual(parseDepartmentParam("bogus"), []);
+    assert.deepEqual(parseDepartmentParam("Bogus Value"), []);
     assert.deepEqual(parseDepartmentParam(""), []);
   });
 
-  it("keeps the known slugs when some are unknown", () => {
-    assert.deepEqual(parseDepartmentParam("bogus,labor,"), ["labor"]);
+  it("keeps any slug, since an admin can add departments; the feed drops ones it does not know", () => {
+    assert.deepEqual(parseDepartmentParam("housing,labor,"), ["labor", "housing"]);
   });
 
   it("writes the same string for the same departments in any order", () => {
@@ -90,5 +113,28 @@ describe("apply-to-package values", () => {
     assert.equal(sameFieldValue("support", "oppose"), false);
     assert.equal(sameFieldValue("support", null), false);
     assert.equal(sameFieldValue(null, null), true);
+  });
+});
+
+describe("new departments (PIP-1523)", () => {
+  it("makes a slug from the name", () => {
+    assert.equal(departmentSlugFor("Housing", []), "housing");
+    assert.equal(departmentSlugFor("  Labor & Workforce ", []), "labor_workforce");
+    assert.equal(departmentSlugFor("Energy/Environment", []), "energy_environment");
+    assert.equal(departmentSlugFor("Énergie Économie", []), "energie_economie");
+  });
+
+  it("never reuses a slug, archived ones included", () => {
+    assert.equal(departmentSlugFor("Labor", ["labor"]), "labor_2");
+    assert.equal(departmentSlugFor("Labor", ["labor", "labor_2"]), "labor_3");
+  });
+
+  it("starts with a letter, as the table requires", () => {
+    assert.equal(departmentSlugFor("2026 Budget", []), "dept_2026_budget");
+    assert.equal(departmentSlugFor("!!!", []), "dept");
+  });
+
+  it("names a slug no list knows yet", () => {
+    assert.equal(humanizeDepartmentSlug("energy_environment"), "Energy environment");
   });
 });
