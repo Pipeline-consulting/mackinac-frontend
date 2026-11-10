@@ -165,6 +165,14 @@ async function applyMcppPatchToCaches(
 }
 
 function toastMcppError(error: Error) {
+  // The department rules (PIP-1523): a department removed or deleted while
+  // this list was open.
+  if (/Department \S+ has been removed|Unknown department/.test(error.message ?? "")) {
+    toast.error(
+      "One of those departments was just removed. Reopen the department list to see the current ones."
+    );
+    return;
+  }
   // A rejected value names the table too, so check it before the
   // missing-table case or a new priority reads as a Position failure.
   if (error.message?.includes("mcpp_positions_priority_check")) {
@@ -214,6 +222,17 @@ export function useUpsertMcppPosition() {
 export interface UpsertMcppPackageInput {
   billIds: string[];
   patch: Pick<UpsertMcppPositionInput, "position" | "priority" | "departments">;
+  /**
+   * Departments per bill, when they differ: a department an admin has removed
+   * stays only on the bills that already have it (PIP-1523). Still one
+   * statement.
+   */
+  departmentsByBill?: Record<string, BillDepartment[]>;
+}
+
+function patchFor(input: UpsertMcppPackageInput, billId: string): UpsertMcppPackageInput["patch"] {
+  const departments = input.departmentsByBill?.[billId];
+  return departments ? { ...input.patch, departments } : input.patch;
 }
 
 /**
@@ -231,7 +250,7 @@ export function useUpsertMcppPackage() {
       } = await supabase.auth.getUser();
       const setAt = new Date().toISOString();
       const payload = [...new Set(input.billIds)].map((billId) =>
-        buildMcppPayload(billId, input.patch, user?.id, setAt)
+        buildMcppPayload(billId, patchFor(input, billId), user?.id, setAt)
       );
 
       const { data, error } = await supabase
@@ -250,7 +269,19 @@ export function useUpsertMcppPackage() {
       return (data?.[0] ?? { set_by: user?.id ?? null, set_at: setAt }) as DbMcppPosition;
     },
     onSuccess: async (data, variables) => {
-      await applyMcppPatchToCaches(queryClient, variables.billIds, variables.patch, data);
+      if (!variables.departmentsByBill) {
+        await applyMcppPatchToCaches(queryClient, variables.billIds, variables.patch, data);
+        return;
+      }
+      // Bills with the same departments share a cache patch.
+      const groups = new Map<string, string[]>();
+      for (const billId of variables.billIds) {
+        const key = JSON.stringify(patchFor(variables, billId).departments ?? null);
+        groups.set(key, [...(groups.get(key) ?? []), billId]);
+      }
+      for (const billIds of groups.values()) {
+        await applyMcppPatchToCaches(queryClient, billIds, patchFor(variables, billIds[0]), data);
+      }
     },
     onError: toastMcppError,
   });
