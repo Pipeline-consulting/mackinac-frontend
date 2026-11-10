@@ -66,30 +66,30 @@ export type PositionFilter =
 export const DEFAULT_LEGISLATIVE_CYCLE = "2025-2026";
 
 /**
- * MCPP department that owns a bill (BT-36).
+ * MCPP department that owns a bill (BT-36), as the slug a bill stores.
  *
  * Replaced the old per-person Director assignment: Michael Van Beek rejected
  * person-level ownership because some areas have two owners who split bills by
  * expertise, some have none, and staffing churns faster than a named roster.
  *
  * `fundamentals` is his intended catch-all and is a NORMAL value — it sorts,
- * filters and displays like the other eight. "No department" is the separate
- * empty state, not `fundamentals`.
+ * filters and displays like the others. "No department" is the separate empty
+ * state, not `fundamentals`.
  *
- * Slugs are stored; labels live here, so relabelling is a TS change.
+ * Admins rename, add and remove departments in the `bill_departments` table
+ * (PIP-1523; see useDepartments). A slug never changes, so a rename is a label
+ * change and bills keep their assignments.
  */
-export type BillDepartment =
-  | "education"
-  | "energy_environment"
-  | "labor"
-  | "transparency"
-  | "healthcare"
-  | "fiscal"
-  | "criminal_justice"
-  | "regulation"
-  | "fundamentals";
+export type BillDepartment = string;
 
-/** Michael's email order (Aug 19 2026) — deliberately not alphabetical. */
+/** What a department slug looks like (the `bill_departments.slug` check). */
+export const DEPARTMENT_SLUG_RE = /^[a-z][a-z0-9_]{0,59}$/;
+
+/**
+ * The nine departments the table is seeded with, in Michael's email order
+ * (Aug 19 2026, deliberately not alphabetical). Used until the table loads, and
+ * when it does not exist yet.
+ */
 export const DEPARTMENT_OPTIONS: {
   value: BillDepartment;
   label: string;
@@ -106,9 +106,7 @@ export const DEPARTMENT_OPTIONS: {
 ];
 
 export const DEPARTMENT_LABELS: Record<BillDepartment, string> =
-  Object.fromEntries(
-    DEPARTMENT_OPTIONS.map(({ value, label }) => [value, label])
-  ) as Record<BillDepartment, string>;
+  Object.fromEntries(DEPARTMENT_OPTIONS.map(({ value, label }) => [value, label]));
 
 /**
  * Departments the feed is narrowed to; a bill matches when it has any of them.
@@ -116,21 +114,52 @@ export const DEPARTMENT_LABELS: Record<BillDepartment, string> =
  */
 export type DepartmentFilter = BillDepartment[];
 
-const DEPARTMENT_ORDER = new Map<string, number>(
+const BUILT_IN_DEPARTMENT_ORDER: ReadonlyMap<string, number> = new Map(
   DEPARTMENT_OPTIONS.map(({ value }, index) => [value, index])
 );
 
 /**
- * The known departments in `values`, once each, in taxonomy order. Stored
- * arrays, filters and URLs all go through this so two lists with the same
- * departments are the same list.
+ * The departments in `values`, once each, in taxonomy order: `order` when the
+ * caller has the admin's list, else the seeded nine first, then any others by
+ * slug. Stored arrays, filters and URLs all go through this so two lists with
+ * the same departments are the same list. Anything that is not a slug, and the
+ * old `all`, is dropped; whether a slug is still a department is the caller's
+ * check, against the loaded list.
  */
 export function normalizeDepartments(
-  values: readonly string[] | null | undefined
+  values: readonly string[] | null | undefined,
+  order: ReadonlyMap<string, number> = BUILT_IN_DEPARTMENT_ORDER
 ): BillDepartment[] {
+  const rank = (slug: string) => order.get(slug) ?? Number.MAX_SAFE_INTEGER;
   return [...new Set(values ?? [])]
-    .filter((value) => DEPARTMENT_ORDER.has(value))
-    .sort((a, b) => DEPARTMENT_ORDER.get(a)! - DEPARTMENT_ORDER.get(b)!) as BillDepartment[];
+    .filter((value) => value !== "all" && DEPARTMENT_SLUG_RE.test(value))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/** A readable name for a slug no list knows yet: `energy_environment` → "Energy environment". */
+export function humanizeDepartmentSlug(slug: string): string {
+  const words = slug.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * A new department's slug from its name: lowercase words joined by `_`, unique
+ * among `taken` (archived ones included, since a slug is never reused).
+ */
+export function departmentSlugFor(label: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  let base = label
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 50)
+    .replace(/_+$/, "");
+  if (!/^[a-z]/.test(base)) base = `dept${base ? `_${base}` : ""}`;
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}_${n}`;
+  return slug;
 }
 
 /** `?department=labor,fiscal`. A single slug and the old `all` still read. */

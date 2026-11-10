@@ -12,7 +12,6 @@ import { useUpsertMcppPosition } from "@/hooks/useMcppPosition";
 import type { TieBarPackage } from "@/lib/tieBars";
 import { WATCHING_TOOLTIP } from "@/data/billDefinitions";
 import {
-  DEPARTMENT_LABELS,
   FEED_CARD_DEPARTMENT_LIMIT,
   type FeedBill,
   isDummyReintroduction,
@@ -22,6 +21,7 @@ import {
   trimFeedCardTitle,
 } from "@/data/bills";
 import { labelBadgeClass, labelBorderClass } from "@/data/labelColors";
+import { useDepartments } from "@/hooks/useDepartments";
 
 interface BillCardProps {
   bill: FeedBill;
@@ -44,6 +44,10 @@ export function BillCard({
   onOpen,
 }: BillCardProps) {
   const upsertPosition = useUpsertMcppPosition();
+  const { labelFor, sort, isRemoved } = useDepartments();
+  const departments = sort(bill.departments);
+  const departmentName = (slug: string) =>
+    isRemoved(slug) ? `${labelFor(slug)} (removed)` : labelFor(slug);
   const tieBar = useTieBarApply({
     billId: bill.id,
     title: bill.title,
@@ -147,23 +151,21 @@ export function BillCard({
             {/* Ownership labels, so they lead the row. Neutral scheme on purpose
                 — they must not compete with the semantic status colors. Past the
                 limit the rest fold into one "+n" chip that names them on hover. */}
-            {bill.departments.slice(0, FEED_CARD_DEPARTMENT_LIMIT).map((department) => (
+            {departments.slice(0, FEED_CARD_DEPARTMENT_LIMIT).map((department) => (
               <span
                 key={department}
                 className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-muted text-muted-foreground max-w-[200px] truncate"
-                title={`Department: ${DEPARTMENT_LABELS[department]}`}
+                title={`Department: ${departmentName(department)}`}
               >
-                {DEPARTMENT_LABELS[department]}
+                {labelFor(department)}
               </span>
             ))}
-            {bill.departments.length > FEED_CARD_DEPARTMENT_LIMIT && (
+            {departments.length > FEED_CARD_DEPARTMENT_LIMIT && (
               <span
                 className="text-[10px] px-2 py-0.5 rounded-full border font-medium bg-muted text-muted-foreground"
-                title={`Departments: ${bill.departments
-                  .map((department) => DEPARTMENT_LABELS[department])
-                  .join(", ")}`}
+                title={`Departments: ${departments.map(departmentName).join(", ")}`}
               >
-                +{bill.departments.length - FEED_CARD_DEPARTMENT_LIMIT}
+                +{departments.length - FEED_CARD_DEPARTMENT_LIMIT}
               </span>
             )}
             {(bill.expertName || bill.expertId) && (
