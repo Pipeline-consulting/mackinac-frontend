@@ -2,6 +2,24 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.34 (2026-11-10)
+
+### Highlights
+- **Supabase migrations and edge functions deploy on merge.** A merge to `staging` applies migration files the staging database has not recorded yet, then deploys every edge function in the repo to project `cbhbaoloniafavgnqcqv`. A merge to `main` does the same for production `jcfjsvbdugtabrvrbvgk`. A change that stays outside `supabase/` and these workflows skips the job. A function that exists only on the hosted project stays deployed.
+
+### Technical details
+- Workflows: `.github/workflows/deploy-supabase-staging.yml` and `.github/workflows/deploy-supabase-production.yml`. Each links the GitHub Environment's project, runs `supabase db push --include-all`, then `supabase functions deploy --use-api`.
+- `supabase/config.toml` sets `archive-url` to `verify_jwt = true`, which is how that function already runs in production.
+- `AGENTS.md` records the deploy path. `project_id` stays the production ref.
+
+### Commits
+- `2a0efe2` - Deploy pending Supabase migrations and edge functions when staging or main updates. Same change as `fe37801` on staging.
+
+### Deployment notes
+- Dry run on 2026-11-10: both databases already record all 105 migration files. The first run of each workflow applies no SQL and deploys the 17 functions in git.
+- The staging workflow runs when this commit is on `staging`. The production workflow runs when this release merges to `main`.
+- No SPA change. Netlify keeps deploying the site.
+
 ## v0.3.33 (2026-11-09)
 
 ### Highlights
