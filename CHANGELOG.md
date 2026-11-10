@@ -2,6 +2,27 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.34 (2026-11-10)
+
+### Highlights
+- **Supabase migrations and edge functions deploy on merge.** A merge to `staging` applies migration files the staging database has not recorded yet, then deploys every edge function in the repo to project `cbhbaoloniafavgnqcqv`. A merge to `main` does the same for production `jcfjsvbdugtabrvrbvgk`. A change that stays outside `supabase/` and these workflows skips the job. A function that exists only on the hosted project stays deployed.
+
+### Technical details
+- Workflows: `.github/workflows/deploy-supabase-staging.yml` and `.github/workflows/deploy-supabase-production.yml`. Each links the GitHub Environment's project, then runs `supabase functions deploy --use-api`.
+- Staging applies pending files with `supabase db push --include-all`. Production does not. Production dry-runs `supabase db push` with no `--include-all` and stops, applying nothing, if that plan includes `20250901000000_local_baseline.sql` or any other local file older than the newest migration production has recorded. Forward migrations still apply.
+- `supabase/config.toml` sets `archive-url` to `verify_jwt = true`, which is how that function already runs in production.
+- `AGENTS.md` records the deploy path. `project_id` stays the production ref.
+
+### Commits
+- `e331e12` - Deploy pending Supabase migrations and edge functions when staging or main updates. Same change as `fe37801` on staging.
+- `75a9782` - Keep production from applying migration files it has not recorded. Same change as `7aa4f5b` on staging.
+
+### Deployment notes
+- Dry run on 2026-11-10: both databases already record all 105 migration files.
+- Staging already ran this commit. The database was up to date, and all 17 functions deployed. One earlier attempt failed while npm was publishing `@sentry/core@11.12.0`; the rerun succeeded.
+- Merging this release runs the production workflow. The dry run should list nothing, then the push should report that production is up to date, then the 17 functions deploy. It must not apply `20250901000000_local_baseline.sql`.
+- No SPA change. Netlify keeps deploying the site.
+
 ## v0.3.33 (2026-11-09)
 
 ### Highlights
