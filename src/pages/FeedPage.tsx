@@ -8,6 +8,7 @@ import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
 import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
+import { OfficialCategoryFilter } from "@/components/feed/OfficialCategoryFilter";
 import {
   SessionStatsStrip,
   type SessionStatKey,
@@ -51,7 +52,6 @@ import {
   EITHER_TOO_MANY,
   isBillFeedTimeout,
   useBillFeedStats,
-  useBillImpactAreas,
   useBills,
   useLegislativeCycles,
 } from "@/hooks/useBills";
@@ -341,9 +341,6 @@ export default function FeedPage() {
   });
   // Held back with the list: a restore can change the cycle these depend on.
   const { data: stats, isLoading: statsLoading } = useBillFeedStats(cycle, {
-    enabled: feedReady,
-  });
-  const { data: impactAreas = [] } = useBillImpactAreas(cycle, {
     enabled: feedReady,
   });
   const { data: userTags = [] } = useUserBillTags();
@@ -669,24 +666,14 @@ export default function FeedPage() {
                   </SelectContent>
                 </Select>
 
-                <Select
+                <OfficialCategoryFilter
+                  cycle={cycle}
+                  allSessions={allSessions}
                   value={impactFilter}
-                  onValueChange={(v) =>
+                  onChange={(v) =>
                     updateParams((params) => setOrDelete(params, "impact", v))
                   }
-                >
-                  <SelectTrigger className="w-[180px] h-8 text-xs">
-                    <SelectValue placeholder="Impact" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-64">
-                    <SelectItem value="all">All Impact Areas</SelectItem>
-                    {impactAreas.map((area) => (
-                      <SelectItem key={area} value={area} className="text-xs">
-                        {area}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
 
                 <Select
                   value={sort}

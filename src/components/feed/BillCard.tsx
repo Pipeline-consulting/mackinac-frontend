@@ -22,6 +22,7 @@ import {
 } from "@/data/bills";
 import { labelBadgeClass, labelBorderClass } from "@/data/labelColors";
 import { useDepartments } from "@/hooks/useDepartments";
+import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
 
 interface BillCardProps {
   bill: FeedBill;
@@ -216,13 +217,16 @@ export function BillCard({
                   "text-[10px] px-2 py-0.5 rounded-full border font-medium max-w-[200px] truncate",
                   labelBadgeClass(area)
                 )}
-                title={area}
+                title={`${OFFICIAL_CATEGORY_LABEL}: ${area}`}
               >
                 {area}
               </span>
             ))}
             {bill.impactAreas.length > 2 && (
-              <span className="text-[10px] text-muted-foreground">
+              <span
+                className="text-[10px] text-muted-foreground"
+                title={`${OFFICIAL_CATEGORY_LABEL}: ${bill.impactAreas.join(", ")}`}
+              >
                 +{bill.impactAreas.length - 2} more
               </span>
             )}
