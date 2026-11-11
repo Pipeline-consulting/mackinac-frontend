@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { expandedBillUrl } from "@/lib/billDetailView";
+import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
 import {
   Sheet,
   SheetContent,
@@ -771,6 +772,7 @@ export function BillDetailSheet({
                             "text-[10px] px-2 py-0.5 rounded-full border font-medium",
                             labelBadgeClass(area)
                           )}
+                          title={`${OFFICIAL_CATEGORY_LABEL}: ${area}`}
                         >
                           {area}
                         </span>
