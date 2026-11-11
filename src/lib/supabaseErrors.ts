@@ -6,11 +6,6 @@ export function isMissingTable(error: { code?: string }) {
   return error.code === "PGRST205" || error.code === "42P01";
 }
 
-/** A database function whose migration has not run yet (PostgREST's cache, or Postgres itself). */
-export function isMissingFunction(error: { code?: string }) {
-  return error.code === "PGRST202" || error.code === "42883";
-}
-
 /**
  * A lookup by id that can never find a row: `.single()` matched nothing
  * (PGRST116), or the id is not a valid uuid (22P02). Retrying cannot help.
