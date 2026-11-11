@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Eye } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,6 +29,7 @@ import {
   type PositionFilter,
 } from "@/data/bills";
 import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
+import { OfficialCategoryFilter } from "@/components/feed/OfficialCategoryFilter";
 import {
   PositionDefinitionsHelp,
   PriorityDefinitionsHelp,
@@ -35,6 +37,7 @@ import {
 } from "@/components/feed/DefinitionsHelp";
 import type { LegislativeCycleOption } from "@/hooks/useBills";
 import type { BillUserTag } from "@/hooks/useBillUserTags";
+import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -56,6 +59,8 @@ export interface FeedFilterSidebarProps {
   skippedCommitteeFilter: boolean;
   tagFilter: string;
   userTags: BillUserTag[];
+  /** Official Category (`impact`): a category, or "all". */
+  impactFilter: string;
   allSessions: boolean;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
@@ -68,11 +73,17 @@ export interface FeedFilterSidebarProps {
   onWatchChange: (value: boolean) => void;
   onSkippedCommitteeChange: (value: boolean) => void;
   onTagChange: (value: string) => void;
+  onImpactChange: (value: string) => void;
   onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
   /** Hide the "Filters" heading (e.g. when a Sheet already provides a title). */
   hideHeading?: boolean;
+  /**
+   * Rendered in the narrow-screen Filters sheet. Its pick lists are modal
+   * there, or the sheet's scroll lock stops a long list scrolling.
+   */
+  inSheet?: boolean;
 }
 
 export function FeedFilterSidebar({
@@ -92,6 +103,7 @@ export function FeedFilterSidebar({
   skippedCommitteeFilter,
   tagFilter,
   userTags,
+  impactFilter,
   allSessions,
   hasActiveFilters,
   onCycleChange,
@@ -104,11 +116,15 @@ export function FeedFilterSidebar({
   onWatchChange,
   onSkippedCommitteeChange,
   onTagChange,
+  onImpactChange,
   onAllSessionsChange,
   onClearAll,
   className,
   hideHeading = false,
+  inSheet = false,
 }: FeedFilterSidebarProps) {
+  // The pane renders twice (desktop, and the narrow-screen sheet), so ids differ.
+  const categoryId = useId();
   return (
     <aside className={className}>
       <div className="space-y-5">
@@ -129,6 +145,50 @@ export function FeedFilterSidebar({
               Clear All Filters
             </button>
           )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Your tags</Label>
+          <Select value={tagFilter} onValueChange={onTagChange}>
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All tags" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All tags</SelectItem>
+              {userTags.map((tag) => (
+                <SelectItem key={tag.id} value={tag.id}>
+                  {tag.name}
+                </SelectItem>
+              ))}
+              {tagFilter !== "all" &&
+                !userTags.some((tag) => tag.id === tagFilter) && (
+                  <SelectItem value={tagFilter}>Selected tag</SelectItem>
+                )}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1">
+            <Label className="text-xs text-muted-foreground">Priority</Label>
+            <PriorityDefinitionsHelp />
+          </div>
+          <Select
+            value={priorityFilter}
+            onValueChange={(v) => onPriorityChange(v as BillPriority | "all")}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All Priorities" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priorities</SelectItem>
+              {PRIORITY_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-1.5">
@@ -182,6 +242,7 @@ export function FeedFilterSidebar({
             onChange={onDepartmentChange}
             placeholder="All Departments"
             className="text-xs"
+            modal={inSheet}
           />
         </div>
 
@@ -306,50 +367,6 @@ export function FeedFilterSidebar({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Your tags</Label>
-          <Select value={tagFilter} onValueChange={onTagChange}>
-            <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="All tags" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All tags</SelectItem>
-              {userTags.map((tag) => (
-                <SelectItem key={tag.id} value={tag.id}>
-                  {tag.name}
-                </SelectItem>
-              ))}
-              {tagFilter !== "all" &&
-                !userTags.some((tag) => tag.id === tagFilter) && (
-                  <SelectItem value={tagFilter}>Selected tag</SelectItem>
-                )}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1">
-            <Label className="text-xs text-muted-foreground">Priority</Label>
-            <PriorityDefinitionsHelp />
-          </div>
-          <Select
-            value={priorityFilter}
-            onValueChange={(v) => onPriorityChange(v as BillPriority | "all")}
-          >
-            <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="All Priorities" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Priorities</SelectItem>
-              {PRIORITY_OPTIONS.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Chamber</Label>
           <Select
             value={chamberFilter}
@@ -367,6 +384,20 @@ export function FeedFilterSidebar({
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={categoryId} className="text-xs text-muted-foreground">
+            {OFFICIAL_CATEGORY_LABEL}
+          </Label>
+          <OfficialCategoryFilter
+            id={categoryId}
+            modal={inSheet}
+            cycle={cycle}
+            allSessions={allSessions}
+            value={impactFilter}
+            onChange={onImpactChange}
+          />
         </div>
       </div>
     </aside>
