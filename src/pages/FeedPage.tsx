@@ -68,6 +68,7 @@ import { useExperts } from "@/hooks/useExperts";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import {
   FEED_QUERY_KEYS,
+  FEED_FILTER_KEYS,
   FEED_SIDEBAR_KEYS,
   FEED_TOOLBAR_KEYS,
   applyFeedQuery,
@@ -93,22 +94,6 @@ const SORT_VALUES = new Set<BillSortOption>([
   "relevance_asc",
   "sponsor",
 ]);
-/** URL filters that narrow the feed within its session(s); not the search, sort or scope. */
-const NARROWING_KEYS = [
-  "position",
-  "priority",
-  "department",
-  "expert",
-  "expert_role",
-  "chamber",
-  "watch",
-  "skipped_committee",
-  "tag",
-  "impact",
-  "sponsor",
-  "status",
-] as const;
-
 const STATUS_VALUES = new Set<string>([
   "all",
   ...BILL_STATUS_OPTIONS.map((o) => o.value),
@@ -424,7 +409,9 @@ export default function FeedPage() {
   const handleSponsorSelect = (name: string) => {
     setSearchQuery("");
     updateParams((params) => {
-      for (const key of NARROWING_KEYS) params.delete(key);
+      for (const key of FEED_FILTER_KEYS) {
+        if (key !== "all_sessions") params.delete(key);
+      }
       params.delete("q");
       params.set("sponsor", name);
       params.delete("bill_id");
@@ -515,19 +502,7 @@ export default function FeedPage() {
       ? "high_priority"
       : positionFilter === "positioned"
         ? "positioned"
-        : positionFilter === "all" &&
-            priorityFilter === "all" &&
-            departmentFilter.length === 0 &&
-            expertFilter === "all" &&
-            !debouncedSearch &&
-            chamberFilter === "all" &&
-            !allSessions &&
-            !watchFilter &&
-            !skippedCommitteeFilter &&
-            tagFilter === "all" &&
-            impactFilter === "all" &&
-            sponsorFilter === "all" &&
-            statusFilter === "all"
+        : !debouncedSearch && canonicalFeedQuery(searchParams, FEED_FILTER_KEYS) === ""
           ? "tracked"
           : null;
 
@@ -538,8 +513,7 @@ export default function FeedPage() {
         // this tile when no filter narrows the feed — so the click has to
         // clear them too or it silently highlights nothing. The search box
         // has its own clear and stays.
-        for (const key of NARROWING_KEYS) params.delete(key);
-        params.delete("all_sessions");
+        for (const key of FEED_FILTER_KEYS) params.delete(key);
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");

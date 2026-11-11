@@ -2,7 +2,7 @@ import {
   DEFAULT_LEGISLATIVE_CYCLE,
   formatDepartmentParam,
   parseDepartmentParam,
-} from "@/data/bills";
+} from "../data/bills.ts";
 
 /** URL params the sidebar owns (the "Clear All Filters" group). */
 export const FEED_SIDEBAR_KEYS = [
@@ -40,6 +40,16 @@ export const FEED_QUERY_KEYS = [
 ] as const;
 
 type FeedQueryKey = (typeof FEED_QUERY_KEYS)[number];
+
+/**
+ * The params that narrow the feed: every one but the session (`cycle`), the
+ * search box (`q`) and the sort. The Bills tracked tile lights only when none
+ * is set, and clicking it clears them, so a filter added to either group
+ * above is covered without touching the tile.
+ */
+export const FEED_FILTER_KEYS = FEED_QUERY_KEYS.filter(
+  (key) => key !== "cycle" && key !== "q" && key !== "sort"
+);
 
 const FLAG_KEYS = new Set<string>(["watch", "skipped_committee", "all_sessions"]);
 

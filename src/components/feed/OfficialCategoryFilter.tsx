@@ -10,9 +10,12 @@ interface OfficialCategoryFilterProps {
   /** The category, or "all". */
   value: string;
   onChange: (value: string) => void;
+  /** For a visible `<Label htmlFor>`; the button names itself either way. */
   id?: string;
-  className?: string;
-  /** Opened from inside a modal (the narrow-screen Filters sheet). */
+  /**
+   * Opened from inside a modal (the narrow-screen Filters sheet): the list is
+   * modal too, or that modal's scroll lock stops it scrolling.
+   */
   modal?: boolean;
 }
 

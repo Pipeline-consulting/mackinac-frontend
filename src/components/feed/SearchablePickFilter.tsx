@@ -50,7 +50,7 @@ export interface SearchablePickFilterProps {
   /** The chosen value, or "all". */
   value: string;
   onChange: (value: string) => void;
-  /** For a visible `<Label htmlFor>`; without one the button names itself. */
+  /** For a visible `<Label htmlFor>`; the button names itself either way. */
   id?: string;
   /** Classes for the trigger, to match the controls next to it. */
   className?: string;
@@ -163,7 +163,7 @@ export function SearchablePickFilter({
           role="combobox"
           id={id}
           aria-expanded={open}
-          aria-label={id ? undefined : label}
+          aria-label={label}
           title={selected ? `${label}: ${selected}` : undefined}
           onPointerEnter={onWanted}
           onFocus={onWanted}
