@@ -30,6 +30,11 @@ interface DepartmentMultiSelectProps {
    * on a Back press would send the user back to the page they just left.
    */
   commitOnUnmount?: boolean;
+  /**
+   * Opened from inside a modal (the narrow-screen Filters sheet): the list is
+   * modal too, or that modal's scroll lock stops a long list scrolling.
+   */
+  modal?: boolean;
 }
 
 /**
@@ -45,6 +50,7 @@ export function DepartmentMultiSelect({
   className,
   disabled = false,
   commitOnUnmount = false,
+  modal = false,
 }: DepartmentMultiSelectProps) {
   const { active, labelFor, sort, isRemoved, refresh } = useDepartments();
   const { user } = useAuth();
@@ -106,7 +112,7 @@ export function DepartmentMultiSelect({
 
   return (
     <>
-      <Popover open={open} onOpenChange={handleOpenChange}>
+      <Popover modal={modal} open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -139,7 +145,8 @@ export function DepartmentMultiSelect({
             discardRef.current = true;
           }}
         >
-          <div role="group" aria-label="Departments">
+          {/* Admins add departments (PIP-1523), so a long list scrolls. */}
+          <div role="group" aria-label="Departments" className="max-h-[60vh] overflow-y-auto">
             {options.map((department) => (
               <label
                 key={department}

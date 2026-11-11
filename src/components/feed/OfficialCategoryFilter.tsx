@@ -30,6 +30,15 @@ interface OfficialCategoryFilterProps {
   /** The category, or "all". */
   value: string;
   onChange: (value: string) => void;
+  /** For a visible `<Label htmlFor>`; without one the button names itself. */
+  id?: string;
+  /** Classes for the trigger, to match the controls next to it. */
+  className?: string;
+  /**
+   * Opened from inside a modal (the narrow-screen Filters sheet): the list is
+   * modal too, or that modal's scroll lock stops it scrolling.
+   */
+  modal?: boolean;
 }
 
 /**
@@ -43,6 +52,9 @@ export function OfficialCategoryFilter({
   allSessions,
   value,
   onChange,
+  id,
+  className,
+  modal = false,
 }: OfficialCategoryFilterProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -118,18 +130,22 @@ export function OfficialCategoryFilter({
   };
 
   return (
-    <Popover open={open} onOpenChange={(next) => handleOpenChange(next)}>
+    <Popover modal={modal} open={open} onOpenChange={(next) => handleOpenChange(next)}>
       <PopoverTrigger asChild>
         <button
           type="button"
           role="combobox"
+          id={id}
           aria-expanded={open}
-          aria-label={OFFICIAL_CATEGORY_LABEL}
+          aria-label={id ? undefined : OFFICIAL_CATEGORY_LABEL}
           title={selected ? `${OFFICIAL_CATEGORY_LABEL}: ${selected}` : undefined}
           onPointerEnter={() => setWanted(true)}
           onFocus={() => setWanted(true)}
           onKeyDown={handleTriggerKeyDown}
-          className="flex h-8 w-[180px] items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-xs ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className={cn(
+            "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-xs ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+            className
+          )}
         >
           <span className="truncate">{selected ?? ALL_OFFICIAL_CATEGORIES_LABEL}</span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />

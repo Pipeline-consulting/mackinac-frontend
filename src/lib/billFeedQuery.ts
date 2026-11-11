@@ -16,10 +16,14 @@ export const FEED_SIDEBAR_KEYS = [
   "skipped_committee",
   "tag",
   "all_sessions",
+  // Official Category, at the bottom of the pane since PIP-1524. It was in the
+  // toolbar, so older saved views list it after `status`; views are compared
+  // as canonical strings, so the order change does not matter.
+  "impact",
 ] as const;
 
 /** URL params the toolbar above the list owns (the toolbar "Clear" group). */
-export const FEED_TOOLBAR_KEYS = ["status", "impact", "sort"] as const;
+export const FEED_TOOLBAR_KEYS = ["status", "sort"] as const;
 
 /** Every param that describes what the feed shows. `bill_id` is deliberately absent. */
 export const FEED_QUERY_KEYS = [

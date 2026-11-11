@@ -8,7 +8,6 @@ import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
 import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
-import { OfficialCategoryFilter } from "@/components/feed/OfficialCategoryFilter";
 import {
   SessionStatsStrip,
   type SessionStatKey,
@@ -426,11 +425,12 @@ export default function FeedPage() {
       watchFilter ||
       skippedCommitteeFilter ||
       tagFilter !== "all" ||
+      impactFilter !== "all" ||
       allSessions;
 
   const toolbarHasActiveFilters = hasDefaultView
     ? differsFromDefault
-    : statusFilter !== "all" || impactFilter !== "all" || sort !== "newest";
+    : statusFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
     // Without a default view this clears only the sidebar; search stays.
@@ -448,7 +448,7 @@ export default function FeedPage() {
   };
 
   const clearToolbarFilters = () => {
-    // Without a default view this clears only status/impact/sort; search stays.
+    // Without a default view this clears only status and sort; search stays.
     if (hasDefaultView) {
       setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
     }
@@ -482,7 +482,12 @@ export default function FeedPage() {
             expertFilter === "all" &&
             !debouncedSearch &&
             chamberFilter === "all" &&
-            !allSessions
+            !allSessions &&
+            !watchFilter &&
+            !skippedCommitteeFilter &&
+            tagFilter === "all" &&
+            impactFilter === "all" &&
+            statusFilter === "all"
           ? "tracked"
           : null;
 
@@ -492,11 +497,23 @@ export default function FeedPage() {
         params.delete("position");
         params.delete("priority");
         // Tracked means "everything in the cycle", and activeStat only lights
-        // this tile when no department filter narrows the feed — so the click
-        // has to clear it too or it silently highlights nothing.
-        params.delete("department");
-        params.delete("expert");
-        params.delete("expert_role");
+        // this tile when no filter narrows the feed — so the click has to
+        // clear them too or it silently highlights nothing. The search box
+        // has its own clear and stays.
+        for (const key of [
+          "department",
+          "expert",
+          "expert_role",
+          "chamber",
+          "all_sessions",
+          "watch",
+          "skipped_committee",
+          "tag",
+          "impact",
+          "status",
+        ]) {
+          params.delete(key);
+        }
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
@@ -570,6 +587,10 @@ export default function FeedPage() {
     onTagChange: (value: string) => {
       updateParams((params) => setOrDelete(params, "tag", value));
     },
+    impactFilter,
+    onImpactChange: (value: string) => {
+      updateParams((params) => setOrDelete(params, "impact", value));
+    },
     onAllSessionsChange: (value: boolean) => {
       updateParams((params) => {
         if (value) params.set("all_sessions", "1");
@@ -609,7 +630,9 @@ export default function FeedPage() {
         <div className="flex gap-6 items-start">
           <FeedFilterSidebar
             {...filterSidebarProps}
-            className="hidden lg:block w-64 shrink-0 sticky top-4 self-start rounded-lg border bg-card p-4"
+            // Capped at the screen and scrolled on its own, so the last
+            // filters are reachable without reaching the end of the list.
+            className="hidden lg:block w-64 shrink-0 sticky top-4 self-start max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border bg-card p-4"
           />
 
           <div className="flex-1 min-w-0 space-y-4">
@@ -665,15 +688,6 @@ export default function FeedPage() {
                     ))}
                   </SelectContent>
                 </Select>
-
-                <OfficialCategoryFilter
-                  cycle={cycle}
-                  allSessions={allSessions}
-                  value={impactFilter}
-                  onChange={(v) =>
-                    updateParams((params) => setOrDelete(params, "impact", v))
-                  }
-                />
 
                 <Select
                   value={sort}
@@ -807,7 +821,7 @@ export default function FeedPage() {
           <SheetHeader className="mb-4">
             <SheetTitle>Filters</SheetTitle>
           </SheetHeader>
-          <FeedFilterSidebar {...filterSidebarProps} hideHeading />
+          <FeedFilterSidebar {...filterSidebarProps} hideHeading inSheet />
         </SheetContent>
       </Sheet>
 

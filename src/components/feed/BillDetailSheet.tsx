@@ -542,6 +542,8 @@ export function BillDetailSheet({
                     placeholder="Assign"
                     disabled={upsertPosition.isPending}
                     commitOnUnmount
+                    // The bill panel is a modal sheet.
+                    modal
                     onChange={(departments) =>
                       changeOrOfferPackage({ field: "departments", value: departments })
                     }
