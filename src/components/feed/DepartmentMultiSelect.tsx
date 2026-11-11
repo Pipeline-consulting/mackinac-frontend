@@ -139,14 +139,16 @@ export function DepartmentMultiSelect({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] min-w-[12rem] p-1"
+          // Capped at the room Radix measures on screen; only the options
+          // scroll, so Done and Manage departments stay reachable.
+          className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] min-w-[12rem] flex-col p-1"
           // Radix calls this before it closes the list.
           onEscapeKeyDown={() => {
             discardRef.current = true;
           }}
         >
           {/* Admins add departments (PIP-1523), so a long list scrolls. */}
-          <div role="group" aria-label="Departments" className="max-h-[60vh] overflow-y-auto">
+          <div role="group" aria-label="Departments" className="min-h-0 flex-1 overflow-y-auto">
             {options.map((department) => (
               <label
                 key={department}
@@ -163,7 +165,7 @@ export function DepartmentMultiSelect({
               </label>
             ))}
           </div>
-          <div className="mt-1 flex items-center justify-between gap-2 border-t px-1 pt-1">
+          <div className="mt-1 flex shrink-0 items-center justify-between gap-2 border-t px-1 pt-1">
             <Button
               type="button"
               variant="ghost"
@@ -186,7 +188,7 @@ export function DepartmentMultiSelect({
           {user?.roles?.includes("admin") && (
             <button
               type="button"
-              className="mt-1 w-full rounded-sm border-t px-2 pb-0.5 pt-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="mt-1 w-full shrink-0 rounded-sm border-t px-2 pb-0.5 pt-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
               onClick={openManage}
             >
               Manage departments

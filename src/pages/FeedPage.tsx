@@ -65,6 +65,7 @@ import { useExperts } from "@/hooks/useExperts";
 import { useTieBarPackages } from "@/hooks/useTieBarPackages";
 import {
   FEED_QUERY_KEYS,
+  FEED_FILTER_KEYS,
   FEED_SIDEBAR_KEYS,
   FEED_TOOLBAR_KEYS,
   applyFeedQuery,
@@ -476,44 +477,18 @@ export default function FeedPage() {
       ? "high_priority"
       : positionFilter === "positioned"
         ? "positioned"
-        : positionFilter === "all" &&
-            priorityFilter === "all" &&
-            departmentFilter.length === 0 &&
-            expertFilter === "all" &&
-            !debouncedSearch &&
-            chamberFilter === "all" &&
-            !allSessions &&
-            !watchFilter &&
-            !skippedCommitteeFilter &&
-            tagFilter === "all" &&
-            impactFilter === "all" &&
-            statusFilter === "all"
+        : !debouncedSearch && canonicalFeedQuery(searchParams, FEED_FILTER_KEYS) === ""
           ? "tracked"
           : null;
 
   const handleStatSelect = (key: SessionStatKey) => {
     updateParams((params) => {
       if (key === "tracked") {
-        params.delete("position");
-        params.delete("priority");
         // Tracked means "everything in the cycle", and activeStat only lights
         // this tile when no filter narrows the feed — so the click has to
         // clear them too or it silently highlights nothing. The search box
         // has its own clear and stays.
-        for (const key of [
-          "department",
-          "expert",
-          "expert_role",
-          "chamber",
-          "all_sessions",
-          "watch",
-          "skipped_committee",
-          "tag",
-          "impact",
-          "status",
-        ]) {
-          params.delete(key);
-        }
+        for (const key of FEED_FILTER_KEYS) params.delete(key);
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
