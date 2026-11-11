@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FunctionsHttpError } from "@supabase/functions-js";
 
-import { edgeFunctionErrorMessage, isMissingFunction, isMissingTable, isRowNotFound } from "./supabaseErrors.ts";
+import { edgeFunctionErrorMessage, isMissingTable, isRowNotFound } from "./supabaseErrors.ts";
 
 const CLIENT_MESSAGE = "Edge Function returned a non-2xx status code";
 
@@ -59,12 +59,4 @@ test("isMissingTable matches only a missing table", () => {
   assert.equal(isMissingTable({ code: "PGRST200" }), false);
   assert.equal(isMissingTable({ code: "42501" }), false);
   assert.equal(isMissingTable({}), false);
-});
-
-test("isMissingFunction matches only a function that does not exist yet", () => {
-  assert.equal(isMissingFunction({ code: "PGRST202" }), true);
-  assert.equal(isMissingFunction({ code: "42883" }), true);
-  assert.equal(isMissingFunction({ code: "PGRST205" }), false);
-  assert.equal(isMissingFunction({ code: "42501" }), false);
-  assert.equal(isMissingFunction({}), false);
 });

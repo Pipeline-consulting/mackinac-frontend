@@ -28,9 +28,9 @@ import {
   parseBillSearch,
   type ParsedBillSearch,
 } from "@/lib/billSearch";
-import { collectOfficialCategories, sortOfficialCategories } from "@/lib/officialCategories";
+import { sortOfficialCategories } from "@/lib/officialCategories";
 import { supabase as untypedSupabase } from "@/lib/supabase";
-import { isMissingFunction, isMissingTable } from "@/lib/supabaseErrors";
+import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -714,47 +714,12 @@ export function useBillFeedStats(
   });
 }
 
-// PostgREST returns at most 1000 rows per request.
-const IMPACT_AREAS_PAGE_SIZE = 1000;
-
-/**
- * Before the `bill_official_categories` migration: read the session's bills
- * and collect their categories, a page at a time.
- */
-async function fetchImpactAreasByPaging(cycle: string, signal: AbortSignal): Promise<string[]> {
-  const rows: { impact_areas: string[] | null }[] = [];
-  for (let from = 0; ; from += IMPACT_AREAS_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("bills")
-      .select("impact_areas")
-      .eq("legislative_cycle", cycle)
-      .not("impact_areas", "eq", "{}")
-      .order("id")
-      .range(from, from + IMPACT_AREAS_PAGE_SIZE - 1)
-      .abortSignal(signal);
-    if (error) throw error;
-    rows.push(...(data ?? []));
-    if (!data || data.length < IMPACT_AREAS_PAGE_SIZE) break;
-  }
-  return collectOfficialCategories(rows);
-}
-
-export interface BillImpactAreas {
-  categories: string[];
-  /**
-   * "Search all sessions" is on but only this session's categories could be
-   * read (the database function is not there yet).
-   */
-  onlyCycle: string | null;
-}
-
 /**
  * Every Official Category (`impact_areas`) for the filter (PIP-1521): the
  * session's, or every session's while "Search all sessions" is on. A session
  * has ~1,000 categories, many on one bill only (a sample of 500 bills left
  * out more than half); all sessions have ~9,800. The database function
- * returns them in one request; until its migration runs, the session's bills
- * are paged through instead.
+ * returns them in one request.
  */
 export function useBillImpactAreas(
   cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
@@ -764,20 +729,14 @@ export function useBillImpactAreas(
   return useQuery({
     queryKey: ["bills", "impact-areas", allSessions ? "all" : cycle],
     enabled: options.enabled ?? true,
-    queryFn: async ({ signal }): Promise<BillImpactAreas> => {
+    queryFn: async ({ signal }): Promise<string[]> => {
       // Untyped client: the function is not in the generated types until
       // they are regenerated after its migration.
       const { data, error } = await untypedSupabase
         .rpc("bill_official_categories", { p_cycle: allSessions ? null : cycle })
         .abortSignal(signal);
-      if (!error) {
-        return { categories: sortOfficialCategories((data as string[] | null) ?? []), onlyCycle: null };
-      }
-      if (!isMissingFunction(error)) throw error;
-      return {
-        categories: await fetchImpactAreasByPaging(cycle, signal),
-        onlyCycle: allSessions ? cycle : null,
-      };
+      if (error) throw error;
+      return sortOfficialCategories((data as string[] | null) ?? []);
     },
     staleTime: 300_000,
   });

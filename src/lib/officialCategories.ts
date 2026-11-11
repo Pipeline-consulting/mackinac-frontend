@@ -19,23 +19,10 @@ function byName(a: string, b: string): number {
 }
 
 /**
- * Every category on these bills, once each, in alphabetical order. Values are
- * kept exactly as stored: the feed filters with an exact array match, so a
- * cleaned-up name would find no bills.
+ * The database's list (PIP-1521 function) in alphabetical order, ignoring
+ * case. Values are kept exactly as stored: the feed filters with an exact
+ * array match, so a cleaned-up name would find no bills.
  */
-export function collectOfficialCategories(
-  rows: readonly { impact_areas: readonly string[] | null }[]
-): string[] {
-  const categories = new Set<string>();
-  for (const row of rows) {
-    for (const area of row.impact_areas ?? []) {
-      if (area.trim()) categories.add(area);
-    }
-  }
-  return [...categories].sort(byName);
-}
-
-/** The database's list (PIP-1521 function), in the same order as the fallback. */
 export function sortOfficialCategories(categories: readonly string[]): string[] {
   return categories.filter((category) => category.trim()).sort(byName);
 }
@@ -44,7 +31,7 @@ export function sortOfficialCategories(categories: readonly string[]): string[] 
 function words(text: string): string[] {
   return text
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);

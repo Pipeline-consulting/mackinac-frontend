@@ -1,45 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  collectOfficialCategories,
   filterOfficialCategories,
   sortOfficialCategories,
   toSearchableCategories,
 } from "./officialCategories.ts";
 
-describe("collectOfficialCategories", () => {
-  it("lists every category once, alphabetically, across bills", () => {
-    assert.deepEqual(
-      collectOfficialCategories([
-        { impact_areas: ["Courts: juries", "Animals: dogs"] },
-        { impact_areas: ["Courts: juries", "Taxation: income"] },
-        { impact_areas: null },
-        { impact_areas: ["", "  "] },
-      ]),
-      ["Animals: dogs", "Courts: juries", "Taxation: income"]
-    );
-  });
-
-  it("keeps a value exactly as stored, so the feed's exact match still finds its bills", () => {
-    assert.deepEqual(collectOfficialCategories([{ impact_areas: [" Taxation: income "] }]), [
-      " Taxation: income ",
-    ]);
-  });
-
-  it("sorts without regard to case", () => {
-    assert.deepEqual(collectOfficialCategories([{ impact_areas: ["crimes: animals", "Corrections: parole"] }]), [
-      "Corrections: parole",
-      "crimes: animals",
-    ]);
-  });
-});
-
 describe("sortOfficialCategories", () => {
-  it("orders the database's list the same way and drops blanks", () => {
+  it("orders the database's list alphabetically, ignoring case, and drops blanks", () => {
     assert.deepEqual(sortOfficialCategories(["crimes: animals", "", "Corrections: parole"]), [
       "Corrections: parole",
       "crimes: animals",
     ]);
+  });
+
+  it("keeps a value exactly as stored, so the feed's exact match still finds its bills", () => {
+    assert.deepEqual(sortOfficialCategories([" Taxation: income "]), [" Taxation: income "]);
   });
 });
 

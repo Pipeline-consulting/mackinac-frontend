@@ -70,7 +70,7 @@ export function OfficialCategoryFilter({
   const loaded = query.data;
 
   const searchable = useMemo(
-    () => toSearchableCategories(loaded?.categories ?? []),
+    () => toSearchableCategories(loaded ?? []),
     [loaded]
   );
   const matches = useMemo(() => filterOfficialCategories(searchable, search), [searchable, search]);
@@ -173,11 +173,6 @@ export function OfficialCategoryFilter({
             aria-label={`Search ${OFFICIAL_CATEGORY_LABEL.toLowerCase()}`}
             className="h-9 text-xs"
           />
-          {loaded?.onlyCycle && (
-            <p className="border-b px-3 py-1.5 text-[11px] text-muted-foreground">
-              Showing {loaded.onlyCycle} categories only.
-            </p>
-          )}
           {/* Always-shown scrollbar, in every browser (Radix draws it). */}
           <ScrollArea
             type="always"
