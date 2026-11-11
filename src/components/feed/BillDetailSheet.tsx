@@ -79,6 +79,8 @@ import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { SponsorLink } from "@/components/feed/SponsorLink";
+import { sponsorFeedHref } from "@/lib/billSponsors";
 import {
   PositionDefinitionsHelp,
   PriorityDefinitionsHelp,
@@ -122,6 +124,11 @@ interface BillDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   /** Opens another bill in this sheet, e.g. one in the same tie-barred package. */
   onOpenBill?: (billId: string) => void;
+  /**
+   * The sponsor's name shows that lawmaker's bills in the feed (PIP-1522).
+   * Without it (outside the feed) the name links to the feed instead.
+   */
+  onSponsorSelect?: (name: string) => void;
   /** The large centered view instead of the side panel (PIP-1319). */
   expanded?: boolean;
   /** Shows the control that switches views. */
@@ -142,6 +149,7 @@ export function BillDetailSheet({
   open,
   onOpenChange,
   onOpenBill,
+  onSponsorSelect,
   expanded = false,
   onExpandedChange,
 }: BillDetailSheetProps) {
@@ -446,7 +454,11 @@ export function BillDetailSheet({
                     </details>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    {bill.sponsor}
+                    <SponsorLink
+                      name={bill.sponsor}
+                      onSelect={onSponsorSelect}
+                      to={sponsorFeedHref(bill.sponsor, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)}
+                    />
                     {bill.committee && bill.committee !== "—" && (
                       <>
                         {" · "}
@@ -666,7 +678,13 @@ export function BillDetailSheet({
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">
                         Sponsor
                       </p>
-                      <p className="text-sm">{bill.sponsor}</p>
+                      <p className="text-sm">
+                        <SponsorLink
+                          name={bill.sponsor}
+                          onSelect={onSponsorSelect}
+                          to={sponsorFeedHref(bill.sponsor, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)}
+                        />
+                      </p>
                     </div>
                     <div className="rounded-md border bg-muted/30 p-3">
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">

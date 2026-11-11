@@ -29,6 +29,7 @@ import {
   type ParsedBillSearch,
 } from "@/lib/billSearch";
 import { sortOfficialCategories } from "@/lib/officialCategories";
+import { sortSponsors, type BillSponsor } from "@/lib/billSponsors";
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/supabaseErrors";
 
@@ -48,6 +49,8 @@ export interface BillFeedFilters {
   skippedCommittee?: boolean;
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
+  /** Primary sponsor, exactly as stored (PIP-1522), or `"all"`. */
+  sponsor?: string | "all";
   search?: string;
   /** When true, the feed query is not limited to `cycle`. */
   allSessions?: boolean;
@@ -181,6 +184,10 @@ function buildBillsQuery(
     query = query.contains("impact_areas", [filters.impactArea]);
   }
 
+  if (filters.sponsor && filters.sponsor !== "all") {
+    query = query.eq("sponsor", filters.sponsor);
+  }
+
   if (
     needsInnerPosition &&
     positionFilter !== "all" &&
@@ -278,6 +285,10 @@ function buildBillsQuery(
       ascending: false,
       nullsFirst: false,
     });
+  } else if (sort === "sponsor") {
+    // Grouped by lawmaker, A–Z; each lawmaker's bills newest first (PIP-1522).
+    query = query.order("sponsor", { ascending: true, nullsFirst: false });
+    query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else {
     query = query.order(sortBy, { ascending, nullsFirst: false });
   }
@@ -737,6 +748,31 @@ export function useBillImpactAreas(
         .abortSignal(signal);
       if (error) throw error;
       return sortOfficialCategories((data as string[] | null) ?? []);
+    },
+    staleTime: 300_000,
+  });
+}
+
+/**
+ * Every lawmaker who sponsored a bill, with how many, for the Sponsor filter
+ * (PIP-1522): the session's (~150), or every session's (~1,050) while
+ * "Search all sessions" is on, in one request.
+ */
+export function useBillSponsors(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { allSessions?: boolean; enabled?: boolean } = {}
+) {
+  const allSessions = options.allSessions ?? false;
+  return useQuery({
+    queryKey: ["bills", "sponsors", allSessions ? "all" : cycle],
+    enabled: options.enabled ?? true,
+    queryFn: async ({ signal }): Promise<BillSponsor[]> => {
+      // Untyped client, as for the categories above.
+      const { data, error } = await untypedSupabase
+        .rpc("bill_sponsors", { p_cycle: allSessions ? null : cycle })
+        .abortSignal(signal);
+      if (error) throw error;
+      return sortSponsors((data as BillSponsor[] | null) ?? []);
     },
     staleTime: 300_000,
   });

@@ -26,7 +26,9 @@ export type BillSortOption =
   | "oldest"
   | "introduced_date"
   | "relevance_desc"
-  | "relevance_asc";
+  | "relevance_asc"
+  /** Lawmaker A–Z, as the name is stored (PIP-1522). */
+  | "sponsor";
 
 /** True for either relevance direction; these sort on the embedded score, not a bills column. */
 export function isRelevanceSort(option: BillSortOption): boolean {

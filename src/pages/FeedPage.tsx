@@ -8,6 +8,8 @@ import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
 import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
+import { SponsorFilter } from "@/components/feed/SponsorFilter";
+import { SponsorLink } from "@/components/feed/SponsorLink";
 import {
   SessionStatsStrip,
   type SessionStatKey,
@@ -57,6 +59,7 @@ import {
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
+import { isLinkableSponsor, parseSponsorParam } from "@/lib/billSponsors";
 import { useDepartments } from "@/hooks/useDepartments";
 import { BILL_EXPANDED_PARAM } from "@/lib/billDetailView";
 import { useBillTagsForBills, useUserBillTags } from "@/hooks/useBillUserTags";
@@ -88,7 +91,24 @@ const SORT_VALUES = new Set<BillSortOption>([
   "introduced_date",
   "relevance_desc",
   "relevance_asc",
+  "sponsor",
 ]);
+/** URL filters that narrow the feed within its session(s); not the search, sort or scope. */
+const NARROWING_KEYS = [
+  "position",
+  "priority",
+  "department",
+  "expert",
+  "expert_role",
+  "chamber",
+  "watch",
+  "skipped_committee",
+  "tag",
+  "impact",
+  "sponsor",
+  "status",
+] as const;
+
 const STATUS_VALUES = new Set<string>([
   "all",
   ...BILL_STATUS_OPTIONS.map((o) => o.value),
@@ -188,6 +208,7 @@ export default function FeedPage() {
   const tagFilter = parseTag(searchParams.get("tag"));
   const statusFilter = parseStatus(searchParams.get("status"));
   const impactFilter = searchParams.get("impact") || "all";
+  const sponsorFilter = parseSponsorParam(searchParams.get("sponsor"));
   const sort = parseSort(searchParams.get("sort"));
   const debouncedSearch = (searchParams.get("q") || "").trim();
   const allSessions = searchParams.get("all_sessions") === "1";
@@ -299,6 +320,7 @@ export default function FeedPage() {
       watch: watchFilter,
       skippedCommittee: skippedCommitteeFilter,
       tag: tagFilter,
+      sponsor: sponsorFilter,
       search: debouncedSearch,
       allSessions,
       sort,
@@ -316,6 +338,7 @@ export default function FeedPage() {
       watchFilter,
       skippedCommitteeFilter,
       tagFilter,
+      sponsorFilter,
       debouncedSearch,
       allSessions,
       sort,
@@ -350,15 +373,16 @@ export default function FeedPage() {
   const { data: tagsByBill = {} } = useBillTagsForBills(bills.map((bill) => bill.id));
   const tieBarPackages = useTieBarPackages(bills.map((bill) => bill.legislativeCycle));
 
+  // Headed by date for the date sorts, by lawmaker for the sponsor sort.
   const groupedBills = useMemo(() => {
-    if (sort !== "newest" && sort !== "oldest") return null;
-    const groups: Record<string, typeof bills> = {};
+    const bySponsor = sort === "sponsor";
+    if (sort !== "newest" && sort !== "oldest" && !bySponsor) return null;
+    const groups = new Map<string, typeof bills>();
     for (const bill of bills) {
-      const key = groupDateKey(bill.lastActionAt);
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(bill);
+      const key = bySponsor ? bill.sponsor : groupDateKey(bill.lastActionAt);
+      groups.set(key, [...(groups.get(key) ?? []), bill]);
     }
-    return groups;
+    return { bySponsor, groups: [...groups.entries()] };
   }, [bills, sort]);
 
   const handleSearchSubmit = (query: string) => {
@@ -391,6 +415,21 @@ export default function FeedPage() {
       return;
     }
     setDetailOpen(true);
+  };
+
+  // A sponsor's name, on a card or in bill detail: all of that lawmaker's
+  // bills (PIP-1522), so whatever else narrowed the feed is cleared; the
+  // session(s) and sort stay. One URL update, so closing the bill cannot undo
+  // the filter.
+  const handleSponsorSelect = (name: string) => {
+    setSearchQuery("");
+    updateParams((params) => {
+      for (const key of NARROWING_KEYS) params.delete(key);
+      params.delete("q");
+      params.set("sponsor", name);
+      params.delete("bill_id");
+    });
+    setDetailOpen(false);
   };
 
   const handleExpandedChange = (expanded: boolean) => {
@@ -430,7 +469,7 @@ export default function FeedPage() {
 
   const toolbarHasActiveFilters = hasDefaultView
     ? differsFromDefault
-    : statusFilter !== "all" || sort !== "newest";
+    : sponsorFilter !== "all" || statusFilter !== "all" || sort !== "newest";
 
   const clearSidebarFilters = () => {
     // Without a default view this clears only the sidebar; search stays.
@@ -448,7 +487,7 @@ export default function FeedPage() {
   };
 
   const clearToolbarFilters = () => {
-    // Without a default view this clears only status and sort; search stays.
+    // Without a default view this clears only sponsor, status and sort; search stays.
     if (hasDefaultView) {
       setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
     }
@@ -487,6 +526,7 @@ export default function FeedPage() {
             !skippedCommitteeFilter &&
             tagFilter === "all" &&
             impactFilter === "all" &&
+            sponsorFilter === "all" &&
             statusFilter === "all"
           ? "tracked"
           : null;
@@ -494,26 +534,12 @@ export default function FeedPage() {
   const handleStatSelect = (key: SessionStatKey) => {
     updateParams((params) => {
       if (key === "tracked") {
-        params.delete("position");
-        params.delete("priority");
         // Tracked means "everything in the cycle", and activeStat only lights
         // this tile when no filter narrows the feed — so the click has to
         // clear them too or it silently highlights nothing. The search box
         // has its own clear and stays.
-        for (const key of [
-          "department",
-          "expert",
-          "expert_role",
-          "chamber",
-          "all_sessions",
-          "watch",
-          "skipped_committee",
-          "tag",
-          "impact",
-          "status",
-        ]) {
-          params.delete(key);
-        }
+        for (const key of NARROWING_KEYS) params.delete(key);
+        params.delete("all_sessions");
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");
@@ -668,6 +694,17 @@ export default function FeedPage() {
                   onApply={handleApplyView}
                 />
 
+                {/* Next to Saved views, as asked on PIP-1522. */}
+                <SponsorFilter
+                  cycle={cycle}
+                  allSessions={allSessions}
+                  value={sponsorFilter}
+                  onChange={(value) =>
+                    updateParams((params) => setOrDelete(params, "sponsor", value))
+                  }
+                  className="h-8 w-[180px]"
+                />
+
                 <Select
                   value={statusFilter}
                   onValueChange={(v) =>
@@ -713,6 +750,7 @@ export default function FeedPage() {
                     <SelectItem value="relevance_asc">
                       Least relevant first
                     </SelectItem>
+                    <SelectItem value="sponsor">Sponsor (A–Z)</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -757,13 +795,21 @@ export default function FeedPage() {
               </div>
             ) : groupedBills ? (
               <div className="space-y-6">
-                {Object.entries(groupedBills).map(([date, dateBills]) => (
-                  <div key={date}>
+                {groupedBills.groups.map(([heading, groupBills]) => (
+                  <div key={heading}>
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3 sticky top-0 bg-background py-1 z-10">
-                      {date}
+                      {groupedBills.bySponsor ? (
+                        isLinkableSponsor(heading) ? (
+                          <SponsorLink name={heading} onSelect={handleSponsorSelect} />
+                        ) : (
+                          "No sponsor"
+                        )
+                      ) : (
+                        heading
+                      )}
                     </h4>
                     <div className="space-y-3">
-                      {dateBills.map((bill) => (
+                      {groupBills.map((bill) => (
                         <BillCard
                           key={bill.id}
                           bill={bill}
@@ -772,6 +818,7 @@ export default function FeedPage() {
                           tieBarPackage={tieBarPackages.packageFor(bill.id)}
                           tieBarPackagesPending={tieBarPackages.pending}
                           onOpen={handleOpenBill}
+                          onSponsorSelect={handleSponsorSelect}
                         />
                       ))}
                     </div>
@@ -789,6 +836,7 @@ export default function FeedPage() {
                     tieBarPackage={tieBarPackages.packageFor(bill.id)}
                           tieBarPackagesPending={tieBarPackages.pending}
                     onOpen={handleOpenBill}
+                    onSponsorSelect={handleSponsorSelect}
                   />
                 ))}
               </div>
@@ -808,7 +856,8 @@ export default function FeedPage() {
                   ) : (
                     <Circle className="h-2 w-2 fill-current" />
                   )}
-                  Load earlier bills
+                  {/* "Earlier" only fits newest first; other sorts are not by date going back. */}
+                  {sort === "newest" ? "Load earlier bills" : "Load more bills"}
                 </Button>
               </div>
             )}
@@ -830,6 +879,7 @@ export default function FeedPage() {
         open={detailOpen}
         onOpenChange={handleDetailOpenChange}
         onOpenBill={handleOpenBill}
+        onSponsorSelect={handleSponsorSelect}
         expanded={detailExpanded}
         onExpandedChange={handleExpandedChange}
       />

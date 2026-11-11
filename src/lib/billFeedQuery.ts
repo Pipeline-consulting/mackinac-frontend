@@ -23,7 +23,12 @@ export const FEED_SIDEBAR_KEYS = [
 ] as const;
 
 /** URL params the toolbar above the list owns (the toolbar "Clear" group). */
-export const FEED_TOOLBAR_KEYS = ["status", "sort"] as const;
+export const FEED_TOOLBAR_KEYS = [
+  // Primary sponsor's name, next to Saved views (PIP-1522).
+  "sponsor",
+  "status",
+  "sort",
+] as const;
 
 /** Every param that describes what the feed shows. `bill_id` is deliberately absent. */
 export const FEED_QUERY_KEYS = [

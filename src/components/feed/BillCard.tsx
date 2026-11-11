@@ -23,6 +23,7 @@ import {
 import { labelBadgeClass, labelBorderClass } from "@/data/labelColors";
 import { useDepartments } from "@/hooks/useDepartments";
 import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
+import { SponsorLink } from "@/components/feed/SponsorLink";
 
 interface BillCardProps {
   bill: FeedBill;
@@ -34,6 +35,8 @@ interface BillCardProps {
   /** Packages are still loading, so a missing one may only be "not yet". */
   tieBarPackagesPending?: boolean;
   onOpen: (billId: string) => void;
+  /** The sponsor's name shows that lawmaker's bills (PIP-1522). */
+  onSponsorSelect?: (name: string) => void;
 }
 
 export function BillCard({
@@ -43,6 +46,7 @@ export function BillCard({
   tieBarPackage,
   tieBarPackagesPending = false,
   onOpen,
+  onSponsorSelect,
 }: BillCardProps) {
   const upsertPosition = useUpsertMcppPosition();
   const { labelFor, sort, isRemoved } = useDepartments();
@@ -139,7 +143,7 @@ export function BillCard({
           </div>
 
           <p className="text-[11px] text-muted-foreground mb-2">
-            <span>{bill.sponsor}</span>
+            <SponsorLink name={bill.sponsor} onSelect={onSponsorSelect} />
             {bill.committee && bill.committee !== "—" && (
               <>
                 <span className="mx-1.5">&middot;</span>
