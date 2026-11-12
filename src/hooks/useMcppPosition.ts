@@ -10,6 +10,7 @@ import type {
   McppPositionValue,
 } from "@/data/bills";
 import { fetchProfileLabels, type BillDetailData } from "@/hooks/useBillDetail";
+import { BILLS_FEED_KEY, departmentsOfFeedKey } from "@/lib/billsFeedKey";
 
 export interface UpsertMcppPositionInput {
   billId: string;
@@ -139,11 +140,8 @@ async function applyMcppPatchToCaches(
   // drop the card under the user. The next visit reloads.
   if (patch.departments !== undefined) {
     void queryClient.invalidateQueries({
-      queryKey: ["bills", "feed"],
-      predicate: (query) => {
-        const filters = query.queryKey[2] as { department?: unknown[] } | undefined;
-        return Array.isArray(filters?.department) && filters.department.length > 0;
-      },
+      queryKey: BILLS_FEED_KEY,
+      predicate: (query) => departmentsOfFeedKey(query.queryKey).length > 0,
       refetchType: "none",
     });
   }

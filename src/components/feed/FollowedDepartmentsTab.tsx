@@ -42,8 +42,14 @@ export function FollowedDepartmentsTab() {
   // the department filter was dropped (the feed's fallback when it cannot
   // read positions), which would list every bill: shown as a failure instead.
   const followedSet = useMemo(() => new Set(followed), [followed]);
+  // Only once a fetch has settled: a cached list is patched in place when a
+  // bill's departments change, so while it refetches it can briefly hold a
+  // bill that has just left the followed departments. That is out of date,
+  // not a dropped filter.
   const filterDropped =
-    !switching && bills.some((bill) => !bill.departments.some((slug) => followedSet.has(slug)));
+    !switching &&
+    !feed.isFetching &&
+    bills.some((bill) => !bill.departments.some((slug) => followedSet.has(slug)));
   const { data: tagsByBill = {} } = useBillTagsForBills(bills.map((bill) => bill.id));
   const tieBarPackages = useTieBarPackages(bills.map((bill) => bill.legislativeCycle));
   const openBill = (billId: string) => navigate(`/feed?bill_id=${billId}`);

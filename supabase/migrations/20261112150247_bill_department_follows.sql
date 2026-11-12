@@ -14,6 +14,10 @@ create table if not exists public.bill_department_follows (
 
 alter table public.bill_department_follows enable row level security;
 
+-- Explicit, not left to default privileges; the policies below still decide
+-- which rows. No update: a follow is added or removed, never changed.
+grant select, insert, delete on public.bill_department_follows to authenticated;
+
 -- Each Bill Tracker user reads, adds and removes only their own follows.
 create policy "bill_department_follows readable by owner"
   on public.bill_department_follows for select
