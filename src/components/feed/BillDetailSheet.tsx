@@ -79,6 +79,8 @@ import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { SponsorLink } from "@/components/feed/SponsorLink";
+import { sponsorFeedHref } from "@/lib/billSponsors";
 import {
   PositionDefinitionsHelp,
   PriorityDefinitionsHelp,
@@ -122,6 +124,12 @@ interface BillDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   /** Opens another bill in this sheet, e.g. one in the same tie-barred package. */
   onOpenBill?: (billId: string) => void;
+  /**
+   * The sponsor's name shows that lawmaker's bills in the feed, in this
+   * bill's session (PIP-1522). Without it (outside the feed) the name links
+   * to the feed instead, the same way.
+   */
+  onSponsorSelect?: (name: string, cycle: string) => void;
   /** The large centered view instead of the side panel (PIP-1319). */
   expanded?: boolean;
   /** Shows the control that switches views. */
@@ -142,6 +150,7 @@ export function BillDetailSheet({
   open,
   onOpenChange,
   onOpenBill,
+  onSponsorSelect,
   expanded = false,
   onExpandedChange,
 }: BillDetailSheetProps) {
@@ -186,6 +195,21 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  // The sponsor's name, in the header and the Summary tab (PIP-1522).
+  const sponsorLink = bill ? (
+    <SponsorLink
+      name={bill.sponsorName ?? bill.sponsor}
+      onSelect={onSponsorSelect && ((name) => onSponsorSelect(name, bill.legislativeCycle))}
+      to={
+        !onSponsorSelect && bill.sponsorName
+          ? sponsorFeedHref(bill.sponsorName, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)
+          : undefined
+      }
+      // Leaving the page for the feed closes the panel first, so its open
+      // state never outlives the page (Back returns to it closed).
+      onNavigate={() => onOpenChange(false)}
+    />
+  ) : null;
   const tieBarPackages = useTieBarPackages(bill ? [bill.legislativeCycle] : []);
   const tieBarPackage = bill ? tieBarPackages.packageFor(bill.id) : undefined;
   const tieBar = useTieBarApply({
@@ -446,7 +470,7 @@ export function BillDetailSheet({
                     </details>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    {bill.sponsor}
+                    {sponsorLink}
                     {bill.committee && bill.committee !== "—" && (
                       <>
                         {" · "}
@@ -666,7 +690,9 @@ export function BillDetailSheet({
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">
                         Sponsor
                       </p>
-                      <p className="text-sm">{bill.sponsor}</p>
+                      <p className="text-sm">
+                        {sponsorLink}
+                      </p>
                     </div>
                     <div className="rounded-md border bg-muted/30 p-3">
                       <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">

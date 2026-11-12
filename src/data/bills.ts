@@ -26,7 +26,9 @@ export type BillSortOption =
   | "oldest"
   | "introduced_date"
   | "relevance_desc"
-  | "relevance_asc";
+  | "relevance_asc"
+  /** Lawmaker A–Z, as the name is stored (PIP-1522). */
+  | "sponsor";
 
 /** True for either relevance direction; these sort on the embedded score, not a bills column. */
 export function isRelevanceSort(option: BillSortOption): boolean {
@@ -540,7 +542,14 @@ export interface FeedBill {
   title: string;
   /** Legislature digest (`bills.description`). Not AI-generated. */
   officialDescription: string;
+  /** For display: trimmed, or "—" when there is none. */
   sponsor: string;
+  /**
+   * The primary sponsor, trimmed, or null when there is none: the value of
+   * `bills.sponsor_sort`, which the Sponsor filter, sort and list use. Links
+   * and grouping use it so they match those exactly.
+   */
+  sponsorName: string | null;
   coSponsors: string[];
   committee: string;
   introducedDate: string | null;
@@ -772,6 +781,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     officialDescription:
       cleanBillDescription(row.description) || row.title?.trim() || "",
     sponsor: row.sponsor?.trim() || "—",
+    sponsorName: trimSponsorName(row.sponsor),
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
     introducedDate: row.introduced_date,
@@ -806,6 +816,17 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,
   };
+}
+
+/**
+ * A sponsor's name trimmed exactly as `bills.sponsor_sort` is (spaces, tabs
+ * and line breaks; see its migration), or null when nothing is left. The
+ * Sponsor filter matches that column, so links and grouping must trim the
+ * same way: a broader trim (a no-break space, say) would send a name the
+ * column does not hold.
+ */
+export function trimSponsorName(sponsor: string | null | undefined): string | null {
+  return sponsor?.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") || null;
 }
 
 export function sortFieldFromOption(option: BillSortOption): BillSortField {
