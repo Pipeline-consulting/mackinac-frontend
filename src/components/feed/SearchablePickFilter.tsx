@@ -103,12 +103,11 @@ export function SearchablePickFilter({
   const selected = value !== "all" ? value : null;
   const searching = search.trim() !== "";
   // A long list draws its first rows; the rest are found by typing. The
-  // current choice stays reachable when it is past them.
+  // current choice stays listed (and checked) when it is past them, or not in
+  // the list at all, such as a sponsor from a link to another session.
   const shown = useMemo(() => {
     const first = matches.slice(0, LIST_LIMIT);
-    if (!searching && selected && !first.includes(selected) && matches.includes(selected)) {
-      return [selected, ...first];
-    }
+    if (!searching && selected && !first.includes(selected)) return [selected, ...first];
     return first;
   }, [matches, searching, selected]);
   const hiddenCount = matches.length - Math.min(matches.length, LIST_LIMIT);

@@ -125,10 +125,11 @@ interface BillDetailSheetProps {
   /** Opens another bill in this sheet, e.g. one in the same tie-barred package. */
   onOpenBill?: (billId: string) => void;
   /**
-   * The sponsor's name shows that lawmaker's bills in the feed (PIP-1522).
-   * Without it (outside the feed) the name links to the feed instead.
+   * The sponsor's name shows that lawmaker's bills in the feed, in this
+   * bill's session (PIP-1522). Without it (outside the feed) the name links
+   * to the feed instead, the same way.
    */
-  onSponsorSelect?: (name: string) => void;
+  onSponsorSelect?: (name: string, cycle: string) => void;
   /** The large centered view instead of the side panel (PIP-1319). */
   expanded?: boolean;
   /** Shows the control that switches views. */
@@ -194,6 +195,18 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  // The sponsor's name, in the header and the Summary tab (PIP-1522).
+  const sponsorLink = bill ? (
+    <SponsorLink
+      name={bill.sponsorName ?? bill.sponsor}
+      onSelect={onSponsorSelect && ((name) => onSponsorSelect(name, bill.legislativeCycle))}
+      to={
+        !onSponsorSelect && bill.sponsorName
+          ? sponsorFeedHref(bill.sponsorName, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)
+          : undefined
+      }
+    />
+  ) : null;
   const tieBarPackages = useTieBarPackages(bill ? [bill.legislativeCycle] : []);
   const tieBarPackage = bill ? tieBarPackages.packageFor(bill.id) : undefined;
   const tieBar = useTieBarApply({
@@ -454,11 +467,7 @@ export function BillDetailSheet({
                     </details>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    <SponsorLink
-                      name={bill.sponsor}
-                      onSelect={onSponsorSelect}
-                      to={sponsorFeedHref(bill.sponsor, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)}
-                    />
+                    {sponsorLink}
                     {bill.committee && bill.committee !== "—" && (
                       <>
                         {" · "}
@@ -679,11 +688,7 @@ export function BillDetailSheet({
                         Sponsor
                       </p>
                       <p className="text-sm">
-                        <SponsorLink
-                          name={bill.sponsor}
-                          onSelect={onSponsorSelect}
-                          to={sponsorFeedHref(bill.sponsor, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)}
-                        />
+                        {sponsorLink}
                       </p>
                     </div>
                     <div className="rounded-md border bg-muted/30 p-3">

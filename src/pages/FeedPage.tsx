@@ -94,6 +94,13 @@ const SORT_VALUES = new Set<BillSortOption>([
   "relevance_asc",
   "sponsor",
 ]);
+/** Clears every param that narrows the feed (`FEED_FILTER_KEYS`), except `keep`. */
+function clearFeedFilters(params: URLSearchParams, keep: readonly string[] = []) {
+  for (const key of FEED_FILTER_KEYS) {
+    if (!keep.includes(key)) params.delete(key);
+  }
+}
+
 const STATUS_VALUES = new Set<string>([
   "all",
   ...BILL_STATUS_OPTIONS.map((o) => o.value),
@@ -363,11 +370,22 @@ export default function FeedPage() {
     const bySponsor = sort === "sponsor";
     if (sort !== "newest" && sort !== "oldest" && !bySponsor) return null;
     const groups = new Map<string, typeof bills>();
+    const noSponsor: typeof bills = [];
     for (const bill of bills) {
-      const key = bySponsor ? bill.sponsor : groupDateKey(bill.lastActionAt);
-      groups.set(key, [...(groups.get(key) ?? []), bill]);
+      if (bySponsor && !bill.sponsorName) {
+        noSponsor.push(bill);
+        continue;
+      }
+      const key = bySponsor ? bill.sponsorName! : groupDateKey(bill.lastActionAt);
+      let group = groups.get(key);
+      if (!group) groups.set(key, (group = []));
+      group.push(bill);
     }
-    return { bySponsor, groups: [...groups.entries()] };
+    const entries = [...groups.entries()];
+    // Bills with no sponsor come last, whatever order the database gave them.
+    // The empty key is never a name; its heading reads "No sponsor".
+    if (noSponsor.length > 0) entries.push(["", noSponsor]);
+    return { bySponsor, groups: entries };
   }, [bills, sort]);
 
   const handleSearchSubmit = (query: string) => {
@@ -403,20 +421,24 @@ export default function FeedPage() {
   };
 
   // A sponsor's name, on a card or in bill detail: all of that lawmaker's
-  // bills (PIP-1522), so whatever else narrowed the feed is cleared; the
-  // session(s) and sort stay. One URL update, so closing the bill cannot undo
-  // the filter.
-  const handleSponsorSelect = (name: string) => {
+  // bills (PIP-1522), so whatever else narrowed the feed is cleared; Search
+  // all sessions and the sort stay. The session is the bill's own, as the link
+  // from outside the feed does. One URL update, so closing the bill cannot
+  // undo the filter.
+  const handleSponsorSelect = (name: string, billCycle?: string) => {
     setSearchQuery("");
     updateParams((params) => {
-      for (const key of FEED_FILTER_KEYS) {
-        if (key !== "all_sessions") params.delete(key);
-      }
+      clearFeedFilters(params, ["all_sessions"]);
       params.delete("q");
+      if (!allSessions && billCycle && billCycle !== cycle) {
+        if (billCycle === DEFAULT_LEGISLATIVE_CYCLE) params.delete("cycle");
+        else params.set("cycle", billCycle);
+      }
       params.set("sponsor", name);
       params.delete("bill_id");
     });
     setDetailOpen(false);
+    setSelectedBillId(null);
   };
 
   const handleExpandedChange = (expanded: boolean) => {
@@ -429,7 +451,9 @@ export default function FeedPage() {
     updateParams((params) => {
       if (nextCycle === DEFAULT_LEGISLATIVE_CYCLE) params.delete("cycle");
       else params.set("cycle", nextCycle);
+      // Categories and sponsors are listed per session.
       params.delete("impact");
+      params.delete("sponsor");
       params.delete("bill_id");
     });
     setDetailOpen(false);
@@ -513,7 +537,7 @@ export default function FeedPage() {
         // this tile when no filter narrows the feed — so the click has to
         // clear them too or it silently highlights nothing. The search box
         // has its own clear and stays.
-        for (const key of FEED_FILTER_KEYS) params.delete(key);
+        clearFeedFilters(params);
       } else if (key === "positioned") {
         params.set("position", "positioned");
         params.delete("priority");

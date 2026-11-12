@@ -542,7 +542,13 @@ export interface FeedBill {
   title: string;
   /** Legislature digest (`bills.description`). Not AI-generated. */
   officialDescription: string;
+  /** For display: trimmed, or "—" when there is none. */
   sponsor: string;
+  /**
+   * The primary sponsor exactly as stored, or null when there is none. Links,
+   * grouping and the Sponsor filter use this: the feed matches it exactly.
+   */
+  sponsorName: string | null;
   coSponsors: string[];
   committee: string;
   introducedDate: string | null;
@@ -774,6 +780,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     officialDescription:
       cleanBillDescription(row.description) || row.title?.trim() || "",
     sponsor: row.sponsor?.trim() || "—",
+    sponsorName: row.sponsor?.trim() ? row.sponsor : null,
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
     introducedDate: row.introduced_date,

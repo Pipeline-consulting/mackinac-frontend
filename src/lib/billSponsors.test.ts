@@ -14,6 +14,10 @@ describe("parseSponsorParam", () => {
     assert.equal(parseSponsorParam(null), "all");
     assert.equal(parseSponsorParam("  "), "all");
   });
+
+  it("keeps a name exactly as given, so the exact match still finds its bills", () => {
+    assert.equal(parseSponsorParam("Luke Meerman "), "Luke Meerman ");
+  });
 });
 
 describe("isLinkableSponsor", () => {

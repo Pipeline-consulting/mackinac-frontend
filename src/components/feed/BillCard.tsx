@@ -35,8 +35,8 @@ interface BillCardProps {
   /** Packages are still loading, so a missing one may only be "not yet". */
   tieBarPackagesPending?: boolean;
   onOpen: (billId: string) => void;
-  /** The sponsor's name shows that lawmaker's bills (PIP-1522). */
-  onSponsorSelect?: (name: string) => void;
+  /** The sponsor's name shows that lawmaker's bills, in this bill's session (PIP-1522). */
+  onSponsorSelect?: (name: string, cycle: string) => void;
 }
 
 export function BillCard({
@@ -143,7 +143,10 @@ export function BillCard({
           </div>
 
           <p className="text-[11px] text-muted-foreground mb-2">
-            <SponsorLink name={bill.sponsor} onSelect={onSponsorSelect} />
+            <SponsorLink
+              name={bill.sponsorName ?? bill.sponsor}
+              onSelect={onSponsorSelect && ((name) => onSponsorSelect(name, bill.legislativeCycle))}
+            />
             {bill.committee && bill.committee !== "—" && (
               <>
                 <span className="mx-1.5">&middot;</span>

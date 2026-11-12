@@ -6,7 +6,8 @@
 -- With no cycle it covers every session, for "Search all sessions".
 --
 -- Names are returned exactly as stored in bills.sponsor: the feed filters
--- with an exact match on that column.
+-- with an exact match on that column. The app sorts the list itself, the same
+-- way as its other pick lists, so no order is applied here.
 --
 -- SECURITY INVOKER: the bills table's own policy decides what is read, so
 -- only Bill Tracker users get anything back.
@@ -19,7 +20,7 @@ security invoker
 set search_path = public
 as $$
   select coalesce(
-    jsonb_agg(jsonb_build_object('name', s.sponsor, 'bills', s.bills) order by s.sponsor),
+    jsonb_agg(jsonb_build_object('name', s.sponsor, 'bills', s.bills)),
     '[]'::jsonb
   )
   from (

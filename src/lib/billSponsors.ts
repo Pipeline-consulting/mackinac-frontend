@@ -18,9 +18,12 @@ export interface BillSponsor {
   bills: number;
 }
 
-/** The `sponsor` URL param: a name, or "all" when absent or blank. */
+/**
+ * The `sponsor` URL param: a name exactly as given, or "all" when absent or
+ * blank. Not trimmed: the feed matches `bills.sponsor` as stored.
+ */
 export function parseSponsorParam(value: string | null): string {
-  return value?.trim() || "all";
+  return value?.trim() ? value : "all";
 }
 
 /** A real lawmaker's name, so it can be a link to their bills. */
