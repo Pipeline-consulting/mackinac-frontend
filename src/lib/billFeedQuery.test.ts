@@ -14,6 +14,12 @@ describe("feed key groups", () => {
     assert.ok(!(FEED_TOOLBAR_KEYS as readonly string[]).includes("impact"));
   });
 
+  it("puts Sponsor in the toolbar's group, next to Saved views (PIP-1522)", () => {
+    assert.ok((FEED_TOOLBAR_KEYS as readonly string[]).includes("sponsor"));
+    assert.ok(!(FEED_SIDEBAR_KEYS as readonly string[]).includes("sponsor"));
+    assert.ok((FEED_FILTER_KEYS as readonly string[]).includes("sponsor"));
+  });
+
   it("treats every pane and toolbar filter as narrowing, but not the session, search or sort", () => {
     for (const key of [...FEED_SIDEBAR_KEYS, ...FEED_TOOLBAR_KEYS]) {
       if (key === "sort") continue;

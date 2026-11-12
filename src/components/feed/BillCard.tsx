@@ -23,6 +23,7 @@ import {
 import { labelBadgeClass, labelBorderClass } from "@/data/labelColors";
 import { useDepartments } from "@/hooks/useDepartments";
 import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
+import { SponsorLink } from "@/components/feed/SponsorLink";
 
 interface BillCardProps {
   bill: FeedBill;
@@ -34,6 +35,8 @@ interface BillCardProps {
   /** Packages are still loading, so a missing one may only be "not yet". */
   tieBarPackagesPending?: boolean;
   onOpen: (billId: string) => void;
+  /** The sponsor's name shows that lawmaker's bills, in this bill's session (PIP-1522). */
+  onSponsorSelect?: (name: string, cycle: string) => void;
 }
 
 export function BillCard({
@@ -43,6 +46,7 @@ export function BillCard({
   tieBarPackage,
   tieBarPackagesPending = false,
   onOpen,
+  onSponsorSelect,
 }: BillCardProps) {
   const upsertPosition = useUpsertMcppPosition();
   const { labelFor, sort, isRemoved } = useDepartments();
@@ -72,23 +76,18 @@ export function BillCard({
   const showReintroduction = isDummyReintroduction(bill.id);
 
   return (
+    // Not a button itself: the title is the bill's open control, so the
+    // card's own controls (position, priority, sponsor, tie-bar) are not
+    // nested inside another button. A click anywhere else on the card still
+    // opens the bill, as a convenience for the mouse.
     <Card
-      role="button"
-      tabIndex={0}
       onClick={(e) => {
         // Portaled popups (menus, dialogs) bubble through React but are not
         // inside the card in the DOM; only clicks on the card itself open it.
         if (!e.currentTarget.contains(e.target as Node)) return;
         // A control inside the card that handled the click (the definitions
-        // helper) marks it so; anything else opens the bill.
+        // helper, a sponsor link) marks it so; anything else opens the bill.
         if (!e.defaultPrevented) onOpen(bill.id);
-      }}
-      onKeyDown={(e) => {
-        if (!e.currentTarget.contains(e.target as Node)) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(bill.id);
-        }
       }}
       className={cn(
         "@container border-l-4 p-4 transition-colors hover:bg-muted/40 cursor-pointer",
@@ -134,12 +133,22 @@ export function BillCard({
               </span>
             ))}
             <h3 className="text-sm font-semibold leading-snug" title={bill.title}>
-              {trimFeedCardTitle(bill.title)}
+              {/* Opens the bill: Enter or Space click it, and the click
+                  reaches the card's handler above. */}
+              <button
+                type="button"
+                className="rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {trimFeedCardTitle(bill.title)}
+              </button>
             </h3>
           </div>
 
           <p className="text-[11px] text-muted-foreground mb-2">
-            <span>{bill.sponsor}</span>
+            <SponsorLink
+              name={bill.sponsorName ?? bill.sponsor}
+              onSelect={onSponsorSelect && ((name) => onSponsorSelect(name, bill.legislativeCycle))}
+            />
             {bill.committee && bill.committee !== "—" && (
               <>
                 <span className="mx-1.5">&middot;</span>
