@@ -1,0 +1,128 @@
+name: Release Mackinac frontend
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve release version
+        id: version
+        run: python scripts/resolve_release_version.py
+
+      - name: Skip when no new version heading
+        if: steps.version.outputs.skip == 'true'
+        run: echo "No new ## vX.Y.Z heading in this push; skipping release."
+
+      - name: Tag and push release
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
+            echo "Tag v${VERSION} already exists; skipping tag push."
+          else
+            git tag -a "v${VERSION}" -m "v${VERSION}" "${{ github.sha }}"
+            git push origin "refs/tags/v${VERSION}"
+          fi
+
+      - name: Create GitHub Release
+        if: steps.version.outputs.skip != 'true'
+        id: gh_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: v${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+
+      - name: Notify Slack
+        if: steps.version.outputs.skip != 'true'
+        env:
+          SLACK_RELEASE_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_URL: ${{ steps.gh_release.outputs.url }}
+        run: |
+          if [ -z "$SLACK_RELEASE_WEBHOOK_URL" ]; then
+            echo "SLACK_RELEASE_WEBHOOK_URL is not available to this repo; skipping Slack notification"
+            exit 0
+          fi
+
+          NOTES=$(cat release-notes.md)
+          export NOTES
+
+          python <<'PY'
+          import json
+          import os
+
+          version = os.environ["VERSION"]
+          release_url = os.environ.get("RELEASE_URL") or (
+              f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/v{version}"
+          )
+          notes = os.environ.get("NOTES", "").strip() or "_No release notes generated._"
+
+          payload = {
+              "text": f"Mackinac frontend v{version} released",
+              "unfurl_links": False,
+              "unfurl_media": False,
+              "blocks": [
+                  {
+                      "type": "header",
+                      "text": {
+                          "type": "plain_text",
+                          "text": f"Mackinac frontend v{version}",
+                      },
+                  },
+                  {
+                      "type": "section",
+                      "fields": [
+                          {"type": "mrkdwn", "text": f"*Tag:*\nv{version}"},
+                          {
+                              "type": "mrkdwn",
+                              "text": f"*Repo:*\n{os.environ['GITHUB_REPOSITORY']}",
+                          },
+                      ],
+                  },
+                  {
+                      "type": "section",
+                      "text": {"type": "mrkdwn", "text": notes[:2800]},
+                  },
+                  {
+                      "type": "actions",
+                      "elements": [
+                          {
+                              "type": "button",
+                              "text": {"type": "plain_text", "text": "View release"},
+                              "url": release_url,
+                          }
+                      ],
+                  },
+              ],
+          }
+
+          with open("slack-payload.json", "w", encoding="utf-8") as handle:
+              json.dump(payload, handle)
+          PY
+
+          curl -sS -X POST "$SLACK_RELEASE_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            --data @slack-payload.json

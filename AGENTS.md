@@ -195,6 +195,10 @@ Canonical examples:
 - Force-push to `main`/`master`.
 - Skip git hooks (`--no-verify`) unless explicitly requested.
 
+## Releases
+
+A merge to `main` that adds a `## vX.Y.Z` heading to [CHANGELOG.md](CHANGELOG.md) runs [`.github/workflows/release.yml`](.github/workflows/release.yml). That workflow tags `vX.Y.Z`, publishes a GitHub Release from that section, and posts the notes to Slack. Do not create the tag by hand. `package.json` is not the release version. A later edit under an existing heading does not cut another release.
+
 ## Deep docs
 
 - [docs/local-development.md](docs/local-development.md) — local Docker stack, bootstrap scripts, and sample data
