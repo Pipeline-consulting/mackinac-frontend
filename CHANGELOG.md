@@ -8,23 +8,27 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - **Official Category lists every category (PIP-1521):** The Bill Tracker filter is named Official Category. It opens a search box over a list with a scrollbar that stays visible. Each typed word matches the start of a word in the category, in any order. With Search all sessions on, the list covers every session and draws the first 1,000 rows; typing finds the rest. The URL still uses `impact`, so saved views and old links keep working. Until migration `20261111154301_bill_official_categories.sql` is applied, the list falls back to paging the current session's bills.
 - **Your tags and Priority lead the filter pane (PIP-1524):** The pane opens with Your tags and Priority. Official Category moves to the bottom. The order is Your tags, Priority, Search all sessions, Cycle, Department, Expert, Position, Watch, Skipped committee, Chamber, Official Category. The desktop pane is capped at the screen height and scrolls on its own, so the bottom filters stay reachable. The department list scrolls once it is taller than 60% of the screen. Clear All Filters clears Official Category. The Bills tracked card lights up only when no filter is narrowing the feed, and clicking it clears those filters. The search box keeps its own clear. Saved views stored in the old key order still match. No migration.
 - **An adjourned session can be stored (PIP-1534):** Migration `20261112010000_session_law_acts_adjourned_session.sql` adds `adjourned` to the session-type check on `session_law_acts`. The unique key stays year, act number, and session type, so the 1837 adjourned acts can sit beside the regular acts that reuse the same numbers. No rows are inserted. No screen change.
+- **A frontend release posts its own notes (PR #223):** A merge to `main` that adds a `## vX.Y.Z` heading tags that version, publishes that changelog section as a GitHub Release, and posts it to Slack as "Mackinac frontend vX.Y.Z". An edit under an existing heading does not cut another release. `package.json` is not the version. Do not create the tag by hand. v0.3.35 is already on `main` and stays untagged.
 
 ### Technical details
 - Full commit range: `v0.3.35..v0.3.36`
-- Diff summary: 15 files changed, 667 insertions(+), 115 deletions(-).
+- Diff summary: 18 files changed, 910 insertions(+), 115 deletions(-).
 - Official Category (PIP-1521): `src/components/feed/OfficialCategoryFilter.tsx`, `src/lib/officialCategories.ts`, `src/hooks/useBills.ts`, `src/components/ui/scroll-area.tsx`, `src/components/feed/BillCard.tsx`. Migration `supabase/migrations/20261111154301_bill_official_categories.sql`. Tests: `src/lib/officialCategories.test.ts`.
 - Filter pane (PIP-1524): `src/components/feed/FeedFilterSidebar.tsx`, `src/components/feed/DepartmentMultiSelect.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/pages/FeedPage.tsx`, `src/lib/billFeedQuery.ts`. Tests: `src/lib/billFeedQuery.test.ts`.
 - Adjourned session (PIP-1534): `supabase/migrations/20261112010000_session_law_acts_adjourned_session.sql`.
+- Release notes (PR #223): `.github/workflows/release.yml`, `scripts/resolve_release_version.py`. The workflow runs on a push to `main`. It skips a push whose head commit starts with `chore(release):`. A GitHub merge commit does not. The script reads the new heading, writes that section to `release-notes.md`, and the workflow tags `vX.Y.Z`. Slack uses the org secret `SLACK_RELEASE_WEBHOOK_URL`. If that secret is missing, the tag and GitHub Release still succeed.
 
 ### Commits
 - `8ec9057` / `046d91f` - List every Official Category, with a search box and a visible scrollbar (PIP-1521, PR #219).
 - `810dea0` / `cc7bd21` - Put Your tags and Priority first, and cap the filter pane (PIP-1524, PR #220).
 - `aba4d5c` - Allow an adjourned session on historical session laws (PIP-1534, PR #221).
+- `ebf4221` - Post frontend release notes when a version lands on main (PR #223).
 
 ### Deployment notes
 - Deploy this SPA from `main`. Set `VITE_SENTRY_RELEASE=v0.3.36` at build time if using Sentry. `package.json` stays `0.0.0`. Ship alongside backend v0.3.39, which teaches chat the 1837–1994 span and the adjourned label.
 - Merging to `main` runs **Deploy Supabase production**. That workflow dry-runs without `--include-all`, refuses `20250901000000_local_baseline.sql`, then applies `20261111154301_bill_official_categories.sql` and `20261112010000_session_law_acts_adjourned_session.sql`. Neither is recorded on production. `20261110120000` and `20261111120000` are already on production. Do not apply those again, and do not apply the two new files by hand if the workflow applies them.
 - This migration does not load the 1837–1962 acts. Production `session_law_acts` stays 1963–1994 until a later load.
+- Merging this pull request adds `## v0.3.36`, so the new workflow tags `v0.3.36`, publishes the GitHub Release, and posts the Slack note. Do not tag by hand, and do not post the note by hand. Merge with a merge commit, as v0.3.35 was. A squash whose message starts with `chore(release):` skips the tag and the Slack post.
 
 ## v0.3.35 (2026-11-11)
 
