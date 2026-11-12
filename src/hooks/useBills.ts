@@ -29,7 +29,7 @@ import {
   type ParsedBillSearch,
 } from "@/lib/billSearch";
 import { sortOfficialCategories } from "@/lib/officialCategories";
-import { sortSponsors, type BillSponsor } from "@/lib/billSponsors";
+import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/supabaseErrors";
 
@@ -49,7 +49,7 @@ export interface BillFeedFilters {
   skippedCommittee?: boolean;
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
-  /** Primary sponsor, exactly as stored (PIP-1522), or `"all"`. */
+  /** Primary sponsor, trimmed as `bills.sponsor_sort` holds it (PIP-1522), or `"all"`. */
   sponsor?: string | "all";
   search?: string;
   /** When true, the feed query is not limited to `cycle`. */
@@ -185,7 +185,9 @@ function buildBillsQuery(
   }
 
   if (filters.sponsor && filters.sponsor !== "all") {
-    query = query.eq("sponsor", filters.sponsor);
+    // `.filter`, not `.eq`: sponsor_sort is not in the generated types until
+    // they are regenerated after its migration.
+    query = query.filter("sponsor_sort", "eq", filters.sponsor);
   }
 
   if (
@@ -287,7 +289,8 @@ function buildBillsQuery(
     });
   } else if (sort === "sponsor") {
     // Grouped by lawmaker, A–Z; each lawmaker's bills newest first (PIP-1522).
-    query = query.order("sponsor", { ascending: true, nullsFirst: false });
+    // sponsor_sort is NULL for a blank sponsor too, so those come last.
+    query = query.order("sponsor_sort", { ascending: true, nullsFirst: false });
     query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else {
     query = query.order(sortBy, { ascending, nullsFirst: false });
@@ -772,7 +775,7 @@ export function useBillSponsors(
         .rpc("bill_sponsors", { p_cycle: allSessions ? null : cycle })
         .abortSignal(signal);
       if (error) throw error;
-      return sortSponsors((data as BillSponsor[] | null) ?? []);
+      return listedSponsors((data as BillSponsor[] | null) ?? []);
     },
     staleTime: 300_000,
   });

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   isLinkableSponsor,
+  listedSponsors,
   parseSponsorParam,
-  sortSponsors,
   sponsorBillCount,
   sponsorFeedHref,
 } from "./billSponsors.ts";
@@ -15,8 +15,8 @@ describe("parseSponsorParam", () => {
     assert.equal(parseSponsorParam("  "), "all");
   });
 
-  it("keeps a name exactly as given, so the exact match still finds its bills", () => {
-    assert.equal(parseSponsorParam("Luke Meerman "), "Luke Meerman ");
+  it("trims a name, as bills.sponsor_sort is trimmed", () => {
+    assert.equal(parseSponsorParam(" Luke Meerman "), "Luke Meerman");
   });
 });
 
@@ -29,15 +29,15 @@ describe("isLinkableSponsor", () => {
   });
 });
 
-describe("sortSponsors", () => {
-  it("sorts by name ignoring case and drops entries that are not lawmakers", () => {
+describe("listedSponsors", () => {
+  it("keeps the database's order (the feed's) and drops entries that are not lawmakers", () => {
     assert.deepEqual(
-      sortSponsors([
+      listedSponsors([
         { name: "sam Singh", bills: 3 },
-        { name: "Alicia St. Germaine", bills: 2 },
         { name: "", bills: 1 },
+        { name: "Alicia St. Germaine", bills: 2 },
       ]).map((row) => row.name),
-      ["Alicia St. Germaine", "sam Singh"]
+      ["sam Singh", "Alicia St. Germaine"]
     );
   });
 });

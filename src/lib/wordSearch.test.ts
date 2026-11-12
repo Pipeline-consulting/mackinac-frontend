@@ -51,6 +51,14 @@ describe("filterByWordStart", () => {
     assert.deepEqual(filterByWordStart(sponsors, "bellino jr"), ["Joseph N. Bellino Jr."]);
   });
 
+  it("finds names with letters that have no plain form, and other scripts", () => {
+    const names = toSearchable(["Łukasz Nowak", "Søren Ørsted", "Straße Weiß", "Иван Петров"]);
+    assert.deepEqual(filterByWordStart(names, "luk"), ["Łukasz Nowak"]);
+    assert.deepEqual(filterByWordStart(names, "soren or"), ["Søren Ørsted"]);
+    assert.deepEqual(filterByWordStart(names, "strasse"), ["Straße Weiß"]);
+    assert.deepEqual(filterByWordStart(names, "петр"), ["Иван Петров"]);
+  });
+
   it("ignores accents and extra spaces", () => {
     assert.deepEqual(
       filterByWordStart(toSearchable(["Énergie: tarifs"]), "  energie   tar "),

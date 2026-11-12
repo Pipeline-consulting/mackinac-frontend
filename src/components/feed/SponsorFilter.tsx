@@ -12,8 +12,6 @@ interface SponsorFilterProps {
   onChange: (value: string) => void;
   id?: string;
   className?: string;
-  /** Opened from inside a modal (the narrow-screen Filters sheet). */
-  modal?: boolean;
 }
 
 /**

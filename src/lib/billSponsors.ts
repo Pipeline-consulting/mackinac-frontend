@@ -1,10 +1,8 @@
 /**
- * PIP-1522: find a lawmaker's bills. The feed filters on `bills.sponsor`, the
- * primary sponsor as stored ("Luke Meerman"), from the `sponsor` URL param.
+ * PIP-1522: find a lawmaker's bills. The feed filters on `bills.sponsor_sort`,
+ * the primary sponsor trimmed ("Luke Meerman"), from the `sponsor` URL param.
  * A sponsor's name on a card or in bill detail is a link to that filter.
  */
-
-import { byName } from "./wordSearch.ts";
 
 export const SPONSOR_LABEL = "Sponsor";
 export const ALL_SPONSORS_LABEL = "All Sponsors";
@@ -18,12 +16,9 @@ export interface BillSponsor {
   bills: number;
 }
 
-/**
- * The `sponsor` URL param: a name exactly as given, or "all" when absent or
- * blank. Not trimmed: the feed matches `bills.sponsor` as stored.
- */
+/** The `sponsor` URL param, trimmed as `bills.sponsor_sort` is, or "all" when absent or blank. */
 export function parseSponsorParam(value: string | null): string {
-  return value?.trim() ? value : "all";
+  return value?.trim() || "all";
 }
 
 /** A real lawmaker's name, so it can be a link to their bills. */
@@ -32,9 +27,13 @@ export function isLinkableSponsor(name: string | null | undefined): name is stri
   return Boolean(trimmed) && trimmed !== NO_SPONSOR;
 }
 
-/** The database's list (PIP-1522 function), alphabetical like the other pick lists. */
-export function sortSponsors(rows: readonly BillSponsor[]): BillSponsor[] {
-  return rows.filter((row) => isLinkableSponsor(row.name)).sort((a, b) => byName(a.name, b.name));
+/**
+ * The database's list (PIP-1522 function) as it comes: already in the feed's
+ * Sponsor (A–Z) order, so the two never disagree. Anything that is not a
+ * lawmaker is dropped.
+ */
+export function listedSponsors(rows: readonly BillSponsor[]): BillSponsor[] {
+  return rows.filter((row) => isLinkableSponsor(row.name));
 }
 
 /** "32 bills", "1 bill". */

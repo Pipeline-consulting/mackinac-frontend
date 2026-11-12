@@ -9,6 +9,8 @@ interface SponsorLinkProps {
   onSelect?: (name: string) => void;
   /** Outside the feed: a link to it, filtered to this lawmaker. */
   to?: string;
+  /** Called as the `to` link is followed, e.g. to close the panel it is in. */
+  onNavigate?: () => void;
   className?: string;
 }
 
@@ -16,7 +18,7 @@ interface SponsorLinkProps {
  * A sponsor's name that shows all their bills (PIP-1522). Plain text when
  * there is no lawmaker to link (the feed's "—") or nowhere to go.
  */
-export function SponsorLink({ name, onSelect, to, className }: SponsorLinkProps) {
+export function SponsorLink({ name, onSelect, to, onNavigate, className }: SponsorLinkProps) {
   if (!isLinkableSponsor(name) || (!onSelect && !to)) {
     return <span className={className}>{name}</span>;
   }
@@ -26,7 +28,7 @@ export function SponsorLink({ name, onSelect, to, className }: SponsorLinkProps)
   );
   if (!onSelect) {
     return (
-      <Link to={to!} className={linkClass} title={sponsorLinkTitle(name)}>
+      <Link to={to!} className={linkClass} title={sponsorLinkTitle(name)} onClick={onNavigate}>
         {name}
       </Link>
     );

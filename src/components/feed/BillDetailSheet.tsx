@@ -205,6 +205,9 @@ export function BillDetailSheet({
           ? sponsorFeedHref(bill.sponsorName, bill.legislativeCycle, DEFAULT_LEGISLATIVE_CYCLE)
           : undefined
       }
+      // Leaving the page for the feed closes the panel first, so its open
+      // state never outlives the page (Back returns to it closed).
+      onNavigate={() => onOpenChange(false)}
     />
   ) : null;
   const tieBarPackages = useTieBarPackages(bill ? [bill.legislativeCycle] : []);

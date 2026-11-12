@@ -8,13 +8,33 @@ export function byName(a: string, b: string): number {
   return a.localeCompare(b, undefined, { sensitivity: "base" });
 }
 
-/** Lowercase words without accents or punctuation: "Courts: juries" → ["courts", "juries"]. */
+/**
+ * Latin letters that do not break down into a plain letter and an accent, so
+ * "luk" finds "Łukasz" as "energie" finds "Énergie".
+ */
+const FOLDED_LETTERS: Record<string, string> = {
+  "\u0142": "l", // ł
+  "\u00f8": "o", // ø
+  "\u00df": "ss", // ß
+  "\u0111": "d", // đ
+  "\u00e6": "ae", // æ
+  "\u0153": "oe", // œ
+  "\u00fe": "th", // þ
+  "\u0131": "i", // ı
+};
+
+/**
+ * Lowercase words without accents or punctuation: "Courts: juries" →
+ * ["courts", "juries"]. Letters and digits of any script count, so a name in
+ * another alphabet is not dropped.
+ */
 function words(text: string): string[] {
   return text
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .split(/[^a-z0-9]+/)
+    .replace(/[\u0142\u00f8\u00df\u0111\u00e6\u0153\u00fe\u0131]/g, (letter) => FOLDED_LETTERS[letter])
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 }
 
