@@ -133,6 +133,21 @@ async function applyMcppPatchToCaches(
     }
   );
 
+  // A list filtered by department (the feed's filter, My departments in
+  // PIP-1525) may now gain or lose this bill. Marked stale after the patch
+  // above, which marks data fresh; not refetched, so an open feed does not
+  // drop the card under the user. The next visit reloads.
+  if (patch.departments !== undefined) {
+    void queryClient.invalidateQueries({
+      queryKey: ["bills", "feed"],
+      predicate: (query) => {
+        const filters = query.queryKey[2] as { department?: unknown[] } | undefined;
+        return Array.isArray(filters?.department) && filters.department.length > 0;
+      },
+      refetchType: "none",
+    });
+  }
+
   let positionSetterLabel: string | null | undefined;
   if (saved.set_by) {
     const { data: profile } = await supabase

@@ -52,7 +52,7 @@ export function DepartmentMultiSelect({
   commitOnUnmount = false,
   modal = false,
 }: DepartmentMultiSelectProps) {
-  const { active, labelFor, sort, isRemoved, refresh } = useDepartments();
+  const { active, labelFor, sort, isRemoved, isKnown, refresh } = useDepartments();
   const { user } = useAuth();
   const [manageOpen, setManageOpen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -67,7 +67,11 @@ export function DepartmentMultiSelect({
   // can be unticked, and ticked again before Done.
   const options = [
     ...active.map((department) => department.slug),
-    ...sort([...value, ...shown]).filter((department) => isRemoved(department)),
+    // Also one the loaded list does not know (it fell back to the built-in
+    // nine, or an admin added it since), so it can still be unticked.
+    ...sort([...value, ...shown]).filter(
+      (department) => isRemoved(department) || !isKnown(department)
+    ),
   ];
 
   const handleOpenChange = (next: boolean) => {
