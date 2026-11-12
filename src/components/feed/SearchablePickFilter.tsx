@@ -17,8 +17,9 @@ const ALL_ITEM = "__all__";
 const itemValue = (value: string) => `item:${value}`;
 
 /**
- * The most rows the list draws at once. One session has ~1,000 categories,
- * so it scrolls in full; all sessions have ~9,800, which are found by typing.
+ * The most rows the list draws at once. A session's list scrolls in full
+ * (categories ~1,000, sponsors ~150); a longer one, such as every session's
+ * categories (~9,800), shows the rest by typing.
  */
 const LIST_LIMIT = 1000;
 
