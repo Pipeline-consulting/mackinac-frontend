@@ -4,6 +4,8 @@
  * A sponsor's name on a card or in bill detail is a link to that filter.
  */
 
+import { trimSponsorName } from "../data/bills.ts";
+
 export const SPONSOR_LABEL = "Sponsor";
 export const ALL_SPONSORS_LABEL = "All Sponsors";
 
@@ -18,7 +20,7 @@ export interface BillSponsor {
 
 /** The `sponsor` URL param, trimmed as `bills.sponsor_sort` is, or "all" when absent or blank. */
 export function parseSponsorParam(value: string | null): string {
-  return value?.trim() || "all";
+  return trimSponsorName(value) ?? "all";
 }
 
 /** A real lawmaker's name, so it can be a link to their bills. */

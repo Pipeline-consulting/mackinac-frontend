@@ -781,7 +781,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     officialDescription:
       cleanBillDescription(row.description) || row.title?.trim() || "",
     sponsor: row.sponsor?.trim() || "—",
-    sponsorName: row.sponsor?.trim() || null,
+    sponsorName: trimSponsorName(row.sponsor),
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
     introducedDate: row.introduced_date,
@@ -816,6 +816,17 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     positionSetBy: mcpp?.set_by ?? null,
     positionSetAt: mcpp?.set_at ?? null,
   };
+}
+
+/**
+ * A sponsor's name trimmed exactly as `bills.sponsor_sort` is (spaces, tabs
+ * and line breaks; see its migration), or null when nothing is left. The
+ * Sponsor filter matches that column, so links and grouping must trim the
+ * same way: a broader trim (a no-break space, say) would send a name the
+ * column does not hold.
+ */
+export function trimSponsorName(sponsor: string | null | undefined): string | null {
+  return sponsor?.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") || null;
 }
 
 export function sortFieldFromOption(option: BillSortOption): BillSortField {

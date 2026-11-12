@@ -21,20 +21,28 @@ const FOLDED_LETTERS: Record<string, string> = {
   "\u0153": "oe", // œ
   "\u00fe": "th", // þ
   "\u0131": "i", // ı
+  "\u00f0": "d", // ð (and Ð, once lowercased)
+  "\u0127": "h", // ħ
+  "\u0167": "t", // ŧ
 };
 
 /**
  * Lowercase words without accents or punctuation: "Courts: juries" →
- * ["courts", "juries"]. Letters and digits of any script count, so a name in
- * another alphabet is not dropped.
+ * ["courts", "juries"]. Letters, marks and digits of any script count, so a
+ * name in another alphabet is not dropped or split.
  */
 function words(text: string): string[] {
   return text
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[\u0142\u00f8\u00df\u0111\u00e6\u0153\u00fe\u0131]/g, (letter) => FOLDED_LETTERS[letter])
-    .split(/[^\p{L}\p{N}]+/u)
+    .replace(
+      /[\u0142\u00f8\u00df\u0111\u00e6\u0153\u00fe\u0131\u00f0\u0127\u0167]/g,
+      (letter) => FOLDED_LETTERS[letter]
+    )
+    // Marks stay part of the word: Latin accents are already gone above, and
+    // in other scripts (vowel signs) they belong to the letter before them.
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
 }
 

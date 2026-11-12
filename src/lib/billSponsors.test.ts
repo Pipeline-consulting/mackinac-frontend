@@ -7,6 +7,7 @@ import {
   sponsorBillCount,
   sponsorFeedHref,
 } from "./billSponsors.ts";
+import { trimSponsorName } from "../data/bills.ts";
 
 describe("parseSponsorParam", () => {
   it("reads a name, and a missing or blank param as all", () => {
@@ -17,6 +18,15 @@ describe("parseSponsorParam", () => {
 
   it("trims a name, as bills.sponsor_sort is trimmed", () => {
     assert.equal(parseSponsorParam(" Luke Meerman "), "Luke Meerman");
+    assert.equal(parseSponsorParam("\tLuke Meerman\n"), "Luke Meerman");
+  });
+
+  it("trims only what the database trims, so the filter still matches", () => {
+    // sponsor_sort keeps a no-break space; so must the app.
+    assert.equal(parseSponsorParam("Smith\u00a0"), "Smith\u00a0");
+    assert.equal(trimSponsorName("Smith\u00a0"), "Smith\u00a0");
+    assert.equal(trimSponsorName(" \t\n"), null);
+    assert.equal(trimSponsorName(null), null);
   });
 });
 

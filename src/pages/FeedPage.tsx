@@ -426,7 +426,7 @@ export default function FeedPage() {
   // from outside the feed does. One URL update, so closing the bill cannot
   // undo the filter.
   const handleSponsorSelect = (name: string, billCycle?: string) => {
-    setSearchQuery("");
+    // Dropping `q` is enough: the search box re-syncs from it.
     updateParams((params) => {
       clearFeedFilters(params, ["all_sessions"]);
       params.delete("q");
@@ -854,8 +854,8 @@ export default function FeedPage() {
                   ) : (
                     <Circle className="h-2 w-2 fill-current" />
                   )}
-                  {/* "Earlier" only fits newest first; other sorts are not by date going back. */}
-                  {sort === "newest" ? "Load earlier bills" : "Load more bills"}
+                  {/* The sponsor sort is by name, not date, so "earlier" does not fit it. */}
+                  {sort === "sponsor" ? "Load more bills" : "Load earlier bills"}
                 </Button>
               </div>
             )}

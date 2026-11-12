@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { isLinkableSponsor, sponsorLinkTitle } from "@/lib/billSponsors";
 import { cn } from "@/lib/utils";
@@ -38,14 +38,11 @@ export function SponsorLink({ name, onSelect, to, onNavigate, className }: Spons
       type="button"
       className={linkClass}
       title={sponsorLinkTitle(name)}
-      // Inside a bill card, the click and Enter would also open the bill.
+      // Inside a bill card, the click would also open the bill.
       onClick={(event: MouseEvent) => {
         event.preventDefault();
         event.stopPropagation();
         onSelect(name);
-      }}
-      onKeyDown={(event: KeyboardEvent) => {
-        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
       }}
     >
       {name}

@@ -59,6 +59,14 @@ describe("filterByWordStart", () => {
     assert.deepEqual(filterByWordStart(names, "петр"), ["Иван Петров"]);
   });
 
+  it("folds ð, ħ and ŧ, and keeps a script's vowel signs inside the word", () => {
+    const names = toSearchable(["Ðorđe Balašević", "Ħal Far", "Ŧomas Example", "हिंदी लेखक"]);
+    assert.deepEqual(filterByWordStart(names, "dor"), ["Ðorđe Balašević"]);
+    assert.deepEqual(filterByWordStart(names, "hal"), ["Ħal Far"]);
+    assert.deepEqual(filterByWordStart(names, "tom"), ["Ŧomas Example"]);
+    assert.deepEqual(filterByWordStart(names, "हिंदी"), ["हिंदी लेखक"]);
+  });
+
   it("ignores accents and extra spaces", () => {
     assert.deepEqual(
       filterByWordStart(toSearchable(["Énergie: tarifs"]), "  energie   tar "),
