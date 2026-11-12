@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList, Flag } from "lucide-react";
 
 import { ExpertAssignmentCard } from "@/components/feed/ExpertAssignmentCard";
+import { FollowedDepartmentsTab } from "@/components/feed/FollowedDepartmentsTab";
 import { RadarFlagCard } from "@/components/feed/RadarFlagCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,10 +18,12 @@ import { RADAR_LIMIT, useMarkRadarSeen, useRadarFlags } from "@/hooks/useExpertF
 import { useExperts } from "@/hooks/useExperts";
 import { countByState } from "@/lib/expertAssignments";
 
-type MyBillsTab = "by-me" | "to-me" | "radar";
+type MyBillsTab = "by-me" | "to-me" | "radar" | "departments";
 
 function parseTab(value: string | null): MyBillsTab | null {
-  return value === "by-me" || value === "to-me" || value === "radar" ? value : null;
+  return value === "by-me" || value === "to-me" || value === "radar" || value === "departments"
+    ? value
+    : null;
 }
 
 function tabLabel(label: string, rows: ExpertAssignment[] | undefined) {
@@ -55,14 +58,17 @@ export default function MyBillsPage() {
 
   const requestedTab = parseTab(searchParams.get("tab"));
   // Experts land on what is waiting on them; everyone else on what they sent.
-  // The expert tabs only exist for a roster expert.
+  // The expert tabs only exist for a roster expert; My departments (PIP-1525)
+  // and Assignments are everyone's.
+  const expertOnlyTab = requestedTab === "to-me" || requestedTab === "radar";
   const tab: MyBillsTab =
-    requestedTab && requestedTab !== "by-me" && !isRosterExpert
+    expertOnlyTab && !isRosterExpert
       ? "by-me"
       : requestedTab ?? (isRosterExpert ? "to-me" : "by-me");
   // Hold off until the roster says whether the expert tab exists, unless the
-  // URL already asks for the staff tab, which everyone has.
-  const settling = expertsLoading && requestedTab !== "by-me";
+  // URL already asks for a tab everyone has.
+  const settling =
+    expertsLoading && requestedTab !== "by-me" && requestedTab !== "departments";
 
   const scope: AssignmentScope =
     tab === "to-me" ? "to-me" : everyone ? "all" : "by-me";
@@ -90,16 +96,20 @@ export default function MyBillsPage() {
             <p className="text-sm text-muted-foreground mt-1">
               {tab === "radar"
                 ? "Bills flagged for your awareness. Nothing is needed from you."
-                : tab === "to-me"
-                  ? "Bills assigned to you for a position."
-                  : everyone
-                    ? "Every bill assigned to an expert, and whether they have replied."
-                    : "Bills you assigned to an expert, and whether they have replied."}
+                : tab === "departments"
+                  ? "Bills assigned to the departments you follow. Nothing is needed from you."
+                  : tab === "to-me"
+                    ? "Bills assigned to you for a position."
+                    : everyone
+                      ? "Every bill assigned to an expert, and whether they have replied."
+                      : "Bills you assigned to an expert, and whether they have replied."}
             </p>
           )}
         </div>
 
-        {isRosterExpert && (
+        {/* Once the roster says whether the expert tabs exist, so the tab row
+            does not gain two tabs (and shift) after it first shows. */}
+        {!expertsLoading && (
           <Tabs
             value={tab}
             onValueChange={(value) =>
@@ -114,14 +124,19 @@ export default function MyBillsPage() {
             }
           >
             <TabsList className="h-auto flex-wrap justify-start">
-              <TabsTrigger value="to-me">
-                {tabLabel("Assigned to me", toMe.data)}
-              </TabsTrigger>
-              <TabsTrigger value="radar">
-                {radar.data && radar.data.length > 0
-                  ? `On my radar (${radar.data.length})`
-                  : "On my radar"}
-              </TabsTrigger>
+              {isRosterExpert && (
+                <>
+                  <TabsTrigger value="to-me">
+                    {tabLabel("Assigned to me", toMe.data)}
+                  </TabsTrigger>
+                  <TabsTrigger value="radar">
+                    {radar.data && radar.data.length > 0
+                      ? `On my radar (${radar.data.length})`
+                      : "On my radar"}
+                  </TabsTrigger>
+                </>
+              )}
+              <TabsTrigger value="departments">My departments</TabsTrigger>
               <TabsTrigger value="by-me">
                 {tabLabel("Assignments", everyone ? allStaff.data : byMe.data)}
               </TabsTrigger>
@@ -159,13 +174,18 @@ export default function MyBillsPage() {
           </ToggleGroup>
         )}
 
-        {!settling && tab !== "radar" && !active.isLoading && !active.error && rows.length > 0 && (
+        {!settling &&
+          tab !== "radar" &&
+          tab !== "departments" &&
+          !active.isLoading &&
+          !active.error &&
+          rows.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {outstanding} waiting on a reply · {responded} answered
           </p>
         )}
 
-        {active.error && (
+        {tab !== "departments" && active.error && (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
             {tab === "radar"
               ? "Failed to load flagged bills. Check your connection and try again."
@@ -173,7 +193,9 @@ export default function MyBillsPage() {
           </div>
         )}
 
-        {settling || active.isLoading ? (
+        {tab === "departments" && !settling ? (
+          <FollowedDepartmentsTab />
+        ) : settling || active.isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-24 w-full rounded-lg" />

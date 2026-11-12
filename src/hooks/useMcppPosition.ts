@@ -10,6 +10,7 @@ import type {
   McppPositionValue,
 } from "@/data/bills";
 import { fetchProfileLabels, type BillDetailData } from "@/hooks/useBillDetail";
+import { BILLS_FEED_KEY, departmentsOfFeedKey } from "@/lib/billsFeedKey";
 
 export interface UpsertMcppPositionInput {
   billId: string;
@@ -132,6 +133,18 @@ async function applyMcppPatchToCaches(
       };
     }
   );
+
+  // A list filtered by department (the feed's filter, My departments in
+  // PIP-1525) may now gain or lose this bill. Marked stale after the patch
+  // above, which marks data fresh; not refetched, so an open feed does not
+  // drop the card under the user. The next visit reloads.
+  if (patch.departments !== undefined) {
+    void queryClient.invalidateQueries({
+      queryKey: BILLS_FEED_KEY,
+      predicate: (query) => departmentsOfFeedKey(query.queryKey).length > 0,
+      refetchType: "none",
+    });
+  }
 
   let positionSetterLabel: string | null | undefined;
   if (saved.set_by) {

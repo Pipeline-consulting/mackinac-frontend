@@ -31,6 +31,7 @@ import {
 import { sortOfficialCategories } from "@/lib/officialCategories";
 import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
 import { supabase as untypedSupabase } from "@/lib/supabase";
+import { billsFeedKey } from "@/lib/billsFeedKey";
 import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
@@ -637,7 +638,7 @@ export function useBills(
     });
 
   return useInfiniteQuery({
-    queryKey: ["bills", "feed", filters],
+    queryKey: billsFeedKey(filters),
     enabled: options.enabled ?? true,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
