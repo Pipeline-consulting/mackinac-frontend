@@ -28,6 +28,8 @@ import {
   parseBillSearch,
   type ParsedBillSearch,
 } from "@/lib/billSearch";
+import { sortOfficialCategories } from "@/lib/officialCategories";
+import { supabase as untypedSupabase } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
@@ -712,29 +714,29 @@ export function useBillFeedStats(
   });
 }
 
-/** Distinct impact areas for filter dropdown (sample from recent bills). */
+/**
+ * Every Official Category (`impact_areas`) for the filter (PIP-1521): the
+ * session's, or every session's while "Search all sessions" is on. A session
+ * has ~1,000 categories, many on one bill only (a sample of 500 bills left
+ * out more than half); all sessions have ~9,800. The database function
+ * returns them in one request.
+ */
 export function useBillImpactAreas(
   cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
-  options: { enabled?: boolean } = {}
+  options: { allSessions?: boolean; enabled?: boolean } = {}
 ) {
+  const allSessions = options.allSessions ?? false;
   return useQuery({
-    queryKey: ["bills", "impact-areas", cycle],
+    queryKey: ["bills", "impact-areas", allSessions ? "all" : cycle],
     enabled: options.enabled ?? true,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("bills")
-        .select("impact_areas")
-        .eq("legislative_cycle", cycle)
-        .not("impact_areas", "eq", "{}")
-        .limit(500);
+    queryFn: async ({ signal }): Promise<string[]> => {
+      // Untyped client: the function is not in the generated types until
+      // they are regenerated after its migration.
+      const { data, error } = await untypedSupabase
+        .rpc("bill_official_categories", { p_cycle: allSessions ? null : cycle })
+        .abortSignal(signal);
       if (error) throw error;
-      const set = new Set<string>();
-      for (const row of data ?? []) {
-        for (const area of (row.impact_areas as string[]) ?? []) {
-          if (area) set.add(area);
-        }
-      }
-      return Array.from(set).sort((a, b) => a.localeCompare(b));
+      return sortOfficialCategories((data as string[] | null) ?? []);
     },
     staleTime: 300_000,
   });
