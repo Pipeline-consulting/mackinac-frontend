@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   NO_COMMITTEE,
   committeeMatch,
+  firstSpelling,
   groupByCommittee,
   listedCommitteeName,
   listedCommittees,
@@ -13,9 +14,12 @@ import {
 describe("parseCommitteeParam", () => {
   it("reads a name, and a missing or blank param as all", () => {
     assert.equal(parseCommitteeParam("Health Policy"), "Health Policy");
-    assert.equal(parseCommitteeParam(" Health Policy "), "Health Policy");
     assert.equal(parseCommitteeParam(null), "all");
     assert.equal(parseCommitteeParam("  "), "all");
+  });
+
+  it("keeps spaces, since the filter matches the name as stored", () => {
+    assert.equal(parseCommitteeParam("Health Policy "), "Health Policy ");
   });
 });
 
@@ -36,25 +40,26 @@ describe("committeeMatch", () => {
 });
 
 describe("listedCommittees", () => {
-  it("counts capitalization-only variants as one committee, named as most bills store it", () => {
+  it("counts capitalization-only variants as one committee, named as the database sorts first", () => {
     const names = [
-      ...Array(3).fill("Transportation and Infrastructure"),
       "Transportation And Infrastructure",
+      "Transportation And Infrastructure",
+      "Transportation and Infrastructure",
       "Health Policy",
       "Agriculture",
     ];
     assert.deepEqual(listedCommittees(names), [
       { name: "Agriculture", bills: 1 },
       { name: "Health Policy", bills: 1 },
-      { name: "Transportation and Infrastructure", bills: 4 },
+      { name: "Transportation and Infrastructure", bills: 3 },
     ]);
   });
 
-  it("names a tied committee the same way whatever order the bills come in", () => {
+  it("names a committee the same way whatever order the bills come in", () => {
     const a = listedCommittees(["Energy And Environment", "Energy and Environment"]);
     const b = listedCommittees(["Energy and Environment", "Energy And Environment"]);
     assert.deepEqual(a, b);
-    assert.equal(a[0].bills, 2);
+    assert.deepEqual(a, [{ name: "Energy and Environment", bills: 2 }]);
   });
 
   it("leaves out blank names and sorts A–Z ignoring case", () => {
@@ -62,6 +67,16 @@ describe("listedCommittees", () => {
       listedCommittees(["  ", "rules", "Appropriations", "The Whole"]).map((c) => c.name),
       ["Appropriations", "rules", "The Whole"]
     );
+  });
+});
+
+describe("firstSpelling", () => {
+  it("puts lowercase first, as the database's ICU collation does", () => {
+    assert.equal(
+      firstSpelling(["Transportation And Infrastructure", "Transportation and Infrastructure"]),
+      "Transportation and Infrastructure"
+    );
+    assert.equal(firstSpelling(["RULES", "Rules", "rules"]), "rules");
   });
 });
 
@@ -103,17 +118,13 @@ describe("remainingPageRanges", () => {
 });
 
 describe("groupByCommittee", () => {
-  const bill = (id: string, committeeName: string | null, lastActionAt: string | null) => ({
-    id,
-    committeeName,
-    lastActionAt,
-  });
+  const bill = (id: string, committeeName: string | null) => ({ id, committeeName });
 
   it("heads one group per committee in the given order, no committee last", () => {
     const groups = groupByCommittee([
-      bill("1", null, "2026-03-01"),
-      bill("2", "Agriculture", "2026-02-01"),
-      bill("3", "Health Policy", "2026-01-01"),
+      bill("1", null),
+      bill("2", "Agriculture"),
+      bill("3", "Health Policy"),
     ]);
     assert.deepEqual(
       groups.map((g) => [g.key, g.name, g.bills.map((b) => b.id)]),
@@ -125,25 +136,24 @@ describe("groupByCommittee", () => {
     );
   });
 
-  it("merges case variants into one heading, newest first across both", () => {
-    // The database sorts one variant's bills, then the other's.
+  it("puts case variants under one heading, in the database's order", () => {
+    // The database sends one spelling's bills, then the other's.
     const [group] = groupByCommittee([
-      bill("a1", "Transportation and Infrastructure", "2026-05-01"),
-      bill("a2", "Transportation and Infrastructure", "2026-01-01"),
-      bill("a3", "Transportation and Infrastructure", "2025-12-01"),
-      bill("b1", "Transportation And Infrastructure", "2026-03-01"),
-      bill("b2", "Transportation And Infrastructure", null),
+      bill("a1", "Transportation and Infrastructure"),
+      bill("a2", "Transportation and Infrastructure"),
+      bill("b1", "Transportation And Infrastructure"),
     ]);
     assert.equal(group.name, "Transportation and Infrastructure");
-    assert.deepEqual(group.bills.map((b) => b.id), ["a1", "b1", "a2", "a3", "b2"]);
+    assert.deepEqual(group.bills.map((b) => b.id), ["a1", "a2", "b1"]);
   });
 
-  it("keeps the database's order inside a committee with one spelling", () => {
-    const [group] = groupByCommittee([
-      bill("1", "Rules", "2026-01-01"),
-      bill("2", "Rules", "2026-01-01"),
-      bill("3", "Rules", null),
-    ]);
-    assert.deepEqual(group.bills.map((b) => b.id), ["1", "2", "3"]);
+  it("only adds below as more pages load: the heading and earlier bills stay", () => {
+    const page1 = [bill("a1", "Transportation and Infrastructure"), bill("a2", "Transportation and Infrastructure")];
+    const page2 = [bill("b1", "Transportation And Infrastructure"), bill("c1", "Veterans")];
+    const before = groupByCommittee(page1);
+    const after = groupByCommittee([...page1, ...page2]);
+    assert.equal(after[0].name, before[0].name);
+    assert.deepEqual(after[0].bills.slice(0, 2), before[0].bills);
+    assert.deepEqual(after.map((g) => g.name), ["Transportation and Infrastructure", "Veterans"]);
   });
 });

@@ -30,8 +30,12 @@ const committeeOptionLabel = (value: string) => (value === NO_COMMITTEE ? NO_COM
  * capitalization are one entry.
  */
 export function CommitteeFilter({ cycle, allSessions, value, ...props }: CommitteeFilterProps) {
-  const [wanted, setWanted] = useState(false);
-  const query = useBillCommittees(cycle, { allSessions, enabled: wanted });
+  // Wanted for one list at a time: every session's is about 70 requests, so
+  // switching session or Search all sessions does not read the new list
+  // until the filter is hovered, focused or opened again.
+  const listKey = allSessions ? "all" : cycle;
+  const [wantedFor, setWantedFor] = useState<string | null>(null);
+  const query = useBillCommittees(cycle, { allSessions, enabled: wantedFor === listKey });
   const options = useMemo(
     () =>
       query.data && [
@@ -60,7 +64,7 @@ export function CommitteeFilter({ cycle, allSessions, value, ...props }: Committ
       isError={query.isError}
       isFetching={query.isFetching}
       onRetry={() => void query.refetch()}
-      onWanted={() => setWanted(true)}
+      onWanted={() => setWantedFor(listKey)}
     />
   );
 }

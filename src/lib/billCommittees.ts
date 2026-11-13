@@ -16,7 +16,7 @@ export const NO_COMMITTEE = "none";
 export const NO_COMMITTEE_LABEL = "No committee";
 
 export interface BillCommittee {
-  /** The name as most of its bills store it. */
+  /** The name as the database sorts it first among its spellings (`firstSpelling`). */
   name: string;
   /** Bills referred to it in the listed session(s), whatever the capitalization. */
   bills: number;
@@ -34,9 +34,12 @@ export function committeeKey(name: string): string {
   return name.toLowerCase();
 }
 
-/** The `committee` URL param, or "all" when absent or blank. */
+/**
+ * The `committee` URL param, or "all" when absent or blank. Not trimmed: the
+ * filter matches the stored name, so a name stored with a space keeps it.
+ */
 export function parseCommitteeParam(value: string | null): string {
-  return value?.trim() || "all";
+  return value?.trim() ? value : "all";
 }
 
 /** How the feed query narrows to the `committee` param, or null for all committees. */
@@ -54,17 +57,21 @@ export function committeeMatch(value: string): CommitteeMatch | null {
   return { kind: "ilike", pattern: escapeIlike(value) };
 }
 
-/** The name most of a committee's bills use; on a tie, the first A–Z. */
-function preferredName(counts: Map<string, number>): string {
-  let best = "";
-  let bestCount = -1;
-  for (const [name, count] of counts) {
-    if (count > bestCount || (count === bestCount && name < best)) {
-      best = name;
-      bestCount = count;
-    }
+// The database's collation (ICU en-US): between spellings that differ only
+// in case, lowercase sorts first.
+const DATABASE_ORDER = new Intl.Collator("en-US");
+
+/**
+ * Of a committee's spellings, the one the database sorts first. The Committee
+ * sort sends that spelling's bills first, so the list and the sort's heading
+ * name a committee the same way, and the heading does not change as pages load.
+ */
+export function firstSpelling(spellings: Iterable<string>): string {
+  let first: string | null = null;
+  for (const spelling of spellings) {
+    if (first === null || DATABASE_ORDER.compare(spelling, first) < 0) first = spelling;
   }
-  return best;
+  return first ?? "";
 }
 
 /**
@@ -82,7 +89,7 @@ export function listedCommittees(names: readonly string[]): BillCommittee[] {
   }
   return [...byKey.values()]
     .map((counts) => ({
-      name: preferredName(counts),
+      name: firstSpelling(counts.keys()),
       bills: [...counts.values()].reduce((sum, count) => sum + count, 0),
     }))
     .sort((a, b) => byName(a.name, b.name));
@@ -111,28 +118,22 @@ export function remainingPageRanges(total: number, size: number): { from: number
 export interface CommitteeGroup<T> {
   /** `committeeKey` of the name, or "" for bills with no committee. */
   key: string;
-  /** The heading: the name most of the group's bills use, or null for no committee. */
+  /** The heading: the group's first bill's spelling (`firstSpelling`), or null for no committee. */
   name: string | null;
   bills: T[];
 }
 
-function newestFirst(a: string | null, b: string | null): number {
-  if (a === b) return 0;
-  if (a === null) return 1;
-  if (b === null) return -1;
-  return Date.parse(b) - Date.parse(a);
-}
-
 /**
  * The feed's Committee (A–Z) sort, headed by committee in the database's
- * order, with bills that have none last. The database orders case variants
- * one after the other, so each group holds both and puts them back in
- * newest-first order.
+ * order, with bills that have none last. The database sends one spelling's
+ * bills, newest first, then the next spelling's; both go under one heading,
+ * in that order, so loading more pages only ever adds bills below the ones
+ * already shown.
  */
-export function groupByCommittee<T extends { committeeName: string | null; lastActionAt: string | null }>(
+export function groupByCommittee<T extends { committeeName: string | null }>(
   bills: readonly T[]
 ): CommitteeGroup<T>[] {
-  const groups = new Map<string, { counts: Map<string, number>; bills: T[] }>();
+  const groups = new Map<string, CommitteeGroup<T>>();
   const none: T[] = [];
   for (const bill of bills) {
     if (!bill.committeeName) {
@@ -141,18 +142,10 @@ export function groupByCommittee<T extends { committeeName: string | null; lastA
     }
     const key = committeeKey(bill.committeeName);
     let group = groups.get(key);
-    if (!group) groups.set(key, (group = { counts: new Map(), bills: [] }));
-    group.counts.set(bill.committeeName, (group.counts.get(bill.committeeName) ?? 0) + 1);
+    if (!group) groups.set(key, (group = { key, name: bill.committeeName, bills: [] }));
     group.bills.push(bill);
   }
-  const out: CommitteeGroup<T>[] = [...groups].map(([key, group]) => ({
-    key,
-    name: preferredName(group.counts),
-    bills:
-      group.counts.size > 1
-        ? [...group.bills].sort((a, b) => newestFirst(a.lastActionAt, b.lastActionAt))
-        : group.bills,
-  }));
+  const out = [...groups.values()];
   if (none.length > 0) out.push({ key: "", name: null, bills: none });
   return out;
 }

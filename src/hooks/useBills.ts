@@ -819,8 +819,12 @@ const COMMITTEE_PAGE_CONCURRENCY = 6;
  * session, about 70 for all of them, sent a few at a time.
  */
 async function fetchBillCommittees(cycle: string | null, signal: AbortSignal): Promise<BillCommitteeList> {
+  // Only the first page asks for the total: a count is a scan of its own.
   const names = (from: number, to: number) => {
-    let query = supabase.from("bills").select("committee", { count: "exact" }).not("committee", "is", null);
+    let query = supabase
+      .from("bills")
+      .select("committee", from === 0 ? { count: "exact" } : undefined)
+      .not("committee", "is", null);
     if (cycle) query = query.eq("legislative_cycle", cycle);
     // A fixed order, so the pages neither overlap nor skip rows.
     return query.order("id", { ascending: true }).range(from, to).abortSignal(signal);
