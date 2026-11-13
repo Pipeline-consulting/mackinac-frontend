@@ -30,6 +30,12 @@ import {
 } from "@/lib/billSearch";
 import { sortOfficialCategories } from "@/lib/officialCategories";
 import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
+import {
+  committeeMatch,
+  listedCommittees,
+  remainingPageRanges,
+  type BillCommitteeList,
+} from "@/lib/billCommittees";
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { billsFeedKey } from "@/lib/billsFeedKey";
 import { isMissingTable } from "@/lib/supabaseErrors";
@@ -52,6 +58,11 @@ export interface BillFeedFilters {
   tag?: string | "all";
   /** Primary sponsor, trimmed as `bills.sponsor_sort` holds it (PIP-1522), or `"all"`. */
   sponsor?: string | "all";
+  /**
+   * Committee name in any capitalization, `NO_COMMITTEE` for bills with none,
+   * or `"all"` (PIP-1535).
+   */
+  committee?: string | "all";
   search?: string;
   /** When true, the feed query is not limited to `cycle`. */
   allSessions?: boolean;
@@ -191,6 +202,16 @@ function buildBillsQuery(
     query = query.filter("sponsor_sort", "eq", filters.sponsor);
   }
 
+  const committee = committeeMatch(filters.committee ?? "all");
+  if (committee?.kind === "none") {
+    query = query.is("committee", null);
+  } else if (committee?.kind === "ilike") {
+    // No wildcards: the whole name, ignoring case (PIP-1535).
+    query = query.ilike("committee", committee.pattern);
+  } else if (committee?.kind === "eq") {
+    query = query.eq("committee", committee.value);
+  }
+
   if (
     needsInnerPosition &&
     positionFilter !== "all" &&
@@ -292,6 +313,12 @@ function buildBillsQuery(
     // Grouped by lawmaker, A–Z; each lawmaker's bills newest first (PIP-1522).
     // sponsor_sort is NULL for a blank sponsor too, so those come last.
     query = query.order("sponsor_sort", { ascending: true, nullsFirst: false });
+    query = query.order("last_action_at", { ascending: false, nullsFirst: false });
+  } else if (sort === "committee") {
+    // Grouped by committee, A–Z as stored, bills with none last; each
+    // committee's bills newest first (PIP-1535). The database's collation
+    // puts case variants next to each other, and the page heads them as one.
+    query = query.order("committee", { ascending: true, nullsFirst: false });
     query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else {
     query = query.order(sortBy, { ascending, nullsFirst: false });
@@ -778,6 +805,70 @@ export function useBillSponsors(
       if (error) throw error;
       return listedSponsors((data as BillSponsor[] | null) ?? []);
     },
+    staleTime: 300_000,
+  });
+}
+
+/** Requests sent at once while reading every session's committees. */
+const COMMITTEE_PAGE_CONCURRENCY = 6;
+
+/**
+ * Every bill's committee in the session (or all sessions), and how many have
+ * none. There is no database function for this (the ticket adds no
+ * migration), so it reads the one column a page at a time: four pages for a
+ * session, about 70 for all of them, sent a few at a time.
+ */
+async function fetchBillCommittees(cycle: string | null, signal: AbortSignal): Promise<BillCommitteeList> {
+  const names = (from: number, to: number) => {
+    let query = supabase.from("bills").select("committee", { count: "exact" }).not("committee", "is", null);
+    if (cycle) query = query.eq("legislative_cycle", cycle);
+    // A fixed order, so the pages neither overlap nor skip rows.
+    return query.order("id", { ascending: true }).range(from, to).abortSignal(signal);
+  };
+  let noneQuery = supabase
+    .from("bills")
+    .select("id", { count: "exact", head: true })
+    .is("committee", null);
+  if (cycle) noneQuery = noneQuery.eq("legislative_cycle", cycle);
+
+  const [first, none] = await Promise.all([names(0, 999), noneQuery.abortSignal(signal)]);
+  if (first.error) throw first.error;
+  if (none.error) throw none.error;
+
+  const rows = [...(first.data ?? [])];
+  // The first page's length is the server's row cap, whatever it is set to.
+  const ranges = remainingPageRanges(first.count ?? rows.length, rows.length);
+  for (let i = 0; i < ranges.length; i += COMMITTEE_PAGE_CONCURRENCY) {
+    const pages = await Promise.all(
+      ranges.slice(i, i + COMMITTEE_PAGE_CONCURRENCY).map(({ from, to }) => names(from, to))
+    );
+    for (const page of pages) {
+      if (page.error) throw page.error;
+      rows.push(...(page.data ?? []));
+    }
+  }
+
+  return {
+    committees: listedCommittees(rows.map((row) => row.committee ?? "")),
+    noCommittee: none.count ?? 0,
+  };
+}
+
+/**
+ * Every committee bills were referred to, with how many, for the Committee
+ * filter (PIP-1535): the session's (~36), or every session's (~530, OCR'd
+ * 1990s names among them) while "Search all sessions" is on. Read only once
+ * the filter is wanted, and kept for five minutes.
+ */
+export function useBillCommittees(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { allSessions?: boolean; enabled?: boolean } = {}
+) {
+  const allSessions = options.allSessions ?? false;
+  return useQuery({
+    queryKey: ["bills", "committees", allSessions ? "all" : cycle],
+    enabled: options.enabled ?? true,
+    queryFn: ({ signal }) => fetchBillCommittees(allSessions ? null : cycle, signal),
     staleTime: 300_000,
   });
 }

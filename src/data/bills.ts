@@ -27,8 +27,10 @@ export type BillSortOption =
   | "introduced_date"
   | "relevance_desc"
   | "relevance_asc"
-  /** Lawmaker A–Z, as the name is stored (PIP-1522). */
-  | "sponsor";
+  /** Lawmaker A–Z, by `bills.sponsor_sort`, the trimmed name (PIP-1522). */
+  | "sponsor"
+  /** Committee A–Z, as the name is stored (PIP-1535). */
+  | "committee";
 
 /** True for either relevance direction; these sort on the embedded score, not a bills column. */
 export function isRelevanceSort(option: BillSortOption): boolean {
@@ -551,7 +553,13 @@ export interface FeedBill {
    */
   sponsorName: string | null;
   coSponsors: string[];
+  /** For display: trimmed, or "—" when there is none. */
   committee: string;
+  /**
+   * The committee as stored, or null when there is none: what the Committee
+   * filter and sort match (PIP-1535), so grouping uses it too.
+   */
+  committeeName: string | null;
   introducedDate: string | null;
   lastActionAt: string | null;
   lastAction: string | null;
@@ -784,6 +792,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sponsorName: trimSponsorName(row.sponsor),
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
+    committeeName: row.committee?.trim() ? row.committee : null,
     introducedDate: row.introduced_date,
     lastActionAt: row.last_action_at,
     lastAction: row.last_action,
@@ -827,6 +836,11 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
  */
 export function trimSponsorName(sponsor: string | null | undefined): string | null {
   return sponsor?.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") || null;
+}
+
+/** "32 bills", "1 bill". */
+export function formatBillCount(bills: number): string {
+  return `${bills.toLocaleString()} ${bills === 1 ? "bill" : "bills"}`;
 }
 
 export function sortFieldFromOption(option: BillSortOption): BillSortField {

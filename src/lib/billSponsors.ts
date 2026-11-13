@@ -38,11 +38,6 @@ export function listedSponsors(rows: readonly BillSponsor[]): BillSponsor[] {
   return rows.filter((row) => isLinkableSponsor(row.name));
 }
 
-/** "32 bills", "1 bill". */
-export function sponsorBillCount(bills: number): string {
-  return `${bills.toLocaleString()} ${bills === 1 ? "bill" : "bills"}`;
-}
-
 /** Tooltip and accessible name for a sponsor link. */
 export function sponsorLinkTitle(name: string): string {
   return `Show all bills by ${name}`;
