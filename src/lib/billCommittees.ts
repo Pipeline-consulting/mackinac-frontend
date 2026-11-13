@@ -35,19 +35,29 @@ export function committeeKey(name: string): string {
 }
 
 /**
- * Only spaces, tabs or line breaks: no committee, though not NULL. None is
- * stored today; if one ever is, the No committee filter, its count and the
- * sort's headings all treat it as no committee.
+ * Every character JavaScript's `trim()` removes, written so that both a
+ * JavaScript RegExp and a Postgres regex read it the same way (tested against
+ * `trim()` for every 16-bit character).
+ */
+const TRIMMED = "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
+
+/** A name with nothing left once trimmed, for the database (`match`). */
+export const BLANK_COMMITTEE_PATTERN = `^[${TRIMMED}]*$`;
+
+/**
+ * Nothing left once trimmed: no committee, though not NULL. None is stored
+ * today; if one ever is, the No committee filter, its count, the list and the
+ * sort all treat it as no committee, as a card already shows it ("—").
  */
 export function isBlankCommittee(name: string): boolean {
-  return /^[ \t\r\n]*$/.test(name);
+  return name.trim() === "";
 }
 
 /**
  * PostgREST `or` filter for No committee: NULL, or blank as `isBlankCommittee`
  * reads it. PostgREST ANDs it with the search box's own `or`.
  */
-export const NO_COMMITTEE_FILTER = "committee.is.null,committee.match.^[ \\t\\r\\n]*$";
+export const NO_COMMITTEE_FILTER = `committee.is.null,committee.match.${BLANK_COMMITTEE_PATTERN}`;
 
 /**
  * The `committee` URL param, or "all" when absent or blank. Not trimmed: the
@@ -129,23 +139,20 @@ export function remainingPageRanges(total: number, size: number): { from: number
 }
 
 export interface CommitteeGroup<T> {
-  /** `committeeKey` of the name, `BLANK_GROUP` for blank names, or "" for NULL. */
+  /** `committeeKey` of the name, or "" for no committee. */
   key: string;
   /** The heading: the group's first bill's spelling (`firstSpelling`), or null for no committee. */
   name: string | null;
   bills: T[];
 }
 
-/** The group key for blank names; no lowercased name starts with a NUL. */
-const BLANK_GROUP = "\u0000blank";
-
 /**
  * The feed's Committee (A–Z) sort, headed by committee in the database's
- * order, with NULL committees last. The database sends one spelling's
- * bills, newest first, then the next spelling's; both go under one heading,
- * in that order, so loading more pages only ever adds bills below the ones
- * already shown. Blank names sort first in the database, so they head the
- * list as No committee where they arrive rather than moving to the end.
+ * order, with bills that have none (NULL or blank) last under one heading:
+ * the feed reads them after every named committee (`useBills`). The database
+ * sends one spelling's bills, newest first, then the next spelling's; both go
+ * under one heading, in that order, so loading more pages only ever adds
+ * bills below the ones already shown.
  */
 export function groupByCommittee<T extends { committeeName: string | null }>(
   bills: readonly T[]
@@ -153,21 +160,16 @@ export function groupByCommittee<T extends { committeeName: string | null }>(
   const groups = new Map<string, CommitteeGroup<T>>();
   const none: T[] = [];
   for (const bill of bills) {
-    if (bill.committeeName === null) {
+    if (bill.committeeName === null || isBlankCommittee(bill.committeeName)) {
       none.push(bill);
       continue;
     }
-    const blank = isBlankCommittee(bill.committeeName);
-    const key = blank ? BLANK_GROUP : committeeKey(bill.committeeName);
+    const key = committeeKey(bill.committeeName);
     let group = groups.get(key);
-    if (!group) groups.set(key, (group = { key, name: blank ? null : bill.committeeName, bills: [] }));
+    if (!group) groups.set(key, (group = { key, name: bill.committeeName, bills: [] }));
     group.bills.push(bill);
   }
   const out = [...groups.values()];
-  if (none.length === 0) return out;
-  // With no named committee in between (the No committee filter), blank and
-  // NULL bills are next to each other in the database's order: one heading.
-  if (out.length === 1 && out[0].key === BLANK_GROUP) out[0].bills.push(...none);
-  else out.push({ key: "", name: null, bills: none });
+  if (none.length > 0) out.push({ key: "", name: null, bills: none });
   return out;
 }

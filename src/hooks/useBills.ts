@@ -31,6 +31,8 @@ import {
 import { sortOfficialCategories } from "@/lib/officialCategories";
 import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
 import {
+  BLANK_COMMITTEE_PATTERN,
+  NO_COMMITTEE,
   NO_COMMITTEE_FILTER,
   committeeMatch,
   listedCommittees,
@@ -64,6 +66,11 @@ export interface BillFeedFilters {
    * or `"all"` (PIP-1535).
    */
   committee?: string | "all";
+  /**
+   * Internal to the Committee sort over every committee (`runFeedQuery`):
+   * only named committees, or only bills with none.
+   */
+  committeeTier?: "named" | "none";
   search?: string;
   /** When true, the feed query is not limited to `cycle`. */
   allSessions?: boolean;
@@ -204,11 +211,15 @@ function buildBillsQuery(
   }
 
   const committee = committeeMatch(filters.committee ?? "all");
-  if (committee?.kind === "none") {
+  if (committee?.kind === "none" || filters.committeeTier === "none") {
     query = query.or(NO_COMMITTEE_FILTER);
   } else if (committee?.kind === "ilike") {
     // No wildcards: the whole name, ignoring case (PIP-1535).
     query = query.ilike("committee", committee.pattern);
+  }
+  if (filters.committeeTier === "named") {
+    // Not blank; NULL never matches a pattern either.
+    query = query.not("committee", "match", BLANK_COMMITTEE_PATTERN);
   }
 
   if (
@@ -314,10 +325,13 @@ function buildBillsQuery(
     query = query.order("sponsor_sort", { ascending: true, nullsFirst: false });
     query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else if (sort === "committee") {
-    // Grouped by committee, A–Z as stored, bills with none last; each
-    // committee's bills newest first (PIP-1535). The database's collation
-    // puts case variants next to each other, and the page heads them as one.
-    query = query.order("committee", { ascending: true, nullsFirst: false });
+    // Grouped by committee, A–Z as stored; each committee's bills newest
+    // first (PIP-1535). The database's collation puts case variants next to
+    // each other, and the page heads them as one. Bills with no committee
+    // are only newest first: `runFeedQuery` reads them after the rest.
+    if (filters.committeeTier !== "none" && filters.committee !== NO_COMMITTEE) {
+      query = query.order("committee", { ascending: true, nullsFirst: false });
+    }
     query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else {
     query = query.order(sortBy, { ascending, nullsFirst: false });
@@ -560,6 +574,48 @@ async function runBillsQuery(
   };
 }
 
+/** PostgREST's answer to an offset past the last matching row. */
+function isPastLastRow(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "PGRST103");
+}
+
+/**
+ * One page of the feed. The Committee sort over every committee reads named
+ * committees first, then every bill with none, NULL or blank together and
+ * newest first (PIP-1535): the database sorts a blank name before every
+ * other and NULL after, so ordering on the column alone would split them.
+ * The two parts are paged as one list, as a bill-number search pages its
+ * exact matches and the rest.
+ */
+async function runFeedQuery(
+  filters: BillFeedFilters,
+  mode: EmbedMode,
+  options: Parameters<typeof runBillsQuery>[2]
+) {
+  if (filters.sort !== "committee" || (filters.committee ?? "all") !== "all") {
+    return runBillsQuery(filters, mode, options);
+  }
+  const { from, to } = options.range;
+  const namedFilters: BillFeedFilters = { ...filters, committeeTier: "named" };
+  const named = await runBillsQuery(namedFilters, mode, options).catch((error) => {
+    if (!isPastLastRow(error)) throw error;
+    // This page is past every named committee: only their count is needed.
+    return runBillsQuery(namedFilters, mode, { ...options, range: { from: 0, to: -1 } });
+  });
+  const noneFrom = Math.max(0, from - named.count);
+  const noneTo = to - named.count;
+  const none = await runBillsQuery({ ...filters, committeeTier: "none" }, named.mode, {
+    ...options,
+    // Still within the named committees: only the count, for the total.
+    range: noneTo >= noneFrom ? { from: noneFrom, to: noneTo } : { from: 0, to: -1 },
+  });
+  return {
+    mode: none.mode,
+    data: [...named.data, ...none.data],
+    count: named.count + none.count,
+  };
+}
+
 function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined) {
   let bills = rows.map(mapDbBillToFeedBill);
   // "No position" / unset: bills with null position or no mcpp_positions row.
@@ -580,7 +636,7 @@ async function fetchRankedBillNumberPage(
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const requested = billNumberPageWindow(page, pageSize, 0);
 
-  const exact = await runBillsQuery(filters, "full", {
+  const exact = await runFeedQuery(filters, "full", {
     range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
     resolveEitherIds,
@@ -590,7 +646,7 @@ async function fetchRankedBillNumberPage(
   // The exact query is already this page's window. PostgREST still returns
   // the full exact count, which is what places the residual tier.
   const window = billNumberPageWindow(page, pageSize, exact.count);
-  const residual = await runBillsQuery(filters, exact.mode, {
+  const residual = await runFeedQuery(filters, exact.mode, {
     range:
       window.residualNeed > 0
         ? { from: window.residualFrom, to: window.residualTo }
@@ -632,7 +688,7 @@ async function fetchBillsPage(
 
   const from = page * pageSize;
   const to = from + pageSize - 1;
-  const result = await runBillsQuery(filters, "full", {
+  const result = await runFeedQuery(filters, "full", {
     range: { from, to },
     search: parsed,
     resolveEitherIds,
@@ -840,7 +896,9 @@ async function fetchBillCommittees(cycle: string | null, signal: AbortSignal): P
 
   const rows = [...(first.data ?? [])];
   // The first page's length is the server's row cap, whatever it is set to.
-  const ranges = remainingPageRanges(first.count ?? rows.length, rows.length);
+  // One read gives both, so an empty page with a count cannot happen; if it
+  // ever did, the requested size still reads the rest.
+  const ranges = remainingPageRanges(first.count ?? rows.length, rows.length || 1000);
   for (let i = 0; i < ranges.length; i += COMMITTEE_PAGE_CONCURRENCY) {
     const pages = await Promise.all(
       ranges.slice(i, i + COMMITTEE_PAGE_CONCURRENCY).map(({ from, to }) => names(from, to))

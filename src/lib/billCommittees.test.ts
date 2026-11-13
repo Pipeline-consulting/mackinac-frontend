@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BLANK_COMMITTEE_PATTERN,
   NO_COMMITTEE,
   NO_COMMITTEE_FILTER,
   committeeMatch,
@@ -79,13 +80,26 @@ describe("listedCommittees", () => {
 });
 
 describe("isBlankCommittee", () => {
-  it("is empty or only spaces, tabs and line breaks, as the No committee filter reads it", () => {
-    for (const blank of ["", "   ", "\t", " \r\n "]) assert.equal(isBlankCommittee(blank), true, JSON.stringify(blank));
-    for (const name of ["Rules", " Rules ", "-"]) assert.equal(isBlankCommittee(name), false, name);
+  it("is nothing left once trimmed, as a card shows no committee", () => {
+    for (const blank of ["", "   ", "\t", " \r\n ", "\u00a0", "\f\v", "\u3000\ufeff"]) {
+      assert.equal(isBlankCommittee(blank), true, JSON.stringify(blank));
+    }
+    for (const name of ["Rules", " Rules ", "-", "\u200b"]) assert.equal(isBlankCommittee(name), false, JSON.stringify(name));
   });
 
-  it("is the same rule the No committee filter sends to the database", () => {
-    assert.equal(NO_COMMITTEE_FILTER, "committee.is.null,committee.match.^[ \\t\\r\\n]*$");
+  it("the database's pattern matches exactly the characters trim() removes", () => {
+    // The same text is a Postgres regex and a JavaScript one.
+    const pattern = new RegExp(BLANK_COMMITTEE_PATTERN);
+    const differ: string[] = [];
+    for (let code = 0; code <= 0xffff; code++) {
+      const char = String.fromCharCode(code);
+      if (pattern.test(char) !== (char.trim() === "")) differ.push(code.toString(16));
+    }
+    assert.deepEqual(differ, []);
+  });
+
+  it("No committee is NULL or that pattern", () => {
+    assert.equal(NO_COMMITTEE_FILTER, `committee.is.null,committee.match.${BLANK_COMMITTEE_PATTERN}`);
   });
 });
 
@@ -176,24 +190,12 @@ describe("groupByCommittee", () => {
     assert.deepEqual(after.map((g) => g.name), ["Transportation and Infrastructure", "Veterans"]);
   });
 
-  it("heads blank names as No committee where the database puts them (first), NULL last", () => {
-    // The database sorts "" and spaces before every name, and NULL after.
-    const page1 = [bill("e", ""), bill("w", "   "), bill("a", "Agriculture")];
-    const page2 = [bill("r", "Rules"), bill("n", null)];
-    const before = groupByCommittee(page1);
-    const after = groupByCommittee([...page1, ...page2]);
+  it("puts blank and NULL names under one No committee heading, last, in the order they come", () => {
+    // The feed reads every bill with no committee after the named ones, newest first.
+    const groups = groupByCommittee([bill("a", "Agriculture"), bill("n1", null), bill("e", ""), bill("w", "\u00a0 "), bill("n2", null)]);
     assert.deepEqual(
-      after.map((g) => [g.name, g.bills.map((b) => b.id)]),
-      [[null, ["e", "w"]], ["Agriculture", ["a"]], ["Rules", ["r"]], [null, ["n"]]]
+      groups.map((g) => [g.key, g.name, g.bills.map((b) => b.id)]),
+      [["agriculture", "Agriculture", ["a"]], ["", null, ["n1", "e", "w", "n2"]]]
     );
-    // Nothing loaded earlier moves: the blank group stays on top.
-    assert.deepEqual(after.slice(0, 2), before);
-    // Two No committee groups only when a named committee is between them; their keys differ.
-    assert.notEqual(after[0].key, after[3].key);
-  });
-
-  it("makes blank and NULL one No committee group when nothing named is between them", () => {
-    const groups = groupByCommittee([bill("e", ""), bill("w", "  "), bill("n", null)]);
-    assert.deepEqual(groups.map((g) => [g.name, g.bills.map((b) => b.id)]), [[null, ["e", "w", "n"]]]);
   });
 });

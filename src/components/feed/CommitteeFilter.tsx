@@ -35,7 +35,14 @@ export function CommitteeFilter({ cycle, allSessions, value, ...props }: Committ
   // until the filter is hovered, focused or opened again.
   const listKey = allSessions ? "all" : cycle;
   const [wantedFor, setWantedFor] = useState<string | null>(null);
-  const query = useBillCommittees(cycle, { allSessions, enabled: wantedFor === listKey });
+  // A link naming a committee reads the session's list (four requests) at
+  // once, so the button shows the listed spelling. Not every session's (about
+  // 70): there it waits, as before, and shows the link's own text.
+  const namesCommittee = value !== "all" && value !== NO_COMMITTEE && !allSessions;
+  const query = useBillCommittees(cycle, {
+    allSessions,
+    enabled: wantedFor === listKey || namesCommittee,
+  });
   const options = useMemo(
     () =>
       query.data && [
