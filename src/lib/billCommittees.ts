@@ -29,14 +29,25 @@ export interface BillCommitteeList {
   noCommittee: number;
 }
 
-/**
- * One committee whatever its capitalization, as the filter matches it. A name
- * with a `*` is matched exactly (`committeeMatch`), so it is keyed exactly too:
- * the list never counts a spelling the filter would not find.
- */
+/** One committee whatever its capitalization, as the filter matches it. */
 export function committeeKey(name: string): string {
-  return name.includes("*") ? name : name.toLowerCase();
+  return name.toLowerCase();
 }
+
+/**
+ * Only spaces, tabs or line breaks: no committee, though not NULL. None is
+ * stored today; if one ever is, the No committee filter, its count and the
+ * sort's headings all treat it as no committee.
+ */
+export function isBlankCommittee(name: string): boolean {
+  return /^[ \t\r\n]*$/.test(name);
+}
+
+/**
+ * PostgREST `or` filter for No committee: NULL, or blank as `isBlankCommittee`
+ * reads it. PostgREST ANDs it with the search box's own `or`.
+ */
+export const NO_COMMITTEE_FILTER = "committee.is.null,committee.match.^[ \\t\\r\\n]*$";
 
 /**
  * The `committee` URL param, or "all" when absent or blank. Not trimmed: the
@@ -47,18 +58,16 @@ export function parseCommitteeParam(value: string | null): string {
 }
 
 /** How the feed query narrows to the `committee` param, or null for all committees. */
-export type CommitteeMatch =
-  | { kind: "none" }
-  | { kind: "ilike"; pattern: string }
-  | { kind: "eq"; value: string };
+export type CommitteeMatch = { kind: "none" } | { kind: "ilike"; pattern: string };
 
 export function committeeMatch(value: string): CommitteeMatch | null {
   if (value === "all") return null;
   if (value === NO_COMMITTEE) return { kind: "none" };
-  // PostgREST reads every `*` in an ilike value as a wildcard and cannot
-  // escape it. Only OCR'd 1990s rows have one, so those match exactly instead.
-  if (value.includes("*")) return { kind: "eq", value };
-  return { kind: "ilike", pattern: escapeIlike(value) };
+  // PostgREST reads every `*` in an ilike value as `%` and cannot escape it,
+  // so a `*` (only in OCR'd 1990s names) becomes `_`, one character: still
+  // any capitalization, and only a name equal but for that one character
+  // would also match.
+  return { kind: "ilike", pattern: escapeIlike(value).replace(/\*/g, "_") };
 }
 
 // The database's collation (ICU en-US): between spellings that differ only
@@ -85,7 +94,7 @@ export function firstSpelling(spellings: Iterable<string>): string {
 export function listedCommittees(names: readonly string[]): BillCommittee[] {
   const byKey = new Map<string, Map<string, number>>();
   for (const name of names) {
-    if (!name.trim()) continue;
+    if (isBlankCommittee(name)) continue;
     const key = committeeKey(name);
     let counts = byKey.get(key);
     if (!counts) byKey.set(key, (counts = new Map()));
@@ -120,19 +129,23 @@ export function remainingPageRanges(total: number, size: number): { from: number
 }
 
 export interface CommitteeGroup<T> {
-  /** `committeeKey` of the name, or "" for bills with no committee. */
+  /** `committeeKey` of the name, `BLANK_GROUP` for blank names, or "" for NULL. */
   key: string;
   /** The heading: the group's first bill's spelling (`firstSpelling`), or null for no committee. */
   name: string | null;
   bills: T[];
 }
 
+/** The group key for blank names; no lowercased name starts with a NUL. */
+const BLANK_GROUP = "\u0000blank";
+
 /**
  * The feed's Committee (A–Z) sort, headed by committee in the database's
- * order, with bills that have none last. The database sends one spelling's
+ * order, with NULL committees last. The database sends one spelling's
  * bills, newest first, then the next spelling's; both go under one heading,
  * in that order, so loading more pages only ever adds bills below the ones
- * already shown.
+ * already shown. Blank names sort first in the database, so they head the
+ * list as No committee where they arrive rather than moving to the end.
  */
 export function groupByCommittee<T extends { committeeName: string | null }>(
   bills: readonly T[]
@@ -140,16 +153,21 @@ export function groupByCommittee<T extends { committeeName: string | null }>(
   const groups = new Map<string, CommitteeGroup<T>>();
   const none: T[] = [];
   for (const bill of bills) {
-    if (!bill.committeeName) {
+    if (bill.committeeName === null) {
       none.push(bill);
       continue;
     }
-    const key = committeeKey(bill.committeeName);
+    const blank = isBlankCommittee(bill.committeeName);
+    const key = blank ? BLANK_GROUP : committeeKey(bill.committeeName);
     let group = groups.get(key);
-    if (!group) groups.set(key, (group = { key, name: bill.committeeName, bills: [] }));
+    if (!group) groups.set(key, (group = { key, name: blank ? null : bill.committeeName, bills: [] }));
     group.bills.push(bill);
   }
   const out = [...groups.values()];
-  if (none.length > 0) out.push({ key: "", name: null, bills: none });
+  if (none.length === 0) return out;
+  // With no named committee in between (the No committee filter), blank and
+  // NULL bills are next to each other in the database's order: one heading.
+  if (out.length === 1 && out[0].key === BLANK_GROUP) out[0].bills.push(...none);
+  else out.push({ key: "", name: null, bills: none });
   return out;
 }

@@ -31,6 +31,7 @@ import {
 import { sortOfficialCategories } from "@/lib/officialCategories";
 import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
 import {
+  NO_COMMITTEE_FILTER,
   committeeMatch,
   listedCommittees,
   remainingPageRanges,
@@ -204,12 +205,10 @@ function buildBillsQuery(
 
   const committee = committeeMatch(filters.committee ?? "all");
   if (committee?.kind === "none") {
-    query = query.is("committee", null);
+    query = query.or(NO_COMMITTEE_FILTER);
   } else if (committee?.kind === "ilike") {
     // No wildcards: the whole name, ignoring case (PIP-1535).
     query = query.ilike("committee", committee.pattern);
-  } else if (committee?.kind === "eq") {
-    query = query.eq("committee", committee.value);
   }
 
   if (
@@ -832,7 +831,7 @@ async function fetchBillCommittees(cycle: string | null, signal: AbortSignal): P
   let noneQuery = supabase
     .from("bills")
     .select("id", { count: "exact", head: true })
-    .is("committee", null);
+    .or(NO_COMMITTEE_FILTER);
   if (cycle) noneQuery = noneQuery.eq("legislative_cycle", cycle);
 
   const [first, none] = await Promise.all([names(0, 999), noneQuery.abortSignal(signal)]);

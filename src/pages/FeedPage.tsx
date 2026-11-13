@@ -642,8 +642,17 @@ export default function FeedPage() {
     },
     onAllSessionsChange: (value: boolean) => {
       updateParams((params) => {
-        if (value) params.set("all_sessions", "1");
-        else params.delete("all_sessions");
+        if (value) {
+          params.set("all_sessions", "1");
+        } else {
+          params.delete("all_sessions");
+          // Back to one session: a category, sponsor or committee picked from
+          // every session's list may not be in it, so they clear, as on a
+          // session change. Turning it on keeps them: every session has them.
+          params.delete("impact");
+          params.delete("sponsor");
+          params.delete("committee");
+        }
       });
     },
     onClearAll: clearSidebarFilters,

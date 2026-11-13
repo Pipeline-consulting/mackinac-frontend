@@ -556,8 +556,8 @@ export interface FeedBill {
   /** For display: trimmed, or "—" when there is none. */
   committee: string;
   /**
-   * The committee as stored, or null when there is none: what the Committee
-   * filter and sort match (PIP-1535), so grouping uses it too.
+   * The committee as stored (blank included), or null when NULL: what the
+   * Committee filter and sort match (PIP-1535), so grouping uses it too.
    */
   committeeName: string | null;
   introducedDate: string | null;
@@ -792,7 +792,7 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
     sponsorName: trimSponsorName(row.sponsor),
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
-    committeeName: row.committee?.trim() ? row.committee : null,
+    committeeName: row.committee ?? null,
     introducedDate: row.introduced_date,
     lastActionAt: row.last_action_at,
     lastAction: row.last_action,

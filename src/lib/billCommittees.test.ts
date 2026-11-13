@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   NO_COMMITTEE,
+  NO_COMMITTEE_FILTER,
   committeeMatch,
   firstSpelling,
   groupByCommittee,
+  isBlankCommittee,
   listedCommitteeName,
   listedCommittees,
   parseCommitteeParam,
@@ -29,8 +31,9 @@ describe("committeeMatch", () => {
     assert.deepEqual(committeeMatch("Ways_and%Means\\"), { kind: "ilike", pattern: "Ways\\_and\\%Means\\\\" });
   });
 
-  it("matches a name with a `*` exactly, since PostgREST would read it as a wildcard", () => {
-    assert.deepEqual(committeeMatch("Finance * A bill"), { kind: "eq", value: "Finance * A bill" });
+  it("matches a name with a `*` in any capitalization, the `*` as one character", () => {
+    // PostgREST would read a `*` as `%`; `_` keeps it to exactly one character.
+    assert.deepEqual(committeeMatch("Finance * A_bill"), { kind: "ilike", pattern: "Finance _ A\\_bill" });
   });
 
   it("has no-committee and all", () => {
@@ -62,16 +65,27 @@ describe("listedCommittees", () => {
     assert.deepEqual(a, [{ name: "Energy and Environment", bills: 2 }]);
   });
 
-  it("keeps case variants of a name with a `*` apart, as its filter matches it exactly", () => {
-    assert.deepEqual(listedCommittees(["Finance * A bill", "FINANCE * A BILL"]).map((c) => c.bills), [1, 1]);
-    assert.equal(listedCommitteeName("finance * a bill", [{ name: "Finance * A bill", bills: 1 }]), "finance * a bill");
+  it("counts case variants of a name with a `*` as one, as its filter ignores case too", () => {
+    assert.deepEqual(listedCommittees(["Finance * A bill", "FINANCE * A BILL"]), [{ name: "Finance * A bill", bills: 2 }]);
+    assert.equal(listedCommitteeName("finance * a bill", [{ name: "Finance * A bill", bills: 2 }]), "Finance * A bill");
   });
 
-  it("leaves out blank names and sorts A–Z ignoring case", () => {
+  it("leaves out blank names (No committee counts them) and sorts A–Z ignoring case", () => {
     assert.deepEqual(
-      listedCommittees(["  ", "rules", "Appropriations", "The Whole"]).map((c) => c.name),
+      listedCommittees(["", "  ", "\t\n", "rules", "Appropriations", "The Whole"]).map((c) => c.name),
       ["Appropriations", "rules", "The Whole"]
     );
+  });
+});
+
+describe("isBlankCommittee", () => {
+  it("is empty or only spaces, tabs and line breaks, as the No committee filter reads it", () => {
+    for (const blank of ["", "   ", "\t", " \r\n "]) assert.equal(isBlankCommittee(blank), true, JSON.stringify(blank));
+    for (const name of ["Rules", " Rules ", "-"]) assert.equal(isBlankCommittee(name), false, name);
+  });
+
+  it("is the same rule the No committee filter sends to the database", () => {
+    assert.equal(NO_COMMITTEE_FILTER, "committee.is.null,committee.match.^[ \\t\\r\\n]*$");
   });
 });
 
@@ -160,5 +174,26 @@ describe("groupByCommittee", () => {
     assert.equal(after[0].name, before[0].name);
     assert.deepEqual(after[0].bills.slice(0, 2), before[0].bills);
     assert.deepEqual(after.map((g) => g.name), ["Transportation and Infrastructure", "Veterans"]);
+  });
+
+  it("heads blank names as No committee where the database puts them (first), NULL last", () => {
+    // The database sorts "" and spaces before every name, and NULL after.
+    const page1 = [bill("e", ""), bill("w", "   "), bill("a", "Agriculture")];
+    const page2 = [bill("r", "Rules"), bill("n", null)];
+    const before = groupByCommittee(page1);
+    const after = groupByCommittee([...page1, ...page2]);
+    assert.deepEqual(
+      after.map((g) => [g.name, g.bills.map((b) => b.id)]),
+      [[null, ["e", "w"]], ["Agriculture", ["a"]], ["Rules", ["r"]], [null, ["n"]]]
+    );
+    // Nothing loaded earlier moves: the blank group stays on top.
+    assert.deepEqual(after.slice(0, 2), before);
+    // Two No committee groups only when a named committee is between them; their keys differ.
+    assert.notEqual(after[0].key, after[3].key);
+  });
+
+  it("makes blank and NULL one No committee group when nothing named is between them", () => {
+    const groups = groupByCommittee([bill("e", ""), bill("w", "  "), bill("n", null)]);
+    assert.deepEqual(groups.map((g) => [g.name, g.bills.map((b) => b.id)]), [[null, ["e", "w", "n"]]]);
   });
 });

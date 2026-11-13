@@ -133,6 +133,20 @@ export function SearchablePickFilter({
     setOpen(next);
   };
 
+  // Reopened while the list was still closing, the popover keeps its content
+  // and does not move focus again, so it would stay on the button: move it to
+  // the box.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input || document.activeElement === input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
   // Once the list is drawn, bring the current choice into view.
   useEffect(() => {
     if (!open || !options || scrolledRef.current) return;
@@ -151,13 +165,25 @@ export function SearchablePickFilter({
   };
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const letter =
+      event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (open) {
+      // Focus is still on the button (see the effect above): add to the
+      // search rather than start it again, and move to the box.
+      if (letter || event.key === "ArrowDown") {
+        event.preventDefault();
+        if (letter) setSearch((current) => current + event.key);
+        inputRef.current?.focus();
+      }
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       handleOpenChange(true);
       return;
     }
     // A letter typed on the closed filter starts the search.
-    if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (letter) {
       event.preventDefault();
       handleOpenChange(true, event.key);
     }
