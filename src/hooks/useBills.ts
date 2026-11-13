@@ -29,7 +29,18 @@ import {
   type ParsedBillSearch,
 } from "@/lib/billSearch";
 import { sortOfficialCategories } from "@/lib/officialCategories";
+import { listedSponsors, type BillSponsor } from "@/lib/billSponsors";
+import {
+  BLANK_COMMITTEE_PATTERN,
+  NO_COMMITTEE,
+  NO_COMMITTEE_FILTER,
+  committeeMatch,
+  listedCommittees,
+  remainingPageRanges,
+  type BillCommitteeList,
+} from "@/lib/billCommittees";
 import { supabase as untypedSupabase } from "@/lib/supabase";
+import { billsFeedKey } from "@/lib/billsFeedKey";
 import { isMissingTable } from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
@@ -48,6 +59,18 @@ export interface BillFeedFilters {
   skippedCommittee?: boolean;
   /** Saved personal tag id, or `"all"`. */
   tag?: string | "all";
+  /** Primary sponsor, trimmed as `bills.sponsor_sort` holds it (PIP-1522), or `"all"`. */
+  sponsor?: string | "all";
+  /**
+   * Committee name in any capitalization, `NO_COMMITTEE` for bills with none,
+   * or `"all"` (PIP-1535).
+   */
+  committee?: string | "all";
+  /**
+   * Internal to the Committee sort over every committee (`runFeedQuery`):
+   * only named committees, or only bills with none.
+   */
+  committeeTier?: "named" | "none";
   search?: string;
   /** When true, the feed query is not limited to `cycle`. */
   allSessions?: boolean;
@@ -181,6 +204,24 @@ function buildBillsQuery(
     query = query.contains("impact_areas", [filters.impactArea]);
   }
 
+  if (filters.sponsor && filters.sponsor !== "all") {
+    // `.filter`, not `.eq`: sponsor_sort is not in the generated types until
+    // they are regenerated after its migration.
+    query = query.filter("sponsor_sort", "eq", filters.sponsor);
+  }
+
+  const committee = committeeMatch(filters.committee ?? "all");
+  if (committee?.kind === "none" || filters.committeeTier === "none") {
+    query = query.or(NO_COMMITTEE_FILTER);
+  } else if (committee?.kind === "ilike") {
+    // No wildcards: the whole name, ignoring case (PIP-1535).
+    query = query.ilike("committee", committee.pattern);
+  }
+  if (filters.committeeTier === "named") {
+    // Not blank; NULL never matches a pattern either.
+    query = query.not("committee", "match", BLANK_COMMITTEE_PATTERN);
+  }
+
   if (
     needsInnerPosition &&
     positionFilter !== "all" &&
@@ -278,6 +319,20 @@ function buildBillsQuery(
       ascending: false,
       nullsFirst: false,
     });
+  } else if (sort === "sponsor") {
+    // Grouped by lawmaker, A–Z; each lawmaker's bills newest first (PIP-1522).
+    // sponsor_sort is NULL for a blank sponsor too, so those come last.
+    query = query.order("sponsor_sort", { ascending: true, nullsFirst: false });
+    query = query.order("last_action_at", { ascending: false, nullsFirst: false });
+  } else if (sort === "committee") {
+    // Grouped by committee, A–Z as stored; each committee's bills newest
+    // first (PIP-1535). The database's collation puts case variants next to
+    // each other, and the page heads them as one. Bills with no committee
+    // are only newest first: `runFeedQuery` reads them after the rest.
+    if (filters.committeeTier !== "none" && filters.committee !== NO_COMMITTEE) {
+      query = query.order("committee", { ascending: true, nullsFirst: false });
+    }
+    query = query.order("last_action_at", { ascending: false, nullsFirst: false });
   } else {
     query = query.order(sortBy, { ascending, nullsFirst: false });
   }
@@ -519,6 +574,48 @@ async function runBillsQuery(
   };
 }
 
+/** PostgREST's answer to an offset past the last matching row. */
+function isPastLastRow(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "PGRST103");
+}
+
+/**
+ * One page of the feed. The Committee sort over every committee reads named
+ * committees first, then every bill with none, NULL or blank together and
+ * newest first (PIP-1535): the database sorts a blank name before every
+ * other and NULL after, so ordering on the column alone would split them.
+ * The two parts are paged as one list, as a bill-number search pages its
+ * exact matches and the rest.
+ */
+async function runFeedQuery(
+  filters: BillFeedFilters,
+  mode: EmbedMode,
+  options: Parameters<typeof runBillsQuery>[2]
+) {
+  if (filters.sort !== "committee" || (filters.committee ?? "all") !== "all") {
+    return runBillsQuery(filters, mode, options);
+  }
+  const { from, to } = options.range;
+  const namedFilters: BillFeedFilters = { ...filters, committeeTier: "named" };
+  const named = await runBillsQuery(namedFilters, mode, options).catch((error) => {
+    if (!isPastLastRow(error)) throw error;
+    // This page is past every named committee: only their count is needed.
+    return runBillsQuery(namedFilters, mode, { ...options, range: { from: 0, to: -1 } });
+  });
+  const noneFrom = Math.max(0, from - named.count);
+  const noneTo = to - named.count;
+  const none = await runBillsQuery({ ...filters, committeeTier: "none" }, named.mode, {
+    ...options,
+    // Still within the named committees: only the count, for the total.
+    range: noneTo >= noneFrom ? { from: noneFrom, to: noneTo } : { from: 0, to: -1 },
+  });
+  return {
+    mode: none.mode,
+    data: [...named.data, ...none.data],
+    count: named.count + none.count,
+  };
+}
+
 function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined) {
   let bills = rows.map(mapDbBillToFeedBill);
   // "No position" / unset: bills with null position or no mcpp_positions row.
@@ -539,7 +636,7 @@ async function fetchRankedBillNumberPage(
   const pageSize = filters.pageSize ?? BILLS_PAGE_SIZE;
   const requested = billNumberPageWindow(page, pageSize, 0);
 
-  const exact = await runBillsQuery(filters, "full", {
+  const exact = await runFeedQuery(filters, "full", {
     range: requested.exactRange,
     search: { kind: "bill_number_exact", billNumber },
     resolveEitherIds,
@@ -549,7 +646,7 @@ async function fetchRankedBillNumberPage(
   // The exact query is already this page's window. PostgREST still returns
   // the full exact count, which is what places the residual tier.
   const window = billNumberPageWindow(page, pageSize, exact.count);
-  const residual = await runBillsQuery(filters, exact.mode, {
+  const residual = await runFeedQuery(filters, exact.mode, {
     range:
       window.residualNeed > 0
         ? { from: window.residualFrom, to: window.residualTo }
@@ -591,7 +688,7 @@ async function fetchBillsPage(
 
   const from = page * pageSize;
   const to = from + pageSize - 1;
-  const result = await runBillsQuery(filters, "full", {
+  const result = await runFeedQuery(filters, "full", {
     range: { from, to },
     search: parsed,
     resolveEitherIds,
@@ -623,7 +720,7 @@ export function useBills(
     });
 
   return useInfiniteQuery({
-    queryKey: ["bills", "feed", filters],
+    queryKey: billsFeedKey(filters),
     enabled: options.enabled ?? true,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
@@ -738,6 +835,104 @@ export function useBillImpactAreas(
       if (error) throw error;
       return sortOfficialCategories((data as string[] | null) ?? []);
     },
+    staleTime: 300_000,
+  });
+}
+
+/**
+ * Every lawmaker who sponsored a bill, with how many, for the Sponsor filter
+ * (PIP-1522): the session's (~150), or every session's (~1,050) while
+ * "Search all sessions" is on, in one request.
+ */
+export function useBillSponsors(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { allSessions?: boolean; enabled?: boolean } = {}
+) {
+  const allSessions = options.allSessions ?? false;
+  return useQuery({
+    queryKey: ["bills", "sponsors", allSessions ? "all" : cycle],
+    enabled: options.enabled ?? true,
+    queryFn: async ({ signal }): Promise<BillSponsor[]> => {
+      // Untyped client, as for the categories above.
+      const { data, error } = await untypedSupabase
+        .rpc("bill_sponsors", { p_cycle: allSessions ? null : cycle })
+        .abortSignal(signal);
+      if (error) throw error;
+      return listedSponsors((data as BillSponsor[] | null) ?? []);
+    },
+    staleTime: 300_000,
+  });
+}
+
+/** Requests sent at once while reading every session's committees. */
+const COMMITTEE_PAGE_CONCURRENCY = 6;
+
+/**
+ * Every bill's committee in the session (or all sessions), and how many have
+ * none. There is no database function for this (the ticket adds no
+ * migration), so it reads the one column a page at a time: four pages for a
+ * session, about 70 for all of them, sent a few at a time.
+ */
+async function fetchBillCommittees(cycle: string | null, signal: AbortSignal): Promise<BillCommitteeList> {
+  // Only the first page asks for the total: a count is a scan of its own.
+  const names = (from: number, to: number) => {
+    let query = supabase
+      .from("bills")
+      .select("committee", from === 0 ? { count: "exact" } : undefined)
+      .not("committee", "is", null);
+    if (cycle) query = query.eq("legislative_cycle", cycle);
+    // A fixed order, so the pages neither overlap nor skip rows.
+    return query.order("id", { ascending: true }).range(from, to).abortSignal(signal);
+  };
+  let noneQuery = supabase
+    .from("bills")
+    .select("id", { count: "exact", head: true })
+    .or(NO_COMMITTEE_FILTER);
+  if (cycle) noneQuery = noneQuery.eq("legislative_cycle", cycle);
+
+  const [first, none] = await Promise.all([names(0, 999), noneQuery.abortSignal(signal)]);
+  if (first.error) throw first.error;
+  if (none.error) throw none.error;
+
+  const rows = [...(first.data ?? [])];
+  // The first page's length is the server's row cap, whatever it is set to.
+  // One read gives both, so an empty page with a count cannot happen; if it
+  // ever did, the requested size still reads the rest.
+  const ranges = remainingPageRanges(first.count ?? rows.length, rows.length || 1000);
+  for (let i = 0; i < ranges.length; i += COMMITTEE_PAGE_CONCURRENCY) {
+    const pages = await Promise.all(
+      ranges.slice(i, i + COMMITTEE_PAGE_CONCURRENCY).map(({ from, to }) => names(from, to))
+    );
+    for (const page of pages) {
+      if (page.error) throw page.error;
+      rows.push(...(page.data ?? []));
+    }
+  }
+
+  return {
+    committees: listedCommittees(rows.map((row) => row.committee ?? "")),
+    noCommittee: none.count ?? 0,
+  };
+}
+
+/**
+ * Every committee bills were referred to, with how many, for the Committee
+ * filter (PIP-1535): the session's (~36), or every session's (~530, OCR'd
+ * 1990s names among them) while "Search all sessions" is on. Read only once
+ * the filter is wanted, and kept for five minutes.
+ */
+export function useBillCommittees(
+  cycle: string = DEFAULT_LEGISLATIVE_CYCLE,
+  options: { allSessions?: boolean; enabled?: boolean } = {}
+) {
+  const allSessions = options.allSessions ?? false;
+  return useQuery({
+    queryKey: ["bills", "committees", allSessions ? "all" : cycle],
+    enabled: options.enabled ?? true,
+    queryFn: ({ signal }) => fetchBillCommittees(allSessions ? null : cycle, signal),
+    // A retry reads every page again (about 70 for all sessions), so one is
+    // enough; the list's Try again is there after that.
+    retry: 1,
     staleTime: 300_000,
   });
 }

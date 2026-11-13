@@ -43,6 +43,10 @@ export function useBillSyncRuns(options?: {
     if (finished) {
       queryClient.invalidateQueries({ queryKey: ["bills", "feed"] });
       queryClient.invalidateQueries({ queryKey: ["bills", "stats"] });
+      // The filters' lists too: a sync can add a committee, sponsor or category.
+      queryClient.invalidateQueries({ queryKey: ["bills", "committees"] });
+      queryClient.invalidateQueries({ queryKey: ["bills", "sponsors"] });
+      queryClient.invalidateQueries({ queryKey: ["bills", "impact-areas"] });
     }
   }, [query.data, queryClient]);
 

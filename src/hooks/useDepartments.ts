@@ -92,8 +92,12 @@ export function useDepartments() {
     isRemoved: (slug: string) => bySlug.get(slug)?.isActive === false,
     /** The admin's list has loaded (not the built-in fallback). */
     isLoaded: query.isSuccess,
-    /** Loaded, or failed and fell back to the built-in nine. */
-    isSettled: query.isSuccess || query.isError,
+    /**
+     * Loaded, or failed and fell back to the built-in nine. A list that has
+     * failed stays settled while it is read again (opening a picker): React
+     * Query reports a refetch with no data as pending, not as an error.
+     */
+    isSettled: query.isSuccess || query.isError || query.errorUpdatedAt > 0,
     /** The list could not be read; the built-in nine stand in for it. */
     isError: query.isError,
     /** Read the list again (opening a picker): it is a few rows, and an admin may have just changed it. */
