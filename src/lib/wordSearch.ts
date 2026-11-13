@@ -1,6 +1,6 @@
 /**
  * Type-to-find for the Bill Tracker's long pick lists (Official Category,
- * PIP-1521; Sponsor, PIP-1522).
+ * PIP-1521; Sponsor, PIP-1522; Committee, PIP-1535).
  */
 
 /** Alphabetical, ignoring case and accents, as the lists are shown. */
@@ -51,9 +51,15 @@ export interface Searchable {
   words: string[];
 }
 
-/** Each name's words, worked out once rather than on every keystroke. */
-export function toSearchable(names: readonly string[]): Searchable[] {
-  return names.map((name) => ({ name, words: words(name) }));
+/**
+ * Each name's words, worked out once rather than on every keystroke. `textOf`
+ * is what is shown for a name, when that is not the name itself.
+ */
+export function toSearchable(
+  names: readonly string[],
+  textOf: (name: string) => string = (name) => name
+): Searchable[] {
+  return names.map((name) => ({ name, words: words(textOf(name)) }));
 }
 
 /**

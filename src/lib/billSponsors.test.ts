@@ -4,10 +4,9 @@ import {
   isLinkableSponsor,
   listedSponsors,
   parseSponsorParam,
-  sponsorBillCount,
   sponsorFeedHref,
 } from "./billSponsors.ts";
-import { trimSponsorName } from "../data/bills.ts";
+import { formatBillCount, trimSponsorName } from "../data/bills.ts";
 
 describe("parseSponsorParam", () => {
   it("reads a name, and a missing or blank param as all", () => {
@@ -52,10 +51,10 @@ describe("listedSponsors", () => {
   });
 });
 
-describe("sponsorBillCount", () => {
+describe("formatBillCount", () => {
   it("says bill or bills", () => {
-    assert.equal(sponsorBillCount(1), "1 bill");
-    assert.equal(sponsorBillCount(1234), "1,234 bills");
+    assert.equal(formatBillCount(1), "1 bill");
+    assert.equal(formatBillCount(1234), "1,234 bills");
   });
 });
 

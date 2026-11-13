@@ -15,16 +15,17 @@ import { filterByWordStart, toSearchable } from "@/lib/wordSearch";
 
 const ALL_ITEM = "__all__";
 const itemValue = (value: string) => `item:${value}`;
+const asItself = (value: string) => value;
 
 /**
  * The most rows the list draws at once. A session's list scrolls in full
- * (categories ~1,000, sponsors ~150); a longer one, such as every session's
- * categories (~9,800), shows the rest by typing.
+ * (categories ~1,000, sponsors ~150, committees ~36); a longer one, such as
+ * every session's categories (~9,800), shows the rest by typing.
  */
 const LIST_LIMIT = 1000;
 
 export interface PickOption {
-  /** Shown, searched and passed to `onChange`. */
+  /** Passed to `onChange`; also shown and searched, unless `optionLabel` names it. */
   value: string;
   /** Muted text after the name, such as a bill count. */
   detail?: string;
@@ -51,6 +52,12 @@ export interface SearchablePickFilterProps {
   /** The chosen value, or "all". */
   value: string;
   onChange: (value: string) => void;
+  /**
+   * What a value is shown and searched as, when that is not the value itself
+   * (Committee's `none` reads "No committee"). Used for the button too, so it
+   * reads right before the options load. Pass a stable function.
+   */
+  optionLabel?: (value: string) => string;
   /** For a visible `<Label htmlFor>`; the button names itself either way. */
   id?: string;
   /** Classes for the trigger, to match the controls next to it. */
@@ -80,6 +87,7 @@ export function SearchablePickFilter({
   onWanted,
   value,
   onChange,
+  optionLabel = asItself,
   id,
   className,
   modal = false,
@@ -97,8 +105,8 @@ export function SearchablePickFilter({
     [options]
   );
   const searchable = useMemo(
-    () => toSearchable((options ?? []).map((option) => option.value)),
-    [options]
+    () => toSearchable((options ?? []).map((option) => option.value), optionLabel),
+    [options, optionLabel]
   );
   const matches = useMemo(() => filterByWordStart(searchable, search), [searchable, search]);
   const selected = value !== "all" ? value : null;
@@ -125,6 +133,20 @@ export function SearchablePickFilter({
     setOpen(next);
   };
 
+  // Reopened while the list was still closing, the popover keeps its content
+  // and does not move focus again, so it would stay on the button: move it to
+  // the box.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input || document.activeElement === input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
   // Once the list is drawn, bring the current choice into view.
   useEffect(() => {
     if (!open || !options || scrolledRef.current) return;
@@ -143,13 +165,25 @@ export function SearchablePickFilter({
   };
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const letter =
+      event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (open) {
+      // Focus is still on the button (see the effect above): add to the
+      // search rather than start it again, and move to the box.
+      if (letter || event.key === "ArrowDown") {
+        event.preventDefault();
+        if (letter) setSearch((current) => current + event.key);
+        inputRef.current?.focus();
+      }
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       handleOpenChange(true);
       return;
     }
     // A letter typed on the closed filter starts the search.
-    if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (letter) {
       event.preventDefault();
       handleOpenChange(true, event.key);
     }
@@ -164,7 +198,7 @@ export function SearchablePickFilter({
           id={id}
           aria-expanded={open}
           aria-label={label}
-          title={selected ? `${label}: ${selected}` : undefined}
+          title={selected ? `${label}: ${optionLabel(selected)}` : undefined}
           onPointerEnter={onWanted}
           onFocus={onWanted}
           onKeyDown={handleTriggerKeyDown}
@@ -173,7 +207,7 @@ export function SearchablePickFilter({
             className
           )}
         >
-          <span className="truncate">{selected ?? allLabel}</span>
+          <span className="truncate">{selected ? optionLabel(selected) : allLabel}</span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
@@ -224,7 +258,7 @@ export function SearchablePickFilter({
                       <PickItem
                         key={option}
                         itemValue={itemValue(option)}
-                        label={option}
+                        label={optionLabel(option)}
                         detail={details.get(option)}
                         checked={option === selected}
                         onSelect={() => choose(option)}

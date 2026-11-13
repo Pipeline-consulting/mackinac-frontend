@@ -26,6 +26,8 @@ export const FEED_SIDEBAR_KEYS = [
 export const FEED_TOOLBAR_KEYS = [
   // Primary sponsor's name, next to Saved views (PIP-1522).
   "sponsor",
+  // Committee name in any capitalization, or `none` (PIP-1535).
+  "committee",
   "status",
   "sort",
 ] as const;

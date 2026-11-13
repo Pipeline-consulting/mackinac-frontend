@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { SearchablePickFilter } from "@/components/feed/SearchablePickFilter";
 import { useBillSponsors } from "@/hooks/useBills";
-import { ALL_SPONSORS_LABEL, SPONSOR_LABEL, sponsorBillCount } from "@/lib/billSponsors";
+import { formatBillCount } from "@/data/bills";
+import { ALL_SPONSORS_LABEL, SPONSOR_LABEL } from "@/lib/billSponsors";
 
 interface SponsorFilterProps {
   cycle: string;
@@ -22,7 +23,7 @@ export function SponsorFilter({ cycle, allSessions, ...props }: SponsorFilterPro
   const [wanted, setWanted] = useState(false);
   const query = useBillSponsors(cycle, { allSessions, enabled: wanted });
   const options = useMemo(
-    () => query.data?.map((sponsor) => ({ value: sponsor.name, detail: sponsorBillCount(sponsor.bills) })),
+    () => query.data?.map((sponsor) => ({ value: sponsor.name, detail: formatBillCount(sponsor.bills) })),
     [query.data]
   );
 

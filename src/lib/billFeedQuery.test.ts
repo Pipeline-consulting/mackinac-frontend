@@ -20,6 +20,12 @@ describe("feed key groups", () => {
     assert.ok((FEED_FILTER_KEYS as readonly string[]).includes("sponsor"));
   });
 
+  it("puts Committee in the toolbar's group, next to Sponsor (PIP-1535)", () => {
+    assert.ok((FEED_TOOLBAR_KEYS as readonly string[]).includes("committee"));
+    assert.ok(!(FEED_SIDEBAR_KEYS as readonly string[]).includes("committee"));
+    assert.ok((FEED_FILTER_KEYS as readonly string[]).includes("committee"));
+  });
+
   it("treats every pane and toolbar filter as narrowing, but not the session, search or sort", () => {
     for (const key of [...FEED_SIDEBAR_KEYS, ...FEED_TOOLBAR_KEYS]) {
       if (key === "sort") continue;
