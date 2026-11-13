@@ -873,6 +873,9 @@ export function useBillCommittees(
     queryKey: ["bills", "committees", allSessions ? "all" : cycle],
     enabled: options.enabled ?? true,
     queryFn: ({ signal }) => fetchBillCommittees(allSessions ? null : cycle, signal),
+    // A retry reads every page again (about 70 for all sessions), so one is
+    // enough; the list's Try again is there after that.
+    retry: 1,
     staleTime: 300_000,
   });
 }

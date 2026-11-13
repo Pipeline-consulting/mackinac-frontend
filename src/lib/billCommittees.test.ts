@@ -62,6 +62,11 @@ describe("listedCommittees", () => {
     assert.deepEqual(a, [{ name: "Energy and Environment", bills: 2 }]);
   });
 
+  it("keeps case variants of a name with a `*` apart, as its filter matches it exactly", () => {
+    assert.deepEqual(listedCommittees(["Finance * A bill", "FINANCE * A BILL"]).map((c) => c.bills), [1, 1]);
+    assert.equal(listedCommitteeName("finance * a bill", [{ name: "Finance * A bill", bills: 1 }]), "finance * a bill");
+  });
+
   it("leaves out blank names and sorts A–Z ignoring case", () => {
     assert.deepEqual(
       listedCommittees(["  ", "rules", "Appropriations", "The Whole"]).map((c) => c.name),

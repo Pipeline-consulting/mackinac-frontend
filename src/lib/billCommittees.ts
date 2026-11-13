@@ -29,9 +29,13 @@ export interface BillCommitteeList {
   noCommittee: number;
 }
 
-/** One committee whatever its capitalization, as the filter matches it. */
+/**
+ * One committee whatever its capitalization, as the filter matches it. A name
+ * with a `*` is matched exactly (`committeeMatch`), so it is keyed exactly too:
+ * the list never counts a spelling the filter would not find.
+ */
 export function committeeKey(name: string): string {
-  return name.toLowerCase();
+  return name.includes("*") ? name : name.toLowerCase();
 }
 
 /**
