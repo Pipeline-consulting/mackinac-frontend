@@ -96,11 +96,16 @@ type Part =
   | { kind: "text"; value: string }
   | { kind: "other"; value: string; boundary: boolean };
 
-/** Mark every match of the query in an HTML string. */
+/**
+ * Mark every match of the query in an HTML string. `firstNumber` is the
+ * number of its first match, for a page that marks several pieces in turn
+ * (a title, then a byline, then the body).
+ */
 export function highlightHtml(
   html: string,
   query: string,
-  currentMatchIndex: number
+  currentMatchIndex: number,
+  firstNumber = 0
 ): { html: string; count: number } {
   if (!query || !html) return { html, count: 0 };
 
@@ -133,7 +138,7 @@ export function highlightHtml(
     const matches = Array.from(text.matchAll(pattern), (match) => ({
       start: match.index ?? 0,
       end: (match.index ?? 0) + match[0].length,
-      number: count++,
+      number: firstNumber + count++,
     }));
     if (matches.length === 0) return;
 

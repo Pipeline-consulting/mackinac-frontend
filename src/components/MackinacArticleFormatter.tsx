@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { countSearchMatches, scrollToMatch } from '@/utils/textHighlighter';
+import { scrollToMatch } from '@/utils/textHighlighter';
+import { highlightHtml } from '@/utils/htmlSearchHighlight';
 import { authorNames } from '@/utils/authors';
 
 interface MackinacArticleFormatterProps {
@@ -9,26 +10,6 @@ interface MackinacArticleFormatterProps {
   searchQuery?: string;
   currentMatchIndex?: number;
   onMatchesFound?: (count: number) => void;
-}
-
-function stripHtmlTags(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function highlightInHtml(html: string, searchQuery: string, currentMatchIndex: number, offset: number): string {
-  if (!searchQuery) return html;
-  const escapedQuery = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let matchCounter = offset;
-  return html.replace(/(<[^>]*>)|([^<]+)/g, (match, tag, text) => {
-    if (tag) return tag;
-    if (!text) return match;
-    const regex = new RegExp(`(${escapedQuery})`, 'gi');
-    return text.replace(regex, (m: string) => {
-      const idx = matchCounter++;
-      const isActive = idx === currentMatchIndex;
-      return `<mark data-search-match="${idx}" class="${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}">${m}</mark>`;
-    });
-  });
 }
 
 /**
@@ -47,64 +28,50 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * Plain text as safe HTML, with search hits marked. Matches are found in the
- * text itself and each piece is escaped, so a hit never lands inside an entity.
- */
-function highlightPlainText(text: string, searchQuery: string, currentMatchIndex: number, offset: number): string {
-  if (!searchQuery) return escapeHtml(text);
-  const escapedQuery = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let matchCounter = offset;
-  let html = '';
-  let last = 0;
-  for (const match of text.matchAll(new RegExp(escapedQuery, 'gi'))) {
-    const at = match.index ?? 0;
-    const idx = matchCounter++;
-    const isActive = idx === currentMatchIndex;
-    html += escapeHtml(text.slice(last, at));
-    html += `<mark data-search-match="${idx}" class="${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}">${escapeHtml(match[0])}</mark>`;
-    last = at + match[0].length;
-  }
-  return html + escapeHtml(text.slice(last));
-}
-
 export function MackinacArticleFormatter({
   content,
   title,
-  authors = [],
+  authors,
   searchQuery = '',
   currentMatchIndex = 0,
   onMatchesFound,
 }: MackinacArticleFormatterProps) {
-  // The formatter already drops missing authors; this keeps any other caller
-  // from printing "By nan" (PIP-1426). Title and byline are shown as text,
-  // parsed again only when they change (the search box re-renders per key).
-  const authorsJoined = authorNames(authors).join(', ');
-  const authorsLine = useMemo(() => readableText(authorsJoined), [authorsJoined]);
+  // Title and byline are shown as text, read as they display: decoded before
+  // the author check, so "n&#97;n", "N&#47;A" or "&nbsp;" is no author and
+  // never an empty "By" (PIP-1426). The formatter already drops missing
+  // authors; this keeps any other caller from printing "By nan". Worked out
+  // again only when they change, not on every search keystroke.
   const titleText = useMemo(() => (title ? readableText(title) : ''), [title]);
-
-  const titleMatchCount = useMemo(
-    () => (titleText ? countSearchMatches(titleText, searchQuery) : 0),
-    [titleText, searchQuery]
+  const authorsLine = useMemo(
+    () =>
+      authorNames((authors ?? []).map((name) => (typeof name === 'string' ? readableText(name) : name))).join(', '),
+    [authors]
   );
 
-  const authorsMatchCount = useMemo(
-    () => (authorsLine ? countSearchMatches(authorsLine, searchQuery) : 0),
-    [authorsLine, searchQuery]
-  );
-
-  const contentMatchCount = useMemo(
-    () => (content ? countSearchMatches(stripHtmlTags(content), searchQuery) : 0),
-    [content, searchQuery]
-  );
+  // One search highlighter for the whole article (PIP-1381): a match is found
+  // in the text as it reads, never inside an entity such as &amp;, and the
+  // count is the number of matches marked. Title, byline and body are
+  // numbered in reading order.
+  const marked = useMemo(() => {
+    const titlePart = highlightHtml(escapeHtml(titleText), searchQuery, currentMatchIndex);
+    const bylinePart = highlightHtml(escapeHtml(authorsLine), searchQuery, currentMatchIndex, titlePart.count);
+    const bodyPart = highlightHtml(
+      content || '',
+      searchQuery,
+      currentMatchIndex,
+      titlePart.count + bylinePart.count
+    );
+    return {
+      title: titlePart.html,
+      byline: bylinePart.html,
+      body: bodyPart.html,
+      count: titlePart.count + bylinePart.count + bodyPart.count,
+    };
+  }, [titleText, authorsLine, content, searchQuery, currentMatchIndex]);
 
   useEffect(() => {
-    if (!searchQuery) {
-      onMatchesFound?.(0);
-      return;
-    }
-    onMatchesFound?.(titleMatchCount + authorsMatchCount + contentMatchCount);
-  }, [searchQuery, titleMatchCount, authorsMatchCount, contentMatchCount, onMatchesFound]);
+    onMatchesFound?.(searchQuery ? marked.count : 0);
+  }, [searchQuery, marked.count, onMatchesFound]);
 
   useEffect(() => {
     if (searchQuery && currentMatchIndex >= 0) {
@@ -113,33 +80,23 @@ export function MackinacArticleFormatter({
     }
   }, [currentMatchIndex, searchQuery]);
 
-  const titleHtml = titleText
-    ? highlightPlainText(titleText, searchQuery, currentMatchIndex, 0)
-    : '';
-  const authorsHtml = authorsLine
-    ? highlightPlainText(authorsLine, searchQuery, currentMatchIndex, titleMatchCount)
-    : '';
-  const contentHtml = content
-    ? highlightInHtml(content, searchQuery, currentMatchIndex, titleMatchCount + authorsMatchCount)
-    : '';
-
   return (
     <article className="legal-document">
       {titleText && (
         <h2
           className="legal-heading-main"
-          dangerouslySetInnerHTML={{ __html: titleHtml }}
+          dangerouslySetInnerHTML={{ __html: marked.title }}
         />
       )}
       {authorsLine && (
         <p
           className="text-sm text-muted-foreground mb-6"
-          dangerouslySetInnerHTML={{ __html: `By ${authorsHtml}` }}
+          dangerouslySetInnerHTML={{ __html: `By ${marked.byline}` }}
         />
       )}
       <div
         className="legal-content legal-html-content prose prose-sm sm:prose md:prose-lg max-w-none min-w-0"
-        dangerouslySetInnerHTML={{ __html: contentHtml }}
+        dangerouslySetInnerHTML={{ __html: marked.body }}
       />
     </article>
   );

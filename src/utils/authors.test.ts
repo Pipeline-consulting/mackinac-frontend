@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { authorNames, isRealAuthor } from "./authors.ts";
+import { authorNames, firstAuthorNames, isRealAuthor } from "./authors.ts";
 
 describe("isRealAuthor", () => {
   it("takes a name", () => {
@@ -63,5 +63,33 @@ describe("authorNames", () => {
       assert.deepEqual(authorNames(once), once, JSON.stringify(value));
     }
     assert.equal(authorNames(["Skorup, Jarrett"]).join(", "), authorNames("Skorup, Jarrett").join(", "));
+  });
+});
+
+describe("authorNames, review cases", () => {
+  it("drops pandas's empty \"nan\" part inside a name, and a name that is only that", () => {
+    assert.deepEqual(authorNames("Jarrett Skorup, nan"), ["Jarrett Skorup"]);
+    assert.deepEqual(authorNames("nan,"), []);
+    assert.deepEqual(authorNames(" nan , "), []);
+    assert.deepEqual(authorNames("N/A,"), []);
+    // Capitalized parts are names.
+    assert.deepEqual(authorNames("Nan, Li"), ["Nan, Li"]);
+    assert.deepEqual(authorNames("Na, Kim"), ["Na, Kim"]);
+  });
+
+  it("splits at a semicolon after a one-letter run such as AT&T", () => {
+    assert.deepEqual(authorNames("AT&T; nan"), ["AT&T"]);
+    assert.deepEqual(authorNames("AT&T; Kelly Cobb"), ["AT&T", "Kelly Cobb"]);
+    // Real entities still stay whole.
+    assert.deepEqual(authorNames("O&#8217;Brien, Pat; Smith &amp; Jones"), ["O&#8217;Brien, Pat", "Smith &amp; Jones"]);
+    assert.deepEqual(authorNames("A&#x2019;B"), ["A&#x2019;B"]);
+  });
+});
+
+describe("firstAuthorNames", () => {
+  it("takes the first field with a real author, so a top-level placeholder cannot hide one", () => {
+    assert.deepEqual(firstAuthorNames("N/A", "Jarrett Skorup"), ["Jarrett Skorup"]);
+    assert.deepEqual(firstAuthorNames("Kelly Cobb", "Jarrett Skorup"), ["Kelly Cobb"]);
+    assert.deepEqual(firstAuthorNames("nan", undefined), []);
   });
 });

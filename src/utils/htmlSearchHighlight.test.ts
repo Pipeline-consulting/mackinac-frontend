@@ -131,3 +131,16 @@ describe("findSearchMatches (PIP-1381)", () => {
     assert.deepEqual(findSearchMatches("", "abc"), []);
   });
 });
+
+describe("highlightHtml numbering", () => {
+  it("starts at firstNumber, so pieces marked in turn share one sequence", () => {
+    const { html, count } = highlightHtml("<p>tax and tax</p>", "tax", 3, 2);
+    assert.equal(count, 2);
+    assert.match(html, /data-search-match="2"/);
+    assert.match(html, /data-search-match="3" class="bg-amber-400"/);
+  });
+
+  it("starts at 0 by default", () => {
+    assert.match(highlightHtml("<p>tax</p>", "tax", 0).html, /data-search-match="0"/);
+  });
+});

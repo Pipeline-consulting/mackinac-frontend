@@ -8,7 +8,7 @@ import {
 import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
-import { authorNames } from './authors';
+import { firstAuthorNames } from './authors';
 import { mackinacArticleText } from './mackinacArticleBody';
 
 interface DocumentData {
@@ -401,7 +401,7 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     if (!rawHtml) {
       // The article's own text, never the summary the API builds as the
       // top-level `content` ("… By: nan" for an unknown author, PIP-1426).
-      rawHtml = mackinacArticleText(rawData?.content, doc_data.content);
+      rawHtml = mackinacArticleText(rawData, doc_data.content);
     }
 
     const mediaList = normalizeMediaList(pickFirst(doc_data.medialist, rawData?.medialist));
@@ -409,8 +409,10 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
     metadata = {
       title: baseTitle,
-      // "nan" and other missing-value words are not authors (PIP-1426).
-      authors: authorNames(pickFirst(doc_data.authorlist, rawData?.authorlist)),
+      // "nan" and other missing-value words are not authors (PIP-1426); the
+      // first field with a real name wins, so a top-level "N/A" cannot hide
+      // the raw copy's author.
+      authors: firstAuthorNames(doc_data.authorlist, rawData?.authorlist),
       last_updated: pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)
         ? formatLocalDate(String(pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)))
         : undefined,
