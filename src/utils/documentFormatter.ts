@@ -9,6 +9,7 @@ import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
 import { authorNames } from './authors';
+import { mackinacArticleText } from './mackinacArticleBody';
 
 interface DocumentData {
   source: string;
@@ -398,11 +399,9 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       rawHtml = htmlContent.html_content || htmlContent.text_content || '';
     }
     if (!rawHtml) {
-      // The API's top-level `content` for an article is a summary it builds
-      // ("Source: … Title: … By: <author>"), which prints "By: nan" for an
-      // unknown author (PIP-1426). The article's own text is in `raw_data`.
-      const body = rawData ? rawData.content : doc_data.content;
-      rawHtml = hasValue(body) ? String(body) : 'No content available';
+      // The article's own text, never the summary the API builds as the
+      // top-level `content` ("… By: nan" for an unknown author, PIP-1426).
+      rawHtml = mackinacArticleText(rawData?.content, doc_data.content);
     }
 
     const mediaList = normalizeMediaList(pickFirst(doc_data.medialist, rawData?.medialist));

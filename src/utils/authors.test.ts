@@ -22,10 +22,18 @@ describe("isRealAuthor", () => {
 });
 
 describe("authorNames", () => {
-  it("keeps each value whole, its separators written as the viewer showed them", () => {
+  it("reads one author per list item or per semicolon, each kept whole", () => {
     assert.deepEqual(authorNames("Skorup, Jarrett"), ["Skorup, Jarrett"]);
-    assert.deepEqual(authorNames("Jarrett Skorup;Kelly Cobb"), ["Jarrett Skorup, Kelly Cobb"]);
+    assert.deepEqual(authorNames("Skorup,Jarrett"), ["Skorup, Jarrett"]);
+    assert.deepEqual(authorNames("Jarrett Skorup;Kelly Cobb"), ["Jarrett Skorup", "Kelly Cobb"]);
     assert.deepEqual(authorNames(["Jarrett Skorup", " Kelly Cobb "]), ["Jarrett Skorup", "Kelly Cobb"]);
+  });
+
+  it("drops a missing author from a semicolon list, as from a list", () => {
+    assert.deepEqual(authorNames("Jarrett Skorup; nan"), ["Jarrett Skorup"]);
+    assert.deepEqual(authorNames("nan; Kelly Cobb"), ["Kelly Cobb"]);
+    assert.deepEqual(authorNames("Na, Kim; N/A"), ["Na, Kim"]);
+    assert.deepEqual(authorNames("nan; NA; "), []);
   });
 
   it("is empty for an unknown author, never \"nan\"", () => {
@@ -42,7 +50,7 @@ describe("authorNames", () => {
 
   it("does not split an entity's semicolon", () => {
     assert.deepEqual(authorNames("O&#8217;Brien, Pat"), ["O&#8217;Brien, Pat"]);
-    assert.deepEqual(authorNames("Smith &amp; Jones; Lee"), ["Smith &amp; Jones, Lee"]);
+    assert.deepEqual(authorNames("Smith &amp; Jones; Lee"), ["Smith &amp; Jones", "Lee"]);
   });
 
   it("drops a missing item from a list, where each item is a whole value", () => {
@@ -50,7 +58,7 @@ describe("authorNames", () => {
   });
 
   it("reads the same for a list item and a string, and a second pass changes nothing", () => {
-    for (const value of ["Skorup, Jarrett", "Na, Kim", "A; B", "O&#8217;Brien, Pat", ["Jarrett Skorup", "nan"]]) {
+    for (const value of ["Skorup, Jarrett", "Na, Kim", "A; B", "Jarrett Skorup; nan", "O&#8217;Brien, Pat", ["Jarrett Skorup", "nan"]]) {
       const once = authorNames(value);
       assert.deepEqual(authorNames(once), once, JSON.stringify(value));
     }

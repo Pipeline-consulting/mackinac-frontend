@@ -77,9 +77,11 @@ export function MackinacArticleFormatter({
   onMatchesFound,
 }: MackinacArticleFormatterProps) {
   // The formatter already drops missing authors; this keeps any other caller
-  // from printing "By nan" (PIP-1426). Title and byline are shown as text.
-  const authorsLine = readableText(authorNames(authors).join(', '));
-  const titleText = title ? readableText(title) : '';
+  // from printing "By nan" (PIP-1426). Title and byline are shown as text,
+  // parsed again only when they change (the search box re-renders per key).
+  const authorsJoined = authorNames(authors).join(', ');
+  const authorsLine = useMemo(() => readableText(authorsJoined), [authorsJoined]);
+  const titleText = useMemo(() => (title ? readableText(title) : ''), [title]);
 
   const titleMatchCount = useMemo(
     () => (titleText ? countSearchMatches(titleText, searchQuery) : 0),
