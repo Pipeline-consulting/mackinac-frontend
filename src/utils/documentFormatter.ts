@@ -8,6 +8,7 @@ import {
 import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
+import { authorNames } from './authors';
 
 interface DocumentData {
   source: string;
@@ -119,22 +120,6 @@ function isMichiganConstitutionArchiveSource(docData: DocumentData): boolean {
 function isMackinacWebsiteSource(docData: DocumentData): boolean {
   const source = normalizeSource(docData.source);
   return source.includes('mackinac website');
-}
-
-function normalizeAuthorList(value: unknown): string[] {
-  if (!hasValue(value)) return [];
-  if (Array.isArray(value)) {
-    return value
-      .map(item => (typeof item === 'string' ? item.trim() : ''))
-      .filter(item => item.length > 0);
-  }
-  if (typeof value === 'string') {
-    return value
-      .split(/,|;/)
-      .map(item => item.trim())
-      .filter(item => item.length > 0);
-  }
-  return [];
 }
 
 function normalizeMediaList(value: unknown): string[] {
@@ -413,7 +398,11 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
       rawHtml = htmlContent.html_content || htmlContent.text_content || '';
     }
     if (!rawHtml) {
-      rawHtml = String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
+      // The API's top-level `content` for an article is a summary it builds
+      // ("Source: … Title: … By: <author>"), which prints "By: nan" for an
+      // unknown author (PIP-1426). The article's own text is in `raw_data`.
+      const body = rawData ? rawData.content : doc_data.content;
+      rawHtml = hasValue(body) ? String(body) : 'No content available';
     }
 
     const mediaList = normalizeMediaList(pickFirst(doc_data.medialist, rawData?.medialist));
@@ -421,7 +410,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
     metadata = {
       title: baseTitle,
-      authors: normalizeAuthorList(pickFirst(doc_data.authorlist, rawData?.authorlist)),
+      // "nan" and other missing-value words are not authors (PIP-1426).
+      authors: authorNames(pickFirst(doc_data.authorlist, rawData?.authorlist)),
       last_updated: pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)
         ? formatLocalDate(String(pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)))
         : undefined,

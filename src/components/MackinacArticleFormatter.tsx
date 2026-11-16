@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { countSearchMatches, scrollToMatch } from '@/utils/textHighlighter';
+import { authorNames } from '@/utils/authors';
 
 interface MackinacArticleFormatterProps {
   content: string;
@@ -30,16 +31,41 @@ function highlightInHtml(html: string, searchQuery: string, currentMatchIndex: n
   });
 }
 
+/**
+ * A stored title or byline as it reads: entities decoded, tags dropped. The
+ * parsed document is never attached, so nothing in it loads or runs.
+ */
+function readableText(value: string): string {
+  return new DOMParser().parseFromString(value, 'text/html').body.textContent ?? '';
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Plain text as safe HTML, with search hits marked. Matches are found in the
+ * text itself and each piece is escaped, so a hit never lands inside an entity.
+ */
 function highlightPlainText(text: string, searchQuery: string, currentMatchIndex: number, offset: number): string {
-  if (!searchQuery) return text;
+  if (!searchQuery) return escapeHtml(text);
   const escapedQuery = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(${escapedQuery})`, 'gi');
   let matchCounter = offset;
-  return text.replace(regex, (m: string) => {
+  let html = '';
+  let last = 0;
+  for (const match of text.matchAll(new RegExp(escapedQuery, 'gi'))) {
+    const at = match.index ?? 0;
     const idx = matchCounter++;
     const isActive = idx === currentMatchIndex;
-    return `<mark data-search-match="${idx}" class="${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}">${m}</mark>`;
-  });
+    html += escapeHtml(text.slice(last, at));
+    html += `<mark data-search-match="${idx}" class="${isActive ? 'bg-amber-400 dark:bg-amber-600' : 'bg-yellow-200 dark:bg-yellow-900'}">${escapeHtml(match[0])}</mark>`;
+    last = at + match[0].length;
+  }
+  return html + escapeHtml(text.slice(last));
 }
 
 export function MackinacArticleFormatter({
@@ -50,11 +76,14 @@ export function MackinacArticleFormatter({
   currentMatchIndex = 0,
   onMatchesFound,
 }: MackinacArticleFormatterProps) {
-  const authorsLine = authors.length > 0 ? authors.join(', ') : '';
+  // The formatter already drops missing authors; this keeps any other caller
+  // from printing "By nan" (PIP-1426). Title and byline are shown as text.
+  const authorsLine = readableText(authorNames(authors).join(', '));
+  const titleText = title ? readableText(title) : '';
 
   const titleMatchCount = useMemo(
-    () => (title ? countSearchMatches(title, searchQuery) : 0),
-    [title, searchQuery]
+    () => (titleText ? countSearchMatches(titleText, searchQuery) : 0),
+    [titleText, searchQuery]
   );
 
   const authorsMatchCount = useMemo(
@@ -82,8 +111,8 @@ export function MackinacArticleFormatter({
     }
   }, [currentMatchIndex, searchQuery]);
 
-  const titleHtml = title
-    ? highlightPlainText(title, searchQuery, currentMatchIndex, 0)
+  const titleHtml = titleText
+    ? highlightPlainText(titleText, searchQuery, currentMatchIndex, 0)
     : '';
   const authorsHtml = authorsLine
     ? highlightPlainText(authorsLine, searchQuery, currentMatchIndex, titleMatchCount)
@@ -94,7 +123,7 @@ export function MackinacArticleFormatter({
 
   return (
     <article className="legal-document">
-      {title && (
+      {titleText && (
         <h2
           className="legal-heading-main"
           dangerouslySetInnerHTML={{ __html: titleHtml }}

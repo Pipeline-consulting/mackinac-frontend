@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { authorNames, isRealAuthor } from "./authors.ts";
+
+describe("isRealAuthor", () => {
+  it("takes a name", () => {
+    assert.equal(isRealAuthor("Skorup, Jarrett"), true);
+    assert.equal(isRealAuthor(" Kelly Cobb "), true);
+  });
+
+  it("rejects missing-value words in any case, as the backend does", () => {
+    for (const missing of ["nan", "NaN", " NAN ", "none", "None", "null", "N/A", "n/a", "NA", "", "   "]) {
+      assert.equal(isRealAuthor(missing), false, JSON.stringify(missing));
+    }
+  });
+
+  it("rejects anything that is not text", () => {
+    for (const value of [Number.NaN, 0, null, undefined, {}, ["Skorup"]]) {
+      assert.equal(isRealAuthor(value), false, String(value));
+    }
+  });
+});
+
+describe("authorNames", () => {
+  it("keeps each value whole, its separators written as the viewer showed them", () => {
+    assert.deepEqual(authorNames("Skorup, Jarrett"), ["Skorup, Jarrett"]);
+    assert.deepEqual(authorNames("Jarrett Skorup;Kelly Cobb"), ["Jarrett Skorup, Kelly Cobb"]);
+    assert.deepEqual(authorNames(["Jarrett Skorup", " Kelly Cobb "]), ["Jarrett Skorup", "Kelly Cobb"]);
+  });
+
+  it("is empty for an unknown author, never \"nan\"", () => {
+    for (const missing of ["nan", ["nan"], ["", "NaN"], "N/A", " none ", null, undefined, Number.NaN, [], {}]) {
+      assert.deepEqual(authorNames(missing), [], JSON.stringify(missing));
+    }
+  });
+
+  it("decides on the whole value, so a name part that looks like a missing word stays", () => {
+    // "Na" is a surname; the backend keeps "Na, Kim" whole, and so does the byline.
+    assert.deepEqual(authorNames("Na, Kim"), ["Na, Kim"]);
+    assert.deepEqual(authorNames("None, Paul"), ["None, Paul"]);
+  });
+
+  it("does not split an entity's semicolon", () => {
+    assert.deepEqual(authorNames("O&#8217;Brien, Pat"), ["O&#8217;Brien, Pat"]);
+    assert.deepEqual(authorNames("Smith &amp; Jones; Lee"), ["Smith &amp; Jones, Lee"]);
+  });
+
+  it("drops a missing item from a list, where each item is a whole value", () => {
+    assert.deepEqual(authorNames(["nan", "Kelly Cobb", null, 7]), ["Kelly Cobb"]);
+  });
+
+  it("reads the same for a list item and a string, and a second pass changes nothing", () => {
+    for (const value of ["Skorup, Jarrett", "Na, Kim", "A; B", "O&#8217;Brien, Pat", ["Jarrett Skorup", "nan"]]) {
+      const once = authorNames(value);
+      assert.deepEqual(authorNames(once), once, JSON.stringify(value));
+    }
+    assert.equal(authorNames(["Skorup, Jarrett"]).join(", "), authorNames("Skorup, Jarrett").join(", "));
+  });
+});
