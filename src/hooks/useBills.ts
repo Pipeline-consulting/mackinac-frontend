@@ -91,6 +91,12 @@ const FLAG_EMBED =
 const FLAG_FILTER_EMBED = "flag_filter:bill_expert_flags!inner(expert_id)";
 const RELEVANCE_EMBED =
   "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
+// The primary sponsor's roster row (party, district, hometown), or null when
+// the sponsor name has no match. A computed relationship (the
+// sponsor_legislator(bills) function), added to whichever embed mode runs and
+// dropped on its own if the roster migration is not applied yet.
+const SPONSOR_EMBED =
+  "sponsor_legislator(chamber, district, party, hometown, name)";
 const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_REQUESTS_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}`;
@@ -123,6 +129,8 @@ function buildBillsQuery(
     notEnoughDataLast?: boolean;
     /** Select the flags embed for the card marker. */
     withFlags?: boolean;
+    /** Select the sponsor's roster row (party, district, hometown). */
+    withSponsor?: boolean;
     /** Bills assigned to or flagged for the chosen expert (the "Either" filter). */
     eitherIds?: string[] | null;
     /** Cancels the request when a newer feed search replaces this one. */
@@ -154,6 +162,9 @@ function buildBillsQuery(
   let select = selectForMode(mode);
   if (options.withFlags && mode !== "bills-only") {
     select = `${select}, ${FLAG_EMBED}`;
+  }
+  if (options.withSponsor && mode !== "bills-only") {
+    select = `${select}, ${SPONSOR_EMBED}`;
   }
   // PostgREST can only order parents by an embedded column that the embed
   // selects, so the PIP-1323 flag has to be in the select list as well as in
@@ -392,6 +403,27 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
 let flagsMissingAt = 0;
 
 /**
+ * When the database last answered that `sponsor_legislator` (the legislator
+ * roster migration) does not exist. Same retry window as the flags embed.
+ */
+let sponsorLegislatorMissingAt = 0;
+
+/**
+ * The roster migration is not applied yet: PostgREST answers PGRST200 ("Could
+ * not find a relationship between 'bills' and 'sponsor_legislator'"). The code
+ * and the name must both match, so another error still reaches the page.
+ */
+function isMissingSponsorLegislator(
+  error: { message?: string; code?: string } | null
+) {
+  if (!error) return false;
+  return (
+    error.code === "PGRST200" &&
+    (error.message ?? "").toLowerCase().includes("sponsor_legislator")
+  );
+}
+
+/**
  * The flags table is not migrated yet: PGRST200 when it is embedded, PGRST205
  * or 42P01 when it is read directly. The code and the table name must both
  * match, so another error that names the table (a permission error, say)
@@ -492,12 +524,15 @@ async function runBillsQuery(
   const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
   if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
   let withFlags = !flagsKnownMissing;
+  let withSponsor =
+    Date.now() - sponsorLegislatorMissingAt > NOT_ENOUGH_DATA_RETRY_MS;
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
       range: options.range,
       search: options.search,
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
       withFlags,
+      withSponsor,
       eitherIds,
       signal: options.signal,
     });
@@ -514,6 +549,14 @@ async function runBillsQuery(
     flagsMissingAt = Date.now();
     if (flaggedOnly) return noFlaggedBills;
     withFlags = false;
+    result = await run();
+  }
+
+  // Also PGRST200, so checked before the embed fallbacks below, which would
+  // otherwise drop the relevance, request, and position embeds instead.
+  if (result.error && withSponsor && isMissingSponsorLegislator(result.error)) {
+    sponsorLegislatorMissingAt = Date.now();
+    withSponsor = false;
     result = await run();
   }
 

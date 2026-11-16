@@ -35,6 +35,17 @@ export interface BillDocumentHtml {
 const MCPP_SELECT =
   "position, priority, department, is_watched, set_by, set_at, expert_id";
 
+const SPONSOR_LEGISLATOR_SELECT =
+  "sponsor_legislator(chamber, district, party, hometown, name)";
+
+/** The roster migration (computed relationship `sponsor_legislator`) is not applied yet. */
+function isMissingSponsorLegislator(error: { message?: string; code?: string } | null) {
+  return (
+    error?.code === "PGRST200" &&
+    (error.message ?? "").toLowerCase().includes("sponsor_legislator")
+  );
+}
+
 function isMissingEmbed(
   error: { message?: string; code?: string } | null,
   table: string
@@ -106,16 +117,28 @@ export function useBillDetail(billId: string | null) {
       if (!billId) throw new Error("No bill id");
 
       const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version), mcpp_positions(${MCPP_SELECT})`;
+      // The sponsor's roster row (party, district, hometown), null when the
+      // name has no match. Dropped first if the roster migration is missing.
+      let sponsorSelect = `, ${SPONSOR_LEGISLATOR_SELECT}`;
       let billRes = await supabase
         .from("bills")
-        .select(fullSelect)
+        .select(`${fullSelect}${sponsorSelect}`)
         .eq("id", billId)
         .single();
+
+      if (billRes.error && isMissingSponsorLegislator(billRes.error)) {
+        sponsorSelect = "";
+        billRes = await supabase
+          .from("bills")
+          .select(fullSelect)
+          .eq("id", billId)
+          .single();
+      }
 
       if (billRes.error && isMissingEmbed(billRes.error, "bill_relevance_scores")) {
         billRes = await supabase
           .from("bills")
-          .select(`*, mcpp_positions(${MCPP_SELECT})`)
+          .select(`*, mcpp_positions(${MCPP_SELECT})${sponsorSelect}`)
           .eq("id", billId)
           .single();
       }
