@@ -1,13 +1,14 @@
 /**
  * The date shown beside a source in the chat's Sources list (PIP-222), so a
  * reader can tell an old source from a new one. The backend sends it on the
- * source's metadata as `published_date` ("2014-03-04" or "2014"),
- * `date_precision` ("day" | "year") and `date_kind` ("published", "issued",
- * "filed", "introduced", "analysis", "enacted").
+ * source's metadata as `published_date` ("2014-03-04" or "2014", or null when
+ * unknown), `published_precision` ("day" | "year") and `published_kind`
+ * ("published", "issued", "filed", "introduced", "analysis", "enacted").
  *
- * - No `published_date` key: no label. Compiled Laws and Administrative Code
+ * - No `published_kind`: no label. Compiled Laws and Administrative Code
  *   sections are current law with no date, and sources saved before dates
- *   were sent have none to show.
+ *   were sent have none to show. A raw `published_date` copied from search
+ *   metadata (older and classic-chat sources) is not read.
  * - `published_date: null`: "Date unknown".
  */
 
@@ -37,10 +38,10 @@ function calendarDate(value: string, precision: unknown): string | null {
 /** The label for a source's date, or null when it shows none. */
 export function sourceDateLabel(source: SourceLike | null | undefined): string | null {
   const metadata = source?.metadata;
-  if (!metadata || !("published_date" in metadata)) return null;
+  if (!metadata || typeof metadata.published_kind !== "string") return null;
   const value = metadata.published_date;
   if (typeof value !== "string" || !value.trim()) return "Date unknown";
-  const shown = calendarDate(value.trim(), metadata.date_precision);
+  const shown = calendarDate(value.trim(), metadata.published_precision);
   if (!shown) return "Date unknown";
-  return metadata.date_kind === "introduced" ? `Introduced ${shown}` : shown;
+  return metadata.published_kind === "introduced" ? `Introduced ${shown}` : shown;
 }
