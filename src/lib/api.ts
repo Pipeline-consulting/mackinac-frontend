@@ -7,8 +7,6 @@ import type {
   ChatResponse,
   SystemAgent,
   SystemAgentsResponse,
-  CommentaryAgent,
-  CommentaryAgentsResponse,
   PromptTemplate,
   PromptTemplatesResponse,
   CreatePromptTemplateRequest,
@@ -591,36 +589,6 @@ export const api = {
     }
   },
 
-  // Get document commentary
-  async getDocumentCommentary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
-    console.log('[API] getDocumentCommentary: Fetching commentary for source:', sourceId, 'document:', documentId, 'forceRegenerate:', forceRegenerate);
-    console.log('[API] getDocumentCommentary: URL:', `${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`);
-    try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      console.log('[API] getDocumentCommentary: Response status:', response.status, response.statusText);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[API] getDocumentCommentary: Error response:', errorText);
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log('[API] getDocumentCommentary: Response data:', JSON.stringify(data, null, 2));
-      console.log('[API] getDocumentCommentary: Number of commentaries:', data.commentaries?.length || 0);
-      return data;
-    } catch (error) {
-      console.error('[API] getDocumentCommentary: Error fetching document commentary:', error);
-      throw error;
-    }
-  },
-
   // Get document content
   async getDocument(docId: string): Promise<any> {
     console.log('[API] getDocument: Fetching document for doc_id:', docId);
@@ -693,37 +661,6 @@ export const api = {
     }
   },
 
-  // Create agent
-  async createAgent(agentData: {
-    user_id: string;
-    user_email?: string;
-    source_id?: string; // Optional - not needed for document generation agents
-    name: string;
-    instructions: string;
-    description?: string;
-  }): Promise<any> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/agents`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ detail: `HTTP error! status: ${response.status}` }));
-        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error creating agent:', error);
-      throw error;
-    }
-  },
-
   // Get agent by ID
   async getAgent(agentId: string): Promise<any> {
     try {
@@ -741,93 +678,6 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error fetching agent:', error);
-      throw error;
-    }
-  },
-
-  // Get commentary agents for a source
-  async getSourceCommentaryAgents(sourceId: string): Promise<CommentaryAgent[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/commentary-agents`, {
-        method: 'GET',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: CommentaryAgentsResponse = await response.json();
-      return data.agents;
-    } catch (error) {
-      console.error('Error fetching source commentary agents:', error);
-      throw error;
-    }
-  },
-
-  // Create commentary agent
-  async createCommentaryAgent(agentData: Partial<CommentaryAgent>): Promise<CommentaryAgent> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error creating commentary agent:', error);
-      throw error;
-    }
-  },
-
-  // Update commentary agent
-  async updateCommentaryAgent(agentId: string, agentData: Partial<CommentaryAgent>): Promise<CommentaryAgent> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents/${agentId}`, {
-        method: 'PUT',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error updating commentary agent:', error);
-      throw error;
-    }
-  },
-
-  // Delete commentary agent
-  async deleteCommentaryAgent(agentId: string): Promise<void> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents/${agentId}`, {
-        method: 'DELETE',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Error deleting commentary agent:', error);
       throw error;
     }
   },
@@ -1012,26 +862,6 @@ export const api = {
       return await response.json();
     } catch (error) {
       console.error('Error fetching prompt templates:', error);
-      throw error;
-    }
-  },
-
-  async getPromptTemplate(templateId: string): Promise<PromptTemplate> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
-        method: 'GET',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error fetching prompt template:', error);
       throw error;
     }
   },
@@ -1832,48 +1662,6 @@ export const api = {
 
     const data = await response.json();
     console.log('✅ [API] Messages fetched:', data.message_count);
-    return data;
-  },
-
-  /**
-   * Get project context for a document (files, linked docs, links, highlights, notes)
-   */
-  async getDocumentContext(documentId: string): Promise<{
-    document_id: string;
-    project_id: string;
-    context: {
-      files_count: number;
-      linked_documents_count: number;
-      links_count: number;
-      highlights_count: number;
-      notes_count: number;
-      files: Array<{ id: string; name: string; type: string; ai_text_preview: string }>;
-      linked_documents: Array<{ id: string; title: string; source_type: string; section_number: string; description_preview: string }>;
-      links: Array<{ id: string; title: string; url: string; archive_title?: string; archive_description_preview?: string }>;
-      highlights: Array<{ id: string; text: string; note: string; color: string; tags: string[] }>;
-      notes: Array<{ id: string; title: string; content_preview: string }>;
-    };
-  }> {
-    console.log('📚 [API] Fetching document context for:', documentId);
-    
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/context`, {
-      method: 'GET',
-      headers: {
-        'accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.detail || `Failed to fetch context: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log('✅ [API] Context fetched - Files:', data.context.files_count,
-                'Linked (Law):', data.context.linked_documents_count,
-                'Links:', data.context.links_count,
-                'Highlights:', data.context.highlights_count,
-                'Notes:', data.context.notes_count);
     return data;
   },
 
