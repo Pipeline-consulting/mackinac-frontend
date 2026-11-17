@@ -27,6 +27,22 @@ describe("sourceDateLabel", () => {
     assert.equal(sourceDateLabel(dated(null, null)), "Date unknown");
     assert.equal(sourceDateLabel(dated("", null)), "Date unknown");
     assert.equal(sourceDateLabel(dated("soon", "day")), "Date unknown");
+    assert.equal(sourceDateLabel(dated("nan", "day")), "Date unknown");
+  });
+
+  it("says Date unknown for a day that does not exist, instead of showing its year", () => {
+    for (const value of ["2014-13-45", "2014-00-10", "2014-02-30", "2023-02-29", "2014-04-31"]) {
+      assert.equal(sourceDateLabel(dated(value, "day")), "Date unknown", value);
+    }
+    assert.equal(sourceDateLabel(dated("2024-02-29", "day")), "Feb 29, 2024");
+    // With year precision only the year is read.
+    assert.equal(sourceDateLabel(dated("2014-13-45", "year", "enacted")), "2014");
+  });
+
+  it("shows the bare date for every kind except a bill's introduction", () => {
+    for (const kind of ["published", "issued", "filed", "analysis", "enacted"]) {
+      assert.equal(sourceDateLabel(dated("2014-03-04", "day", kind)), "Mar 4, 2014", kind);
+    }
   });
 
   it("shows nothing for current law and for sources saved before dates were sent", () => {
