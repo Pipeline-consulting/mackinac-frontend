@@ -17,6 +17,12 @@ describe("decodeEntities", () => {
     assert.equal(decodeEntities("a&nbsp;b &#160; &foo;"), "a b   &foo;");
   });
 
+  it("reads an entity named like an object property as unknown, never as a function", () => {
+    for (const name of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "isPrototypeOf"]) {
+      assert.equal(decodeEntities(`x &${name}; y`), `x &${name}; y`, name);
+    }
+  });
+
   it("leaves an ampersand that starts no entity", () => {
     assert.equal(decodeEntities("AT&T; Barnes&Noble"), "AT&T; Barnes&Noble");
   });

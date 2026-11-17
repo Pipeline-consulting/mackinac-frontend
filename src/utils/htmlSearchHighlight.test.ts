@@ -105,6 +105,14 @@ describe("highlightHtml reads entities as the page shows them (PIP-1381)", () =>
     assert.deepEqual(marks(html).map((m) => m[3]), ["x&nbsp;"]);
   });
 
+  it("does not crash on an entity named like an object property", () => {
+    const html = "<p>a &constructor; b &toString; c &__proto__; a</p>";
+    const result = highlightHtml(html, "a", 0);
+    assert.equal(result.count, 2);
+    assert.equal(result.html.replace(/<\/?mark[^>]*>/g, ""), html);
+    assert.equal(highlightHtml(html, "constructor", 0).count, 0);
+  });
+
   it("reads typographic and accented entities as their characters", () => {
     const html = "<p>Jerry&rsquo;s &ldquo;film&rdquo; caf&eacute;&hellip;</p>";
     const find = (query: string) => highlightHtml(html, query, 0);

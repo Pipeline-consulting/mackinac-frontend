@@ -22,9 +22,11 @@ export function escapeHtml(text: string): string {
 
 /**
  * Named entities as the character the page shows. A non-breaking space reads
- * as a space, so a typed space finds it.
+ * as a space, so a typed space finds it. A Map, not a plain object, so a
+ * name such as "&constructor;" or "&toString;" finds nothing instead of an
+ * Object.prototype method.
  */
-const NAMED_ENTITIES: Record<string, string> = {
+const NAMED_ENTITIES = new Map<string, string>(Object.entries({
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
   sect: "§", para: "¶", ndash: "–", mdash: "—", hellip: "…", bull: "•", middot: "·",
   lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„",
@@ -37,7 +39,7 @@ const NAMED_ENTITIES: Record<string, string> = {
   iuml: "ï", ouml: "ö", Ouml: "Ö", uuml: "ü", Uuml: "Ü", ntilde: "ñ", Ntilde: "Ñ",
   ccedil: "ç", Ccedil: "Ç", szlig: "ß", oslash: "ø", aring: "å",
   ensp: " ", emsp: " ", thinsp: " ", zwnj: "", zwj: "", shy: "",
-};
+}));
 
 /** One entity: decimal, hex or named. */
 export const ENTITY = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,31}));/gi;
@@ -51,7 +53,7 @@ export function entityChar(match: RegExpMatchArray): string | null {
 }
 
 function charFor(decimal: string | undefined, hex: string | undefined, name: string | undefined): string | null {
-  if (name) return NAMED_ENTITIES[name] ?? NAMED_ENTITIES[name.toLowerCase()] ?? null;
+  if (name) return NAMED_ENTITIES.get(name) ?? NAMED_ENTITIES.get(name.toLowerCase()) ?? null;
   const code = decimal ? Number(decimal) : parseInt(hex ?? "", 16);
   if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return null;
   return code === 0xa0 ? " " : String.fromCodePoint(code);
