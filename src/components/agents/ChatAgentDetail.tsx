@@ -24,11 +24,11 @@ interface ChatAgentDetailProps {
 
 export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
   const { user } = useAuth();
-  const availableChatModels = (env.VITE_CHAT_MODELS || "openai/gpt-4.1")
+  const availableChatModels = (env.VITE_CHAT_MODELS || "openai/gpt-5.4")
     .split(",")
     .map((model: string) => model.trim())
     .filter((model: string) => model.length > 0);
-  const defaultTemplateModel = availableChatModels[0] || "openai/gpt-4.1";
+  const defaultTemplateModel = availableChatModels[0] || "openai/gpt-5.4";
 
   // Q&A Testing State
   const [qaQuestions, setQaQuestions] = useState<QAQuestion[]>([]);
