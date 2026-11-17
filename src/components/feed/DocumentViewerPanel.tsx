@@ -23,7 +23,10 @@ import { useDocument } from "@/hooks/useDocument";
 import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useRetainedScroll } from "@/hooks/useRetainedScroll";
-import type { OpenReaderDocument } from "@/components/feed/useDocumentTabs";
+import type { OpenReaderDocument, StepReaderDocument } from "@/components/feed/useDocumentTabs";
+import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
+import type { MclSectionRef } from "@/lib/api";
+import { mclNavigationSection, mclSectionLabel } from "@/utils/mclNavigation";
 import type { ReaderScrollStore } from "@/utils/readerScroll";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -46,6 +49,11 @@ interface DocumentViewerPanelProps {
   onOpenDocument?: OpenReaderDocument;
   /** The tab list's scroll positions; only readers with tabs remember where they were (PIP-1381). */
   readerScroll?: ReaderScrollStore;
+  /**
+   * Shows the previous or next statute section in place of this one (PIP-1562);
+   * without it a section opens like a cross-reference.
+   */
+  onStepDocument?: StepReaderDocument;
 }
 
 export function DocumentViewerPanel({
@@ -55,6 +63,7 @@ export function DocumentViewerPanel({
   defaultProjectId,
   onOpenDocument,
   readerScroll,
+  onStepDocument,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
@@ -321,6 +330,19 @@ export function DocumentViewerPanel({
 
   useRetainedScroll(docId, activeTab, scrollAreaRef, formattedDocument !== null, readerScroll);
 
+  // A Compiled Laws section can step to its neighbours and open its chapter (PIP-1562).
+  const mclSection = mclNavigationSection(formattedDocument);
+  const openMclSection = useMemo(() => {
+    if (onStepDocument) {
+      return (section: MclSectionRef) =>
+        onStepDocument(docId, { id: section.doc_id, title: mclSectionLabel(section) });
+    }
+    if (onOpenDocument) {
+      return (section: MclSectionRef) => onOpenDocument({ id: section.doc_id, title: mclSectionLabel(section) });
+    }
+    return undefined;
+  }, [docId, onOpenDocument, onStepDocument]);
+
   const handleGenerateSummary = useCallback(() => {
     writeSummary({ targetDocId: docId, force: hasSummary });
   }, [docId, hasSummary, writeSummary]);
@@ -335,16 +357,18 @@ export function DocumentViewerPanel({
     () => {
       if (!formattedDocument) return null;
       return (
-        <DocumentViewerOriginalContent
-          docId={docId}
-          formattedDocument={formattedDocument}
-          searchQuery={searchQueryLocal}
-          currentMatchIndex={currentMatchIndex}
-          contentRef={viewerContentRef}
-          onMatchesFound={setMatchCount}
-          onHighlightMarkClick={handleHighlightMarkClick}
-          onOpenDocument={onOpenDocument}
-        />
+        <MclSectionFrame sectionNumber={mclSection} docId={docId} onOpenSection={openMclSection}>
+          <DocumentViewerOriginalContent
+            docId={docId}
+            formattedDocument={formattedDocument}
+            searchQuery={searchQueryLocal}
+            currentMatchIndex={currentMatchIndex}
+            contentRef={viewerContentRef}
+            onMatchesFound={setMatchCount}
+            onHighlightMarkClick={handleHighlightMarkClick}
+            onOpenDocument={onOpenDocument}
+          />
+        </MclSectionFrame>
       );
     },
     [
@@ -354,6 +378,8 @@ export function DocumentViewerPanel({
       currentMatchIndex,
       handleHighlightMarkClick,
       onOpenDocument,
+      mclSection,
+      openMclSection,
     ]
   );
 
