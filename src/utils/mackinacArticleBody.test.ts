@@ -27,4 +27,11 @@ describe("mackinacArticleText", () => {
     assert.equal(mackinacArticleText(undefined, undefined), "No content available");
     assert.equal(mackinacArticleText(null, 42), "No content available");
   });
+
+  it("treats pandas's \"nan\" for an empty cell as no text", () => {
+    assert.equal(mackinacArticleText({ content: "nan" }, summary("nan")), "No content available");
+    assert.equal(mackinacArticleText({ content: " NaN " }, summary("nan")), "No content available");
+    assert.equal(mackinacArticleText(undefined, "nan"), "No content available");
+    assert.equal(mackinacArticleText({ content: "Nancy wrote this." }, ""), "Nancy wrote this.");
+  });
 });

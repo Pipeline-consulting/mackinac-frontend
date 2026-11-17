@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { scrollToMatch } from '@/utils/textHighlighter';
-import { highlightHtml } from '@/utils/htmlSearchHighlight';
-import { authorNames } from '@/utils/authors';
+import { highlightHtml, withCurrentMatch } from '@/utils/htmlSearchHighlight';
+import { escapeHtml } from '@/utils/htmlText';
 
 interface MackinacArticleFormatterProps {
   content: string;
@@ -13,19 +13,11 @@ interface MackinacArticleFormatterProps {
 }
 
 /**
- * A stored title or byline as it reads: entities decoded, tags dropped. The
+ * A stored title as it reads: entities decoded, tags dropped. The
  * parsed document is never attached, so nothing in it loads or runs.
  */
 function readableText(value: string): string {
   return new DOMParser().parseFromString(value, 'text/html').body.textContent ?? '';
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 export function MackinacArticleFormatter({
@@ -36,38 +28,42 @@ export function MackinacArticleFormatter({
   currentMatchIndex = 0,
   onMatchesFound,
 }: MackinacArticleFormatterProps) {
-  // Title and byline are shown as text, read as they display: decoded before
-  // the author check, so "n&#97;n", "N&#47;A" or "&nbsp;" is no author and
-  // never an empty "By" (PIP-1426). The formatter already drops missing
-  // authors; this keeps any other caller from printing "By nan". Worked out
-  // again only when they change, not on every search keystroke.
+  // Title and byline are shown as text. The authors arrive as plain text,
+  // already decoded and cleaned by the formatter (`authorNames`, PIP-1426), so
+  // they are only escaped here. Worked out again only when they change, not
+  // on every search keystroke.
   const titleText = useMemo(() => (title ? readableText(title) : ''), [title]);
-  const authorsLine = useMemo(
-    () =>
-      authorNames((authors ?? []).map((name) => (typeof name === 'string' ? readableText(name) : name))).join(', '),
-    [authors]
-  );
+  const authorsLine = useMemo(() => (authors ?? []).join(', '), [authors]);
 
   // One search highlighter for the whole article (PIP-1381): a match is found
   // in the text as it reads, never inside an entity such as &amp;, and the
   // count is the number of matches marked. Title, byline and body are
-  // numbered in reading order.
-  const marked = useMemo(() => {
-    const titlePart = highlightHtml(escapeHtml(titleText), searchQuery, currentMatchIndex);
-    const bylinePart = highlightHtml(escapeHtml(authorsLine), searchQuery, currentMatchIndex, titlePart.count);
-    const bodyPart = highlightHtml(
-      content || '',
-      searchQuery,
-      currentMatchIndex,
-      titlePart.count + bylinePart.count
-    );
+  // numbered in reading order. The search runs when the text or query
+  // changes; moving between matches only swaps the current mark's class.
+  const found = useMemo(() => {
+    const titlePart = highlightHtml(escapeHtml(titleText), searchQuery, -1);
+    const bylinePart = highlightHtml(escapeHtml(authorsLine), searchQuery, -1, titlePart.count);
+    const bodyPart = highlightHtml(content || '', searchQuery, -1, titlePart.count + bylinePart.count);
     return {
       title: titlePart.html,
       byline: bylinePart.html,
       body: bodyPart.html,
       count: titlePart.count + bylinePart.count + bodyPart.count,
     };
-  }, [titleText, authorsLine, content, searchQuery, currentMatchIndex]);
+  }, [titleText, authorsLine, content, searchQuery]);
+
+  const marked = useMemo(
+    () =>
+      found.count === 0
+        ? found
+        : {
+            ...found,
+            title: withCurrentMatch(found.title, currentMatchIndex),
+            byline: withCurrentMatch(found.byline, currentMatchIndex),
+            body: withCurrentMatch(found.body, currentMatchIndex),
+          },
+    [found, currentMatchIndex]
+  );
 
   useEffect(() => {
     onMatchesFound?.(searchQuery ? marked.count : 0);

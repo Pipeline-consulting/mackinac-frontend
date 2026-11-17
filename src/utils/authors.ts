@@ -5,19 +5,19 @@
  * (`_MISSING_AUTHORS` and `publication_author` in `agentic_chat/tools.py`),
  * so the viewer and the chat agree on who wrote what.
  */
+import { htmlToText } from "./htmlText.ts";
+
 const NOT_A_NAME = new Set(["", "nan", "none", "null", "n/a", "na"]);
+
+/** Text that stands for no value: blank, or a missing-value word such as "nan". */
+export function isMissingValue(value: string): boolean {
+  return NOT_A_NAME.has(value.trim().toLowerCase());
+}
 
 /** A whole value worth printing: text that is not blank and not a missing-value word. */
 export function isRealAuthor(value: unknown): value is string {
-  return typeof value === "string" && !NOT_A_NAME.has(value.trim().toLowerCase());
+  return typeof value === "string" && !isMissingValue(value);
 }
-
-/**
- * A semicolon that separates authors, not the end of an entity such as
- * `&#8217;` or `&amp;`. A named entity has two or more letters, so the
- * semicolon in "AT&T; Kelly Cobb" still separates.
- */
-const AUTHOR_SEPARATOR = /(?<!&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+));/i;
 
 /**
  * How pandas writes an empty name part ("Skorup, nan"). Only this lowercase
@@ -35,19 +35,21 @@ function formatAuthor(name: string): string {
 }
 
 /**
- * The authors in a field, for the byline, each one a whole value. A list's
- * items are authors; a string holds one, or several separated by semicolons.
+ * The authors in a field, as plain text for the byline, each one a whole
+ * value. Stored values are read as they display first (tags dropped,
+ * entities decoded), so "N&#47;A" or "&nbsp;" is no author and "O&#8217;Brien"
+ * is one name. A list's items are authors; a string holds one, or several
+ * separated by semicolons ("Barnes&amp;Noble; nan" reads "Barnes&Noble").
  * Each author is checked as a whole, as the backend checks the field: "nan"
  * is no author, while "Na, Kim" is a name, because a comma is part of a name
  * ("Last, First"). Inside a name only pandas's empty "nan" part is dropped,
  * and the name is checked again once formatted, so "Jarrett Skorup, nan"
- * reads "Jarrett Skorup" and "nan," is no author. Cleaning the result again
- * changes nothing.
+ * reads "Jarrett Skorup" and "nan," is no author.
  */
 export function authorNames(value: unknown): string[] {
   const values = Array.isArray(value) ? value : [value];
   return values
-    .flatMap((item) => (typeof item === "string" ? item.split(AUTHOR_SEPARATOR) : [item]))
+    .flatMap((item) => (typeof item === "string" ? htmlToText(item).split(";") : [item]))
     .filter(isRealAuthor)
     .map(formatAuthor)
     .filter(isRealAuthor);

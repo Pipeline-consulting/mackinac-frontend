@@ -8,7 +8,7 @@ import {
 import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
-import { firstAuthorNames } from './authors';
+import { firstAuthorNames, isMissingValue } from './authors';
 import { mackinacArticleText } from './mackinacArticleBody';
 
 interface DocumentData {
@@ -398,8 +398,8 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     } else if (htmlContent && typeof htmlContent === 'object') {
       rawHtml = htmlContent.html_content || htmlContent.text_content || '';
     }
-    if (!rawHtml) {
-      // The article's own text, never the summary the API builds as the
+    if (isMissingValue(rawHtml)) {
+      // An empty HTML cell can arrive as "nan" (PIP-1426). The article's own text, never the summary the API builds as the
       // top-level `content` ("… By: nan" for an unknown author, PIP-1426).
       rawHtml = mackinacArticleText(rawData, doc_data.content);
     }

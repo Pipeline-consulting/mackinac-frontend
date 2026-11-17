@@ -16,6 +16,7 @@
  * "nbsp" or "amp" cannot break one.
  */
 import { htmlParts } from "./htmlParts.ts";
+import { ENTITY, entityChar } from "./htmlText.ts";
 
 /** Tags that sit inside a line of text. Any other tag ends the stretch being matched. */
 const INLINE_TAGS = new Set([
@@ -25,8 +26,8 @@ const INLINE_TAGS = new Set([
 /** Text inside these is never shown, so never searched. */
 const HIDDEN_TAGS = new Set(["script", "style"]);
 
-const MATCH_CLASS = "bg-yellow-200";
-const CURRENT_MATCH_CLASS = "bg-amber-400";
+export const MATCH_CLASS = "bg-yellow-200 dark:bg-yellow-900";
+export const CURRENT_MATCH_CLASS = "bg-amber-400 dark:bg-amber-600";
 
 export interface SearchMatch {
   start: number;
@@ -46,25 +47,14 @@ export function findSearchMatches(text: string, query: string): SearchMatch[] {
   }));
 }
 
-// Entities a statute's text can carry, as the character the page shows. A
-// non-breaking space reads as a space, so a typed space finds it.
-const NAMED_ENTITIES: Record<string, string> = {
-  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sect: "§", ndash: "–", mdash: "—",
-};
-const ENTITY = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,31}));/gi;
-
-function entityChar(match: RegExpMatchArray): string | null {
-  const [, decimal, hex, name] = match;
-  if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? null;
-  const code = decimal ? Number(decimal) : parseInt(hex, 16);
-  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return null;
-  return code === 0xa0 ? " " : String.fromCodePoint(code);
-}
+/** What an entity the table does not know reads as: one unit that no typed query matches. */
+const UNKNOWN_ENTITY = "\uFFFC";
 
 /**
  * A text node as the reader sees it, with where each character starts in the
  * raw text (and its end at the last index), so a match maps back to whole
- * entities. An entity it does not know stays as written.
+ * entities. An entity the table does not know is one opaque unit, so a search
+ * for its letters ("rsquo", "quo", "r") never lands inside it.
  */
 function searchableText(raw: string): { text: string; at: number[] } {
   let text = "";
@@ -77,8 +67,7 @@ function searchableText(raw: string): { text: string; at: number[] } {
     }
   };
   for (const match of raw.matchAll(ENTITY)) {
-    const char = entityChar(match);
-    if (char === null) continue;
+    const char = entityChar(match) ?? UNKNOWN_ENTITY;
     const index = match.index ?? 0;
     copy(last, index);
     for (const unit of char.split("")) {
@@ -180,4 +169,18 @@ export function highlightHtml(
   markStretch(stretch);
 
   return { html: marked.join(""), count };
+}
+
+const MARK_OPEN = /<mark data-search-match="(\d+)" class="[^"]*">/g;
+
+/**
+ * HTML from `highlightHtml` with another match as the current one, without
+ * searching again: only the marks' classes change, so moving to the next or
+ * previous match does not re-read the whole document.
+ */
+export function withCurrentMatch(html: string, currentMatchIndex: number): string {
+  return html.replace(MARK_OPEN, (_mark, number: string) => {
+    const cls = Number(number) === currentMatchIndex ? CURRENT_MATCH_CLASS : MATCH_CLASS;
+    return `<mark data-search-match="${number}" class="${cls}">`;
+  });
 }

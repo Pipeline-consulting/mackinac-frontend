@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findSearchMatches, highlightHtml } from "./htmlSearchHighlight.ts";
+import { CURRENT_MATCH_CLASS, MATCH_CLASS, findSearchMatches, highlightHtml, withCurrentMatch } from "./htmlSearchHighlight.ts";
 
 const marks = (html: string) => [...html.matchAll(/<mark data-search-match="(\d+)" class="([^"]+)">([^<]*)<\/mark>/g)];
 const strip = (html: string) => html.replace(/<[^>]*>/g, "");
@@ -14,7 +14,7 @@ describe("highlightHtml (PIP-1381)", () => {
 
   it("marks the current match differently", () => {
     const { html } = highlightHtml("<p>a a a</p>", "a", 1);
-    assert.deepEqual(marks(html).map((m) => m[2]), ["bg-yellow-200", "bg-amber-400", "bg-yellow-200"]);
+    assert.deepEqual(marks(html).map((m) => m[2]), [MATCH_CLASS, CURRENT_MATCH_CLASS, MATCH_CLASS]);
   });
 
   it("finds a phrase that runs through links", () => {
@@ -31,7 +31,7 @@ describe("highlightHtml (PIP-1381)", () => {
     assert.equal(count, 1);
     assert.equal(
       out,
-      '<p><mark data-search-match="0" class="bg-amber-400">fo</mark><b><mark data-search-match="0" class="bg-amber-400">o</mark></b><mark data-search-match="0" class="bg-amber-400">d</mark></p>'
+      `<p><mark data-search-match="0" class="${CURRENT_MATCH_CLASS}">fo</mark><b><mark data-search-match="0" class="${CURRENT_MATCH_CLASS}">o</mark></b><mark data-search-match="0" class="${CURRENT_MATCH_CLASS}">d</mark></p>`
     );
   });
 
@@ -82,7 +82,7 @@ describe("highlightHtml reads entities as the page shows them (PIP-1381)", () =>
   it("finds a typed space where the page has a non-breaking space", () => {
     const { html, count } = highlightHtml("<p>MCL&nbsp;18.1364 and MCL\u00a018.1365</p>", "MCL 18.13", 0);
     assert.equal(count, 2);
-    assert.ok(html.includes('class="bg-amber-400">MCL&nbsp;18.13</mark>'), html);
+    assert.ok(html.includes(`class="${CURRENT_MATCH_CLASS}">MCL&nbsp;18.13</mark>`), html);
   });
 
   it("finds an ampersand written as an entity and keeps the entity whole", () => {
@@ -105,9 +105,23 @@ describe("highlightHtml reads entities as the page shows them (PIP-1381)", () =>
     assert.deepEqual(marks(html).map((m) => m[3]), ["x&nbsp;"]);
   });
 
-  it("leaves an entity it does not know as written", () => {
-    const { count } = highlightHtml("<p>a &foo; b</p>", "&foo;", 0);
-    assert.equal(count, 1);
+  it("reads typographic and accented entities as their characters", () => {
+    const html = "<p>Jerry&rsquo;s &ldquo;film&rdquo; caf&eacute;&hellip;</p>";
+    const find = (query: string) => highlightHtml(html, query, 0);
+    assert.equal(find("Jerry\u2019s").count, 1);
+    assert.equal(find("\u201cfilm\u201d").count, 1);
+    assert.equal(find("caf\u00e9\u2026").count, 1);
+    assert.deepEqual(marks(find("Jerry\u2019s").html).map((m) => m[3]), ["Jerry&rsquo;s"]);
+  });
+
+  it("never marks the letters of a named entity, known or not", () => {
+    const html = "<p>Jerry&rsquo;s &ldquo;r&rdquo; &foo; &hellip;</p>";
+    for (const [query, expected] of [["r", 3], ["quo", 0], ["rsquo", 0], ["foo", 0], ["o", 0], ["&", 0], ["hellip", 0]] as const) {
+      const result = highlightHtml(html, query, 0);
+      assert.equal(result.count, expected, query);
+      assert.equal(result.html.replace(/<\/?mark[^>]*>/g, ""), html, query);
+      for (const [, , , text] of marks(result.html)) assert.doesNotMatch(text, /&[a-z]*$|^[a-z]*;/i, query);
+    }
   });
 
   it("counts the same matches the page shows across a link with an entity", () => {
@@ -137,10 +151,31 @@ describe("highlightHtml numbering", () => {
     const { html, count } = highlightHtml("<p>tax and tax</p>", "tax", 3, 2);
     assert.equal(count, 2);
     assert.match(html, /data-search-match="2"/);
-    assert.match(html, /data-search-match="3" class="bg-amber-400"/);
+    assert.ok(html.includes(`data-search-match="3" class="${CURRENT_MATCH_CLASS}"`), html);
   });
 
   it("starts at 0 by default", () => {
     assert.match(highlightHtml("<p>tax</p>", "tax", 0).html, /data-search-match="0"/);
+  });
+});
+
+describe("highlight colors", () => {
+  it("have dark-mode colors, as the article viewer's marks had", () => {
+    assert.match(MATCH_CLASS, /dark:bg-/);
+    assert.match(CURRENT_MATCH_CLASS, /dark:bg-/);
+  });
+});
+
+describe("withCurrentMatch", () => {
+  it("moves the current mark without searching again, matching a fresh search", () => {
+    const html = "<p>tax <b>ta</b>x and tax</p>";
+    const searched = highlightHtml(html, "tax", -1, 4).html;
+    for (const current of [4, 5, 6, 99]) {
+      assert.equal(withCurrentMatch(searched, current), highlightHtml(html, "tax", current, 4).html, String(current));
+    }
+  });
+
+  it("leaves HTML without marks unchanged", () => {
+    assert.equal(withCurrentMatch("<p>No marks</p>", 0), "<p>No marks</p>");
   });
 });
