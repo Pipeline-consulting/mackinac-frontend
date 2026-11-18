@@ -88,7 +88,7 @@ Mongo (`mackinac-backend/local_fixtures/`):
 - Library sources use the ids the app already hardcodes: Compiled Laws `688a720bd2adcbdc6c76d1ee` and Admin Code `688a720cd2adcbdc6c76d1ef`.
 - Separate sources for articles, Attorney General opinions, and fiscal analyses. Those omit `pinecone_index`.
 - Two MCL sections (324.101 and 324.102), one Admin Code rule, one article, one AG opinion, and one fiscal analysis. The text is labeled as a local fixture.
-- Active prompt template `Local dev` on `openai/gpt-4o-mini`.
+- Active prompt template `Local dev` on `openai/gpt-5.4-mini`.
 - Document-generation agent `697bec1ac376b7041fd474d3`.
 
 Pinecone, in the account for `PINECONE_API_KEY`:
