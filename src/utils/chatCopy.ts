@@ -185,6 +185,9 @@ export function buildCopyPayload(
     source instanceof DocumentFragment ? source : source.cloneNode(true)
   );
 
+  // Controls inside the answer, such as a table's download menu (PIP-290).
+  container.querySelectorAll("[data-copy-ignore]").forEach((el) => el.remove());
+
   // The user's own highlights and search hits are for them, not for whoever
   // gets the paste (a bare <mark> pastes with a yellow background).
   container

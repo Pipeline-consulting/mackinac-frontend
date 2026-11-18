@@ -51,6 +51,7 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
+import { markdownTables } from "@/components/chat/markdownTables";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
@@ -61,6 +62,9 @@ import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referencesHtml } from "@/utils/chatReferences";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
+
+// Made once: an inline `table` override would rebuild every table on each render (PIP-290).
+const CHAT_PAGE_TABLES = markdownTables("min-w-full border-collapse border border-border");
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -2414,11 +2418,8 @@ export default function ChatPage() {
                             </a>
                           );
                         },
-                        table: ({node, ...props}) => (
-                          <div className="overflow-x-auto my-4">
-                            <table className="min-w-full border-collapse border border-border" {...props} />
-                          </div>
-                        ),
+                        // A stopped answer is cut off like a streaming one: its table may be partial.
+                        table: message.isStreaming || message.stopped ? CHAT_PAGE_TABLES.partial : CHAT_PAGE_TABLES.ready,
                         thead: ({node, ...props}) => (
                           <thead className="bg-muted" {...props} />
                         ),
