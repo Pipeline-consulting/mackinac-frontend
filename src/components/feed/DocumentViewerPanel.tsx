@@ -26,7 +26,7 @@ import { useRetainedScroll } from "@/hooks/useRetainedScroll";
 import type { OpenReaderDocument, StepReaderDocument } from "@/components/feed/useDocumentTabs";
 import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
 import type { MclSectionRef } from "@/lib/api";
-import { mclNavigationSection, mclSectionLabel } from "@/utils/mclNavigation";
+import { mclNavigationSection } from "@/utils/mclNavigation";
 import type { ReaderScrollStore } from "@/utils/readerScroll";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
 import { formatLocalDate } from "@/utils/dateUtils";
@@ -334,11 +334,10 @@ export function DocumentViewerPanel({
   const mclSection = mclNavigationSection(formattedDocument);
   const openMclSection = useMemo(() => {
     if (onStepDocument) {
-      return (section: MclSectionRef) =>
-        onStepDocument(docId, { id: section.doc_id, title: mclSectionLabel(section) });
+      return (section: MclSectionRef, label: string) => onStepDocument(docId, { id: section.doc_id, title: label });
     }
     if (onOpenDocument) {
-      return (section: MclSectionRef) => onOpenDocument({ id: section.doc_id, title: mclSectionLabel(section) });
+      return (section: MclSectionRef, label: string) => onOpenDocument({ id: section.doc_id, title: label });
     }
     return undefined;
   }, [docId, onOpenDocument, onStepDocument]);

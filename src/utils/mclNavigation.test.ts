@@ -7,6 +7,7 @@ import {
   mclChapterHeading,
   mclNavigationSection,
   mclSectionLabel,
+  mclSectionNumber,
 } from "./mclNavigation.ts";
 
 const section = (section_number: string, title: string, act: string | null = "Act 431 of 1984"): MclSectionRef => ({
@@ -49,11 +50,23 @@ describe("mclNavigationSection", () => {
 
 describe("labels", () => {
   it("names a section and a chapter", () => {
-    assert.equal(mclSectionLabel(section("18.1364a", "x")), "MCL 18.1364a");
-    assert.equal(mclSectionLabel(section("Section 712A.1", "x")), "MCL 712A.1");
-    assert.equal(mclSectionLabel(section("IV 4", "x")), "Const. art. IV, § 4");
-    assert.equal(mclSectionLabel(section("IX 35a", "x")), "Const. art. IX, § 35a");
-    assert.equal(mclSectionLabel(section("10", "x")), "Const. Schedule § 10");
+    assert.equal(mclSectionLabel(section("18.1364a", "x"), "18"), "MCL 18.1364a");
+    assert.equal(mclSectionLabel(section("Section 712A.1", "x"), "701-713"), "MCL 712A.1");
+    assert.equal(mclSectionLabel(section("IV 4", "x"), "1"), "Const. art. IV, § 4");
+    assert.equal(mclSectionLabel(section("IX 35a", "x"), "1"), "Const. art. IX, § 35a");
+    assert.equal(mclSectionLabel(section("10", "x"), "1"), "Const. Schedule § 10");
+  });
+
+  it("reads the Constitution forms only in chapter 1", () => {
+    assert.equal(mclSectionLabel(section("10", "x"), "324"), "MCL 10");
+    assert.equal(mclSectionLabel(section("10", "x")), "MCL 10");
+    assert.equal(mclSectionLabel(section("IV 4", "x"), "18"), "MCL IV 4");
+  });
+
+  it("shows the stored number without its leading word in the chapter list", () => {
+    assert.equal(mclSectionNumber(section("Section 712A.1", "x")), "712A.1");
+    assert.equal(mclSectionNumber(section(" 18.1364a ", "x")), "18.1364a");
+    assert.equal(mclSectionNumber(section("IV 4", "x")), "IV 4");
     assert.equal(mclChapterHeading("18", "NATURAL RESOURCES AND ENVIRONMENTAL PROTECTION"), "Chapter 18 · Natural resources and environmental protection");
     assert.equal(mclChapterHeading("81-113", null), "Chapter 81-113");
   });

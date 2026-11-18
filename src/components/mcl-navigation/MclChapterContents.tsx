@@ -6,14 +6,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMclChapter } from "@/hooks/useMclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { isPlainClick, mclChapterGroups, mclChapterHeading, mclSectionLabel } from "@/utils/mclNavigation";
+import {
+  isPlainClick,
+  mclChapterGroups,
+  mclChapterHeading,
+  mclSectionLabel,
+  mclSectionNumber,
+} from "@/utils/mclNavigation";
 
 export interface MclChapterContentsProps {
   chapter: string;
   /** The record being read, marked in the list and scrolled into view. */
   currentDocId?: string;
-  /** Opens a section in the reader; without it a section opens in a browser tab. */
-  onOpenSection?: (section: MclSectionRef) => void;
+  /** Opens a section in the reader, with its label; without it a section opens in a browser tab. */
+  onOpenSection?: (section: MclSectionRef, label: string) => void;
   className?: string;
 }
 
@@ -44,7 +50,7 @@ export function MclChapterContents({ chapter, currentDocId, onOpenSection, class
   const open = (event: MouseEvent, section: MclSectionRef) => {
     if (!onOpenSection || !isPlainClick(event)) return;
     event.preventDefault();
-    onOpenSection(section);
+    onOpenSection(section, mclSectionLabel(section, chapter));
   };
 
   if (isLoading) {
@@ -121,13 +127,17 @@ export function MclChapterContents({ chapter, currentDocId, onOpenSection, class
                         rel="noopener noreferrer"
                         onClick={(event) => open(event, section)}
                         aria-current={isCurrent ? "true" : undefined}
-                        title={section.title ? `${mclSectionLabel(section)} ${section.title}` : mclSectionLabel(section)}
+                        title={
+                          section.title
+                            ? `${mclSectionLabel(section, data.chapter)} ${section.title}`
+                            : mclSectionLabel(section, data.chapter)
+                        }
                         className={cn(
                           "flex gap-2 px-3 py-1 text-sm hover:bg-muted",
                           isCurrent ? "bg-muted font-medium text-foreground" : "text-foreground/90"
                         )}
                       >
-                        <span className="shrink-0 tabular-nums text-primary">{section.section_number}</span>
+                        <span className="shrink-0 tabular-nums text-primary">{mclSectionNumber(section)}</span>
                         <span className="min-w-0 truncate">{section.title}</span>
                       </a>
                     </li>

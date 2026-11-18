@@ -13,8 +13,12 @@ export interface MclSectionNavProps {
   sectionNumber: string;
   /** The record being read; several records can share a section number. */
   docId?: string;
-  /** Shows a section in the reader; without it a section opens in a browser tab. */
-  onOpenSection?: (section: MclSectionRef) => void;
+  /**
+   * Shows a section in the reader, with its label ("MCL 18.1364", or
+   * "Const. art. IV, § 4" in chapter 1); without it a section opens in a
+   * browser tab.
+   */
+  onOpenSection?: (section: MclSectionRef, label: string) => void;
   /** Offer the chapter's contents. A second bar under the text shows only previous and next. */
   showChapter?: boolean;
   className?: string;
@@ -54,7 +58,7 @@ export function MclSectionNav({
   const open = (event: MouseEvent, section: MclSectionRef) => {
     if (!onOpenSection || !isPlainClick(event)) return;
     event.preventDefault();
-    onOpenSection(section);
+    onOpenSection(section, mclSectionLabel(section, data.chapter));
   };
 
   const step = (section: MclSectionRef | null, direction: "previous" | "next") => {
@@ -72,7 +76,7 @@ export function MclSectionNav({
         </span>
       );
     }
-    const label = mclSectionLabel(section);
+    const label = mclSectionLabel(section, data.chapter);
     return (
       <Button
         asChild

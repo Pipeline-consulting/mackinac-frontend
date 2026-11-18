@@ -25,23 +25,32 @@ export function mclNavigationSection(document: FormattedLike | null | undefined)
   return section || null;
 }
 
-// Chapter 1 holds the Constitution: articles as "IV 4", the Schedule as bare numbers.
+/** The chapter that holds the Constitution: articles as "IV 4", the Schedule as bare numbers. */
+export const CONSTITUTION_CHAPTER = "1";
 const CONSTITUTION_ARTICLE = /^([IVXLC]+)\s+(\d+[a-z]*)$/;
 const CONSTITUTION_SCHEDULE = /^\d+[a-z]*$/i;
 // Probate Code numbers are stored with a word in front ("Section 712A.1").
 const SECTION_WORD = /^section\s+/i;
 
+/** The number as the chapter list shows it: "712A.1" for one stored as "Section 712A.1". */
+export function mclSectionNumber(section: Pick<MclSectionRef, "section_number">): string {
+  return section.section_number.trim().replace(SECTION_WORD, "");
+}
+
 /**
  * The label a section's tab and links use: "MCL 18.1364", "MCL 712A.1" for
- * a number stored as "Section 712A.1", and "Const. art. IV, § 4" or
- * "Const. Schedule § 10" for the Constitution, which is no MCL section.
+ * a number stored as "Section 712A.1", and, in chapter 1 only,
+ * "Const. art. IV, § 4" or "Const. Schedule § 10" for the Constitution, which
+ * is no MCL section. Elsewhere every number reads as an MCL section.
  */
-export function mclSectionLabel(section: Pick<MclSectionRef, "section_number">): string {
-  const number = section.section_number.trim();
-  const article = CONSTITUTION_ARTICLE.exec(number);
-  if (article) return `Const. art. ${article[1]}, § ${article[2]}`;
-  if (CONSTITUTION_SCHEDULE.test(number)) return `Const. Schedule § ${number}`;
-  return `MCL ${number.replace(SECTION_WORD, "")}`;
+export function mclSectionLabel(section: Pick<MclSectionRef, "section_number">, chapter?: string): string {
+  const number = mclSectionNumber(section);
+  if (chapter === CONSTITUTION_CHAPTER) {
+    const article = CONSTITUTION_ARTICLE.exec(number);
+    if (article) return `Const. art. ${article[1]}, § ${article[2]}`;
+    if (CONSTITUTION_SCHEDULE.test(number)) return `Const. Schedule § ${number}`;
+  }
+  return `MCL ${number}`;
 }
 
 /** "Chapter 18", or "Chapter 18 · Natural resources and environmental protection". */
