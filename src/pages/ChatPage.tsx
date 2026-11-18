@@ -57,6 +57,7 @@ import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
+import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referencesHtml } from "@/utils/chatReferences";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
@@ -2519,6 +2520,8 @@ export default function ChatPage() {
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       // Its own page or file on the web, beside the in-app reader link (PIP-896).
                       const originalUrl = originalUrlForChatSource(source);
+                      // When it was published, so old and new sources are told apart (PIP-222).
+                      const dateLabel = sourceDateLabel(source);
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -2550,6 +2553,9 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
+                          {dateLabel && (
+                            <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
+                          )}
                           {originalUrl && (
                             <a
                               href={originalUrl}
