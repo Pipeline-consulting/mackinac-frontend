@@ -148,6 +148,7 @@ export function BillCard({
             <SponsorLink
               name={bill.sponsorName ?? bill.sponsor}
               onSelect={onSponsorSelect && ((name) => onSponsorSelect(name, bill.legislativeCycle))}
+              roster={bill}
             />
             {bill.committee && bill.committee !== "—" && (
               <>

@@ -195,7 +195,8 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
-  // The sponsor's name, in the header and the Summary tab (PIP-1522).
+  // The sponsor's name, in the header and the Summary tab (PIP-1522), with
+  // party, district and hometown after it when matched (PIP-1564).
   const sponsorLink = bill ? (
     <SponsorLink
       name={bill.sponsorName ?? bill.sponsor}
@@ -208,6 +209,7 @@ export function BillDetailSheet({
       // Leaving the page for the feed closes the panel first, so its open
       // state never outlives the page (Back returns to it closed).
       onNavigate={() => onOpenChange(false)}
+      roster={bill}
     />
   ) : null;
   const tieBarPackages = useTieBarPackages(bill ? [bill.legislativeCycle] : []);

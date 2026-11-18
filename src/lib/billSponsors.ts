@@ -44,6 +44,76 @@ export function sponsorLinkTitle(name: string): string {
 }
 
 /**
+ * PIP-1564: the primary sponsor's roster fields (PIP-1560), each null when
+ * the sponsor has no roster match. A `FeedBill` is one.
+ */
+export interface SponsorRoster {
+  sponsorParty: string | null;
+  sponsorDistrict: number | null;
+  sponsorChamber: "house" | "senate" | null;
+  sponsorHometown: string | null;
+}
+
+const PARTY_NAMES: Record<string, string> = {
+  R: "Republican",
+  D: "Democratic",
+  I: "Independent",
+};
+
+const CHAMBER_NAMES = { house: "House", senate: "Senate" } as const;
+
+/** A matched roster (party and district both set), or null. */
+function matchedRoster(roster: SponsorRoster | null | undefined) {
+  const party = roster?.sponsorParty?.trim();
+  const district = roster?.sponsorDistrict;
+  if (!party || district == null) return null;
+  return {
+    party,
+    district,
+    chamber: roster?.sponsorChamber ?? null,
+    hometown: roster?.sponsorHometown?.trim() || null,
+  };
+}
+
+/**
+ * What follows the sponsor's name, MichiganVotes style: "(R-90), Hudsonville",
+ * or "(R-90)" with no hometown. Null when unmatched, so the name shows alone.
+ */
+export function sponsorRosterLabel(roster: SponsorRoster | null | undefined): string | null {
+  const matched = matchedRoster(roster);
+  if (!matched) return null;
+  const seat = `(${matched.party}-${matched.district})`;
+  return matched.hometown ? `${seat}, ${matched.hometown}` : seat;
+}
+
+/** Tooltip for the label: "Republican, House District 85, Hudsonville". */
+export function sponsorRosterTitle(roster: SponsorRoster | null | undefined): string | null {
+  const matched = matchedRoster(roster);
+  if (!matched) return null;
+  const chamber = matched.chamber ? `${CHAMBER_NAMES[matched.chamber]} ` : "";
+  return [
+    PARTY_NAMES[matched.party] ?? matched.party,
+    `${chamber}District ${matched.district}`,
+    matched.hometown,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * The roster for a sponsor heading over several bills: only when every bill
+ * is matched to the same seat (party, chamber, district, hometown). An
+ * unmatched bill or a different seat gives null, so the heading never states
+ * a seat that is wrong for one of its bills.
+ */
+export function sharedSponsorRoster(bills: readonly SponsorRoster[]): SponsorRoster | null {
+  if (bills.length === 0) return null;
+  const seat = sponsorRosterTitle(bills[0]);
+  if (!seat) return null;
+  return bills.every((bill) => sponsorRosterTitle(bill) === seat) ? bills[0] : null;
+}
+
+/**
  * The feed filtered to a sponsor, for a link from outside the feed. The
  * bill's session is kept unless it is the feed's default.
  */
