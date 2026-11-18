@@ -398,7 +398,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -2823,6 +2823,7 @@ export default function ChatPage() {
                       <DocumentViewerPanel
                         docId={activeTabId}
                         onOpenDocument={openReaderDocument}
+                        onStepDocument={stepTab}
                         readerScroll={readerScroll}
                       />
                     )}
