@@ -5,6 +5,7 @@ import {
   columnName,
   csvField,
   identifierColumns,
+  isIdentifierHeader,
   layoutCells,
   padRows,
   parseNumericCell,
@@ -136,10 +137,20 @@ describe("identifierColumns", () => {
   it("keeps section, citation and id columns as text, by header", () => {
     const header = [
       "Section Number", "MCL", "§", "Citation", "Rule", "Bill number", "Public Act No.", "ID", "Employee ID",
+      "MCL section", "Sections", "Docket #", "Zip code",
       "Cost ($ millions)", "Bills passed", "Number of employees", "Impact", "Year",
       "Citations issued", "Number of rules", "Sections amended", "Dockets filed", "Bill count",
     ];
-    assert.deepEqual([...identifierColumns([header])].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.deepEqual(
+      [...identifierColumns([header])].sort((a, b) => a - b),
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    );
+  });
+
+  it("reads any other word in the header as a quantity, singular or plural", () => {
+    for (const header of ["Citation issued", "Rule adopted", "Bill passed", "Docket filed", "Section amended", "Number", "No."]) {
+      assert.equal(isIdentifierHeader(header), false, header);
+    }
   });
 
   it("keeps a column with a lettered section number as text", () => {

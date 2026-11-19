@@ -178,12 +178,31 @@ const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-// A header that names identifiers: it starts with one ("Section", "MCL", "§",
-// "Citation", "Rule", "Bill number", "Public Act No.") or ends in "ID". A count
-// of them ("Citations issued", "Number of rules", "Bill count") is a quantity.
-const IDENTIFIER_HEADER =
-  /^(?:§|(?:mcl|section|citation|statute|rule|docket|bill|public act|act|id|zip|phone)\b)|\bid$/i;
-const COUNT_HEADER = /\b(?:count|total|number of|amount)\b/i;
+// Words that name an identifier, and words that only qualify one ("number" in
+// "Section number"). A header made of these alone names identifiers.
+const IDENTIFIER_NOUNS = new Set(["§", "mcl", "section", "citation", "statute", "rule", "docket", "bill", "act", "zip", "phone"]);
+const IDENTIFIER_QUALIFIERS = new Set(["public", "number", "no", "#", "id", "ref", "reference", "code"]);
+
+/**
+ * A header that names identifiers: every word is one of the words above
+ * ("Section", "MCL section", "§", "Bill No.", "Public Act No.", "Docket #"),
+ * with at least one noun, or it ends in "ID" ("Employee ID"). Any other word
+ * makes it a quantity: "Citation issued", "Bills passed", "Number of rules".
+ */
+export function isIdentifierHeader(header: string): boolean {
+  if (/\bid\s*$/i.test(header)) return true;
+  const words = header
+    .toLowerCase()
+    .replace(/[.:,()]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    // "Sections", "Bills", "Nos." name the same thing as the singular.
+    .map((word) => (word.length > 2 ? word.replace(/s$/, "") : word));
+  return (
+    words.some((word) => IDENTIFIER_NOUNS.has(word)) &&
+    words.every((word) => IDENTIFIER_NOUNS.has(word) || IDENTIFIER_QUALIFIERS.has(word))
+  );
+}
 // A section number with a letter in it: "18.1364a", "712A.1".
 const LETTERED_SECTION = /^(?=.*[a-z])\d+[a-z]*\.\d+[a-z]*$/i;
 
@@ -196,7 +215,7 @@ export function identifierColumns(rows: TableRows): Set<number> {
   const columns = new Set<number>();
   const [header = [], ...body] = rows;
   header.forEach((name, c) => {
-    if (IDENTIFIER_HEADER.test(name) && !COUNT_HEADER.test(name)) columns.add(c);
+    if (isIdentifierHeader(name)) columns.add(c);
   });
   for (const row of body) {
     row.forEach((value, c) => {
