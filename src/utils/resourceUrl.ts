@@ -78,13 +78,21 @@ export function titleFromUrl(url: string, fallback?: string): string {
 }
 
 /**
- * The spellings one page's URL is stored under: with and without a trailing
- * slash. A link the browser resolved reads "https://example.com/", while the
- * same page saved from a typed URL reads "https://example.com" (PIP-965).
+ * The spellings one page's URL is stored under: its path with and without a
+ * trailing slash, keeping any query and fragment. A link the browser resolved
+ * reads "https://example.com/", while the same page saved from a typed URL
+ * reads "https://example.com" (PIP-965).
  */
 export function sameUrlVariants(url: string): string[] {
   const trimmed = url.trim();
   if (!trimmed) return [];
-  const other = trimmed.endsWith("/") ? trimmed.replace(/\/+$/, "") : `${trimmed}/`;
-  return other && other !== trimmed ? [trimmed, other] : [trimmed];
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return [trimmed];
+  }
+  const { origin, pathname, search, hash } = parsed;
+  const toggled = pathname.endsWith("/") ? pathname.replace(/\/+$/, "") : `${pathname}/`;
+  return [...new Set([trimmed, `${origin}${pathname}${search}${hash}`, `${origin}${toggled}${search}${hash}`])];
 }

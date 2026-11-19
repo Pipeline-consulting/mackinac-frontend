@@ -21,6 +21,8 @@ export interface ResourcePanelSessionState {
   archivedAt: string | null;
   archivePdfPath: string | null;
   archiveText: string | null;
+  /** The snapshot was read and has something to show, so reopening skips the lookup. */
+  archiveReady: boolean;
 }
 
 interface ResourcePanelContextValue {
@@ -38,6 +40,7 @@ const EMPTY_SESSION: ResourcePanelSessionState = {
   archivedAt: null,
   archivePdfPath: null,
   archiveText: null,
+  archiveReady: false,
 };
 
 const ResourcePanelContext = createContext<ResourcePanelContextValue | undefined>(
