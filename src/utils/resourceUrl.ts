@@ -76,3 +76,15 @@ export function titleFromUrl(url: string, fallback?: string): string {
     return "Resource";
   }
 }
+
+/**
+ * The spellings one page's URL is stored under: with and without a trailing
+ * slash. A link the browser resolved reads "https://example.com/", while the
+ * same page saved from a typed URL reads "https://example.com" (PIP-965).
+ */
+export function sameUrlVariants(url: string): string[] {
+  const trimmed = url.trim();
+  if (!trimmed) return [];
+  const other = trimmed.endsWith("/") ? trimmed.replace(/\/+$/, "") : `${trimmed}/`;
+  return other && other !== trimmed ? [trimmed, other] : [trimmed];
+}

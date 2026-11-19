@@ -17,6 +17,8 @@ export interface ResourcePanelResource {
 export interface ResourcePanelSessionState {
   scrollTop: number;
   archiveId: string | null;
+  /** When the snapshot was taken, for the "Saved snapshot from …" line. */
+  archivedAt: string | null;
   archivePdfPath: string | null;
   archiveText: string | null;
 }
@@ -33,6 +35,7 @@ interface ResourcePanelContextValue {
 const EMPTY_SESSION: ResourcePanelSessionState = {
   scrollTop: 0,
   archiveId: null,
+  archivedAt: null,
   archivePdfPath: null,
   archiveText: null,
 };

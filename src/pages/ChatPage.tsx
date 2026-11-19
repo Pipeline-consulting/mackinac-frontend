@@ -374,7 +374,7 @@ export default function ChatPage() {
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const { highlights } = useHighlights();
-  const { openResource } = useResourcePanel();
+  const { openResource, isOpen: isResourcePanelOpen } = useResourcePanel();
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -2740,7 +2740,9 @@ export default function ChatPage() {
   return (
     <div className="h-screen flex bg-background overflow-hidden">
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
-        {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
+        {/* Hidden under side panels: at z-70 it would draw over their headers
+            (the resource panel's "Open in new tab" and close, PIP-965). */}
+        {!isDocumentPanelOpen && !isHighlightDrawerOpen && !isResourcePanelOpen && (
           <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
             {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
             {conversationId && !isSharedView && (
