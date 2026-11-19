@@ -123,7 +123,7 @@ export function parseNumericCell(text: string): NumericCell | null {
   let format: string | null = null;
   if (percent) {
     value /= 100;
-    format = `0${fraction}%`;
+    format = `${grouped ? "#,##0" : "0"}${fraction}%`;
   } else if (dollar) {
     format = `"$"${grouped ? "#,##0" : "0"}${fraction}`;
   } else if (grouped) {
@@ -180,20 +180,23 @@ const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
 // Words that name an identifier, and words that only qualify one ("number" in
 // "Section number"). A header made of these alone names identifiers.
-const IDENTIFIER_NOUNS = new Set(["§", "mcl", "section", "citation", "statute", "rule", "docket", "bill", "act", "zip", "phone"]);
+const IDENTIFIER_NOUNS = new Set(["§", "§§", "mcl", "section", "sec", "citation", "statute", "rule", "docket", "bill", "act", "zip", "phone"]);
 const IDENTIFIER_QUALIFIERS = new Set(["public", "number", "no", "#", "id", "ref", "reference", "code"]);
 
 /**
  * A header that names identifiers: every word is one of the words above
- * ("Section", "MCL section", "§", "Bill No.", "Public Act No.", "Docket #"),
- * with at least one noun, or it ends in "ID" ("Employee ID"). Any other word
- * makes it a quantity: "Citation issued", "Bills passed", "Number of rules".
+ * ("Section", "MCL Sec.", "Section(s)", "Statute/Section", "§§", "Bill No.",
+ * "Public Act No.", "Docket #"), with at least one noun, or it ends in "ID"
+ * ("Employee ID"). Any other word makes it a quantity: "Citation issued",
+ * "Bills passed", "Number of rules".
  */
 export function isIdentifierHeader(header: string): boolean {
   if (/\bid\s*$/i.test(header)) return true;
   const words = header
     .toLowerCase()
-    .replace(/[.:,()]/g, " ")
+    // "Section(s)" is "Section"; "Statute/Section" is two words.
+    .replace(/\(s\)/g, "")
+    .replace(/[.:,()/]/g, " ")
     .split(/\s+/)
     .filter(Boolean)
     // "Sections", "Bills", "Nos." name the same thing as the singular.
@@ -203,13 +206,24 @@ export function isIdentifierHeader(header: string): boolean {
     words.every((word) => IDENTIFIER_NOUNS.has(word) || IDENTIFIER_QUALIFIERS.has(word))
   );
 }
-// A section number with a letter in it: "18.1364a", "712A.1".
-const LETTERED_SECTION = /^(?=.*[a-z])\d+[a-z]*\.\d+[a-z]*$/i;
+// Shaped like a section number: "18.1364", "18.1364a", "18.1364aa", "712A.1".
+const SECTION_SHAPE = /^\d+[a-z]{0,2}\.\d+[a-z]{0,2}$/i;
+
+/**
+ * A column of section numbers, known by its values: most of them are shaped
+ * like section numbers, and at least one has a letter ("18.1364a"). One
+ * "2.5M" among plain numbers is not enough to turn the column into text.
+ */
+function holdsSectionNumbers(values: string[]): boolean {
+  const filled = values.filter(Boolean);
+  const sections = filled.filter((value) => SECTION_SHAPE.test(value));
+  return sections.some((value) => /[a-z]/i.test(value)) && sections.length * 2 > filled.length;
+}
 
 /**
  * Columns whose numbers are identifiers, kept as text: MCL 324.10 is not
- * 324.1, and it comes after 324.9. Known by the header, or by a lettered
- * section number anywhere in the column.
+ * 324.1, and it comes after 324.9. Known by the header, or by a column that
+ * holds mostly section numbers.
  */
 export function identifierColumns(rows: TableRows): Set<number> {
   const columns = new Set<number>();
@@ -217,11 +231,9 @@ export function identifierColumns(rows: TableRows): Set<number> {
   header.forEach((name, c) => {
     if (isIdentifierHeader(name)) columns.add(c);
   });
-  for (const row of body) {
-    row.forEach((value, c) => {
-      if (LETTERED_SECTION.test(value)) columns.add(c);
-    });
-  }
+  header.forEach((_, c) => {
+    if (holdsSectionNumbers(body.map((row) => row[c] ?? ""))) columns.add(c);
+  });
   return columns;
 }
 

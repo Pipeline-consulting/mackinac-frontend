@@ -110,6 +110,7 @@ describe("parseNumericCell", () => {
     assert.deepEqual(parseNumericCell("-$45.10"), { value: -45.1, format: '"$"0.00' });
     assert.deepEqual(parseNumericCell("12%"), { value: 0.12, format: "0%" });
     assert.deepEqual(parseNumericCell("4.5%"), { value: 0.045, format: "0.0%" });
+    assert.deepEqual(parseNumericCell("1,200%"), { value: 12, format: "#,##0%" });
   });
 
   it("leaves codes, ids and words as text", () => {
@@ -145,6 +146,23 @@ describe("identifierColumns", () => {
       [...identifierColumns([header])].sort((a, b) => a - b),
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
+  });
+
+  it("reads short and combined section headers as identifiers", () => {
+    for (const header of ["MCL Sec.", "Sec.", "Secs.", "Section(s)", "Statute/Section", "§§"]) {
+      assert.equal(isIdentifierHeader(header), true, header);
+    }
+  });
+
+  it("does not turn a number column into text for one value with a unit", () => {
+    assert.deepEqual([...identifierColumns([["Program", "Cost"], ["A", "2.5M"], ["B", "1,200"]])], []);
+    assert.deepEqual([...identifierColumns([["Ratio"], ["1.5x"], ["2"], ["3"]])], []);
+  });
+
+  it("knows a column of section numbers by most of its values", () => {
+    assert.deepEqual([...identifierColumns([["Ref"], ["18.1364"], ["18.1364aa"], ["18.1365"]])], [0]);
+    // All plain decimals: numbers, not sections.
+    assert.deepEqual([...identifierColumns([["Ref"], ["18.1364"], ["18.1365"]])], []);
   });
 
   it("reads any other word in the header as a quantity, singular or plural", () => {
