@@ -51,18 +51,36 @@ async function readSnapshot(
   return { archiveId, archivedAt, pdfPath, text };
 }
 
-/** The user's latest snapshot of this URL (any trailing-slash spelling), if they took one before. */
-async function findEarlierSnapshot(userId: string, url: string) {
+/** Earlier snapshots read before giving up: a few, newest first. */
+const EARLIER_SNAPSHOTS_TRIED = 5;
+
+/**
+ * The user's newest snapshot of this URL (any trailing-slash spelling) that
+ * has something to show. A newer one that is empty or unreadable (a capture
+ * that failed still leaves a row) falls back to the one before it.
+ */
+async function findEarlierSnapshot(userId: string, url: string): Promise<Snapshot | null> {
   const { data, error } = await supabase
     .from("url_archives")
     .select("id, archived_at, storage_path")
     .eq("user_id", userId)
     .in("original_url", sameUrlVariants(url))
     .order("archived_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(EARLIER_SNAPSHOTS_TRIED);
   if (error) throw new Error(error.message);
-  return data;
+  for (const row of data ?? []) {
+    try {
+      const found = await readSnapshot(
+        row.id as string,
+        (row.archived_at as string | null) ?? null,
+        row.storage_path as string | null
+      );
+      if (found) return found;
+    } catch (err) {
+      console.warn("Skipping an earlier snapshot that could not be read", err);
+    }
+  }
+  return null;
 }
 
 /**
@@ -71,8 +89,17 @@ async function findEarlierSnapshot(userId: string, url: string) {
  */
 const pendingCaptures = new Map<string, Promise<Snapshot | null>>();
 
+/** A capture running for this page under any trailing-slash spelling of its URL. */
+function pendingCaptureFor(url: string): Promise<Snapshot | null> | undefined {
+  for (const variant of sameUrlVariants(url)) {
+    const pending = pendingCaptures.get(variant);
+    if (pending) return pending;
+  }
+  return undefined;
+}
+
 function captureOnce(url: string, title: string): Promise<Snapshot | null> {
-  const pending = pendingCaptures.get(url);
+  const pending = pendingCaptureFor(url);
   if (pending) return pending;
   const capture = (async () => {
     const { data, error } = await supabase.functions.invoke("archive-url", {
@@ -186,16 +213,13 @@ export function ExternalResourcePreview({
   useEffect(() => {
     if (snapshot) return;
     const request = ++requestRef.current;
-    if (pendingCaptures.has(url)) {
+    if (pendingCaptureFor(url)) {
       runCapture(request, false);
       return;
     }
     (async () => {
       try {
-        const earlier = userId ? await findEarlierSnapshot(userId, url) : null;
-        const found = earlier
-          ? await readSnapshot(earlier.id as string, (earlier.archived_at as string | null) ?? null, earlier.storage_path as string | null)
-          : null;
+        const found = userId ? await findEarlierSnapshot(userId, url) : null;
         if (request !== requestRef.current) return;
         if (found) show(found);
         else setStatus("choose");
