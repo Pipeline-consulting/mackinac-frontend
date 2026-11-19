@@ -121,6 +121,25 @@ function setFontWeights(container: HTMLElement) {
   });
 }
 
+/**
+ * A table with its styles stripped has no borders, so Word and Gmail show its
+ * cells as loose lines of text (Apple Notes draws a grid of its own). Give
+ * every table a plain grid outright, as with the font weights.
+ */
+function setTableBorders(container: HTMLElement) {
+  container.querySelectorAll<HTMLElement>("table").forEach((table) => {
+    // The attribute is for clients that ignore CSS borders on tables.
+    table.setAttribute("border", "1");
+    table.style.borderCollapse = "collapse";
+  });
+  container.querySelectorAll<HTMLElement>("th, td").forEach((cell) => {
+    cell.style.border = "1px solid #a6a6a6";
+    cell.style.padding = "4px 8px";
+    cell.style.verticalAlign = "top";
+    if (cell.tagName === "TH") cell.style.textAlign = "left";
+  });
+}
+
 function unwrap(el: Element) {
   el.replaceWith(...Array.from(el.childNodes));
 }
@@ -252,6 +271,7 @@ export function buildCopyPayload(
   }
 
   setFontWeights(container);
+  setTableBorders(container);
   return { html: container.innerHTML, text };
 }
 
