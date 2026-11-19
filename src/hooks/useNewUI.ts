@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { canSeeNewUI } from "../lib/roles";
+import { canSeeNewUI } from "../lib/newUI";
 
 /**
- * New UI flag (PIP-1565). Users with the `new_ui` role see a "New UI" switch
- * in the sidebar; everyone else never sees the switch or the new UI.
+ * New UI flag (PIP-1565). Users whose email is in VITE_NEW_UI_EMAILS see a
+ * "New UI" switch in Settings -> Account; everyone else never sees the switch
+ * or the new UI.
  *
  * Usage: `const { enabled } = useNewUI(); return enabled ? <New /> : <Current />;`
  *

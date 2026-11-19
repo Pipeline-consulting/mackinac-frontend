@@ -37,7 +37,6 @@ import { canAccessBillTracker } from "@/lib/roles";
 import { useRadarBadgeCount } from "@/hooks/useExpertFlags";
 import { badgeLabel } from "@/lib/expertFlags";
 import { useNewUI } from "@/hooks/useNewUI";
-import { Switch } from "./ui/switch";
 
 export function Sidebar() {
   const location = useLocation();
@@ -208,23 +207,11 @@ export function Sidebar() {
 
           {/* Notifications + Feedback - positioned at bottom of nav, above user section */}
           <div className="mt-auto flex flex-col items-center">
-            {/* New UI switch (PIP-1565): only users with the new_ui role see it. */}
-            {newUI.canSeeToggle && (
-              <div className="flex flex-col items-center gap-1 mb-3 text-sidebar-foreground">
-                {/* Placeholder until the redesign (PIP-1561) lands. */}
-                {newUI.enabled && (
-                  <span className="rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white">
-                    Preview
-                  </span>
-                )}
-                <Switch
-                  checked={newUI.enabled}
-                  onCheckedChange={newUI.setEnabled}
-                  className="scale-75"
-                  aria-label="Use the new UI"
-                />
-                <span className="text-[10px] font-medium opacity-60">New UI</span>
-              </div>
+            {/* PIP-1565 placeholder until the redesign (PIP-1561) lands. */}
+            {newUI.enabled && (
+              <span className="mb-3 rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white">
+                Preview
+              </span>
             )}
             <NotificationsPopout />
             <HoverCard openDelay={100} closeDelay={200}>
