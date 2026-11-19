@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
+import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon, Sparkles } from "lucide-react";
 import { StandardTable, type ColumnDef } from '@/components/standard-table';
 import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
@@ -727,6 +727,26 @@ export default function SettingsPage() {
         </div>
 
         <TabsContent value="account" className="mt-6 space-y-6 max-w-7xl mx-auto px-6">
+          {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this bar. */}
+          {newUI.canSeeToggle && (
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-shakespeare-200 bg-shakespeare-50 px-4 py-3">
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-shakespeare-700" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium">New UI preview</p>
+                  <p className="text-sm text-muted-foreground">
+                    Try the redesign while it's being built. Only you see this, and it applies to this browser.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={newUI.enabled}
+                onCheckedChange={newUI.setEnabled}
+                aria-label="Use the new UI"
+              />
+            </div>
+          )}
+
           {/* Profile Section */}
           <Card>
             <CardHeader>
@@ -853,30 +873,6 @@ export default function SettingsPage() {
               </form>
             </CardContent>
           </Card>
-
-          {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this card. */}
-          {newUI.canSeeToggle && (
-            <Card>
-              <CardHeader>
-                <CardTitle>New UI</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-medium">Use the new UI</p>
-                    <p className="text-sm text-muted-foreground">
-                      Preview the redesign while it is being built. Only listed testers see this setting. It applies to this browser.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={newUI.enabled}
-                    onCheckedChange={newUI.setEnabled}
-                    aria-label="Use the new UI"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
         </TabsContent>
         
         {isCurrentUserAdmin && (
