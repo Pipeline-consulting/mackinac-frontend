@@ -15,7 +15,8 @@ import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
 import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
-import { canAccessBillTracker, canSeeNewUI } from "../lib/roles";
+import { canAccessBillTracker } from "../lib/roles";
+import { useNewUI } from "../hooks/useNewUI";
 
 interface TeamMember {
   id: string;
@@ -62,6 +63,7 @@ export default function SettingsPage() {
   
   // Check if current user is admin
   const isCurrentUserAdmin = user?.roles?.includes('admin') || false;
+  const newUI = useNewUI();
 
   // Load team members from database
   useEffect(() => {
@@ -518,54 +520,17 @@ export default function SettingsPage() {
     }
   };
 
-  // PIP-1565: new_ui lets a tester see the "New UI" switch in the sidebar.
-  const handleNewUIToggle = async (member: TeamMember, enabled: boolean) => {
-    if (!beginMemberUpdate(member.id)) {
-      return;
-    }
-
-    const previous = member;
-    const nextRoles = enabled
-      ? [...new Set([...member.roles, 'new_ui'])]
-      : member.roles.filter((role) => role !== 'new_ui');
-    patchMember(member.id, (current) => withRoles(current, nextRoles));
-
-    try {
-      const { error } = await supabase.functions.invoke('manage-user-roles', {
-        body: {
-          action: enabled ? 'assign' : 'revoke',
-          target_user_id: member.id,
-          role: 'new_ui'
-        }
-      });
-      if (error) throw error;
-      // Update the signed-in user only after the write: changing `user` reloads
-      // this table, and an earlier reload would read the old roles.
-      if (member.id === user?.id) {
-        updateUser({ roles: nextRoles });
-      }
-      toast.success(enabled ? 'New UI access granted' : 'New UI access revoked');
-    } catch (error) {
-      console.error('Error updating New UI access:', error);
-      patchMember(member.id, () => previous);
-      toast.error('Failed to update New UI access');
-    } finally {
-      endMemberUpdate(member.id);
-    }
-  };
-
   const visibleMembers = () =>
     teamMembers.filter(member => !hiddenUserEmails.includes(member.email));
 
   const handleCopyUserList = async () => {
     const rows = [
-      'name,email,admin,bill_tracker,new_ui',
+      'name,email,admin,bill_tracker',
       ...visibleMembers().map(member => {
         const admin = member.isAdmin ? 'yes' : 'no';
         const billTracker = canAccessBillTracker(member) ? 'yes' : 'no';
-        const newUI = canSeeNewUI(member) ? 'yes' : 'no';
         const escapedName = `"${member.name.replace(/"/g, '""')}"`;
-        return `${escapedName},${member.email},${admin},${billTracker},${newUI}`;
+        return `${escapedName},${member.email},${admin},${billTracker}`;
       }),
     ];
     try {
@@ -714,19 +679,6 @@ export default function SettingsPage() {
           onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
           onClick={(e) => e.stopPropagation()}
           aria-label={`Bill Tracker access for ${member.name}`}
-        />
-      ),
-    },
-    {
-      id: 'new_ui',
-      header: 'New UI',
-      cell: (member) => (
-        <Switch
-          checked={canSeeNewUI(member)}
-          disabled={!isCurrentUserAdmin}
-          onCheckedChange={(checked) => handleNewUIToggle(member, checked)}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={`New UI access for ${member.name}`}
         />
       ),
     },
@@ -901,6 +853,30 @@ export default function SettingsPage() {
               </form>
             </CardContent>
           </Card>
+
+          {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this card. */}
+          {newUI.canSeeToggle && (
+            <Card>
+              <CardHeader>
+                <CardTitle>New UI</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">Use the new UI</p>
+                    <p className="text-sm text-muted-foreground">
+                      Preview the redesign while it is being built. Only listed testers see this setting. It applies to this browser.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={newUI.enabled}
+                    onCheckedChange={newUI.setEnabled}
+                    aria-label="Use the new UI"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
         
         {isCurrentUserAdmin && (
