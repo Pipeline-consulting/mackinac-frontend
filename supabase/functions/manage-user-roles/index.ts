@@ -12,7 +12,7 @@ const corsHeaders = {
 interface RoleManagementRequest {
   action: 'assign' | 'revoke' | 'list' | 'delete' | 'create';
   target_user_id?: string;
-  role?: 'admin' | 'user' | 'bill_tracker';
+  role?: 'admin' | 'user' | 'bill_tracker' | 'new_ui';
   email?: string;
   name?: string;
 }

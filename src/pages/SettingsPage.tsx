@@ -15,7 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
 import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
-import { canAccessBillTracker } from "../lib/roles";
+import { canAccessBillTracker, canSeeNewUI } from "../lib/roles";
 
 interface TeamMember {
   id: string;
@@ -493,9 +493,6 @@ export default function SettingsPage() {
       ? [...new Set([...member.roles, 'bill_tracker'])]
       : member.roles.filter((role) => role !== 'bill_tracker');
     patchMember(member.id, (current) => withRoles(current, nextRoles));
-    if (member.id === user?.id) {
-      updateUser({ roles: nextRoles });
-    }
 
     try {
       const { error } = await supabase.functions.invoke('manage-user-roles', {
@@ -506,14 +503,52 @@ export default function SettingsPage() {
         }
       });
       if (error) throw error;
+      // Update the signed-in user only after the write: changing `user` reloads
+      // this table, and an earlier reload would read the old roles.
+      if (member.id === user?.id) {
+        updateUser({ roles: nextRoles });
+      }
       toast.success(enabled ? 'Bill Tracker access granted' : 'Bill Tracker access revoked');
     } catch (error) {
       console.error('Error updating Bill Tracker access:', error);
       patchMember(member.id, () => previous);
-      if (member.id === user?.id) {
-        updateUser({ roles: previous.roles });
-      }
       toast.error('Failed to update Bill Tracker access');
+    } finally {
+      endMemberUpdate(member.id);
+    }
+  };
+
+  // PIP-1565: new_ui lets a tester see the "New UI" switch in the sidebar.
+  const handleNewUIToggle = async (member: TeamMember, enabled: boolean) => {
+    if (!beginMemberUpdate(member.id)) {
+      return;
+    }
+
+    const previous = member;
+    const nextRoles = enabled
+      ? [...new Set([...member.roles, 'new_ui'])]
+      : member.roles.filter((role) => role !== 'new_ui');
+    patchMember(member.id, (current) => withRoles(current, nextRoles));
+
+    try {
+      const { error } = await supabase.functions.invoke('manage-user-roles', {
+        body: {
+          action: enabled ? 'assign' : 'revoke',
+          target_user_id: member.id,
+          role: 'new_ui'
+        }
+      });
+      if (error) throw error;
+      // Update the signed-in user only after the write: changing `user` reloads
+      // this table, and an earlier reload would read the old roles.
+      if (member.id === user?.id) {
+        updateUser({ roles: nextRoles });
+      }
+      toast.success(enabled ? 'New UI access granted' : 'New UI access revoked');
+    } catch (error) {
+      console.error('Error updating New UI access:', error);
+      patchMember(member.id, () => previous);
+      toast.error('Failed to update New UI access');
     } finally {
       endMemberUpdate(member.id);
     }
@@ -524,12 +559,13 @@ export default function SettingsPage() {
 
   const handleCopyUserList = async () => {
     const rows = [
-      'name,email,admin,bill_tracker',
+      'name,email,admin,bill_tracker,new_ui',
       ...visibleMembers().map(member => {
         const admin = member.isAdmin ? 'yes' : 'no';
         const billTracker = canAccessBillTracker(member) ? 'yes' : 'no';
+        const newUI = canSeeNewUI(member) ? 'yes' : 'no';
         const escapedName = `"${member.name.replace(/"/g, '""')}"`;
-        return `${escapedName},${member.email},${admin},${billTracker}`;
+        return `${escapedName},${member.email},${admin},${billTracker},${newUI}`;
       }),
     ];
     try {
@@ -678,6 +714,19 @@ export default function SettingsPage() {
           onCheckedChange={(checked) => handleBillTrackerToggle(member, checked)}
           onClick={(e) => e.stopPropagation()}
           aria-label={`Bill Tracker access for ${member.name}`}
+        />
+      ),
+    },
+    {
+      id: 'new_ui',
+      header: 'New UI',
+      cell: (member) => (
+        <Switch
+          checked={canSeeNewUI(member)}
+          disabled={!isCurrentUserAdmin}
+          onCheckedChange={(checked) => handleNewUIToggle(member, checked)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`New UI access for ${member.name}`}
         />
       ),
     },
