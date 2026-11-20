@@ -2,6 +2,27 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.39 (2026-11-21)
+
+### Highlights
+- **Sign-in and other edge functions keep working after a deploy:** every edge function imported `npm:@sentry/deno` with no version. Version 11.16.0, released on 20 Nov, made every function that loads Sentry crash at startup, including sign-in (`send-otp`, `verify-otp`), password reset, `archive-url`, `manage-user-roles` and Ask-an-Expert. The v0.3.38 deploy picked it up. Production was fixed by hand the same evening; this pins `npm:@sentry/deno@11.15.0` in `supabase/functions/_shared/sentry.ts` so the next deploy does not bring 11.16.0 back.
+- **The `vector_pilot` search index is dropped before the Pinecone copy:** about 848,000 vectors are about to be copied into `vector_pilot`. With its search index in place, every row would also update the index, which makes the copy slow and keeps the production database busy. Nothing reads `vector_pilot` yet, so users see no change. The index is built again in phase 2.
+
+### Technical details
+- Full commit range: `v0.3.38..v0.3.39`
+- Diff summary: 2 files changed, 18 insertions(+), 1 deletion(-).
+- Edge functions: `supabase/functions/_shared/sentry.ts` imports `npm:@sentry/deno@11.15.0`.
+- Migration `20261121120000_vector_pilot_drop_hnsw_for_bulk_load.sql` drops only `vector_pilot_embedding_hnsw_idx`, before the Pinecone copy into `vector_pilot`. It changes no rows, and nothing in the app reads that table yet. Apply it to staging first, then production. The index is built again in phase 2, before chat reads pgvector.
+
+### Commits
+- `538ba54` - Pin `@sentry/deno` to 11.15.0; 11.16.0 crashes every edge function at startup.
+- `4152096` - Drop the `vector_pilot` search index before the Pinecone copy (PR #246).
+
+### Deployment notes
+- **Deploy Supabase production** applies the migration (it only drops `vector_pilot_embedding_hnsw_idx`; no rows change) and redeploys the edge functions with the pin. Staging already has the migration.
+- After the deploy, check that OPTIONS on `send-otp` answers 200.
+- No Netlify env change.
+
 ## v0.3.38 (2026-11-20)
 
 ### Highlights
