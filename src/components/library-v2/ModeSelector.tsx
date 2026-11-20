@@ -13,15 +13,16 @@ const tabs: { value: LibraryMode; label: string; shortLabel?: string }[] = [
 
 export function ModeSelector({ selectedMode, onChange }: ModeSelectorProps) {
   return (
-    <div className="flex gap-6">
+    <div className="inline-flex h-10 items-center rounded-[10px] bg-muted p-1">
       {tabs.map(tab => (
         <button
           key={tab.value}
           onClick={() => onChange(tab.value)}
-          className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+          aria-pressed={selectedMode === tab.value}
+          className={`h-8 rounded-[8px] px-3 text-sm font-medium transition-colors ${
             selectedMode === tab.value
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'bg-card text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
           <span className="sm:hidden">{tab.shortLabel || tab.label}</span>

@@ -488,7 +488,7 @@ export default function HomePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className="mx-auto w-full max-w-[1394px] shrink-0 space-y-4 px-6 pb-4 pt-6">
+      <div className="mx-auto w-full max-w-[1394px] shrink-0 space-y-6 px-6 pb-4 pt-12 md:px-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">Library</h1>
@@ -503,11 +503,69 @@ export default function HomePage() {
             onChange={handleLibraryModeChange}
           />
         </div>
-        {libraryMode !== "recent" && <HeaderControls />}
+        {libraryMode !== "recent" && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-[280px] flex-1">
+              <HeaderControls />
+            </div>
+            {isMACSource && (
+              <MACNavigation
+                compact
+                departments={macDepartments}
+                bureaus={macBureaus}
+                selectedDepartment={selectedDepartment}
+                selectedBureau={selectedBureau}
+                onDepartmentChange={handleMACDepartmentChange}
+                onBureauChange={handleMACBureauChange}
+                isLoading={dropdownLoading}
+                documentCount={totalCount}
+              />
+            )}
+            {isMCLSource && (
+              <MCLNavigation
+                compact
+                chapters={mclChapters}
+                statutes={mclStatutes}
+                sections={mclSections}
+                selectedChapter={selectedChapter}
+                selectedStatute={selectedStatute}
+                selectedSection={selectedSection}
+                onChapterChange={handleMCLChapterChange}
+                onStatuteChange={handleMCLStatuteChange}
+                onSectionChange={handleMCLSectionChange}
+                isLoading={dropdownLoading}
+                documentCount={totalCount}
+                onSaveChapter={() => {
+                  const chapter = mclChapters.find((c) => c.chapter === selectedChapter);
+                  if (!chapter) return;
+                  setBulkSaveTarget({
+                    kind: 'chapter',
+                    chapter: selectedChapter,
+                    title: `MCL Chapter ${selectedChapter}${chapter.description ? ` — ${chapter.description}` : ''}`,
+                    sectionCount: chapter.count,
+                  });
+                  setBulkSaveDialogOpen(true);
+                }}
+                onSaveStatute={() => {
+                  const statute = mclStatutes.find((s) => s.statute === selectedStatute);
+                  if (!statute || !selectedChapter) return;
+                  setBulkSaveTarget({
+                    kind: 'act',
+                    chapter: selectedChapter,
+                    actName: selectedStatute,
+                    title: `${selectedStatute}${statute.description ? ` — ${statute.description}` : ''}`,
+                    sectionCount: statute.count,
+                  });
+                  setBulkSaveDialogOpen(true);
+                }}
+              />
+            )}
+          </div>
+        )}
       </div>
       
       {/* Main Content */}
-      <div className="mx-auto flex w-full max-w-[1394px] flex-1 min-h-0 gap-4 overflow-hidden px-6 pb-6">
+      <div className="mx-auto flex w-full max-w-[1394px] flex-1 min-h-0 gap-4 overflow-hidden px-6 pb-6 md:px-12">
         {libraryMode === 'recent' ? (
           <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
             <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
@@ -515,7 +573,7 @@ export default function HomePage() {
         ) : (
           <>
             {/* Left Panel - Navigation (+ document list when doc viewer is open) */}
-            {(isMACSource || isMCLSource) && (
+            {hasOpenTabs && (isMACSource || isMCLSource) && (
               <div className="w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden">
                 {isMACSource && (
                   <MACNavigation

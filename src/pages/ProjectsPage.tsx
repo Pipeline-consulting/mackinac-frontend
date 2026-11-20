@@ -13,6 +13,7 @@ import { formatDistanceToNow } from "date-fns";
 export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [projectScope, setProjectScope] = useState<"all" | "shared">("all");
   const {
     projects,
     getProjectDocuments,
@@ -36,6 +37,7 @@ export default function ProjectsPage() {
 
   const sortedProjects = [...projects]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .filter((project) => projectScope === "all" || project.userId !== user?.id)
     .filter((p) => p.title.toLowerCase().includes(search.toLowerCase()));
 
   const data = sortedProjects.map((p) => ({
@@ -48,7 +50,7 @@ export default function ProjectsPage() {
   }));
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-8">
+    <div className="h-full overflow-y-auto px-6 pb-10 pt-12 md:px-12">
       <div className="mx-auto w-full max-w-[1394px] space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -64,6 +66,24 @@ export default function ProjectsPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex h-10 items-center rounded-[10px] bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => setProjectScope("all")}
+              aria-pressed={projectScope === "all"}
+              className={`h-8 rounded-[8px] px-3 text-sm transition-colors ${projectScope === "all" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              All projects
+            </button>
+            <button
+              type="button"
+              onClick={() => setProjectScope("shared")}
+              aria-pressed={projectScope === "shared"}
+              className={`h-8 rounded-[8px] px-3 text-sm transition-colors ${projectScope === "shared" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Shared with me
+            </button>
+          </div>
           <div className="relative w-full max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -73,9 +93,6 @@ export default function ProjectsPage() {
               className="h-10 rounded-[10px] bg-card pl-9"
             />
           </div>
-          <span className="text-sm text-muted-foreground">
-            {data.length} {data.length === 1 ? "project" : "projects"}
-          </span>
         </div>
 
         {data.length > 0 ? (
@@ -113,19 +130,21 @@ export default function ProjectsPage() {
                       {project.description || "No description yet"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span>{project.docCount} docs</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.linkCount} links</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.fileCount} files</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.highlightsCount} highlights</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.notesCount} notes</span>
-                  </div>
-                  <div className="border-t border-border pt-3 text-xs text-muted-foreground">
-                    Updated {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                  <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span>{project.docCount} docs</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{project.linkCount} links</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{project.fileCount} files</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{project.highlightsCount} highlights</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{project.notesCount} notes</span>
+                    </div>
+                    <span className="shrink-0 whitespace-nowrap">
+                      {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                    </span>
                   </div>
                 </div>
               </button>

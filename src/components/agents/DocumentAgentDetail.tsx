@@ -383,7 +383,7 @@ Guidelines:
       </div>
 
       {/* Save bar */}
-      <div className="shrink-0 border-t bg-white -mx-6 px-6 py-2 flex items-center justify-end gap-2">
+      <div className="shrink-0 border-t border-border bg-background -mx-6 px-6 py-2 flex items-center justify-end gap-2">
         {hasUnsavedChanges && (
           <Button variant="outline" onClick={handleCancelChanges}>Cancel</Button>
         )}

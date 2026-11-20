@@ -12,6 +12,7 @@ interface MACNavigationProps {
   isLoading?: boolean;
   documentCount?: number;
   searchSlot?: React.ReactNode;
+  compact?: boolean;
 }
 
 export function MACNavigation({
@@ -23,7 +24,8 @@ export function MACNavigation({
   onBureauChange,
   isLoading = false,
   documentCount = 0,
-  searchSlot
+  searchSlot,
+  compact = false
 }: MACNavigationProps) {
   // Transform data for Combobox
   const departmentOptions: ComboboxOption[] = departments.map(dept => ({
@@ -39,8 +41,8 @@ export function MACNavigation({
   }));
   
   return (
-    <div className="w-full bg-muted/50 p-6 rounded-lg space-y-4">
-      <h3 className="font-semibold text-lg mb-3">Browse by Structure</h3>
+    <div className={compact ? "flex min-w-0 flex-wrap items-center gap-3" : "w-full space-y-4 rounded-lg bg-muted/50 p-6"}>
+      {!compact && <h3 className="mb-3 text-lg font-semibold">Browse by Structure</h3>}
       {searchSlot && <div className="mb-4">{searchSlot}</div>}
       
       {isLoading && departments.length === 0 ? (
@@ -50,8 +52,8 @@ export function MACNavigation({
         </div>
       ) : (
         <>
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className={compact ? "flex min-w-[210px] flex-1 items-center gap-2" : ""}>
+            <label className={compact ? "shrink-0 text-sm font-medium" : "mb-2 block text-sm font-medium"}>
               Department
             </label>
             <Combobox
@@ -60,11 +62,12 @@ export function MACNavigation({
               options={departmentOptions}
               placeholder="Select Department"
               emptyMessage="No department found."
+              className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
             />
           </div>
           
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className={compact ? "flex min-w-[180px] flex-1 items-center gap-2" : ""}>
+            <label className={compact ? "shrink-0 text-sm font-medium" : "mb-2 block text-sm font-medium"}>
               Bureau
             </label>
             <Combobox
@@ -74,10 +77,11 @@ export function MACNavigation({
               placeholder="Select Bureau"
               emptyMessage={selectedDepartment ? "No bureau found." : "Select a department first"}
               disabled={!selectedDepartment}
+              className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
             />
           </div>
           
-          {selectedDepartment && documentCount > 0 && (
+          {!compact && selectedDepartment && documentCount > 0 && (
             <div className="mt-4 p-3 bg-primary/10 rounded-lg text-sm">
               <p className="text-foreground font-medium">
                 {documentCount} documents available

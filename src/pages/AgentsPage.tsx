@@ -7,7 +7,6 @@ import { AgentListSidebar } from "../components/agents/AgentListSidebar";
 import { DocumentAgentDetail } from "../components/agents/DocumentAgentDetail";
 import { ChatAgentDetail } from "../components/agents/ChatAgentDetail";
 import { SourceAgentDetail } from "../components/agents/SourceAgentDetail";
-import { PageHeader } from "../components/PageHeader";
 
 function getAgentType(agent: SystemAgent): 'document' | 'chat' | 'source' {
   const name = agent.name.toLowerCase();
@@ -50,9 +49,9 @@ export default function AgentsPage() {
 
   return (
     <div className="h-full flex min-h-0">
-      <div className="w-80 flex flex-col border-r shrink-0 h-full min-h-0">
-        <div className="px-6 pt-6 pb-2 shrink-0">
-          <PageHeader title="AI Agents" />
+      <div className="flex h-full min-h-0 w-[300px] shrink-0 flex-col border-r border-border">
+        <div className="shrink-0 px-6 pb-2 pt-8">
+          <h1 className="text-lg font-semibold tracking-tight">Agents</h1>
         </div>
         <AgentListSidebar
           agents={agents}
@@ -61,7 +60,7 @@ export default function AgentsPage() {
           loading={loading}
         />
       </div>
-      <div className="flex-1 px-6 pt-4 pb-0 overflow-hidden h-full flex flex-col">
+      <div className="flex h-full flex-1 flex-col overflow-hidden px-9 pb-0 pt-6">
         {selectedAgent ? (
           (() => {
             const type = getAgentType(selectedAgent);

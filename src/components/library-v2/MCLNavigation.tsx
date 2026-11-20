@@ -17,6 +17,7 @@ interface MCLNavigationProps {
   isLoading?: boolean;
   documentCount?: number;
   searchSlot?: React.ReactNode;
+  compact?: boolean;
   onSaveChapter?: () => void;
   onSaveStatute?: () => void;
 }
@@ -34,6 +35,7 @@ export function MCLNavigation({
   isLoading = false,
   documentCount = 0,
   searchSlot,
+  compact = false,
   onSaveChapter,
   onSaveStatute,
 }: MCLNavigationProps) {
@@ -66,8 +68,8 @@ export function MCLNavigation({
   }, [sections]);
 
   return (
-    <div className="w-full bg-muted/50 p-6 rounded-lg space-y-4">
-      <h3 className="font-semibold text-lg mb-3 whitespace-normal break-words">Browse by Structure</h3>
+    <div className={compact ? "flex min-w-0 flex-wrap items-center gap-3" : "w-full space-y-4 rounded-lg bg-muted/50 p-6"}>
+      {!compact && <h3 className="mb-3 whitespace-normal break-words text-lg font-semibold">Browse by Structure</h3>}
       {searchSlot && <div className="mb-3">{searchSlot}</div>}
       
       {isLoading && chapters.length === 0 ? (
@@ -76,21 +78,22 @@ export function MCLNavigation({
           <p className="ml-3 text-sm text-muted-foreground">Loading chapters...</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Chapter</label>
+        <div className={compact ? "contents" : "space-y-4"}>
+          <div className={compact ? "flex min-w-[200px] flex-1 items-center gap-2" : "space-y-2"}>
+            <label className={compact ? "shrink-0 text-sm font-medium text-foreground" : "text-sm font-medium text-foreground"}>Chapter</label>
             <Combobox
               value={selectedChapter}
               onValueChange={onChapterChange}
               options={chapterOptions}
               placeholder="Select Chapter..."
               emptyMessage="No chapters found"
+              className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
             />
             {selectedChapter && !selectedStatute && onSaveChapter && (
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full justify-start"
+                className={compact ? "h-10 shrink-0 rounded-[10px]" : "w-full justify-start"}
                 onClick={onSaveChapter}
               >
                 <Bookmark className="h-4 w-4" />
@@ -100,8 +103,8 @@ export function MCLNavigation({
           </div>
 
           {selectedChapter && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Statute</label>
+            <div className={compact ? "flex min-w-[220px] flex-1 items-center gap-2" : "space-y-2"}>
+              <label className={compact ? "shrink-0 text-sm font-medium text-foreground" : "text-sm font-medium text-foreground"}>Statute</label>
               <Combobox
                 value={selectedStatute}
                 onValueChange={onStatuteChange}
@@ -109,12 +112,13 @@ export function MCLNavigation({
                 placeholder="Select Statute..."
                 emptyMessage={isLoading ? "Loading statutes..." : "No statutes found"}
                 disabled={isLoading}
+                className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
               />
               {selectedStatute && onSaveStatute && (
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full justify-start"
+                  className={compact ? "h-10 shrink-0 rounded-[10px]" : "w-full justify-start"}
                   onClick={onSaveStatute}
                 >
                   <Bookmark className="h-4 w-4" />
@@ -125,8 +129,8 @@ export function MCLNavigation({
           )}
 
           {selectedChapter && selectedStatute && sections.length > 0 && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Section</label>
+            <div className={compact ? "flex min-w-[210px] flex-1 items-center gap-2" : "space-y-2"}>
+              <label className={compact ? "shrink-0 text-sm font-medium text-foreground" : "text-sm font-medium text-foreground"}>Section</label>
               <Combobox
                 value={selectedSection}
                 onValueChange={onSectionChange}
@@ -134,11 +138,12 @@ export function MCLNavigation({
                 placeholder="Select Section (optional)..."
                 emptyMessage={isLoading ? "Loading sections..." : "No sections found"}
                 disabled={isLoading}
+                className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
               />
             </div>
           )}
 
-          {selectedChapter && documentCount > 0 && (
+          {!compact && selectedChapter && documentCount > 0 && (
             <div className="text-sm text-muted-foreground pt-2 border-t">
               {documentCount} {documentCount === 1 ? 'document' : 'documents'} available
             </div>

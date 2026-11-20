@@ -61,6 +61,7 @@ export function StandardTable<T>({
   onSelectionChange,
   defaultView = 'table',
   showViewToggle = true,
+  flat = false,
   loading,
   emptyMessage = 'No results found',
   emptyIcon: EmptyIcon = Inbox,
@@ -168,7 +169,7 @@ export function StandardTable<T>({
 
       {/* Table View */}
       {!loading && data.length > 0 && activeView === 'table' && (
-        <Card>
+        <Card className={flat ? "border-0 bg-transparent shadow-none" : undefined}>
           <div className="w-full min-w-0">
             <Table>
               <TableHeader>
