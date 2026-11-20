@@ -112,6 +112,38 @@ export interface FilteredDocumentsResponse {
   total_pages: number;
 }
 
+/** A Compiled Laws section in the reader's chapter navigation (PIP-1562). */
+export interface MclSectionRef {
+  doc_id: string;
+  section_number: string;
+  /** The section's title without its number ("Short title."). */
+  title: string;
+  /** The Act it belongs to ("Act 431 of 1984"), when known. */
+  act: string | null;
+}
+
+/** Every section of an MCL chapter, in MCL number order (PIP-1562). */
+export interface MclChapter {
+  chapter: string;
+  description: string | null;
+  count: number;
+  /** Each Act's description, keyed by the Act. */
+  acts: Record<string, string>;
+  sections: MclSectionRef[];
+}
+
+/** The sections before and after one in its chapter; null at either end (PIP-1562). */
+export interface MclSectionNeighbors {
+  chapter: string;
+  description: string | null;
+  section: MclSectionRef;
+  previous: MclSectionRef | null;
+  next: MclSectionRef | null;
+  /** 1-based place of the section in its chapter, and the chapter's size. */
+  position: number;
+  count: number;
+}
+
 export interface ConversationSummary {
   conversation_id: string;
   last_updated?: string;
@@ -1293,6 +1325,32 @@ export const api = {
       console.error('[API] getFilteredDocuments: Error fetching filtered documents:', error);
       throw error;
     }
+  },
+
+  /** A chapter's sections, in number order; null when the chapter is not in the library (PIP-1562). */
+  async getMclChapter(chapter: string): Promise<MclChapter | null> {
+    const response = await researchFetch(`${RESEARCH_API_BASE_URL}/mcl/chapters/${encodeURIComponent(chapter)}`, {
+      headers: { accept: 'application/json' },
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
+  },
+
+  /**
+   * The previous and next sections of an MCL section in its chapter; null when
+   * the section is not in the library (PIP-1562). `docId` names the record being
+   * read, since several records can share a section number.
+   */
+  async getMclSectionNeighbors(sectionNumber: string, docId?: string): Promise<MclSectionNeighbors | null> {
+    const query = docId ? `?doc_id=${encodeURIComponent(docId)}` : '';
+    const response = await researchFetch(
+      `${RESEARCH_API_BASE_URL}/mcl/sections/${encodeURIComponent(sectionNumber)}/neighbors${query}`,
+      { headers: { accept: 'application/json' } }
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
   },
 
   // Simple chat stream with file upload and web search support
