@@ -8,6 +8,8 @@ import {
 import { formatBillBody, isBillDocument } from './formatBillDocument';
 import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
+import { firstAuthorNames, isMissingValue } from './authors';
+import { mackinacArticleText } from './mackinacArticleBody';
 
 interface DocumentData {
   source: string;
@@ -119,22 +121,6 @@ function isMichiganConstitutionArchiveSource(docData: DocumentData): boolean {
 function isMackinacWebsiteSource(docData: DocumentData): boolean {
   const source = normalizeSource(docData.source);
   return source.includes('mackinac website');
-}
-
-function normalizeAuthorList(value: unknown): string[] {
-  if (!hasValue(value)) return [];
-  if (Array.isArray(value)) {
-    return value
-      .map(item => (typeof item === 'string' ? item.trim() : ''))
-      .filter(item => item.length > 0);
-  }
-  if (typeof value === 'string') {
-    return value
-      .split(/,|;/)
-      .map(item => item.trim())
-      .filter(item => item.length > 0);
-  }
-  return [];
 }
 
 function normalizeMediaList(value: unknown): string[] {
@@ -412,8 +398,10 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
     } else if (htmlContent && typeof htmlContent === 'object') {
       rawHtml = htmlContent.html_content || htmlContent.text_content || '';
     }
-    if (!rawHtml) {
-      rawHtml = String(pickFirst(doc_data.content, rawData?.content) || 'No content available');
+    if (isMissingValue(rawHtml)) {
+      // An empty HTML cell can arrive as "nan" (PIP-1426). The article's own text, never the summary the API builds as the
+      // top-level `content` ("… By: nan" for an unknown author, PIP-1426).
+      rawHtml = mackinacArticleText(rawData, doc_data.content);
     }
 
     const mediaList = normalizeMediaList(pickFirst(doc_data.medialist, rawData?.medialist));
@@ -421,7 +409,10 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
 
     metadata = {
       title: baseTitle,
-      authors: normalizeAuthorList(pickFirst(doc_data.authorlist, rawData?.authorlist)),
+      // "nan" and other missing-value words are not authors (PIP-1426); the
+      // first field with a real name wins, so a top-level "N/A" cannot hide
+      // the raw copy's author.
+      authors: firstAuthorNames(doc_data.authorlist, rawData?.authorlist),
       last_updated: pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)
         ? formatLocalDate(String(pickFirst(doc_data.last_updated, rawData?.last_updated, doc_data.scraped_at, rawData?.scraped_at)))
         : undefined,

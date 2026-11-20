@@ -17,6 +17,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useStarredConversations } from "../contexts/StarredConversationsContext";
 import { api } from "../lib/api";
 import { env } from "@/lib/env";
+import { researchFetch } from "@/lib/apiAuth";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -51,15 +52,20 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
+import { markdownTables } from "@/components/chat/markdownTables";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
+import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referencesHtml } from "@/utils/chatReferences";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
+
+// Made once: an inline `table` override would rebuild every table on each render (PIP-290).
+const CHAT_PAGE_TABLES = markdownTables("min-w-full border-collapse border border-border");
 
 // Utility functions for parsing content
 const parseReferences = (content: string) => {
@@ -393,7 +399,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -904,7 +910,7 @@ export default function ChatPage() {
       // Fetch document data to get section number
       const fetchDocumentData = async () => {
         try {
-          const response = await fetch(`https://mackinac-backend-production.up.railway.app/documents/${docIdParam}`);
+          const response = await researchFetch(`${env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app"}/documents/${docIdParam}`);
           if (response.ok) {
             const data = await response.json();
             setDocSectionNumber(data.section_number || null);
@@ -2413,11 +2419,8 @@ export default function ChatPage() {
                             </a>
                           );
                         },
-                        table: ({node, ...props}) => (
-                          <div className="overflow-x-auto my-4">
-                            <table className="min-w-full border-collapse border border-border" {...props} />
-                          </div>
-                        ),
+                        // A stopped answer is cut off like a streaming one: its table may be partial.
+                        table: message.isStreaming || message.stopped ? CHAT_PAGE_TABLES.partial : CHAT_PAGE_TABLES.ready,
                         thead: ({node, ...props}) => (
                           <thead className="bg-muted" {...props} />
                         ),
@@ -2519,6 +2522,8 @@ export default function ChatPage() {
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
                       // Its own page or file on the web, beside the in-app reader link (PIP-896).
                       const originalUrl = originalUrlForChatSource(source);
+                      // When it was published, so old and new sources are told apart (PIP-222).
+                      const dateLabel = sourceDateLabel(source);
                       return (
                         <div key={idx} className="pl-4 border-l-2 border-muted text-xs">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -2550,6 +2555,9 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
+                          {dateLabel && (
+                            <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
+                          )}
                           {originalUrl && (
                             <a
                               href={originalUrl}
@@ -2816,6 +2824,7 @@ export default function ChatPage() {
                       <DocumentViewerPanel
                         docId={activeTabId}
                         onOpenDocument={openReaderDocument}
+                        onStepDocument={stepTab}
                         readerScroll={readerScroll}
                       />
                     )}

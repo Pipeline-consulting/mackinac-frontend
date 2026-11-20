@@ -10,6 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { CHAT_MARKDOWN_TABLES } from "@/components/chat/markdownTables";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ function RunHistoryRow({ run, outcome, expanded, onToggle }: RunHistoryRowProps)
               )}
               {document.content && (
                 <DocumentLinkWrapper className="prose prose-sm max-w-none rounded-md border border-border bg-muted/20 p-2.5 text-xs">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ table: CHAT_MARKDOWN_TABLES.ready }}>
                     {document.content}
                   </ReactMarkdown>
                 </DocumentLinkWrapper>

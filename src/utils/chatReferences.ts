@@ -8,20 +8,9 @@
  * Tested with node:test, so this file only imports dependency-free modules.
  */
 import { isSafeHref } from "./chatMarkdown.ts";
+import { escapeHtml } from "./htmlText.ts";
 
 const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
-
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
-}
 
 /** The References HTML for an answer, or null when it links to nothing. */
 export function referencesHtml(content: string): string | null {

@@ -1,4 +1,5 @@
 import { env } from "./env";
+import { researchFetch } from "./apiAuth";
 
 const API_BASE_URL =
   env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
@@ -89,7 +90,7 @@ async function handleJson<T>(response: Response): Promise<T> {
 
 export const projectAssistantApi = {
   async chat(projectId: string, body: AssistantChatRequest): Promise<AssistantChatResponse> {
-    const res = await fetch(
+    const res = await researchFetch(
       `${API_BASE_URL}/projects/${encodeURIComponent(projectId)}/assistant/chat`,
       {
         method: "POST",
@@ -101,7 +102,7 @@ export const projectAssistantApi = {
   },
 
   async listVersions(documentId: string): Promise<DocumentVersionListResponse> {
-    const res = await fetch(
+    const res = await researchFetch(
       `${API_BASE_URL}/projects/documents/${encodeURIComponent(documentId)}/versions`,
     );
     return handleJson<DocumentVersionListResponse>(res);
@@ -111,7 +112,7 @@ export const projectAssistantApi = {
     documentId: string,
     versionId: string,
   ): Promise<RestoreVersionResponse> {
-    const res = await fetch(
+    const res = await researchFetch(
       `${API_BASE_URL}/projects/documents/${encodeURIComponent(
         documentId,
       )}/versions/${encodeURIComponent(versionId)}/restore`,
