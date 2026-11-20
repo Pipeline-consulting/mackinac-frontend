@@ -1,4 +1,5 @@
-import * as Sentry from "npm:@sentry/deno";
+// Pinned: 11.16.0 (published 2026-11-20) crashes every function at startup.
+import * as Sentry from "npm:@sentry/deno@11.15.0";
 
 let initialized = false;
 
