@@ -120,6 +120,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
   - `20260904120000_relevance_exclusion_score_floor.sql`
 
 ### Deployment notes
+- Migration `20261121120000_vector_pilot_drop_hnsw_for_bulk_load.sql` drops only `vector_pilot_embedding_hnsw_idx`, before the Pinecone copy into `vector_pilot`. It changes no rows, and nothing in the app reads that table yet. Apply it to staging first, then production. The index is built again in phase 2, before chat reads pgvector.
 - PIP-1565: set `VITE_NEW_UI_EMAILS` on the Netlify staging branch (e.g. `hassan@boostpanda.ai,dbirmler@gmail.com`) and rebuild; for prod, set it with Michael's email on the production build when he should get access. No migration or edge function deploy needed for the switch. The `new_ui` migration already ran on staging and will run on prod with the next release; it is unused.
 - Ask an Expert test address: apply `20261016210000_expert_email_extra_test_address.sql` before the SPA and before redeploying `send-expert-request`. Production and dev share one database, so the migration goes live for both at once. PIP-1354 (PR #163) is merged into this branch, so deploying the function from it keeps that email.
 - PIP-1327: deploy the SPA and redeploy the edge function `send-expert-request` (it bundles `_shared/billDefinitions.ts`). No migration for the definitions themselves. PIP-1354 (PR #163) is merged into this branch, so deploying the function from it keeps that email.
