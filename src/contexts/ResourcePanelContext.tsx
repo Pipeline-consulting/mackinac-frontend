@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { titleFromUrl } from "@/utils/resourceUrl";
 
 export interface ResourcePanelResource {
@@ -20,6 +22,8 @@ export interface ResourcePanelSessionState {
   /** When the snapshot was taken, for the "Saved snapshot from …" line. */
   archivedAt: string | null;
   archivePdfPath: string | null;
+  /** The snapshot's HTML file, so the viewer need not read the manifest again. */
+  archiveHtmlPath: string | null;
   archiveText: string | null;
   /** The snapshot was read and has something to show, so reopening skips the lookup. */
   archiveReady: boolean;
@@ -39,6 +43,7 @@ const EMPTY_SESSION: ResourcePanelSessionState = {
   archiveId: null,
   archivedAt: null,
   archivePdfPath: null,
+  archiveHtmlPath: null,
   archiveText: null,
   archiveReady: false,
 };
@@ -51,6 +56,15 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [resource, setResource] = useState<ResourcePanelResource | null>(null);
   const sessionCacheRef = useRef<Map<string, ResourcePanelSessionState>>(new Map());
+  const userId = useAuth().user?.id ?? null;
+
+  // What one user opened (snapshots included) is not shown to the next one
+  // who signs in on this tab (PIP-965).
+  useEffect(() => {
+    sessionCacheRef.current = new Map();
+    setIsOpen(false);
+    setResource(null);
+  }, [userId]);
 
   const openResource = useCallback((input: { url: string; title?: string }) => {
     const url = input.url.trim();

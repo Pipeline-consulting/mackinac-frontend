@@ -7,113 +7,8 @@ import { IframeArchivedView } from "@/components/projects/IframeArchivedView";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import type { useResourcePanel } from "@/contexts/ResourcePanelContext";
-import { supabase } from "@/integrations/supabase/client";
-import { hostnameFromUrl, isLikelyPdfUrl, sameUrlVariants } from "@/utils/resourceUrl";
-
-interface Snapshot {
-  archiveId: string;
-  archivedAt: string | null;
-  pdfPath: string | null;
-  text: string | null;
-}
-
-/**
- * A saved snapshot's viewable parts, read from its JSON manifest in Storage.
- * Null when it holds nothing to show (no HTML, PDF or text), so it is treated
- * as no snapshot at all.
- */
-async function readSnapshot(
-  archiveId: string,
-  archivedAt: string | null,
-  storagePath?: string | null
-): Promise<Snapshot | null> {
-  let path = storagePath ?? null;
-  if (!path) {
-    const { data: record, error: recordError } = await supabase
-      .from("url_archives")
-      .select("storage_path")
-      .eq("id", archiveId)
-      .single();
-    if (recordError || !record?.storage_path) {
-      throw new Error(recordError?.message || "Archive metadata missing.");
-    }
-    path = record.storage_path as string;
-  }
-  const { data: file, error: fileError } = await supabase.storage.from("archives").download(path);
-  if (fileError || !file) {
-    throw new Error(fileError?.message || "Could not download archive.");
-  }
-  const parsed = JSON.parse(await file.text());
-  const present = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
-  const pdfPath = present(parsed.pdfStoragePath);
-  const text = present(parsed.textContent);
-  if (!pdfPath && !text && !present(parsed.htmlStoragePath)) return null;
-  return { archiveId, archivedAt, pdfPath, text };
-}
-
-/** Earlier snapshots read before giving up: a few, newest first. */
-const EARLIER_SNAPSHOTS_TRIED = 5;
-
-/**
- * The user's newest snapshot of this URL (any trailing-slash spelling) that
- * has something to show. A newer one that is empty or unreadable (a capture
- * that failed still leaves a row) falls back to the one before it.
- */
-async function findEarlierSnapshot(userId: string, url: string): Promise<Snapshot | null> {
-  const { data, error } = await supabase
-    .from("url_archives")
-    .select("id, archived_at, storage_path")
-    .eq("user_id", userId)
-    .in("original_url", sameUrlVariants(url))
-    .order("archived_at", { ascending: false })
-    .limit(EARLIER_SNAPSHOTS_TRIED);
-  if (error) throw new Error(error.message);
-  for (const row of data ?? []) {
-    try {
-      const found = await readSnapshot(
-        row.id as string,
-        (row.archived_at as string | null) ?? null,
-        row.storage_path as string | null
-      );
-      if (found) return found;
-    } catch (err) {
-      console.warn("Skipping an earlier snapshot that could not be read", err);
-    }
-  }
-  return null;
-}
-
-/**
- * Captures still running, by URL. Closing the panel does not stop one on the
- * server, so reopening the URL waits for it instead of starting a second.
- */
-const pendingCaptures = new Map<string, Promise<Snapshot | null>>();
-
-/** A capture running for this page under any trailing-slash spelling of its URL. */
-function pendingCaptureFor(url: string): Promise<Snapshot | null> | undefined {
-  for (const variant of sameUrlVariants(url)) {
-    const pending = pendingCaptures.get(variant);
-    if (pending) return pending;
-  }
-  return undefined;
-}
-
-function captureOnce(url: string, title: string): Promise<Snapshot | null> {
-  const pending = pendingCaptureFor(url);
-  if (pending) return pending;
-  const capture = (async () => {
-    const { data, error } = await supabase.functions.invoke("archive-url", {
-      body: { url, title: title || undefined },
-    });
-    if (error || !data?.archiveId) {
-      throw new Error(error?.message || "Could not create a preview snapshot for this URL.");
-    }
-    const takenAt = typeof data.archivedAt === "string" ? data.archivedAt : new Date().toISOString();
-    return readSnapshot(data.archiveId as string, takenAt);
-  })().finally(() => pendingCaptures.delete(url));
-  pendingCaptures.set(url, capture);
-  return capture;
-}
+import { captureOnce, findEarlierSnapshot, markSnapshotFailed, pendingCaptureFor, type Snapshot } from "@/lib/urlSnapshots";
+import { hostnameFromUrl, isLikelyPdfUrl } from "@/utils/resourceUrl";
 
 function formatSnapshotDate(iso: string): string {
   const date = new Date(iso);
@@ -149,22 +44,35 @@ export function ExternalResourcePreview({
   const { user } = useAuth();
   const userId = user?.id ?? null;
   // A snapshot already shown in this session needs no lookup.
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(() => {
+  const [snapshot, setSnapshotState] = useState<Snapshot | null>(() => {
     const cached = getSessionState(url);
     return cached?.archiveId && cached.archiveReady
       ? {
           archiveId: cached.archiveId,
           archivedAt: cached.archivedAt,
           pdfPath: cached.archivePdfPath,
+          htmlPath: cached.archiveHtmlPath,
           text: cached.archiveText,
         }
       : null;
   });
+  // Read by callbacks and the open effect without re-running them.
+  const snapshotRef = useRef(snapshot);
+  const setSnapshot = useCallback((next: Snapshot | null) => {
+    snapshotRef.current = next;
+    setSnapshotState(next);
+  }, []);
   const [status, setStatus] = useState<PreviewStatus>(() => (snapshot ? "ready" : "checking"));
+  // A new snapshot is being taken while the current one stays on screen.
+  const [refreshing, setRefreshing] = useState(false);
   const [htmlUnavailable, setHtmlUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Bumped by every load or capture, so a late answer from an earlier one is ignored.
   const requestRef = useRef(0);
+  // A closed panel ignores its captures too: one that finishes after the panel
+  // closed must not write into the session cache, which by then may belong to
+  // another user. Reopening finds the finished snapshot by looking it up.
+  useEffect(() => () => void requestRef.current++, []);
 
   const show = useCallback(
     (next: Snapshot) => {
@@ -175,80 +83,114 @@ export function ExternalResourcePreview({
         archiveId: next.archiveId,
         archivedAt: next.archivedAt,
         archivePdfPath: next.pdfPath,
+        archiveHtmlPath: next.htmlPath,
         archiveText: next.text,
         archiveReady: true,
       });
     },
-    [url, setSessionState]
+    [url, setSessionState, setSnapshot]
   );
 
-  const runCapture = useCallback(
-    (request: number, hadSnapshot: boolean) => {
-      setStatus("capturing");
+  /**
+   * Wait for a capture. With a snapshot on screen it stays there, with progress
+   * in its bar, and a failure leaves it in place; otherwise the panel shows
+   * the capture's progress and then the snapshot or the error.
+   */
+  const followCapture = useCallback(
+    (capture: Promise<Snapshot | null>) => {
+      const request = ++requestRef.current;
+      const hadSnapshot = Boolean(snapshotRef.current);
       setError(null);
-      captureOnce(url, title)
+      if (hadSnapshot) setRefreshing(true);
+      else setStatus("capturing");
+      capture
         .then((next) => {
           if (request !== requestRef.current) return;
           if (!next) throw new Error("The page was captured, but there is nothing in it to show.");
+          setRefreshing(false);
           show(next);
         })
         .catch((err: unknown) => {
           if (request !== requestRef.current) return;
           const message = err instanceof Error ? err.message : "Failed to load resource preview.";
+          setRefreshing(false);
           if (hadSnapshot) {
-            // The snapshot on screen still works: keep it, and say the new one failed.
             toast.error(`Could not take a new snapshot. ${message}`);
-            setStatus("ready");
             return;
           }
           setError(message);
           setStatus("error");
         });
     },
-    [url, title, show]
+    [show]
   );
 
-  // On open: a capture already running for this URL, else the user's earlier
-  // snapshot of it, else the choice. Nothing is captured here.
+  /** The user's earlier snapshot, or `onNone` when there is none to show. */
+  const lookUp = useCallback(
+    (onNone: () => void) => {
+      const request = ++requestRef.current;
+      setStatus("checking");
+      (async () => {
+        try {
+          const found = userId ? await findEarlierSnapshot(userId, url) : null;
+          if (request !== requestRef.current) return;
+          if (found) show(found);
+          else onNone();
+        } catch (err) {
+          // A lookup that fails is no reason to block the page.
+          console.warn("Could not look up an earlier snapshot", err);
+          if (request === requestRef.current) onNone();
+        }
+      })();
+    },
+    [userId, url, show]
+  );
+
+  // On open (and once the user is known): a capture already running for this
+  // URL, even over a snapshot from the session; else the snapshot from the
+  // session; else the user's earlier snapshot; else the choice. Nothing is
+  // captured here.
   useEffect(() => {
-    if (snapshot) return;
-    const request = ++requestRef.current;
-    if (pendingCaptureFor(url)) {
-      runCapture(request, false);
+    const pending = pendingCaptureFor(userId, url);
+    if (pending) {
+      followCapture(pending);
       return;
     }
-    (async () => {
-      try {
-        const found = userId ? await findEarlierSnapshot(userId, url) : null;
-        if (request !== requestRef.current) return;
-        if (found) show(found);
-        else setStatus("choose");
-      } catch (err) {
-        // A lookup that fails is no reason to block the page: offer the same
-        // choice as for a page never captured.
-        console.warn("Could not look up an earlier snapshot", err);
-        if (request === requestRef.current) setStatus("choose");
-      }
-    })();
-    // Runs once per mount (the parent keys this component by URL).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (snapshotRef.current) return;
+    lookUp(() => setStatus("choose"));
+  }, [userId, url, followCapture, lookUp]);
 
   const captureSnapshot = useCallback(() => {
-    runCapture(++requestRef.current, Boolean(snapshot));
-  }, [runCapture, snapshot]);
+    followCapture(captureOnce(userId, url, title));
+  }, [followCapture, userId, url, title]);
 
-  // A saved snapshot that fails to display: say so, and let the user take a new one.
+  // A saved snapshot that fails to display: skip it from now on, show the
+  // snapshot before it if there is one, else say so.
   const handleSnapshotLoadError = useCallback(() => {
-    requestRef.current++;
+    const failed = snapshotRef.current;
+    if (failed) markSnapshotFailed(failed.archiveId);
     setSnapshot(null);
-    setSessionState(url, { archiveId: null, archivedAt: null, archivePdfPath: null, archiveText: null, archiveReady: false });
-    setError("The saved snapshot could not be shown.");
-    setStatus("error");
-  }, [url, setSessionState]);
+    setSessionState(url, {
+      archiveId: null,
+      archivedAt: null,
+      archivePdfPath: null,
+      archiveHtmlPath: null,
+      archiveText: null,
+      archiveReady: false,
+    });
+    lookUp(() => {
+      setError("The saved snapshot could not be shown.");
+      setStatus("error");
+    });
+  }, [url, setSessionState, setSnapshot, lookUp]);
 
-  // Stable, so the HTML viewer does not reload the snapshot on every render.
-  const handleHtmlUnavailable = useCallback(() => setHtmlUnavailable(true), []);
+  // The HTML page did not download: show the snapshot's text if it has some,
+  // else handle it like any snapshot that fails to display. Stable, so the
+  // viewer does not reload on every render.
+  const handleHtmlLoadError = useCallback(() => {
+    if (snapshotRef.current?.text) setHtmlUnavailable(true);
+    else handleSnapshotLoadError();
+  }, [handleSnapshotLoadError]);
 
   if (status === "checking") {
     return (
@@ -322,9 +264,16 @@ export function ExternalResourcePreview({
       <span className="truncate">
         Saved snapshot{snapshot.archivedAt ? ` from ${formatSnapshotDate(snapshot.archivedAt)}` : ""}, not the live page.
       </span>
-      <Button size="sm" variant="link" className="h-auto shrink-0 p-0 text-[11px]" onClick={captureSnapshot}>
-        Take a new snapshot
-      </Button>
+      {refreshing ? (
+        <span className="flex shrink-0 items-center gap-1" role="status">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Taking a new snapshot…
+        </span>
+      ) : (
+        <Button size="sm" variant="link" className="h-auto shrink-0 p-0 text-[11px]" onClick={captureSnapshot}>
+          Take a new snapshot
+        </Button>
+      )}
     </div>
   );
 
@@ -339,10 +288,16 @@ export function ExternalResourcePreview({
         onLoadError={handleSnapshotLoadError}
       />
     );
-  } else if (!htmlUnavailable) {
+  } else if (snapshot.htmlPath && !htmlUnavailable) {
     // The HTML viewer's loading and error states fill their nearest
     // positioned parent, so that parent is this box, under the snapshot bar.
-    body = <IframeArchivedView archiveId={snapshot.archiveId} onSnapshotUnavailable={handleHtmlUnavailable} />;
+    body = (
+      <IframeArchivedView
+        archiveId={snapshot.archiveId}
+        htmlStoragePath={snapshot.htmlPath}
+        onLoadError={handleHtmlLoadError}
+      />
+    );
   } else if (snapshot.text) {
     body = (
       <div className="px-6 py-4">
