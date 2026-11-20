@@ -63,8 +63,13 @@ import { isExternalHttpUrl } from "@/utils/resourceUrl";
 import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
-import { isSaveableLink } from "@/utils/savedLinks";
+import { isSameLink, isSaveableLink } from "@/utils/savedLinks";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
+
+/** The text of a markdown node, its formatted parts (emphasis, code) included. */
+type HastNode = { type: string; value?: string; children?: HastNode[] };
+const hastText = (node: HastNode | undefined): string =>
+  !node ? '' : node.type === 'text' ? node.value ?? '' : (node.children ?? []).map(hastText).join('');
 
 // Made once: an inline `table` override would rebuild every table on each render (PIP-290).
 const CHAT_PAGE_TABLES = markdownTables("min-w-full border-collapse border border-border");
@@ -2340,11 +2345,8 @@ export default function ChatPage() {
                           // stay clean; the click below adds it when it navigates (PIP-1399).
                           const transformedHref = normalizeInternalLinks(href || '') ?? '';
                           const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
-                          const childText = typeof children === 'string'
-                            ? children
-                            : Array.isArray(children)
-                              ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
-                              : '';
+                          // From the markdown node, so `[*Smith v. Jones*](…)` keeps its text.
+                          const childText = hastText(node as HastNode | undefined).trim();
                           // Storage/signed URLs (uploaded files) always show the filename
                           // derived from the URL itself, never the model's link text —
                           // the model can paraphrase, the URL can't.
@@ -2520,10 +2522,9 @@ export default function ChatPage() {
                       };
                       // A finished answer's References are its own links (referencesHtml),
                       // so they are listed here with Save to project on each web page
-                      // (PIP-660). A streaming list, or a stored one that is not, stays HTML.
-                      const links = message.isStreaming || message.streamingReferences
-                        ? []
-                        : referenceLinks(message.content);
+                      // (PIP-660). A streaming list stays HTML. Only isStreaming decides:
+                      // streamingReferences is kept after a stream (regenerate, agentic).
+                      const links = message.isStreaming ? [] : referenceLinks(message.content);
                       if (links.length === 0) {
                         return (
                           <div
@@ -2538,10 +2539,12 @@ export default function ChatPage() {
                         <div onClick={openInAppReference}>
                           {links.map(({ title, url }, idx) => {
                             const href = normalizeInternalLinks(url) ?? url;
+                            // In-app links get no target, as normalizeLinksInHTML leaves them.
+                            const external = !href.startsWith('/') && !href.startsWith('#');
                             return (
                               <span key={idx}>
                                 {idx > 0 && <br />}
-                                <a href={href} target="_blank" rel="noopener noreferrer">{title}</a>
+                                <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{title}</a>
                                 {isSaveableLink(href) && !isStorageOrSignedUrl(href) && (
                                   <SaveLinkButton url={href} title={title} onSave={setSaveLinkTarget} />
                                 )}
@@ -2598,8 +2601,8 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
-                          {sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isStorageOrSignedUrl(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
-                            <span className="-ml-1.5 inline-flex items-center">
+                          {!message.isStreaming && sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isStorageOrSignedUrl(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
+                            <span className="inline-flex items-center">
                               <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
                           )}
@@ -2619,9 +2622,9 @@ export default function ChatPage() {
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           )}
-                          {originalUrl && isSaveableLink(originalUrl) && !isStorageOrSignedUrl(originalUrl) &&
-                            originalUrl !== (normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
-                            <span className="-ml-1.5 inline-flex items-center">
+                          {!message.isStreaming && originalUrl && isSaveableLink(originalUrl) && !isStorageOrSignedUrl(originalUrl) &&
+                            !(sourceUrl && isSameLink(originalUrl, normalizeInternalLinks(sourceUrl) ?? sourceUrl)) && (
+                            <span className="inline-flex items-center">
                               <SaveLinkButton url={originalUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
                           )}

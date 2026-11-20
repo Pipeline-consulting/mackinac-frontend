@@ -40,6 +40,32 @@ export function isSameLink(a: string, b: string): boolean {
   return linkMatchKey(a) === linkMatchKey(b);
 }
 
+type SavedLink = { url: string; projectId: string };
+
+let indexed: { links: readonly SavedLink[]; byKey: Map<string, Set<string>> } | null = null;
+
+/**
+ * The projects that already hold `url`, under any spelling of its address.
+ * The index is built once per list of saved links (a new list replaces the
+ * old one), not once per link on screen: a chat can show many links, and the
+ * chat page rebuilds them on every render.
+ */
+export function projectsWithLink(savedLinks: readonly SavedLink[], url: string): ReadonlySet<string> {
+  if (indexed?.links !== savedLinks) {
+    const byKey = new Map<string, Set<string>>();
+    for (const link of savedLinks) {
+      const key = linkMatchKey(link.url);
+      const projects = byKey.get(key) ?? new Set<string>();
+      projects.add(link.projectId);
+      byKey.set(key, projects);
+    }
+    indexed = { links: savedLinks, byKey };
+  }
+  return indexed.byKey.get(linkMatchKey(url)) ?? NO_PROJECTS;
+}
+
+const NO_PROJECTS: ReadonlySet<string> = new Set();
+
 const GENERIC_CAPTURE_FAILURE = "It may be broken, behind a paywall, or blocking automated access.";
 
 /**

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { captureFailureMessage, isSameLink, isSaveableLink, linkMatchKey } from "./savedLinks.ts";
+import { captureFailureMessage, isSameLink, isSaveableLink, linkMatchKey, projectsWithLink } from "./savedLinks.ts";
 
 describe("isSaveableLink", () => {
   it("saves absolute web addresses only", () => {
@@ -32,6 +32,26 @@ describe("linkMatchKey / isSameLink", () => {
 
   it("leaves an unparseable address as written", () => {
     assert.equal(linkMatchKey(" not a url "), "not a url");
+  });
+});
+
+describe("projectsWithLink", () => {
+  const links = [
+    { url: "https://example.com/a", projectId: "p1" },
+    { url: "https://Example.com/a/", projectId: "p2" },
+    { url: "https://example.com/b", projectId: "p1" },
+  ];
+
+  it("lists every project holding the page, under any spelling of its address", () => {
+    assert.deepEqual([...projectsWithLink(links, "https://example.com/a#top")].sort(), ["p1", "p2"]);
+    assert.deepEqual([...projectsWithLink(links, "https://example.com/b")], ["p1"]);
+    assert.equal(projectsWithLink(links, "https://example.com/c").size, 0);
+  });
+
+  it("follows a new list of saved links", () => {
+    const more = [...links, { url: "https://example.com/c", projectId: "p3" }];
+    assert.deepEqual([...projectsWithLink(more, "https://example.com/c")], ["p3"]);
+    assert.equal(projectsWithLink(links, "https://example.com/c").size, 0);
   });
 });
 

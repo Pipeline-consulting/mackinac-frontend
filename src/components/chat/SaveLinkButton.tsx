@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookmarkCheck, BookmarkPlus, Check, FolderOpen, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { captureFailureMessage, isSameLink } from "@/utils/savedLinks";
+import { captureFailureMessage, projectsWithLink } from "@/utils/savedLinks";
 
 /** A web link in a chat answer that can be saved to a project. */
 export interface SaveLinkTarget {
@@ -24,16 +24,12 @@ export interface SaveLinkTarget {
   title: string;
 }
 
+const NOT_SAVED: ReadonlySet<string> = new Set();
+
 /** The projects that already hold this page, under any spelling of its address. */
-function useProjectsWithLink(url: string | undefined): Set<string> {
+function useProjectsWithLink(url: string | undefined): ReadonlySet<string> {
   const { projectLinks } = useProjects();
-  return useMemo(
-    () =>
-      new Set(
-        url ? projectLinks.filter((link) => isSameLink(link.url, url)).map((link) => link.projectId) : []
-      ),
-    [projectLinks, url]
-  );
+  return url ? projectsWithLink(projectLinks, url) : NOT_SAVED;
 }
 
 /** The archive-url failure's HTTP status and JSON body, when there is one. */
@@ -85,8 +81,9 @@ export function SaveLinkButton({ url, title, onSave }: SaveLinkButtonProps) {
         onSave({ url, title });
       }}
       className={cn(
-        "ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-sm align-[-0.125em] transition-colors",
-        "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        // A 20px target, larger than its icon, so it is not tapped in place of the link.
+        "ml-0.5 -my-1 inline-flex h-5 w-5 items-center justify-center rounded align-middle transition-colors",
+        "hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isSaved ? "text-primary" : "text-muted-foreground/70"
       )}
     >
@@ -110,7 +107,13 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
   const navigate = useNavigate();
   const { projects, isLoading, createProject, addProjectLink, updateProjectLink } = useProjects();
   const savedIn = useProjectsWithLink(target?.url);
-  const [savingTo, setSavingTo] = useState<string | null>(null);
+  // The save in progress and the link it is for. A save that finishes after the
+  // user moved on to another link must not close that link's picker or keep
+  // its projects disabled.
+  const [savingTo, setSavingTo] = useState<{ target: SaveLinkTarget; projectId: string } | null>(null);
+  const saving = savingTo && savingTo.target === target ? savingTo.projectId : null;
+  const targetRef = useRef(target);
+  targetRef.current = target;
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
 
@@ -143,33 +146,45 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     }
   };
 
-  const saveTo = async (projectId: string, projectTitle: string) => {
-    if (!target || savedIn.has(projectId) || savingTo) return;
-    const link = target;
-    setSavingTo(projectId);
+  const finishSaving = (link: SaveLinkTarget) =>
+    setSavingTo((current) => (current?.target === link ? null : current));
+
+  const saveTo = async (link: SaveLinkTarget, projectId: string, projectTitle: string) => {
+    setSavingTo({ target: link, projectId });
     try {
       // addProjectLink shows its own error toast and returns null on failure.
       const linkId = await addProjectLink(projectId, link.url, link.title || link.url);
       if (!linkId) return;
-      close();
+      if (targetRef.current === link) close();
       toast.success(`Saved to ${projectTitle}`, {
         description: link.title && link.title !== link.url ? link.title : undefined,
         action: { label: "Open project", onClick: () => navigate(`/projects/${projectId}`) },
       });
       void captureInBackground(link, projectId, linkId);
     } finally {
-      setSavingTo(null);
+      finishSaving(link);
     }
+  };
+
+  const saveToProject = (projectId: string, projectTitle: string) => {
+    if (!target || savedIn.has(projectId) || saving) return;
+    void saveTo(target, projectId, projectTitle);
   };
 
   const createAndSave = async () => {
     const projectTitle = newTitle.trim();
-    if (!projectTitle || savingTo) return;
-    setSavingTo("new");
+    if (!target || !projectTitle || saving) return;
+    const link = target;
+    setSavingTo({ target: link, projectId: "new" });
     const projectId = await createProject(projectTitle, "");
-    setSavingTo(null);
-    if (!projectId) return;
-    await saveTo(projectId, projectTitle);
+    if (!projectId) {
+      finishSaving(link);
+      return;
+    }
+    // The project exists now and is in the list: if saving the link fails, the
+    // user retries by picking it there, not by creating it a second time.
+    if (targetRef.current === link) cancelCreate();
+    await saveTo(link, projectId, projectTitle);
   };
 
   const cancelCreate = () => {
@@ -206,8 +221,8 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
                       key={project.id}
                       variant="outline"
                       className={cn("w-full justify-start h-auto p-3", saved ? "bg-muted cursor-default" : "hover:bg-accent")}
-                      onClick={() => saveTo(project.id, project.title)}
-                      disabled={saved || savingTo !== null}
+                      onClick={() => saveToProject(project.id, project.title)}
+                      disabled={saved || saving !== null}
                     >
                       <FolderOpen className="h-4 w-4 mr-3 shrink-0" />
                       <span className="truncate flex-1 text-left">{project.title}</span>
@@ -216,7 +231,7 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
                           <Check className="h-3.5 w-3.5" />
                           Saved
                         </span>
-                      ) : savingTo === project.id ? (
+                      ) : saving === project.id ? (
                         <Loader2 className="h-4 w-4 ml-2 animate-spin shrink-0" />
                       ) : null}
                     </Button>
@@ -231,7 +246,7 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
               variant="outline"
               className="w-full h-auto p-3 flex items-center gap-2 border-dashed"
               onClick={() => setIsCreating(true)}
-              disabled={savingTo !== null}
+              disabled={saving !== null}
             >
               <Plus className="h-4 w-4" />
               <span className="text-sm">Create New Project</span>
@@ -251,8 +266,8 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
                 <Button size="sm" variant="outline" className="flex-1" onClick={cancelCreate}>
                   Cancel
                 </Button>
-                <Button size="sm" className="flex-1" onClick={() => void createAndSave()} disabled={!newTitle.trim() || savingTo !== null}>
-                  {savingTo === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create & Save"}
+                <Button size="sm" className="flex-1" onClick={() => void createAndSave()} disabled={!newTitle.trim() || saving !== null}>
+                  {saving === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create & Save"}
                 </Button>
               </div>
             </div>
