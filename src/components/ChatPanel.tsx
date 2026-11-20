@@ -20,6 +20,7 @@ import { api } from "../lib/api";
 import { projectAssistantApi, type DocumentUpdateAction, type DocumentVersionListItem, type TaskProposalAction } from "../lib/projectAssistantApi";
 import type { APISource, PromptTemplate } from "../types";
 import { env } from "@/lib/env";
+import { researchFetch } from "@/lib/apiAuth";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "@/integrations/supabase/client";
@@ -593,7 +594,7 @@ export function ChatPanel({
     try {
       const apiBaseUrl =
         env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
-      const response = await fetch(`${apiBaseUrl}/chat`, {
+      const response = await researchFetch(`${apiBaseUrl}/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

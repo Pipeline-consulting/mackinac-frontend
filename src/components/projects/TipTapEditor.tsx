@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
 import { env } from "@/lib/env";
+import { researchFetch } from "@/lib/apiAuth";
 import { supabase } from "@/integrations/supabase/client";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -714,7 +715,7 @@ const docMetaCache = new Map<string, DocMeta | null>();
 async function fetchLivePreview(url: string): Promise<DocMeta | null> {
   try {
     const base = env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
-    const res = await fetch(`${base}/projects/link-preview?url=${encodeURIComponent(url)}`);
+    const res = await researchFetch(`${base}/projects/link-preview?url=${encodeURIComponent(url)}`);
     if (!res.ok) return null;
     const data = await res.json();
     return { title: data.title ?? "", date: data.date ?? "", snippet: data.snippet ?? "" };
@@ -731,7 +732,7 @@ async function fetchLinkMeta(url: string): Promise<DocMeta | null> {
   if (docId) {
     const base = env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
     try {
-      const res = await fetch(`${base}/documents/${docId}`);
+      const res = await researchFetch(`${base}/documents/${docId}`);
       if (!res.ok) { docMetaCache.set(url, null); return null; }
       const data = await res.json();
       const raw = data.raw_data || {};
