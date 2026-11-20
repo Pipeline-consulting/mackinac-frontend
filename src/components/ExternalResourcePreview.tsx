@@ -7,7 +7,14 @@ import { IframeArchivedView } from "@/components/projects/IframeArchivedView";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import type { useResourcePanel } from "@/contexts/ResourcePanelContext";
-import { captureOnce, findEarlierSnapshot, markSnapshotFailed, pendingCaptureFor, type Snapshot } from "@/lib/urlSnapshots";
+import {
+  captureOnce,
+  clearSnapshotsFailed,
+  findEarlierSnapshot,
+  markSnapshotFailed,
+  pendingCaptureFor,
+  type Snapshot,
+} from "@/lib/urlSnapshots";
 import { hostnameFromUrl, isLikelyPdfUrl } from "@/utils/resourceUrl";
 
 function formatSnapshotDate(iso: string): string {
@@ -18,6 +25,9 @@ function formatSnapshotDate(iso: string): string {
 }
 
 type PreviewStatus = "checking" | "choose" | "capturing" | "ready" | "error";
+
+/** What failed: showing a saved snapshot, or taking a new one. They are retried differently. */
+type PreviewError = { kind: "display" | "capture"; message: string };
 
 interface ExternalResourcePreviewProps {
   url: string;
@@ -65,8 +75,11 @@ export function ExternalResourcePreview({
   const [status, setStatus] = useState<PreviewStatus>(() => (snapshot ? "ready" : "checking"));
   // A new snapshot is being taken while the current one stays on screen.
   const [refreshing, setRefreshing] = useState(false);
-  const [htmlUnavailable, setHtmlUnavailable] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The snapshot's PDF or HTML did not load, so its text is shown instead.
+  const [viewerUnavailable, setViewerUnavailable] = useState(false);
+  const [error, setError] = useState<PreviewError | null>(null);
+  // Snapshots this panel marked as failing to display, offered again on retry.
+  const failedHereRef = useRef<Set<string>>(new Set());
   // Bumped by every load or capture, so a late answer from an earlier one is ignored.
   const requestRef = useRef(0);
   // A closed panel ignores its captures too: one that finishes after the panel
@@ -77,7 +90,7 @@ export function ExternalResourcePreview({
   const show = useCallback(
     (next: Snapshot) => {
       setSnapshot(next);
-      setHtmlUnavailable(false);
+      setViewerUnavailable(false);
       setStatus("ready");
       setSessionState(url, {
         archiveId: next.archiveId,
@@ -94,15 +107,17 @@ export function ExternalResourcePreview({
   /**
    * Wait for a capture. With a snapshot on screen it stays there, with progress
    * in its bar, and a failure leaves it in place; otherwise the panel shows
-   * the capture's progress and then the snapshot or the error.
+   * the capture's progress and then the snapshot or the error. Only a capture
+   * the user started here reports its failure over a snapshot: one joined on
+   * reopen was not asked for in this panel.
    */
   const followCapture = useCallback(
-    (capture: Promise<Snapshot | null>) => {
+    (capture: Promise<Snapshot | null>, startedHere: boolean) => {
       const request = ++requestRef.current;
       const hadSnapshot = Boolean(snapshotRef.current);
       setError(null);
-      if (hadSnapshot) setRefreshing(true);
-      else setStatus("capturing");
+      setRefreshing(hadSnapshot);
+      if (!hadSnapshot) setStatus("capturing");
       capture
         .then((next) => {
           if (request !== requestRef.current) return;
@@ -115,10 +130,10 @@ export function ExternalResourcePreview({
           const message = err instanceof Error ? err.message : "Failed to load resource preview.";
           setRefreshing(false);
           if (hadSnapshot) {
-            toast.error(`Could not take a new snapshot. ${message}`);
+            if (startedHere) toast.error(`Could not take a new snapshot. ${message}`);
             return;
           }
-          setError(message);
+          setError({ kind: "capture", message });
           setStatus("error");
         });
     },
@@ -129,6 +144,8 @@ export function ExternalResourcePreview({
   const lookUp = useCallback(
     (onNone: () => void) => {
       const request = ++requestRef.current;
+      // This replaces any capture being followed, so its progress goes too.
+      setRefreshing(false);
       setStatus("checking");
       (async () => {
         try {
@@ -153,22 +170,35 @@ export function ExternalResourcePreview({
   useEffect(() => {
     const pending = pendingCaptureFor(userId, url);
     if (pending) {
-      followCapture(pending);
+      followCapture(pending, false);
       return;
     }
     if (snapshotRef.current) return;
     lookUp(() => setStatus("choose"));
   }, [userId, url, followCapture, lookUp]);
 
+  // Captures are kept per user, so none starts before the user is known.
+  const canCapture = userId !== null;
+
   const captureSnapshot = useCallback(() => {
-    followCapture(captureOnce(userId, url, title));
+    if (!userId) return;
+    followCapture(captureOnce(userId, url, title), true);
   }, [followCapture, userId, url, title]);
 
-  // A saved snapshot that fails to display: skip it from now on, show the
-  // snapshot before it if there is one, else say so.
+  const showDisplayError = useCallback(() => {
+    setError({ kind: "display", message: "The saved snapshot could not be shown." });
+    setStatus("error");
+  }, []);
+
+  // A saved snapshot that fails to display: skip it from now on, and follow a
+  // new snapshot being taken if there is one, else show the snapshot before
+  // it, else say so.
   const handleSnapshotLoadError = useCallback(() => {
     const failed = snapshotRef.current;
-    if (failed) markSnapshotFailed(failed.archiveId);
+    if (failed) {
+      markSnapshotFailed(failed.archiveId);
+      failedHereRef.current.add(failed.archiveId);
+    }
     setSnapshot(null);
     setSessionState(url, {
       archiveId: null,
@@ -178,19 +208,26 @@ export function ExternalResourcePreview({
       archiveText: null,
       archiveReady: false,
     });
-    lookUp(() => {
-      setError("The saved snapshot could not be shown.");
-      setStatus("error");
-    });
-  }, [url, setSessionState, setSnapshot, lookUp]);
+    const pending = pendingCaptureFor(userId, url);
+    if (pending) followCapture(pending, true);
+    else lookUp(showDisplayError);
+  }, [url, userId, setSessionState, setSnapshot, followCapture, lookUp, showDisplayError]);
 
-  // The HTML page did not download: show the snapshot's text if it has some,
+  // The PDF or HTML did not download: show the snapshot's text if it has some,
   // else handle it like any snapshot that fails to display. Stable, so the
   // viewer does not reload on every render.
-  const handleHtmlLoadError = useCallback(() => {
-    if (snapshotRef.current?.text) setHtmlUnavailable(true);
+  const handleViewerLoadError = useCallback(() => {
+    if (snapshotRef.current?.text) setViewerUnavailable(true);
     else handleSnapshotLoadError();
   }, [handleSnapshotLoadError]);
+
+  // Show the saved snapshots again, a failure from a brief network blip
+  // included, before falling back to taking a new one.
+  const retryDisplay = useCallback(() => {
+    clearSnapshotsFailed(failedHereRef.current);
+    failedHereRef.current.clear();
+    lookUp(showDisplayError);
+  }, [lookUp, showDisplayError]);
 
   if (status === "checking") {
     return (
@@ -224,7 +261,7 @@ export function ExternalResourcePreview({
             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
             Open in new tab
           </Button>
-          <Button size="sm" variant="outline" onClick={captureSnapshot}>
+          <Button size="sm" variant="outline" onClick={captureSnapshot} disabled={!canCapture}>
             <Camera className="mr-1.5 h-3.5 w-3.5" />
             Preview here
           </Button>
@@ -240,16 +277,28 @@ export function ExternalResourcePreview({
     return (
       <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 px-6 text-center">
         <ShieldAlert className="h-6 w-6 text-muted-foreground" />
-        <p className="max-w-sm text-sm text-muted-foreground">{error ?? "This page cannot be previewed in-app."}</p>
+        <p className="max-w-sm text-sm text-muted-foreground">{error?.message ?? "This page cannot be previewed in-app."}</p>
         {isLikelyPdfUrl(url) && (
           <p className="max-w-sm text-xs text-muted-foreground">
             Direct PDF embeds are often blocked in-app. Use Open in new tab to view the file.
           </p>
         )}
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={captureSnapshot}>
-            Try again
-          </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          {error?.kind === "display" ? (
+            <>
+              <Button size="sm" variant="outline" onClick={retryDisplay}>
+                Try again
+              </Button>
+              <Button size="sm" variant="outline" onClick={captureSnapshot} disabled={!canCapture}>
+                <Camera className="mr-1.5 h-3.5 w-3.5" />
+                Take a new snapshot
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="outline" onClick={captureSnapshot} disabled={!canCapture}>
+              Try again
+            </Button>
+          )}
           <Button size="sm" onClick={onOpenOriginal}>
             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
             Open in new tab
@@ -270,7 +319,13 @@ export function ExternalResourcePreview({
           Taking a new snapshot…
         </span>
       ) : (
-        <Button size="sm" variant="link" className="h-auto shrink-0 p-0 text-[11px]" onClick={captureSnapshot}>
+        <Button
+          size="sm"
+          variant="link"
+          className="h-auto shrink-0 p-0 text-[11px]"
+          onClick={captureSnapshot}
+          disabled={!canCapture}
+        >
           Take a new snapshot
         </Button>
       )}
@@ -278,24 +333,24 @@ export function ExternalResourcePreview({
   );
 
   let body;
-  if (snapshot.pdfPath) {
+  if (snapshot.pdfPath && !viewerUnavailable) {
     body = (
       <ArchivePdfViewerPanel
         archiveId={snapshot.archiveId}
         pdfStoragePath={snapshot.pdfPath}
         title={title}
         originalUrl={url}
-        onLoadError={handleSnapshotLoadError}
+        onLoadError={handleViewerLoadError}
       />
     );
-  } else if (snapshot.htmlPath && !htmlUnavailable) {
+  } else if (snapshot.htmlPath && !viewerUnavailable) {
     // The HTML viewer's loading and error states fill their nearest
     // positioned parent, so that parent is this box, under the snapshot bar.
     body = (
       <IframeArchivedView
         archiveId={snapshot.archiveId}
         htmlStoragePath={snapshot.htmlPath}
-        onLoadError={handleHtmlLoadError}
+        onLoadError={handleViewerLoadError}
       />
     );
   } else if (snapshot.text) {

@@ -49,8 +49,11 @@ export async function readSnapshot(
   return { archiveId, archivedAt, pdfPath, htmlPath, text };
 }
 
-/** Earlier snapshots read before giving up: a few, newest first. */
-const EARLIER_SNAPSHOTS_TRIED = 5;
+/**
+ * Earlier snapshots read before giving up, newest first. Few, because they are
+ * read one after another before the panel shows anything.
+ */
+const EARLIER_SNAPSHOTS_TRIED = 3;
 
 /**
  * Snapshots that failed to display in this tab. The lookup skips them, so a
@@ -61,6 +64,11 @@ const failedSnapshots = new Set<string>();
 /** Skip this snapshot from now on in this tab: it failed to display. */
 export function markSnapshotFailed(archiveId: string): void {
   failedSnapshots.add(archiveId);
+}
+
+/** Offer these snapshots again: the user asked to retry showing them. */
+export function clearSnapshotsFailed(archiveIds: Iterable<string>): void {
+  for (const id of archiveIds) failedSnapshots.delete(id);
 }
 
 /**
