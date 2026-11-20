@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
 import { toast } from "sonner";
 import { env } from "@/lib/env";
+import { researchFetch } from "@/lib/apiAuth";
 import { mergeById } from "@/utils/mergeById";
 
 export interface ChatMessage {
@@ -1151,7 +1152,7 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         setProjectFiles(prev => prev.map(f => f.id === fileId ? { ...f, aiStatus: 'processing' } : f));
         const apiBaseUrl =
           env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app";
-        const response = await fetch(`${apiBaseUrl}/projects/${projectId}/files/process`, {
+        const response = await researchFetch(`${apiBaseUrl}/projects/${projectId}/files/process`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

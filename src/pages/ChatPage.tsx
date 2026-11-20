@@ -17,6 +17,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useStarredConversations } from "../contexts/StarredConversationsContext";
 import { api } from "../lib/api";
 import { env } from "@/lib/env";
+import { researchFetch } from "@/lib/apiAuth";
 import type { APISource, PromptTemplate } from "../types";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -905,7 +906,7 @@ export default function ChatPage() {
       // Fetch document data to get section number
       const fetchDocumentData = async () => {
         try {
-          const response = await fetch(`https://mackinac-backend-production.up.railway.app/documents/${docIdParam}`);
+          const response = await researchFetch(`${env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app"}/documents/${docIdParam}`);
           if (response.ok) {
             const data = await response.json();
             setDocSectionNumber(data.section_number || null);

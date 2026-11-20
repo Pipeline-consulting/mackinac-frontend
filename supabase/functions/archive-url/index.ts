@@ -122,7 +122,8 @@ Deno.serve(async (req) => {
     try {
       backendResponse = await fetch(renderEndpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // The Research API checks this token and that its user matches userId (PIP-1231).
+        headers: { "Content-Type": "application/json", Authorization: authHeader },
         body: JSON.stringify(renderRequestBody),
         signal: AbortSignal.timeout(
           Number.isFinite(backendTimeoutMs) ? backendTimeoutMs : 120_000,
