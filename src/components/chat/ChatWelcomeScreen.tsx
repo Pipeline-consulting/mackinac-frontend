@@ -32,10 +32,10 @@ interface ChatWelcomeScreenProps {
 }
 
 const SUGGESTIONS = [
-  "Summarize MCL 750.224f",
-  "Compare regulation changes over time",
-  "Find administrative rules on licensing",
-  "Explain the history of education funding",
+  { label: "Summarize", prompt: "MCL 750.224f in plain English", query: "Summarize MCL 750.224f" },
+  { label: "Compare", prompt: "How a regulation changed over time", query: "Compare regulation changes over time" },
+  { label: "Find", prompt: "Administrative rules on licensing", query: "Find administrative rules on licensing" },
+  { label: "Explain", prompt: "The history of education funding", query: "Explain the history of education funding" },
 ];
 
 const getTimeBasedGreeting = (name: string): string => {
@@ -78,6 +78,9 @@ export function ChatWelcomeScreen({
 }: ChatWelcomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<StandardChatInputRef>(null);
+  const greeting = getTimeBasedGreeting(userName);
+  const greetingPrefix = greeting.split(",")[0];
+  const firstName = userName?.split(" ")[0] || "there";
 
   useEffect(() => {
     if (!uploadingFiles) {
@@ -86,13 +89,19 @@ export function ChatWelcomeScreen({
   }, [uploadingFiles]);
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center px-4 bg-background">
-      <div className="w-full max-w-3xl space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl font-semibold text-foreground">
-            {getTimeBasedGreeting(userName)}
+    <div className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-10">
+      <div className="w-full max-w-[720px] space-y-7">
+        <div className="space-y-2 text-center">
+          <h1 className="text-[32px] font-semibold tracking-tight text-foreground sm:text-[40px]">
+            {greetingPrefix},{" "}
+            <span
+              className="font-normal italic text-primary"
+              style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
+            >
+              {firstName}
+            </span>
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             How can I help with your research today?
           </p>
         </div>
@@ -156,15 +165,16 @@ export function ChatWelcomeScreen({
           />
         </div>
 
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {SUGGESTIONS.map((suggestion) => (
             <button
-              key={suggestion}
-              onClick={() => onSuggestionClick(suggestion)}
+              key={suggestion.label}
+              onClick={() => onSuggestionClick(suggestion.query)}
               disabled={isLoading}
-              className="px-4 py-2 text-sm bg-muted hover:bg-muted/80 text-foreground rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex min-h-[92px] flex-col items-start justify-center gap-1.5 rounded-[14px] border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-accent/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {suggestion}
+              <span className="text-xs font-medium text-primary">{suggestion.label}</span>
+              <span className="text-sm leading-5 text-foreground">{suggestion.prompt}</span>
             </button>
           ))}
         </div>

@@ -18,7 +18,6 @@ import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
 import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
 import { SaveToProjectDialog, type SaveTarget } from "../components/feed/SaveToProjectDialog";
-import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   const [searchParams] = useSearchParams();
@@ -474,13 +473,13 @@ export default function HomePage() {
     />
   );
 
-  // Header controls component for reuse - search only
-  const HeaderControls = ({ vertical = false }: { vertical?: boolean }) => (
-    <div className={cn("relative", vertical ? "w-full" : "w-64")}>
+  // Search remains connected to the same debounced query used by the library list.
+  const HeaderControls = () => (
+    <div className="relative w-full">
       <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
       <Input 
-        placeholder="Search regulations..." 
-        className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
+        placeholder="Search by title, rule number, or keyword"
+        className="h-10 rounded-[10px] bg-card pl-9"
         value={search} 
         onChange={e => setSearch(e.target.value)} 
       />
@@ -488,24 +487,27 @@ export default function HomePage() {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-background">
-      {/* Header */}
-      <div className="px-6 pt-6 max-w-7xl mx-auto w-full">
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
-        </div>
-      </div>
-      <div className="border-b">
-        <div className="px-6 max-w-7xl mx-auto">
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <div className="mx-auto w-full max-w-[1394px] shrink-0 space-y-4 px-6 pb-4 pt-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">Library</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isSearching
+                ? `Search results for “${searchQuery}” · ${totalCount.toLocaleString()} results`
+                : `${totalCount.toLocaleString()} administrative rules and the Michigan Compiled Laws, in one place.`}
+            </p>
+          </div>
           <ModeSelector
             selectedMode={libraryMode}
             onChange={handleLibraryModeChange}
           />
         </div>
+        {libraryMode !== "recent" && <HeaderControls />}
       </div>
       
       {/* Main Content */}
-      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden max-w-7xl mx-auto w-full">
+      <div className="mx-auto flex w-full max-w-[1394px] flex-1 min-h-0 gap-4 overflow-hidden px-6 pb-6">
         {libraryMode === 'recent' ? (
           <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
             <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
@@ -525,7 +527,6 @@ export default function HomePage() {
                     onBureauChange={handleMACBureauChange}
                     isLoading={dropdownLoading}
                     documentCount={totalCount}
-                    searchSlot={<HeaderControls vertical />}
                   />
                 )}
                 {isMCLSource && (
@@ -541,7 +542,6 @@ export default function HomePage() {
                     onSectionChange={handleMCLSectionChange}
                     isLoading={dropdownLoading}
                     documentCount={totalCount}
-                    searchSlot={<HeaderControls vertical />}
                     onSaveChapter={() => {
                       const chapter = mclChapters.find((c) => c.chapter === selectedChapter);
                       if (!chapter) return;
