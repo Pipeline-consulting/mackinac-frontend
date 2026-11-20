@@ -23,6 +23,7 @@ import { env } from "@/lib/env";
 import { researchFetch } from "@/lib/apiAuth";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CHAT_MARKDOWN_TABLES } from "@/components/chat/markdownTables";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
@@ -1052,7 +1053,10 @@ export function ChatPanel({
                                 {linkLabel}
                               </a>
                             );
-                          }
+                          },
+                          table: message.isStreaming
+                            ? CHAT_MARKDOWN_TABLES.partial
+                            : CHAT_MARKDOWN_TABLES.ready,
                         }}
                       >
                         {message.isStreaming
