@@ -1,6 +1,6 @@
 
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&display=swap');
 @import './styles/legal-document.css';
 
 @tailwind base;
@@ -14,74 +14,73 @@ body.resizing * {
 
 @layer base {
   :root {
-    --background: 0 0% 100%; /* White */
-    --foreground: 210 6% 20%; /* Mine Shaft 900 */
+    --background: 0 0% 100%;
+    --foreground: 150 18.18% 8.63%;
 
-    --card: 0 0% 100%; /* White */
-    --card-foreground: 210 6% 20%; /* Mine Shaft 900 */
+    --card: 0 0% 100%;
+    --card-foreground: 150 18.18% 8.63%;
 
-    --popover: 0 0% 100%; /* White */
-    --popover-foreground: 210 6% 20%; /* Mine Shaft 900 */
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 18.18% 8.63%;
 
-    --primary: 196 67% 37%; /* Shakespeare-600 */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 155 50.41% 23.73%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 91%; /* Mine Shaft 100 */
-    --secondary-foreground: 210 6% 31%; /* Mine Shaft 700 */
+    --secondary: 120 5.88% 96.67%;
+    --secondary-foreground: 150 7.94% 24.71%;
 
-    --muted: 0 0% 91%; /* Mine Shaft 100 */
-    --muted-foreground: 0 0% 43%; /* Mine Shaft 500 */
+    --muted: 120 5.88% 96.67%;
+    --muted-foreground: 150 5.58% 38.63%;
 
-    --accent: 190 100% 42%; /* Shakespeare-500 */
-    --accent-foreground: 0 0% 100%; /* White */
+    --accent: 145 25.71% 93.14%;
+    --accent-foreground: 155 50.41% 23.73%;
 
     --destructive: 0 84% 60%; /* Red */
     --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 0 0% 82%; /* Mine Shaft 200 */
-    --input: 0 0% 82%; /* Mine Shaft 200 */
-    --ring: 196 67% 37%; /* Shakespeare-600 */
+    --border: 140 6.12% 90.39%;
+    --input: 140 6.12% 90.39%;
+    --ring: 155 50.41% 23.73%;
 
-    --radius: 0.5rem;
+    --radius: 0.625rem;
 
-    /* Custom shadows */
-    --shadow-header: 0 4px 12px -2px rgba(0, 0, 0, 0.15), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+    --shadow-header: 0 1px 2px rgba(18, 26, 22, 0.08), 0 8px 28px rgba(18, 26, 22, 0.06);
 
-    --sidebar-background: 0 0% 20%; /* Mine Shaft 900 #333333 */
-    --sidebar-foreground: 0 0% 96%; /* Mine Shaft 50 */
+    --sidebar-background: 120 5.88% 96.67%;
+    --sidebar-foreground: 150 18.18% 8.63%;
   }
 
   .dark {
-    --background: 210 6% 15%; /* Mine Shaft 950 */
-    --foreground: 0 0% 96%; /* Mine Shaft 50 */
+    --background: 0 0% 6.67%;
+    --foreground: 0 0% 92.94%;
 
-    --card: 210 6% 20%; /* Mine Shaft 900 */
-    --card-foreground: 0 0% 91%; /* Mine Shaft 100 */
+    --card: 0 0% 9.41%;
+    --card-foreground: 0 0% 92.94%;
 
-    --popover: 210 6% 20%; /* Mine Shaft 900 */
-    --popover-foreground: 0 0% 91%; /* Mine Shaft 100 */
+    --popover: 0 0% 9.41%;
+    --popover-foreground: 0 0% 92.94%;
 
-    --primary: 190 100% 42%; /* Shakespeare-500 for dark mode */
-    --primary-foreground: 198 78% 15%; /* Shakespeare-950 */
+    --primary: 155 48.02% 34.71%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 6% 27%; /* Mine Shaft 800 */
-    --secondary-foreground: 0 0% 91%; /* Mine Shaft 100 */
+    --secondary: 0 0% 12.16%;
+    --secondary-foreground: 0 0% 92.94%;
 
-    --muted: 210 6% 31%; /* Mine Shaft 700 */
-    --muted-foreground: 0 0% 69%; /* Mine Shaft 300 */
+    --muted: 0 0% 12.16%;
+    --muted-foreground: 0 0% 60.39%;
 
-    --accent: 196 67% 37%; /* Shakespeare-600 */
-    --accent-foreground: 0 0% 91%; /* Mine Shaft 100 */
+    --accent: 0 0% 12.16%;
+    --accent-foreground: 0 0% 92.94%;
 
     --destructive: 0 84% 60%; /* Red */
-    --destructive-foreground: 210 6% 15%; /* Mine Shaft 950 */
+    --destructive-foreground: 0 0% 6.67%;
 
-    --border: 210 6% 31%; /* Mine Shaft 700 */
-    --input: 210 6% 31%; /* Mine Shaft 700 */
-    --ring: 190 100% 42%; /* Shakespeare-500 */
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 155 48.02% 34.71%;
 
-    --sidebar-background: 210 6% 20%; /* Mine Shaft 900 */
-    --sidebar-foreground: 0 0% 91%; /* Mine Shaft 100 */
+    --sidebar-background: 0 0% 6.67%;
+    --sidebar-foreground: 0 0% 92.94%;
   }
 }
 
@@ -92,6 +91,17 @@ body.resizing * {
 
   body {
     @apply bg-background text-foreground;
+    font-family: Geist, Inter, system-ui, sans-serif;
+  }
+
+  .dark .bg-white {
+    background-color: hsl(var(--card));
+  }
+
+  .dark .text-shakespeare-600,
+  .dark .text-shakespeare-700,
+  .dark .text-shakespeare-800 {
+    color: #7dd3a8;
   }
 
   /* Minimal scrollbar styling */

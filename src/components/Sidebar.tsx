@@ -80,51 +80,56 @@ export function Sidebar() {
   
   return (
     <>
-      <div className="hidden md:flex w-16 h-screen flex-col text-sidebar-foreground bg-mine-shaft-950 overflow-hidden">
+      <div className="hidden md:flex w-16 lg:w-[232px] h-screen flex-col text-sidebar-foreground bg-sidebar-background border-r border-border overflow-hidden">
         {/* Logo - now clickable to open workspace switcher */}
-        <div className="p-3 flex justify-center">
+        <div className="p-3 lg:px-4 lg:py-4 flex justify-center lg:justify-start">
           <button 
             onClick={() => setWorkspaceSwitcherOpen(true)}
-            className="group cursor-pointer"
+            className="group cursor-pointer flex items-center gap-2.5"
           >
-            <img 
-              src={MackniacLogo} 
-              alt="Mackinac Logo" 
-              className="h-10 w-10 object-contain transition-all duration-200 
-                brightness-0 invert 
-                group-hover:scale-110 group-hover:brightness-100 group-hover:invert-0 
-                group-hover:[filter:invert(48%)_sepia(79%)_saturate(383%)_hue-rotate(156deg)_brightness(94%)_contrast(91%)]"
-            />
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary">
+              <img
+                src={MackniacLogo}
+                alt="Mackinac Logo"
+                className="h-5 w-5 object-contain brightness-0 invert transition-transform duration-200 group-hover:scale-110"
+              />
+            </span>
+            <span className="hidden flex-col text-left lg:flex">
+              <span className="text-sm font-semibold leading-[18px] text-foreground">Mackinac Center</span>
+              <span className="text-xs leading-4 text-muted-foreground">{workspace === "research" ? "Research" : "Advancement"}</span>
+            </span>
           </button>
         </div>
 
         {/* New Button with Popout Menu - context-aware */}
-        <div className="w-full flex justify-center py-2">
+        <div className="w-full flex justify-center px-2 py-2 lg:px-3">
           <HoverCard openDelay={100} closeDelay={200}>
             <HoverCardTrigger asChild>
-              <button className="group">
-                <div className="rounded-full bg-shakespeare-500 hover:bg-shakespeare-600 transition-colors cursor-pointer flex items-center p-2 justify-center">
-                  <PlusIcon className="text-white h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
+              <button className="group w-full">
+                <div className="flex cursor-pointer items-center justify-center rounded-full bg-shakespeare-500 p-2 transition-colors hover:bg-shakespeare-600 lg:h-[38px] lg:justify-start lg:gap-2 lg:rounded-[10px] lg:border lg:border-border lg:bg-card lg:px-3 lg:hover:bg-accent">
+                  <PlusIcon className="h-5 w-5 text-white transition-transform duration-200 group-hover:rotate-90 lg:text-primary" />
+                  <span className="hidden text-sm font-medium text-foreground lg:inline">New chat</span>
+                  <span className="ml-auto hidden text-xs text-muted-foreground lg:inline">⌘K</span>
                 </div>
               </button>
             </HoverCardTrigger>
             <HoverCardContent 
               side="right" 
               align="start"
-              className="w-44 bg-mine-shaft-900 border-mine-shaft-700 p-2"
+              className="w-44 border-border bg-popover p-2 text-popover-foreground"
             >
               {workspace === 'research' ? (
                 <>
                   <button
                     onClick={handleNewChat}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                    className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
                   >
                     <ChatBubbleLeftRightIcon className="h-4 w-4" />
                     New Chat
                   </button>
                   <button
                     onClick={() => navigate('/projects', { state: { openCreateDialog: true } })}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                    className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
                   >
                     <FolderOpenIcon className="h-4 w-4" />
                     New Project
@@ -133,7 +138,7 @@ export function Sidebar() {
               ) : (
                 <button
                   onClick={() => navigate('/ai-notes')}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                  className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
                 >
                   <CalendarDaysIcon className="h-4 w-4" />
                   New Meeting
@@ -144,8 +149,8 @@ export function Sidebar() {
         </div>
 
         {/* Navigation - workspace-aware */}
-        <nav className="px-2 py-3 flex-1 overflow-y-auto flex flex-col">
-          <div className="flex flex-col items-center">
+        <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3 lg:px-3">
+          <div className="flex flex-col items-center lg:items-stretch">
             {workspace === 'research' ? (
               <>
                 <NavItem
@@ -204,31 +209,31 @@ export function Sidebar() {
           </div>
 
           {/* Notifications + Feedback - positioned at bottom of nav, above user section */}
-          <div className="mt-auto flex flex-col items-center">
+          <div className="mt-auto flex flex-col items-center border-t border-border pt-3 lg:items-stretch">
             <NotificationsPopout />
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>
-                <div className="w-full flex justify-center mb-2 cursor-pointer">
-                  <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
-                    isActive("/ideas") ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
+                <div className="mb-2 flex w-full cursor-pointer justify-center lg:justify-start">
+                  <div className={`flex w-full flex-col items-center gap-1 transition-colors duration-200 lg:flex-row lg:gap-2.5 lg:rounded-lg lg:px-2 lg:py-1.5 ${
+                    isActive("/ideas") ? 'text-sidebar-foreground lg:bg-accent lg:text-primary' : 'opacity-70 hover:opacity-100 text-sidebar-foreground lg:hover:bg-accent'
                   }`}>
-                    <div className={`p-2.5 rounded-xl transition-colors ${
-                      isActive("/ideas") ? 'bg-mine-shaft-900' : 'hover:bg-mine-shaft-900/50'
+                    <div className={`rounded-xl p-2.5 transition-colors lg:rounded-lg lg:p-0 ${
+                      isActive("/ideas") ? 'bg-primary/10 lg:bg-transparent' : 'hover:bg-accent lg:hover:bg-transparent'
                     }`}>
                       <MessageSquarePlus className="h-5 w-5" />
                     </div>
-                    <span className="text-[10px] font-medium">Feedback</span>
+                    <span className="text-[10px] font-medium lg:text-sm">Feedback</span>
                   </div>
                 </div>
               </HoverCardTrigger>
               <HoverCardContent
                 side="right"
                 align="end"
-                className="w-44 bg-mine-shaft-900 border-mine-shaft-700 p-2"
+                className="w-44 border-border bg-popover p-2 text-popover-foreground"
               >
                 <button
                   onClick={() => navigate('/ideas')}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+                  className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
                 >
                   <MessageSquarePlus className="h-4 w-4" />
                   All Feedback
@@ -238,7 +243,7 @@ export function Sidebar() {
                     type="button"
                     disabled={submitFeedbackOpen}
                     onClick={() => openFeedback('kudos')}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground disabled:pointer-events-none disabled:opacity-50"
+                    className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
                   >
                     <ThumbsUp className="h-4 w-4" />
                     Give Kudos
@@ -249,7 +254,7 @@ export function Sidebar() {
                     type="button"
                     disabled={submitFeedbackOpen}
                     onClick={() => openFeedback('feedback')}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground disabled:pointer-events-none disabled:opacity-50"
+                    className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
                   >
                     <PlusIcon className="h-4 w-4" />
                     Submit
@@ -261,7 +266,7 @@ export function Sidebar() {
         </nav>
 
         {/* User Section */}
-        <div className="p-3 flex justify-center">
+        <div className="flex justify-center border-t border-border p-3 lg:justify-start lg:px-4">
           <UserProfileSection user={user} logout={logout} />
         </div>
       </div>
@@ -292,12 +297,12 @@ interface NavItemProps {
 
 function NavItem({ to, icon, label, isActive, badge = 0 }: NavItemProps) {
   return (
-    <Link to={to} className="w-full flex justify-center mb-2">
-      <div className={`flex flex-col items-center gap-1 w-full transition-opacity duration-200 ${
-        isActive ? 'text-sidebar-foreground' : 'opacity-60 hover:opacity-100 text-sidebar-foreground'
+    <Link to={to} className="mb-2 flex w-full justify-center lg:justify-start">
+      <div className={`flex w-full flex-col items-center gap-1 transition-colors duration-200 lg:flex-row lg:gap-2.5 lg:rounded-lg lg:px-2 lg:py-1.5 ${
+        isActive ? 'text-sidebar-foreground lg:bg-accent lg:text-primary' : 'opacity-70 hover:opacity-100 text-sidebar-foreground lg:hover:bg-accent'
       }`}>
-        <div className={`p-2.5 rounded-xl transition-colors ${
-          isActive ? 'bg-mine-shaft-900' : 'hover:bg-mine-shaft-900/50'
+        <div className={`rounded-xl p-2.5 transition-colors lg:rounded-lg lg:p-0 ${
+          isActive ? 'bg-primary/10 lg:bg-transparent' : 'hover:bg-accent lg:hover:bg-transparent'
         }`}>
           <span className="relative block">
             {icon}
@@ -311,7 +316,7 @@ function NavItem({ to, icon, label, isActive, badge = 0 }: NavItemProps) {
             )}
           </span>
         </div>
-        <span className="text-[10px] font-medium">{label}</span>
+        <span className="text-[10px] font-medium lg:text-sm">{label}</span>
       </div>
     </Link>
   );
@@ -328,19 +333,19 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
   return (
     <HoverCard openDelay={100} closeDelay={200}>
       <HoverCardTrigger asChild>
-        <div className="w-full flex justify-center mb-2 cursor-pointer">
-          <div className="flex flex-col items-center gap-1 w-full transition-opacity duration-200 opacity-60 hover:opacity-100 text-sidebar-foreground">
-            <div className="p-2.5 rounded-xl transition-colors hover:bg-mine-shaft-900/50">
+        <div className="mb-2 flex w-full cursor-pointer justify-center lg:justify-start">
+          <div className="flex w-full flex-col items-center gap-1 text-sidebar-foreground opacity-70 transition-colors duration-200 hover:opacity-100 lg:flex-row lg:gap-2.5 lg:rounded-lg lg:px-2 lg:py-1.5 lg:hover:bg-accent">
+            <div className="rounded-xl p-2.5 transition-colors hover:bg-accent lg:rounded-lg lg:p-0 lg:hover:bg-transparent">
               <StarIcon className="h-5 w-5" />
             </div>
-            <span className="text-[10px] font-medium">Starred</span>
+            <span className="text-[10px] font-medium lg:text-sm">Starred</span>
           </div>
         </div>
       </HoverCardTrigger>
       <HoverCardContent 
         side="right" 
         align="start"
-        className="w-56 bg-mine-shaft-900 border-mine-shaft-700 p-2"
+        className="w-56 border-border bg-popover p-2 text-popover-foreground"
       >
         {/* Starred Projects */}
         {starredProjects.length > 0 && (
@@ -356,7 +361,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                 >
                   <Link
                     to={`/projects/${project.id}`}
-                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800 rounded-lg truncate transition-colors"
+                    className="flex-1 truncate rounded-lg px-2 py-1.5 pr-8 text-sm text-popover-foreground/80 transition-colors hover:bg-accent hover:text-popover-foreground"
                   >
                     {project.title}
                   </Link>
@@ -366,7 +371,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                       e.stopPropagation();
                       toggleProjectStar(project.id);
                     }}
-                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
+                    className="absolute right-1 rounded p-1 opacity-0 transition-all group-hover:opacity-100 hover:bg-accent"
                     title="Unstar project"
                   >
                     <StarIcon className="h-3.5 w-3.5 text-yellow-500" />
@@ -391,7 +396,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                 >
                   <Link
                     to={`/chat?conversation=${conv.external_conversation_id}`}
-                    className="flex-1 px-2 py-1.5 pr-8 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-mine-shaft-800 rounded-lg truncate transition-colors"
+                    className="flex-1 truncate rounded-lg px-2 py-1.5 pr-8 text-sm text-popover-foreground/80 transition-colors hover:bg-accent hover:text-popover-foreground"
                   >
                     {conv.title || 'Untitled'}
                   </Link>
@@ -401,7 +406,7 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
                       e.stopPropagation();
                       toggleConversationStar(conv.external_conversation_id, conv.title || 'Untitled');
                     }}
-                    className="absolute right-1 p-1 opacity-0 group-hover:opacity-100 hover:bg-mine-shaft-700 rounded transition-all"
+                    className="absolute right-1 rounded p-1 opacity-0 transition-all group-hover:opacity-100 hover:bg-accent"
                     title="Unstar conversation"
                   >
                     <StarIcon className="h-3.5 w-3.5 text-yellow-500" />
@@ -427,7 +432,7 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="p-1 rounded-full hover:bg-mine-shaft-800 transition-colors flex-shrink-0">
+        <button className="flex-shrink-0 rounded-full p-1 transition-colors hover:bg-accent">
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
@@ -438,17 +443,17 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
       <PopoverContent 
         align="center" 
         side="right"
-        className="w-48 bg-mine-shaft-900 border-mine-shaft-700 p-1"
+        className="w-48 border-border bg-popover p-1 text-popover-foreground"
       >
         <Link 
           to="/settings" 
-          className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-sidebar-foreground"
+          className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
           onClick={() => setIsOpen(false)}
         >
           <UserIcon className="h-4 w-4" />
           Settings
         </Link>
-        <div className="h-px bg-mine-shaft-700 my-1" />
+        <div className="my-1 h-px bg-border" />
         <button 
           onClick={() => {
             try {
@@ -458,7 +463,7 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
               console.error('Logout failed:', error);
             }
           }}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-mine-shaft-800 transition-colors text-red-400 hover:text-red-300"
+          className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
         >
           <ArrowRightStartOnRectangleIcon className="h-4 w-4" />
           Sign out
