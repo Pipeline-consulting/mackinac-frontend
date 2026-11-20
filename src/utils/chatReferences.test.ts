@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { referencesHtml } from "./chatReferences.ts";
+import { referenceLinks, referencesHtml } from "./chatReferences.ts";
 
 describe("referencesHtml (PIP-1418)", () => {
   it("lists each link of the answer as an anchor", () => {
@@ -39,5 +39,17 @@ describe("referencesHtml (PIP-1418)", () => {
     assert.equal(referencesHtml("[click](java\tscript:alert(1)) [ok](/regulation/a)"),
       '<a href="/regulation/a" target="_blank" rel="noopener noreferrer">ok</a>');
     assert.equal(referencesHtml("[img](data:text/html,<script>alert(1)</script>)"), null);
+  });
+});
+
+describe("referenceLinks (PIP-660)", () => {
+  it("lists the same links as referencesHtml, in order, unsafe ones left out", () => {
+    const answer = "See [OAG 6949](/regulation/abc), [CapCon](https://www.michigancapitolconnection.com/x) and [bad](javascript:alert(1)).";
+    assert.deepEqual(referenceLinks(answer), [
+      { title: "OAG 6949", url: "/regulation/abc" },
+      { title: "CapCon", url: "https://www.michigancapitolconnection.com/x" },
+    ]);
+    assert.equal(referenceLinks(answer).length, (referencesHtml(answer) ?? "").split("<br>").length);
+    assert.deepEqual(referenceLinks("No links here."), []);
   });
 });

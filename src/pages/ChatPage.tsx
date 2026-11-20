@@ -53,6 +53,7 @@ import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { markdownTables } from "@/components/chat/markdownTables";
+import { SaveLinkButton, SaveLinkDialog, type SaveLinkTarget } from "@/components/chat/SaveLinkButton";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
@@ -61,7 +62,8 @@ import { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import { isExternalHttpUrl } from "@/utils/resourceUrl";
 import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
-import { referencesHtml } from "@/utils/chatReferences";
+import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
+import { isSaveableLink } from "@/utils/savedLinks";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
 
 // Made once: an inline `table` override would rebuild every table on each render (PIP-290).
@@ -380,6 +382,9 @@ export default function ChatPage() {
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const { highlights } = useHighlights();
   const { openResource } = useResourcePanel();
+  // The link being saved to a project from an answer (PIP-660). Held here, not in
+  // each link's button: the answer's links are rebuilt on every render.
+  const [saveLinkTarget, setSaveLinkTarget] = useState<SaveLinkTarget | null>(null);
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!uploadingFiles && chatInputRef.current && messages.length > 0) {
@@ -2406,7 +2411,7 @@ export default function ChatPage() {
                             );
                           }
 
-                          return (
+                          const link = (
                             <a
                               href={transformedHref}
                               title={isStorageOrSignedUrl(transformedHref) ? undefined : transformedHref}
@@ -2417,6 +2422,15 @@ export default function ChatPage() {
                             >
                               {linkLabel}
                             </a>
+                          );
+                          // A web page can be saved to a project from here (PIP-660),
+                          // once the answer is complete.
+                          if (message.isStreaming || !isSaveableLink(transformedHref)) return link;
+                          return (
+                            <>
+                              {link}
+                              <SaveLinkButton url={transformedHref} title={childText || transformedHref} onSave={setSaveLinkTarget} />
+                            </>
                           );
                         },
                         // A stopped answer is cut off like a streaming one: its table may be partial.
@@ -2488,8 +2502,8 @@ export default function ChatPage() {
                     {/* Same as Sources below: the href carries no conversation id, so
                         "Copy link address" and drag stay clean, and the click adds it
                         when it navigates (PIP-1399). */}
-                    <div
-                      onClick={(e) => {
+                    {(() => {
+                      const openInAppReference = (e: React.MouseEvent) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         const link = (e.target as HTMLElement).closest('a');
                         const href = link?.getAttribute('href') ?? '';
@@ -2503,11 +2517,40 @@ export default function ChatPage() {
                           const separator = href.includes('?') ? '&' : '?';
                           navigate(`${href}${separator}from=chat&conversation=${conversationId}`);
                         }
-                      }}
-                      dangerouslySetInnerHTML={{
-                        __html: normalizeLinksInHTML(message.streamingReferences || message.references || '')
-                      }}
-                    />
+                      };
+                      // A finished answer's References are its own links (referencesHtml),
+                      // so they are listed here with Save to project on each web page
+                      // (PIP-660). A streaming list, or a stored one that is not, stays HTML.
+                      const links = message.isStreaming || message.streamingReferences
+                        ? []
+                        : referenceLinks(message.content);
+                      if (links.length === 0) {
+                        return (
+                          <div
+                            onClick={openInAppReference}
+                            dangerouslySetInnerHTML={{
+                              __html: normalizeLinksInHTML(message.streamingReferences || message.references || '')
+                            }}
+                          />
+                        );
+                      }
+                      return (
+                        <div onClick={openInAppReference}>
+                          {links.map(({ title, url }, idx) => {
+                            const href = normalizeInternalLinks(url) ?? url;
+                            return (
+                              <span key={idx}>
+                                {idx > 0 && <br />}
+                                <a href={href} target="_blank" rel="noopener noreferrer">{title}</a>
+                                {isSaveableLink(href) && !isStorageOrSignedUrl(href) && (
+                                  <SaveLinkButton url={href} title={title} onSave={setSaveLinkTarget} />
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </DocumentLinkWrapper>
                 </details>}
                 
@@ -2555,6 +2598,11 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
+                          {sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isStorageOrSignedUrl(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
+                            <span className="-ml-1.5 inline-flex items-center">
+                              <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
+                            </span>
+                          )}
                           {dateLabel && (
                             <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
                           )}
@@ -2570,6 +2618,12 @@ export default function ChatPage() {
                               Original
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
+                          )}
+                          {originalUrl && isSaveableLink(originalUrl) && !isStorageOrSignedUrl(originalUrl) &&
+                            originalUrl !== (normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
+                            <span className="-ml-1.5 inline-flex items-center">
+                              <SaveLinkButton url={originalUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
+                            </span>
                           )}
                           </div>
                           {source.content && <div className="text-gray-600 dark:text-gray-300 mt-1 text-[11px] leading-tight">
@@ -2848,6 +2902,7 @@ export default function ChatPage() {
       />
 
       <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <SaveLinkDialog target={saveLinkTarget} onClose={() => setSaveLinkTarget(null)} />
 
       {/* Highlight Drawer */}
       <HighlightDrawer
