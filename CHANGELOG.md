@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.40 (2026-11-23)
+
+### Highlights
+- **Compact vector search on `vector_pilot` (PIP-1500, phase 2):** this is the search step before chat moves off Pinecone. A new migration adds one compact (binary-quantized) HNSW index per `vector_pilot` namespace, under 1 GB in total, and the service-role function `match_vector_pilot`. The function picks a short list from the compact index, re-ranks it by exact cosine, and returns `score = 1 - distance`, the same scale Pinecone uses. No rows change, and nothing in the app calls the function yet, so users see no change.
+
+### Technical details
+- Full commit range: `v0.3.39..v0.3.40`
+- Diff summary: 2 files changed (`CHANGELOG.md` and one migration).
+- Migration `20261122120000_vector_pilot_compact_search.sql` adds the `vector_pilot_bq_*` indexes and `match_vector_pilot`. Filters are a jsonpath on metadata.
+
+### Commits
+- `102e8ab` - Compact vector search on `vector_pilot` (PIP-1500, PR #248).
+
+### Deployment notes
+- Merging to `main` runs **Deploy Supabase production**, which applies `20261122120000_vector_pilot_compact_search.sql`. The index build reads every vector once. It takes a few minutes and blocks writes to `vector_pilot` only. Merge away from 12:00 UTC, when the RSS job writes. Do not apply the migration by hand if the workflow applies it. Staging already has it.
+- After the deploy, check that `select indexname from pg_indexes where tablename = 'vector_pilot'` lists the four `vector_pilot_bq_*` indexes, and that the row count is unchanged.
+- No SPA code change and no Netlify env change. No edge function changes.
+- Merging this pull request with a merge commit adds `## v0.3.40` on top of `main`. The release workflow tags `v0.3.40` on the merge commit, publishes this section as the GitHub Release, and posts Slack with the header "Mackinac frontend v0.3.40". Do not create the tag or post the note by hand.
+
 ## v0.3.39 (2026-11-21)
 
 ### Highlights
