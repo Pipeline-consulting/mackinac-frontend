@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FunctionsHttpError } from "@supabase/functions-js";
 
-import { edgeFunctionErrorMessage, isMissingTable, isRowNotFound } from "./supabaseErrors.ts";
+import {
+  edgeFunctionErrorMessage,
+  isMissingSponsorLegislator,
+  isMissingTable,
+  isRowNotFound,
+  noteSponsorLegislatorMissing,
+  sponsorLegislatorAvailable,
+} from "./supabaseErrors.ts";
 
 const CLIENT_MESSAGE = "Edge Function returned a non-2xx status code";
 
@@ -59,4 +66,30 @@ test("isMissingTable matches only a missing table", () => {
   assert.equal(isMissingTable({ code: "PGRST200" }), false);
   assert.equal(isMissingTable({ code: "42501" }), false);
   assert.equal(isMissingTable({}), false);
+});
+
+test("isMissingSponsorLegislator matches only the missing roster embed (PIP-1560)", () => {
+  const missing = {
+    code: "PGRST200",
+    message:
+      "Could not find a relationship between 'bills' and 'sponsor_legislator' in the schema cache",
+  };
+  assert.equal(isMissingSponsorLegislator(missing), true);
+  assert.equal(isMissingSponsorLegislator({ ...missing, code: "42501" }), false);
+  assert.equal(
+    isMissingSponsorLegislator({
+      code: "PGRST200",
+      message: "Could not find a relationship between 'bills' and 'bill_expert_flags'",
+    }),
+    false
+  );
+  assert.equal(isMissingSponsorLegislator(null), false);
+});
+
+test("the roster embed is skipped for five minutes after a miss, then tried again", () => {
+  const t = 1_000_000_000_000;
+  assert.equal(sponsorLegislatorAvailable(t), true);
+  noteSponsorLegislatorMissing(t);
+  assert.equal(sponsorLegislatorAvailable(t + 60_000), false);
+  assert.equal(sponsorLegislatorAvailable(t + 5 * 60_000 + 1), true);
 });

@@ -1,6 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { isRowNotFound } from "@/lib/supabaseErrors";
+import {
+  isMissingSponsorLegislator,
+  isRowNotFound,
+  noteSponsorLegislatorMissing,
+  SPONSOR_LEGISLATOR_EMBED,
+  sponsorLegislatorAvailable,
+} from "@/lib/supabaseErrors";
 import {
   type DbBill,
   type DbBillDocument,
@@ -106,16 +112,31 @@ export function useBillDetail(billId: string | null) {
       if (!billId) throw new Error("No bill id");
 
       const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version), mcpp_positions(${MCPP_SELECT})`;
+      // The sponsor's roster row (party, district, hometown), null when the
+      // name has no match. Left out for a few minutes after the database said
+      // the roster migration is missing (shared with the feed), and dropped
+      // first if it answers that now.
+      let sponsorSelect = sponsorLegislatorAvailable() ? `, ${SPONSOR_LEGISLATOR_EMBED}` : "";
       let billRes = await supabase
         .from("bills")
-        .select(fullSelect)
+        .select(`${fullSelect}${sponsorSelect}`)
         .eq("id", billId)
         .single();
+
+      if (billRes.error && sponsorSelect && isMissingSponsorLegislator(billRes.error)) {
+        noteSponsorLegislatorMissing();
+        sponsorSelect = "";
+        billRes = await supabase
+          .from("bills")
+          .select(fullSelect)
+          .eq("id", billId)
+          .single();
+      }
 
       if (billRes.error && isMissingEmbed(billRes.error, "bill_relevance_scores")) {
         billRes = await supabase
           .from("bills")
-          .select(`*, mcpp_positions(${MCPP_SELECT})`)
+          .select(`*, mcpp_positions(${MCPP_SELECT})${sponsorSelect}`)
           .eq("id", billId)
           .single();
       }
