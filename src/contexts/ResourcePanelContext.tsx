@@ -59,8 +59,13 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
   const userId = useAuth().user?.id ?? null;
 
   // What one user opened (snapshots included) is not shown to the next one
-  // who signs in on this tab (PIP-965).
+  // who signs in on this tab (PIP-965). The session loading (null to the first
+  // user) is not a switch: a panel opened meanwhile stays open.
+  const lastUserIdRef = useRef(userId);
   useEffect(() => {
+    const lastUserId = lastUserIdRef.current;
+    lastUserIdRef.current = userId;
+    if (lastUserId === null || lastUserId === userId) return;
     sessionCacheRef.current = new Map();
     setIsOpen(false);
     setResource(null);

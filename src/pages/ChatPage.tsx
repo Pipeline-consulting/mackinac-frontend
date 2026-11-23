@@ -2742,9 +2742,11 @@ export default function ChatPage() {
   return (
     <div className="h-screen flex bg-background overflow-hidden">
       {/* `isolate` keeps the chat's own layers (the z-70 toolbar, the z-75 search
-          bar) inside this box, under panels and dialogs opened in a portal; the
-          toolbar was drawing over the resource panel's header (PIP-965). */}
-      <div className="flex-1 flex min-h-0 relative overflow-hidden isolate">
+          bar and History backdrop, the z-80 History panel) inside this box, under
+          panels and dialogs opened in a portal: the toolbar was drawing over the
+          resource panel's header (PIP-965). Not while History is open on a phone,
+          where it covers the bottom nav, which is outside this box. */}
+      <div className={cn("flex-1 flex min-h-0 relative overflow-hidden isolate", isHistoryPanelOpen && "max-md:isolation-auto")}>
         {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
           <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
             {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}

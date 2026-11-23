@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import type { useResourcePanel } from "@/contexts/ResourcePanelContext";
 import {
+  capturedSince,
   captureOnce,
   clearSnapshotsFailed,
   findEarlierSnapshot,
@@ -72,7 +73,9 @@ export function ExternalResourcePreview({
     snapshotRef.current = next;
     setSnapshotState(next);
   }, []);
-  const [status, setStatus] = useState<PreviewStatus>(() => (snapshot ? "ready" : "checking"));
+  const [status, setStatus] = useState<PreviewStatus>(() =>
+    snapshot && !capturedSince(userId, url, snapshot) ? "ready" : "checking"
+  );
   // A new snapshot is being taken while the current one stays on screen.
   const [refreshing, setRefreshing] = useState(false);
   // The snapshot's PDF or HTML did not load, so its text is shown instead.
@@ -84,7 +87,8 @@ export function ExternalResourcePreview({
   const requestRef = useRef(0);
   // A closed panel ignores its captures too: one that finishes after the panel
   // closed must not write into the session cache, which by then may belong to
-  // another user. Reopening finds the finished snapshot by looking it up.
+  // another user. Reopening finds the finished snapshot by looking it up, also
+  // over an older one in the session cache (`capturedSince`).
   useEffect(() => () => void requestRef.current++, []);
 
   const show = useCallback(
@@ -165,16 +169,17 @@ export function ExternalResourcePreview({
 
   // On open (and once the user is known): a capture already running for this
   // URL, even over a snapshot from the session; else the snapshot from the
-  // session; else the user's earlier snapshot; else the choice. Nothing is
-  // captured here.
+  // session, unless a newer one was captured since; else the user's earlier
+  // snapshot; else the choice. Nothing is captured here.
   useEffect(() => {
     const pending = pendingCaptureFor(userId, url);
     if (pending) {
       followCapture(pending, false);
       return;
     }
-    if (snapshotRef.current) return;
-    lookUp(() => setStatus("choose"));
+    const shown = snapshotRef.current;
+    if (shown && !capturedSince(userId, url, shown)) return;
+    lookUp(() => setStatus(shown ? "ready" : "choose"));
   }, [userId, url, followCapture, lookUp]);
 
   // Captures are kept per user, so none starts before the user is known.

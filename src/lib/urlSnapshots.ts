@@ -50,8 +50,8 @@ export async function readSnapshot(
 }
 
 /**
- * Earlier snapshots read before giving up, newest first. Few, because they are
- * read one after another before the panel shows anything.
+ * Earlier snapshots read before giving up, newest first. Few, because the
+ * panel shows nothing until one is read.
  */
 const EARLIER_SNAPSHOTS_TRIED = 3;
 
@@ -74,8 +74,9 @@ export function clearSnapshotsFailed(archiveIds: Iterable<string>): void {
 /**
  * The user's newest snapshot of this URL (any trailing-slash spelling) that
  * has something to show. A newer one that is empty, unreadable or failed to
- * display falls back to the one before it. Read one at a time: a manifest
- * holds the page's text, and the newest is almost always the one shown.
+ * display falls back to the one before it. The newest is read alone: a
+ * manifest holds the page's text, and the newest is almost always the one
+ * shown. Only when it is not are the others read, together.
  */
 export async function findEarlierSnapshot(userId: string, url: string): Promise<Snapshot | null> {
   const { data, error } = await supabase
@@ -86,18 +87,27 @@ export async function findEarlierSnapshot(userId: string, url: string): Promise<
     .order("archived_at", { ascending: false })
     .limit(EARLIER_SNAPSHOTS_TRIED + failedSnapshots.size);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).filter((row) => !failedSnapshots.has(row.id as string));
-  for (const row of rows.slice(0, EARLIER_SNAPSHOTS_TRIED)) {
+  const [newest, ...older] = (data ?? [])
+    .filter((row) => !failedSnapshots.has(row.id as string))
+    .slice(0, EARLIER_SNAPSHOTS_TRIED);
+  if (!newest) return null;
+  const read = async (row: typeof newest): Promise<Snapshot | null> => {
     try {
-      const found = await readSnapshot(
+      return await readSnapshot(
         row.id as string,
         (row.archived_at as string | null) ?? null,
         row.storage_path as string | null
       );
-      if (found) return found;
     } catch (err) {
       console.warn("Skipping an earlier snapshot that could not be read", err);
+      return null;
     }
+  };
+  const found = await read(newest);
+  if (found) return found;
+  for (const reading of older.map(read)) {
+    const next = await reading;
+    if (next) return next;
   }
   return null;
 }
@@ -120,6 +130,25 @@ export function pendingCaptureFor(userId: string | null, url: string): Promise<S
   return undefined;
 }
 
+/** The last finished capture in this tab, by user and URL (every trailing-slash spelling). */
+const lastCaptured = new Map<string, { archiveId: string; archivedAt: string | null }>();
+
+const takenAt = (archivedAt: string | null) => (archivedAt ? Date.parse(archivedAt) || 0 : 0);
+
+/**
+ * Whether a capture newer than `shown` finished for this user and page, such
+ * as one that was still running when its panel closed.
+ */
+export function capturedSince(
+  userId: string | null,
+  url: string,
+  shown: Pick<Snapshot, "archiveId" | "archivedAt">
+): boolean {
+  const last = lastCaptured.get(captureKey(userId, url));
+  if (!last || last.archiveId === shown.archiveId || failedSnapshots.has(last.archiveId)) return false;
+  return takenAt(last.archivedAt) > takenAt(shown.archivedAt);
+}
+
 export function captureOnce(userId: string | null, url: string, title: string): Promise<Snapshot | null> {
   const pending = pendingCaptureFor(userId, url);
   if (pending) return pending;
@@ -131,8 +160,12 @@ export function captureOnce(userId: string | null, url: string, title: string): 
     if (error || !data?.archiveId) {
       throw new Error(error?.message || "Could not create a preview snapshot for this URL.");
     }
-    const takenAt = typeof data.archivedAt === "string" ? data.archivedAt : new Date().toISOString();
-    return readSnapshot(data.archiveId as string, takenAt);
+    const archivedAt = typeof data.archivedAt === "string" ? data.archivedAt : new Date().toISOString();
+    const snapshot = await readSnapshot(data.archiveId as string, archivedAt);
+    if (snapshot) {
+      for (const variant of sameUrlVariants(url)) lastCaptured.set(captureKey(userId, variant), { archiveId: snapshot.archiveId, archivedAt });
+    }
+    return snapshot;
   })().finally(() => pendingCaptures.delete(key));
   pendingCaptures.set(key, capture);
   return capture;
