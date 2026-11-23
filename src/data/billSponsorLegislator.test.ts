@@ -33,7 +33,7 @@ const slagh = {
   chamber: "house" as const,
   district: 85,
   party: "R",
-  hometown: "Hudsonville",
+  hometown: "Zeeland",
   name: "Bradley Slagh",
 };
 
@@ -45,7 +45,7 @@ describe("mapDbBillToFeedBill sponsor roster fields (PIP-1560)", () => {
     assert.equal(bill.sponsorParty, "R");
     assert.equal(bill.sponsorDistrict, 85);
     assert.equal(bill.sponsorChamber, "house");
-    assert.equal(bill.sponsorHometown, "Hudsonville");
+    assert.equal(bill.sponsorHometown, "Zeeland");
   });
 
   it("accepts the embed as a one-row array", () => {
