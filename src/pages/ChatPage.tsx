@@ -53,7 +53,7 @@ import { useHighlights } from "@/contexts/HighlightsContext";
 import { ChatHighlightedContent } from "@/components/highlights/ChatHighlightedContent";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { markdownTables } from "@/components/chat/markdownTables";
-import { SaveLinkButton, SaveLinkDialog, type SaveLinkTarget } from "@/components/chat/SaveLinkButton";
+import { SaveLinkButton, SaveLinkDialog, type SaveLinkRequest } from "@/components/chat/SaveLinkButton";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
@@ -389,7 +389,7 @@ export default function ChatPage() {
   const { openResource } = useResourcePanel();
   // The link being saved to a project from an answer (PIP-660). Held here, not in
   // each link's button: the answer's links are rebuilt on every render.
-  const [saveLinkTarget, setSaveLinkTarget] = useState<SaveLinkTarget | null>(null);
+  const [saveLinkTarget, setSaveLinkTarget] = useState<SaveLinkRequest | null>(null);
   // Focus chat input when loading completes (for active chat view)
   useEffect(() => {
     if (!uploadingFiles && chatInputRef.current && messages.length > 0) {

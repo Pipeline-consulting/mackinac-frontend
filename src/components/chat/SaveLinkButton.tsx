@@ -24,6 +24,18 @@ export interface SaveLinkTarget {
   title: string;
 }
 
+/** What a button asks the picker to save, and which of the link's buttons it is. */
+export interface SaveLinkRequest extends SaveLinkTarget {
+  position: number;
+}
+
+/** The buttons of one link on the page: an answer, its References and its Sources can each have one. */
+function buttonsForLink(url: string): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-save-link]")].filter(
+    (button) => button.dataset.saveLink === url
+  );
+}
+
 const NOT_SAVED: ReadonlySet<string> = new Set();
 
 /** The projects that already hold this page, under any spelling of its address. */
@@ -48,7 +60,7 @@ async function readFunctionError(error: unknown): Promise<{ status: number | nul
 }
 
 interface SaveLinkButtonProps extends SaveLinkTarget {
-  onSave: (target: SaveLinkTarget) => void;
+  onSave: (request: SaveLinkRequest) => void;
 }
 
 /**
@@ -72,13 +84,14 @@ export function SaveLinkButton({ url, title, onSave }: SaveLinkButtonProps) {
     <button
       type="button"
       data-copy-ignore
+      data-save-link={url}
       aria-label={label}
       title={label}
       onClick={(event) => {
         // Beside a link inside clickable chat content: never follow the link.
         event.preventDefault();
         event.stopPropagation();
-        onSave({ url, title });
+        onSave({ url, title, position: buttonsForLink(url).indexOf(event.currentTarget) });
       }}
       className={cn(
         // A 20px target, larger than its icon, so it is not tapped in place of the link.
@@ -94,7 +107,7 @@ export function SaveLinkButton({ url, title, onSave }: SaveLinkButtonProps) {
 
 interface SaveLinkDialogProps {
   /** The link being saved; null when the picker is closed. */
-  target: SaveLinkTarget | null;
+  target: SaveLinkRequest | null;
   onClose: () => void;
 }
 
@@ -114,6 +127,8 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
   const saving = target ? pendingSaves.get(linkMatchKey(target.url)) ?? null : null;
   const targetRef = useRef(target);
   targetRef.current = target;
+  const lastTargetRef = useRef(target);
+  if (target) lastTargetRef.current = target;
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
 
@@ -123,6 +138,28 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     onClose();
   };
 
+  // The button that opened the picker is gone by now, rebuilt with the chat's
+  // links, so focus goes to the one in its place.
+  const focusOpener = (event: Event) => {
+    const opener = lastTargetRef.current;
+    const button = opener && buttonsForLink(opener.url)[opener.position];
+    if (!button) return;
+    event.preventDefault();
+    button.focus({ preventScroll: true });
+  };
+
+  const openProjectAction = (projectId: string) => ({
+    label: "Open project",
+    onClick: () => navigate(`/projects/${projectId}`),
+  });
+
+  // This warning covers the "Saved to" toast, so it opens the project too.
+  const warnNotCaptured = (projectId: string, status: number | null, body: unknown) =>
+    toast.warning("The link is saved, but its page could not be captured", {
+      description: captureFailureMessage(status, body),
+      action: openProjectAction(projectId),
+    });
+
   const captureInBackground = async ({ url, title }: SaveLinkTarget, projectId: string, linkId: string) => {
     try {
       const { data, error } = await supabase.functions.invoke("archive-url", {
@@ -131,18 +168,14 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
       if (error || !data?.archiveId) {
         const { status, body } = await readFunctionError(error);
         await updateProjectLink(linkId, { archiveStatus: "failed" });
-        toast.warning("The link is saved, but its page could not be captured", {
-          description: captureFailureMessage(status, body),
-        });
+        warnNotCaptured(projectId, status, body);
         return;
       }
       await updateProjectLink(linkId, { archiveId: data.archiveId, archiveStatus: "success" });
     } catch (err) {
       console.error("Capturing a saved chat link failed", err);
       await updateProjectLink(linkId, { archiveStatus: "failed" });
-      toast.warning("The link is saved, but its page could not be captured", {
-        description: captureFailureMessage(null, null),
-      });
+      warnNotCaptured(projectId, null, null);
     }
   };
 
@@ -165,7 +198,7 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
       if (targetRef.current === link) close();
       toast.success(`Saved to ${projectTitle}`, {
         description: link.title && link.title !== link.url ? link.title : undefined,
-        action: { label: "Open project", onClick: () => navigate(`/projects/${projectId}`) },
+        action: openProjectAction(projectId),
       });
       void captureInBackground(link, projectId, linkId);
     } finally {
@@ -203,7 +236,10 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
 
   return (
     <Dialog open={target !== null} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent
+        className="sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col"
+        onCloseAutoFocus={focusOpener}
+      >
         <DialogHeader>
           <DialogTitle>Save to Project</DialogTitle>
           <DialogDescription className="break-all">
