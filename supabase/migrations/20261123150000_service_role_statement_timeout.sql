@@ -12,6 +12,16 @@
 --   * court opinions, Supreme Court 1990-2020: 7 of 14 failed
 -- Results matter more than speed here, so the service role gets 30 seconds.
 --
+-- How it takes effect: plain Postgres applies ALTER ROLE ... SET only at login,
+-- so `psql` as authenticator + `SET ROLE service_role` still shows 8s.
+-- PostgREST is different. On every request it applies the impersonated
+-- role's settings as transaction-local settings (PostgREST docs,
+-- "Impersonated Role Settings"; Supabase docs, "Timeouts"). Checked with
+-- PostgREST v12 and this role layout. Before: a service-role request sees
+-- 8s, and a 10 s query fails with 57014. After this migration (with no
+-- PostgREST restart, thanks to the NOTIFY): it sees 30s and the 10 s query
+-- completes. anon still sees 3s, and a 5 s anon query is still cancelled.
+--
 -- Scope: only requests made with the service-role key, which are the backend
 -- and its jobs. The public website key (anon) and signed-in users
 -- (authenticated) keep 3s and 8s. lock_timeout is not changed.
