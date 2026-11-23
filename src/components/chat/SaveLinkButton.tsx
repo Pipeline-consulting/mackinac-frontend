@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { captureFailureMessage, projectsWithLink } from "@/utils/savedLinks";
+import { captureFailureMessage, linkMatchKey, projectsWithLink } from "@/utils/savedLinks";
 
 /** A web link in a chat answer that can be saved to a project. */
 export interface SaveLinkTarget {
@@ -107,11 +107,11 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
   const navigate = useNavigate();
   const { projects, isLoading, createProject, addProjectLink, updateProjectLink } = useProjects();
   const savedIn = useProjectsWithLink(target?.url);
-  // The save in progress and the link it is for. A save that finishes after the
-  // user moved on to another link must not close that link's picker or keep
-  // its projects disabled.
-  const [savingTo, setSavingTo] = useState<{ target: SaveLinkTarget; projectId: string } | null>(null);
-  const saving = savingTo && savingTo.target === target ? savingTo.projectId : null;
+  // The saves in progress: project id (or "new") by page. Kept by page, not by
+  // target, so closing and reopening the picker during a slow save does not
+  // offer it again, while another link's picker stays usable.
+  const [pendingSaves, setPendingSaves] = useState<ReadonlyMap<string, string>>(new Map());
+  const saving = target ? pendingSaves.get(linkMatchKey(target.url)) ?? null : null;
   const targetRef = useRef(target);
   targetRef.current = target;
   const [isCreating, setIsCreating] = useState(false);
@@ -146,11 +146,18 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     }
   };
 
+  const startSaving = (link: SaveLinkTarget, projectId: string) =>
+    setPendingSaves((current) => new Map(current).set(linkMatchKey(link.url), projectId));
+
   const finishSaving = (link: SaveLinkTarget) =>
-    setSavingTo((current) => (current?.target === link ? null : current));
+    setPendingSaves((current) => {
+      const next = new Map(current);
+      next.delete(linkMatchKey(link.url));
+      return next;
+    });
 
   const saveTo = async (link: SaveLinkTarget, projectId: string, projectTitle: string) => {
-    setSavingTo({ target: link, projectId });
+    startSaving(link, projectId);
     try {
       // addProjectLink shows its own error toast and returns null on failure.
       const linkId = await addProjectLink(projectId, link.url, link.title || link.url);
@@ -175,7 +182,7 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     const projectTitle = newTitle.trim();
     if (!target || !projectTitle || saving) return;
     const link = target;
-    setSavingTo({ target: link, projectId: "new" });
+    startSaving(link, "new");
     const projectId = await createProject(projectTitle, "");
     if (!projectId) {
       finishSaving(link);
@@ -184,6 +191,8 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     // The project exists now and is in the list: if saving the link fails, the
     // user retries by picking it there, not by creating it a second time.
     if (targetRef.current === link) cancelCreate();
+    // Closing the picker does not cancel a save already started, here as for a
+    // listed project: stopping now would leave an empty project behind.
     await saveTo(link, projectId, projectTitle);
   };
 

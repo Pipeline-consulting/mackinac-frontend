@@ -2495,7 +2495,7 @@ export default function ChatPage() {
                   </div>
                 )}
                 
-                {(message.references || message.streamingReferences) && <details className="mt-3 group">
+                {(message.isStreaming ? message.streamingReferences : message.references) && <details className="mt-3 group">
                   <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1">
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     References
@@ -2530,7 +2530,7 @@ export default function ChatPage() {
                           <div
                             onClick={openInAppReference}
                             dangerouslySetInnerHTML={{
-                              __html: normalizeLinksInHTML(message.streamingReferences || message.references || '')
+                              __html: normalizeLinksInHTML((message.isStreaming ? message.streamingReferences : message.references) || '')
                             }}
                           />
                         );

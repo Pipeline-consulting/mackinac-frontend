@@ -52,4 +52,28 @@ describe("referenceLinks (PIP-660)", () => {
     assert.equal(referenceLinks(answer).length, (referencesHtml(answer) ?? "").split("<br>").length);
     assert.deepEqual(referenceLinks("No links here."), []);
   });
+
+  it("keeps paired parentheses in an address", () => {
+    const urls = (text: string) => referenceLinks(text).map(({ url }) => url);
+    assert.deepEqual(urls("[Mercury](https://en.wikipedia.org/wiki/Mercury_(planet))."), ["https://en.wikipedia.org/wiki/Mercury_(planet)"]);
+    assert.deepEqual(urls("([a](https://x.example/a_(b_(c))) and [d](https://x.example/d))"), ["https://x.example/a_(b_(c))", "https://x.example/d"]);
+  });
+
+  it("leaves a link's quoted title and angle brackets out of its address", () => {
+    assert.deepEqual(referenceLinks(`[a](https://x.example/a "A title") [b](<https://x.example/b c>)`).map(({ url }) => url), [
+      "https://x.example/a",
+      "https://x.example/b c",
+    ]);
+  });
+
+  it("reads the label as it renders, without markdown marks", () => {
+    const title = (label: string) => referenceLinks(`[${label}](https://x.example)`)[0].title;
+    assert.equal(title("*Smith v. Jones*"), "Smith v. Jones");
+    assert.equal(title("**MCL 1.1** and `code`"), "MCL 1.1 and code");
+    assert.equal(title("_Act_ on snake_case_name"), "Act on snake_case_name");
+    assert.equal(title("2 \\* 3 \\* 4"), "2 * 3 * 4");
+    assert.equal(title("Act \\[1\\]"), "Act [1]");
+    assert.equal(title("Report [2024]"), "Report [2024]");
+    assert.equal(title("2 * 3 * 4"), "2 * 3 * 4");
+  });
 });

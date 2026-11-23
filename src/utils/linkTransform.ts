@@ -22,9 +22,21 @@ export function isAppHost(hostname: string): boolean {
   return INTERNAL_DOMAINS.some(domain => host.includes(domain));
 }
 
+/** The Mackinac Center's public site. It serves articles; the app runs on other hosts. */
+const PUBLIC_SITE_HOSTS = new Set(['mackinac.org', 'www.mackinac.org']);
+/** App pages an answer may link on the public site's host; anything else there is an article. */
+const APP_PATH = /^\/(regulations?|documents?|library|chat)(\/|$)/i;
+
+/** A URL that opens in this app: on one of its hosts, and not a public-site article (PIP-660). */
+function isAppUrl(url: URL): boolean {
+  if (PUBLIC_SITE_HOSTS.has(url.hostname.toLowerCase())) return APP_PATH.test(url.pathname);
+  return isAppHost(url.hostname);
+}
+
 /**
  * Normalizes internal app links to be domain-agnostic by converting absolute URLs
- * to relative paths, while preserving external links (like legislature.mi.gov) unchanged.
+ * to relative paths, while preserving external links (like legislature.mi.gov, or an
+ * article on www.mackinac.org) unchanged.
  * 
  * @param href - The href attribute from a link
  * @returns A normalized href (relative path for internal links, unchanged for external)
@@ -35,8 +47,8 @@ export function normalizeInternalLinks(href: string | undefined, conversationId?
   try {
     const url = new URL(href);
     
-    // If it's one of your internal domains, convert to relative path
-    if (isAppHost(url.hostname)) {
+    // If it's a page of this app, convert to relative path
+    if (isAppUrl(url)) {
       let relativePath = url.pathname + url.search + url.hash;
       
       // If we have a conversation ID and the URL doesn't already have one, append it along with from=chat
