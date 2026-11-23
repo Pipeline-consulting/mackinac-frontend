@@ -164,15 +164,18 @@ interface Message {
 function stopStreamingMessage(msg: Message): Message {
   if (!msg.isStreaming) return msg;
   const partial = msg.streamingAnswer ?? msg.content;
+  // Its own links, as on a finished answer, else the list the stream sent.
+  const references = referencesHtml(partial) || msg.streamingReferences || null;
   const currentIdx = msg.currentVersionIndex ?? 0;
   return {
     ...msg,
     content: partial,
+    references,
     streamingAnswer: undefined,
     isStreaming: false,
     stopped: true,
     ...(msg.versions
-      ? { versions: msg.versions.map((v, i) => (i === currentIdx ? { ...v, stopped: true } : v)) }
+      ? { versions: msg.versions.map((v, i) => (i === currentIdx ? { ...v, references, stopped: true } : v)) }
       : {}),
   };
 }

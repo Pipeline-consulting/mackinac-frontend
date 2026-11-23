@@ -1,4 +1,4 @@
-/** Hosts that serve this app. Their links are converted to relative paths in the UI. */
+/** The Mackinac Center's own domains, the app's hosts among them. */
 export const INTERNAL_DOMAINS = [
   'mackinac-center.pipeline.app',
   'research.mackinac.org',
@@ -13,24 +13,29 @@ function pageHostname(): string | undefined {
   return globalThis.location.hostname;
 }
 
-/** A host whose `/regulation` and `/document` links belong to this app. */
+/** Hosts that serve this app. Their links are converted to relative paths in the UI. */
+const APP_HOSTS = ['mackinac-center.pipeline.app', 'research.mackinac.org'];
+
+/** A host that serves this app. */
 export function isAppHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   if (LOOPBACK_HOSTS.has(host)) return true;
   const pageHost = pageHostname()?.toLowerCase();
   if (pageHost && host === pageHost) return true;
-  return INTERNAL_DOMAINS.some(domain => host.includes(domain));
+  return APP_HOSTS.some(domain => host.includes(domain));
 }
 
-/** The Mackinac Center's public site. It serves articles; the app runs on other hosts. */
-const PUBLIC_SITE_HOSTS = new Set(['mackinac.org', 'www.mackinac.org']);
-/** App pages an answer may link on the public site's host; anything else there is an article. */
-const APP_PATH = /^\/(regulations?|documents?|library|chat)(\/|$)/i;
+/**
+ * The Mackinac Center's public site: every mackinac.org host that does not
+ * serve the app. It holds articles.
+ */
+const PUBLIC_SITE_HOST = /(^|\.)mackinac\.org$/i;
+/** App pages an answer may link on the public site's hosts; anything else there is an article. */
+const APP_PATH = /^\/(regulation|document|library|chat)(\/|$)/i;
 
-/** A URL that opens in this app: on one of its hosts, and not a public-site article (PIP-660). */
+/** A URL that opens in this app, not a public-site article (PIP-660). */
 function isAppUrl(url: URL): boolean {
-  if (PUBLIC_SITE_HOSTS.has(url.hostname.toLowerCase())) return APP_PATH.test(url.pathname);
-  return isAppHost(url.hostname);
+  return isAppHost(url.hostname) || (PUBLIC_SITE_HOST.test(url.hostname) && APP_PATH.test(url.pathname));
 }
 
 /**

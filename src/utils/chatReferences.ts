@@ -8,15 +8,15 @@
  * Tested with node:test, so this file only imports dependency-free modules.
  */
 import { isSafeHref } from "./chatMarkdown.ts";
-import { escapeHtml } from "./htmlText.ts";
+import { decodeEntities, escapeHtml } from "./htmlText.ts";
 
-/**
- * A markdown link. The label may hold escaped or paired brackets. The address
- * may hold paired parentheses (`.../Foo_(bar)`) or be in angle brackets, and a
- * quoted title after it is not part of it.
- */
-const MARKDOWN_LINK =
-  /\[((?:\\.|[^[\]\\]|\[[^[\]]*\])+)\]\(\s*(?:<([^<>\n]*)>|((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+/** A markdown link up to its address. The label may hold escaped or paired brackets. */
+const LINK_START = /\[((?:\\.|[^[\]\\]|\[[^[\]]*\])+)\]\(\s*/g;
+/** After the address: an optional title, which is not part of it, and the end of the link. */
+const LINK_END = /(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)/y;
+
+/** How deep an address's parentheses may nest, as in the answer's own parser. */
+const MAX_DEPTH = 32;
 
 const ESCAPED = /\\([!-/:-@[-`{-~])/g;
 // Private-use characters, so an escaped `\*` is not read as emphasis.
@@ -35,11 +35,43 @@ function labelText(label: string): string {
   return text || label;
 }
 
+/**
+ * Where the link address at `start` ends: after its closing bracket in
+ * `<address>`, else at a space or at the `)` that closes the link. Parentheses
+ * in the address come in pairs (`.../Foo_(bar)`) or are escaped.
+ */
+function addressEnd(text: string, start: number): number {
+  if (text[start] === "<") {
+    const close = /[<>\n]/g;
+    close.lastIndex = start + 1;
+    const found = close.exec(text);
+    return found?.[0] === ">" ? found.index + 1 : -1;
+  }
+  let depth = 0;
+  let i = start;
+  for (; i < text.length && !/\s/.test(text[i]); i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "(" && ++depth > MAX_DEPTH) return -1;
+    else if (text[i] === ")" && depth-- === 0) return i;
+  }
+  return depth === 0 ? Math.min(i, text.length) : -1;
+}
+
 /** The References for an answer: each markdown link in it, in order, unsafe addresses left out. */
 export function referenceLinks(content: string): { title: string; url: string }[] {
-  return [...String(content || "").matchAll(MARKDOWN_LINK)]
-    .map(([, label, bracketed, plain]) => ({ title: labelText(label), url: bracketed ?? plain }))
-    .filter(({ url }) => url && isSafeHref(url));
+  const text = String(content || "");
+  const links: { title: string; url: string }[] = [];
+  for (const match of text.matchAll(LINK_START)) {
+    const start = match.index + match[0].length;
+    const end = addressEnd(text, start);
+    if (end <= start) continue;
+    LINK_END.lastIndex = end;
+    if (!LINK_END.test(text)) continue;
+    const address = text.slice(start, end).replace(/^<(.*)>$/, "$1");
+    const url = decodeEntities(address.replace(ESCAPED, "$1"));
+    if (url && isSafeHref(url)) links.push({ title: labelText(match[1]), url });
+  }
+  return links;
 }
 
 /** The References HTML for an answer, or null when it links to nothing. */

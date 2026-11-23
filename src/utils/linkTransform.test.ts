@@ -9,6 +9,9 @@ describe("normalizeInternalLinks", () => {
       "https://mackinac.org/S2024-01?utm_source=openai#part",
       "https://www.mackinac.org/",
       "https://www.mackinac.org/libraryfunding",
+      "https://blog.mackinac.org/2025/x",
+      "https://www.mackinac.org/regulations/budget",
+      "https://www.mackinac.org/documents/report.pdf",
     ]) {
       assert.equal(normalizeInternalLinks(url), url);
     }
@@ -21,9 +24,12 @@ describe("normalizeInternalLinks", () => {
     assert.equal(normalizeInternalLinks("https://www.mackinac.org/regulation/abc"), "/regulation/abc");
     assert.equal(normalizeInternalLinks("https://mackinac.org/document/abc"), "/document/abc");
     assert.equal(normalizeInternalLinks("https://mackinac.org/library"), "/library");
+    assert.equal(normalizeInternalLinks("https://blog.mackinac.org/regulation/abc"), "/regulation/abc");
+    assert.equal(normalizeInternalLinks("https://staging.research.mackinac.org/projects/p1"), "/projects/p1");
   });
 
   it("leaves other links as written", () => {
+    assert.equal(normalizeInternalLinks("https://notmackinac.org.evil.example/p"), "https://notmackinac.org.evil.example/p");
     assert.equal(normalizeInternalLinks("https://www.legislature.mi.gov/x"), "https://www.legislature.mi.gov/x");
     assert.equal(normalizeInternalLinks("/regulation/abc"), "/regulation/abc");
     assert.equal(normalizeInternalLinks(undefined), undefined);

@@ -59,6 +59,35 @@ describe("referenceLinks (PIP-660)", () => {
     assert.deepEqual(urls("([a](https://x.example/a_(b_(c))) and [d](https://x.example/d))"), ["https://x.example/a_(b_(c))", "https://x.example/d"]);
   });
 
+  it("reads an address as the answer renders it: escapes, entities and any depth of parentheses", () => {
+    const urls = (text: string) => referenceLinks(text).map(({ url }) => url);
+    assert.deepEqual(urls("[a](https://x.example/a\\_b) [b](https://x.example/w\\(x\\)) [c](https://x.example/o\\(b)"), [
+      "https://x.example/a_b",
+      "https://x.example/w(x)",
+      "https://x.example/o(b",
+    ]);
+    assert.deepEqual(urls("[a](https://x.example/(1(2(3(4(5))))))."), ["https://x.example/(1(2(3(4(5)))))"]);
+    assert.deepEqual(urls("[a](https://x.example/a?x=1&amp;y=2)"), ["https://x.example/a?x=1&y=2"]);
+    assert.deepEqual(urls("[a](https://x.example/a (a title)) [b](https://x.example/b 'it\\'s')"), ["https://x.example/a", "https://x.example/b"]);
+    assert.deepEqual(urls("[a](https://x.example/a)b)"), ["https://x.example/a"]);
+  });
+
+  it("lists nothing the answer does not render as a link", () => {
+    for (const text of ["[a](https://x.example/a(b)", "[a](https://x.example/a b)", "[a]()", "[a](", "[a](https://x.example/a", "[a](<https://x.example/a)"]) {
+      assert.deepEqual(referenceLinks(text), [], text);
+    }
+  });
+
+  it("stays fast on a text made of link starts", () => {
+    const start = performance.now();
+    assert.deepEqual(referenceLinks("[a](".repeat(20000)), []);
+    assert.ok(performance.now() - start < 2000);
+  });
+
+  it("leaves out an unsafe address hidden behind escapes or entities", () => {
+    assert.deepEqual(referenceLinks("[a](javascript&#58;alert(1)) [b](java\\script:alert(1)) [c](&#106;avascript:alert(1))").filter(({ url }) => /^\s*javascript:/i.test(url)), []);
+  });
+
   it("leaves a link's quoted title and angle brackets out of its address", () => {
     assert.deepEqual(referenceLinks(`[a](https://x.example/a "A title") [b](<https://x.example/b c>)`).map(({ url }) => url), [
       "https://x.example/a",
