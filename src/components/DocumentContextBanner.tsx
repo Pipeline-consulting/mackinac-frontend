@@ -29,13 +29,14 @@ export function DocumentContextBanner({
     navigate(`/regulations/${docId}`);
   };
 
-  const handleOfficialClick = (e: React.MouseEvent) => {
+  const handleOfficialClick = (e: React.MouseEvent<HTMLElement>) => {
     if (!officialUrl) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     openResource({
       url: officialUrl,
       title: sectionNumber ? `§ ${sectionNumber}` : title,
+      opener: e.currentTarget,
     });
   };
 
