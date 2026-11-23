@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.41 (2026-11-23)
+
+### Highlights
+- **One compact search index per library source (PIP-1500):** a search limited to one library source, such as "MCL only" or "AG opinions only", used to walk the whole library index. In the prod benchmark it missed close matches or timed out. A new migration adds four compact (binary HNSW) indexes on `vector_pilot`, one per library source: `vector_pilot_bq_mcl_idx` (Michigan Compiled Laws), `vector_pilot_bq_ag_opinions_idx`, `vector_pilot_bq_articles_idx` and `vector_pilot_bq_fiscal_idx`. Together they are about 0.12 GB. It also replaces `match_vector_pilot` with the same function plus a `match_source` argument, so a one-source search uses that source's index. Postgres keeps the indexes current on every write. No rows change, and nothing in the app calls the function yet, so users see no change.
+
+### Technical details
+- Full commit range: `v0.3.40..v0.3.41`
+- Diff summary: 2 files changed (`CHANGELOG.md` and one migration).
+- Migration `20261123120000_vector_pilot_source_indexes.sql` adds the four per-source `vector_pilot_bq_*` indexes and replaces `match_vector_pilot` with a version that takes `match_source`.
+
+### Commits
+- `53a738b` - One compact search index per library source (PIP-1500, PR #250).
+
+### Deployment notes
+- Merging to `main` runs **Deploy Supabase production**, which applies `20261123120000_vector_pilot_source_indexes.sql`. The index build takes a few minutes and blocks writes to `vector_pilot` only. Merge away from 12:00 UTC, when the RSS job writes. Do not apply the migration by hand if the workflow applies it. Staging already has it.
+- After the deploy, check that `select indexname from pg_indexes where tablename = 'vector_pilot'` lists eight `vector_pilot_bq_*` indexes, and that the row count is unchanged.
+- No SPA code change and no Netlify env change. No edge function changes.
+- Merging this pull request with a merge commit adds `## v0.3.41` on top of `main`. The release workflow tags `v0.3.41` on the merge commit, publishes this section as the GitHub Release, and posts Slack with the header "Mackinac frontend v0.3.41". Do not create the tag or post the note by hand.
+
 ## v0.3.40 (2026-11-23)
 
 ### Highlights
