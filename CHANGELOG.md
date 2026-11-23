@@ -2,6 +2,28 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.42 (2026-11-23)
+
+### Highlights
+- **30-second statement limit for the service role (PIP-1500):** API requests made with the service key, which is what the backend uses, inherited the 8-second limit from `authenticator`. In the prod benchmark, filtered vector searches on bills (14 of 15) and court opinions (7 of 14) hit that limit and returned nothing. A new migration sets `statement_timeout = 30s` on `service_role`. The anon (3 s) and authenticated (8 s) limits do not change. Users see no change in the app.
+
+### Technical details
+- Full commit range: `v0.3.41..v0.3.42`
+- Diff summary: 2 files changed (`CHANGELOG.md` and one migration).
+- Migration `20261123150000_service_role_statement_timeout.sql` sets `statement_timeout = 30s` on `service_role` and sends `notify pgrst, 'reload config'`. `lock_timeout` does not change. No tables, rows or indexes change.
+- PostgREST applies the impersonated role's settings on each request, so the new limit reaches API requests after the NOTIFY. No restart is needed.
+
+### Commits
+- `bebc1aa` - 30-second statement limit for the service role (PIP-1500, PR #252).
+- `3fd52d1` - Explain how the `service_role` timeout reaches API requests (PIP-1500, PR #252).
+
+### Deployment notes
+- Merging to `main` runs **Deploy Supabase production**, which applies `20261123150000_service_role_statement_timeout.sql`. It only changes a role setting. There is no index build, so the 12:00 UTC window does not matter. Do not apply the migration by hand if the workflow applies it. Staging already has it.
+- After the deploy, check that `select rolconfig from pg_roles where rolname = 'service_role'` shows `statement_timeout=30s`.
+- Undo with `alter role service_role reset statement_timeout; notify pgrst, 'reload config';`.
+- No SPA code change and no Netlify env change. No edge function changes.
+- Merging this pull request with a merge commit adds `## v0.3.42` on top of `main`. The release workflow tags `v0.3.42` on the merge commit, publishes this section as the GitHub Release, and posts Slack with the header "Mackinac frontend v0.3.42". Do not create the tag or post the note by hand.
+
 ## v0.3.41 (2026-11-23)
 
 ### Highlights
