@@ -36,6 +36,7 @@ export function ResourcePanel() {
     isOpen,
     resource,
     closeResource,
+    focusOpener,
     getSessionState,
     setSessionState,
   } = useResourcePanel();
@@ -54,6 +55,9 @@ export function ResourcePanel() {
           "[&>button]:hidden"
         )}
         aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          if (focusOpener()) event.preventDefault();
+        }}
       >
         <SheetTitle className="sr-only">
           {resource?.title || "Resource preview"}

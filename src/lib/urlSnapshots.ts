@@ -4,6 +4,7 @@
  * taking a new one once per user and page.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { captureFailureMessage, type CaptureFailure } from "@/utils/captureFailure";
 import { sameUrlVariants } from "@/utils/resourceUrl";
 
 export interface Snapshot {
@@ -149,6 +150,13 @@ export function capturedSince(
   return takenAt(last.archivedAt) > takenAt(shown.archivedAt);
 }
 
+/** The archive-url response behind a failed call; null when there was none. */
+async function readCaptureFailure(error: unknown): Promise<CaptureFailure | null> {
+  const response = (error as { context?: unknown } | null)?.context;
+  if (!(response instanceof Response)) return null;
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
 export function captureOnce(userId: string | null, url: string, title: string): Promise<Snapshot | null> {
   const pending = pendingCaptureFor(userId, url);
   if (pending) return pending;
@@ -158,10 +166,14 @@ export function captureOnce(userId: string | null, url: string, title: string): 
       body: { url, title: title || undefined },
     });
     if (error || !data?.archiveId) {
-      throw new Error(error?.message || "Could not create a preview snapshot for this URL.");
+      console.error("Capturing a page failed", error);
+      throw new Error(captureFailureMessage(error ? await readCaptureFailure(error) : { status: 500, body: data }));
     }
     const archivedAt = typeof data.archivedAt === "string" ? data.archivedAt : new Date().toISOString();
-    const snapshot = await readSnapshot(data.archiveId as string, archivedAt);
+    const snapshot = await readSnapshot(data.archiveId as string, archivedAt).catch((err: unknown) => {
+      console.error("Reading a new snapshot failed", err);
+      throw new Error("The snapshot was taken, but it could not be opened.");
+    });
     if (snapshot) {
       for (const variant of sameUrlVariants(url)) lastCaptured.set(captureKey(userId, variant), { archiveId: snapshot.archiveId, archivedAt });
     }

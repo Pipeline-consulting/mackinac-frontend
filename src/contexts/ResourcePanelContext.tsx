@@ -34,6 +34,8 @@ interface ResourcePanelContextValue {
   resource: ResourcePanelResource | null;
   openResource: (input: { url: string; title?: string }) => void;
   closeResource: () => void;
+  /** Focus the link that opened the panel; false when it is not on the page. */
+  focusOpener: () => boolean;
   getSessionState: (url: string) => ResourcePanelSessionState | undefined;
   setSessionState: (url: string, patch: Partial<ResourcePanelSessionState>) => void;
 }
@@ -48,6 +50,23 @@ const EMPTY_SESSION: ResourcePanelSessionState = {
   archiveReady: false,
 };
 
+/** The link that opened the panel, and which of the page's links to that address it is. */
+interface Opener {
+  link: HTMLElement;
+  href: string;
+  position: number;
+}
+
+function linksTo(href: string): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("a[href]")].filter((link) => link.getAttribute("href") === href);
+}
+
+function currentOpener(): Opener | null {
+  const link = document.activeElement?.closest<HTMLElement>("a[href]");
+  const href = link?.getAttribute("href");
+  return link && href ? { link, href, position: linksTo(href).indexOf(link) } : null;
+}
+
 const ResourcePanelContext = createContext<ResourcePanelContextValue | undefined>(
   undefined
 );
@@ -56,6 +75,7 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [resource, setResource] = useState<ResourcePanelResource | null>(null);
   const sessionCacheRef = useRef<Map<string, ResourcePanelSessionState>>(new Map());
+  const openerRef = useRef<Opener | null>(null);
   const userId = useAuth().user?.id ?? null;
 
   // What one user opened (snapshots included) is not shown to the next one
@@ -74,6 +94,7 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
   const openResource = useCallback((input: { url: string; title?: string }) => {
     const url = input.url.trim();
     if (!url) return;
+    openerRef.current = currentOpener();
     setResource({
       url,
       title: titleFromUrl(url, input.title),
@@ -83,6 +104,17 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
 
   const closeResource = useCallback(() => {
     setIsOpen(false);
+  }, []);
+
+  // The chat rebuilds its answer links on every render, so the link may be
+  // gone by now: then the one in its place gets the focus.
+  const focusOpener = useCallback(() => {
+    const opener = openerRef.current;
+    if (!opener) return false;
+    const link = opener.link.isConnected ? opener.link : linksTo(opener.href)[opener.position];
+    if (!link) return false;
+    link.focus({ preventScroll: true });
+    return document.activeElement === link;
   }, []);
 
   const getSessionState = useCallback((url: string) => {
@@ -103,10 +135,11 @@ export function ResourcePanelProvider({ children }: { children: ReactNode }) {
       resource,
       openResource,
       closeResource,
+      focusOpener,
       getSessionState,
       setSessionState,
     }),
-    [isOpen, resource, openResource, closeResource, getSessionState, setSessionState]
+    [isOpen, resource, openResource, closeResource, focusOpener, getSessionState, setSessionState]
   );
 
   return (

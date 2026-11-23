@@ -134,7 +134,7 @@ export function ExternalResourcePreview({
           const message = err instanceof Error ? err.message : "Failed to load resource preview.";
           setRefreshing(false);
           if (hadSnapshot) {
-            if (startedHere) toast.error(`Could not take a new snapshot. ${message}`);
+            if (startedHere) toast.error("Could not take a new snapshot", { description: message });
             return;
           }
           setError({ kind: "capture", message });
