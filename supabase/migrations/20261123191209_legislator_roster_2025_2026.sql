@@ -6,7 +6,13 @@
 --
 -- 148 members and 168 sponsor spellings. Replaces this
 -- session's roster only (rows for other sessions are untouched), so applying a
--- corrected roster for the same session is safe. Nothing here changes bills.
+-- corrected roster for the same session is safe. A member left out of the
+-- sheet loses the label on their bills, so keep departed members in it.
+-- Nothing here changes bills.
+--
+-- The check at the end undoes the delete only inside one transaction. The
+-- Supabase CLI runs each migration file in one; by hand, use
+-- psql --single-transaction.
 
 delete from public.legislators where legislative_cycle = '2025-2026';
 
@@ -163,8 +169,8 @@ values
   ('2025-2026', '103rd', 'senate', 38, 'Ed McBroom', 'R', 'Vulcan', null, 'Michigan_Legislators_103rd.xlsx');
 
 insert into public.legislator_sponsor_names
-  (legislative_cycle, sponsor_name, legislator_id, match_kind)
-select '2025-2026', v.sponsor_name, l.id, v.match_kind
+  (legislative_cycle, chamber, sponsor_name, legislator_id, match_kind)
+select '2025-2026', v.chamber, v.sponsor_name, l.id, v.match_kind
 from (values
   ('Alabas Farhat', 'house', 'Alabas Farhat', 'exact'),
   ('Alicia St. Germaine', 'house', 'Alicia St. Germaine', 'exact'),
@@ -338,7 +344,7 @@ from (values
 join public.legislators l
   on l.legislative_cycle = '2025-2026' and l.chamber = v.chamber and l.name = v.name;
 
--- Stop here, before anything is kept, if a row went missing.
+-- Fail the migration if a row went missing.
 do $$
 begin
   if (select count(*) from public.legislators where legislative_cycle = '2025-2026') <> 148 then

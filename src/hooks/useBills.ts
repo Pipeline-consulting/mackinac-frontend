@@ -41,7 +41,13 @@ import {
 } from "@/lib/billCommittees";
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { billsFeedKey } from "@/lib/billsFeedKey";
-import { isMissingTable } from "@/lib/supabaseErrors";
+import {
+  isMissingSponsorLegislator,
+  isMissingTable,
+  noteSponsorLegislatorMissing,
+  SPONSOR_LEGISLATOR_EMBED,
+  sponsorLegislatorAvailable,
+} from "@/lib/supabaseErrors";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -92,11 +98,9 @@ const FLAG_FILTER_EMBED = "flag_filter:bill_expert_flags!inner(expert_id)";
 const RELEVANCE_EMBED =
   "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
 // The primary sponsor's roster row (party, district, hometown), or null when
-// the sponsor name has no match. A computed relationship (the
-// sponsor_legislator(bills) function), added to whichever embed mode runs and
+// the sponsor name has no match. Added to whichever embed mode runs and
 // dropped on its own if the roster migration is not applied yet.
-const SPONSOR_EMBED =
-  "sponsor_legislator(chamber, district, party, hometown, name)";
+const SPONSOR_EMBED = SPONSOR_LEGISLATOR_EMBED;
 const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_REQUESTS_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}`;
@@ -402,26 +406,6 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
  */
 let flagsMissingAt = 0;
 
-/**
- * When the database last answered that `sponsor_legislator` (the legislator
- * roster migration) does not exist. Same retry window as the flags embed.
- */
-let sponsorLegislatorMissingAt = 0;
-
-/**
- * The roster migration is not applied yet: PostgREST answers PGRST200 ("Could
- * not find a relationship between 'bills' and 'sponsor_legislator'"). The code
- * and the name must both match, so another error still reaches the page.
- */
-function isMissingSponsorLegislator(
-  error: { message?: string; code?: string } | null
-) {
-  if (!error) return false;
-  return (
-    error.code === "PGRST200" &&
-    (error.message ?? "").toLowerCase().includes("sponsor_legislator")
-  );
-}
 
 /**
  * The flags table is not migrated yet: PGRST200 when it is embedded, PGRST205
@@ -524,8 +508,7 @@ async function runBillsQuery(
   const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
   if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
   let withFlags = !flagsKnownMissing;
-  let withSponsor =
-    Date.now() - sponsorLegislatorMissingAt > NOT_ENOUGH_DATA_RETRY_MS;
+  let withSponsor = sponsorLegislatorAvailable();
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
       range: options.range,
@@ -555,7 +538,7 @@ async function runBillsQuery(
   // Also PGRST200, so checked before the embed fallbacks below, which would
   // otherwise drop the relevance, request, and position embeds instead.
   if (result.error && withSponsor && isMissingSponsorLegislator(result.error)) {
-    sponsorLegislatorMissingAt = Date.now();
+    noteSponsorLegislatorMissing();
     withSponsor = false;
     result = await run();
   }

@@ -7,6 +7,46 @@ export function isMissingTable(error: { code?: string }) {
 }
 
 /**
+ * The primary sponsor's roster row (PIP-1560), a PostgREST computed
+ * relationship on `bills`. The feed and the bill detail both select it.
+ */
+export const SPONSOR_LEGISLATOR_EMBED =
+  "sponsor_legislator(chamber, district, party, hometown, name)";
+
+/** How long a "roster migration missing" answer is trusted before trying again. */
+const SPONSOR_LEGISLATOR_RETRY_MS = 5 * 60 * 1000;
+
+/**
+ * When the database last answered that `sponsor_legislator` does not exist,
+ * shared by the feed and the bill detail so neither sends a request that is
+ * sure to fail during that window. A tab picks the fields up once applied.
+ */
+let sponsorLegislatorMissingAt = 0;
+
+/**
+ * The roster migration is not applied yet: PostgREST answers PGRST200 ("Could
+ * not find a relationship between 'bills' and 'sponsor_legislator'"). The code
+ * and the name must both match, so another error still reaches the page.
+ */
+export function isMissingSponsorLegislator(
+  error: { message?: string; code?: string } | null | undefined
+) {
+  return (
+    error?.code === "PGRST200" &&
+    (error.message ?? "").toLowerCase().includes("sponsor_legislator")
+  );
+}
+
+/** False for a few minutes after the database said the roster is missing. */
+export function sponsorLegislatorAvailable(now = Date.now()) {
+  return now - sponsorLegislatorMissingAt > SPONSOR_LEGISLATOR_RETRY_MS;
+}
+
+export function noteSponsorLegislatorMissing(now = Date.now()) {
+  sponsorLegislatorMissingAt = now;
+}
+
+/**
  * A lookup by id that can never find a row: `.single()` matched nothing
  * (PGRST116), or the id is not a valid uuid (22P02). Retrying cannot help.
  */
