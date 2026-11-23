@@ -42,12 +42,16 @@ import {
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { billsFeedKey } from "@/lib/billsFeedKey";
 import {
-  isMissingSponsorLegislator,
   isMissingTable,
   noteSponsorLegislatorMissing,
-  SPONSOR_LEGISLATOR_EMBED,
   sponsorLegislatorAvailable,
 } from "@/lib/supabaseErrors";
+import {
+  applySponsorLegislators,
+  SPONSOR_NAME_SELECT,
+  sponsorLookupKeys,
+  type SponsorNameRow,
+} from "@/lib/sponsorLegislators";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -97,10 +101,6 @@ const FLAG_EMBED =
 const FLAG_FILTER_EMBED = "flag_filter:bill_expert_flags!inner(expert_id)";
 const RELEVANCE_EMBED =
   "bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version)";
-// The primary sponsor's roster row (party, district, hometown), or null when
-// the sponsor name has no match. Added to whichever embed mode runs and
-// dropped on its own if the roster migration is not applied yet.
-const SPONSOR_EMBED = SPONSOR_LEGISLATOR_EMBED;
 const FULL_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_RELEVANCE_EMBED = `*, ${MCPP_EMBED}, ${REQUEST_EMBED}`;
 const NO_REQUESTS_EMBED = `*, ${RELEVANCE_EMBED}, ${MCPP_EMBED}`;
@@ -133,8 +133,6 @@ function buildBillsQuery(
     notEnoughDataLast?: boolean;
     /** Select the flags embed for the card marker. */
     withFlags?: boolean;
-    /** Select the sponsor's roster row (party, district, hometown). */
-    withSponsor?: boolean;
     /** Bills assigned to or flagged for the chosen expert (the "Either" filter). */
     eitherIds?: string[] | null;
     /** Cancels the request when a newer feed search replaces this one. */
@@ -166,9 +164,6 @@ function buildBillsQuery(
   let select = selectForMode(mode);
   if (options.withFlags && mode !== "bills-only") {
     select = `${select}, ${FLAG_EMBED}`;
-  }
-  if (options.withSponsor && mode !== "bills-only") {
-    select = `${select}, ${SPONSOR_EMBED}`;
   }
   // PostgREST can only order parents by an embedded column that the embed
   // selects, so the PIP-1323 flag has to be in the select list as well as in
@@ -406,7 +401,6 @@ function isMissingNotEnoughDataColumn(error: { message?: string; code?: string }
  */
 let flagsMissingAt = 0;
 
-
 /**
  * The flags table is not migrated yet: PGRST200 when it is embedded, PGRST205
  * or 42P01 when it is read directly. The code and the table name must both
@@ -508,14 +502,12 @@ async function runBillsQuery(
   const flagsKnownMissing = Date.now() - flagsMissingAt <= NOT_ENOUGH_DATA_RETRY_MS;
   if (flaggedOnly && flagsKnownMissing) return noFlaggedBills;
   let withFlags = !flagsKnownMissing;
-  let withSponsor = sponsorLegislatorAvailable();
   const run = () =>
     buildBillsQuery(currentFilters, currentMode, {
       range: options.range,
       search: options.search,
       notEnoughDataLast: Date.now() - notEnoughDataMissingAt > NOT_ENOUGH_DATA_RETRY_MS,
       withFlags,
-      withSponsor,
       eitherIds,
       signal: options.signal,
     });
@@ -532,14 +524,6 @@ async function runBillsQuery(
     flagsMissingAt = Date.now();
     if (flaggedOnly) return noFlaggedBills;
     withFlags = false;
-    result = await run();
-  }
-
-  // Also PGRST200, so checked before the embed fallbacks below, which would
-  // otherwise drop the relevance, request, and position embeds instead.
-  if (result.error && withSponsor && isMissingSponsorLegislator(result.error)) {
-    noteSponsorLegislatorMissing();
-    withSponsor = false;
     result = await run();
   }
 
@@ -642,8 +626,39 @@ async function runFeedQuery(
   };
 }
 
-function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined) {
-  let bills = rows.map(mapDbBillToFeedBill);
+/**
+ * Adds each bill's sponsor party, district and hometown (PIP-1560) with one
+ * lookup for the page's sessions and sponsor spellings. Not an embed on the
+ * feed query: PostgREST would run `sponsor_legislator()` for every matching
+ * bill, not just the page. Before the roster migration is applied (or if the
+ * lookup fails) the bills come back unchanged, so the feed never breaks on it.
+ */
+async function attachSponsorLegislators(rows: DbBill[], signal?: AbortSignal) {
+  const { cycles, names } = sponsorLookupKeys(rows);
+  if (names.length === 0 || !sponsorLegislatorAvailable()) return rows;
+  let query = untypedSupabase
+    .from("legislator_sponsor_names")
+    .select(SPONSOR_NAME_SELECT)
+    .in("legislative_cycle", cycles)
+    .in("sponsor_name", names);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
+  if (error) {
+    if (isAbortError(error, signal)) throw error;
+    if (isMissingTable(error)) noteSponsorLegislatorMissing();
+    else console.warn("Sponsor party/district lookup failed", error);
+    return rows;
+  }
+  return applySponsorLegislators(rows, (data ?? []) as SponsorNameRow[]);
+}
+
+async function mapPageBills(
+  rows: DbBill[],
+  positionFilter: PositionFilter | undefined,
+  signal?: AbortSignal
+) {
+  const withSponsors = await attachSponsorLegislators(rows, signal);
+  let bills = withSponsors.map(mapDbBillToFeedBill);
   // "No position" / unset: bills with null position or no mcpp_positions row.
   // PostgREST can't express NOT EXISTS cleanly; filter client-side on the page.
   if (positionFilter === "unset") {
@@ -686,7 +701,7 @@ async function fetchRankedBillNumberPage(
   const rows = [...exact.data, ...residualRows];
 
   return {
-    bills: mapPageBills(rows, filters.position),
+    bills: await mapPageBills(rows, filters.position, signal),
     totalCount: exact.count + residual.count,
     page,
     pageSize,
@@ -722,7 +737,7 @@ async function fetchBillsPage(
   });
 
   return {
-    bills: mapPageBills(result.data, filters.position),
+    bills: await mapPageBills(result.data, filters.position, signal),
     totalCount: result.count,
     page,
     pageSize,

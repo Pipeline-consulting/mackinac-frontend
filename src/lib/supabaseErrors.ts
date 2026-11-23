@@ -8,18 +8,19 @@ export function isMissingTable(error: { code?: string }) {
 
 /**
  * The primary sponsor's roster row (PIP-1560), a PostgREST computed
- * relationship on `bills`. The feed and the bill detail both select it.
+ * relationship on `bills`. The bill detail selects it; the feed looks the
+ * page's sponsors up separately (`src/lib/sponsorLegislators.ts`).
  */
-export const SPONSOR_LEGISLATOR_EMBED =
-  "sponsor_legislator(chamber, district, party, hometown, name)";
+export const SPONSOR_LEGISLATOR_EMBED = "sponsor_legislator(chamber, district, party, hometown)";
 
 /** How long a "roster migration missing" answer is trusted before trying again. */
 const SPONSOR_LEGISLATOR_RETRY_MS = 5 * 60 * 1000;
 
 /**
- * When the database last answered that `sponsor_legislator` does not exist,
- * shared by the feed and the bill detail so neither sends a request that is
- * sure to fail during that window. A tab picks the fields up once applied.
+ * When the database last answered that the roster migration is missing (the
+ * detail's embed: PGRST200; the feed's lookup: a missing table), shared so
+ * neither sends a request that is sure to fail during that window. A tab picks
+ * the fields up once the migration is applied.
  */
 let sponsorLegislatorMissingAt = 0;
 

@@ -34,7 +34,6 @@ const slagh = {
   district: 85,
   party: "R",
   hometown: "Zeeland",
-  name: "Bradley Slagh",
 };
 
 describe("mapDbBillToFeedBill sponsor roster fields (PIP-1560)", () => {

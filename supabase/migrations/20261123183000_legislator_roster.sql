@@ -83,11 +83,16 @@ create policy "legislator_sponsor_names readable by bill tracker"
   to authenticated
   using ((select public.can_access_bill_tracker((select auth.uid()))));
 
--- A computed relationship: the feed and detail select
--- `sponsor_legislator(party, district, hometown, ...)` on bills and get the
+-- A computed relationship: the bill detail selects
+-- `sponsor_legislator(party, district, hometown, ...)` on one bill and gets the
 -- primary sponsor's roster row, or null when there is no match. ROWS 1 makes
 -- PostgREST return an object, not an array. SECURITY INVOKER, so the policies
 -- above apply.
+--
+-- Do not embed it in a list of bills (the feed): PostgREST runs it for every
+-- matching bill before the sort and limit, and "All sessions" (~81,000 bills)
+-- came close to the 8 s statement timeout. The feed reads
+-- legislator_sponsor_names for one page's sponsors instead.
 create or replace function public.sponsor_legislator(public.bills)
 returns setof public.legislators
 rows 1
