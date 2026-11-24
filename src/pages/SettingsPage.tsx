@@ -9,13 +9,14 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon } from "lucide-react";
+import { UserPlus, Mail, Trash2, Copy, ShieldCheck, User as UserIcon, Sparkles } from "lucide-react";
 import { StandardTable, type ColumnDef } from '@/components/standard-table';
 import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
 import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
 import { canAccessBillTracker } from "../lib/roles";
+import { useNewUI } from "../hooks/useNewUI";
 
 interface TeamMember {
   id: string;
@@ -62,6 +63,7 @@ export default function SettingsPage() {
   
   // Check if current user is admin
   const isCurrentUserAdmin = user?.roles?.includes('admin') || false;
+  const newUI = useNewUI();
 
   // Load team members from database
   useEffect(() => {
@@ -493,9 +495,6 @@ export default function SettingsPage() {
       ? [...new Set([...member.roles, 'bill_tracker'])]
       : member.roles.filter((role) => role !== 'bill_tracker');
     patchMember(member.id, (current) => withRoles(current, nextRoles));
-    if (member.id === user?.id) {
-      updateUser({ roles: nextRoles });
-    }
 
     try {
       const { error } = await supabase.functions.invoke('manage-user-roles', {
@@ -506,13 +505,15 @@ export default function SettingsPage() {
         }
       });
       if (error) throw error;
+      // Update the signed-in user only after the write: changing `user` reloads
+      // this table, and an earlier reload would read the old roles.
+      if (member.id === user?.id) {
+        updateUser({ roles: nextRoles });
+      }
       toast.success(enabled ? 'Bill Tracker access granted' : 'Bill Tracker access revoked');
     } catch (error) {
       console.error('Error updating Bill Tracker access:', error);
       patchMember(member.id, () => previous);
-      if (member.id === user?.id) {
-        updateUser({ roles: previous.roles });
-      }
       toast.error('Failed to update Bill Tracker access');
     } finally {
       endMemberUpdate(member.id);
@@ -726,6 +727,26 @@ export default function SettingsPage() {
         </div>
 
         <TabsContent value="account" className="mt-6 space-y-6 max-w-7xl mx-auto px-6">
+          {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this bar. */}
+          {newUI.canSeeToggle && (
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-shakespeare-200 bg-shakespeare-50 px-4 py-3">
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-shakespeare-700" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium">New UI preview</p>
+                  <p className="text-sm text-muted-foreground">
+                    Try the redesign while it's being built. Only you see this, and it applies to this browser.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={newUI.enabled}
+                onCheckedChange={newUI.setEnabled}
+                aria-label="Use the new UI"
+              />
+            </div>
+          )}
+
           {/* Profile Section */}
           <Card>
             <CardHeader>

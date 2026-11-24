@@ -1,6 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { isRowNotFound } from "@/lib/supabaseErrors";
+import {
+  isMissingSponsorLegislator,
+  isRowNotFound,
+  noteSponsorLegislatorMissing,
+  SPONSOR_LEGISLATOR_EMBED,
+  sponsorLegislatorAvailable,
+} from "@/lib/supabaseErrors";
 import {
   type DbBill,
   type DbBillDocument,
@@ -34,17 +40,6 @@ export interface BillDocumentHtml {
 
 const MCPP_SELECT =
   "position, priority, department, is_watched, set_by, set_at, expert_id";
-
-const SPONSOR_LEGISLATOR_SELECT =
-  "sponsor_legislator(chamber, district, party, hometown, name)";
-
-/** The roster migration (computed relationship `sponsor_legislator`) is not applied yet. */
-function isMissingSponsorLegislator(error: { message?: string; code?: string } | null) {
-  return (
-    error?.code === "PGRST200" &&
-    (error.message ?? "").toLowerCase().includes("sponsor_legislator")
-  );
-}
 
 function isMissingEmbed(
   error: { message?: string; code?: string } | null,
@@ -118,15 +113,18 @@ export function useBillDetail(billId: string | null) {
 
       const fullSelect = `*, bill_relevance_scores(score, data_completeness, computed_at, is_excluded, exclusion_topics, exclusion_rule, algo_version), mcpp_positions(${MCPP_SELECT})`;
       // The sponsor's roster row (party, district, hometown), null when the
-      // name has no match. Dropped first if the roster migration is missing.
-      let sponsorSelect = `, ${SPONSOR_LEGISLATOR_SELECT}`;
+      // name has no match. Left out for a few minutes after the database said
+      // the roster migration is missing (shared with the feed), and dropped
+      // first if it answers that now.
+      let sponsorSelect = sponsorLegislatorAvailable() ? `, ${SPONSOR_LEGISLATOR_EMBED}` : "";
       let billRes = await supabase
         .from("bills")
         .select(`${fullSelect}${sponsorSelect}`)
         .eq("id", billId)
         .single();
 
-      if (billRes.error && isMissingSponsorLegislator(billRes.error)) {
+      if (billRes.error && sponsorSelect && isMissingSponsorLegislator(billRes.error)) {
+        noteSponsorLegislatorMissing();
         sponsorSelect = "";
         billRes = await supabase
           .from("bills")

@@ -7,8 +7,6 @@ import type {
   ChatResponse,
   SystemAgent,
   SystemAgentsResponse,
-  CommentaryAgent,
-  CommentaryAgentsResponse,
   PromptTemplate,
   PromptTemplatesResponse,
   CreatePromptTemplateRequest,
@@ -21,7 +19,7 @@ import type {
   TemplateWithResultsResponse
 } from '../types';
 import { env } from './env';
-import { supabase } from './supabase';
+import { researchFetch } from './apiAuth';
 
 const API_BASE_URL = env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
 // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
@@ -112,6 +110,38 @@ export interface FilteredDocumentsResponse {
   page: number;
   page_size: number;
   total_pages: number;
+}
+
+/** A Compiled Laws section in the reader's chapter navigation (PIP-1562). */
+export interface MclSectionRef {
+  doc_id: string;
+  section_number: string;
+  /** The section's title without its number ("Short title."). */
+  title: string;
+  /** The Act it belongs to ("Act 431 of 1984"), when known. */
+  act: string | null;
+}
+
+/** Every section of an MCL chapter, in MCL number order (PIP-1562). */
+export interface MclChapter {
+  chapter: string;
+  description: string | null;
+  count: number;
+  /** Each Act's description, keyed by the Act. */
+  acts: Record<string, string>;
+  sections: MclSectionRef[];
+}
+
+/** The sections before and after one in its chapter; null at either end (PIP-1562). */
+export interface MclSectionNeighbors {
+  chapter: string;
+  description: string | null;
+  section: MclSectionRef;
+  previous: MclSectionRef | null;
+  next: MclSectionRef | null;
+  /** 1-based place of the section in its chapter, and the chapter's size. */
+  position: number;
+  count: number;
 }
 
 export interface ConversationSummary {
@@ -329,7 +359,7 @@ export const api = {
   async getSources(): Promise<APISource[]> {
     console.log('[API] getSources: Fetching sources from:', `${API_BASE_URL}/sources`);
     try {
-      const response = await fetch(`${API_BASE_URL}/sources`, {
+      const response = await researchFetch(`${API_BASE_URL}/sources`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -357,7 +387,7 @@ export const api = {
   async getDocumentsMetadata(docIds: string[]): Promise<DocumentMetadataItem[]> {
     if (docIds.length === 0) return [];
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/metadata`, {
+      const response = await researchFetch(`${API_BASE_URL}/documents/metadata`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -381,7 +411,7 @@ export const api = {
   // Send chat message
   async sendChatMessage(request: ChatRequest): Promise<ChatResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/chat`, {
+      const response = await researchFetch(`${API_BASE_URL}/chat`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -404,7 +434,7 @@ export const api = {
   // Get document summary
   async getDocumentSummary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/summary?force_regenerate=${forceRegenerate}`, {
+      const response = await researchFetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/summary?force_regenerate=${forceRegenerate}`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -427,7 +457,7 @@ export const api = {
     options?: { signal?: AbortSignal }
   ): Promise<DocumentSummaryResponse | null> {
     const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}`;
-    const response = await fetch(url, {
+    const response = await researchFetch(url, {
       method: 'GET',
       headers: {
         accept: 'application/json',
@@ -463,7 +493,7 @@ export const api = {
   ): Promise<DocumentSummaryResponse> {
     const params = forceRegenerate ? '?force_regenerate=true' : '';
     const url = `${API_BASE_URL}/summary/${encodeURIComponent(docId)}${params}`;
-    const response = await fetch(url, {
+    const response = await researchFetch(url, {
       method: 'POST',
       headers: {
         accept: 'application/json',
@@ -488,7 +518,7 @@ export const api = {
   // Get source details
   async getSource(sourceId: string): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/sources/${sourceId}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -511,7 +541,7 @@ export const api = {
     console.log('[API] getSourceDocuments: Fetching documents for source:', sourceId, 'page:', page, 'pageSize:', pageSize);
     console.log('[API] getSourceDocuments: URL:', `${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`);
     try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`, {
+      const response = await researchFetch(`${API_BASE_URL}/sources/${sourceId}/documents?page=${page}&page_size=${pageSize}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -591,42 +621,12 @@ export const api = {
     }
   },
 
-  // Get document commentary
-  async getDocumentCommentary(sourceId: string, documentId: string, forceRegenerate: boolean = false): Promise<any> {
-    console.log('[API] getDocumentCommentary: Fetching commentary for source:', sourceId, 'document:', documentId, 'forceRegenerate:', forceRegenerate);
-    console.log('[API] getDocumentCommentary: URL:', `${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`);
-    try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/documents/${documentId}/commentary?force_regenerate=${forceRegenerate}`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      console.log('[API] getDocumentCommentary: Response status:', response.status, response.statusText);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[API] getDocumentCommentary: Error response:', errorText);
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log('[API] getDocumentCommentary: Response data:', JSON.stringify(data, null, 2));
-      console.log('[API] getDocumentCommentary: Number of commentaries:', data.commentaries?.length || 0);
-      return data;
-    } catch (error) {
-      console.error('[API] getDocumentCommentary: Error fetching document commentary:', error);
-      throw error;
-    }
-  },
-
   // Get document content
   async getDocument(docId: string): Promise<any> {
     console.log('[API] getDocument: Fetching document for doc_id:', docId);
     console.log('[API] getDocument: URL:', `${API_BASE_URL}/documents/${docId}`);
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/${docId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/documents/${docId}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -653,7 +653,7 @@ export const api = {
   // Get system admin agents
   async getSystemAdminAgents(): Promise<SystemAgent[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/agents/system_admin`, {
+      const response = await researchFetch(`${API_BASE_URL}/agents/system_admin`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -675,7 +675,7 @@ export const api = {
   // Get all agents
   async getAgents(): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/agents`, {
+      const response = await researchFetch(`${API_BASE_URL}/agents`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -693,41 +693,10 @@ export const api = {
     }
   },
 
-  // Create agent
-  async createAgent(agentData: {
-    user_id: string;
-    user_email?: string;
-    source_id?: string; // Optional - not needed for document generation agents
-    name: string;
-    instructions: string;
-    description?: string;
-  }): Promise<any> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/agents`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ detail: `HTTP error! status: ${response.status}` }));
-        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error creating agent:', error);
-      throw error;
-    }
-  },
-
   // Get agent by ID
   async getAgent(agentId: string): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/agents/${agentId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/agents/${agentId}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -745,97 +714,10 @@ export const api = {
     }
   },
 
-  // Get commentary agents for a source
-  async getSourceCommentaryAgents(sourceId: string): Promise<CommentaryAgent[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/commentary-agents`, {
-        method: 'GET',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: CommentaryAgentsResponse = await response.json();
-      return data.agents;
-    } catch (error) {
-      console.error('Error fetching source commentary agents:', error);
-      throw error;
-    }
-  },
-
-  // Create commentary agent
-  async createCommentaryAgent(agentData: Partial<CommentaryAgent>): Promise<CommentaryAgent> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents`, {
-        method: 'POST',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error creating commentary agent:', error);
-      throw error;
-    }
-  },
-
-  // Update commentary agent
-  async updateCommentaryAgent(agentId: string, agentData: Partial<CommentaryAgent>): Promise<CommentaryAgent> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents/${agentId}`, {
-        method: 'PUT',
-        headers: {
-          'accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(agentData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error updating commentary agent:', error);
-      throw error;
-    }
-  },
-
-  // Delete commentary agent
-  async deleteCommentaryAgent(agentId: string): Promise<void> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/commentary-agents/${agentId}`, {
-        method: 'DELETE',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('Error deleting commentary agent:', error);
-      throw error;
-    }
-  },
-
   // Feed chat
   async feedChat(chatData: any): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/feed-chat`, {
+      const response = await researchFetch(`${API_BASE_URL}/feed-chat`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -858,7 +740,7 @@ export const api = {
   // Search source documents
   async searchSourceDocuments(sourceId: string, query: string, page: number = 1, pageSize: number = 20, limit: number = 100): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/sources/${sourceId}/search?query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&limit=${limit}`, {
+      const response = await researchFetch(`${API_BASE_URL}/sources/${sourceId}/search?query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&limit=${limit}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -897,7 +779,7 @@ export const api = {
         url.searchParams.append('before_last_updated', beforeLastUpdated);
       }
       
-      const response = await fetch(url.toString(), {
+      const response = await researchFetch(url.toString(), {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -918,7 +800,7 @@ export const api = {
   // Get specific conversation details
   async getConversation(userId: string, conversationId: string): Promise<ConversationDetailResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -937,7 +819,7 @@ export const api = {
   },
 
   async deleteConversation(userId: string, conversationId: string): Promise<DeleteConversationsResponse> {
-    const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
+    const response = await researchFetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}`, {
       method: 'DELETE',
       headers: {
         'accept': 'application/json',
@@ -960,7 +842,7 @@ export const api = {
       url.searchParams.append('conversation_ids', conversationId);
     }
 
-    const response = await fetch(url.toString(), {
+    const response = await researchFetch(url.toString(), {
       method: 'DELETE',
       headers: {
         'accept': 'application/json',
@@ -977,7 +859,7 @@ export const api = {
   // Mark a conversation as shareable for link-based access
   async shareConversation(userId: string, conversationId: string): Promise<ShareConversationResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}/share`, {
+      const response = await researchFetch(`${API_BASE_URL}/conversations/${userId}/${conversationId}/share`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -998,7 +880,7 @@ export const api = {
   // Prompt Templates API
   async getPromptTemplates(page: number = 1, pageSize: number = 20): Promise<PromptTemplatesResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates?page=${page}&page_size=${pageSize}`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates?page=${page}&page_size=${pageSize}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -1016,29 +898,9 @@ export const api = {
     }
   },
 
-  async getPromptTemplate(templateId: string): Promise<PromptTemplate> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
-        method: 'GET',
-        headers: {
-          'accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Error fetching prompt template:', error);
-      throw error;
-    }
-  },
-
   async createPromptTemplate(templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1060,7 +922,7 @@ export const api = {
 
   async updatePromptTemplate(templateId: string, templateData: UpdatePromptTemplateRequest): Promise<PromptTemplate> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
@@ -1082,7 +944,7 @@ export const api = {
 
   async deletePromptTemplate(templateId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates/${templateId}`, {
         method: 'DELETE',
         headers: {
           'accept': 'application/json',
@@ -1100,7 +962,7 @@ export const api = {
 
   async activatePromptTemplate(templateId: string): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}/activate`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates/${templateId}/activate`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1121,7 +983,7 @@ export const api = {
   // Document prompt templates API (separate collection for document-generation agent)
   async getDocumentPromptTemplates(page: number = 1, pageSize: number = 20): Promise<PromptTemplatesResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates?page=${page}&page_size=${pageSize}`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates?page=${page}&page_size=${pageSize}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -1141,7 +1003,7 @@ export const api = {
 
   async getDocumentPromptTemplate(templateId: string): Promise<PromptTemplate> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -1161,7 +1023,7 @@ export const api = {
 
   async createDocumentPromptTemplate(templateData: CreatePromptTemplateRequest): Promise<PromptTemplate> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1183,7 +1045,7 @@ export const api = {
 
   async updateDocumentPromptTemplate(templateId: string, templateData: UpdatePromptTemplateRequest): Promise<PromptTemplate> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
@@ -1205,7 +1067,7 @@ export const api = {
 
   async deleteDocumentPromptTemplate(templateId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates/${templateId}`, {
         method: 'DELETE',
         headers: {
           'accept': 'application/json',
@@ -1223,7 +1085,7 @@ export const api = {
 
   async activateDocumentPromptTemplate(templateId: string): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/document-prompt-templates/${templateId}/activate`, {
+      const response = await researchFetch(`${API_BASE_URL}/document-prompt-templates/${templateId}/activate`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1244,7 +1106,7 @@ export const api = {
   // Q&A Questions API
   async getQAQuestions(page: number = 1, pageSize: number = 20): Promise<QAQuestionsResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/qa-questions?page=${page}&page_size=${pageSize}`, {
+      const response = await researchFetch(`${API_BASE_URL}/qa-questions?page=${page}&page_size=${pageSize}`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -1264,7 +1126,7 @@ export const api = {
 
   async createQAQuestion(questionData: CreateQAQuestionRequest): Promise<QAQuestion> {
     try {
-      const response = await fetch(`${API_BASE_URL}/qa-questions`, {
+      const response = await researchFetch(`${API_BASE_URL}/qa-questions`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1286,7 +1148,7 @@ export const api = {
 
   async updateQAQuestion(questionId: string, questionData: Partial<CreateQAQuestionRequest>): Promise<QAQuestion> {
     try {
-      const response = await fetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
         method: 'PUT',
         headers: {
           'accept': 'application/json',
@@ -1308,7 +1170,7 @@ export const api = {
 
   async deleteQAQuestion(questionId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
+      const response = await researchFetch(`${API_BASE_URL}/qa-questions/${questionId}`, {
         method: 'DELETE',
         headers: {
           'accept': 'application/json',
@@ -1326,7 +1188,7 @@ export const api = {
 
   async getPromptTemplateWithResults(templateId: string): Promise<TemplateWithResultsResponse> {
     try {
-      const response = await fetch(`${API_BASE_URL}/prompt-templates/${templateId}/with-results`, {
+      const response = await researchFetch(`${API_BASE_URL}/prompt-templates/${templateId}/with-results`, {
         method: 'GET',
         headers: {
           'accept': 'application/json',
@@ -1347,7 +1209,7 @@ export const api = {
   async executeQATests(executeData: ExecuteQATestsRequest): Promise<ExecuteQATestsResponse> {
     try {
       console.log('Executing Q&A tests with data:', executeData);
-      const response = await fetch(`${API_BASE_URL}/qa-tests/execute`, {
+      const response = await researchFetch(`${API_BASE_URL}/qa-tests/execute`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1383,7 +1245,7 @@ export const api = {
   ): Promise<DropdownResponse> {
     console.log('[API] getDropdownOptions: Fetching dropdown data for source:', sourceId, 'filters:', filters);
     try {
-      const response = await fetch(`${RESEARCH_API_BASE_URL}/sources/${sourceId}/dropdowns`, {
+      const response = await researchFetch(`${RESEARCH_API_BASE_URL}/sources/${sourceId}/dropdowns`, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1439,7 +1301,7 @@ export const api = {
       const url = `${RESEARCH_API_BASE_URL}/sources/${sourceId}/documents/filter`;
       console.log('[API] getFilteredDocuments: URL:', url, 'Body:', requestBody);
 
-      const response = await fetch(url, {
+      const response = await researchFetch(url, {
         method: 'POST',
         headers: {
           'accept': 'application/json',
@@ -1463,6 +1325,32 @@ export const api = {
       console.error('[API] getFilteredDocuments: Error fetching filtered documents:', error);
       throw error;
     }
+  },
+
+  /** A chapter's sections, in number order; null when the chapter is not in the library (PIP-1562). */
+  async getMclChapter(chapter: string): Promise<MclChapter | null> {
+    const response = await researchFetch(`${RESEARCH_API_BASE_URL}/mcl/chapters/${encodeURIComponent(chapter)}`, {
+      headers: { accept: 'application/json' },
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
+  },
+
+  /**
+   * The previous and next sections of an MCL section in its chapter; null when
+   * the section is not in the library (PIP-1562). `docId` names the record being
+   * read, since several records can share a section number.
+   */
+  async getMclSectionNeighbors(sectionNumber: string, docId?: string): Promise<MclSectionNeighbors | null> {
+    const query = docId ? `?doc_id=${encodeURIComponent(docId)}` : '';
+    const response = await researchFetch(
+      `${RESEARCH_API_BASE_URL}/mcl/sections/${encodeURIComponent(sectionNumber)}/neighbors${query}`,
+      { headers: { accept: 'application/json' } }
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
   },
 
   // Simple chat stream with file upload and web search support
@@ -1518,7 +1406,7 @@ export const api = {
       const streamPath = options?.mode === "agentic"
         ? "/agentic_chat_stream"
         : "/simple_chat_stream";
-      const response = await fetch(`${API_BASE_URL}${streamPath}`, {
+      const response = await researchFetch(`${API_BASE_URL}${streamPath}`, {
         method: 'POST',
         body: formData,
         signal
@@ -1632,7 +1520,7 @@ export const api = {
     if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
     if (summary?.trim()) body.summary = summary.trim();
     
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1669,7 +1557,7 @@ export const api = {
       agent_id: agentId ?? DOCUMENT_GENERATION_AGENT_ID,
     };
     if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/stream`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -1708,7 +1596,7 @@ export const api = {
     content: string,
     userMessage: string
   ): Promise<{ status: string; document_id: string }> {
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/save`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/generate/save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, user_message: userMessage }),
@@ -1749,7 +1637,7 @@ export const api = {
     if (agentId) body.agent_id = agentId;
     if (agentInstructions?.trim()) body.agent_instructions = agentInstructions.trim();
     
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1779,7 +1667,7 @@ export const api = {
     summary_generated: boolean;
     summary: string | null;
   }> {
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`);
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`);
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.detail || `Failed to get document chat: ${response.status}`);
@@ -1791,7 +1679,7 @@ export const api = {
    * Reset (clear) the document chat session so the user can start over
    */
   async resetDocumentChat(documentId: string): Promise<{ status: string; document_id: string }> {
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/chat`, {
       method: 'DELETE',
     });
     if (!response.ok) {
@@ -1818,7 +1706,7 @@ export const api = {
   }> {
     console.log('📜 [API] Fetching document messages for:', documentId);
     
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/messages`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/messages`, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -1836,54 +1724,12 @@ export const api = {
   },
 
   /**
-   * Get project context for a document (files, linked docs, links, highlights, notes)
-   */
-  async getDocumentContext(documentId: string): Promise<{
-    document_id: string;
-    project_id: string;
-    context: {
-      files_count: number;
-      linked_documents_count: number;
-      links_count: number;
-      highlights_count: number;
-      notes_count: number;
-      files: Array<{ id: string; name: string; type: string; ai_text_preview: string }>;
-      linked_documents: Array<{ id: string; title: string; source_type: string; section_number: string; description_preview: string }>;
-      links: Array<{ id: string; title: string; url: string; archive_title?: string; archive_description_preview?: string }>;
-      highlights: Array<{ id: string; text: string; note: string; color: string; tags: string[] }>;
-      notes: Array<{ id: string; title: string; content_preview: string }>;
-    };
-  }> {
-    console.log('📚 [API] Fetching document context for:', documentId);
-    
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/context`, {
-      method: 'GET',
-      headers: {
-        'accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.detail || `Failed to fetch context: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log('✅ [API] Context fetched - Files:', data.context.files_count,
-                'Linked (Law):', data.context.linked_documents_count,
-                'Links:', data.context.links_count,
-                'Highlights:', data.context.highlights_count,
-                'Notes:', data.context.notes_count);
-    return data;
-  },
-
-  /**
    * Export document to PDF
    */
   async exportDocumentToPdf(documentId: string): Promise<Blob> {
     console.log('📄 [API] Exporting document to PDF:', documentId);
     
-    const response = await fetch(`${API_BASE_URL}/projects/documents/${documentId}/export/pdf`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/documents/${documentId}/export/pdf`, {
       method: 'GET',
     });
 
@@ -1916,30 +1762,17 @@ export interface BillRelevanceResponse {
   cached: boolean;
 }
 
-async function billApiHeaders(): Promise<HeadersInit> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  if (!session?.access_token) {
-    throw new Error('Not authenticated');
-  }
-  return {
-    accept: 'application/json',
-    Authorization: `Bearer ${session.access_token}`,
-  };
-}
-
 /** Compute (or fetch cached) bill relevance score via Railway FastAPI. */
 export async function computeBillRelevance(
   billId: string,
   options?: { force?: boolean }
 ): Promise<BillRelevanceResponse> {
   const params = options?.force ? '?force=true' : '';
-  const response = await fetch(
+  const response = await researchFetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/relevance${params}`,
     {
       method: 'POST',
-      headers: await billApiHeaders(),
+      headers: { accept: 'application/json' },
     }
   );
 
@@ -1996,9 +1829,9 @@ export interface AiPositionSuggestionResponse {
 export async function getAiPositionSuggestion(
   billId: string
 ): Promise<AiPositionSuggestionResponse | null> {
-  const response = await fetch(
+  const response = await researchFetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion`,
-    { headers: await billApiHeaders() }
+    { headers: { accept: 'application/json' } }
   );
 
   if (response.status === 404) return null;
@@ -2020,11 +1853,11 @@ export async function generateAiPositionSuggestion(
   options?: { force?: boolean }
 ): Promise<AiPositionSuggestionResponse> {
   const params = options?.force ? '?force=true' : '';
-  const response = await fetch(
+  const response = await researchFetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/position-suggestion${params}`,
     {
       method: 'POST',
-      headers: await billApiHeaders(),
+      headers: { accept: 'application/json' },
     }
   );
 
@@ -2084,9 +1917,9 @@ function summaryErrorMessage(
 export async function getBillSummary(
   billId: string
 ): Promise<BillSummaryResponse | null> {
-  const response = await fetch(
+  const response = await researchFetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary`,
-    { headers: await billApiHeaders() }
+    { headers: { accept: 'application/json' } }
   );
 
   if (response.status === 404) return null;
@@ -2109,11 +1942,11 @@ export async function generateBillSummary(
   options?: { force?: boolean }
 ): Promise<BillSummaryResponse> {
   const params = options?.force ? '?force=true' : '';
-  const response = await fetch(
+  const response = await researchFetch(
     `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/summary${params}`,
     {
       method: 'POST',
-      headers: await billApiHeaders(),
+      headers: { accept: 'application/json' },
     }
   );
 
@@ -2189,9 +2022,9 @@ async function readBillSyncError(response: Response, fallback: string): Promise<
 
 /** Queue a current-session new-bills check. A run already in progress is returned. */
 export async function startBillSync(): Promise<StartBillSyncResponse> {
-  const response = await fetch(`${API_BASE_URL}/bills/sync`, {
+  const response = await researchFetch(`${API_BASE_URL}/bills/sync`, {
     method: 'POST',
-    headers: await billApiHeaders(),
+    headers: { accept: 'application/json' },
   });
   if (!response.ok) {
     return readBillSyncError(response, `Failed to start bill check: ${response.status}`);
@@ -2209,8 +2042,8 @@ export async function listBillSyncRuns(options?: {
   params.set('limit', String(options?.limit ?? 50));
   params.set('cycle', options?.cycle ?? '2025-2026');
   if (options?.trigger) params.set('trigger', options.trigger);
-  const response = await fetch(`${API_BASE_URL}/bills/sync/runs?${params}`, {
-    headers: await billApiHeaders(),
+  const response = await researchFetch(`${API_BASE_URL}/bills/sync/runs?${params}`, {
+    headers: { accept: 'application/json' },
   });
   if (!response.ok) {
     return readBillSyncError(response, `Failed to load sync runs: ${response.status}`);

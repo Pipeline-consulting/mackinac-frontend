@@ -1,5 +1,6 @@
 import { FileText, Inbox, Link as LinkIcon, ThumbsUp, ThumbsDown, ChevronLeft, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { CHAT_MARKDOWN_TABLES } from "@/components/chat/markdownTables";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,10 @@ export function InboxReviewPanel({
           </p>
           {openItem.content ? (
             <DocumentLinkWrapper className="prose prose-sm max-w-none text-foreground">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{ table: CHAT_MARKDOWN_TABLES.ready }}
+              >
                 {openItem.content}
               </ReactMarkdown>
             </DocumentLinkWrapper>

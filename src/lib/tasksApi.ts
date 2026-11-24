@@ -6,6 +6,7 @@
  */
 
 import { env } from './env';
+import { researchFetch } from './apiAuth';
 
 const API_BASE_URL =
   env.VITE_API_BASE_URL || 'https://mackinac-backend-production.up.railway.app';
@@ -150,7 +151,7 @@ export const tasksApi = {
     const url = qs
       ? `${API_BASE_URL}/projects/${projectId}/tasks?${qs}`
       : `${API_BASE_URL}/projects/${projectId}/tasks`;
-    const response = await fetch(url, {
+    const response = await researchFetch(url, {
       headers: { accept: 'application/json' },
     });
     const data = await handleJson<TaskListResponse>(response, 'List tasks');
@@ -163,7 +164,7 @@ export const tasksApi = {
   },
 
   async getTask(projectId: string, taskId: string): Promise<TaskRecord> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}`,
       { headers: { accept: 'application/json' } }
     );
@@ -171,7 +172,7 @@ export const tasksApi = {
   },
 
   async createTask(projectId: string, input: CreateTaskInput): Promise<TaskRecord> {
-    const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tasks`, {
+    const response = await researchFetch(`${API_BASE_URL}/projects/${projectId}/tasks`, {
       method: 'POST',
       headers: { accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -193,7 +194,7 @@ export const tasksApi = {
     taskId: string,
     input: UpdateTaskInput
   ): Promise<TaskRecord> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}`,
       {
         method: 'PUT',
@@ -205,7 +206,7 @@ export const tasksApi = {
   },
 
   async deleteTask(projectId: string, taskId: string): Promise<void> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}`,
       { method: 'DELETE', headers: { accept: 'application/json' } }
     );
@@ -215,7 +216,7 @@ export const tasksApi = {
   },
 
   async runTask(projectId: string, taskId: string): Promise<TaskRunRecord> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}/run`,
       { method: 'POST', headers: { accept: 'application/json' } }
     );
@@ -223,7 +224,7 @@ export const tasksApi = {
   },
 
   async listTaskRuns(projectId: string, taskId: string): Promise<TaskRunRecord[]> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}/runs`,
       { headers: { accept: 'application/json' } }
     );
@@ -235,7 +236,7 @@ export const tasksApi = {
     projectId: string,
     taskId: string
   ): Promise<TaskOutcomeRecord[]> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/tasks/${taskId}/outcomes`,
       { headers: { accept: 'application/json' } }
     );
@@ -251,7 +252,7 @@ export const tasksApi = {
     outcomeId: string,
     reviewedBy?: string
   ): Promise<TaskOutcomeRecord> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/outcomes/${outcomeId}/approve`,
       {
         method: 'POST',
@@ -267,7 +268,7 @@ export const tasksApi = {
     outcomeId: string,
     reviewedBy?: string
   ): Promise<TaskOutcomeRecord> {
-    const response = await fetch(
+    const response = await researchFetch(
       `${API_BASE_URL}/projects/${projectId}/outcomes/${outcomeId}/reject`,
       {
         method: 'POST',

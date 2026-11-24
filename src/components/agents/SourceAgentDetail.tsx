@@ -13,6 +13,8 @@ import { cn } from "../../lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { versionControl } from "../../utils/versionControl";
 import { api } from "../../lib/api";
+import { env } from "../../lib/env";
+import { researchFetch } from "../../lib/apiAuth";
 
 interface SourceAgentDetailProps {
   agent: SystemAgent;
@@ -159,7 +161,7 @@ export function SourceAgentDetail({ agent }: SourceAgentDetailProps) {
     if (!hasChanges) return;
     setIsSaving(true);
     try {
-      const response = await fetch(`https://mackinac-backend-production.up.railway.app/agents/${agent.id}`, {
+      const response = await researchFetch(`${env.VITE_API_BASE_URL || "https://mackinac-backend-production.up.railway.app"}/agents/${agent.id}`, {
         method: 'PUT', headers: { 'accept': 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: agentName, instructions, description })
       });

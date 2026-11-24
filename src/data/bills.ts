@@ -501,8 +501,6 @@ export interface DbSponsorLegislator {
   party: string;
   /** The roster's Residence column (city or township). */
   hometown: string | null;
-  /** The name as the roster spells it, which can differ from `bills.sponsor`. */
-  name: string;
 }
 
 export interface DbBillStatusHistory {
