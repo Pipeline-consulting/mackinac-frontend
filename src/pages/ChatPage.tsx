@@ -2597,7 +2597,7 @@ export default function ChatPage() {
                               }
                               if (isExternalHttpUrl(transformedUrl)) {
                                 e.preventDefault();
-                                openResource({ url: transformedUrl, title: sourceTitle });
+                                openResource({ url: transformedUrl, title: sourceTitle, opener: e.currentTarget });
                               }
                             }}>
                               {sourceTitle}
@@ -2801,7 +2801,12 @@ export default function ChatPage() {
 
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      <div className="flex-1 flex min-h-0 relative overflow-hidden">
+      {/* `isolate` keeps the chat's own layers (the z-70 toolbar, the z-75 search
+          bar and History backdrop, the z-80 History panel) inside this box, under
+          panels and dialogs opened in a portal: the toolbar was drawing over the
+          resource panel's header (PIP-965). On a phone the bottom nav, outside
+          this box, is over it too, so History keeps clear of it. */}
+      <div className="flex-1 flex min-h-0 relative overflow-hidden isolate">
         {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
           <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
             {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
@@ -2849,7 +2854,7 @@ export default function ChatPage() {
             onBulkDeleteConversations={handleBulkDeleteConversations}
             isDeletingHistory={isDeletingHistory}
             onRenameConversation={handleRenameConversation}
-            className="w-72 border-l border-border shadow-xl"
+            className="w-72 border-l border-border shadow-xl max-md:pb-[calc(4rem+1px)]"
           />
         </div>
 

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, Loader2, ShieldAlert, X } from "lucide-react";
 
-import { ArchivePdfViewerPanel } from "@/components/projects/ArchivePdfViewerPanel";
-import { IframeArchivedView } from "@/components/projects/IframeArchivedView";
+import { ExternalResourcePreview } from "@/components/ExternalResourcePreview";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,23 +18,25 @@ import {
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { DEFAULT_LEGISLATIVE_CYCLE, billTextDocuments } from "@/data/bills";
 import { useBillDetail } from "@/hooks/useBillDetail";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   extractBillIdFromUrl,
   extractDocIdFromUrl,
   hostnameFromUrl,
   isExternalHttpUrl,
-  isLikelyPdfUrl,
   isSameOriginUrl,
 } from "@/utils/resourceUrl";
 
-/** Slide-over for linked resources. External URLs use archive-url snapshots (live iframes are usually blocked). */
+/**
+ * Slide-over for linked resources. External URLs show an archive-url snapshot
+ * (live iframes are usually blocked), taken only when the user asks (PIP-965).
+ */
 export function ResourcePanel() {
   const {
     isOpen,
     resource,
     closeResource,
+    focusOpener,
     getSessionState,
     setSessionState,
   } = useResourcePanel();
@@ -54,6 +55,9 @@ export function ResourcePanel() {
           "[&>button]:hidden"
         )}
         aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          if (focusOpener()) event.preventDefault();
+        }}
       >
         <SheetTitle className="sr-only">
           {resource?.title || "Resource preview"}
@@ -229,215 +233,6 @@ function ResourcePanelBody({
         )}
       </div>
     </div>
-  );
-}
-
-interface ExternalResourcePreviewProps {
-  url: string;
-  title: string;
-  getSessionState: ReturnType<typeof useResourcePanel>["getSessionState"];
-  setSessionState: ReturnType<typeof useResourcePanel>["setSessionState"];
-  onOpenOriginal: () => void;
-}
-
-function ExternalResourcePreview({
-  url,
-  title,
-  getSessionState,
-  setSessionState,
-  onOpenOriginal,
-}: ExternalResourcePreviewProps) {
-  const cached = getSessionState(url);
-  const [archiveId, setArchiveId] = useState<string | null>(
-    cached?.archiveId ?? null
-  );
-  const [archivePdfPath, setArchivePdfPath] = useState<string | null>(
-    cached?.archivePdfPath ?? null
-  );
-  const [archiveText, setArchiveText] = useState<string | null>(
-    cached?.archiveText ?? null
-  );
-  const [snapshotUnavailable, setSnapshotUnavailable] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isResolving, setIsResolving] = useState(false);
-  const resolveRequestedRef = useRef(false);
-
-  useEffect(() => {
-    const next = getSessionState(url);
-    setArchiveId(next?.archiveId ?? null);
-    setArchivePdfPath(next?.archivePdfPath ?? null);
-    setArchiveText(next?.archiveText ?? null);
-    setSnapshotUnavailable(false);
-    setError(null);
-    setIsResolving(false);
-    resolveRequestedRef.current = false;
-  }, [url, getSessionState]);
-
-  useEffect(() => {
-    // Reuse fully-hydrated session cache; otherwise archive once per open.
-    if (archivePdfPath || archiveText) return;
-    if (resolveRequestedRef.current) return;
-    resolveRequestedRef.current = true;
-
-    const cachedArchiveId = getSessionState(url)?.archiveId ?? null;
-    let cancelled = false;
-    (async () => {
-      setIsResolving(true);
-      setError(null);
-      try {
-        let resolvedId = cachedArchiveId;
-        if (!resolvedId) {
-          const { data, error: archiveError } = await supabase.functions.invoke(
-            "archive-url",
-            {
-              body: { url, title: title || undefined },
-            }
-          );
-          if (cancelled) return;
-          if (archiveError || !data?.archiveId) {
-            throw new Error(
-              archiveError?.message ||
-                "Could not create a preview snapshot for this URL."
-            );
-          }
-          resolvedId = data.archiveId as string;
-          setArchiveId(resolvedId);
-        }
-
-        const { data: record, error: recordError } = await supabase
-          .from("url_archives")
-          .select("storage_path")
-          .eq("id", resolvedId)
-          .single();
-        if (cancelled) return;
-        if (recordError || !record?.storage_path) {
-          throw new Error(recordError?.message || "Archive metadata missing.");
-        }
-
-        const { data: file, error: fileError } = await supabase.storage
-          .from("archives")
-          .download(record.storage_path);
-        if (cancelled) return;
-        if (fileError || !file) {
-          throw new Error(fileError?.message || "Could not download archive.");
-        }
-
-        const parsed = JSON.parse(await file.text());
-        const pdfPath =
-          typeof parsed.pdfStoragePath === "string" && parsed.pdfStoragePath.trim()
-            ? parsed.pdfStoragePath
-            : null;
-        const text =
-          typeof parsed.textContent === "string" && parsed.textContent.trim()
-            ? parsed.textContent
-            : null;
-
-        setArchivePdfPath(pdfPath);
-        setArchiveText(text);
-        setSessionState(url, {
-          archiveId: resolvedId,
-          archivePdfPath: pdfPath,
-          archiveText: text,
-        });
-      } catch (err) {
-        if (cancelled) return;
-        setError(
-          err instanceof Error ? err.message : "Failed to load resource preview."
-        );
-      } finally {
-        if (!cancelled) setIsResolving(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // archiveId intentionally omitted — setting it mid-fetch must not re-run this effect.
-  }, [url, title, archivePdfPath, archiveText, getSessionState, setSessionState]);
-
-  const handleRetry = () => {
-    resolveRequestedRef.current = false;
-    setArchiveId(null);
-    setArchivePdfPath(null);
-    setArchiveText(null);
-    setSnapshotUnavailable(false);
-    setError(null);
-    setSessionState(url, {
-      archiveId: null,
-      archivePdfPath: null,
-      archiveText: null,
-    });
-  };
-
-  if (isResolving) {
-    return (
-      <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin" />
-        <span className="text-xs">Capturing a snapshot for preview…</span>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 px-6 text-center">
-        <ShieldAlert className="h-6 w-6 text-muted-foreground" />
-        <p className="max-w-sm text-sm text-muted-foreground">{error}</p>
-        {isLikelyPdfUrl(url) && (
-          <p className="max-w-sm text-xs text-muted-foreground">
-            Direct PDF embeds are often blocked in-app. Use Open in new tab to view the file.
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={handleRetry}>
-            Try again
-          </Button>
-          <Button size="sm" onClick={onOpenOriginal}>
-            <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-            Open in new tab
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (archivePdfPath && archiveId) {
-    return (
-      <div className="h-full min-h-[50vh]">
-        <ArchivePdfViewerPanel
-          archiveId={archiveId}
-          pdfStoragePath={archivePdfPath}
-          title={title}
-          originalUrl={url}
-          onLoadError={handleRetry}
-        />
-      </div>
-    );
-  }
-
-  if (archiveId && !snapshotUnavailable) {
-    return (
-      <div className="h-full min-h-[50vh]">
-        <IframeArchivedView
-          archiveId={archiveId}
-          onSnapshotUnavailable={() => setSnapshotUnavailable(true)}
-        />
-      </div>
-    );
-  }
-
-  if (archiveText) {
-    return (
-      <div className="px-6 py-4">
-        <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground">
-          {archiveText}
-        </pre>
-      </div>
-    );
-  }
-
-  return (
-    <UnsupportedPreview url={url} onOpenOriginal={onOpenOriginal} />
   );
 }
 

@@ -38,6 +38,12 @@ interface IframeArchivedViewProps {
   /** Invoked when no rendered HTML snapshot is available so the parent can fall
    *  back to a different view (e.g. the readable text view). */
   onSnapshotUnavailable?: () => void;
+  /** The snapshot's HTML file, when the parent already read the manifest:
+   *  skips looking up the archive row and manifest again (PIP-965). */
+  htmlStoragePath?: string;
+  /** Invoked when the snapshot cannot be loaded (a download failed), so the
+   *  parent can fall back; the viewer still shows its own error meanwhile. */
+  onLoadError?: (message: string) => void;
 }
 
 /**
@@ -53,6 +59,8 @@ export function IframeArchivedView({
   archiveId,
   defaultProjectId,
   onSnapshotUnavailable,
+  htmlStoragePath,
+  onLoadError,
 }: IframeArchivedViewProps) {
   const { getHighlightsForDocument } = useHighlights();
   const documentHighlights = getHighlightsForDocument(archiveId);
@@ -113,33 +121,36 @@ export function IframeArchivedView({
 
     (async () => {
       try {
-        const { data: record, error: recordError } = await supabase
-          .from("url_archives")
-          .select("storage_path")
-          .eq("id", archiveId)
-          .single();
-        if (cancelled) return;
-        if (recordError || !record?.storage_path) {
-          throw new Error(recordError?.message || "Archive metadata missing.");
-        }
-
-        const { data: jsonFile, error: jsonError } = await supabase.storage
-          .from("archives")
-          .download(record.storage_path);
-        if (cancelled) return;
-        if (jsonError || !jsonFile) {
-          throw new Error(
-            jsonError?.message || "Could not download archive metadata.",
-          );
-        }
-
-        const parsed = JSON.parse(await jsonFile.text());
-        const htmlPath: string | undefined = parsed.htmlStoragePath;
+        let htmlPath: string | undefined = htmlStoragePath;
         if (!htmlPath) {
-          onSnapshotUnavailable?.();
-          throw new Error(
-            "No saved snapshot is available for this resource yet.",
-          );
+          const { data: record, error: recordError } = await supabase
+            .from("url_archives")
+            .select("storage_path")
+            .eq("id", archiveId)
+            .single();
+          if (cancelled) return;
+          if (recordError || !record?.storage_path) {
+            throw new Error(recordError?.message || "Archive metadata missing.");
+          }
+
+          const { data: jsonFile, error: jsonError } = await supabase.storage
+            .from("archives")
+            .download(record.storage_path);
+          if (cancelled) return;
+          if (jsonError || !jsonFile) {
+            throw new Error(
+              jsonError?.message || "Could not download archive metadata.",
+            );
+          }
+
+          const parsed = JSON.parse(await jsonFile.text());
+          htmlPath = parsed.htmlStoragePath;
+          if (!htmlPath) {
+            onSnapshotUnavailable?.();
+            throw new Error(
+              "No saved snapshot is available for this resource yet.",
+            );
+          }
         }
 
         const { data: htmlFile, error: htmlError } = await supabase.storage
@@ -155,11 +166,10 @@ export function IframeArchivedView({
         setSnapshotHtml(prepareSnapshotHtml(await htmlFile.text()));
       } catch (err) {
         if (cancelled) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load saved snapshot.",
-        );
+        const message =
+          err instanceof Error ? err.message : "Failed to load saved snapshot.";
+        setError(message);
+        onLoadError?.(message);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -168,7 +178,7 @@ export function IframeArchivedView({
     return () => {
       cancelled = true;
     };
-  }, [archiveId, onSnapshotUnavailable]);
+  }, [archiveId, htmlStoragePath, onSnapshotUnavailable, onLoadError]);
 
   // ────────────────────────────────────────────────────────────────────────
   // Re-apply persisted highlights into the iframe DOM whenever the highlight
