@@ -409,10 +409,11 @@ export default function FeedPage() {
         key,
         heading: key,
         bills: groupBills,
-        // Party, district and hometown after a lawmaker's heading (PIP-1564),
-        // in one session only: there every bill in the group has the same
-        // roster row, so the label cannot change as more pages load. Across
-        // sessions each card shows its own.
+        // Party, district and hometown after a lawmaker's heading (PIP-1564).
+        // Not across sessions, where a later page can bring a bill from
+        // another session; each card shows its own. The group's own sessions
+        // are checked too: just after Search all sessions is turned off, the
+        // rows on screen are still from every session.
         roster: bySponsor && !allSessions ? sharedSponsorRoster(groupBills) : null,
       })),
     };

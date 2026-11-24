@@ -150,7 +150,7 @@ export function BackfillRow({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            <SponsorLink name={bill.sponsor} roster={bill} /> · {bill.committee}
+            <SponsorLink name={bill.sponsorName ?? bill.sponsor} roster={bill} /> · {bill.committee}
             {bill.lastAction ? ` · ${bill.lastAction}` : ""}
           </p>
 

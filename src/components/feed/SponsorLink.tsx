@@ -7,7 +7,6 @@ import {
   sponsorRosterTitle,
   type SponsorRoster,
 } from "@/lib/billSponsors";
-import { cn } from "@/lib/utils";
 
 interface SponsorLinkProps {
   name: string;
@@ -18,7 +17,7 @@ interface SponsorLinkProps {
   /** Called as the `to` link is followed, e.g. to close the panel it is in. */
   onNavigate?: () => void;
   /**
-   * Party, district and hometown shown after the name, "(R-90), Hudsonville"
+   * Party, district and hometown shown after the name, "(R-85), Zeeland"
    * (PIP-1564). Nothing is added when the sponsor has no roster match.
    */
   roster?: SponsorRoster | null;
@@ -34,8 +33,17 @@ interface SponsorLinkProps {
 export function SponsorLink({ name, onSelect, to, onNavigate, roster, className }: SponsorLinkProps) {
   const linkable = isLinkableSponsor(name);
   const rosterLabel = linkable ? sponsorRosterLabel(roster) : null;
-  const rosterSuffix = rosterLabel && (
-    <span title={sponsorRosterTitle(roster) ?? undefined}> {rosterLabel}</span>
+  const rosterTitle = sponsorRosterTitle(roster);
+  // Screen readers get the label spelled out; select-none keeps that copy out
+  // of copied text.
+  const rosterSuffix = rosterLabel && rosterTitle && (
+    <>
+      {" "}
+      <span className="relative" title={rosterTitle}>
+        <span aria-hidden="true">{rosterLabel}</span>
+        <span className="sr-only select-none">{rosterTitle}</span>
+      </span>
+    </>
   );
   if (!linkable || (!onSelect && !to)) {
     return (
@@ -45,22 +53,20 @@ export function SponsorLink({ name, onSelect, to, onNavigate, roster, className 
       </span>
     );
   }
-  const linkClass = cn(
-    "rounded-sm text-left underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    className
-  );
+  const linkClass =
+    "rounded-sm text-left underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   if (!onSelect) {
     return (
-      <>
+      <span className={className}>
         <Link to={to!} className={linkClass} title={sponsorLinkTitle(name)} onClick={onNavigate}>
           {name}
         </Link>
         {rosterSuffix}
-      </>
+      </span>
     );
   }
   return (
-    <>
+    <span className={className}>
       <button
         type="button"
         className={linkClass}
@@ -75,6 +81,6 @@ export function SponsorLink({ name, onSelect, to, onNavigate, roster, className 
         {name}
       </button>
       {rosterSuffix}
-    </>
+    </span>
   );
 }
