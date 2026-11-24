@@ -2,6 +2,42 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.43 (2026-11-24)
+
+### Highlights
+- **Save a link from a chat answer to a project (PIP-660):** Every web link in a finished chat answer now has a small bookmark button: in the answer text, in Sources and in References. It opens a project picker (with Create New Project) and saves the link as a project resource, the same way the project's own Add URL does. The page is captured in the background. A link already in a project shows a filled bookmark. If the page cannot be captured, the link stays saved and a warning says why, with its own Open project button. Mackinac Center article links now stay web pages, so they open and can be saved.
+- **Sponsor party, district and hometown on bills (PIP-1560):** New `legislators` and `legislator_sponsor_names` tables hold the Michigan Legislature roster, loaded for the 103rd Legislature (2025-2026: 148 members, 168 sponsor spellings). The Bill Tracker feed and bill detail now read each sponsor's party, district, chamber and hometown. The feed looks sponsors up per page, so large lists stay fast. Nothing on screen changes yet; the display comes in PIP-1564.
+- **Temporary search log for the pgvector trial (PIP-1500):** A new `vector_query_log` table lets the API log Pinecone searches for the pgvector replay comparison. It stores no question text and no user id, and only the service role can use it. A later migration drops it when the trial ends.
+
+### Technical details
+- Full commit range: `v0.3.42..v0.3.43`
+- Diff summary: 20 files changed (`CHANGELOG.md`, 15 SPA source and test files, three migrations).
+- PIP-660 touched `src/components/chat/SaveLinkButton.tsx` (new), `src/utils/savedLinks.ts` (new), `src/utils/chatReferences.ts`, `src/utils/linkTransform.ts`, `src/pages/ChatPage.tsx` and their tests. No migration.
+- PIP-1560 touched `src/data/bills.ts`, `src/hooks/useBills.ts`, `src/hooks/useBillDetail.ts`, `src/lib/sponsorLegislators.ts` (new), `src/lib/supabaseErrors.ts` and their tests. `sponsor_legislator(bills)` is a computed relationship that matches a bill's sponsor to a member of the same chamber and session. The bill detail embeds it; the feed reads `legislator_sponsor_names` for each page instead. If the migration is missing, only the sponsor fields are left empty (retried after 5 minutes).
+- `legislators` and `legislator_sponsor_names` have RLS on and are readable by Bill Tracker users only. `sponsor_legislator` can be run by `authenticated` only.
+- `vector_query_log` has RLS on; `anon` and `authenticated` have no access, `service_role` has full access.
+
+### Commits
+- `2f24ddd` - Save links directly from chat answers to a project (PIP-660).
+- `8dc47d5` - Picker, retry, Sources, References and saved-link index fixes (PIP-660).
+- `d088730` - Keep mackinac.org article links as web pages; References titles and slow-save fixes (PIP-660).
+- `53b48b9` - Capture warning gets its own Open project button; focus returns to the bookmark (PIP-660).
+- `3af2b04` - Keep References on a stopped answer; treat public mackinac.org hosts as the web (PIP-660).
+- `919d90f` - Legislator roster tables and sponsor party/district/hometown on bill queries (PIP-1560).
+- `8d12e68` - Load the 103rd Legislature roster; order the table migration after staging (PIP-1560).
+- `7cb7c9e` - Address review on the roster tables and lookup (PIP-1560).
+- `c49ec1e` - Look up the feed's sponsors per page instead of embedding the roster (PIP-1560).
+- `b913f30` - Temporary `vector_query_log` table for the pgvector replay (PIP-1500).
+
+### Deployment notes
+- Merging to `main` runs **Deploy Supabase production**, which applies these migrations in order and redeploys the edge functions. Do not apply them by hand if the workflow applies them. Staging already has all three.
+  1. `20261123183000_legislator_roster.sql` (PIP-1560) adds `legislators`, `legislator_sponsor_names` and `sponsor_legislator(bills)`. Nothing in `bills` changes.
+  2. `20261123191209_legislator_roster_2025_2026.sql` (PIP-1560) loads the 103rd Legislature roster (148 members, 168 sponsor spellings). It replaces this session's roster only.
+  3. `20261124120000_vector_query_log.sql` (PIP-1500, temporary) adds `vector_query_log`, service role only. About 12 KB per row.
+- After the deploy, check that the production migration list ends at `20261124120000`, that the edge functions boot (OPTIONS returns 200), and that `vector_query_log` is service-role only.
+- No Netlify env change. No edge function code changes.
+- Merging this pull request with a merge commit adds `## v0.3.43` on top of `main`. The release workflow tags `v0.3.43` on the merge commit, publishes this section as the GitHub Release, and posts Slack with the header "Mackinac frontend v0.3.43". Do not create the tag or post the note by hand.
+
 ## v0.3.42 (2026-11-23)
 
 ### Highlights
