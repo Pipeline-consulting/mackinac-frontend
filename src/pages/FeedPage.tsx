@@ -60,7 +60,7 @@ import {
 import { useBillFeedPersistence } from "@/hooks/useBillFeedPersistence";
 import { useBillFeedViews } from "@/hooks/useBillFeedViews";
 import { useBillDetailExpanded } from "@/hooks/useBillDetailExpanded";
-import { isLinkableSponsor, parseSponsorParam } from "@/lib/billSponsors";
+import { isLinkableSponsor, parseSponsorParam, sharedSponsorRoster } from "@/lib/billSponsors";
 import { NO_COMMITTEE_LABEL, groupByCommittee, parseCommitteeParam } from "@/lib/billCommittees";
 import { useDepartments } from "@/hooks/useDepartments";
 import { BILL_EXPANDED_PARAM } from "@/lib/billDetailView";
@@ -381,6 +381,7 @@ export default function FeedPage() {
           key: group.key,
           heading: group.name,
           bills: group.bills,
+          roster: null,
         })),
       };
     }
@@ -404,9 +405,19 @@ export default function FeedPage() {
     if (noSponsor.length > 0) entries.push(["", noSponsor]);
     return {
       by: bySponsor ? ("sponsor" as const) : ("date" as const),
-      groups: entries.map(([key, groupBills]) => ({ key, heading: key, bills: groupBills })),
+      groups: entries.map(([key, groupBills]) => ({
+        key,
+        heading: key,
+        bills: groupBills,
+        // Party, district and hometown after a lawmaker's heading (PIP-1564).
+        // Not across sessions, where a later page can bring a bill from
+        // another session; each card shows its own. The group's own sessions
+        // are checked too: just after Search all sessions is turned off, the
+        // rows on screen are still from every session.
+        roster: bySponsor && !allSessions ? sharedSponsorRoster(groupBills) : null,
+      })),
     };
-  }, [bills, sort]);
+  }, [bills, sort, allSessions]);
 
   const handleSearchSubmit = (query: string) => {
     const q = query.trim();
@@ -839,12 +850,16 @@ export default function FeedPage() {
               </div>
             ) : groupedBills ? (
               <div className="space-y-6">
-                {groupedBills.groups.map(({ key, heading, bills: groupBills }) => (
+                {groupedBills.groups.map(({ key, heading, roster, bills: groupBills }) => (
                   <div key={key}>
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3 sticky top-0 bg-background py-1 z-10">
                       {groupedBills.by === "sponsor" ? (
                         isLinkableSponsor(heading) ? (
-                          <SponsorLink name={heading} onSelect={handleSponsorSelect} />
+                          <SponsorLink
+                            name={heading}
+                            onSelect={handleSponsorSelect}
+                            roster={roster}
+                          />
                         ) : (
                           "No sponsor"
                         )
