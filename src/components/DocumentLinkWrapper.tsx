@@ -54,7 +54,7 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
         undefined;
 
       if (resourcePanel) {
-        resourcePanel.openResource({ url: href, title });
+        resourcePanel.openResource({ url: href, title, opener: link });
         return;
       }
 
