@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { BellIcon } from '@heroicons/react/24/outline';
 import { ChatBubbleLeftRightIcon, CheckCircleIcon, FolderOpenIcon } from '@heroicons/react/24/solid';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card';
-import { useNotifications, useMarkNotificationsRead, Notification } from '@/hooks/useNotifications';
+import { useNotifications, useHasActiveTaskRuns, useMarkNotificationsRead, Notification } from '@/hooks/useNotifications';
 import { formatDistanceToNow } from 'date-fns';
 
 const TYPE_ICONS: Record<Notification['type'], React.ReactNode> = {
@@ -14,9 +14,11 @@ const TYPE_ICONS: Record<Notification['type'], React.ReactNode> = {
 export function NotificationsPopout() {
   const navigate = useNavigate();
   const { data: notifications = [] } = useNotifications();
+  const { data: hasActiveTaskRuns = false } = useHasActiveTaskRuns();
   const markRead = useMarkNotificationsRead();
 
   const unreadCount = notifications.filter(n => !n.read).length;
+  const hasActivity = unreadCount > 0 || hasActiveTaskRuns;
 
   const handleOpen = (open: boolean) => {
     if (open && unreadCount > 0) {
@@ -33,12 +35,12 @@ export function NotificationsPopout() {
       <HoverCardTrigger asChild>
         <button
           type="button"
-          aria-label={unreadCount > 0 ? `Alerts, ${unreadCount} unread` : "Alerts"}
+          aria-label={unreadCount > 0 ? `Alerts, ${unreadCount} unread` : hasActiveTaskRuns ? "Alerts, active task" : "Alerts"}
           title="Alerts"
           className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:h-8 lg:w-8"
         >
           <BellIcon className="h-5 w-5" />
-          {unreadCount > 0 && (
+          {hasActivity && (
             <span aria-hidden="true" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-sidebar-background" />
           )}
         </button>
