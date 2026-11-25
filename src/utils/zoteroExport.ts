@@ -87,17 +87,20 @@ export function localDay(value: string): CslDate | null {
 }
 
 const BARE_ADDRESS = /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
+/** A file's name ("report.pdf"), which has the shape of a bare address. */
+const FILE_NAME =
+  /^[^/?#:]+\.(?:pdf|docx?|xlsx?|pptx?|csv|tsv|txt|rtf|od[tsp]|epub|html?|xml|json|js|jpe?g|png|gif|svg|webp|heic|mov|wav|zip|rar|tar|gz)(?:[/?#:]|$)/i;
 
 /**
  * A saved link's full web address, with "https://" added to one saved without
- * it ("www.example.com/page"). Null for text that is not an address, which
- * Add URL accepts.
+ * it ("www.example.com/page"). Null for text that is not an address, such as
+ * a file's name, which Add URL accepts.
  */
 export function webAddress(value: string): string | null {
   const text = value.trim();
   if (/\s/.test(text)) return null;
   if (isSaveableLink(text)) return text;
-  return BARE_ADDRESS.test(text) ? `https://${text}` : null;
+  return BARE_ADDRESS.test(text) && !FILE_NAME.test(text) ? `https://${text}` : null;
 }
 
 /** Titles a capture records when it could not read the page's own. */

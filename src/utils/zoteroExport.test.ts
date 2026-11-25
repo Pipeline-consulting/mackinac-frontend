@@ -102,7 +102,16 @@ describe("webAddress", () => {
     assert.equal(webAddress("www.grandrapidsmi.gov/Departments/x"), "https://www.grandrapidsmi.gov/Departments/x");
   });
 
-  it("is null for anything else", () => {
+  it("keeps a file on a site", () => {
+    for (const value of ["https://example.com/report.pdf", "https://report.pdf"]) assert.equal(webAddress(value), value);
+    assert.equal(webAddress("example.com/report.pdf"), "https://example.com/report.pdf");
+    assert.equal(webAddress("pdf.example.com"), "https://pdf.example.com");
+  });
+
+  it("is null for a file name or anything else", () => {
+    for (const value of ["report.pdf", "my.report.final.PDF", "notes.docx", "file.tar.gz", "archive.zip", "Node.js", "report.pdf?page=2", "report.pdf#p2"]) {
+      assert.equal(webAddress(value), null, value);
+    }
     for (const value of ["", "New law in Michigan", "https://example.com and more", "mailto:a@example.com", "javascript:alert(1)", "/regulation/1", "word"]) {
       assert.equal(webAddress(value), null, value);
     }
