@@ -485,6 +485,22 @@ export interface DbBill {
   bill_expert_requests?: DbBillExpertRequest | DbBillExpertRequest[] | null;
   /** PostgREST embed — experts flagged for awareness (PIP-1397). */
   bill_expert_flags?: DbBillFlagEmbed | DbBillFlagEmbed[] | null;
+  /**
+   * PostgREST computed relationship — the primary sponsor's roster row for
+   * this bill's session (PIP-1560). Null when the sponsor name has no match,
+   * absent when the roster migration is not applied.
+   */
+  sponsor_legislator?: DbSponsorLegislator | DbSponsorLegislator[] | null;
+}
+
+/** One `legislators` row as the feed embeds it (PIP-1560). */
+export interface DbSponsorLegislator {
+  chamber: "house" | "senate";
+  district: number;
+  /** `R`, `D`, or `I`. */
+  party: string;
+  /** The roster's Residence column (city or township). */
+  hometown: string | null;
 }
 
 export interface DbBillStatusHistory {
@@ -552,6 +568,15 @@ export interface FeedBill {
    * and grouping use it so they match those exactly.
    */
   sponsorName: string | null;
+  /**
+   * The primary sponsor's party (`R` / `D` / `I`), district, chamber and
+   * hometown from the legislator roster (PIP-1560), each null when the
+   * sponsor has no roster match. `sponsor` is unchanged either way.
+   */
+  sponsorParty: string | null;
+  sponsorDistrict: number | null;
+  sponsorChamber: "house" | "senate" | null;
+  sponsorHometown: string | null;
   coSponsors: string[];
   /** For display: trimmed, or "—" when there is none. */
   committee: string;
@@ -777,6 +802,9 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
   const relevance = extractRelevanceScore(row.bill_relevance_scores);
   const mcpp = extractMcppPosition(row.mcpp_positions);
   const expertRequest = extractLiveExpertRequest(row.bill_expert_requests);
+  const legislator = Array.isArray(row.sponsor_legislator)
+    ? (row.sponsor_legislator[0] ?? null)
+    : (row.sponsor_legislator ?? null);
   return {
     id: row.id,
     billNumber: formatBillNumber(row.bill_type, row.bill_number),
@@ -790,6 +818,10 @@ export function mapDbBillToFeedBill(row: DbBill): FeedBill {
       cleanBillDescription(row.description) || row.title?.trim() || "",
     sponsor: row.sponsor?.trim() || "—",
     sponsorName: trimSponsorName(row.sponsor),
+    sponsorParty: legislator?.party ?? null,
+    sponsorDistrict: legislator?.district ?? null,
+    sponsorChamber: legislator?.chamber ?? null,
+    sponsorHometown: legislator?.hometown?.trim() || null,
     coSponsors: row.co_sponsors ?? [],
     committee: row.committee?.trim() || "—",
     committeeName: row.committee ?? null,

@@ -33,7 +33,7 @@ import AINotesManagementPage from "./pages/AINotesManagementPage";
 import SourceDetailsPage from "./pages/SourceDetailsPage";
 import AgentsPage from "./pages/AgentsPage";
 import HistoryPage from "./pages/HistoryPage";
-import RegulationDetailsPage from "./pages/RegulationDetailsPage";
+import { RegulationDetailsRoute } from "./pages/RegulationDetailsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FeedbackPage from "./pages/FeedbackPage";
 import IdeasPage from "./pages/IdeasPage";
@@ -105,7 +105,7 @@ const App = () => (
                           <Route path="projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
                           <Route path="projects/:projectId/resource-popout" element={<ResourcePopoutPage />} />
                           <Route path="history" element={<HistoryPage />} />
-                          <Route path="regulation/:id" element={<RegulationDetailsPage />} />
+                          <Route path="regulation/:id" element={<RegulationDetailsRoute />} />
                           <Route path="feedback" element={
                             <ProtectedRoute requiredRole="Admin">
                               <FeedbackPage />

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,9 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { MACDocumentFormatter } from "@/components/MACDocumentFormatter";
 import { MCLDocumentFormatter } from "@/components/MCLDocumentFormatter";
+import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
+import { mclNavigationSection } from "@/utils/mclNavigation";
+import type { MclSectionRef } from "@/lib/api";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
@@ -97,9 +100,29 @@ interface AICommentary {
   content: string;
 }
 
+/** The element that scrolls the page: the layout's container, or the document. */
+function scrollContainerOf(element: HTMLElement | null): Element | null {
+  for (let node = element?.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return document.scrollingElement;
+}
+
+/**
+ * The page for one record, mounted afresh for each record, so stepping to
+ * another MCL section (PIP-1562) starts with its own search, highlights and
+ * feedback instead of the last section's.
+ */
+export function RegulationDetailsRoute() {
+  const { id } = useParams<{ id: string }>();
+  return <RegulationDetailsPage key={id} />;
+}
+
 export default function RegulationDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const pageRef = useRef<HTMLDivElement>(null);
   const { addToHistory } = useViewHistory();
   const { linkedDocuments } = useProjects();
 
@@ -345,6 +368,25 @@ export default function RegulationDetailsPage() {
     }
   }, [documentData]);
 
+  // A Compiled Laws section can step to its neighbours and open its chapter
+  // (PIP-1562). The page's way back (from a chat or the history) is kept.
+  const mclSection = mclNavigationSection(formattedDocument);
+  const openMclSection = useCallback(
+    (section: MclSectionRef) => {
+      const kept = new URLSearchParams();
+      for (const key of ['from', 'conversation']) {
+        const value = searchParams.get(key);
+        if (value) kept.set(key, value);
+      }
+      const query = kept.toString();
+      // The layout scrolls an inner container, not the window; the new
+      // section starts at its top.
+      scrollContainerOf(pageRef.current)?.scrollTo({ top: 0 });
+      navigate(`/regulation/${section.doc_id}${query ? `?${query}` : ''}`);
+    },
+    [navigate, searchParams]
+  );
+
   const handleGenerateSummary = () => {
     if (!id) return;
     writeSummary({ targetDocId: id, force: hasSummary });
@@ -585,7 +627,7 @@ export default function RegulationDetailsPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 bg-background">
+    <div ref={pageRef} className="flex h-full min-h-0 bg-background">
       {documentData?.source_id && (
         <aside className="hidden w-[300px] shrink-0 flex-col border-r border-border p-4 lg:flex">
           <div className="mb-3 flex min-w-0 items-center gap-2 text-sm">
@@ -838,6 +880,12 @@ export default function RegulationDetailsPage() {
                   value: 'original',
                   label: 'Original',
                   content: (
+                    <MclSectionFrame
+                      sectionNumber={mclSection}
+                      docId={id}
+                      onOpenSection={openMclSection}
+                      barClassName="mx-auto w-full max-w-[1000px]"
+                    >
                     <HighlightedContent 
                       documentId={id || ""}
                       onHighlightClick={(highlightId) => {
@@ -964,6 +1012,7 @@ export default function RegulationDetailsPage() {
                         )}
                       </div>
                     </HighlightedContent>
+                    </MclSectionFrame>
                   )
                 },
               {

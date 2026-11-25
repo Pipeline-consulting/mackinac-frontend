@@ -118,6 +118,7 @@ export function FiscalAnalysisFormatter({
               resourcePanel.openResource({
                 url: fileUrl,
                 title: title || "Official fiscal analysis PDF",
+                opener: event.currentTarget,
               });
             }}
             className="mt-3 inline-flex items-center gap-1 text-sm text-shakespeare-600 hover:text-shakespeare-700 hover:underline"

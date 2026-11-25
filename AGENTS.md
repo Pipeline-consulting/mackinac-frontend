@@ -177,6 +177,7 @@ Canonical examples:
 - Run `npm run lint` on touched files before finishing.
 - Use `src/lib/env.ts` for new env reads.
 - Use `@/` path alias for imports from `src/`.
+- Render an AI answer's Markdown with the `table` override from `src/components/chat/markdownTables.tsx` (`CHAT_MARKDOWN_TABLES`, or `markdownTables(className)` made at module level). It adds the Excel/CSV download button, and the agent's prompt tells users that button is there (PIP-290).
 - When asked to open a pull request, write the body so a reviewer understands it without reading the diff first. Include **Problem** (what was wrong, and who it affected), **Solution** (what changed and how it works, naming the main pieces), and **Test plan**. Do not walk through the whole system.
 
 ### Ask first

@@ -38,6 +38,7 @@ import { canAccessBillTracker } from "@/lib/roles";
 import { useRadarBadgeCount } from "@/hooks/useExpertFlags";
 import { badgeLabel } from "@/lib/expertFlags";
 import { api } from "@/lib/api";
+import { useNewUI } from "@/hooks/useNewUI";
 
 export function Sidebar() {
   const location = useLocation();
@@ -51,6 +52,7 @@ export function Sidebar() {
   const [submitKind, setSubmitKind] = useState<'feedback' | 'kudos'>('feedback');
   const [feedbackRecording, setFeedbackRecording] = useState(false);
   const [recentConversations, setRecentConversations] = useState<Array<{ id: string; title: string }>>([]);
+  const newUI = useNewUI();
   // Flags added for this login since they last opened On my radar.
   const { data: radarBadge = 0 } = useRadarBadgeCount(
     user?.id,
@@ -249,6 +251,12 @@ export function Sidebar() {
 
           {/* Notifications + Feedback - positioned at bottom of nav, above user section */}
           <div className="mt-auto flex flex-col items-center border-t border-border pt-3 lg:items-stretch">
+            {/* PIP-1565 placeholder until the redesign (PIP-1561) lands. */}
+            {newUI.enabled && (
+              <span className="mb-3 rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white">
+                Preview
+              </span>
+            )}
             <NotificationsPopout />
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>

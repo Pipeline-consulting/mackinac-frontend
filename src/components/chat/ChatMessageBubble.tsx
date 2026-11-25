@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
+import { CHAT_MARKDOWN_TABLES } from "@/components/chat/markdownTables";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
 import { linkMclReferences } from "@/utils/mclReferences";
@@ -104,6 +105,7 @@ export function ChatMessageBubble({
                     </a>
                   );
                 },
+                table: isStreaming ? CHAT_MARKDOWN_TABLES.partial : CHAT_MARKDOWN_TABLES.ready,
               }}
             >
               {isStreaming

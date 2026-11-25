@@ -37,7 +37,7 @@ export default function HomePage() {
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
   
   // Document tabs state
-  const { openTabs, activeTabId, openTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab, readerScroll } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab, readerScroll } = useDocumentTabs();
   
   // MAC Navigation state
   const [macDepartments, setMacDepartments] = useState<DropdownDepartment[]>([]);
@@ -649,6 +649,7 @@ export default function HomePage() {
                       docId={activeTabId}
                       searchQuery={searchQuery}
                       onOpenDocument={openReaderDocument}
+                      onStepDocument={stepTab}
                       readerScroll={readerScroll}
                     />
                   </div>

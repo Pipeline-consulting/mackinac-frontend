@@ -41,7 +41,17 @@ import {
 } from "@/lib/billCommittees";
 import { supabase as untypedSupabase } from "@/lib/supabase";
 import { billsFeedKey } from "@/lib/billsFeedKey";
-import { isMissingTable } from "@/lib/supabaseErrors";
+import {
+  isMissingTable,
+  noteSponsorLegislatorMissing,
+  sponsorLegislatorAvailable,
+} from "@/lib/supabaseErrors";
+import {
+  applySponsorLegislators,
+  SPONSOR_NAME_SELECT,
+  sponsorLookupKeys,
+  type SponsorNameRow,
+} from "@/lib/sponsorLegislators";
 
 export interface BillFeedFilters {
   cycle?: string;
@@ -616,8 +626,39 @@ async function runFeedQuery(
   };
 }
 
-function mapPageBills(rows: DbBill[], positionFilter: PositionFilter | undefined) {
-  let bills = rows.map(mapDbBillToFeedBill);
+/**
+ * Adds each bill's sponsor party, district and hometown (PIP-1560) with one
+ * lookup for the page's sessions and sponsor spellings. Not an embed on the
+ * feed query: PostgREST would run `sponsor_legislator()` for every matching
+ * bill, not just the page. Before the roster migration is applied (or if the
+ * lookup fails) the bills come back unchanged, so the feed never breaks on it.
+ */
+async function attachSponsorLegislators(rows: DbBill[], signal?: AbortSignal) {
+  const { cycles, names } = sponsorLookupKeys(rows);
+  if (names.length === 0 || !sponsorLegislatorAvailable()) return rows;
+  let query = untypedSupabase
+    .from("legislator_sponsor_names")
+    .select(SPONSOR_NAME_SELECT)
+    .in("legislative_cycle", cycles)
+    .in("sponsor_name", names);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
+  if (error) {
+    if (isAbortError(error, signal)) throw error;
+    if (isMissingTable(error)) noteSponsorLegislatorMissing();
+    else console.warn("Sponsor party/district lookup failed", error);
+    return rows;
+  }
+  return applySponsorLegislators(rows, (data ?? []) as SponsorNameRow[]);
+}
+
+async function mapPageBills(
+  rows: DbBill[],
+  positionFilter: PositionFilter | undefined,
+  signal?: AbortSignal
+) {
+  const withSponsors = await attachSponsorLegislators(rows, signal);
+  let bills = withSponsors.map(mapDbBillToFeedBill);
   // "No position" / unset: bills with null position or no mcpp_positions row.
   // PostgREST can't express NOT EXISTS cleanly; filter client-side on the page.
   if (positionFilter === "unset") {
@@ -660,7 +701,7 @@ async function fetchRankedBillNumberPage(
   const rows = [...exact.data, ...residualRows];
 
   return {
-    bills: mapPageBills(rows, filters.position),
+    bills: await mapPageBills(rows, filters.position, signal),
     totalCount: exact.count + residual.count,
     page,
     pageSize,
@@ -696,7 +737,7 @@ async function fetchBillsPage(
   });
 
   return {
-    bills: mapPageBills(result.data, filters.position),
+    bills: await mapPageBills(result.data, filters.position, signal),
     totalCount: result.count,
     page,
     pageSize,
