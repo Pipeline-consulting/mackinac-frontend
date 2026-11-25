@@ -2261,8 +2261,6 @@ export default function ChatPage() {
         <>
           <div className="flex-1 relative">
             {/* Below the document banner, so it never covers the banner's close button. */}
-            {(isDocumentPanelOpen || isHighlightDrawerOpen) &&
-              searchChatButton("absolute right-5 top-3 z-20 h-8 w-8 p-0 bg-background/90 shadow-sm backdrop-blur")}
             <div ref={chatContainerRef} data-chat-scroll className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
               <div className="max-w-3xl mx-auto p-4 space-y-4">
             {isLoadingConversation && messages.length === 0 && (
@@ -2799,39 +2797,43 @@ export default function ChatPage() {
         </div>
   );
 
+  const chatPaneWithHeader = (
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={conversationTitle}>
+          {conversationTitle || "New conversation"}
+        </h1>
+        <div className="flex shrink-0 items-center gap-2">
+          {!showWelcomeScreen && searchChatButton("h-9 w-9 p-0")}
+          {conversationId && !isSharedView && (
+            <Button variant="outline" size="sm" className="h-9" onClick={shareConversation}>
+              <Share2 className="mr-1.5 h-4 w-4" />
+              Share
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={toggleHistoryPanel}
+            aria-pressed={isHistoryPanelOpen}
+          >
+            History
+          </Button>
+        </div>
+      </header>
+      <div className="relative min-h-0 flex-1">{chatArea}</div>
+    </div>
+  );
+
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      {/* `isolate` keeps the chat's own layers (the z-70 toolbar, the z-75 search
-          bar and History backdrop, the z-80 History panel) inside this box, under
+      {/* `isolate` keeps the chat's own layers (the z-70 header, the z-75 History
+          backdrop, the z-80 History panel) inside this box, under
           panels and dialogs opened in a portal: the toolbar was drawing over the
           resource panel's header (PIP-965). On a phone the bottom nav, outside
           this box, is over it too, so History keeps clear of it. */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden isolate">
-        {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
-          <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
-            {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
-            {conversationId && !isSharedView && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-background/90 shadow-sm backdrop-blur"
-                onClick={shareConversation}
-              >
-                <Share2 className="h-3.5 w-3.5 mr-1.5" />
-                Share
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-background/90 shadow-sm backdrop-blur"
-              onClick={toggleHistoryPanel}
-            >
-              {isHistoryPanelOpen ? "Close" : "History"}
-            </Button>
-          </div>
-        )}
-
         <div
           className={cn(
             "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
@@ -2869,7 +2871,7 @@ export default function ChatPage() {
         {isDocumentPanelOpen ? (
           <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
             <ResizablePanel defaultSize={55} minSize={35} className="min-w-0">
-              {chatArea}
+              {chatPaneWithHeader}
             </ResizablePanel>
             <ResizableHandle withHandle />
             <ResizablePanel defaultSize={45} minSize={30} className="min-w-0">
@@ -2900,7 +2902,7 @@ export default function ChatPage() {
           </ResizablePanelGroup>
         ) : (
           <div className="flex-1 min-w-0">
-            {chatArea}
+            {chatPaneWithHeader}
           </div>
         )}
       </div>

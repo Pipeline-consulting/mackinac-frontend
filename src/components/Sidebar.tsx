@@ -4,6 +4,7 @@ import { useWorkspace } from "../contexts/WorkspaceContext";
 import {
   BookOpen,
   CalendarDays,
+  Check,
   ClipboardCheck,
   Folder,
   LogOut,
@@ -13,11 +14,14 @@ import {
   Plus,
   Settings,
   Sparkles,
+  Sun,
+  Moon,
   Star,
   ThumbsUp,
   UserRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import {
   Popover,
   PopoverContent,
@@ -32,7 +36,6 @@ import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 import { useProjects, Project } from "@/contexts/ProjectsContext";
-import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 import { NotificationsPopout } from "./NotificationsPopout";
 import { canAccessBillTracker } from "@/lib/roles";
 import { useRadarBadgeCount } from "@/hooks/useExpertFlags";
@@ -47,7 +50,6 @@ export function Sidebar() {
   const { workspace } = useWorkspace();
   const { starredConversations, toggleStar } = useStarredConversations();
   const { getStarredProjects, toggleProjectStar } = useProjects();
-  const [workspaceSwitcherOpen, setWorkspaceSwitcherOpen] = useState(false);
   const [submitFeedbackOpen, setSubmitFeedbackOpen] = useState(false);
   const [submitKind, setSubmitKind] = useState<'feedback' | 'kudos'>('feedback');
   const [feedbackRecording, setFeedbackRecording] = useState(false);
@@ -108,13 +110,10 @@ export function Sidebar() {
   return (
     <>
       <div className="hidden md:flex w-16 lg:w-[232px] h-screen flex-col text-sidebar-foreground bg-sidebar-background border-r border-border overflow-hidden">
-        {/* Logo - now clickable to open workspace switcher */}
-        <div className="p-3 lg:px-4 lg:py-4 flex justify-center lg:justify-start">
-          <button 
-            onClick={() => setWorkspaceSwitcherOpen(true)}
-            className="group cursor-pointer flex items-center gap-2.5"
-          >
-            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary">
+        {/* Logo */}
+        <div className="flex items-center justify-between gap-0 p-1 lg:gap-2 lg:px-4 lg:py-4">
+          <div className="group flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary lg:h-[30px] lg:w-[30px]">
               <img
                 src={MackniacLogo}
                 alt="Mackinac Logo"
@@ -125,7 +124,8 @@ export function Sidebar() {
               <span className="text-sm font-semibold leading-[18px] text-foreground">Mackinac Center</span>
               <span className="text-xs leading-4 text-muted-foreground">{workspace === "research" ? "Research" : "Advancement"}</span>
             </span>
-          </button>
+          </div>
+          <NotificationsPopout />
         </div>
 
         {/* New Button with Popout Menu - context-aware */}
@@ -249,15 +249,14 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* Notifications + Feedback - positioned at bottom of nav, above user section */}
-          <div className="mt-auto flex flex-col items-center border-t border-border pt-3 lg:items-stretch">
+          {/* Feedback is positioned at the bottom of nav, above the user section. */}
+          <div className="mt-auto flex flex-col items-center pt-3 lg:items-stretch">
             {/* PIP-1565 placeholder until the redesign (PIP-1561) lands. */}
             {newUI.enabled && (
               <span className="mb-3 rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white">
                 Preview
               </span>
             )}
-            <NotificationsPopout />
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>
                 <div className="mb-2 flex w-full cursor-pointer justify-center lg:justify-start">
@@ -318,10 +317,6 @@ export function Sidebar() {
         </div>
       </div>
 
-      <WorkspaceSwitcherDialog
-        open={workspaceSwitcherOpen}
-        onOpenChange={setWorkspaceSwitcherOpen}
-      />
       <SubmitIdeaDialog
         key={submitKind}
         open={submitFeedbackOpen}
@@ -473,28 +468,38 @@ function StarredNavItem({ starredConversations, starredProjects, toggleConversat
 }
 
 interface UserProfileSectionProps {
-  user: any;
+  user: { name?: string; email?: string; avatar_url?: string } | null;
   logout: () => void;
 }
 
 function UserProfileSection({ user, logout }: UserProfileSectionProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="flex-shrink-0 rounded-full p-1 transition-colors hover:bg-accent">
+        <button
+          aria-label="Open account menu"
+          className="flex min-w-0 max-w-full items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-accent lg:w-full"
+        >
           <img 
             src={user?.avatar_url || "/lovable-uploads/0b174375-f83e-4959-95f0-a2efbf5738f9.png"} 
             alt="User Avatar" 
-            className="h-10 w-10 rounded-full object-cover" 
+            className="h-10 w-10 shrink-0 rounded-full object-cover"
           />
+          <span className="hidden min-w-0 flex-1 flex-col lg:flex">
+            <span className="truncate text-sm font-medium text-foreground">{user?.name || "Account"}</span>
+            <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent 
         align="center" 
         side="right"
-        className="w-48 border-border bg-popover p-1 text-popover-foreground"
+        sideOffset={8}
+        collisionPadding={16}
+        className="max-h-[calc(100dvh-2rem)] w-56 overflow-y-auto border-border bg-popover p-1 text-popover-foreground"
       >
         <Link 
           to="/settings" 
@@ -504,6 +509,29 @@ function UserProfileSection({ user, logout }: UserProfileSectionProps) {
           <UserRound className="h-4 w-4" />
           Settings
         </Link>
+        <div className="my-1 h-px bg-border" />
+        <div className="grid grid-cols-2 gap-1 px-1 py-1">
+          <button
+            type="button"
+            aria-pressed={theme === "light"}
+            onClick={() => setTheme("light")}
+            className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent aria-pressed:bg-accent"
+          >
+            <Sun className="h-4 w-4" />
+            Light
+            {theme === "light" && <Check className="ml-auto h-4 w-4 text-primary" />}
+          </button>
+          <button
+            type="button"
+            aria-pressed={theme === "dark"}
+            onClick={() => setTheme("dark")}
+            className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent aria-pressed:bg-accent"
+          >
+            <Moon className="h-4 w-4" />
+            Dark
+            {theme === "dark" && <Check className="ml-auto h-4 w-4 text-primary" />}
+          </button>
+        </div>
         <div className="my-1 h-px bg-border" />
         <button 
           onClick={() => {

@@ -8,7 +8,6 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { useEffect, useCallback, useRef, useState } from "react";
-import { DocumentSearch } from "@/components/DocumentSearch";
 import { SearchHighlight, updateSearchHighlight } from "./tiptapSearchHighlight";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
@@ -35,10 +34,15 @@ import {
   Highlighter,
   FileText,
   StickyNote,
+  Search,
+  ChevronUp,
+  ChevronDown,
+  X,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,7 +78,35 @@ const SEP_W = 11; // separator with mx-1 margins + gap
 const DOWNLOAD_W = 126; // "Download" button width
 const ELLIPSIS_W = 36; // "..." button width
 
-function EditorToolbar({ editor, isSaving, title }: { editor: Editor | null; isSaving?: boolean; title?: string }) {
+function EditorToolbar({
+  editor,
+  isSaving,
+  title,
+  searchOpen,
+  onOpenSearch,
+  onCloseSearch,
+  searchInputRef,
+  searchQuery,
+  onSearchChange,
+  matchCount,
+  currentMatch,
+  onPrevious,
+  onNext,
+}: {
+  editor: Editor | null;
+  isSaving?: boolean;
+  title?: string;
+  searchOpen: boolean;
+  onOpenSearch: () => void;
+  onCloseSearch: () => void;
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
+  searchQuery: string;
+  onSearchChange: (query: string) => void;
+  matchCount: number;
+  currentMatch: number;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(9999);
 
@@ -184,7 +216,7 @@ function EditorToolbar({ editor, isSaving, title }: { editor: Editor | null; isS
   const widths = items.map((item) => ("isSep" in item ? SEP_W : BTN_W));
   const totalW = widths.reduce((a, b) => a + b, 0);
   // Reserve space for: 32px padding + 8px gap before right section + download button
-  const reserved = 32 + 8 + DOWNLOAD_W;
+  const reserved = 32 + 8 + DOWNLOAD_W + (searchOpen ? 290 : 34);
   const available = containerWidth - reserved;
   const needsEllipsis = totalW > available;
   const effectiveAvailable = needsEllipsis ? available - ELLIPSIS_W : available;
@@ -271,6 +303,46 @@ function EditorToolbar({ editor, isSaving, title }: { editor: Editor | null; isS
             <Loader2 className="h-3 w-3 animate-spin" />
             Saving...
           </span>
+        )}
+        {searchOpen ? (
+          <div className="relative flex h-8 w-72 max-w-[36vw] items-center">
+            <Search className="absolute left-2 z-10 h-4 w-4 text-muted-foreground" />
+            <Input
+              ref={searchInputRef}
+              value={searchQuery}
+              onChange={(event) => onSearchChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") onCloseSearch();
+                if (event.key === "Enter") {
+                  if (event.shiftKey) onPrevious();
+                  else onNext();
+                }
+              }}
+              placeholder="Search document..."
+              aria-label="Search document"
+              className="h-8 pl-8 pr-20"
+            />
+            {searchQuery && (
+              <span className="absolute right-10 text-xs text-muted-foreground" aria-live="polite">
+                {matchCount > 0 ? `${currentMatch + 1}/${matchCount}` : "0 matches"}
+              </span>
+            )}
+            <div className="absolute right-0 flex items-center">
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onPrevious} disabled={matchCount === 0} aria-label="Previous match">
+                <ChevronUp className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onNext} disabled={matchCount === 0} aria-label="Next match">
+                <ChevronDown className="h-3.5 w-3.5" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onCloseSearch} aria-label="Close document search">
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onOpenSearch} aria-label="Search document" title="Search document">
+            <Search className="h-4 w-4" />
+          </Button>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -560,6 +632,7 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [linkPreview, setLinkPreview] = useState<{ title: string; url: string; rect: DOMRect } | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelClose = useCallback(() => {
@@ -594,7 +667,22 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
     previous: previousMatch,
   } = useDocumentTextSearch();
 
-  useInDocumentSearchShortcut(containerRef, searchInputRef);
+  const openSearch = useCallback(() => setIsSearchOpen(true), []);
+  const closeSearch = useCallback(() => {
+    setIsSearchOpen(false);
+    clearSearch();
+  }, [clearSearch]);
+
+  useEffect(() => {
+    if (!isSearchOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isSearchOpen]);
+
+  useInDocumentSearchShortcut(containerRef, searchInputRef, openSearch);
 
   const editor = useEditor({
     extensions: [
@@ -651,19 +739,21 @@ export function TipTapEditor({ content, onChange, placeholder = "Start writing..
 
   return (
     <div ref={containerRef} tabIndex={-1} className="flex flex-col h-full outline-none">
-      <EditorToolbar editor={editor} isSaving={isSaving} title={title} />
-      <div className="shrink-0 px-3 pt-2 pb-1 bg-card border-b border-border">
-        <DocumentSearch
-          inputRef={searchInputRef}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={previousMatch}
-          onNext={nextMatch}
-          onClear={clearSearch}
-        />
-      </div>
+      <EditorToolbar
+        editor={editor}
+        isSaving={isSaving}
+        title={title}
+        searchOpen={isSearchOpen}
+        onOpenSearch={openSearch}
+        onCloseSearch={closeSearch}
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        matchCount={matchCount}
+        currentMatch={currentMatchIndex}
+        onPrevious={previousMatch}
+        onNext={nextMatch}
+      />
       <div className="flex-1 overflow-auto" onMouseOver={handleEditorMouseOver} onMouseLeave={scheduleClose}>
         {onTitleChange !== undefined && (
           <input

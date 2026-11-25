@@ -41,7 +41,7 @@ export function MACNavigation({
   }));
   
   return (
-    <div className={compact ? "flex min-w-0 flex-wrap items-center gap-3" : "w-full space-y-4 rounded-lg bg-muted/50 p-6"}>
+    <div className={compact ? "flex min-w-0 flex-wrap items-end gap-3" : "w-full space-y-4 rounded-lg bg-muted/50 p-6"}>
       {!compact && <h3 className="mb-3 text-lg font-semibold">Browse by Structure</h3>}
       {searchSlot && <div className="mb-4">{searchSlot}</div>}
       
@@ -52,8 +52,8 @@ export function MACNavigation({
         </div>
       ) : (
         <>
-          <div className={compact ? "flex min-w-[210px] flex-1 items-center gap-2" : ""}>
-            <label className={compact ? "shrink-0 text-sm font-medium" : "mb-2 block text-sm font-medium"}>
+          <div className={compact ? "flex min-w-[220px] flex-1 flex-col items-stretch gap-1" : ""}>
+            <label className={compact ? "text-xs font-medium text-muted-foreground" : "mb-2 block text-sm font-medium"}>
               Department
             </label>
             <Combobox
@@ -62,12 +62,12 @@ export function MACNavigation({
               options={departmentOptions}
               placeholder="Select Department"
               emptyMessage="No department found."
-              className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
+              className={compact ? "h-10 w-full rounded-[10px] bg-card" : undefined}
             />
           </div>
           
-          <div className={compact ? "flex min-w-[180px] flex-1 items-center gap-2" : ""}>
-            <label className={compact ? "shrink-0 text-sm font-medium" : "mb-2 block text-sm font-medium"}>
+          <div className={compact ? "flex min-w-[180px] flex-1 flex-col items-stretch gap-1" : ""}>
+            <label className={compact ? "text-xs font-medium text-muted-foreground" : "mb-2 block text-sm font-medium"}>
               Bureau
             </label>
             <Combobox
@@ -77,7 +77,7 @@ export function MACNavigation({
               placeholder="Select Bureau"
               emptyMessage={selectedDepartment ? "No bureau found." : "Select a department first"}
               disabled={!selectedDepartment}
-              className={compact ? "h-10 rounded-[10px] bg-card" : undefined}
+              className={compact ? "h-10 w-full rounded-[10px] bg-card" : undefined}
             />
           </div>
           
