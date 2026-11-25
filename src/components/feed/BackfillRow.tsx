@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { SponsorLink } from "@/components/feed/SponsorLink";
 import { POSITION_STYLES } from "@/components/feed/PositionSelect";
 import { useAiPositionSuggestion } from "@/hooks/useAiPositionSuggestion";
 import {
@@ -149,7 +150,7 @@ export function BackfillRow({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            {bill.sponsor} · {bill.committee}
+            <SponsorLink name={bill.sponsorName ?? bill.sponsor} roster={bill} /> · {bill.committee}
             {bill.lastAction ? ` · ${bill.lastAction}` : ""}
           </p>
 

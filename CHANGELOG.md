@@ -2,6 +2,37 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.44 (2026-11-25)
+
+### Highlights
+- **Sponsor's party, district and hometown after their name (PIP-1564):** a sponsor on the session's legislator roster (PIP-1560) now reads "Bradley Slagh (R-85), Zeeland" on a feed card, in the bill detail header and Sponsor field, on a Backfill positions row, and in a Sponsor (A–Z) group heading. The name is still the sponsor link. Hovering the label spells it out ("Republican, House District 85, Zeeland"), and screen readers read it that way. A member with no hometown shows "(D-21)" alone. A sponsor with no roster match, a bill with no sponsor, or a session with no roster shows the name as before, with no error. A group heading shows the label only when its bills share one session, chamber and seat. If the roster lookup fails, the feed shows plain names. Cosponsors are not labelled.
+- **External sources open at once; a snapshot is taken only on request (PIP-965):** clicking an external link (chat answer, Sources, the official-source banner, a fiscal analysis PDF link) used to start a server-side snapshot and show "Capturing a snapshot for preview…" for up to two minutes. Now the panel opens at once with no capture. A snapshot the user already took of that URL shows straight away, marked "Saved snapshot from <date>, not the live page", with **Take a new snapshot**. Otherwise the panel offers **Open in new tab** or **Preview here**, and only **Preview here** takes a snapshot.
+- **Snapshot fallbacks and fixes (PIP-965):** a saved snapshot that is empty, unreadable or fails to display is skipped for the next newest (up to three), and a failed HTML page or PDF falls back to the snapshot's text. **Take a new snapshot** keeps the current one on screen until the new one is ready, and keeps it if the new one fails. Reopening a URL while its capture runs waits for that capture instead of starting a second, and a capture that finished after the panel closed shows on reopening. Captures and the panel cache are kept per user. A failed capture says why in plain words instead of "Edge Function returned a non-2xx status code". Closing the panel returns focus to the link it was opened from (Safari included). The chat page's toolbar, search bar and History panel no longer draw over the resource panel, and on a phone the History list ends above the bottom nav.
+
+### Technical details
+- Full commit range: `v0.3.43..v0.3.44`
+- Diff summary: 21 files changed (`CHANGELOG.md` and 20 SPA source and test files). No migration, no edge function change, no backend change.
+- PIP-1564 touched `src/lib/billSponsors.ts`, `src/lib/billSponsors.test.ts`, `src/components/feed/SponsorLink.tsx`, `src/components/feed/BillCard.tsx`, `src/components/feed/BillDetailSheet.tsx`, `src/components/feed/BackfillRow.tsx` and `src/pages/FeedPage.tsx`. It reads the `legislators` data that v0.3.43 added.
+- PIP-965 moved the external preview to `src/components/ExternalResourcePreview.tsx` (new), with the snapshot data helpers in `src/lib/urlSnapshots.ts` (new). It also touched `src/components/ResourcePanel.tsx`, `src/contexts/ResourcePanelContext.tsx`, `src/components/projects/IframeArchivedView.tsx` (optional `htmlStoragePath` and `onLoadError`), `src/pages/ChatPage.tsx`, `src/utils/resourceUrl.ts`, `src/utils/captureFailure.ts` (new) and their tests, and `DocumentLinkWrapper.tsx`, `FiscalAnalysisFormatter.tsx` and `DocumentContextBanner.tsx` (each passes the clicked link). Project resources and the resource-finder review panel are unchanged: they show snapshots that were saved on purpose.
+
+### Commits
+- `45bdf89` - Show the sponsor's party, district and hometown after their name (PIP-1564).
+- `5b30b10` - Changelog entry for the sponsor label (PIP-1564).
+- `6f8839a` - Keep a heading's label when a roster lookup fails, full label for screen readers, trim Backfill names (PIP-1564).
+- `65da295` - Open external sources at once and take a snapshot only when asked (PIP-965).
+- `077bb55` - Skip empty snapshots, keep the old one when a new one fails, share an in-flight capture (PIP-965).
+- `63ffdb9` - Share a running capture across trailing-slash spellings; fall back to an older snapshot (PIP-965).
+- `cb69551` - Keep the snapshot on screen while a new one is taken; tie captures and the cache to the user (PIP-965).
+- `2fd4c51` - Unstick the new-snapshot spinner, text fallback for PDFs, try three earlier snapshots (PIP-965).
+- `1e205fd` - Show a snapshot that finished after the panel closed; keep the panel open while the session loads (PIP-965).
+- `ad489cb` - Explain failed captures in plain words; return focus to the link (PIP-965).
+- `e22cdc0` - Focus the clicked link on close (Safari included); History list above the bottom nav on a phone (PIP-965).
+
+### Deployment notes
+- No migration and no edge function change. Merging to `main` runs **Deploy Supabase production** as usual; it has no new migration to apply, and it redeploys the edge functions unchanged (the `@sentry/deno@11.15.0` pin from `main` is kept).
+- No Netlify env change. Pairs with backend v0.3.45, which is docs only.
+- Merging this pull request with a merge commit adds `## v0.3.44` on top of `main`. The release workflow tags `v0.3.44` on the merge commit, publishes this section as the GitHub Release, and posts Slack with the header "Mackinac frontend v0.3.44". Do not create the tag or post the note by hand.
+
 ## v0.3.43 (2026-11-24)
 
 ### Highlights
