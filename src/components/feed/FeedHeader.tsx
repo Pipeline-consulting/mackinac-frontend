@@ -55,7 +55,7 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
       {sync.error ? (
         <p className="text-xs text-destructive">{sync.error}</p>
       ) : null}
-      {search ? <div className="pt-2 max-w-xl">{search}</div> : null}
+      {search ? <div className="pt-2 w-full">{search}</div> : null}
     </div>
   );
 }

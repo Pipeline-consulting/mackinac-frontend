@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import {
   CHAMBERS,
+  BILL_STATUS_OPTIONS,
   EXPERT_FILTER_ME,
   EXPERT_FILTER_ROLES,
   POSITION_OPTIONS,
@@ -22,6 +23,7 @@ import {
   formatCycleLabel,
   type BillChamber,
   type BillPriority,
+  type BillSortOption,
   type DbBillExpert,
   type DepartmentFilter,
   type ExpertFilter,
@@ -38,6 +40,10 @@ import {
 import type { LegislativeCycleOption } from "@/hooks/useBills";
 import type { BillUserTag } from "@/hooks/useBillUserTags";
 import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
+import { SponsorFilter } from "@/components/feed/SponsorFilter";
+import { CommitteeFilter } from "@/components/feed/CommitteeFilter";
+import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
+import type { BillFeedView } from "@/hooks/useBillFeedViews";
 
 export interface FeedFilterSidebarProps {
   cycle: string;
@@ -61,6 +67,12 @@ export interface FeedFilterSidebarProps {
   userTags: BillUserTag[];
   /** Official Category (`impact`): a category, or "all". */
   impactFilter: string;
+  sponsorFilter: string;
+  committeeFilter: string;
+  statusFilter: string;
+  sort: BillSortOption;
+  currentQuery: string;
+  savedViews: BillFeedView[];
   allSessions: boolean;
   hasActiveFilters: boolean;
   onCycleChange: (cycle: string) => void;
@@ -74,6 +86,11 @@ export interface FeedFilterSidebarProps {
   onSkippedCommitteeChange: (value: boolean) => void;
   onTagChange: (value: string) => void;
   onImpactChange: (value: string) => void;
+  onSponsorChange: (value: string) => void;
+  onCommitteeChange: (value: string) => void;
+  onStatusChange: (value: string) => void;
+  onSortChange: (value: BillSortOption) => void;
+  onApplyView: (query: string) => void;
   onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
@@ -104,6 +121,12 @@ export function FeedFilterSidebar({
   tagFilter,
   userTags,
   impactFilter,
+  sponsorFilter,
+  committeeFilter,
+  statusFilter,
+  sort,
+  currentQuery,
+  savedViews,
   allSessions,
   hasActiveFilters,
   onCycleChange,
@@ -117,6 +140,11 @@ export function FeedFilterSidebar({
   onSkippedCommitteeChange,
   onTagChange,
   onImpactChange,
+  onSponsorChange,
+  onCommitteeChange,
+  onStatusChange,
+  onSortChange,
+  onApplyView,
   onAllSessionsChange,
   onClearAll,
   className,
@@ -145,6 +173,70 @@ export function FeedFilterSidebar({
               Clear All Filters
             </button>
           )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Saved views</Label>
+          <FeedSavedViews
+            currentQuery={currentQuery}
+            views={savedViews}
+            onApply={onApplyView}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Sponsor</Label>
+          <SponsorFilter
+            cycle={cycle}
+            allSessions={allSessions}
+            value={sponsorFilter}
+            onChange={onSponsorChange}
+            className="h-9 w-full text-xs"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Committee</Label>
+          <CommitteeFilter
+            cycle={cycle}
+            allSessions={allSessions}
+            value={committeeFilter}
+            onChange={onCommitteeChange}
+            className="h-9 w-full text-xs"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Status</Label>
+          <Select value={statusFilter} onValueChange={onStatusChange}>
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {BILL_STATUS_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Sort by</Label>
+          <Select value={sort} onValueChange={(value) => onSortChange(value as BillSortOption)}>
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest first</SelectItem>
+              <SelectItem value="oldest">Oldest first</SelectItem>
+              <SelectItem value="introduced_date">Introduced date</SelectItem>
+              <SelectItem value="relevance_desc">Most relevant first</SelectItem>
+              <SelectItem value="relevance_asc">Least relevant first</SelectItem>
+              <SelectItem value="sponsor">Sponsor (A–Z)</SelectItem>
+              <SelectItem value="committee">Committee (A–Z)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-1.5">

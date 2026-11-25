@@ -5,8 +5,6 @@ import {
   Eye,
   Link2,
   Loader2,
-  Maximize2,
-  Minimize2,
   Pencil,
   Pin,
   PinOff,
@@ -15,12 +13,7 @@ import {
 import { toast } from "sonner";
 import { expandedBillUrl } from "@/lib/billDetailView";
 import { OFFICIAL_CATEGORY_LABEL } from "@/lib/officialCategories";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -152,7 +145,6 @@ export function BillDetailSheet({
   onOpenBill,
   onSponsorSelect,
   expanded = false,
-  onExpandedChange,
 }: BillDetailSheetProps) {
   const { data, isLoading, error } = useBillDetail(billId);
   const generatedSummary = useBillSummary(billId ?? undefined, open && !!billId);
@@ -363,17 +355,9 @@ export function BillDetailSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side={showExpanded ? "center" : "right"}
-        className={cn(
-          "p-0 gap-0 flex flex-col overflow-hidden",
-          showExpanded
-            ? // Below 768px the panel already fills the screen, so this must not be smaller.
-              "h-[100dvh] w-full md:h-[94dvh] md:w-[min(1000px,96vw)] max-md:rounded-none max-md:border-0"
-            : "h-full w-full sm:max-w-[720px]"
-        )}
-      >
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-50 flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border bg-background p-0 shadow-2xl sm:rounded-xl">
+        <DialogTitle className="sr-only">{bill?.billNumber ?? "Bill details"}</DialogTitle>
         {isLoading && (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -382,7 +366,7 @@ export function BillDetailSheet({
 
         {error instanceof BillNotFoundError ? (
           <div className="p-6 text-sm text-muted-foreground">
-            <SheetTitle className="text-base">Bill not found</SheetTitle>
+            <h2 className="text-base font-semibold">Bill not found</h2>
             <p className="mt-2">This bill may have been removed, or the link may be wrong.</p>
           </div>
         ) : error ? (
@@ -417,36 +401,22 @@ export function BillDetailSheet({
             </button>
 
             {/* Native titles too, for the same reason as the Watch button. */}
-            {onExpandedChange && (
-              <button
-                type="button"
-                title={showExpanded ? "Back to side panel" : "Open larger view"}
-                aria-label={showExpanded ? "Back to side panel" : "Open larger view"}
-                onClick={() => onExpandedChange(!showExpanded)}
-                // Below 768px both views fill the screen, so there is nothing to switch.
-                className={cn(HEADER_ICON_BUTTON, HEADER_ICON_IDLE, "right-20 hidden md:inline-flex")}
-              >
-                {showExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              </button>
-            )}
-            {showExpanded && (
-              <button
-                type="button"
-                title="Copy link to this view"
-                aria-label="Copy link to this view"
-                onClick={copyBillLink}
-                className={cn(HEADER_ICON_BUTTON, HEADER_ICON_IDLE, "right-20 md:right-28")}
-              >
-                <Link2 className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              title="Copy link to this bill"
+              aria-label="Copy link to this bill"
+              onClick={copyBillLink}
+              className={cn(HEADER_ICON_BUTTON, HEADER_ICON_IDLE, "right-20")}
+            >
+              <Link2 className="h-4 w-4" />
+            </button>
 
-            <SheetHeader className="shrink-0 px-6 pt-6 pb-4 pr-20 border-b space-y-3 text-left">
+            <div className="shrink-0 px-6 pt-6 pb-4 pr-32 border-b space-y-3 text-left">
               {/* Only the title row sits beside the header icons. */}
               <div
                 className={cn(
                   "flex items-start justify-between gap-3",
-                  showExpanded ? "pr-16" : onExpandedChange && "pr-8"
+                  "pr-8"
                 )}
               >
                 <div className="min-w-0 space-y-2">
@@ -458,9 +428,9 @@ export function BillDetailSheet({
                     <Badge variant="secondary" className="font-normal">
                       {formatCycleLabel(bill.legislativeCycle)}
                     </Badge>
-                    <SheetTitle className="text-lg font-semibold leading-snug">
+                    <h2 className="text-lg font-semibold leading-snug">
                       {shortTitle}
-                    </SheetTitle>
+                    </h2>
                   </div>
                   {titleIsTrimmed && (
                     <details className="group text-xs text-muted-foreground">
@@ -596,7 +566,7 @@ export function BillDetailSheet({
               {(tieBar.offersPackage || tieBar.dialog.open) && (
                 <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
               )}
-            </SheetHeader>
+            </div>
 
             <div className="shrink-0 px-6 pt-4">
               <div
@@ -664,9 +634,8 @@ export function BillDetailSheet({
               <TabsList
                 className={cn(
                   "sticky top-0 z-10 mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b rounded-none pb-2",
-                  // Clear of the header icons they scroll under. In the panel, tighter
-                  // tabs keep all six on one row beside the icons.
-                  showExpanded ? "pr-28" : onExpandedChange && "pr-20 [&>button]:px-2"
+                  // Clear of the fixed header icons they scroll under.
+                  "pr-28 [&>button]:px-2"
                 )}
               >
                 <TabsTrigger value="summary">Summary</TabsTrigger>
@@ -1269,7 +1238,7 @@ export function BillDetailSheet({
             </Tabs>
           </div>
         )}
-      </SheetContent>
+      </DialogContent>
 
       <AlertDialog
         open={noteToDelete !== null}
@@ -1301,7 +1270,7 @@ export function BillDetailSheet({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Sheet>
+    </Dialog>
   );
 }
 

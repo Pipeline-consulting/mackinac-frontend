@@ -44,7 +44,6 @@ import { StandardChatInput, StandardChatInputRef } from "@/components/chat/Stand
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
 import { useDocumentTabs, type DocumentTab, type OpenReaderDocument } from "@/components/feed/useDocumentTabs";
-import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
 import { cn } from "@/lib/utils";
@@ -412,7 +411,7 @@ export default function ChatPage() {
   } = useToast();
   
   // Open document tabs in the full-page reader.
-  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, stepTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -590,11 +589,6 @@ export default function ChatPage() {
     ({ id, title }) => openDocumentTab({ id, title, regulationId: title }),
     [openDocumentTab]
   );
-
-  const closeDocumentTab = useCallback((tabId: string) => {
-    captureChatScrollPosition();
-    closeTab(tabId);
-  }, [captureChatScrollPosition, closeTab]);
 
   const closeAllDocumentTabs = useCallback(() => {
     captureChatScrollPosition();
@@ -2877,10 +2871,27 @@ export default function ChatPage() {
           if (!open) closeAllDocumentTabs();
         }}
       >
-        <DialogContent className="fixed inset-0 left-0 top-0 z-[100] flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0 shadow-none sm:rounded-none [&>button]:hidden">
-          <DialogTitle className="sr-only">Open documents</DialogTitle>
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-background px-5">
-            <span className="truncate text-sm font-medium text-foreground">Documents</span>
+        <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-[100] flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl sm:rounded-xl [&>button]:hidden">
+          <DialogTitle className="sr-only">Document viewer</DialogTitle>
+          <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-5">
+            {openTabs.length > 1 ? (
+              <Select value={activeTabId ?? undefined} onValueChange={setActiveTab}>
+                <SelectTrigger className="h-9 w-[min(70vw,420px)] border-0 px-0 text-left text-sm font-medium shadow-none focus:ring-0">
+                  <SelectValue placeholder="Choose a document" />
+                </SelectTrigger>
+                <SelectContent>
+                  {openTabs.map((tab) => (
+                    <SelectItem key={tab.id} value={tab.id}>
+                      {tab.title || (tab.kind === "file" ? tab.fileName : tab.regulationId)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="truncate text-sm font-medium text-foreground">
+                {activeTab?.title || (activeTab?.kind === "file" ? activeTab.fileName : "Document")}
+              </span>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -2891,13 +2902,6 @@ export default function ChatPage() {
               <X className="h-5 w-5" />
             </Button>
           </div>
-          <DocumentTabs
-            tabs={openTabs}
-            activeTabId={activeTabId}
-            onTabClick={setActiveTab}
-            onTabClose={closeDocumentTab}
-            onCloseAll={closeAllDocumentTabs}
-          />
           <div className="min-h-0 flex-1 overflow-hidden">
             {activeTabId && (activeTab?.kind === 'file' ? (
               <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />

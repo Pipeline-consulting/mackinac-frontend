@@ -474,14 +474,20 @@ export default function HomePage() {
 
   // Search remains connected to the same debounced query used by the library list.
   const HeaderControls = () => (
-    <div className="relative w-full">
-      <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-      <Input 
+    <div className="w-full space-y-1">
+      <label htmlFor="library-search" className="text-xs font-medium text-muted-foreground">
+        Search
+      </label>
+      <div className="relative w-full">
+        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+        <Input
+        id="library-search"
         placeholder="Search by title, rule number, or keyword"
         className="h-10 rounded-[10px] bg-card pl-9"
         value={search} 
         onChange={e => setSearch(e.target.value)} 
       />
+      </div>
     </div>
   );
 
