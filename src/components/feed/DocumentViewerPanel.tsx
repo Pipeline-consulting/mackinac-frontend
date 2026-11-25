@@ -2,9 +2,11 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   ExternalLink, 
+  ArrowLeft,
   MessageCircle,
   Bookmark,
   BookmarkCheck,
@@ -49,6 +51,9 @@ interface DocumentViewerPanelProps {
   onOpenDocument?: OpenReaderDocument;
   /** The tab list's scroll positions; only readers with tabs remember where they were (PIP-1381). */
   readerScroll?: ReaderScrollStore;
+  /** Uses the reader as a full-page Library view without document tabs. */
+  singleDocumentMode?: boolean;
+  onExitReader?: () => void;
   /**
    * Shows the previous or next statute section in place of this one (PIP-1562);
    * without it a section opens like a cross-reference.
@@ -64,6 +69,8 @@ export function DocumentViewerPanel({
   onOpenDocument,
   readerScroll,
   onStepDocument,
+  singleDocumentMode = false,
+  onExitReader,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
@@ -492,17 +499,31 @@ export function DocumentViewerPanel({
   return (
     <div ref={viewerContainerRef} tabIndex={-1} className="h-full min-w-0 flex flex-col bg-white overflow-hidden outline-none">
       {/* Search - always visible at top */}
-      <div className="px-3 pt-2 pb-1 bg-white shrink-0">
-        <DocumentSearch
-          inputRef={searchInputRef}
-          searchQuery={searchQueryLocal}
-          onSearchChange={setSearchQueryLocal}
-          matchCount={matchCount}
-          currentMatch={currentMatchIndex}
-          onPrevious={previousMatch}
-          onNext={nextMatch}
-          onClear={clearSearch}
-        />
+      <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-2">
+        {singleDocumentMode && onExitReader && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0"
+            onClick={onExitReader}
+            aria-label="Back to library"
+            title="Back to library"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        )}
+        <div className="min-w-0 flex-1">
+          <DocumentSearch
+            inputRef={searchInputRef}
+            searchQuery={searchQueryLocal}
+            onSearchChange={setSearchQueryLocal}
+            matchCount={matchCount}
+            currentMatch={currentMatchIndex}
+            onPrevious={previousMatch}
+            onNext={nextMatch}
+            onClear={clearSearch}
+          />
+        </div>
       </div>
 
       {/* Header - slides up/down based on scroll */}
@@ -543,6 +564,17 @@ export function DocumentViewerPanel({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {singleDocumentMode && (
+              <Select value={activeTab} onValueChange={setActiveTab}>
+                <SelectTrigger className="h-9 w-[150px] bg-white">
+                  <SelectValue aria-label="Document view" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="original">Original</SelectItem>
+                  <SelectItem value="summary">AI summary</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
             {!hideSaveAction && (
               <Button 
                 variant="outline"
@@ -565,7 +597,11 @@ export function DocumentViewerPanel({
       {/* Content */}
       <ScrollArea className="flex-1 min-h-0 min-w-0" ref={scrollAreaRef}>
         <div className="min-w-0">
-          {hideSaveAction ? (
+          {singleDocumentMode ? (
+            <div className="px-3 py-2">
+              {activeTab === "summary" ? summaryTabContent : originalTabContent}
+            </div>
+          ) : hideSaveAction ? (
             <div className="px-3 py-2">{tabs[0].content}</div>
           ) : (
             <RegulationTabs
