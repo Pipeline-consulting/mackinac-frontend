@@ -1,72 +1,59 @@
 import { supabase } from "@/integrations/supabase/client";
-import { buildCslJson, zoteroFileName, type ExportArchive, type ExportLink } from "@/utils/zoteroExport";
+import { downloadBlob } from "@/utils/downloadBlob";
+import { cslItems, zoteroFileName, type ExportLink } from "@/utils/zoteroExport";
 
-// One page of rows; PostgREST returns at most this many per request.
 const PAGE_SIZE = 1000;
 
-interface LinkRow {
-  id: string;
-  url: string;
-  title: string;
-  added_at: string;
-  url_archives: ArchiveRow | ArchiveRow[] | null;
-}
-
-interface ArchiveRow {
-  title: string | null;
-  author: string | null;
-  published_date: string | null;
-  description: string | null;
-}
-
-function toExportLink(row: LinkRow): ExportLink {
-  const archive = Array.isArray(row.url_archives) ? row.url_archives[0] : row.url_archives;
-  const exportArchive: ExportArchive | null = archive
-    ? {
-        title: archive.title,
-        author: archive.author,
-        publishedDate: archive.published_date,
-        description: archive.description,
-      }
-    : null;
-  return { id: row.id, url: row.url, title: row.title, addedAt: row.added_at, archive: exportArchive };
+/**
+ * A project's saved links with what their captures recorded, oldest first, in
+ * one request per page (a join, not one request per link). Paged by id, so a
+ * link removed meanwhile cannot make the next page skip one, and until the
+ * database's own count is reached, so a lower server row limit is not the end.
+ */
+async function fetchLinksForExport(projectId: string): Promise<ExportLink[]> {
+  const links: ExportLink[] = [];
+  let lastId: string | null = null;
+  for (;;) {
+    let query = supabase
+      .from("project_links")
+      .select("id, url, title, added_at, url_archives(title, author, published_date)", { count: "exact" })
+      .eq("project_id", projectId);
+    if (lastId) query = query.gt("id", lastId);
+    const { data, error, count } = await query.order("id", { ascending: true }).limit(PAGE_SIZE);
+    if (error) throw error;
+    for (const row of data) {
+      const archive = row.url_archives;
+      links.push({
+        id: row.id,
+        url: row.url,
+        title: row.title,
+        addedAt: row.added_at,
+        archive: archive && {
+          title: archive.title,
+          author: archive.author,
+          publishedDate: archive.published_date,
+        },
+      });
+    }
+    // `count` is of the links after `lastId`, this page included.
+    if (data.length === 0 || data.length === count) break;
+    lastId = data[data.length - 1].id;
+  }
+  return links.sort((a, b) => Date.parse(a.addedAt) - Date.parse(b.addedAt));
 }
 
 /**
- * A project's saved links with what their captures recorded, in one request
- * per page (a join, not one request per link). Oldest first; the id keeps the
- * order the same across pages.
+ * Saves the project's links as a CSL JSON file for Zotero. Links that are not
+ * web addresses are skipped; with none left, no file is saved.
  */
-export async function fetchLinksForExport(projectId: string): Promise<ExportLink[]> {
-  const links: ExportLink[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("project_links")
-      .select("id, url, title, added_at, url_archives(title, author, published_date, description)")
-      .eq("project_id", projectId)
-      .order("added_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as LinkRow[];
-    links.push(...rows.map(toExportLink));
-    if (rows.length < PAGE_SIZE) return links;
+export async function downloadLinksForZotero(
+  projectId: string,
+  projectTitle: string
+): Promise<{ exported: number; skipped: number }> {
+  const { items, skipped } = cslItems(await fetchLinksForExport(projectId));
+  if (items.length > 0) {
+    const json = `${JSON.stringify(items, null, 2)}\n`;
+    downloadBlob(new Blob([json], { type: "application/json;charset=utf-8" }), zoteroFileName(projectTitle));
   }
-}
-
-/** Saves the project's links as a CSL JSON file for Zotero; returns how many links it holds (0: no file). */
-export async function downloadLinksForZotero(projectId: string, projectTitle: string): Promise<number> {
-  const links = await fetchLinksForExport(projectId);
-  if (links.length === 0) return 0;
-  const blob = new Blob([buildCslJson(links)], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = zoteroFileName(projectTitle);
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Some browsers start the download after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return links.length;
+  return { exported: items.length, skipped };
 }

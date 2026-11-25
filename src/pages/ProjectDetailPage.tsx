@@ -685,13 +685,21 @@ export default function ProjectDetailPage() {
     if (!project || isExportingLinks) return;
     setIsExportingLinks(true);
     try {
-      const count = await downloadLinksForZotero(project.id, project.title);
-      if (count === 0) {
-        toast.info("This project has no saved links to export");
+      const { exported, skipped } = await downloadLinksForZotero(project.id, project.title);
+      if (exported === 0) {
+        toast.info(
+          skipped === 0
+            ? "This project has no saved links to export"
+            : "None of this project's saved links is a web address, so there is nothing to export"
+        );
         return;
       }
-      toast.success(`Exported ${count} ${count === 1 ? "link" : "links"} for Zotero`, {
-        description: "In Zotero, choose File > Import and pick the downloaded file.",
+      const skippedNote =
+        skipped === 0
+          ? ""
+          : ` ${skipped} saved ${skipped === 1 ? "link is not a web address and was" : "links are not web addresses and were"} left out.`;
+      toast.success(`Exported ${exported} ${exported === 1 ? "link" : "links"} for Zotero`, {
+        description: `In Zotero, choose File > Import and pick the downloaded file.${skippedNote}`,
       });
     } catch (error) {
       console.error("Exporting project links failed", error);
@@ -1141,17 +1149,22 @@ export default function ProjectDetailPage() {
             <SelectItem value="note">Notes</SelectItem>
           </SelectContent>
         </Select>
-        <Button
-          size="icon"
-          variant="outline"
-          className="h-9 w-9 shrink-0"
-          onClick={handleExportLinks}
-          disabled={isExportingLinks || projectLinks.length === 0}
-          aria-label="Export saved links for Zotero"
+        {/* The title is on the span: a disabled button gets no hover. */}
+        <span
+          className="inline-flex shrink-0"
           title={projectLinks.length === 0 ? "No saved links to export" : "Export saved links for Zotero"}
         >
-          {isExportingLinks ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-        </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9"
+            onClick={handleExportLinks}
+            disabled={isExportingLinks || projectLinks.length === 0}
+            aria-label="Export saved links for Zotero"
+          >
+            {isExportingLinks ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          </Button>
+        </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="default" className="h-9 w-9 shrink-0">

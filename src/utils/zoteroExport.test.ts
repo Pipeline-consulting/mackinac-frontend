@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  buildCslJson,
-  cslDate,
+  bylineNames,
   cslItem,
-  siteName,
+  cslItems,
+  localDay,
+  publishedDate,
+  webAddress,
   zoteroFileName,
   type ExportLink,
 } from "./zoteroExport.ts";
@@ -14,118 +16,169 @@ const captured: ExportLink = {
   url: "https://www.mackinac.org/blog/school-choice",
   title: "School choice works",
   addedAt: "2026-11-24T14:03:54.123456+00:00",
-  archive: {
-    title: "Archive title",
-    author: "Jarrett Skorup",
-    publishedDate: "2026-05-04T12:00:00Z",
-    description: "How &amp; why it works",
-  },
+  archive: { title: "Captured title", author: "Jarrett Skorup", publishedDate: "2026-05-04T12:00:00Z" },
 };
 
-const uncaptured: ExportLink = {
-  id: "link-2",
-  url: "https://example.com/page",
-  title: "A page",
-  addedAt: "2026-11-20T09:00:00+00:00",
-  archive: null,
-};
+const withArchive = (archive: Partial<NonNullable<ExportLink["archive"]>>): ExportLink => ({
+  ...captured,
+  archive: { ...captured.archive!, ...archive },
+});
 
-describe("cslDate", () => {
+/** Runs `check` as a user in that time zone. */
+function inZone(zone: string, check: () => void) {
+  const before = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    check();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+describe("publishedDate", () => {
+  const read = (value: string | null | undefined, host: string | null = "example.com") =>
+    publishedDate(value, host)?.["date-parts"][0] ?? null;
+
   it("reads a clear date, month or year", () => {
-    assert.deepEqual(cslDate("2026-11-24"), { "date-parts": [[2026, 11, 24]] });
-    assert.deepEqual(cslDate("2026-11"), { "date-parts": [[2026, 11]] });
-    assert.deepEqual(cslDate("1999"), { "date-parts": [[1999]] });
+    assert.deepEqual(read("2026-11-24"), [2026, 11, 24]);
+    assert.deepEqual(read("2026-11"), [2026, 11]);
+    assert.deepEqual(read("1999"), [1999]);
+    assert.deepEqual(read("2024-02-29"), [2024, 2, 29]);
   });
 
-  it("uses the date as written for a date with a time, whatever its zone", () => {
-    assert.deepEqual(cslDate("1999-03-01T12:00:00Z"), { "date-parts": [[1999, 3, 1]] });
-    assert.deepEqual(cslDate("2026-11-24T23:30:00-05:00"), { "date-parts": [[2026, 11, 24]] });
-    assert.deepEqual(cslDate("2026-11-24T14:03:54.123456+00:00"), { "date-parts": [[2026, 11, 24]] });
-    assert.deepEqual(cslDate("2026-11-24 14:03:54"), { "date-parts": [[2026, 11, 24]] });
-  });
-
-  it("gives nothing for a missing, ambiguous or impossible date", () => {
-    for (const value of [null, undefined, "", "  ", "01/07/2015 12:00:00", "Nov 24, 2026", "2026-13-01", "2026-02-30", "2026-00", "yesterday"]) {
-      assert.equal(cslDate(value), null, String(value));
+  it("uses the day as written in every date-with-time shape captures hold", () => {
+    for (const time of [
+      "T23:30:00-05:00",
+      "T23:30:00-0500",
+      "T23:30:00+00:00",
+      "T23:30:00",
+      "T23:30:00.12",
+      "T23:30:00.123",
+      "T23:30:00.123Z",
+      "T23:30Z",
+      " 23:30",
+      " 23:30:00",
+      " 23:30:00Z",
+    ]) {
+      assert.deepEqual(read(`2026-11-24${time}`), [2026, 11, 24], time);
     }
-    assert.deepEqual(cslDate("2024-02-29"), { "date-parts": [[2024, 2, 29]] });
-    assert.equal(cslDate("2026-02-29"), null);
+  });
+
+  it("is no date when missing, unclear or not on the calendar", () => {
+    for (const value of [null, undefined, "", "  ", "Nov 24, 2026", "May 26", "2026-13-01", "2026-02-29", "2026-00"]) {
+      assert.equal(read(value), null, String(value));
+    }
+  });
+
+  it("is no date for a site's empty date", () => {
+    for (const value of ["0001-01-01T00:00:00Z", "0000", "0000-00-00"]) assert.equal(read(value), null, value);
+  });
+
+  it("reads month/day/year on michigan.gov only", () => {
+    assert.deepEqual(read("01/07/2015 12:00:00", "www.michigan.gov"), [2015, 1, 7]);
+    assert.deepEqual(read("5/20/2015", "michigan.gov"), [2015, 5, 20]);
+    assert.equal(read("20/05/2015 12:00:00", "www.michigan.gov"), null);
+    for (const host of ["example.com", "notmichigan.gov", "michigan.gov.example.com", null]) {
+      assert.equal(read("01/07/2015 12:00:00", host), null, String(host));
+    }
   });
 });
 
-describe("siteName", () => {
-  it("is the host without www", () => {
-    assert.equal(siteName("https://www.mackinac.org/blog"), "mackinac.org");
-    assert.equal(siteName("https://legislature.mi.gov/x?y=1"), "legislature.mi.gov");
-    assert.equal(siteName(" https://WWW.Example.com "), "example.com");
+describe("localDay", () => {
+  it("is the user's day, not the UTC one", () => {
+    const nineInMichigan = "2026-11-25T02:00:00.123456+00:00";
+    inZone("America/Detroit", () => assert.deepEqual(localDay(nineInMichigan), { "date-parts": [[2026, 11, 24]] }));
+    inZone("UTC", () => assert.deepEqual(localDay(nineInMichigan), { "date-parts": [[2026, 11, 25]] }));
+    assert.equal(localDay("not a date"), null);
+  });
+});
+
+describe("webAddress", () => {
+  it("keeps a full address and completes one saved without https://", () => {
+    assert.equal(webAddress(" https://example.com/a?b=c "), "https://example.com/a?b=c");
+    assert.equal(webAddress("http://example.com"), "http://example.com");
+    assert.equal(webAddress("boostpanda.ai"), "https://boostpanda.ai");
+    assert.equal(webAddress("www.grandrapidsmi.gov/Departments/x"), "https://www.grandrapidsmi.gov/Departments/x");
   });
 
-  it("is null for an address with no host", () => {
-    assert.equal(siteName("not a url"), null);
-    assert.equal(siteName(""), null);
+  it("is null for anything else", () => {
+    for (const value of ["", "New law in Michigan", "https://example.com and more", "mailto:a@example.com", "javascript:alert(1)", "/regulation/1", "word"]) {
+      assert.equal(webAddress(value), null, value);
+    }
+  });
+});
+
+describe("bylineNames", () => {
+  it("drops By, emails and what follows a bar", () => {
+    assert.deepEqual(bylineNames("By Michael Van Beek"), ["Michael Van Beek"]);
+    assert.deepEqual(bylineNames("by Kelly House"), ["Kelly House"]);
+    assert.deepEqual(bylineNames("By Lucas Smolcic Larson | lsmolciclarson@mlive.com"), ["Lucas Smolcic Larson"]);
+    assert.deepEqual(bylineNames("By Koby Levin | July 19, 2022, 11:00am UTC"), ["Koby Levin"]);
+    assert.deepEqual(bylineNames("Jane Doe jdoe@example.com"), ["Jane Doe"]);
+  });
+
+  it("keeps each name as written", () => {
+    assert.deepEqual(bylineNames("Jane Doe; Skorup, Jarrett; nan"), ["Jane Doe", "Skorup, Jarrett"]);
+    assert.deepEqual(bylineNames("Byron Smith"), ["Byron Smith"]);
+    assert.deepEqual(bylineNames("By Michael Van Beek and John Davidson"), ["Michael Van Beek and John Davidson"]);
+  });
+
+  it("is empty when no name is left", () => {
+    for (const value of [null, undefined, "", "nan", "By", "By nan", "jdoe@example.com", "| x", "https://facebook.com/me", "www.example.com"]) {
+      assert.deepEqual(bylineNames(value), [], String(value));
+    }
   });
 });
 
 describe("cslItem", () => {
-  it("is a Web Page with everything the capture recorded", () => {
-    assert.deepEqual(cslItem(captured), {
-      id: "link-1",
-      type: "webpage",
-      title: "School choice works",
-      URL: "https://www.mackinac.org/blog/school-choice",
-      author: [{ literal: "Jarrett Skorup" }],
-      issued: { "date-parts": [[2026, 5, 4]] },
-      accessed: { "date-parts": [[2026, 11, 24]] },
-      "container-title": "mackinac.org",
-      abstract: "How & why it works",
-    });
-  });
-
-  it("leaves out what a link without a capture does not have", () => {
-    assert.deepEqual(cslItem(uncaptured), {
-      id: "link-2",
-      type: "webpage",
-      title: "A page",
-      URL: "https://example.com/page",
-      accessed: { "date-parts": [[2026, 11, 20]] },
-      "container-title": "example.com",
-    });
-  });
-
-  it("leaves out a blank, missing-word or unclear value", () => {
-    const item = cslItem({
-      ...captured,
-      archive: { title: null, author: "nan", publishedDate: "01/07/2015 12:00:00", description: "  " },
-    });
-    assert.ok(!("author" in item));
-    assert.ok(!("issued" in item));
-    assert.ok(!("abstract" in item));
-  });
-
-  it("gives each author its own name, as written", () => {
-    const item = cslItem({ ...captured, archive: { ...captured.archive!, author: "Jane Doe; Skorup, Jarrett; nan" } });
-    assert.deepEqual(item.author, [{ literal: "Jane Doe" }, { literal: "Skorup, Jarrett" }]);
-  });
-
-  it("falls back to the capture's title, then the address, for a blank title", () => {
-    assert.equal(cslItem({ ...captured, title: "  " }).title, "Archive title");
-    assert.equal(cslItem({ ...captured, title: "", archive: null }).title, captured.url);
-  });
-});
-
-describe("buildCslJson", () => {
-  it("is an array with one item per link, in order", () => {
-    const parsed = JSON.parse(buildCslJson([captured, uncaptured]));
-    assert.deepEqual(
-      parsed.map((item: { id: string }) => item.id),
-      ["link-1", "link-2"]
+  it("is a Web Page with what the capture recorded", () => {
+    inZone("America/Detroit", () =>
+      assert.deepEqual(cslItem(captured), {
+        id: "link-1",
+        type: "webpage",
+        title: "School choice works",
+        URL: "https://www.mackinac.org/blog/school-choice",
+        "container-title": "mackinac.org",
+        author: [{ literal: "Jarrett Skorup" }],
+        issued: { "date-parts": [[2026, 5, 4]] },
+        accessed: { "date-parts": [[2026, 11, 24]] },
+      })
     );
   });
 
-  it("keeps characters and breaks that JSON must escape", () => {
-    const text = buildCslJson([{ ...uncaptured, title: 'He said "yes"\nthen left \\ ' }]);
-    assert.equal(JSON.parse(text)[0].title, 'He said "yes"\nthen left \\');
-    assert.ok(text.endsWith("]\n"));
+  it("leaves out what a link without a capture does not have", () => {
+    const item = cslItem({ ...captured, archive: null });
+    assert.deepEqual(Object.keys(item!).sort(), ["URL", "accessed", "container-title", "id", "title", "type"]);
+  });
+
+  it("uses the capture's title when the link's is blank or an address", () => {
+    for (const title of ["  ", captured.url, "https://example.com/other"]) {
+      assert.equal(cslItem({ ...captured, title })?.title, "Captured title", title);
+    }
+    assert.equal(cslItem({ ...captured, title: "Node.js" })?.title, "Node.js");
+  });
+
+  it("uses the address when the capture's title is no better", () => {
+    for (const title of [null, "", "Untitled", "Just a moment...", "PDF Archive", captured.url]) {
+      assert.equal(cslItem({ ...withArchive({ title }), title: captured.url })?.title, captured.url, String(title));
+    }
+  });
+
+  it("completes an address saved without https://", () => {
+    const item = cslItem({ ...captured, url: "boostpanda.ai", title: "boostpanda.ai", archive: null });
+    assert.equal(item?.URL, "https://boostpanda.ai");
+    assert.equal(item?.title, "https://boostpanda.ai");
+    assert.equal(item?.["container-title"], "boostpanda.ai");
+  });
+});
+
+describe("cslItems", () => {
+  it("keeps the order and counts links that are not web addresses", () => {
+    const { items, skipped } = cslItems([captured, { ...captured, id: "x", url: "New law in Michigan" }, { ...captured, id: "link-3" }]);
+    assert.deepEqual(items.map((item) => item.id), ["link-1", "link-3"]);
+    assert.equal(skipped, 1);
+    assert.deepEqual(cslItems([]), { items: [], skipped: 0 });
   });
 });
 
@@ -138,7 +191,6 @@ describe("zoteroFileName", () => {
   it("falls back for a title with no letters or digits, and caps a long one", () => {
     assert.equal(zoteroFileName("日本語"), "project-zotero.json");
     assert.equal(zoteroFileName(""), "project-zotero.json");
-    const long = zoteroFileName("a".repeat(200));
-    assert.ok(long.length <= 60 + "-zotero.json".length);
+    assert.equal(zoteroFileName("a".repeat(200)).length, 60 + "-zotero.json".length);
   });
 });
