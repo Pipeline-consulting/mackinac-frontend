@@ -55,7 +55,7 @@ import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { markdownTables } from "@/components/chat/markdownTables";
 import { SaveLinkButton, SaveLinkDialog, type SaveLinkRequest } from "@/components/chat/SaveLinkButton";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
@@ -411,7 +411,7 @@ export default function ChatPage() {
     toast
   } = useToast();
   
-  // Document tabs for side panel
+  // Open document tabs in the full-page reader.
   const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
@@ -2868,44 +2868,50 @@ export default function ChatPage() {
           />
         )}
 
-        {isDocumentPanelOpen ? (
-          <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
-            <ResizablePanel defaultSize={55} minSize={35} className="min-w-0">
-              {chatPaneWithHeader}
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={45} minSize={30} className="min-w-0">
-              <div className="h-full flex flex-col border-l border-border min-w-0">
-                <DocumentTabs
-                  tabs={openTabs}
-                  activeTabId={activeTabId}
-                  onTabClick={setActiveTab}
-                  onTabClose={closeDocumentTab}
-                  onCloseAll={closeAllDocumentTabs}
-                />
-                {activeTabId && (
-                  <div className="flex-1 overflow-hidden">
-                    {activeTab?.kind === 'file' ? (
-                      <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
-                    ) : (
-                      <DocumentViewerPanel
-                        docId={activeTabId}
-                        onOpenDocument={openReaderDocument}
-                        onStepDocument={stepTab}
-                        readerScroll={readerScroll}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        ) : (
-          <div className="flex-1 min-w-0">
-            {chatPaneWithHeader}
-          </div>
-        )}
+        <div className="flex-1 min-w-0">{chatPaneWithHeader}</div>
       </div>
+
+      <Dialog
+        open={isDocumentPanelOpen}
+        onOpenChange={(open) => {
+          if (!open) closeAllDocumentTabs();
+        }}
+      >
+        <DialogContent className="fixed inset-0 left-0 top-0 z-[100] flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0 shadow-none sm:rounded-none [&>button]:hidden">
+          <DialogTitle className="sr-only">Open documents</DialogTitle>
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-background px-5">
+            <span className="truncate text-sm font-medium text-foreground">Documents</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={closeAllDocumentTabs}
+              aria-label="Close document viewer"
+              title="Close document viewer"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+          <DocumentTabs
+            tabs={openTabs}
+            activeTabId={activeTabId}
+            onTabClick={setActiveTab}
+            onTabClose={closeDocumentTab}
+            onCloseAll={closeAllDocumentTabs}
+          />
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {activeTabId && (activeTab?.kind === 'file' ? (
+              <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
+            ) : (
+              <DocumentViewerPanel
+                docId={activeTabId}
+                onOpenDocument={openReaderDocument}
+                onStepDocument={stepTab}
+                readerScroll={readerScroll}
+              />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <ChatSearch
         ref={chatSearchRef}
