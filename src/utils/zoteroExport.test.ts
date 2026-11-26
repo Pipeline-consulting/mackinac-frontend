@@ -5,6 +5,7 @@ import {
   cslItem,
   cslItems,
   localDay,
+  oldestFirst,
   publishedDate,
   webAddress,
   zoteroFileName,
@@ -118,7 +119,31 @@ describe("webAddress", () => {
   });
 });
 
+describe("an address the browser cannot read", () => {
+  it("is skipped and counted, and the other links still export", () => {
+    const base = { title: "T", addedAt: "2026-11-24T12:00:00+00:00", archive: null };
+    for (const bad of ["example.com:99999/page", "example.com:0x1/page"]) {
+      assert.equal(webAddress(bad), null, bad);
+    }
+    const { items, skipped } = cslItems([
+      { ...base, id: "bad", url: "example.com:99999/page" },
+      { ...base, id: "ok", url: "https://example.com/ok" },
+    ]);
+    assert.deepEqual(items.map((item) => item.id), ["ok"]);
+    assert.equal(skipped, 1);
+  });
+});
+
 describe("bylineNames", () => {
+  it("drops the separator an email leaves behind", () => {
+    assert.deepEqual(bylineNames("Jane Doe, jdoe@example.com"), ["Jane Doe"]);
+    assert.deepEqual(bylineNames("By Jane Doe - jdoe@x.com"), ["Jane Doe"]);
+    assert.deepEqual(bylineNames("jdoe@x.com, Jane Doe"), ["Jane Doe"]);
+    assert.deepEqual(bylineNames("By Jane Doe; John Roe / jroe@x.com"), ["Jane Doe", "John Roe"]);
+    assert.deepEqual(bylineNames("Skorup, Jarrett"), ["Skorup, Jarrett"]);
+    assert.deepEqual(bylineNames("Jean-Luc Picard"), ["Jean-Luc Picard"]);
+  });
+
   it("drops By, emails and what follows a bar", () => {
     assert.deepEqual(bylineNames("By Michael Van Beek"), ["Michael Van Beek"]);
     assert.deepEqual(bylineNames("by Kelly House"), ["Kelly House"]);
@@ -179,6 +204,21 @@ describe("cslItem", () => {
     assert.equal(item?.URL, "https://boostpanda.ai");
     assert.equal(item?.title, "https://boostpanda.ai");
     assert.equal(item?.["container-title"], "boostpanda.ai");
+  });
+});
+
+describe("oldestFirst", () => {
+  it("orders by the day saved, an unreadable date last, ties by id", () => {
+    const at = (id: string, addedAt: string) => ({ id, url: "https://e.com", title: "t", addedAt, archive: null });
+    const order = oldestFirst([
+      at("c", "2026-11-24T12:00:00+00:00"),
+      at("x", "not a date"),
+      at("a", "2026-11-20T12:00:00+00:00"),
+      at("y", ""),
+      at("b", "2026-11-22T12:00:00+00:00"),
+      at("a2", "2026-11-20T12:00:00+00:00"),
+    ]);
+    assert.deepEqual(order.map((link) => link.id), ["a", "a2", "b", "c", "x", "y"]);
   });
 });
 

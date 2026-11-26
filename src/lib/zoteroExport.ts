@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { downloadBlob } from "@/utils/downloadBlob";
-import { cslItems, zoteroFileName, type ExportLink } from "@/utils/zoteroExport";
+import { cslItems, oldestFirst, zoteroFileName, type ExportLink } from "@/utils/zoteroExport";
 
 const PAGE_SIZE = 1000;
 
@@ -39,7 +39,7 @@ async function fetchLinksForExport(projectId: string): Promise<ExportLink[]> {
     if (data.length === 0 || data.length === count) break;
     lastId = data[data.length - 1].id;
   }
-  return links.sort((a, b) => Date.parse(a.addedAt) - Date.parse(b.addedAt));
+  return oldestFirst(links);
 }
 
 /**

@@ -100,7 +100,9 @@ export function webAddress(value: string): string | null {
   const text = value.trim();
   if (/\s/.test(text)) return null;
   if (isSaveableLink(text)) return text;
-  return BARE_ADDRESS.test(text) && !FILE_NAME.test(text) ? `https://${text}` : null;
+  if (!BARE_ADDRESS.test(text) || FILE_NAME.test(text)) return null;
+  // The pattern lets through some text the browser rejects ("example.com:99999").
+  return isSaveableLink(`https://${text}`) ? `https://${text}` : null;
 }
 
 /** Titles a capture records when it could not read the page's own. */
@@ -127,6 +129,8 @@ export function bylineNames(value: string | null | undefined): string[] {
         .replace(/\S+@\S+\.\S+/g, "")
         .trim()
         .replace(/^by(?::?\s+|:?$)/i, "")
+        // The separator an email left behind: "Jane Doe, jdoe@x.com" is "Jane Doe".
+        .replace(/^[\s,;:/–—-]+|[\s,;:/–—-]+$/g, "")
     )
     .filter((name) => isRealAuthor(name) && !/^(?:https?:\/\/|www\.)/i.test(name));
 }
@@ -153,6 +157,15 @@ export function cslItem(link: ExportLink): CslItem | null {
   const accessed = localDay(link.addedAt);
   if (accessed) item.accessed = accessed;
   return item;
+}
+
+/** The links oldest first by the day saved; one with an unreadable date goes last; ties keep id order. */
+export function oldestFirst<T extends Pick<ExportLink, "id" | "addedAt">>(links: readonly T[]): T[] {
+  const time = (link: T) => {
+    const parsed = Date.parse(link.addedAt);
+    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+  };
+  return [...links].sort((a, b) => time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** The file's items, in the order given, and how many links had no web address. */
