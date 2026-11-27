@@ -1976,6 +1976,48 @@ export async function generateBillSummary(
   return response.json();
 }
 
+/** Response from POST /bills/{id}/department-suggestion (PIP-1526). */
+export interface DepartmentSuggestionResponse {
+  id: string;
+  bill_id: string;
+  /** Suggested department slugs, at most two. Empty means no clear department. */
+  departments: string[];
+  reasons: { slug: string; reason: string }[];
+  model_version: string | null;
+  /** "accepted" or "edited" once a person saved a department. */
+  outcome: string | null;
+  final_departments: string[] | null;
+  created_at: string;
+  cached: boolean;
+}
+
+/**
+ * Generate (or fetch cached) the AI department suggestion for a bill with no
+ * department. Suggest only: the API never sets the department.
+ */
+export async function generateDepartmentSuggestion(
+  billId: string
+): Promise<DepartmentSuggestionResponse> {
+  const response = await researchFetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/department-suggestion`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const detail =
+      typeof errorData.detail === 'string'
+        ? errorData.detail
+        : `Failed to suggest a department: ${response.status}`;
+    throw new Error(detail);
+  }
+
+  return response.json();
+}
+
 /** One legislature list-scan, scheduled or started from the feed (PIP-1128). */
 export interface BillSyncFoundItem {
   source_id: string | null;
