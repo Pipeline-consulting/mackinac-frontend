@@ -45,6 +45,10 @@ create index if not exists ai_department_suggestions_outcome_idx
 
 alter table public.ai_department_suggestions enable row level security;
 
+-- Stated explicitly, as for bill_department_follows; RLS below decides which
+-- rows. Default privileges already grant it on this project.
+grant select on public.ai_department_suggestions to authenticated;
+
 -- Readable with Bill Tracker access. Only the API writes (service role).
 create policy "ai_department_suggestions readable by bill tracker"
   on public.ai_department_suggestions for select
