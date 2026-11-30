@@ -2,6 +2,27 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.45 (2026-11-30)
+
+### Highlights
+- **The AI suggests a department on bill detail (PIP-1526):** On a bill with no department, a card under the Department control reads "AI suggests: Fiscal" with a short reason. **Accept** saves those departments; **Edit** opens the department list with them ticked. Both save through the normal department path, so the tie-bar "apply to package" offer still appears. The AI never sets a department itself. Migration `20261127120000_ai_department_suggestions.sql` adds the `ai_department_suggestions` table (read with Bill Tracker access; only the API writes) and a trigger on `mcpp_positions` that marks the bill's open suggestion `accepted` when the saved departments match it, or `edited` with the saved value when they do not. That is the record later suggestions learn from. Any error hides the card.
+- **Export a project's saved links for Zotero (PIP-1102):** Michael Van Beek keeps his sources in Zotero and asked for a file he can import there, instead of the app building its own citation manager. A project's Resources panel has a new **Export saved links for Zotero** button (a download icon, after the type filter) that downloads the project's saved links as one CSL JSON file named after the project ("school-choice-research-zotero.json"). In Zotero, choose File > Import and pick the file: each link is a Web Page with its title, address, site, the day it was saved (in the user's time zone) as the access date and, when its capture found them, the author and published date. A link saved without a title uses its capture's title, unless that is a placeholder ("Just a moment...", "Untitled"), and otherwise its address. A byline drops a leading "By", an email and anything after "|"; names separated by semicolons are separate authors, and each stays as written in one field. A date is left out when it is a site's empty date ("0001-01-01") or could be read two ways ("01/07/2015"), except on michigan.gov, which writes month/day/year. The capture's description is not exported: it is the first 200 characters of the page, menus included. An address saved without "https://" gets it; a saved link that is not an address (a file's name such as "report.pdf" included) is left out, and the message says how many were. Only saved links are exported, not library documents, uploaded files, notes or highlights. The button is off with no saved links or while an export runs; if it fails, a message says so and nothing is downloaded. The file is built in the browser with one request per 1,000 links, so there is no new endpoint, migration or permission change. Touched: `src/utils/zoteroExport.ts` (new), `src/utils/zoteroExport.test.ts` (new), `src/lib/zoteroExport.ts` (new), `src/utils/downloadBlob.ts` (new, shared with table downloads), `src/utils/tableExport.ts`, `src/pages/ProjectDetailPage.tsx`.
+
+### Technical details
+- Full commit range: `v0.3.44..v0.3.45`
+- Diff summary: 13 files changed. One migration: `supabase/migrations/20261127120000_ai_department_suggestions.sql` (PIP-1526). No edge function change.
+
+### Commits
+- `775d4a7` - PIP-1526: AI department suggestion on bill detail (accept or edit) and the table that records the choice
+- `e9c7503` - PIP-1526: review fixes - re-request a suggestion naming an archived department, hide on error and while refetching, guard Accept double-clicks, explain an empty Edit, grant select
+- `e88f33d` - PIP-1102: export a project's saved links as a CSL JSON file Zotero can import
+- `5653cd6` - PIP-1102: clean up exported titles, authors, dates and addresses, drop the abstract, page by id, and share the download helper
+- `f5d1d11` - PIP-1102: leave file names such as report.pdf out of the Zotero export
+- `13ec511` - PIP-1102: skip an address the browser cannot read, trim what an email leaves in a byline, and keep a stable oldest-first order
+
+### Deployment notes
+- **Merge this release before backend v0.3.46.** Merging to `main` runs "Deploy Supabase production", which applies `20261127120000_ai_department_suggestions.sql` to production (already applied on staging). Backend v0.3.46 reads and writes that table (PIP-1526).
+
 ## v0.3.44 (2026-11-25)
 
 ### Highlights
