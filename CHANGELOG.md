@@ -20,6 +20,10 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 - `5653cd6` - PIP-1102: clean up exported titles, authors, dates and addresses, drop the abstract, page by id, and share the download helper
 - `f5d1d11` - PIP-1102: leave file names such as report.pdf out of the Zotero export
 - `13ec511` - PIP-1102: skip an address the browser cannot read, trim what an email leaves in a byline, and keep a stable oldest-first order
+- `a9dca8f` - PIP-1618: export library documents to Zotero, combine duplicate links, and warn when Add URL repeats a link
+- `a18fb99` - PIP-1618: review fixes - clean article authors, give chapter and act links their code, guard Add anyway double-clicks, count all duplicates, start the library lookup earlier
+- `7a893d6` - PIP-1618: Botterfly fixes - catch a failed Add URL save, test the metadata batching
+- `dcf3111` - PIP-1618: Hassan fixes - keep Add URL open when the save fails, keep a statute's own author and date, replace Untitled and nan titles, send batches one at a time
 
 ### Deployment notes
 - **Merge this release before backend v0.3.46.** Merging to `main` runs "Deploy Supabase production", which applies `20261127120000_ai_department_suggestions.sql` to production (already applied on staging). Backend v0.3.46 reads and writes that table (PIP-1526).
