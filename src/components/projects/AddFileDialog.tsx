@@ -230,6 +230,11 @@ export function AddFileDialog({
     let linkId: string;
     try {
       linkId = await onUrlAdd(url, title);
+    } catch (err) {
+      // Nothing else reports a failed save: keep the dialog and its text open.
+      console.error('Add URL failed:', err);
+      toast.error("Could not add the link. Try again.");
+      return;
     } finally {
       savingUrlRef.current = false;
       setIsSavingUrl(false);

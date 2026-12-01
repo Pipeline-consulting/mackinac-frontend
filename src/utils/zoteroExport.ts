@@ -46,6 +46,26 @@ export interface ExportDocument {
   ruleEnd: string | null;
 }
 
+/**
+ * The library's details for each linked record, asked in batches of
+ * `batchSize` ids (each id once; chapters and acts have none). A record the
+ * library cannot find is absent from the map. Any failed batch rejects the
+ * whole lookup, so the export stops before a file is made.
+ */
+export async function citationsInBatches(
+  docIds: readonly (string | null)[],
+  fetchBatch: (ids: string[]) => Promise<ReadonlyArray<DocumentCitation & { id: string }>>,
+  batchSize: number
+): Promise<Map<string, DocumentCitation>> {
+  const ids = [...new Set(docIds.filter((id): id is string => !!id))];
+  const batches: string[][] = [];
+  for (let start = 0; start < ids.length; start += batchSize) {
+    batches.push(ids.slice(start, start + batchSize));
+  }
+  const found = await Promise.all(batches.map(fetchBatch));
+  return new Map(found.flat().map((record) => [record.id, record]));
+}
+
 /** What `POST /documents/metadata` returns for one record (PIP-1618). */
 export interface DocumentCitation {
   source: string;

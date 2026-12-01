@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { downloadBlob } from "@/utils/downloadBlob";
 import {
+  citationsInBatches,
   exportItems,
   zoteroFileName,
   type DocumentCitation,
@@ -86,17 +87,10 @@ async function fetchDocumentsForExport(projectId: string): Promise<ExportDocumen
 /**
  * What the library holds about each record: its address, date, authors and
  * code or rule number. The records are in Mongo, and the Supabase copy lacks
- * some, so the API is asked, in batches. A record it cannot find is simply
- * absent from the answer.
+ * some, so the API is asked (see `citationsInBatches`).
  */
-async function fetchCitations(docIds: readonly (string | null)[]): Promise<Map<string, DocumentCitation>> {
-  const ids = [...new Set(docIds.filter((id): id is string => !!id))];
-  const batches: string[][] = [];
-  for (let start = 0; start < ids.length; start += METADATA_BATCH) {
-    batches.push(ids.slice(start, start + METADATA_BATCH));
-  }
-  const found = await Promise.all(batches.map((batch) => api.getDocumentsMetadata(batch)));
-  return new Map(found.flat().map((record) => [record.id, record]));
+function fetchCitations(docIds: readonly (string | null)[]): Promise<Map<string, DocumentCitation>> {
+  return citationsInBatches(docIds, (batch) => api.getDocumentsMetadata(batch), METADATA_BATCH);
 }
 
 /**

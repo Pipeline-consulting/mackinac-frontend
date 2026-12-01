@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   bylineNames,
+  citationsInBatches,
   cslItem,
   documentItem,
   exportItems,
@@ -615,5 +616,50 @@ describe("zoteroFileName", () => {
     assert.equal(zoteroFileName("日本語"), "project-zotero.json");
     assert.equal(zoteroFileName(""), "project-zotero.json");
     assert.equal(zoteroFileName("a".repeat(200)).length, 60 + "-zotero.json".length);
+  });
+});
+
+describe("citationsInBatches", () => {
+  const recorder = () => {
+    const calls: string[][] = [];
+    const fetchBatch = async (ids: string[]) => {
+      calls.push(ids);
+      return ids.map((id) => ({ id, source: MCL, title: `Record ${id}` }));
+    };
+    return { calls, fetchBatch };
+  };
+
+  it("asks for each record once, in batches of the given size", async () => {
+    const { calls, fetchBatch } = recorder();
+    const ids = Array.from({ length: 250 }, (_, n) => `rec-${n}`);
+    const found = await citationsInBatches([...ids, "rec-0", "rec-1"], fetchBatch, 100);
+    assert.deepEqual(calls.map((batch) => batch.length), [100, 100, 50]);
+    assert.equal(new Set(calls.flat()).size, 250);
+    assert.equal(found.size, 250);
+    assert.equal(found.get("rec-7")?.title, "Record rec-7");
+  });
+
+  it("asks nothing for chapters and acts, which have no record", async () => {
+    const { calls, fetchBatch } = recorder();
+    const found = await citationsInBatches([null, null], fetchBatch, 100);
+    assert.equal(calls.length, 0);
+    assert.equal(found.size, 0);
+    assert.equal((await citationsInBatches([], fetchBatch, 100)).size, 0);
+  });
+
+  it("leaves out a record the library does not return", async () => {
+    const found = await citationsInBatches(["here", "gone"], async () => [{ id: "here", source: MCL }], 100);
+    assert.deepEqual([...found.keys()], ["here"]);
+  });
+
+  it("fails the whole lookup when any batch fails, so no file is made", async () => {
+    let call = 0;
+    const flaky = async (ids: string[]) => {
+      call += 1;
+      if (call === 2) throw new Error("HTTP 500");
+      return ids.map((id) => ({ id, source: MCL }));
+    };
+    const ids = Array.from({ length: 150 }, (_, n) => `rec-${n}`);
+    await assert.rejects(citationsInBatches(ids, flaky, 100), /HTTP 500/);
   });
 });
