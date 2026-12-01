@@ -35,6 +35,8 @@ interface DepartmentMultiSelectProps {
    * modal too, or that modal's scroll lock stops a long list scrolling.
    */
   modal?: boolean;
+  /** Closed-trigger text in place of the picked names (the AI suggestion's Edit, PIP-1526). */
+  triggerLabel?: string;
 }
 
 /**
@@ -51,6 +53,7 @@ export function DepartmentMultiSelect({
   disabled = false,
   commitOnUnmount = false,
   modal = false,
+  triggerLabel,
 }: DepartmentMultiSelectProps) {
   const { active, labelFor, sort, isRemoved, isKnown, isSettled, refresh } = useDepartments();
   const { user } = useAuth();
@@ -134,7 +137,9 @@ export function DepartmentMultiSelect({
             )}
           >
             <span className={cn("truncate", shown.length === 0 && "text-muted-foreground")}>
-              {shown.length === 0
+              {triggerLabel && !open
+                ? triggerLabel
+                : shown.length === 0
                 ? placeholder
                 : shown.length > 2
                   ? `${shown.length} departments`
