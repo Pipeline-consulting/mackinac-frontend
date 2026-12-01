@@ -47,7 +47,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { downloadLinksForZotero } from "@/lib/zoteroExport";
+import { downloadProjectForZotero } from "@/lib/zoteroExport";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { tasksApi, type TaskRecord, type TaskOutcomeRecord, isTaskInFlight } from "@/lib/tasksApi";
@@ -562,6 +562,9 @@ export default function ProjectDetailPage() {
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
   const projectLinks = projectId ? getProjectLinks(projectId) : [];
+  // The Zotero export holds saved links and linked library documents; uploaded
+  // files, notes and highlights are not part of it.
+  const nothingToExport = projectLinks.length === 0 && linkedDocuments.length === 0;
   const projectNotes = projectId ? getProjectNotes(projectId) : [];
   const projectFiles = projectId ? getProjectFiles(projectId) : [];
   const screenshots: ScreenshotFile[] = projectId ? getProjectScreenshots(projectId) : [];
@@ -685,25 +688,27 @@ export default function ProjectDetailPage() {
     if (!project || isExportingLinks) return;
     setIsExportingLinks(true);
     try {
-      const { exported, skipped } = await downloadLinksForZotero(project.id, project.title);
+      const { exported, skipped, combined } = await downloadProjectForZotero(project.id, project.title);
       if (exported === 0) {
         toast.info(
           skipped === 0
-            ? "This project has no saved links to export"
+            ? "This project has nothing to export"
             : "None of this project's saved links is a web address, so there is nothing to export"
         );
         return;
       }
+      const combinedNote =
+        combined === 0 ? "" : ` ${combined} duplicate ${combined === 1 ? "link was" : "links were"} combined.`;
       const skippedNote =
         skipped === 0
           ? ""
           : ` ${skipped} saved ${skipped === 1 ? "link is not a web address and was" : "links are not web addresses and were"} left out.`;
-      toast.success(`Exported ${exported} ${exported === 1 ? "link" : "links"} for Zotero`, {
-        description: `In Zotero, choose File > Import and pick the downloaded file.${skippedNote}`,
+      toast.success(`Exported ${exported} ${exported === 1 ? "item" : "items"} for Zotero`, {
+        description: `In Zotero, choose File > Import and pick the downloaded file.${combinedNote}${skippedNote}`,
       });
     } catch (error) {
-      console.error("Exporting project links failed", error);
-      toast.error("Could not export the links. Try again.");
+      console.error("Exporting project failed", error);
+      toast.error("Could not export. Try again.");
     } finally {
       setIsExportingLinks(false);
     }
@@ -1152,15 +1157,15 @@ export default function ProjectDetailPage() {
         {/* The title is on the span: a disabled button gets no hover. */}
         <span
           className="inline-flex shrink-0"
-          title={projectLinks.length === 0 ? "No saved links to export" : "Export saved links for Zotero"}
+          title={nothingToExport ? "Nothing to export" : "Export for Zotero"}
         >
           <Button
             size="icon"
             variant="outline"
             className="h-9 w-9"
             onClick={handleExportLinks}
-            disabled={isExportingLinks || projectLinks.length === 0}
-            aria-label="Export saved links for Zotero"
+            disabled={isExportingLinks || nothingToExport}
+            aria-label="Export for Zotero"
           >
             {isExportingLinks ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           </Button>
@@ -1621,6 +1626,7 @@ export default function ProjectDetailPage() {
         defaultTab={addFileDefaultTab}
         projectId={project.id}
         existingDocIds={linkedDocuments.map(d => d.docId).filter((id): id is string => !!id)}
+        existingLinks={projectLinks}
         onLibraryDocumentAdd={handleLibraryDocumentAdd}
         onUrlAdd={handleUrlAdd}
         onUrlArchiveComplete={handleUrlArchiveComplete}

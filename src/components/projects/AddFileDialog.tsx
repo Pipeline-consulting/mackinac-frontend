@@ -7,6 +7,7 @@ import { api, MCL_SOURCE_ID, MAC_SOURCE_ID } from "@/lib/api";
 import { LinkedDocument } from "@/contexts/ProjectsContext";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { findSavedLink } from "@/utils/savedLinks";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -36,12 +37,22 @@ interface SearchResult {
 
 export type TabType = 'library' | 'url' | 'upload';
 
+/** "Nov 24, 2026", or nothing when the date cannot be read. */
+function formatSavedDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 interface AddFileDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultTab?: TabType;
   projectId: string;
   existingDocIds: string[];
+  /** The project's saved links, so adding one it already has asks first (PIP-1618). */
+  existingLinks?: ReadonlyArray<{ url: string; title: string; addedAt: string }>;
   onLibraryDocumentAdd: (doc: Omit<LinkedDocument, 'id' | 'projectId' | 'linkedAt'>) => void;
   onUrlAdd: (url: string, title: string, archiveId?: string) => Promise<string>; // Returns the link ID
   onUrlArchiveComplete: (linkId: string, archiveId: string, title?: string) => void;
@@ -55,6 +66,7 @@ export function AddFileDialog({
   defaultTab,
   projectId,
   existingDocIds,
+  existingLinks = [],
   onLibraryDocumentAdd,
   onUrlAdd,
   onUrlArchiveComplete,
@@ -74,6 +86,8 @@ export function AddFileDialog({
   const [hasSearched, setHasSearched] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [urlTitle, setUrlTitle] = useState("");
+  // The saved link the typed address repeats, while the user is asked what to do.
+  const [duplicateOf, setDuplicateOf] = useState<{ title: string; addedAt: string } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,6 +99,7 @@ export function AddFileDialog({
     setHasSearched(false);
     setUrlInput("");
     setUrlTitle("");
+    setDuplicateOf(null);
     setActiveTab(defaultTab || 'library');
   };
 
@@ -187,9 +202,21 @@ export function AddFileDialog({
     setHasSearched(false);
   };
 
-  const handleAddUrl = async () => {
+  // Nothing is saved until the user picks: an address the project already
+  // holds shows a note with "Add anyway" and "Cancel" first.
+  const handleAddUrl = () => {
     if (!urlInput.trim()) return;
-    
+    const saved = findSavedLink(existingLinks, urlInput);
+    if (saved) {
+      setDuplicateOf({ title: saved.title, addedAt: saved.addedAt });
+      return;
+    }
+    void saveUrl();
+  };
+
+  const saveUrl = async () => {
+    if (!urlInput.trim()) return;
+
     const url = urlInput.trim();
     const title = urlTitle.trim() || url;
     
@@ -392,7 +419,10 @@ export function AddFileDialog({
                   id="url"
                   placeholder="https://example.com/document"
                   value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value);
+                    setDuplicateOf(null);
+                  }}
                   autoFocus
                 />
               </div>
@@ -405,18 +435,40 @@ export function AddFileDialog({
                   onChange={(e) => setUrlTitle(e.target.value)}
                 />
               </div>
-              <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5 justify-center">
-                <Archive className="h-3.5 w-3.5" />
-                Links are automatically archived for permanent access
-              </p>
-              <Button
-                onClick={handleAddUrl}
-                disabled={!urlInput.trim()}
-                className="w-full"
-              >
-                <Archive className="h-4 w-4 mr-2" />
-                Add & Archive Link
-              </Button>
+              {duplicateOf ? (
+                <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <p>
+                    This link is already in this project:{" "}
+                    <span className="font-medium">{duplicateOf.title}</span>
+                    {formatSavedDate(duplicateOf.addedAt) && (
+                      <span className="text-muted-foreground"> (saved {formatSavedDate(duplicateOf.addedAt)})</span>
+                    )}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" onClick={() => void saveUrl()}>
+                      Add anyway
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setDuplicateOf(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5 justify-center">
+                    <Archive className="h-3.5 w-3.5" />
+                    Links are automatically archived for permanent access
+                  </p>
+                  <Button
+                    onClick={handleAddUrl}
+                    disabled={!urlInput.trim()}
+                    className="w-full"
+                  >
+                    <Archive className="h-4 w-4 mr-2" />
+                    Add & Archive Link
+                  </Button>
+                </>
+              )}
             </div>
           )}
 

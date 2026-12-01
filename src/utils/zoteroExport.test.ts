@@ -3,12 +3,15 @@ import { describe, it } from "node:test";
 import {
   bylineNames,
   cslItem,
-  cslItems,
+  documentItem,
+  exportItems,
   localDay,
   oldestFirst,
   publishedDate,
   webAddress,
   zoteroFileName,
+  type DocumentCitation,
+  type ExportDocument,
   type ExportLink,
 } from "./zoteroExport.ts";
 
@@ -125,10 +128,14 @@ describe("an address the browser cannot read", () => {
     for (const bad of ["example.com:99999/page", "example.com:0x1/page"]) {
       assert.equal(webAddress(bad), null, bad);
     }
-    const { items, skipped } = cslItems([
-      { ...base, id: "bad", url: "example.com:99999/page" },
-      { ...base, id: "ok", url: "https://example.com/ok" },
-    ]);
+    const { items, skipped } = exportItems(
+      [
+        { ...base, id: "bad", url: "example.com:99999/page" },
+        { ...base, id: "ok", url: "https://example.com/ok" },
+      ],
+      [],
+      new Map()
+    );
     assert.deepEqual(items.map((item) => item.id), ["ok"]);
     assert.equal(skipped, 1);
   });
@@ -222,12 +229,367 @@ describe("oldestFirst", () => {
   });
 });
 
-describe("cslItems", () => {
+const none = new Map<string, DocumentCitation>();
+
+describe("exportItems with links only", () => {
   it("keeps the order and counts links that are not web addresses", () => {
-    const { items, skipped } = cslItems([captured, { ...captured, id: "x", url: "New law in Michigan" }, { ...captured, id: "link-3" }]);
+    const { items, skipped, combined } = exportItems(
+      [captured, { ...captured, id: "x", url: "New law in Michigan" }, { ...captured, id: "link-3", url: "https://example.com/other" }],
+      [],
+      none
+    );
     assert.deepEqual(items.map((item) => item.id), ["link-1", "link-3"]);
     assert.equal(skipped, 1);
-    assert.deepEqual(cslItems([]), { items: [], skipped: 0 });
+    assert.equal(combined, 0);
+    assert.deepEqual(exportItems([], [], none), { items: [], skipped: 0, combined: 0 });
+  });
+});
+
+const doc = (over: Partial<ExportDocument> = {}): ExportDocument => ({
+  id: "doc-row-1",
+  docId: "rec-1",
+  title: "Saved title",
+  addedAt: "2026-11-30T20:04:48.420993+00:00",
+  sectionNumber: null,
+  ruleStart: null,
+  ruleEnd: null,
+  ...over,
+});
+
+const MCL = "Michigan Compiled Laws";
+const MAC = "Michigan Administrative Code";
+const ARTICLES = "Mackinac Website Publications/Articles";
+
+describe("documentItem", () => {
+  it("is a Statute for a law, with the code, section, address and day linked", () => {
+    inZone("America/Detroit", () =>
+      assert.deepEqual(
+        documentItem(doc(), {
+          source: MCL,
+          title: "380.1201 Board; business to be conducted",
+          section_number: "380.1201",
+          url: "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1201",
+        }),
+        {
+          id: "doc-row-1",
+          type: "legislation",
+          title: "380.1201 Board; business to be conducted",
+          URL: "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1201",
+          "container-title": MCL,
+          section: "380.1201",
+          accessed: { "date-parts": [[2026, 11, 30]] },
+        }
+      )
+    );
+  });
+
+  it("is a Statute for a rule, with its range and no address that was not stored", () => {
+    const item = documentItem(doc({ title: "Regulation No. 537" }), {
+      source: MAC,
+      title: "Regulation No. 537. Cucumbers for Pickling",
+      rule_start: "R 285.537.1",
+      rule_end: "R 285.537.4",
+    });
+    assert.equal(item.type, "legislation");
+    assert.equal(item["container-title"], MAC);
+    assert.equal(item.section, "R 285.537.1-R 285.537.4");
+    assert.equal("URL" in item, false);
+    assert.equal(
+      documentItem(doc(), { source: MAC, rule_start: "R 1.1", rule_end: "R 1.1" }).section,
+      "R 1.1"
+    );
+    assert.equal(documentItem(doc(), { source: MAC, rule_start: "R 1.1" }).section, "R 1.1");
+  });
+
+  it("reads a section or rule range the record lacks from what was saved at linking", () => {
+    assert.equal(documentItem(doc({ sectionNumber: "500.3718" }), { source: MCL, title: "T" }).section, "500.3718");
+    assert.equal(
+      documentItem(doc({ ruleStart: "R 2.1", ruleEnd: "R 2.9" }), { source: MAC, title: "T" }).section,
+      "R 2.1-R 2.9"
+    );
+    assert.equal("section" in documentItem(doc(), { source: MCL, title: "T" }), false);
+  });
+
+  it("is a Web Page for an article, by its source and not the saved label", () => {
+    const item = documentItem(doc(), {
+      source: ARTICLES,
+      title: "Disconnect with Michigan Reconnect continues",
+      url: "https://www.mackinac.org/blog/2023/disconnect-with-michigan-reconnect-continues",
+      published_date: "2023-07-28",
+      authors: ["Van Beek, Michael", "Hayes, Jason"],
+    });
+    assert.equal(item.type, "webpage");
+    assert.equal(item["container-title"], "mackinac.org");
+    assert.deepEqual(item.author, [
+      { family: "Van Beek", given: "Michael" },
+      { family: "Hayes", given: "Jason" },
+    ]);
+    assert.deepEqual(item.issued, { "date-parts": [[2023, 7, 28]] });
+    assert.equal("section" in item, false);
+  });
+
+  it("keeps an author that is not 'Last, First' whole, and drops none and unclear dates", () => {
+    const item = documentItem(doc(), {
+      source: ARTICLES,
+      authors: ["Mackinac Center Staff", "Smith, Jr., John", "nan", "  "],
+      published_date: "NaT",
+      url: "https://www.mackinac.org/9047",
+    });
+    assert.deepEqual(item.author, [{ literal: "Mackinac Center Staff" }, { literal: "Smith, Jr., John" }]);
+    assert.equal("issued" in item, false);
+    assert.equal("author" in documentItem(doc(), { source: ARTICLES, authors: [] }), false);
+    assert.equal("author" in documentItem(doc(), { source: ARTICLES }), false);
+  });
+
+  it("is a Document for any other source, with its address when one is stored", () => {
+    const item = documentItem(doc(), { source: "Michigan Attorney General Opinions", title: "OAG 7301", url: "https://ag.example.gov/7301" });
+    assert.equal(item.type, "document");
+    assert.equal(item.URL, "https://ag.example.gov/7301");
+    assert.equal("container-title" in item, false);
+    assert.equal("URL" in documentItem(doc(), { source: "Michigan Constitution Archive", title: "Art 1" }), false);
+  });
+
+  it("leaves out an address that is not a web address", () => {
+    assert.equal("URL" in documentItem(doc(), { source: MCL, url: "not an address" }), false);
+  });
+
+  it("uses the saved title alone for a record that cannot be found, as a Document", () => {
+    const item = documentItem(doc({ title: "Part 4. Emissions Limitations" }), undefined);
+    assert.equal(item.type, "document");
+    assert.equal(item.title, "Part 4. Emissions Limitations");
+    assert.deepEqual(Object.keys(item).sort(), ["accessed", "id", "title", "type"]);
+  });
+
+  it("uses the saved title alone for a whole chapter or act, as a Statute", () => {
+    const item = documentItem(doc({ docId: null, title: "Act 106 of 1945" }), undefined);
+    assert.equal(item.type, "legislation");
+    assert.equal(item.title, "Act 106 of 1945");
+    assert.equal("URL" in item, false);
+  });
+
+  it("falls back to the saved title when the record's is blank, and to a name when both are", () => {
+    assert.equal(documentItem(doc({ title: "Saved" }), { source: MCL, title: "  " }).title, "Saved");
+    assert.equal(documentItem(doc({ title: " " }), undefined).title, "Untitled");
+  });
+});
+
+describe("exportItems with library documents", () => {
+  const citations = new Map<string, DocumentCitation>([
+    ["rec-1", { source: MCL, title: "380.1201 Board", section_number: "380.1201", url: "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1201" }],
+    ["rec-2", { source: ARTICLES, title: "Right-to-Work in Michigan", url: "https://www.mackinac.org/19442", authors: ["Skorup, Jarrett"], published_date: "2013-05-01" }],
+  ]);
+
+  it("exports documents with links, oldest first, and skips only links", () => {
+    const { items, skipped, combined } = exportItems(
+      [
+        { ...captured, id: "l1", url: "https://example.com/a", addedAt: "2026-11-24T12:00:00+00:00" },
+        { ...captured, id: "l2", url: "New law in Michigan", addedAt: "2026-11-25T12:00:00+00:00" },
+      ],
+      [
+        doc({ id: "d1", docId: "rec-1", addedAt: "2026-11-26T12:00:00+00:00" }),
+        doc({ id: "d2", docId: "rec-2", addedAt: "2026-11-20T12:00:00+00:00" }),
+        doc({ id: "d3", docId: null, title: "Act 1 of 1999", addedAt: "2026-11-27T12:00:00+00:00" }),
+      ],
+      citations
+    );
+    assert.deepEqual(items.map((item) => item.id), ["d2", "l1", "d1", "d3"]);
+    assert.deepEqual(items.map((item) => item.type), ["webpage", "webpage", "legislation", "legislation"]);
+    assert.equal(skipped, 1);
+    assert.equal(combined, 0);
+  });
+
+  it("exports a project that has only library documents", () => {
+    const { items } = exportItems([], [doc({ docId: "rec-1" })], citations);
+    assert.equal(items.length, 1);
+  });
+
+  it("does not fail for a record the library no longer holds", () => {
+    const { items } = exportItems([], [doc({ id: "gone", docId: "missing-record", title: "Old rule" })], citations);
+    assert.deepEqual(items.map((item) => [item.id, item.title, item.type]), [["gone", "Old rule", "document"]]);
+  });
+});
+
+describe("exportItems combining copies", () => {
+  const link = (id: string, url: string, over: Partial<ExportLink> = {}): ExportLink => ({
+    id,
+    url,
+    title: url,
+    addedAt: "2026-11-24T12:00:00+00:00",
+    archive: null,
+    ...over,
+  });
+  const run = (links: ExportLink[], documents: ExportDocument[] = [], citations = new Map<string, DocumentCitation>()) =>
+    exportItems(links, documents, citations);
+
+  it("combines a link saved several times into one item and counts the rest", () => {
+    const { items, combined } = run([
+      link("a", "https://example.com/p"),
+      link("b", "https://example.com/p", { addedAt: "2026-11-25T12:00:00+00:00" }),
+      link("c", "https://example.com/p", { addedAt: "2026-11-26T12:00:00+00:00" }),
+      link("d", "https://example.com/other"),
+    ]);
+    assert.deepEqual(items.map((item) => item.id), ["a", "d"]);
+    assert.equal(combined, 2);
+  });
+
+  it("treats http, www, a trailing slash and host case as the same page", () => {
+    const { items, combined } = run([
+      link("a", "https://example.com/p"),
+      link("b", "http://www.Example.com/p/"),
+      link("c", "example.com/p"),
+    ]);
+    assert.equal(items.length, 1);
+    assert.equal(combined, 2);
+  });
+
+  it("keeps pages apart that differ in query, path case or #fragment", () => {
+    const { items, combined } = run([
+      link("a", "https://www.mackinac.org/S2019-04#regulatory-competition"),
+      link("b", "https://www.mackinac.org/S2019-04#labor"),
+      link("c", "https://www.mackinac.org/S2019-04"),
+      link("d", "https://example.com/a?id=1"),
+      link("e", "https://example.com/a?id=2"),
+      link("f", "https://example.com/A"),
+      link("g", "https://example.com/a"),
+    ]);
+    assert.equal(items.length, 7);
+    assert.equal(combined, 0);
+  });
+
+  it("takes the access date from the oldest copy, and the first real title, author and date from any copy", () => {
+    inZone("UTC", () => {
+      const { items } = run([
+        link("new", "https://example.com/p", { addedAt: "2026-11-26T12:00:00+00:00", title: "Real title", archive: { title: null, author: "Jane Doe", publishedDate: "2026-05-04" } }),
+        link("old", "https://example.com/p", { addedAt: "2026-11-20T12:00:00+00:00" }),
+      ]);
+      assert.equal(items.length, 1);
+      assert.equal(items[0].id, "old");
+      assert.equal(items[0].title, "Real title");
+      assert.deepEqual(items[0].author, [{ literal: "Jane Doe" }]);
+      assert.deepEqual(items[0].issued, { "date-parts": [[2026, 5, 4]] });
+      assert.deepEqual(items[0].accessed, { "date-parts": [[2026, 11, 20]] });
+    });
+  });
+
+  it("keeps the first real title of the oldest copy when the copies are titled differently", () => {
+    const { items } = run([
+      link("b", "https://example.com/p", { addedAt: "2026-11-25T12:00:00+00:00", title: "Second" }),
+      link("a", "https://example.com/p", { addedAt: "2026-11-24T12:00:00+00:00", title: "First" }),
+    ]);
+    assert.equal(items[0].title, "First");
+  });
+
+  it("exports a library document and a link to the same page once, as the library document", () => {
+    const citations = new Map<string, DocumentCitation>([
+      ["rec-1", { source: ARTICLES, title: "Right-to-Work in Michigan", url: "https://www.mackinac.org/19442", authors: ["Skorup, Jarrett"] }],
+    ]);
+    const { items, combined } = run(
+      [link("l", "https://www.mackinac.org/19442/", { addedAt: "2026-11-01T12:00:00+00:00" })],
+      [doc({ id: "d", docId: "rec-1", addedAt: "2026-11-30T12:00:00+00:00" })],
+      citations
+    );
+    assert.equal(items.length, 1);
+    assert.equal(combined, 1);
+    assert.equal(items[0].id, "d");
+    assert.equal(items[0].title, "Right-to-Work in Michigan");
+    assert.deepEqual(items[0].author, [{ family: "Skorup", given: "Jarrett" }]);
+    // The link was saved first.
+    assert.deepEqual(items[0].accessed, localDay("2026-11-01T12:00:00+00:00"));
+  });
+
+  it("keeps two different library records apart when they share an address", () => {
+    // Real: MCL 380.1341 and 380.1341a are two repealed sections with one address.
+    const shared = "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1341a";
+    const citations = new Map<string, DocumentCitation>([
+      ["rec-a", { source: MCL, title: "380.1341 Repealed", section_number: "380.1341", url: shared }],
+      ["rec-b", { source: MCL, title: "380.1341a Repealed", section_number: "380.1341a", url: shared }],
+    ]);
+    const { items, combined } = run([], [doc({ id: "d1", docId: "rec-a" }), doc({ id: "d2", docId: "rec-b" })], citations);
+    assert.deepEqual(items.map((item) => item.section), ["380.1341", "380.1341a"]);
+    assert.equal(combined, 0);
+  });
+
+  it("joins a saved link to the oldest library record that has its address, and no other", () => {
+    const shared = "https://www.mackinac.org/labor";
+    const citations = new Map<string, DocumentCitation>([
+      ["rec-a", { source: ARTICLES, title: "Labor Policy Initiative", url: shared }],
+      ["rec-b", { source: ARTICLES, title: "Another page on the same address", url: shared }],
+    ]);
+    const { items, combined } = run(
+      [link("l", shared, { addedAt: "2026-11-01T12:00:00+00:00" })],
+      [
+        doc({ id: "d1", docId: "rec-a", addedAt: "2026-11-05T12:00:00+00:00" }),
+        doc({ id: "d2", docId: "rec-b", addedAt: "2026-11-06T12:00:00+00:00" }),
+      ],
+      citations
+    );
+    assert.deepEqual(items.map((item) => item.id), ["d1", "d2"]);
+    assert.equal(combined, 1);
+  });
+
+  it("combines one record linked twice, with or without an address", () => {
+    const citations = new Map<string, DocumentCitation>([
+      ["rec-1", { source: MCL, title: "T", url: "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-1-1" }],
+    ]);
+    const { items, combined } = run([], [doc({ id: "d1", docId: "rec-1" }), doc({ id: "d2", docId: "rec-1" })], citations);
+    assert.equal(items.length, 1);
+    assert.equal(combined, 1);
+  });
+
+  it("orders a combined item by its oldest copy", () => {
+    const citations = new Map<string, DocumentCitation>([["rec-1", { source: ARTICLES, title: "Article", url: "https://www.mackinac.org/9047" }]]);
+    const { items } = run(
+      [
+        link("old", "https://www.mackinac.org/9047", { addedAt: "2026-10-01T12:00:00+00:00" }),
+        link("mid", "https://example.com/mid", { addedAt: "2026-11-01T12:00:00+00:00" }),
+      ],
+      [doc({ id: "d1", docId: "rec-1", addedAt: "2026-11-20T12:00:00+00:00" })],
+      citations
+    );
+    assert.deepEqual(items.map((item) => item.id), ["d1", "mid"]);
+  });
+
+  it("exports a project of distinct links exactly as the links-only export did", () => {
+    const links = [
+      captured,
+      { ...captured, id: "l2", url: "boostpanda.ai", title: "boostpanda.ai", archive: null, addedAt: "2026-11-25T12:00:00+00:00" },
+      { ...captured, id: "l3", url: "https://example.com/c", archive: { title: null, author: "By Jane Doe | jdoe@example.com", publishedDate: "2026-05-04" }, addedAt: "2026-11-26T12:00:00+00:00" },
+    ];
+    const { items, skipped, combined } = exportItems(links, [], none);
+    assert.deepEqual(items, links.map((link) => cslItem(link)));
+    assert.equal(skipped, 0);
+    assert.equal(combined, 0);
+  });
+
+  it("combines a record linked twice even when it has no address", () => {
+    const citations = new Map<string, DocumentCitation>([["rec-9", { source: MAC, title: "Rule", rule_start: "R 1.1" }]]);
+    const { items, combined } = run([], [doc({ id: "d1", docId: "rec-9" }), doc({ id: "d2", docId: "rec-9" })], citations);
+    assert.equal(items.length, 1);
+    assert.equal(combined, 1);
+  });
+
+  it("does not combine two different records without an address, or chapters and acts", () => {
+    const citations = new Map<string, DocumentCitation>([
+      ["rec-8", { source: MAC, title: "Rule 8" }],
+      ["rec-9", { source: MAC, title: "Rule 9" }],
+    ]);
+    const { items, combined } = run(
+      [],
+      [doc({ id: "d1", docId: "rec-8" }), doc({ id: "d2", docId: "rec-9" }), doc({ id: "d3", docId: null, title: "Act 1" }), doc({ id: "d4", docId: null, title: "Act 1" })],
+      citations
+    );
+    assert.equal(items.length, 4);
+    assert.equal(combined, 0);
+  });
+
+  it("puts a copy with an unreadable date last without losing the readable access date", () => {
+    const { items } = run([
+      link("x", "https://example.com/p", { addedAt: "not a date" }),
+      link("a", "https://example.com/p", { addedAt: "2026-11-20T12:00:00+00:00" }),
+    ]);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, "a");
+    assert.ok(items[0].accessed);
   });
 });
 
