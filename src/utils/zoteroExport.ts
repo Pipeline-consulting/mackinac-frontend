@@ -6,7 +6,7 @@
  * Tested with node:test, so this file imports only plain helpers.
  */
 
-import { authorNames, isRealAuthor } from "./authors.ts";
+import { authorNames, isMissingValue, isRealAuthor } from "./authors.ts";
 import { duplicateLinkKey, isSaveableLink } from "./savedLinks.ts";
 
 /**
@@ -48,9 +48,11 @@ export interface ExportDocument {
 
 /**
  * The library's details for each linked record, asked in batches of
- * `batchSize` ids (each id once; chapters and acts have none). A record the
- * library cannot find is absent from the map. Any failed batch rejects the
- * whole lookup, so the export stops before a file is made.
+ * `batchSize` ids (each id once; chapters and acts have none), one batch at a
+ * time so a large project does not send them all to the API at once. A
+ * record the library cannot find is absent from the map. A failed batch
+ * rejects the lookup and no later batch is sent, so the export stops before a
+ * file is made.
  */
 export async function citationsInBatches(
   docIds: readonly (string | null)[],
@@ -58,12 +60,13 @@ export async function citationsInBatches(
   batchSize: number
 ): Promise<Map<string, DocumentCitation>> {
   const ids = [...new Set(docIds.filter((id): id is string => !!id))];
-  const batches: string[][] = [];
+  const found = new Map<string, DocumentCitation>();
   for (let start = 0; start < ids.length; start += batchSize) {
-    batches.push(ids.slice(start, start + batchSize));
+    for (const record of await fetchBatch(ids.slice(start, start + batchSize))) {
+      found.set(record.id, record);
+    }
   }
-  const found = await Promise.all(batches.map(fetchBatch));
-  return new Map(found.flat().map((record) => [record.id, record]));
+  return found;
 }
 
 /** What `POST /documents/metadata` returns for one record (PIP-1618). */
@@ -224,7 +227,11 @@ export function oldestFirst<T extends Pick<ExportLink, "id" | "addedAt">>(links:
   return [...links].sort((a, b) => time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-const text = (value: string | null | undefined) => value?.trim() || undefined;
+/** Real text, or undefined for a blank or a missing-value word ("nan": 62 article titles on staging). */
+const text = (value: string | null | undefined) => (value && !isMissingValue(value) ? value.trim() : undefined);
+
+/** The title of a record with none, which a real title on another copy replaces. */
+const UNTITLED = "Untitled";
 
 /**
  * The names of an article's authors as the library stores them, one per entry
@@ -261,7 +268,7 @@ export function documentItem(doc: ExportDocument, citation: DocumentCitation | u
   const item: CslItem = {
     id: doc.id,
     type: doc.docId === null ? "legislation" : "document",
-    title: text(citation?.title) ?? (text(doc.title) || "Untitled"),
+    title: text(citation?.title) ?? text(doc.title) ?? UNTITLED,
   };
   // A whole chapter or act is always one of the Compiled Laws.
   if (doc.docId === null) item["container-title"] = MCL_SOURCE;
@@ -355,20 +362,25 @@ function groupCopies(entries: readonly Entry[]): Group[] {
 
 /**
  * Copies of one source as a single item. A library document is the base when
- * there is one, else the oldest copy. The title, author and date come from
- * the first copy that has each (a link saved with only its address has no
- * real title), and the access date from the oldest copy. `group` is oldest first.
+ * there is one, else the oldest copy. The title comes from the first copy
+ * with a real one (not a link's bare address or the "Untitled" stand-in), and
+ * the access date from the oldest copy. A Web Page also takes its author and
+ * date from the first copy that has each; a law, rule or other library record
+ * keeps its own, so a saved legislature page's byline or date never lands on
+ * a statute. `group` is oldest first.
  */
 function combine(group: readonly Entry[]): CslItem {
   const base = group.find((entry) => entry.library) ?? group[0];
   const copies = [base, ...group.filter((entry) => entry !== base)].map((entry) => entry.item);
   const merged: CslItem = { ...base.item };
-  const title = copies.find((copy) => copy.title !== copy.URL);
+  const title = copies.find((copy) => copy.title !== copy.URL && copy.title !== UNTITLED);
   if (title) merged.title = title.title;
-  const author = copies.find((copy) => copy.author)?.author;
-  if (author) merged.author = author;
-  const issued = copies.find((copy) => copy.issued)?.issued;
-  if (issued) merged.issued = issued;
+  if (merged.type === "webpage") {
+    const author = copies.find((copy) => copy.author)?.author;
+    if (author) merged.author = author;
+    const issued = copies.find((copy) => copy.issued)?.issued;
+    if (issued) merged.issued = issued;
+  }
   const accessed = group.map((entry) => entry.item.accessed).find((day) => day !== undefined);
   if (accessed) merged.accessed = accessed;
   return merged;

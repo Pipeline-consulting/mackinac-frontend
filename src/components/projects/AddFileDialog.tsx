@@ -239,6 +239,9 @@ export function AddFileDialog({
       savingUrlRef.current = false;
       setIsSavingUrl(false);
     }
+    // `addProjectLink` reports its own failure ("Failed to add link") and
+    // returns no id: keep the dialog and the typed address, and archive nothing.
+    if (!linkId) return;
     setUrlInput("");
     setUrlTitle("");
     handleOpenChange(false);

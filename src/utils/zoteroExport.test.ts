@@ -652,14 +652,68 @@ describe("citationsInBatches", () => {
     assert.deepEqual([...found.keys()], ["here"]);
   });
 
-  it("fails the whole lookup when any batch fails, so no file is made", async () => {
+  it("fails the whole lookup when any batch fails, and sends no batch after it", async () => {
     let call = 0;
     const flaky = async (ids: string[]) => {
       call += 1;
       if (call === 2) throw new Error("HTTP 500");
       return ids.map((id) => ({ id, source: MCL }));
     };
-    const ids = Array.from({ length: 150 }, (_, n) => `rec-${n}`);
+    const ids = Array.from({ length: 250 }, (_, n) => `rec-${n}`);
     await assert.rejects(citationsInBatches(ids, flaky, 100), /HTTP 500/);
+    assert.equal(call, 2);
+  });
+
+  it("sends one batch at a time", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const slow = async (ids: string[]) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      return ids.map((id) => ({ id, source: MCL }));
+    };
+    const found = await citationsInBatches(Array.from({ length: 250 }, (_, n) => `rec-${n}`), slow, 100);
+    assert.equal(most, 1);
+    assert.equal(found.size, 250);
+  });
+});
+
+describe("combining a library record with saved links", () => {
+  const legislature = "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1201";
+  const savedPage = (over: Partial<ExportLink> = {}): ExportLink => ({
+    id: "link",
+    url: legislature,
+    title: "Michigan Legislature - Section 380.1201",
+    addedAt: "2026-11-01T12:00:00+00:00",
+    archive: { title: null, author: "Michigan Legislature", publishedDate: "2025-03-01" },
+    ...over,
+  });
+
+  it("keeps a statute's own fields: no author or date from a saved page of it", () => {
+    const citations = new Map<string, DocumentCitation>([["rec-1", { source: MCL, title: "380.1201 Board", section_number: "380.1201", url: legislature }]]);
+    const { items, combined } = exportItems([savedPage()], [doc({ docId: "rec-1" })], citations);
+    assert.equal(combined, 1);
+    assert.equal(items[0].type, "legislation");
+    assert.equal(items[0].title, "380.1201 Board");
+    assert.equal("author" in items[0], false);
+    assert.equal("issued" in items[0], false);
+  });
+
+  it("lets a real title on a saved link replace the Untitled stand-in", () => {
+    const citations = new Map<string, DocumentCitation>([["rec-1", { source: "Michigan Attorney General Opinions", url: "https://ag.example.gov/7301" }]]);
+    const { items } = exportItems(
+      [savedPage({ url: "https://ag.example.gov/7301", title: "Opinion No. 7301", archive: null })],
+      [doc({ docId: "rec-1", title: " " })],
+      citations
+    );
+    assert.equal(items[0].title, "Opinion No. 7301");
+  });
+
+  it("uses the saved title when the record's title is a missing-value word", () => {
+    for (const stored of ["nan", "NaN", "None"]) {
+      assert.equal(documentItem(doc({ title: "Saved title" }), { source: ARTICLES, title: stored }).title, "Saved title", stored);
+    }
   });
 });
