@@ -42,6 +42,12 @@ export interface DocumentMetadataItem {
   department?: string;
   chapter?: string;
   section_number?: string;
+  /** Citation details for the Zotero export (PIP-1618); null when the record has none. */
+  url?: string | null;
+  published_date?: string | null;
+  authors?: string[];
+  rule_start?: string | null;
+  rule_end?: string | null;
 }
 
 export interface DocumentMetadataResponse {

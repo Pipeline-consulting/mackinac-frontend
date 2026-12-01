@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { captureFailureMessage, isSameLink, isSaveableLink, linkMatchKey, projectsWithLink } from "./savedLinks.ts";
+import {
+  captureFailureMessage,
+  duplicateLinkKey,
+  findSavedLink,
+  isSameLink,
+  isSaveableLink,
+  linkMatchKey,
+  projectsWithLink,
+} from "./savedLinks.ts";
 
 describe("isSaveableLink", () => {
   it("saves absolute web addresses only", () => {
@@ -32,6 +40,62 @@ describe("linkMatchKey / isSameLink", () => {
 
   it("leaves an unparseable address as written", () => {
     assert.equal(linkMatchKey(" not a url "), "not a url");
+  });
+});
+
+describe("duplicateLinkKey", () => {
+  const same = (a: string, b: string) => duplicateLinkKey(a) === duplicateLinkKey(b);
+
+  it("ignores the scheme, www., host case, a trailing slash and spaces around the text", () => {
+    for (const other of [
+      "http://example.com/a",
+      "https://www.example.com/a",
+      "HTTP://WWW.Example.COM/a/",
+      "example.com/a",
+      "www.example.com/a",
+      "  https://example.com/a  ",
+    ]) {
+      assert.equal(same("https://example.com/a", other), true, other);
+    }
+    assert.equal(same("https://example.com/", "example.com"), true);
+  });
+
+  it("keeps the query, the #fragment and the path's case", () => {
+    assert.equal(same("https://example.com/a?id=1", "https://example.com/a?id=2"), false);
+    assert.equal(same("https://www.mackinac.org/S2019-04#labor", "https://www.mackinac.org/S2019-04#regulatory-competition"), false);
+    assert.equal(same("https://www.mackinac.org/S2019-04#labor", "https://www.mackinac.org/S2019-04"), false);
+    assert.equal(same("https://example.com/a", "https://example.com/A"), false);
+    assert.equal(same("https://example.com/a", "https://example.com/b"), false);
+    assert.equal(same("https://example.com/a", "https://other.com/a"), false);
+  });
+
+  it("compares text that is not a web address as written, in lower case", () => {
+    assert.equal(same("New law in Michigan", "new law in michigan "), true);
+    assert.equal(same("New law in Michigan", "New law"), false);
+    assert.equal(same("mailto:a@example.com", "https://example.com"), false);
+    assert.equal(same("example.com:99999/page", "example.com"), false);
+    assert.equal(same("", "   "), true);
+  });
+});
+
+describe("findSavedLink", () => {
+  const links = [
+    { url: "https://example.com/a", title: "Newer copy", addedAt: "2026-11-25T12:00:00+00:00" },
+    { url: "http://www.example.com/a/", title: "Older copy", addedAt: "2026-11-20T12:00:00+00:00" },
+    { url: "https://example.com/b", title: "Other", addedAt: "2026-11-01T12:00:00+00:00" },
+  ];
+
+  it("finds the earliest-saved copy under any spelling of the address", () => {
+    assert.equal(findSavedLink(links, "example.com/a")?.title, "Older copy");
+    assert.equal(findSavedLink(links, "https://example.com/b#top"), undefined);
+    assert.equal(findSavedLink(links, "https://example.com/c"), undefined);
+    assert.equal(findSavedLink([], "https://example.com/a"), undefined);
+  });
+
+  it("does not change the list it searches", () => {
+    const before = links.map((link) => link.title);
+    findSavedLink(links, "https://example.com/a");
+    assert.deepEqual(links.map((link) => link.title), before);
   });
 });
 
