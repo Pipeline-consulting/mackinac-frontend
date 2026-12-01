@@ -48,7 +48,6 @@ export interface DocumentMetadataItem {
   authors?: string[];
   rule_start?: string | null;
   rule_end?: string | null;
-  act_name?: string | null;
 }
 
 export interface DocumentMetadataResponse {

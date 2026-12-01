@@ -698,7 +698,8 @@ export default function ProjectDetailPage() {
         return;
       }
       const combinedNote =
-        combined === 0 ? "" : ` ${combined} duplicate ${combined === 1 ? "link was" : "links were"} combined.`;
+        // A copy can be a link saved twice or a library document linked twice.
+        combined === 0 ? "" : ` ${combined} ${combined === 1 ? "duplicate was" : "duplicates were"} combined.`;
       const skippedNote =
         skipped === 0
           ? ""

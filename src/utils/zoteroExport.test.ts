@@ -360,11 +360,23 @@ describe("documentItem", () => {
     assert.deepEqual(Object.keys(item).sort(), ["accessed", "id", "title", "type"]);
   });
 
-  it("uses the saved title alone for a whole chapter or act, as a Statute", () => {
+  it("exports a whole chapter or act as a Statute of the Compiled Laws, with its saved title", () => {
     const item = documentItem(doc({ docId: null, title: "Act 106 of 1945" }), undefined);
     assert.equal(item.type, "legislation");
     assert.equal(item.title, "Act 106 of 1945");
+    assert.equal(item["container-title"], MCL);
     assert.equal("URL" in item, false);
+  });
+
+  it("cleans each author as the reader does before splitting last and first name", () => {
+    const authors = (names: string[]) => documentItem(doc(), { source: ARTICLES, authors: names }).author;
+    assert.deepEqual(authors(["Skorup, nan"]), [{ literal: "Skorup" }]);
+    assert.deepEqual(authors(["Jarrett Skorup, nan"]), [{ literal: "Jarrett Skorup" }]);
+    assert.deepEqual(authors(["Glaser , Peter  S."]), [{ family: "Glaser", given: "Peter S." }]);
+    assert.deepEqual(authors(["O&#8217;Brien, Pat"]), [{ family: "O’Brien", given: "Pat" }]);
+    // A space in the last name is common ("De Alessi, Michael"): still last, first.
+    assert.deepEqual(authors(["De Alessi, Michael"]), [{ family: "De Alessi", given: "Michael" }]);
+    assert.equal(documentItem(doc(), { source: ARTICLES, authors: ["nan,", "N&#47;A"] }).author, undefined);
   });
 
   it("falls back to the saved title when the record's is blank, and to a name when both are", () => {

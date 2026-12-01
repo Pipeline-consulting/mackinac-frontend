@@ -88,6 +88,9 @@ export function AddFileDialog({
   const [urlTitle, setUrlTitle] = useState("");
   // The saved link the typed address repeats, while the user is asked what to do.
   const [duplicateOf, setDuplicateOf] = useState<{ title: string; addedAt: string } | null>(null);
+  // A save in flight: a second click before it lands would save the link twice.
+  const [isSavingUrl, setIsSavingUrl] = useState(false);
+  const savingUrlRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -215,13 +218,22 @@ export function AddFileDialog({
   };
 
   const saveUrl = async () => {
-    if (!urlInput.trim()) return;
+    // The ref, not the state: a double click lands before the state updates.
+    if (!urlInput.trim() || savingUrlRef.current) return;
 
     const url = urlInput.trim();
     const title = urlTitle.trim() || url;
-    
+
     // Immediately add the link with pending status and close the modal
-    const linkId = await onUrlAdd(url, title);
+    savingUrlRef.current = true;
+    setIsSavingUrl(true);
+    let linkId: string;
+    try {
+      linkId = await onUrlAdd(url, title);
+    } finally {
+      savingUrlRef.current = false;
+      setIsSavingUrl(false);
+    }
     setUrlInput("");
     setUrlTitle("");
     handleOpenChange(false);
@@ -445,10 +457,16 @@ export function AddFileDialog({
                     )}
                   </p>
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" onClick={() => void saveUrl()}>
+                    <Button type="button" size="sm" disabled={isSavingUrl} onClick={() => void saveUrl()}>
                       Add anyway
                     </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setDuplicateOf(null)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isSavingUrl}
+                      onClick={() => setDuplicateOf(null)}
+                    >
                       Cancel
                     </Button>
                   </div>
@@ -461,7 +479,7 @@ export function AddFileDialog({
                   </p>
                   <Button
                     onClick={handleAddUrl}
-                    disabled={!urlInput.trim()}
+                    disabled={!urlInput.trim() || isSavingUrl}
                     className="w-full"
                   >
                     <Archive className="h-4 w-4 mr-2" />

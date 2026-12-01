@@ -109,8 +109,13 @@ export async function downloadProjectForZotero(
   projectId: string,
   projectTitle: string
 ): Promise<{ exported: number; skipped: number; combined: number }> {
-  const [links, documents] = await Promise.all([fetchLinksForExport(projectId), fetchDocumentsForExport(projectId)]);
-  const citations = await fetchCitations(documents.map((doc) => doc.docId));
+  // The library is asked as soon as the documents are known, not after the links too.
+  const [links, [documents, citations]] = await Promise.all([
+    fetchLinksForExport(projectId),
+    fetchDocumentsForExport(projectId).then(
+      async (docs) => [docs, await fetchCitations(docs.map((doc) => doc.docId))] as const
+    ),
+  ]);
   const { items, skipped, combined } = exportItems(links, documents, citations);
   if (items.length > 0) {
     const json = `${JSON.stringify(items, null, 2)}\n`;

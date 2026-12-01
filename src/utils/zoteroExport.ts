@@ -208,12 +208,15 @@ const text = (value: string | null | undefined) => value?.trim() || undefined;
 
 /**
  * The names of an article's authors as the library stores them, one per entry
- * ("Van Beek, Michael"): last name, then first. Any other shape stays as
- * written, which also keeps a name Zotero would split wrongly whole.
+ * ("Van Beek, Michael"): last name, then first. On staging 17,764 of 17,817
+ * names have that one comma, including 801 with a space in the last name, so
+ * a space does not mean "First Last". Each is cleaned as the reader cleans a
+ * byline (`authorNames`: "Skorup, nan" is "Skorup", entities decoded), with
+ * runs of spaces closed ("Glaser , Peter  S."). Any other shape stays whole.
  */
 function articleAuthors(names: readonly string[] | null | undefined): CslAuthor[] {
-  return (names ?? []).filter(isRealAuthor).map((raw) => {
-    const name = raw.trim();
+  return authorNames(names ?? []).map((raw) => {
+    const name = raw.replace(/\s+/g, " ").trim();
     const [family, given, ...rest] = name.split(",").map((part) => part.trim());
     return family && given && rest.length === 0 ? { family, given } : { literal: name };
   });
@@ -240,6 +243,8 @@ export function documentItem(doc: ExportDocument, citation: DocumentCitation | u
     type: doc.docId === null ? "legislation" : "document",
     title: text(citation?.title) ?? (text(doc.title) || "Untitled"),
   };
+  // A whole chapter or act is always one of the Compiled Laws.
+  if (doc.docId === null) item["container-title"] = MCL_SOURCE;
   // A rule has no address of its own, and none is made up.
   const address = citation?.url ? webAddress(citation.url) : null;
   if (address) item.URL = address;
@@ -307,12 +312,17 @@ function groupCopies(entries: readonly Entry[]): Group[] {
     }
   }
 
+  // Each page's oldest library record, keyed once rather than per link.
+  const recordByAddress = new Map<string, Group>();
+  for (const group of libraryGroups) {
+    const url = group[0].item.URL;
+    if (url === undefined) continue;
+    const key = duplicateLinkKey(url);
+    if (!recordByAddress.has(key)) recordByAddress.set(key, group);
+  }
   const groups: Group[] = [...libraryGroups];
   for (const [key, linkGroup] of linkGroups) {
-    const record = libraryGroups.find((group) => {
-      const url = group[0].item.URL;
-      return url !== undefined && duplicateLinkKey(url) === key;
-    });
+    const record = recordByAddress.get(key);
     if (record) record.push(...linkGroup);
     else groups.push(linkGroup);
   }
