@@ -6,8 +6,8 @@
  * Tested with node:test, so this file imports only plain helpers.
  */
 
-import { authorNames, isRealAuthor } from "./authors.ts";
-import { isSaveableLink } from "./savedLinks.ts";
+import { authorNames, isMissingValue, isRealAuthor } from "./authors.ts";
+import { duplicateLinkKey, isSaveableLink } from "./savedLinks.ts";
 
 /**
  * What the capture of a link's page recorded (`url_archives`). Its description
@@ -29,20 +29,79 @@ export interface ExportLink {
   archive: ExportArchive | null;
 }
 
+/**
+ * A library document linked to a project (`project_linked_documents`). The
+ * row holds only what was known when it was linked; the record's own citation
+ * details come from `DocumentCitation`.
+ */
+export interface ExportDocument {
+  id: string;
+  /** Null for a whole chapter or act, which is no one record. */
+  docId: string | null;
+  title: string;
+  /** When the document was linked, as the database writes it. */
+  addedAt: string;
+  sectionNumber: string | null;
+  ruleStart: string | null;
+  ruleEnd: string | null;
+}
+
+/**
+ * The library's details for each linked record, asked in batches of
+ * `batchSize` ids (each id once; chapters and acts have none), one batch at a
+ * time so a large project does not send them all to the API at once. A
+ * record the library cannot find is absent from the map. A failed batch
+ * rejects the lookup and no later batch is sent, so the export stops before a
+ * file is made.
+ */
+export async function citationsInBatches(
+  docIds: readonly (string | null)[],
+  fetchBatch: (ids: string[]) => Promise<ReadonlyArray<DocumentCitation & { id: string }>>,
+  batchSize: number
+): Promise<Map<string, DocumentCitation>> {
+  const ids = [...new Set(docIds.filter((id): id is string => !!id))];
+  const found = new Map<string, DocumentCitation>();
+  for (let start = 0; start < ids.length; start += batchSize) {
+    for (const record of await fetchBatch(ids.slice(start, start + batchSize))) {
+      found.set(record.id, record);
+    }
+  }
+  return found;
+}
+
+/** What `POST /documents/metadata` returns for one record (PIP-1618). */
+export interface DocumentCitation {
+  source: string;
+  title?: string | null;
+  section_number?: string | null;
+  url?: string | null;
+  published_date?: string | null;
+  authors?: string[] | null;
+  rule_start?: string | null;
+  rule_end?: string | null;
+}
+
 interface CslDate {
   "date-parts": [number[]];
 }
 
-interface CslItem {
+type CslAuthor = { literal: string } | { family: string; given: string };
+
+export interface CslItem {
   id: string;
-  type: "webpage";
+  type: "webpage" | "legislation" | "document";
   title: string;
-  URL: string;
-  author?: Array<{ literal: string }>;
+  URL?: string;
+  author?: CslAuthor[];
   issued?: CslDate;
   accessed?: CslDate;
   "container-title"?: string;
+  section?: string;
 }
+
+const MCL_SOURCE = "Michigan Compiled Laws";
+const MAC_SOURCE = "Michigan Administrative Code";
+const ARTICLES_SOURCE = "Mackinac Website Publications/Articles";
 
 const DATE_ONLY = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 // A full date with a time and an optional zone: a publication date is a day,
@@ -168,10 +227,191 @@ export function oldestFirst<T extends Pick<ExportLink, "id" | "addedAt">>(links:
   return [...links].sort((a, b) => time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** The file's items, in the order given, and how many links had no web address. */
-export function cslItems(links: readonly ExportLink[]): { items: CslItem[]; skipped: number } {
-  const items = links.map(cslItem).filter((item): item is CslItem => item !== null);
-  return { items, skipped: links.length - items.length };
+/** Real text, or undefined for a blank or a missing-value word ("nan": 62 article titles on staging). */
+const text = (value: string | null | undefined) => (value && !isMissingValue(value) ? value.trim() : undefined);
+
+/** The title of a record with none, which a real title on another copy replaces. */
+const UNTITLED = "Untitled";
+
+/**
+ * The names of an article's authors as the library stores them, one per entry
+ * ("Van Beek, Michael"): last name, then first. On staging 17,764 of 17,817
+ * names have that one comma, including 801 with a space in the last name, so
+ * a space does not mean "First Last". Each is cleaned as the reader cleans a
+ * byline (`authorNames`: "Skorup, nan" is "Skorup", entities decoded), with
+ * runs of spaces closed ("Glaser , Peter  S."). Any other shape stays whole.
+ */
+function articleAuthors(names: readonly string[] | null | undefined): CslAuthor[] {
+  return authorNames(names ?? []).map((raw) => {
+    const name = raw.replace(/\s+/g, " ").trim();
+    const [family, given, ...rest] = name.split(",").map((part) => part.trim());
+    return family && given && rest.length === 0 ? { family, given } : { literal: name };
+  });
+}
+
+/** "R 285.537.1-R 285.537.4", the way the Library lists a rule's range. */
+function ruleRange(start: string | undefined, end: string | undefined): string | undefined {
+  if (!start) return end;
+  return end && end !== start ? `${start}-${end}` : start;
+}
+
+/**
+ * One linked library document as a CSL item, from the record `citation`
+ * describes (undefined when the project holds a whole chapter or act, or the
+ * record can no longer be found). The record's own source decides the type,
+ * not the row's `source_type`, which is "mcl" for an article saved from the
+ * reader. A law or rule is a Zotero Statute, an article a Web Page, any other
+ * record a Document; a record that cannot be found is a Document with its
+ * saved title, and a chapter or act a Statute with its saved title.
+ */
+export function documentItem(doc: ExportDocument, citation: DocumentCitation | undefined): CslItem {
+  const item: CslItem = {
+    id: doc.id,
+    type: doc.docId === null ? "legislation" : "document",
+    title: text(citation?.title) ?? text(doc.title) ?? UNTITLED,
+  };
+  // A whole chapter or act is always one of the Compiled Laws.
+  if (doc.docId === null) item["container-title"] = MCL_SOURCE;
+  // A rule has no address of its own, and none is made up.
+  const address = citation?.url ? webAddress(citation.url) : null;
+  if (address) item.URL = address;
+
+  if (citation?.source === MCL_SOURCE || citation?.source === MAC_SOURCE) {
+    item.type = "legislation";
+    item["container-title"] = citation.source;
+    const section =
+      citation.source === MCL_SOURCE
+        ? (text(citation.section_number) ?? text(doc.sectionNumber))
+        : ruleRange(text(citation.rule_start) ?? text(doc.ruleStart), text(citation.rule_end) ?? text(doc.ruleEnd));
+    if (section) item.section = section;
+  } else if (citation?.source === ARTICLES_SOURCE) {
+    item.type = "webpage";
+    const host = address ? new URL(address).hostname : null;
+    if (host) item["container-title"] = host.replace(/^www\./i, "");
+    const authors = articleAuthors(citation.authors);
+    if (authors.length > 0) item.author = authors;
+    const issued = publishedDate(citation.published_date, host);
+    if (issued) item.issued = issued;
+  }
+  const accessed = localDay(doc.addedAt);
+  if (accessed) item.accessed = accessed;
+  return item;
+}
+
+interface Entry {
+  id: string;
+  item: CslItem;
+  addedAt: string;
+  library: boolean;
+  docId: string | null;
+}
+
+/** Copies of one source, each group oldest first. */
+type Group = Entry[];
+
+/**
+ * Sorts the entries into copies of one source. Two saved links are the same
+ * when they address the same page. Two library documents are the same only
+ * when they are the same record: different records can share an address (on
+ * staging, 127 pairs of MCL sections, such as 380.1341 and 380.1341a, which
+ * are both repealed), and merging them would drop a section. A saved link
+ * joins the library document whose page it addresses, the oldest such one.
+ */
+function groupCopies(entries: readonly Entry[]): Group[] {
+  const libraryGroups: Group[] = [];
+  const byRecord = new Map<string, Group>();
+  const linkGroups = new Map<string, Group>();
+  for (const entry of oldestFirst(entries)) {
+    if (entry.library) {
+      const group = entry.docId ? byRecord.get(entry.docId) : undefined;
+      if (group) {
+        group.push(entry);
+      } else {
+        const next = [entry];
+        libraryGroups.push(next);
+        if (entry.docId) byRecord.set(entry.docId, next);
+      }
+    } else {
+      const key = duplicateLinkKey(entry.item.URL ?? "");
+      const group = linkGroups.get(key);
+      if (group) group.push(entry);
+      else linkGroups.set(key, [entry]);
+    }
+  }
+
+  // Each page's oldest library record, keyed once rather than per link.
+  const recordByAddress = new Map<string, Group>();
+  for (const group of libraryGroups) {
+    const url = group[0].item.URL;
+    if (url === undefined) continue;
+    const key = duplicateLinkKey(url);
+    if (!recordByAddress.has(key)) recordByAddress.set(key, group);
+  }
+  const groups: Group[] = [...libraryGroups];
+  for (const [key, linkGroup] of linkGroups) {
+    const record = recordByAddress.get(key);
+    if (record) record.push(...linkGroup);
+    else groups.push(linkGroup);
+  }
+  // Oldest copy first within a group, and the groups by their oldest copy.
+  const ordered = groups.map((group) => oldestFirst(group));
+  return oldestFirst(ordered.map((group) => ({ id: group[0].id, addedAt: group[0].addedAt, group }))).map(
+    (head) => head.group
+  );
+}
+
+/**
+ * Copies of one source as a single item. A library document is the base when
+ * there is one, else the oldest copy. The title comes from the first copy
+ * with a real one (not a link's bare address or the "Untitled" stand-in), and
+ * the access date from the oldest copy. A Web Page also takes its author and
+ * date from the first copy that has each; a law, rule or other library record
+ * keeps its own, so a saved legislature page's byline or date never lands on
+ * a statute. `group` is oldest first.
+ */
+function combine(group: readonly Entry[]): CslItem {
+  const base = group.find((entry) => entry.library) ?? group[0];
+  const copies = [base, ...group.filter((entry) => entry !== base)].map((entry) => entry.item);
+  const merged: CslItem = { ...base.item };
+  const title = copies.find((copy) => copy.title !== copy.URL && copy.title !== UNTITLED);
+  if (title) merged.title = title.title;
+  if (merged.type === "webpage") {
+    const author = copies.find((copy) => copy.author)?.author;
+    if (author) merged.author = author;
+    const issued = copies.find((copy) => copy.issued)?.issued;
+    if (issued) merged.issued = issued;
+  }
+  const accessed = group.map((entry) => entry.item.accessed).find((day) => day !== undefined);
+  if (accessed) merged.accessed = accessed;
+  return merged;
+}
+
+/**
+ * The file's items: a project's saved links and linked library documents,
+ * oldest first, with copies of one source combined. Returns how many links
+ * had no web address (left out) and how many copies were folded into another.
+ * `citations` is keyed by library record id.
+ */
+export function exportItems(
+  links: readonly ExportLink[],
+  documents: readonly ExportDocument[],
+  citations: ReadonlyMap<string, DocumentCitation>
+): { items: CslItem[]; skipped: number; combined: number } {
+  const entries: Entry[] = [];
+  let skipped = 0;
+  for (const link of links) {
+    const item = cslItem(link);
+    if (item) entries.push({ id: link.id, item, addedAt: link.addedAt, library: false, docId: null });
+    else skipped += 1;
+  }
+  for (const doc of documents) {
+    const citation = doc.docId ? citations.get(doc.docId) : undefined;
+    entries.push({ id: doc.id, item: documentItem(doc, citation), addedAt: doc.addedAt, library: true, docId: doc.docId });
+  }
+
+  const groups = groupCopies(entries);
+  const items = groups.map((group) => (group.length === 1 ? group[0].item : combine(group)));
+  return { items, skipped, combined: entries.length - groups.length };
 }
 
 /** "school-choice-research-zotero.json", from the project's title. */
