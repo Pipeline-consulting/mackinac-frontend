@@ -8,11 +8,23 @@ import { WebsiteViewerPanel } from "@/components/projects/WebsiteViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
+import { LinkActionsProvider } from "@/contexts/LinkActionsContext";
 import { Download, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import type { ResourceTabType } from "@/types/resourceTab";
 
 export default function ResourcePopoutPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  // A popped-out resource is still the project's: its links offer "Save to project" (PIP-522).
+  if (!projectId) return <ResourcePopout />;
+  return (
+    <LinkActionsProvider projectId={projectId}>
+      <ResourcePopout />
+    </LinkActionsProvider>
+  );
+}
+
+function ResourcePopout() {
   const { projectId } = useParams<{ projectId: string }>();
   const [searchParams] = useSearchParams();
 

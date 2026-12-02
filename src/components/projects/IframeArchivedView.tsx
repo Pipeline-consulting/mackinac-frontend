@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, ShieldAlert, ExternalLink, X } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
+import { LinkActionMenu, type LinkActionTarget } from "@/components/LinkActionMenu";
 import { ZoomControls } from "@/components/ZoomControls";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +22,7 @@ import {
   prepareSnapshotHtml,
   safeRemoveEventListener,
 } from "@/utils/iframeSnapshotUtils";
+import { fragmentId, linkTitle } from "@/utils/linkActions";
 
 const HIGHLIGHT_ATTR = "data-mc-highlight-id";
 
@@ -106,7 +108,9 @@ export function IframeArchivedView({
   const [editingHighlightId, setEditingHighlightId] =
     useState<string | null>(null);
 
-  const [linkTooltip, setLinkTooltip] = useState<{ href: string; x: number; y: number } | null>(null);
+  // The menu of a clicked link: "Open in new tab" and, in a project, "Save to project" (PIP-522).
+  const [linkTooltip, setLinkTooltip] = useState<LinkActionTarget | null>(null);
+  const closeLinkMenu = useCallback(() => setLinkTooltip(null), []);
   const [zoom, setZoom] = useState(1.0);
 
   // ────────────────────────────────────────────────────────────────────────
@@ -289,9 +293,51 @@ export function IframeArchivedView({
     const linkEl = target?.closest?.("a") as HTMLAnchorElement | null;
     if (!linkEl) return;
     const rawHref = linkEl.getAttribute("href");
-    if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript")) return;
+    if (!rawHref || rawHref.startsWith("javascript")) return;
+    // A jump link ("#notes", a table of contents). The snapshot's <base> makes
+    // it an address on the original site, so left alone the frame navigates
+    // there and shows an error page in place of the saved page (PIP-440). Scroll
+    // to the section inside the saved page instead.
+    if (rawHref.startsWith("#")) {
+      event.preventDefault();
+      const doc = linkEl.ownerDocument;
+      const id = fragmentId(rawHref);
+      const section = id ? (doc.getElementById(id) ?? doc.getElementsByName(id)[0]) : null;
+      if (section) section.scrollIntoView();
+      else if (!id || id.toLowerCase() === "top") doc.defaultView?.scrollTo(0, 0);
+      return;
+    }
     // Prevent the iframe from navigating itself when a link is clicked.
     event.preventDefault();
+    // Cmd/Ctrl/Shift-click asks for a new tab, which the sandbox (no
+    // allow-popups) will not open from inside the frame.
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      window.open(linkEl.href, "_blank", "noopener,noreferrer");
+      return;
+    }
+    // Enter on a focused link clicks it without a mouse press: open the menu
+    // at the link, and give the link its focus back when the menu closes.
+    if (event.detail === 0) {
+      const linkRect = linkEl.getBoundingClientRect();
+      const iframeRect = iframeRef.current?.getBoundingClientRect();
+      setLinkTooltip({
+        href: linkEl.href,
+        title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent),
+        x: (iframeRect?.left ?? 0) + linkRect.left + linkRect.width / 2,
+        y: (iframeRect?.top ?? 0) + linkRect.bottom,
+        opener: linkEl,
+      });
+    }
+  }, []);
+
+  // A middle click asks for a new tab, which the sandbox will not open itself.
+  const handleIframeAuxClick = useCallback((event: MouseEvent) => {
+    if (event.button !== 1) return;
+    const linkEl = (event.target as HTMLElement | null)?.closest?.("a") as HTMLAnchorElement | null;
+    const rawHref = linkEl?.getAttribute("href");
+    if (!linkEl || !rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript")) return;
+    event.preventDefault();
+    window.open(linkEl.href, "_blank", "noopener,noreferrer");
   }, []);
 
   const handleIframeMouseDown = useCallback((event: MouseEvent) => {
@@ -301,19 +347,30 @@ export function IframeArchivedView({
     if (linkEl) {
       const href = linkEl.href;
       const rawHref = linkEl.getAttribute("href");
-      if (href && rawHref && !rawHref.startsWith("#") && !rawHref.startsWith("javascript")) {
+      const plainLeftClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey;
+      // A plain left click opens the menu. A right click keeps the browser's
+      // own link menu, and a modified or middle click opens a new tab.
+      if (plainLeftClick && href && rawHref && !rawHref.startsWith("#") && !rawHref.startsWith("javascript")) {
         event.preventDefault();
         event.stopPropagation();
         const iframe = iframeRef.current;
         const iframeRect = iframe?.getBoundingClientRect();
         setLinkTooltip({
           href,
+          title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent),
           x: (iframeRect?.left ?? 0) + event.clientX,
           y: (iframeRect?.top ?? 0) + event.clientY,
         });
         return;
       }
+      // Any other press on a link is not a click on its highlight.
+      setLinkTooltip(null);
+      return;
     }
+
+    // A click anywhere else in the page puts the link menu away (clicks outside
+    // the iframe do it through the menu's own listener).
+    setLinkTooltip(null);
 
     const markEl = target?.closest?.(
       `[${HIGHLIGHT_ATTR}]`,
@@ -339,8 +396,9 @@ export function IframeArchivedView({
 
   const handleIframeScroll = useCallback(() => {
     // Tooltip coordinates were captured at selection time — invalidate them
-    // on scroll instead of trying to re-track.
+    // on scroll instead of trying to re-track. The link menu too.
     dismissTooltip();
+    setLinkTooltip(null);
   }, [dismissTooltip]);
 
   // Wire up listeners + apply highlights once the iframe document is ready
@@ -356,6 +414,7 @@ export function IframeArchivedView({
     doc.addEventListener("mouseup", handleIframeMouseUp);
     doc.addEventListener("mousedown", handleIframeMouseDown);
     doc.addEventListener("click", handleIframeClick);
+    doc.addEventListener("auxclick", handleIframeAuxClick);
     // Listen on the iframe document (not contentWindow) so cleanup stays
     // same-origin even if the frame later navigates cross-origin.
     doc.addEventListener("scroll", handleIframeScroll, true);
@@ -369,6 +428,7 @@ export function IframeArchivedView({
       safeRemoveEventListener(doc, "mouseup", handleIframeMouseUp);
       safeRemoveEventListener(doc, "mousedown", handleIframeMouseDown);
       safeRemoveEventListener(doc, "click", handleIframeClick);
+      safeRemoveEventListener(doc, "auxclick", handleIframeAuxClick);
       safeRemoveEventListener(doc, "scroll", handleIframeScroll, true);
     };
     // `highlightsKey` is in the dep list so listeners + marks refresh whenever
@@ -382,6 +442,7 @@ export function IframeArchivedView({
     handleIframeMouseUp,
     handleIframeMouseDown,
     handleIframeClick,
+    handleIframeAuxClick,
     handleIframeScroll,
   ]);
 
@@ -410,18 +471,6 @@ export function IframeArchivedView({
     }
     styleEl.textContent = `:root { zoom: ${zoom} !important; }`;
   }, [zoom, iframeReady]);
-
-  // Dismiss link tooltip on outside click.
-  useEffect(() => {
-    if (!linkTooltip) return;
-    const dismiss = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-link-tooltip]")) {
-        setLinkTooltip(null);
-      }
-    };
-    document.addEventListener("mousedown", dismiss);
-    return () => document.removeEventListener("mousedown", dismiss);
-  }, [linkTooltip]);
 
   // ────────────────────────────────────────────────────────────────────────
   // Tooltip → drawer transition handlers
@@ -499,31 +548,13 @@ export function IframeArchivedView({
       </div>
 
       {linkTooltip && (
-        <div
-          data-link-tooltip
-          className="fixed z-50 pointer-events-none"
-          style={{ left: linkTooltip.x, top: linkTooltip.y, transform: "translateX(-50%)" }}
-        >
-          <div className="pointer-events-auto bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1">
-            <button
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-foreground hover:bg-muted rounded-md transition-colors"
-              onClick={() => {
-                window.open(linkTooltip.href, "_blank", "noopener,noreferrer");
-                setLinkTooltip(null);
-              }}
-            >
-              <ExternalLink className="h-4 w-4" />
-              <span>Open in new tab</span>
-            </button>
-            <div className="w-px h-5 bg-border" />
-            <button
-              className="flex items-center px-1.5 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
-              onClick={() => setLinkTooltip(null)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <LinkActionMenu
+          // A new menu for each click, so one link's save in progress never shows on another.
+          key={`${linkTooltip.href}@${linkTooltip.x},${linkTooltip.y}`}
+          target={linkTooltip}
+          projectId={defaultProjectId}
+          onClose={closeLinkMenu}
+        />
       )}
 
       {selectedText && tooltipPosition && (

@@ -1,6 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { LinkActionMenu, type LinkActionTarget } from "@/components/LinkActionMenu";
+import { useLinkActionsProject } from "@/contexts/LinkActionsContext";
 import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 import { buildCopyPayload } from "@/utils/chatCopy";
+import { linkTitle } from "@/utils/linkActions";
 
 interface DocumentLinkWrapperProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "onAuxClick" | "onCopy"> {
@@ -10,6 +13,8 @@ interface DocumentLinkWrapperProps
 
 /**
  * Intercepts clicks on external http(s) anchors and opens them in ResourcePanel.
+ * Inside a project's saved resource (LinkActionsProvider, PIP-522) a click opens
+ * a small menu instead, "Open in new tab" and "Save to project", at the link.
  *
  * Preserves the previous new-tab flow for:
  * - Cmd/Ctrl + click
@@ -24,6 +29,9 @@ interface DocumentLinkWrapperProps
  */
 export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLinkWrapperProps) {
   const resourcePanel = useOptionalResourcePanel();
+  const savedResourceProject = useLinkActionsProject();
+  const [menu, setMenu] = useState<LinkActionTarget | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
@@ -53,6 +61,20 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
         link.textContent?.trim() ||
         undefined;
 
+      if (savedResourceProject) {
+        // A click from the keyboard (Enter on the link) has no position: use the link's.
+        const rect = link.getBoundingClientRect();
+        const fromKeyboard = e.detail === 0;
+        setMenu({
+          href,
+          title: linkTitle(title),
+          x: fromKeyboard ? rect.left + rect.width / 2 : e.clientX,
+          y: fromKeyboard ? rect.bottom : e.clientY,
+          opener: link,
+        });
+        return;
+      }
+
       if (resourcePanel) {
         resourcePanel.openResource({ url: href, title, opener: link });
         return;
@@ -61,7 +83,7 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
       // Fallback when provider is unavailable
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    [resourcePanel]
+    [resourcePanel, savedResourceProject]
   );
 
   const handleAuxClick = useCallback((e: React.MouseEvent) => {
@@ -99,6 +121,15 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
       onCopy={handleCopy}
     >
       {children}
+      {menu && savedResourceProject && (
+        <LinkActionMenu
+          // A new menu for each click, so one link's save in progress never shows on another.
+          key={`${menu.href}@${menu.x},${menu.y}`}
+          target={menu}
+          projectId={savedResourceProject}
+          onClose={closeMenu}
+        />
+      )}
     </div>
   );
 }
