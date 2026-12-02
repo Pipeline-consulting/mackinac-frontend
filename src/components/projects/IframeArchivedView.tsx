@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { LinkActionMenu, type LinkActionTarget } from "@/components/LinkActionMenu";
 import { ZoomControls } from "@/components/ZoomControls";
+import { useLinkActionsProject } from "@/contexts/LinkActionsContext";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -109,6 +110,8 @@ export function IframeArchivedView({
     useState<string | null>(null);
 
   // The menu of a clicked link: "Open in new tab" and, in a project, "Save to project" (PIP-522).
+  // The project a link is saved to: the same one the other viewers' links use.
+  const linkActionsProject = useLinkActionsProject();
   const [linkTooltip, setLinkTooltip] = useState<LinkActionTarget | null>(null);
   const closeLinkMenu = useCallback(() => setLinkTooltip(null), []);
   const [zoom, setZoom] = useState(1.0);
@@ -122,6 +125,7 @@ export function IframeArchivedView({
     setError(null);
     setSnapshotHtml(null);
     setIframeReady(false);
+    setLinkTooltip(null);
 
     (async () => {
       try {
@@ -433,7 +437,6 @@ export function IframeArchivedView({
     };
     // `highlightsKey` is in the dep list so listeners + marks refresh whenever
     // the persisted highlight set actually changes (vs. on every render).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     iframeReady,
     highlightsKey,
@@ -552,7 +555,7 @@ export function IframeArchivedView({
           // A new menu for each click, so one link's save in progress never shows on another.
           key={`${linkTooltip.href}@${linkTooltip.x},${linkTooltip.y}`}
           target={linkTooltip}
-          projectId={defaultProjectId}
+          projectId={linkActionsProject ?? undefined}
           onClose={closeLinkMenu}
         />
       )}

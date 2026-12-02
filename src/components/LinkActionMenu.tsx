@@ -118,7 +118,7 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
       },
       offerOpenProject: false,
     });
-    if (!saved) setSaving(false);
+    if (!saved && open.current) setSaving(false);
   };
 
   const itemClass =

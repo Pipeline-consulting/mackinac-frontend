@@ -53,6 +53,23 @@ export function fragmentId(href: string): string {
   }
 }
 
+/**
+ * Starts `start` for `key` unless one is already running, in which case the
+ * caller joins it. A link saved again while its first save is still on its
+ * way (the menu was put away and opened again) is then added once.
+ */
+export function joinInFlight<T>(
+  running: Map<string, Promise<T>>,
+  key: string,
+  start: () => Promise<T>
+): { result: Promise<T>; joined: boolean } {
+  const current = running.get(key);
+  if (current) return { result: current, joined: true };
+  const result = start().finally(() => running.delete(key));
+  running.set(key, result);
+  return { result, joined: false };
+}
+
 const MAX_TITLE_LENGTH = 200;
 
 /**

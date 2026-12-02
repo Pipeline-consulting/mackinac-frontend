@@ -1,6 +1,48 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fragmentId, linkTitle, menuPosition, withoutTrailingPunctuation } from "./linkActions.ts";
+import { fragmentId, joinInFlight, linkTitle, menuPosition, withoutTrailingPunctuation } from "./linkActions.ts";
+
+describe("joinInFlight", () => {
+  it("starts once while the first call is still running", async () => {
+    const running = new Map<string, Promise<string>>();
+    let starts = 0;
+    let finish!: (id: string) => void;
+    const start = () => {
+      starts += 1;
+      return new Promise<string>((resolve) => (finish = resolve));
+    };
+    const first = joinInFlight(running, "p1 example.org/a", start);
+    const second = joinInFlight(running, "p1 example.org/a", start);
+    assert.equal(starts, 1);
+    assert.deepEqual([first.joined, second.joined], [false, true]);
+    finish("link-1");
+    assert.deepEqual(await Promise.all([first.result, second.result]), ["link-1", "link-1"]);
+  });
+
+  it("starts again once the first call is done", async () => {
+    const running = new Map<string, Promise<number>>();
+    let starts = 0;
+    await joinInFlight(running, "k", async () => ++starts).result;
+    assert.equal(running.size, 0);
+    const again = joinInFlight(running, "k", async () => ++starts);
+    assert.equal(again.joined, false);
+    assert.equal(await again.result, 2);
+  });
+
+  it("keeps other links and projects apart", () => {
+    const running = new Map<string, Promise<number>>();
+    const never = () => new Promise<number>(() => {});
+    joinInFlight(running, "p1 example.org/a", never);
+    assert.equal(joinInFlight(running, "p2 example.org/a", never).joined, false);
+    assert.equal(joinInFlight(running, "p1 example.org/b", never).joined, false);
+  });
+
+  it("forgets a call that failed, so it can be tried again", async () => {
+    const running = new Map<string, Promise<number>>();
+    await assert.rejects(joinInFlight(running, "k", () => Promise.reject(new Error("offline"))).result);
+    assert.equal(running.size, 0);
+  });
+});
 
 describe("withoutTrailingPunctuation", () => {
   it("drops the punctuation that ends a sentence", () => {

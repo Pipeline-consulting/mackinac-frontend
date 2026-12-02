@@ -4,7 +4,11 @@ import { toast } from "sonner";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { readCaptureFailure } from "@/lib/urlSnapshots";
-import { captureFailureMessage } from "@/utils/savedLinks";
+import { joinInFlight } from "@/utils/linkActions";
+import { captureFailureMessage, linkMatchKey } from "@/utils/savedLinks";
+
+/** Saves still on their way, by project and link: the new link's id, or null when the save failed. */
+const savesInFlight = new Map<string, Promise<string | null>>();
 
 interface LinkToSave {
   url: string;
@@ -66,9 +70,14 @@ export function useSaveLinkToProject() {
     };
 
     // addProjectLink shows its own error toast and returns null on failure.
-    const linkId = await addProjectLink(projectId, link.url, link.title || link.url);
+    const { result, joined } = joinInFlight(savesInFlight, `${projectId} ${linkMatchKey(link.url)}`, () =>
+      addProjectLink(projectId, link.url, link.title || link.url)
+    );
+    const linkId = await result;
     if (!linkId) return false;
     onAdded?.();
+    // The first save confirms it and captures the page.
+    if (joined) return true;
     toast.success(`Saved to ${projectTitle}`, {
       description: link.title && link.title !== link.url ? link.title : undefined,
       action: openProjectAction,
