@@ -151,7 +151,7 @@ export function capturedSince(
 }
 
 /** The archive-url response behind a failed call; null when there was none. */
-async function readCaptureFailure(error: unknown): Promise<CaptureFailure | null> {
+export async function readCaptureFailure(error: unknown): Promise<CaptureFailure | null> {
   const response = (error as { context?: unknown } | null)?.context;
   if (!(response instanceof Response)) return null;
   return { status: response.status, body: await response.json().catch(() => null) };

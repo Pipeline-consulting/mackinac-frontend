@@ -8,11 +8,24 @@ import { WebsiteViewerPanel } from "@/components/projects/WebsiteViewerPanel";
 import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
+import { LinkActionsProvider } from "@/contexts/LinkActionsContext";
+import { useResourceSync } from "@/hooks/useResourceSync";
 import { Download, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import type { ResourceTabType } from "@/types/resourceTab";
 
 export default function ResourcePopoutPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  // A popped-out resource is still the project's: its links offer "Save to project" (PIP-522).
+  if (!projectId) return <ResourcePopout />;
+  return (
+    <LinkActionsProvider projectId={projectId}>
+      <ResourcePopout />
+    </LinkActionsProvider>
+  );
+}
+
+function ResourcePopout() {
   const { projectId } = useParams<{ projectId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -21,8 +34,13 @@ export default function ResourcePopoutPage() {
   const imageUrl = searchParams.get("imageUrl");
   const imageName = searchParams.get("name");
 
-  const { getProjectDocuments, getProjectNotes, getProjectFiles, downloadProjectFile, updateDocument, updateNote, createNote } = useProjects();
+  const { getProjectDocuments, getProjectNotes, getProjectFiles, downloadProjectFile, updateDocument, updateNote, createNote, syncProjectResources } = useProjects();
   const { getHighlightsForProject, updateHighlight, deleteHighlight, getAllTags } = useHighlights();
+
+  // This window keeps its own copy of the project. Like the project page, it
+  // picks up resources saved elsewhere (the main window, the extension) when it
+  // regains focus, so a link saved there shows here as "Saved to this project".
+  useResourceSync(projectId, syncProjectResources);
 
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const notes = projectId ? getProjectNotes(projectId) : [];

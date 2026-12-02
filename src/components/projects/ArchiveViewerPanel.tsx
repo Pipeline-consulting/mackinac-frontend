@@ -11,13 +11,20 @@ import { HighlightDrawer } from "@/components/highlights/HighlightDrawer";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { ZoomControls } from "@/components/ZoomControls";
+import { useLinkActionsProject } from "@/contexts/LinkActionsContext";
 import { highlightSearchTerm, scrollToMatch } from "@/utils/textHighlighter";
 import { useDocumentTextSearch } from "@/hooks/useDocumentTextSearch";
 import { useInDocumentSearchShortcut } from "@/hooks/useInDocumentSearchShortcut";
+import { withoutTrailingPunctuation } from "@/utils/linkActions";
 
 const URL_REGEX = /https?:\/\/[^\s<>"'()[\]{}]+/g;
 
-function linkifyText(text: string, searchQuery?: string): React.ReactNode {
+/**
+ * `inProject`: the page is a project's saved resource, so a click on a link
+ * reaches DocumentLinkWrapper, which offers "Open in new tab" and "Save to
+ * project" (PIP-522). Elsewhere the link opens a new tab at once.
+ */
+function linkifyText(text: string, searchQuery?: string, inProject = false): React.ReactNode {
   const parts: React.ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -27,7 +34,8 @@ function linkifyText(text: string, searchQuery?: string): React.ReactNode {
 
   while ((match = URL_REGEX.exec(text)) !== null) {
     if (match.index > last) parts.push(renderText(text.slice(last, match.index)));
-    const url = match[0];
+    // The punctuation that ends the sentence stays text, outside the link.
+    const url = withoutTrailingPunctuation(match[0]);
     let display = url;
     try {
       const { host, pathname } = new URL(url);
@@ -35,7 +43,16 @@ function linkifyText(text: string, searchQuery?: string): React.ReactNode {
       display = host + (path === "/" ? "" : path);
     } catch { /* malformed url */ }
     parts.push(
-      <a key={match.index} href={url} target="_blank" rel="noreferrer" className="text-primary underline break-all" onClick={(e) => e.stopPropagation()}>
+      <a
+        key={match.index}
+        href={url}
+        // The shortened text is no title for a saved link: the address is.
+        title={url}
+        target="_blank"
+        rel="noreferrer"
+        className="text-primary underline break-all"
+        onClick={inProject ? undefined : (e) => e.stopPropagation()}
+      >
         {display}
       </a>
     );
@@ -228,7 +245,8 @@ export function ArchiveViewerPanel({ archiveId, defaultProjectId }: ArchiveViewe
     window.getSelection()?.removeAllRanges();
   };
 
-  const renderInline = (text: string) => linkifyText(text, searchQuery || undefined);
+  const inProject = useLinkActionsProject() !== null;
+  const renderInline = (text: string) => linkifyText(text, searchQuery || undefined, inProject);
 
   const renderParagraph = (text: string, key: number) => {
     const trimmed = text.trim();
