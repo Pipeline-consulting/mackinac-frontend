@@ -668,40 +668,47 @@ export default function FeedPage() {
     onClearAll: clearAllFilters,
   };
 
-  return (
-    <div className="flex-1 overflow-auto">
-      <div className="px-6 py-6 max-w-7xl mx-auto w-full">
-        <div className="flex min-h-full gap-6 items-start">
-          <FeedFilterSidebar
-            {...filterSidebarProps}
-            // Full-height and independently scrollable so every filter stays together.
-            className="hidden lg:block w-72 shrink-0 sticky top-4 self-start h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border bg-card p-4"
-          />
+  const createFeedSearchBar = (id: string) => (
+    <BillSearchBar
+      id={id}
+      value={searchQuery}
+      onValueChange={setSearchQuery}
+      onSelect={(bill) => handleOpenBill(bill.id)}
+      onSubmit={handleSearchSubmit}
+      onClear={handleClearSearch}
+      cycle={allSessions ? null : cycle}
+      placeholder="Search by bill number, title, or sponsor..."
+    />
+  );
 
-          <div className="flex-1 min-w-0 space-y-4">
-            <div className="space-y-4">
-              <FeedHeader
-                cycle={cycle}
-                search={
-                  <BillSearchBar
-                    id="feed-search"
-                    value={searchQuery}
-                    onValueChange={setSearchQuery}
-                    onSelect={(bill) => handleOpenBill(bill.id)}
-                    onSubmit={handleSearchSubmit}
-                    onClear={handleClearSearch}
-                    cycle={allSessions ? null : cycle}
-                    placeholder="Search by bill number, title, or sponsor..."
-                  />
-                }
-              />
-              <SessionStatsStrip
-                stats={stats}
-                isLoading={statsLoading}
-                active={activeStat}
-                onSelect={handleStatSelect}
-              />
-            </div>
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <FeedFilterSidebar
+        {...filterSidebarProps}
+        search={createFeedSearchBar("feed-search")}
+        // Full-height and independently scrollable so every filter stays together.
+        className="hidden lg:flex h-full w-72 shrink-0 border-r"
+      />
+
+      <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto">
+        <div className="border-b px-6 py-5">
+          <FeedHeader
+            cycle={cycle}
+            search={
+              <div className="lg:hidden">
+                {createFeedSearchBar("feed-search-mobile")}
+              </div>
+            }
+          />
+        </div>
+
+        <div className="mx-auto w-full max-w-7xl space-y-4 px-6 py-6">
+          <SessionStatsStrip
+            stats={stats}
+            isLoading={statsLoading}
+            active={activeStat}
+            onSelect={handleStatSelect}
+          />
 
             <div className="flex items-center gap-3 flex-wrap">
               <Button
@@ -831,7 +838,6 @@ export default function FeedPage() {
                 </Button>
               </div>
             )}
-          </div>
         </div>
       </div>
 

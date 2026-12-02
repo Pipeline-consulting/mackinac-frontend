@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, Check, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -401,6 +401,8 @@ export default function ChatPage() {
 
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
+  const [isEditingConversationTitle, setIsEditingConversationTitle] = useState(false);
+  const [conversationTitleDraft, setConversationTitleDraft] = useState("");
 
   // Chat history drawer state
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -770,6 +772,14 @@ export default function ChatPage() {
     };
     loadConversationHistory();
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!conversationId || isEditingConversationTitle || isSharedView) return;
+    const activeConversation = conversationHistory.find(
+      (conversation) => conversation.id === conversationId
+    );
+    if (activeConversation?.title) setConversationTitle(activeConversation.title);
+  }, [conversationId, conversationHistory, isEditingConversationTitle, isSharedView]);
 
   const loadMoreConversationHistory = useCallback(async () => {
     if (!user?.id || !hasMoreConversationHistory || !conversationHistoryCursor || isLoadingMoreConversationHistory) {
@@ -1313,6 +1323,7 @@ export default function ChatPage() {
     
     // Use external_conversation_id for the API call and URL (this is the backend's conversation ID)
     const conversationIdToLoad = conversation.external_conversation_id || conversation.id;
+    setConversationTitle(conversation.title || "Untitled Conversation");
     
     console.log('🔍 [loadConversation] Conversation details:', {
       displayId: conversation.id,
@@ -2184,7 +2195,7 @@ export default function ChatPage() {
     try {
       const userId = (await supabase.auth.getUser()).data.user?.id;
       if (userId) {
-        await supabase
+        const { error } = await supabase
           .from('agent_conversations')
           .upsert({
             user_id: userId,
@@ -2194,10 +2205,29 @@ export default function ChatPage() {
           }, {
             onConflict: 'user_id,external_conversation_id'
           });
+        if (error) throw error;
       }
     } catch (error) {
       console.error('Error saving renamed title to database:', error);
+      toast({
+        title: "Title changed for this session",
+        description: "We couldn't save the new title to chat history.",
+        variant: "destructive",
+      });
     }
+  };
+
+  const saveConversationTitle = () => {
+    const nextTitle = conversationTitleDraft.trim();
+    setIsEditingConversationTitle(false);
+    if (nextTitle && conversationId && nextTitle !== conversationTitle) {
+      void handleRenameConversation(conversationId, nextTitle);
+    }
+  };
+
+  const cancelConversationTitleEdit = () => {
+    setIsEditingConversationTitle(false);
+    setConversationTitleDraft(conversationTitle);
   };
 
   // One search button, shown in the page's button group, or inside the chat
@@ -2794,8 +2824,61 @@ export default function ChatPage() {
   const chatPaneWithHeader = (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={conversationTitle}>
-          {conversationTitle || "New conversation"}
+        <h1 className="min-w-0 flex-1 text-sm font-medium text-foreground" title={conversationTitle}>
+          {isEditingConversationTitle && conversationId && !isSharedView ? (
+            <div className="flex max-w-xl items-center gap-1.5">
+              <Input
+                autoFocus
+                value={conversationTitleDraft}
+                onChange={(event) => setConversationTitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    saveConversationTitle();
+                  }
+                  if (event.key === "Escape") cancelConversationTitleEdit();
+                }}
+                aria-label="Conversation title"
+                className="h-9 text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label="Save conversation title"
+                onClick={saveConversationTitle}
+              >
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label="Cancel title edit"
+                onClick={cancelConversationTitleEdit}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!conversationId || isSharedView}
+              onClick={() => {
+                setConversationTitleDraft(conversationTitle);
+                setIsEditingConversationTitle(true);
+              }}
+              className="group flex max-w-full items-center gap-2 text-left disabled:cursor-default"
+              aria-label={conversationId && !isSharedView ? "Rename conversation" : undefined}
+            >
+              <span className="truncate">{conversationTitle || "New conversation"}</span>
+              {conversationId && !isSharedView && (
+                <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+              )}
+            </button>
+          )}
         </h1>
         <div className="flex shrink-0 items-center gap-2">
           {!showWelcomeScreen && searchChatButton("h-9 w-9 p-0")}

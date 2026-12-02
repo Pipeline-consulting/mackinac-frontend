@@ -393,7 +393,7 @@ export function AskExpertModal({
             {notice && (
               <p
                 role="alert"
-                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
               >
                 {notice}
               </p>
@@ -432,7 +432,7 @@ export function AskExpertModal({
                 filtered.map((expert) => (
                   <div
                     key={expert.id}
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-sky-50"
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/50"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-semibold">
@@ -468,7 +468,7 @@ export function AskExpertModal({
                 {canManageRoster && (
                   <button
                     type="button"
-                    className="font-medium text-sky-700 hover:underline"
+                    className="font-medium text-sky-700 hover:underline dark:text-sky-300"
                     onClick={() => {
                       resetForm();
                       setNotice(null);
@@ -484,7 +484,7 @@ export function AskExpertModal({
                 {!flagging && (
                   <button
                     type="button"
-                    className="font-medium text-sky-700 hover:underline"
+                    className="font-medium text-sky-700 hover:underline dark:text-sky-300"
                     onClick={() => {
                       resetForm();
                       setNotice(null);
@@ -514,7 +514,7 @@ export function AskExpertModal({
 
         {step === "confirm" && selected && (
           <div className="space-y-3.5">
-            <div className="flex items-center gap-2.5 rounded-lg border bg-slate-50 px-3 py-2.5">
+            <div className="flex items-center gap-2.5 rounded-lg border bg-slate-50 px-3 py-2.5 dark:bg-slate-900">
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold">
                   {expertDisplayName(selected.firstName, selected.lastName)}
@@ -527,7 +527,7 @@ export function AskExpertModal({
               </div>
               <button
                 type="button"
-                className="text-[12.5px] font-semibold text-sky-700"
+                className="text-[12.5px] font-semibold text-sky-700 dark:text-sky-300"
                 onClick={() => setStep("pick")}
               >
                 Change
@@ -536,7 +536,7 @@ export function AskExpertModal({
             <div className="space-y-1.5">
               <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                 Note{" "}
-                <span className="font-medium text-slate-400">· optional</span>
+                <span className="font-medium text-slate-400 dark:text-slate-500">· optional</span>
               </Label>
               <Textarea
                 value={note}
@@ -662,7 +662,7 @@ export function AskExpertModal({
             <div className="flex items-center gap-4 border-t pt-3 text-xs">
               <button
                 type="button"
-                className="font-medium text-sky-700 hover:underline"
+                className="font-medium text-sky-700 hover:underline dark:text-sky-300"
                 onClick={() => {
                   resetForm();
                   // Not part of a send, so a bill assigned meanwhile does not interrupt it.
@@ -711,8 +711,8 @@ function IntentOption({
       className={cn(
         "rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         selected
-          ? "border-sky-600 bg-sky-50"
-          : "border-slate-200 hover:bg-slate-50"
+          ? "border-sky-600 bg-sky-50 dark:border-sky-500 dark:bg-sky-950/40"
+          : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
       )}
     >
       <span className="block text-[13px] font-semibold">{title}</span>

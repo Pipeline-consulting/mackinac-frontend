@@ -51,24 +51,24 @@ type Swatch = {
 };
 
 export const SWATCHES: Record<LabelColor, Swatch> = {
-  orange: { badge: "bg-orange-500/10 text-orange-800 border-orange-500/20", border: "border-l-orange-500" },
-  red: { badge: "bg-red-500/10 text-red-800 border-red-500/20", border: "border-l-red-500" },
-  yellow: { badge: "bg-yellow-500/10 text-yellow-800 border-yellow-500/20", border: "border-l-yellow-500" },
-  lime: { badge: "bg-lime-500/10 text-lime-800 border-lime-500/20", border: "border-l-lime-500" },
-  green: { badge: "bg-green-500/10 text-green-800 border-green-500/20", border: "border-l-green-500" },
-  teal: { badge: "bg-teal-500/10 text-teal-800 border-teal-500/20", border: "border-l-teal-500" },
-  cyan: { badge: "bg-cyan-500/10 text-cyan-800 border-cyan-500/20", border: "border-l-cyan-500" },
-  blue: { badge: "bg-blue-500/10 text-blue-800 border-blue-500/20", border: "border-l-blue-500" },
-  indigo: { badge: "bg-indigo-500/10 text-indigo-800 border-indigo-500/20", border: "border-l-indigo-500" },
-  purple: { badge: "bg-purple-500/10 text-purple-800 border-purple-500/20", border: "border-l-purple-500" },
-  fuchsia: { badge: "bg-fuchsia-500/10 text-fuchsia-800 border-fuchsia-500/20", border: "border-l-fuchsia-500" },
-  pink: { badge: "bg-pink-500/10 text-pink-800 border-pink-500/20", border: "border-l-pink-500" },
-  slate: { badge: "bg-slate-500/10 text-slate-800 border-slate-500/20", border: "border-l-slate-500" },
+  orange: { badge: "bg-orange-500/10 text-orange-800 border-orange-500/20 dark:text-orange-300 dark:border-orange-400/30", border: "border-l-orange-500" },
+  red: { badge: "bg-red-500/10 text-red-800 border-red-500/20 dark:text-red-300 dark:border-red-400/30", border: "border-l-red-500" },
+  yellow: { badge: "bg-yellow-500/10 text-yellow-800 border-yellow-500/20 dark:text-yellow-200 dark:border-yellow-400/30", border: "border-l-yellow-500" },
+  lime: { badge: "bg-lime-500/10 text-lime-800 border-lime-500/20 dark:text-lime-200 dark:border-lime-400/30", border: "border-l-lime-500" },
+  green: { badge: "bg-green-500/10 text-green-800 border-green-500/20 dark:text-green-300 dark:border-green-400/30", border: "border-l-green-500" },
+  teal: { badge: "bg-teal-500/10 text-teal-800 border-teal-500/20 dark:text-teal-300 dark:border-teal-400/30", border: "border-l-teal-500" },
+  cyan: { badge: "bg-cyan-500/10 text-cyan-800 border-cyan-500/20 dark:text-cyan-300 dark:border-cyan-400/30", border: "border-l-cyan-500" },
+  blue: { badge: "bg-blue-500/10 text-blue-800 border-blue-500/20 dark:text-blue-300 dark:border-blue-400/30", border: "border-l-blue-500" },
+  indigo: { badge: "bg-indigo-500/10 text-indigo-800 border-indigo-500/20 dark:text-indigo-300 dark:border-indigo-400/30", border: "border-l-indigo-500" },
+  purple: { badge: "bg-purple-500/10 text-purple-800 border-purple-500/20 dark:text-purple-300 dark:border-purple-400/30", border: "border-l-purple-500" },
+  fuchsia: { badge: "bg-fuchsia-500/10 text-fuchsia-800 border-fuchsia-500/20 dark:text-fuchsia-300 dark:border-fuchsia-400/30", border: "border-l-fuchsia-500" },
+  pink: { badge: "bg-pink-500/10 text-pink-800 border-pink-500/20 dark:text-pink-300 dark:border-pink-400/30", border: "border-l-pink-500" },
+  slate: { badge: "bg-slate-500/10 text-slate-800 border-slate-500/20 dark:text-slate-300 dark:border-slate-400/30", border: "border-l-slate-500" },
 };
 
 /** Categories no family lists: outlined, no fill. */
 export const TAIL_SWATCH: Swatch = {
-  badge: "bg-transparent text-gray-600 border-gray-300",
+  badge: "bg-transparent text-gray-600 border-gray-300 dark:text-gray-300 dark:border-gray-500",
   border: "border-l-gray-300",
 };
 

@@ -84,12 +84,12 @@ export function BillUserTags({ billId }: BillUserTagsProps) {
         {onBill.map((tag) => (
           <span
             key={tag.id}
-            className="inline-flex max-w-full items-center gap-1 rounded-none border border-violet-200 bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800"
+            className="inline-flex max-w-full items-center gap-1 rounded-md border border-shakespeare-200 bg-shakespeare-50 px-2 py-0.5 text-xs font-medium text-shakespeare-800 dark:border-shakespeare-400/30 dark:bg-shakespeare-500/10 dark:text-shakespeare-300"
           >
             <span className="truncate">{tag.name}</span>
             <button
               type="button"
-              className="text-violet-700 hover:bg-violet-100 disabled:opacity-50"
+              className="text-shakespeare-700 hover:bg-shakespeare-100 disabled:opacity-50 dark:text-shakespeare-300 dark:hover:bg-shakespeare-500/20"
               aria-label={`Remove tag ${tag.name}`}
               disabled={unassign.isPending}
               onClick={() => unassign.mutate({ billId, tagId: tag.id })}
@@ -135,7 +135,7 @@ export function BillUserTags({ billId }: BillUserTagsProps) {
         ) : (
           <button
             type="button"
-            className="inline-flex h-[22px] items-center rounded-none border border-dashed border-violet-300 px-2 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+            className="inline-flex h-7 items-center rounded-md border border-dashed border-shakespeare-300 px-2 text-xs font-medium text-shakespeare-700 hover:bg-shakespeare-50 disabled:opacity-50 dark:border-shakespeare-400/40 dark:text-shakespeare-300 dark:hover:bg-shakespeare-500/10"
             disabled={assign.isPending}
             onClick={() => {
               setEditing(true);

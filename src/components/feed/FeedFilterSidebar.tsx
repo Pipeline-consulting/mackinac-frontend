@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useId } from "react";
 import { Eye } from "lucide-react";
 
@@ -94,6 +95,7 @@ export interface FeedFilterSidebarProps {
   onAllSessionsChange: (value: boolean) => void;
   onClearAll: () => void;
   className?: string;
+  search?: ReactNode;
   /** Hide the "Filters" heading (e.g. when a Sheet already provides a title). */
   hideHeading?: boolean;
   /**
@@ -148,34 +150,35 @@ export function FeedFilterSidebar({
   onAllSessionsChange,
   onClearAll,
   className,
+  search,
   hideHeading = false,
   inSheet = false,
 }: FeedFilterSidebarProps) {
   // The pane renders twice (desktop, and the narrow-screen sheet), so ids differ.
   const categoryId = useId();
   return (
-    <aside className={className}>
-      <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          {!hideHeading && (
-            <h2 className="text-sm font-semibold">Filters</h2>
-          )}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onClearAll}
-              className={
-                hideHeading
-                  ? "text-xs text-muted-foreground hover:text-foreground transition-colors"
-                  : "ml-auto text-xs text-muted-foreground hover:text-foreground transition-colors"
-              }
-            >
-              Clear All Filters
-            </button>
-          )}
+    <aside className={`flex min-h-0 flex-col ${className ?? ""}`}>
+      {(!hideHeading || search || hasActiveFilters) && (
+        <div className="shrink-0 border-b bg-background px-4 pb-4 pt-6">
+          <div className="flex items-center justify-between gap-2">
+            {!hideHeading && <h2 className="text-sm font-semibold">Filters</h2>}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={onClearAll}
+                className="ml-auto text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Clear All Filters
+              </button>
+            )}
+          </div>
+          {search ? <div className="pt-4">{search}</div> : null}
         </div>
+      )}
 
-        <div className="space-y-1.5">
+      <div className={inSheet ? "p-4" : "min-h-0 flex-1 overflow-y-auto p-4"}>
+        <div className="space-y-5">
+        <div className="flex items-center justify-between gap-2">
           <Label className="text-xs text-muted-foreground">Saved views</Label>
           <FeedSavedViews
             currentQuery={currentQuery}
@@ -490,6 +493,7 @@ export function FeedFilterSidebar({
             value={impactFilter}
             onChange={onImpactChange}
           />
+        </div>
         </div>
       </div>
     </aside>

@@ -20,9 +20,9 @@ const POSITION_STYLES: Record<
   Exclude<AiSuggestedPosition, "no_position">,
   { label: string; className: string; Icon: typeof ThumbsUp }
 > = {
-  support: { label: "Support", className: "bg-emerald-600", Icon: ThumbsUp },
-  oppose: { label: "Oppose", className: "bg-red-600", Icon: ThumbsDown },
-  neutral: { label: "Neutral", className: "bg-amber-600", Icon: Minus },
+  support: { label: "Support", className: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200", Icon: ThumbsUp },
+  oppose: { label: "Oppose", className: "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200", Icon: ThumbsDown },
+  neutral: { label: "Neutral", className: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200", Icon: Minus },
 };
 
 interface AiSuggestionCardProps {
@@ -55,12 +55,12 @@ export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionC
   return (
     <div
       className={cn(
-        "rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3",
+        "space-y-3 rounded-lg border bg-card p-4",
         className
       )}
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-800">
-        <Sparkles className="h-3.5 w-3.5" />
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <Sparkles className="h-3.5 w-3.5 text-shakespeare-600" />
         AI Suggestion
       </div>
 
@@ -95,7 +95,7 @@ export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionC
       ) : suggestion.position === "no_position" ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md bg-slate-500 px-2 py-0.5 text-xs font-medium text-white">
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-500 px-2 py-0.5 text-xs font-medium text-white dark:bg-slate-700 dark:text-slate-100">
               <HelpCircle className="h-3 w-3" />
               No position
             </span>
@@ -122,7 +122,7 @@ export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionC
             )}
             {!suggestion.used_full_text && (
               <span
-                className="text-[10px] text-amber-700"
+                className="text-[10px] text-amber-700 dark:text-amber-300"
                 title="Generated from title and description only; full bill text was unavailable."
               >
                 Limited bill text
@@ -152,7 +152,7 @@ function PositionBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-white",
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
         className
       )}
     >

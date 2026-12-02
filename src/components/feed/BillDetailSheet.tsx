@@ -394,7 +394,9 @@ export function BillDetailSheet({
               className={cn(
                 HEADER_ICON_BUTTON,
                 "right-12 disabled:opacity-60",
-                bill.isWatched ? "bg-sky-50 text-sky-700 hover:bg-sky-100" : HEADER_ICON_IDLE
+                bill.isWatched
+                  ? "bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-300 dark:hover:bg-sky-900"
+                  : HEADER_ICON_IDLE
               )}
             >
               <Eye className="h-4 w-4" />
@@ -411,16 +413,14 @@ export function BillDetailSheet({
               <Link2 className="h-4 w-4" />
             </button>
 
-            <div className="shrink-0 px-6 pt-6 pb-4 pr-32 border-b space-y-3 text-left">
-              {/* Only the title row sits beside the header icons. */}
+            <div className="mx-auto w-full max-w-[1760px] shrink-0 border-b px-6 pb-5 pt-6 pr-32 text-left">
               <div
                 className={cn(
-                  "flex items-start justify-between gap-3",
-                  "pr-8"
+                  "flex items-start justify-between gap-3"
                 )}
               >
-                <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
                     <span className="text-lg font-semibold text-shakespeare-600">
                       {bill.billNumber}
                     </span>
@@ -428,34 +428,21 @@ export function BillDetailSheet({
                     <Badge variant="secondary" className="font-normal">
                       {formatCycleLabel(bill.legislativeCycle)}
                     </Badge>
-                    <h2 className="text-lg font-semibold leading-snug">
-                      {shortTitle}
-                    </h2>
-                  </div>
-                  {titleIsTrimmed && (
-                    <details className="group text-xs text-muted-foreground">
-                      <summary className="cursor-pointer select-none hover:text-foreground">
-                        <span className="group-open:hidden">Show full official title</span>
-                        <span className="hidden group-open:inline">Hide full official title</span>
-                      </summary>
-                      <p className="mt-1 leading-relaxed break-words">{bill.title}</p>
-                    </details>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {sponsorLink}
-                    {bill.committee && bill.committee !== "—" && (
-                      <>
-                        {" · "}
-                        {bill.chamber} {bill.committee}
-                      </>
-                    )}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {sponsorLink}
+                      {bill.committee && bill.committee !== "—" && (
+                        <>
+                          {" · "}
+                          {bill.chamber} {bill.committee}
+                        </>
+                      )}
+                    </span>
                     <span
                       className={cn(
-                        "text-[10px] px-2 py-0.5 rounded-full border font-medium",
+                        "rounded-full border px-2 py-0.5 text-[10px] font-medium",
                         STATUS_BADGE_COLORS[bill.statusLabel] ||
-                          "bg-slate-100 text-slate-600"
+                          "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-200"
                       )}
                     >
                       {bill.statusLabel}
@@ -469,6 +456,14 @@ export function BillDetailSheet({
                       algoVersion={bill.relevanceAlgoVersion}
                     />
                   </div>
+                  <h2 className="max-w-5xl text-2xl font-semibold leading-tight tracking-tight">
+                    {shortTitle}
+                  </h2>
+                  {titleIsTrimmed && (
+                    <p className="max-w-5xl text-sm leading-snug text-muted-foreground">
+                      {bill.title}
+                    </p>
+                  )}
                   {bill.relevanceExcluded && (
                     <p className="text-xs text-muted-foreground">
                       Out of scope
@@ -480,162 +475,19 @@ export function BillDetailSheet({
                 </div>
               </div>
 
-              {/* MCPP controls row */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-                <ControlField
-                  label="MCPP Position"
-                  help={<PositionDefinitionsHelp />}
-                >
-                  <PositionSelect
-                    billId={bill.id}
-                    value={bill.position}
-                    size="md"
-                    className="w-full justify-between"
-                    onPick={(position) =>
-                      changeOrOfferPackage({ field: "position", value: position })
-                    }
-                  />
-                </ControlField>
-
-                <ControlField
-                  label="Priority"
-                  help={<PriorityDefinitionsHelp />}
-                >
-                  {/* Always controlled ("" shows the placeholder): a pick cancelled
-                      in the package dialog must snap back to the saved value. */}
-                  <Select
-                    value={bill.priority ?? ""}
-                    onValueChange={(v) =>
-                      changeOrOfferPackage({
-                        field: "priority",
-                        value: v === PRIORITY_UNSET ? null : (v as BillPriority),
-                      })
-                    }
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Select priority" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PRIORITY_OPTIONS.map(({ value, label }) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                      {bill.priority && (
-                        <SelectItem value={PRIORITY_UNSET}>
-                          <span className="text-muted-foreground">
-                            Clear priority
-                          </span>
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </ControlField>
-
-                <ControlField label="Department">
-                  <DepartmentMultiSelect
-                    value={bill.departments}
-                    placeholder="Assign"
-                    disabled={upsertPosition.isPending}
-                    commitOnUnmount
-                    // The bill panel is a modal sheet.
-                    modal
-                    onChange={(departments) =>
-                      changeOrOfferPackage({ field: "departments", value: departments })
-                    }
-                  />
-                </ControlField>
-              </div>
-
-              <BillUserTags billId={bill.id} />
-
-              {bill.positionSetAt && (
-                <p className="text-[11px] text-muted-foreground">
-                  Position set
-                  {positionSetterLabel || bill.positionSetBy
-                    ? ` by ${positionSetterLabel || "staff"}`
-                    : ""}
-                  {" · "}
-                  {format(new Date(bill.positionSetAt), "MMM d, yyyy · h:mm a")}
-                </p>
-              )}
-
-              {tieBarPackage && (
-                <TieBarPackageRow billId={bill.id} pkg={tieBarPackage} onOpenBill={onOpenBill} />
-              )}
-              {(tieBar.offersPackage || tieBar.dialog.open) && (
-                <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
-              )}
             </div>
 
-            <div className="shrink-0 px-6 pt-4">
-              <div
-                className={cn(
-                  "overflow-hidden rounded-xl border",
-                  expertRequest.data ? "border-slate-200" : "border-sky-200"
-                )}
+            <div className="mx-auto grid w-full max-w-[1760px] grid-cols-1 items-start gap-6 px-6 py-5 lg:grid-cols-4">
+              <Tabs
+                value={tab}
+                onValueChange={setTab}
+                className="min-w-0 flex-col lg:col-span-3"
               >
-                {expertRequest.data ? (
-                  <div className="grid sm:grid-cols-2">
-                    <AiSuggestionCard
-                      billId={bill.id}
-                      billLabel={bill.billNumber}
-                      className="rounded-none border-0 border-b sm:border-b-0 sm:border-r border-sky-200"
-                    />
-                    <ExpertResponseCard
-                      billId={bill.id}
-                      request={expertRequest.data}
-                    />
-                  </div>
-                ) : (
-                  <AiSuggestionCard
-                    billId={bill.id}
-                    billLabel={bill.billNumber}
-                    className="rounded-none border-0 border-b-0"
-                  />
-                )}
-                {/* Stays after an expert is assigned: the dialog then offers only
-                    the flag, so more experts can be made aware (PIP-1397). */}
-                <div className="flex items-center gap-3.5 border-t border-sky-200 bg-slate-50 px-[18px] py-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                      Assign an expert
-                    </div>
-                    <p className="text-[13.5px] text-slate-600">
-                      {expertRequest.data
-                        ? "One expert is assigned. You can still flag others to make them aware."
-                        : "Not settled? Send this bill to one expert for a position, or just make them aware."}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    className="h-9 shrink-0 bg-slate-900 px-3.5 text-[13.5px] font-semibold text-white hover:bg-slate-800"
-                    onClick={() => setAskExpertOpen(true)}
-                  >
-                    Assign an expert
-                  </Button>
-                </div>
-              </div>
-              <ExpertFlagList billId={bill.id} />
-              <AskExpertModal
-                open={askExpertOpen}
-                onOpenChange={setAskExpertOpen}
-                billId={bill.id}
-                billNumber={bill.billNumber}
-                assignedExpertId={bill.expertId}
-              />
-            </div>
-
-            <Tabs
-              value={tab}
-              onValueChange={setTab}
-              className="flex flex-col"
-            >
               <TabsList
                 className={cn(
-                  "sticky top-0 z-10 mx-6 mt-4 w-auto justify-start flex-wrap h-auto gap-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b rounded-none pb-2",
-                  // Clear of the fixed header icons they scroll under.
-                  "pr-28 [&>button]:px-2"
+                  "sticky top-0 z-10 h-auto w-full flex-wrap justify-start gap-1 rounded-none border-b bg-background/95 p-0 backdrop-blur supports-[backdrop-filter]:bg-background/80",
+                  "[&_[role=tab]]:mb-[-1px] [&_[role=tab]]:rounded-none [&_[role=tab]]:border-b-2 [&_[role=tab]]:border-transparent [&_[role=tab]]:bg-transparent [&_[role=tab]]:px-3 [&_[role=tab]]:py-2.5 [&_[role=tab]]:text-muted-foreground [&_[role=tab]]:shadow-none [&_[role=tab]]:hover:text-foreground",
+                  "[&_[role=tab][data-state=active]]:border-shakespeare-600 [&_[role=tab][data-state=active]]:bg-transparent [&_[role=tab][data-state=active]]:font-semibold [&_[role=tab][data-state=active]]:text-shakespeare-700 [&_[role=tab][data-state=active]]:shadow-none"
                 )}
               >
                 <TabsTrigger value="summary">Summary</TabsTrigger>
@@ -654,7 +506,7 @@ export function BillDetailSheet({
                 <TabsTrigger value="full-text">Full text</TabsTrigger>
               </TabsList>
 
-              <div className="px-6 pb-8">
+                <div className="pb-8">
                 <TabsContent value="summary" className="mt-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="rounded-md border bg-muted/30 p-3">
@@ -744,7 +596,7 @@ export function BillDetailSheet({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-medium text-shakespeare-700 border-shakespeare-200 bg-shakespeare-50 hover:underline"
+                              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-medium text-shakespeare-700 border-shakespeare-200 bg-shakespeare-50 hover:underline dark:border-shakespeare-400/30 dark:bg-shakespeare-500/10 dark:text-shakespeare-300"
                             >
                               {token}
                               {!docId && <ExternalLink className="h-3 w-3" />}
@@ -862,7 +714,7 @@ export function BillDetailSheet({
                             className={cn(
                               "text-[10px] px-2 py-1 rounded border",
                               reached
-                                ? "bg-shakespeare-50 border-shakespeare-200 text-shakespeare-800"
+                                ? "bg-shakespeare-50 border-shakespeare-200 text-shakespeare-800 dark:bg-shakespeare-500/10 dark:border-shakespeare-400/30 dark:text-shakespeare-300"
                                 : "bg-muted/30 text-muted-foreground"
                             )}
                           >
@@ -985,7 +837,7 @@ export function BillDetailSheet({
                         key={note.id}
                         className={cn(
                           "rounded-md border bg-muted/20 p-3",
-                          note.is_pinned && "border-shakespeare-200 bg-shakespeare-50/40"
+                          note.is_pinned && "border-shakespeare-200 bg-shakespeare-50/40 dark:border-shakespeare-400/30 dark:bg-shakespeare-500/10"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1120,7 +972,7 @@ export function BillDetailSheet({
                   ) : (
                     <ul className="space-y-2">
                       {documentRows.map(({ doc, label, isAnalysis }) => (
-                        <li key={doc.id} className="rounded-md border p-3">
+                              <li key={doc.id} className="rounded-md border bg-card p-3">
                           <div className="flex items-stretch gap-2">
                             <a
                               href={doc.file_url}
@@ -1171,7 +1023,7 @@ export function BillDetailSheet({
                                 {fiscalAnalysisRowLabel(item)}
                               </p>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                                <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">
+                                <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-200 dark:hover:bg-sky-950">
                                   Fiscal analysis
                                 </Badge>
                                 <p className="text-xs text-muted-foreground">
@@ -1235,7 +1087,130 @@ export function BillDetailSheet({
                   />
                 </TabsContent>
               </div>
-            </Tabs>
+              </Tabs>
+
+              <aside className="min-w-0 space-y-4 lg:col-span-1">
+                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                  <ControlField
+                    label="MCPP Position"
+                    help={<PositionDefinitionsHelp />}
+                  >
+                    <PositionSelect
+                      billId={bill.id}
+                      value={bill.position}
+                      size="md"
+                      className="w-full justify-between"
+                      onPick={(position) =>
+                        changeOrOfferPackage({ field: "position", value: position })
+                      }
+                    />
+                  </ControlField>
+
+                  <ControlField label="Priority" help={<PriorityDefinitionsHelp />}>
+                    <Select
+                      value={bill.priority ?? ""}
+                      onValueChange={(v) =>
+                        changeOrOfferPackage({
+                          field: "priority",
+                          value: v === PRIORITY_UNSET ? null : (v as BillPriority),
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-9 text-sm">
+                        <SelectValue placeholder="Select priority" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PRIORITY_OPTIONS.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                        {bill.priority && (
+                          <SelectItem value={PRIORITY_UNSET}>
+                            <span className="text-muted-foreground">Clear priority</span>
+                          </SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </ControlField>
+
+                  <ControlField label="Department">
+                    <DepartmentMultiSelect
+                      value={bill.departments}
+                      placeholder="Assign"
+                      disabled={upsertPosition.isPending}
+                      commitOnUnmount
+                      modal
+                      onChange={(departments) =>
+                        changeOrOfferPackage({ field: "departments", value: departments })
+                      }
+                    />
+                  </ControlField>
+
+                  <BillUserTags billId={bill.id} />
+
+                  {bill.positionSetAt && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Position set
+                      {positionSetterLabel || bill.positionSetBy
+                        ? ` by ${positionSetterLabel || "staff"}`
+                        : ""}
+                      {" · "}
+                      {format(new Date(bill.positionSetAt), "MMM d, yyyy · h:mm a")}
+                    </p>
+                  )}
+
+                  {tieBarPackage && (
+                    <TieBarPackageRow billId={bill.id} pkg={tieBarPackage} onOpenBill={onOpenBill} />
+                  )}
+                  {(tieBar.offersPackage || tieBar.dialog.open) && (
+                    <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
+                  )}
+                </div>
+
+                <div className="overflow-hidden rounded-lg border bg-muted/20">
+                  <AiSuggestionCard
+                    billId={bill.id}
+                    billLabel={bill.billNumber}
+                    className="rounded-none border-0 bg-transparent"
+                  />
+                  {expertRequest.data && (
+                    <ExpertResponseCard
+                      billId={bill.id}
+                      request={expertRequest.data}
+                      className="border-t"
+                    />
+                  )}
+                  <div className="space-y-3 border-t p-4">
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Assign an expert
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {expertRequest.data
+                          ? "One expert is assigned. You can still flag others to make them aware."
+                          : "Send this bill to an expert for a position, or make them aware."}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      onClick={() => setAskExpertOpen(true)}
+                    >
+                      Assign an expert
+                    </Button>
+                  </div>
+                </div>
+                <ExpertFlagList billId={bill.id} />
+                <AskExpertModal
+                  open={askExpertOpen}
+                  onOpenChange={setAskExpertOpen}
+                  billId={bill.id}
+                  billNumber={bill.billNumber}
+                  assignedExpertId={bill.expertId}
+                />
+              </aside>
+            </div>
           </div>
         )}
       </DialogContent>
