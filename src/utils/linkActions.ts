@@ -75,9 +75,13 @@ const MAX_TITLE_LENGTH = 200;
 /**
  * A link's text as a resource title: whitespace closed up, and cut when the
  * link wraps a whole card of text. Empty when the link has no text (an image
- * link), so the saved link is titled by its address.
+ * link) or its text is just its address (`addresses`: as written and as the
+ * browser resolved it), so the saved link is titled by its full address and
+ * never by one cut short.
  */
-export function linkTitle(text: string | null | undefined): string {
+export function linkTitle(text: string | null | undefined, ...addresses: (string | null | undefined)[]): string {
   const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  const bare = (address: string) => address.trim().replace(/\/+$/, "");
+  if (addresses.some((address) => address && bare(address) === bare(clean))) return "";
   return clean.length > MAX_TITLE_LENGTH ? `${clean.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…` : clean;
 }

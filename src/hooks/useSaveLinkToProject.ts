@@ -5,7 +5,7 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { readCaptureFailure } from "@/lib/urlSnapshots";
 import { joinInFlight } from "@/utils/linkActions";
-import { captureFailureMessage, linkMatchKey } from "@/utils/savedLinks";
+import { captureFailureMessage, duplicateLinkKey } from "@/utils/savedLinks";
 
 /** Saves still on their way, by project and link: the new link's id, or null when the save failed. */
 const savesInFlight = new Map<string, Promise<string | null>>();
@@ -70,7 +70,7 @@ export function useSaveLinkToProject() {
     };
 
     // addProjectLink shows its own error toast and returns null on failure.
-    const { result, joined } = joinInFlight(savesInFlight, `${projectId} ${linkMatchKey(link.url)}`, () =>
+    const { result, joined } = joinInFlight(savesInFlight, `${projectId} ${duplicateLinkKey(link.url)}`, () =>
       addProjectLink(projectId, link.url, link.title || link.url)
     );
     const linkId = await result;

@@ -24,8 +24,16 @@ import {
   safeRemoveEventListener,
 } from "@/utils/iframeSnapshotUtils";
 import { fragmentId, linkTitle } from "@/utils/linkActions";
+import { openLink } from "@/utils/openLink";
 
 const HIGHLIGHT_ATTR = "data-mc-highlight-id";
+
+const SCRIPT_LINK = /^\s*javascript:/i;
+
+/** A link to an address: not a jump within the page ("#notes") and not a script. */
+function isAddressLink(rawHref: string | null): rawHref is string {
+  return !!rawHref && !rawHref.startsWith("#") && !SCRIPT_LINK.test(rawHref);
+}
 
 const HIGHLIGHT_COLOR_VALUES: Record<Highlight["color"], string> = {
   green: "rgb(167, 243, 208)",
@@ -297,7 +305,7 @@ export function IframeArchivedView({
     const linkEl = target?.closest?.("a") as HTMLAnchorElement | null;
     if (!linkEl) return;
     const rawHref = linkEl.getAttribute("href");
-    if (!rawHref || rawHref.startsWith("javascript")) return;
+    if (!rawHref || SCRIPT_LINK.test(rawHref)) return;
     // A jump link ("#notes", a table of contents). The snapshot's <base> makes
     // it an address on the original site, so left alone the frame navigates
     // there and shows an error page in place of the saved page (PIP-440). Scroll
@@ -316,7 +324,7 @@ export function IframeArchivedView({
     // Cmd/Ctrl/Shift-click asks for a new tab, which the sandbox (no
     // allow-popups) will not open from inside the frame.
     if (event.metaKey || event.ctrlKey || event.shiftKey) {
-      window.open(linkEl.href, "_blank", "noopener,noreferrer");
+      openLink(linkEl.href);
       return;
     }
     // Enter on a focused link clicks it without a mouse press: open the menu
@@ -326,7 +334,7 @@ export function IframeArchivedView({
       const iframeRect = iframeRef.current?.getBoundingClientRect();
       setLinkTooltip({
         href: linkEl.href,
-        title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent),
+        title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent, rawHref, linkEl.href),
         x: (iframeRect?.left ?? 0) + linkRect.left + linkRect.width / 2,
         y: (iframeRect?.top ?? 0) + linkRect.bottom,
         opener: linkEl,
@@ -338,36 +346,37 @@ export function IframeArchivedView({
   const handleIframeAuxClick = useCallback((event: MouseEvent) => {
     if (event.button !== 1) return;
     const linkEl = (event.target as HTMLElement | null)?.closest?.("a") as HTMLAnchorElement | null;
-    const rawHref = linkEl?.getAttribute("href");
-    if (!linkEl || !rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript")) return;
+    if (!linkEl || !isAddressLink(linkEl.getAttribute("href"))) return;
     event.preventDefault();
-    window.open(linkEl.href, "_blank", "noopener,noreferrer");
+    openLink(linkEl.href);
   }, []);
 
   const handleIframeMouseDown = useCallback((event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
 
+    // A press on a link to an address is about the link, not a highlight in
+    // it. A named anchor (<a name="sec1"> around a heading), a jump link and a
+    // script link fall through, so a highlight in them still opens.
     const linkEl = target?.closest?.("a") as HTMLAnchorElement | null;
-    if (linkEl) {
-      const href = linkEl.href;
-      const rawHref = linkEl.getAttribute("href");
+    const rawHref = linkEl?.getAttribute("href") ?? null;
+    if (linkEl && linkEl.href && isAddressLink(rawHref)) {
       const plainLeftClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey;
       // A plain left click opens the menu. A right click keeps the browser's
       // own link menu, and a modified or middle click opens a new tab.
-      if (plainLeftClick && href && rawHref && !rawHref.startsWith("#") && !rawHref.startsWith("javascript")) {
+      if (plainLeftClick) {
         event.preventDefault();
         event.stopPropagation();
         const iframe = iframeRef.current;
         const iframeRect = iframe?.getBoundingClientRect();
         setLinkTooltip({
-          href,
-          title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent),
+          href: linkEl.href,
+          title: linkTitle(linkEl.getAttribute("title") || linkEl.textContent, rawHref, linkEl.href),
           x: (iframeRect?.left ?? 0) + event.clientX,
           y: (iframeRect?.top ?? 0) + event.clientY,
+          opener: linkEl,
         });
         return;
       }
-      // Any other press on a link is not a click on its highlight.
       setLinkTooltip(null);
       return;
     }

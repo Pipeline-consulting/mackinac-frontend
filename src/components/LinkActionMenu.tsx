@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkPlus, Check, ExternalLink, Loader2, X } from "lucide-react";
 
 import { useProjects } from "@/contexts/ProjectsContext";
+import { topFloatingZIndex } from "@/hooks/useFloatingWindows";
 import { useSaveLinkToProject } from "@/hooks/useSaveLinkToProject";
 import { cn } from "@/lib/utils";
 import { menuPosition } from "@/utils/linkActions";
-import { isSaveableLink, projectsWithLink } from "@/utils/savedLinks";
+import { openLink } from "@/utils/openLink";
+import { findSavedLink, isSaveableLink } from "@/utils/savedLinks";
 
 export interface LinkActionTarget {
   /** The link's full address. */
@@ -47,7 +49,14 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
   );
 
   const canSave = Boolean(projectId) && isSaveableLink(target.href);
-  const alreadySaved = Boolean(projectId) && projectsWithLink(projectLinks, target.href).has(projectId!);
+  // The same rule as Add URL (PIP-1618): "http://www." and "https://" are one
+  // page, and "#labor" and "#regulatory-competition" are two.
+  const alreadySaved = useMemo(
+    () => Boolean(projectId) && Boolean(findSavedLink(projectLinks.filter((link) => link.projectId === projectId), target.href)),
+    [projectLinks, projectId, target.href]
+  );
+  // Above every floating resource window, whose layer rises each time one is brought forward.
+  const [zIndex] = useState(() => Math.max(10000, topFloatingZIndex() + 1));
   const projectTitle = projects.find((project) => project.id === projectId)?.title ?? "this project";
 
   const restoreFocus = () => target.opener?.focus({ preventScroll: true });
@@ -75,15 +84,24 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
       event.stopPropagation();
       close(true);
     };
+    // Only a scroll that moves the link: the link's own scroll parents, or the
+    // frame it sits in. Another panel scrolling (the project assistant's
+    // answer streaming in) leaves the menu open.
+    const opener = target.opener;
+    const moved = (opener?.ownerDocument.defaultView?.frameElement as HTMLElement | null) ?? opener;
+    const onScroll = (event: Event) => {
+      const scrolled = event.target;
+      if (!moved || scrolled === document || (scrolled instanceof Node && scrolled.contains(moved))) onClose();
+    };
     const dismiss = () => onClose();
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", dismiss);
     return () => {
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", dismiss);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,7 +123,7 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
   }, []);
 
   const openInNewTab = () => {
-    window.open(target.href, "_blank", "noopener,noreferrer");
+    openLink(target.href);
     close(true);
   };
 
@@ -131,10 +149,11 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
       data-link-tooltip
       role="menu"
       aria-label="Link actions"
-      // Above a floating resource window, whose layer rises as windows are brought forward.
-      style={{ left: position.left, top: position.top, zIndex: 10000 }}
+      style={{ left: position.left, top: position.top, zIndex }}
       className="fixed"
-      // Rendered in a portal, but React events still reach the resource's own handlers.
+      // Rendered in a portal, but React events still reach the resource's own
+      // handlers: a press here must not bring a floating window forward.
+      onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
       <div className="bg-popover border border-border rounded-lg shadow-lg p-1 flex items-center gap-1">

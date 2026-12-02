@@ -67,7 +67,7 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
         const fromKeyboard = e.detail === 0;
         setMenu({
           href,
-          title: linkTitle(title),
+          title: linkTitle(title, rawHref, href),
           x: fromKeyboard ? rect.left + rect.width / 2 : e.clientX,
           y: fromKeyboard ? rect.bottom : e.clientY,
           opener: link,

@@ -121,6 +121,18 @@ describe("linkTitle", () => {
     for (const text of [null, undefined, "", "   \n "]) assert.equal(linkTitle(text), "");
   });
 
+  it("is empty when the text is just the address, so a long address is kept whole", () => {
+    const long = `https://example.com/${"a".repeat(240)}`;
+    assert.equal(linkTitle(long, long), "");
+    assert.equal(linkTitle("https://example.com", "https://example.com", "https://example.com/"), "");
+    assert.equal(linkTitle(" https://example.com/x ", null, "https://example.com/x"), "");
+  });
+
+  it("keeps text that only mentions the address", () => {
+    assert.equal(linkTitle("See https://example.com", "https://example.com"), "See https://example.com");
+    assert.equal(linkTitle("Read the report", "https://example.com/report"), "Read the report");
+  });
+
   it("cuts a link that wraps a whole card of text", () => {
     const long = linkTitle("word ".repeat(100));
     assert.equal(long.length, 200);
