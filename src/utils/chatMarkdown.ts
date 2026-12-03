@@ -6,9 +6,12 @@
 const STORAGE_HOST_HINT = /supabase\.co\/storage|\/object\/(?:sign|public)\//i;
 const SIGNED_QUERY_HINT = /[?&](?:token|signature)=/i;
 
-/** Matches http(s) URLs that look like Supabase (or similar) storage/signed links. */
+/**
+ * Matches http(s) URLs that look like Supabase (or similar) storage/signed links.
+ * A backtick ends one: in `` `https://…` `` it closes the code span, not the URL.
+ */
 const BARE_STORAGE_URL =
-  /https?:\/\/[^\s<>[\]()"']+(?:supabase\.co\/storage|\/object\/(?:sign|public)\/)[^\s<>[\]()"']*/gi;
+  /https?:\/\/[^\s<>[\]()"'`]+(?:supabase\.co\/storage|\/object\/(?:sign|public)\/)[^\s<>[\]()"'`]*/gi;
 
 /**
  * What an anchor's markup may run over. A stray `<a` in model output (opened
@@ -69,13 +72,18 @@ const LEFTOVER_ANCHOR_TAG = new RegExp(
  * sentence goes on`): only its `<a` and whole attributes, and an address cut
  * off at its first space, so the words after it stay.
  */
+// The two attribute shapes differ only in a quoted address: a complete tag
+// (LEFTOVER) is closed by its `>`, so its address may hold a space; an
+// unfinished one is not, so its address ends at the first space and the
+// words after it stay text.
 const UNFINISHED_ATTRIBUTE = anchorAttribute(`[^"'<>\\s]`);
 const CUT_OFF_ADDRESS = String.raw`(?:href|src)\s*=\s*["']?[^\s"'<>]{0,2000}`;
+/** The storage address an unfinished tag points at, kept as text for the bare-URL pass to link. */
+const STORAGE_URL_IN_TAG = /https?:\/\/[^\s"'<>]*supabase\.co\/storage\/[^\s"'<>]*/i;
 const UNFINISHED_ANCHOR_OPEN = new RegExp(
   String.raw`<a(?:\s+${UNFINISHED_ATTRIBUTE}(?:\s*${UNFINISHED_ATTRIBUTE}){0,19}(?:\s+${CUT_OFF_ADDRESS})?|\s+${CUT_OFF_ADDRESS})`,
   "gi"
 );
-const STORAGE_URL_IN_TAG = /https?:\/\/[^\s"'<>]*supabase\.co\/storage\/[^\s"'<>]*/i;
 /**
  * A `<a` that is still there after the passes above (`<a and then the ratio a
  * > b`): no tag shape at all. Left in, rehype-raw would open a link there that
@@ -84,25 +92,32 @@ const STORAGE_URL_IN_TAG = /https?:\/\/[^\s"'<>]*supabase\.co\/storage\/[^\s"'<>
 const STRAY_ANCHOR_START = /<a\b/gi;
 
 /**
+ * How a tag leads up to a storage address: `<a`, attributes of the shared
+ * shape (on one line or several), then `href=` with the address as its value.
+ * Text between a stray `<a` and an address does not have this shape, so it is
+ * never taken for part of the tag and deleted with it.
+ */
+const STORAGE_HREF_LEAD = String.raw`<a(?:\s+${LEFTOVER_ATTRIBUTE}){0,19}\s+(?:href|src)\s*=\s*["']?`;
+
+/**
  * An opening tag whose address is a storage URL, followed by whatever a
- * mangled token left before its `>`. Only attributes may come between `<a`
- * and the address, so a stray `<a` earlier in the paragraph is not part of it.
+ * mangled token left before its `>`.
  */
 const STORAGE_ANCHOR_TAG = new RegExp(
-  String.raw`<a\b[^<>\n]{0,300}?\bhref\s*=\s*["']?https?:\/\/[^\s"'<>]*supabase\.co\/storage${IN_OPEN_TAG}{0,500}>`,
+  String.raw`${STORAGE_HREF_LEAD}https?:\/\/[^\s"'<>]*supabase\.co\/storage${IN_OPEN_TAG}{0,500}>`,
   "gi"
 );
 
 /**
  * Malformed / truncated HTML anchors that still contain a storage URL.
  * Models sometimes mangle long JWTs, leaving raw `<a href=...>` visible in the body.
- * The span from `<a` to the URL, and from the URL to the tag's end, is bounded
- * (4000 / 500 characters) and stops at a blank line and at the next `<a`, so
- * it begins at the anchor nearest the URL and never swallows a paragraph.
- * It also stops at a `</a>`: an anchor already closed does not own the URL after it.
+ * The address is the tag's href (STORAGE_HREF_LEAD) or the start of its label
+ * right after a tag of the shared shape (`<a href=foo>https://…</a>`). From the
+ * address to the tag's end is bounded (500 characters) and stops at a blank
+ * line and at the next `<a`.
  */
 const BROKEN_STORAGE_ANCHOR = new RegExp(
-  String.raw`<a\b(?:(?!<\/a\b|${ANCHOR_STOP})[\s\S]){0,4000}?(https?:\/\/[^\s<>"']*supabase\.co\/storage\/[^\s<>"']*)${IN_ANCHOR}{0,500}?(?:>\s*([^<\n]{1,200})(?:<\/a>)?|<\/a>)`,
+  String.raw`(?:${STORAGE_HREF_LEAD}|<a(?:\s+${LEFTOVER_ATTRIBUTE}){0,19}\s*\/?>\s{0,20})(https?:\/\/[^\s<>"']*supabase\.co\/storage\/[^\s<>"']*)${IN_ANCHOR}{0,500}?(?:>\s*([^<\n]{1,200})(?:<\/a>)?|<\/a>)`,
   "gi"
 );
 

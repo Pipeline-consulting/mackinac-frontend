@@ -32,12 +32,23 @@ describe("sanitizeChatMarkdown: well-formed anchors", () => {
     assert.equal(sanitizeChatMarkdown(`<a href="${STORAGE}">${STORAGE}</a>`), `[My Report.pdf](${STORAGE})`);
   });
 
-  // A storage link in code is still rewritten: showing a signed address as text is the leak PIP-730 closed.
   it("leaves an ordinary link in code as it was written", () => {
     const inline = 'Use `<a href="https://example.com">x</a>` here.';
     const fenced = '```html\n<a href="https://example.com">x</a>\n```';
     assert.equal(sanitizeChatMarkdown(inline), inline);
     assert.equal(sanitizeChatMarkdown(fenced), fenced);
+  });
+});
+
+describe("sanitizeChatMarkdown: a storage address in code", () => {
+  // Unlike an ordinary link, a storage address in code is still rewritten, as
+  // before PIP-809. What is pinned here is that the code keeps its backticks.
+  it("keeps the closing backtick of an inline code span", () => {
+    assert.equal(sanitizeChatMarkdown("Use `" + STORAGE + "` here."), "Use `[My Report.pdf](" + STORAGE + ")` here.");
+  });
+
+  it("keeps a fenced block whole", () => {
+    assert.equal(sanitizeChatMarkdown("```\n" + STORAGE + "\n```"), "```\n[My Report.pdf](" + STORAGE + ")\n```");
   });
 });
 
@@ -158,6 +169,28 @@ describe("sanitizeChatMarkdown: a stray anchor does not swallow text (PIP-809)",
     );
   });
 
+  it("keeps the words between a stray <a and a storage address that a later '>' closes", () => {
+    assert.equal(
+      sanitizeChatMarkdown(`Intro <a and real words before ${STORAGE} >Report</a> end`),
+      `Intro  and real words before [My Report.pdf](${STORAGE}) >Report end`
+    );
+    assert.equal(
+      sanitizeChatMarkdown(`Intro <a href="https://e.com/x and real words before ${STORAGE} >Report</a> end`),
+      `Intro  and real words before [My Report.pdf](${STORAGE}) >Report end`
+    );
+  });
+
+  it("converts a storage anchor whose attributes wrap over several lines", () => {
+    assert.equal(
+      sanitizeChatMarkdown(`See <a\n  href="${STORAGE}"\n  target="_blank">Report</a> end`),
+      `See [Report](${STORAGE}) end`
+    );
+    assert.equal(
+      sanitizeChatMarkdown(`See <a\n  target="_blank"\n  href="${STORAGE}...  >Mangled</a> end`),
+      `See [Mangled](${STORAGE}...) end`
+    );
+  });
+
   it("rescues a storage anchor whose label holds a closing tag that starts like </a", () => {
     assert.equal(
       sanitizeChatMarkdown(`<a href="x"><abbr>Rpt</abbr> ${STORAGE} done`),
@@ -167,8 +200,8 @@ describe("sanitizeChatMarkdown: a stray anchor does not swallow text (PIP-809)",
 });
 
 describe("sanitizeChatMarkdown: bounded work", () => {
-  // Far above the few milliseconds these take, so a slow machine does not fail
-  // them; a regression to the old backtracking took seconds to a minute.
+  // These take a few milliseconds; the ceiling leaves room for a slow or busy
+  // machine. The old backtracking took 3 seconds to a minute.
   const sanitizedWithin = (ms: number, input: string): string => {
     const start = Date.now();
     const output = sanitizeChatMarkdown(input);
@@ -185,14 +218,14 @@ describe("sanitizeChatMarkdown: bounded work", () => {
   };
 
   it("does not hang on a long run of anchors that open and never close", () => {
-    clean(sanitizedWithin(5000, `<a href="https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">label `.repeat(1700)));
+    clean(sanitizedWithin(1000, `<a href="https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">label `.repeat(1700)));
   });
 
   it("does not hang on a long run of unfinished storage anchors", () => {
-    clean(sanitizedWithin(5000, `<a href="${STORAGE.slice(0, 70)} `.repeat(1500)));
+    clean(sanitizedWithin(1000, `<a href="${STORAGE.slice(0, 70)} `.repeat(1500)));
   });
 
   it("does not hang on a long run of anchor attributes before a storage URL", () => {
-    clean(sanitizedWithin(5000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
+    clean(sanitizedWithin(1000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
   });
 });
