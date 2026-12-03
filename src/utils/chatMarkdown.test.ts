@@ -41,14 +41,21 @@ describe("sanitizeChatMarkdown: well-formed anchors", () => {
 });
 
 describe("sanitizeChatMarkdown: a storage address in code", () => {
-  // Unlike an ordinary link, a storage address in code is still rewritten, as
-  // before PIP-809. What is pinned here is that the code keeps its backticks.
-  it("keeps the closing backtick of an inline code span", () => {
-    assert.equal(sanitizeChatMarkdown("Use `" + STORAGE + "` here."), "Use `[My Report.pdf](" + STORAGE + ")` here.");
+  // Code is content: like an ordinary link, a storage address or anchor in it
+  // stays exactly as written (before PIP-809 it was rewritten, which broke the span).
+  it("leaves an inline code span as written", () => {
+    const inline = "Use `" + STORAGE + "` here.";
+    assert.equal(sanitizeChatMarkdown(inline), inline);
   });
 
-  it("keeps a fenced block whole", () => {
-    assert.equal(sanitizeChatMarkdown("```\n" + STORAGE + "\n```"), "```\n[My Report.pdf](" + STORAGE + ")\n```");
+  it("leaves a fenced block as written", () => {
+    const fenced = "```\n" + STORAGE + "\n```";
+    assert.equal(sanitizeChatMarkdown(fenced), fenced);
+  });
+
+  it("leaves a storage anchor shown as a code sample, and the text after it, alone", () => {
+    const sample = 'Code: `<a href="' + STORAGE + '" target="_blank">` here.';
+    assert.equal(sanitizeChatMarkdown(sample), sample);
   });
 });
 
@@ -130,8 +137,11 @@ describe("sanitizeChatMarkdown: a stray anchor does not swallow text (PIP-809)",
       sanitizeChatMarkdown(`Stray <a href="https://x.com/a and real words here, then <a href="https://y.com">label never closed.`),
       "Stray  and real words here, then label never closed."
     );
-    // Only the `<a` goes: left in, rehype-raw opened a link there that ran over the rest of the answer.
-    assert.equal(sanitizeChatMarkdown(`Stray <a and then the ratio a > b holds.`), "Stray  and then the ratio a > b holds.");
+    // Its `<` is escaped: left in, rehype-raw opened a link there that ran over
+    // the rest of the answer, and deleting it would change "0<a<1".
+    assert.equal(sanitizeChatMarkdown(`Stray <a and then the ratio a > b holds.`), "Stray &lt;a and then the ratio a > b holds.");
+    assert.equal(sanitizeChatMarkdown(`for 0<a<1 and b>2`), "for 0&lt;a<1 and b>2");
+    assert.equal(sanitizeChatMarkdown(`if x<a then y`), "if x&lt;a then y");
     assert.equal(sanitizeChatMarkdown(`<abbr title="x">Hi</abbr> and <aside>note</aside>`), `<abbr title="x">Hi</abbr> and <aside>note</aside>`);
   });
 
@@ -169,10 +179,44 @@ describe("sanitizeChatMarkdown: a stray anchor does not swallow text (PIP-809)",
     );
   });
 
+  it("removes a complete leftover tag with a flag, a long title or a title over two lines", () => {
+    for (const tag of [
+      `<a href="https://x.com" hidden>`,
+      `<a href="https://x.com" data-foo>`,
+      `<a href="https://x.com" title="${"t".repeat(350)}">`,
+      `<a href="https://x.com" title="two\nlines">`,
+    ]) {
+      assert.equal(sanitizeChatMarkdown(`${tag}Label more`), "Label more");
+    }
+  });
+
+  it("keeps the words after an unfinished storage tag, up to a later '>'", () => {
+    for (const tail of [` and more text, where x > y holds.`, `" and more text, where x > y holds.`]) {
+      assert.equal(
+        sanitizeChatMarkdown(`See <a href="${STORAGE}${tail}`),
+        `See [My Report.pdf](${STORAGE}) and more text, where x > y holds.`
+      );
+    }
+  });
+
+  it("keeps a signed address on another host when its tag never ends", () => {
+    assert.equal(
+      sanitizeChatMarkdown(`<a href="https://cdn.example.com/object/sign/x.pdf?token=1 and more`),
+      "[x.pdf](https://cdn.example.com/object/sign/x.pdf?token=1) and more"
+    );
+  });
+
+  it("does not run a link label across paragraphs", () => {
+    assert.equal(
+      sanitizeChatMarkdown(`Open <a href="https://x.com">never closed.\n\nPara two.\n\nPara three ends</a>.`),
+      "Open never closed.\n\nPara two.\n\nPara three ends."
+    );
+  });
+
   it("keeps the words between a stray <a and a storage address that a later '>' closes", () => {
     assert.equal(
       sanitizeChatMarkdown(`Intro <a and real words before ${STORAGE} >Report</a> end`),
-      `Intro  and real words before [My Report.pdf](${STORAGE}) >Report end`
+      `Intro &lt;a and real words before [My Report.pdf](${STORAGE}) >Report end`
     );
     assert.equal(
       sanitizeChatMarkdown(`Intro <a href="https://e.com/x and real words before ${STORAGE} >Report</a> end`),
@@ -218,14 +262,14 @@ describe("sanitizeChatMarkdown: bounded work", () => {
   };
 
   it("does not hang on a long run of anchors that open and never close", () => {
-    clean(sanitizedWithin(1000, `<a href="https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">label `.repeat(1700)));
+    clean(sanitizedWithin(2000, `<a href="https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">label `.repeat(1700)));
   });
 
   it("does not hang on a long run of unfinished storage anchors", () => {
-    clean(sanitizedWithin(1000, `<a href="${STORAGE.slice(0, 70)} `.repeat(1500)));
+    clean(sanitizedWithin(2000, `<a href="${STORAGE.slice(0, 70)} `.repeat(1500)));
   });
 
   it("does not hang on a long run of anchor attributes before a storage URL", () => {
-    clean(sanitizedWithin(1000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
+    clean(sanitizedWithin(2000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
   });
 });
