@@ -11,22 +11,94 @@ const BARE_STORAGE_URL =
   /https?:\/\/[^\s<>[\]()"']+(?:supabase\.co\/storage|\/object\/(?:sign|public)\/)[^\s<>[\]()"']*/gi;
 
 /**
+ * What an anchor's markup may run over. A stray `<a` in model output (opened
+ * and never closed, or cut off) must not reach across a paragraph break (a
+ * blank line) or into the next anchor: the text in between is the answer, and
+ * a match that spans it replaces it with a single link.
+ */
+const BLANK_LINE = String.raw`\n[ \t\r]*\n`;
+const ANCHOR_STOP = String.raw`<a\b|${BLANK_LINE}`;
+/** Any character of an anchor's opening tag (up to its `>`) that is not past an ANCHOR_STOP. */
+const IN_OPEN_TAG = String.raw`(?:(?!${ANCHOR_STOP})[^>])`;
+/** Any character that is not past an ANCHOR_STOP. */
+const IN_ANCHOR = String.raw`(?:(?!${ANCHOR_STOP})[\s\S])`;
+
+/**
+ * One attribute of an anchor's opening tag, the shape every leftover-tag pass
+ * shares: a name, `=`, and a value in quotes or without spaces. A link address
+ * (href, src) in quotes holds `urlChar`s; any other quoted value is short and
+ * stays on its line. Without a value, only the words that stand alone in a
+ * real anchor (`download`, a `rel` word left unquoted): any other bare word is
+ * the text of the answer. So a stray `<a` cannot take the words after it for
+ * attributes and delete them up to some later `>` ("the ratio a > b").
+ */
+const ATTR_NAME = String.raw`[A-Za-z_:][\w:-]{0,60}`;
+const UNQUOTED_VALUE = String.raw`[^\s"'<>=\x60]{1,2000}(?=[\s/>]|$)`;
+function anchorAttribute(urlChar: string): string {
+  const url = String.raw`(?:href|src)\s*=\s*(?:"${urlChar}{0,2000}"|'${urlChar}{0,2000}'|${UNQUOTED_VALUE})`;
+  const other = String.raw`(?!(?:href|src)\s*=)${ATTR_NAME}\s*=\s*(?:"[^"<>\n]{0,300}"|'[^'<>\n]{0,300}'|${UNQUOTED_VALUE})`;
+  const alone = String.raw`(?:download|noopener|noreferrer|nofollow)(?=[\s/>])`;
+  return `(?:${url}|${other}|${alone})`;
+}
+
+/**
  * Well-formed HTML anchors. Quantifiers are bounded: unquoted or unclosed
  * anchors in model output otherwise backtrack for tens of seconds and hang
  * the render (a 99KB run of `<a href="...">label ` took ~59s unbounded).
+ * The label stops at another `<a` (anchors do not nest) but may hold a blank
+ * line; the opening tag, its address included, may not.
  */
-const HTML_ANCHOR =
-  /<a\b([^>]{0,500})\bhref\s*=\s*(["'])([^"'<>]{0,2000})\2([^>]{0,500})>([\s\S]{0,4000}?)<\/a>/gi;
+const HTML_ANCHOR = new RegExp(
+  String.raw`<a\b(${IN_OPEN_TAG}{0,500})\bhref\s*=\s*(["'])((?:(?!${BLANK_LINE})[^"'<>]){0,2000})\2(${IN_OPEN_TAG}{0,500})>((?:(?!<a\b)[\s\S]){0,4000}?)<\/a>`,
+  "gi"
+);
 
-/** Any remaining anchor tag, once the passes below have had their chance. */
-const LEFTOVER_ANCHOR_TAG = /<a\b[^>]{0,2000}>|<\/a\s*>/gi;
+/**
+ * A complete opening tag (`<a ...>`) or closing tag left over once the anchors
+ * have been read. Its address may hold a space (a file name written out), but
+ * the tag must have the shape of attributes up to its `>`.
+ */
+const LEFTOVER_ATTRIBUTE = anchorAttribute(`[^"'<>\\n]`);
+const LEFTOVER_ANCHOR_TAG = new RegExp(
+  String.raw`<a(?:\s+${LEFTOVER_ATTRIBUTE}(?:\s*${LEFTOVER_ATTRIBUTE}){0,19})?\s*\/?>|<\/a\s*>`,
+  "gi"
+);
+
+/**
+ * An opening tag that never ends (`<a href="https://example.com/x and the
+ * sentence goes on`): only its `<a` and whole attributes, and an address cut
+ * off at its first space, so the words after it stay.
+ */
+const UNFINISHED_ATTRIBUTE = anchorAttribute(`[^"'<>\\s]`);
+const CUT_OFF_ADDRESS = String.raw`(?:href|src)\s*=\s*["']?[^\s"'<>]{0,2000}`;
+const UNFINISHED_ANCHOR_OPEN = new RegExp(
+  String.raw`<a(?:\s+${UNFINISHED_ATTRIBUTE}(?:\s*${UNFINISHED_ATTRIBUTE}){0,19}(?:\s+${CUT_OFF_ADDRESS})?|\s+${CUT_OFF_ADDRESS})`,
+  "gi"
+);
+const STORAGE_URL_IN_TAG = /https?:\/\/[^\s"'<>]*supabase\.co\/storage\/[^\s"'<>]*/i;
+
+/**
+ * An opening tag whose address is a storage URL, followed by whatever a
+ * mangled token left before its `>`. Only attributes may come between `<a`
+ * and the address, so a stray `<a` earlier in the paragraph is not part of it.
+ */
+const STORAGE_ANCHOR_TAG = new RegExp(
+  String.raw`<a\b[^<>\n]{0,300}?\bhref\s*=\s*["']?https?:\/\/[^\s"'<>]*supabase\.co\/storage${IN_OPEN_TAG}{0,500}>`,
+  "gi"
+);
 
 /**
  * Malformed / truncated HTML anchors that still contain a storage URL.
  * Models sometimes mangle long JWTs, leaving raw `<a href=...>` visible in the body.
+ * The span from `<a` to the URL, and from the URL to the tag's end, is bounded
+ * (4000 / 500 characters) and stops at a blank line and at the next `<a`, so
+ * it begins at the anchor nearest the URL and never swallows a paragraph.
+ * It also stops at a `</a>`: an anchor already closed does not own the URL after it.
  */
-const BROKEN_STORAGE_ANCHOR =
-  /<a\b[\s\S]{0,4000}?(https?:\/\/[^\s<>"']*supabase\.co\/storage\/[^\s<>"']*)[\s\S]{0,500}?(?:>\s*([^<\n]{1,200})(?:<\/a>)?|<\/a>)/gi;
+const BROKEN_STORAGE_ANCHOR = new RegExp(
+  String.raw`<a\b(?:(?!<\/a\b|${ANCHOR_STOP})[\s\S]){0,4000}?(https?:\/\/[^\s<>"']*supabase\.co\/storage\/[^\s<>"']*)${IN_ANCHOR}{0,500}?(?:>\s*([^<\n]{1,200})(?:<\/a>)?|<\/a>)`,
+  "gi"
+);
 
 /**
  * Web-search tool citation markers, e.g. `\ue200cite\ue202turn1view0\ue202turn0search13\ue201`.
@@ -441,10 +513,18 @@ export function sanitizeChatMarkdown(
     return toMarkdownLink(label, href);
   });
 
-  // 3) Any leftover literal "<a ...supabase..." garbage without a usable closing shape
-  result = result.replace(
-    /<a\b[^>]{0,4000}supabase\.co\/storage[^>]{0,500}>/gi,
-    () => ""
+  // 3) Any leftover literal "<a href=...supabase..." garbage without a usable closing shape
+  result = result.replace(STORAGE_ANCHOR_TAG, "");
+
+  // 3b) Whatever anchor markup the passes above could not interpret (unquoted
+  // href, no closing tag, an opening tag that never ends) would otherwise
+  // render as raw HTML. It goes before the storage passes below: an unfinished
+  // tag keeps its storage address as plain text, which step 5 then links, so
+  // the address is never cut in half. Code is content, so it keeps its tags.
+  result = mapOutsideCode(result, codeSpan, (segment) =>
+    segment
+      .replace(LEFTOVER_ANCHOR_TAG, "")
+      .replace(UNFINISHED_ANCHOR_OPEN, (tag) => tag.match(STORAGE_URL_IN_TAG)?.[0] ?? "")
   );
 
   // 4) Markdown links whose visible label is itself a storage URL (before bare-URL pass)
@@ -465,13 +545,6 @@ export function sanitizeChatMarkdown(
     if (before === "](") return url;
     return toMarkdownLink(labelForStorageUrl(url), url);
   });
-
-  // 6) Whatever anchor markup the passes above could not interpret (unquoted
-  // href, no closing tag) would otherwise render as raw HTML. Code is content,
-  // so it keeps its tags.
-  result = mapOutsideCode(result, codeSpan, (segment) =>
-    segment.replace(LEFTOVER_ANCHOR_TAG, "")
-  );
 
   return result;
 }
