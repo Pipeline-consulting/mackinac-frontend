@@ -76,6 +76,12 @@ const UNFINISHED_ANCHOR_OPEN = new RegExp(
   "gi"
 );
 const STORAGE_URL_IN_TAG = /https?:\/\/[^\s"'<>]*supabase\.co\/storage\/[^\s"'<>]*/i;
+/**
+ * A `<a` that is still there after the passes above (`<a and then the ratio a
+ * > b`): no tag shape at all. Left in, rehype-raw would open a link there that
+ * never closes and runs over the rest of the answer, so only the `<a` goes.
+ */
+const STRAY_ANCHOR_START = /<a\b/gi;
 
 /**
  * An opening tag whose address is a storage URL, followed by whatever a
@@ -525,6 +531,7 @@ export function sanitizeChatMarkdown(
     segment
       .replace(LEFTOVER_ANCHOR_TAG, "")
       .replace(UNFINISHED_ANCHOR_OPEN, (tag) => tag.match(STORAGE_URL_IN_TAG)?.[0] ?? "")
+      .replace(STRAY_ANCHOR_START, "")
   );
 
   // 4) Markdown links whose visible label is itself a storage URL (before bare-URL pass)

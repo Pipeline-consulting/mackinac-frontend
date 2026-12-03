@@ -119,7 +119,9 @@ describe("sanitizeChatMarkdown: a stray anchor does not swallow text (PIP-809)",
       sanitizeChatMarkdown(`Stray <a href="https://x.com/a and real words here, then <a href="https://y.com">label never closed.`),
       "Stray  and real words here, then label never closed."
     );
-    assert.equal(sanitizeChatMarkdown(`Stray <a and then the ratio a > b holds.`), "Stray <a and then the ratio a > b holds.");
+    // Only the `<a` goes: left in, rehype-raw opened a link there that ran over the rest of the answer.
+    assert.equal(sanitizeChatMarkdown(`Stray <a and then the ratio a > b holds.`), "Stray  and then the ratio a > b holds.");
+    assert.equal(sanitizeChatMarkdown(`<abbr title="x">Hi</abbr> and <aside>note</aside>`), `<abbr title="x">Hi</abbr> and <aside>note</aside>`);
   });
 
   it("does not run an unclosed address across a blank line into a link", () => {
