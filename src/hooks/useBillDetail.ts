@@ -183,10 +183,12 @@ export function useBillDetail(billId: string | null) {
       const bill = mapDbBillToFeedBill(raw);
 
       const notes = notesMissing ? [] : normalizeNotes(notesRes.data ?? []);
+      // The sheet shows the setter only beside a position (PIP-1643).
+      const positionSetBy = bill.position ? bill.positionSetBy : null;
       // One profiles lookup covers the position setter and every note author.
       const [labels, analyses] = await Promise.all([
         fetchProfileLabels([
-          ...(bill.positionSetBy ? [bill.positionSetBy] : []),
+          ...(positionSetBy ? [positionSetBy] : []),
           ...notes.map((note) => note.author_id),
         ]),
         fetchFiscalAnalysesForBill({
@@ -196,8 +198,8 @@ export function useBillDetail(billId: string | null) {
           billNumber: raw.bill_number,
         }),
       ]);
-      const positionSetterLabel = bill.positionSetBy
-        ? labels[bill.positionSetBy] ?? null
+      const positionSetterLabel = positionSetBy
+        ? labels[positionSetBy] ?? null
         : null;
 
       return {
