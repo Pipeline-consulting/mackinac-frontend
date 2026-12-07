@@ -9,7 +9,7 @@ import type {
 } from "@/data/bills";
 import { fetchProfileLabels, type BillDetailData } from "@/hooks/useBillDetail";
 import { BILLS_FEED_KEY, departmentsOfFeedKey } from "@/lib/billsFeedKey";
-import { buildMcppPayload, hasMcppChanges, type McppPatch } from "@/lib/mcppPayload";
+import { buildMcppPayload, type McppPatch } from "@/lib/mcppPayload";
 
 export interface UpsertMcppPositionInput extends McppPatch {
   billId: string;
@@ -165,16 +165,6 @@ function toastMcppError(error: Error) {
 
 const SAVED_FIELDS = "position, priority, department, is_watched, set_by, set_at";
 
-/** Each bill's saved row, read just before a position save (no entry: no row yet). */
-async function readSavedRows(billIds: string[]): Promise<Map<string, DbMcppPosition>> {
-  const { data, error } = await supabase
-    .from("mcpp_positions")
-    .select(`bill_id, ${SAVED_FIELDS}`)
-    .in("bill_id", billIds);
-  if (error) throw error;
-  return new Map(((data ?? []) as DbMcppPosition[]).map((row) => [row.bill_id!, row]));
-}
-
 export function useUpsertMcppPosition() {
   const queryClient = useQueryClient();
 
@@ -184,23 +174,14 @@ export function useUpsertMcppPosition() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      const saved =
-        input.position !== undefined
-          ? (await readSavedRows([input.billId])).get(input.billId)
-          : undefined;
-      const payload = buildMcppPayload(
-        input.billId,
-        input,
-        user?.id,
-        new Date().toISOString(),
-        saved?.position ?? null
-      );
-      // The position it already has: nothing to write, and the stamp stays.
-      if (saved && !hasMcppChanges(payload)) return saved;
-
+      // The row comes back with the stamp the database kept: the earlier one
+      // when the position did not change.
       const { data, error } = await supabase
         .from("mcpp_positions")
-        .upsert(payload, { onConflict: "bill_id" })
+        .upsert(
+          buildMcppPayload(input.billId, input, user?.id, new Date().toISOString()),
+          { onConflict: "bill_id" }
+        )
         .select(SAVED_FIELDS)
         .single();
 
@@ -234,7 +215,7 @@ function patchFor(input: UpsertMcppPackageInput, billId: string): UpsertMcppPack
  * The same position, priority or department on several bills (a tie-barred
  * package, PIP-1316) in one statement, so they either all save or none do.
  * A position save records who set it and when, as a single-bill save does;
- * a bill already at that position is left out, so it keeps its stamp.
+ * a bill already at that position keeps its earlier stamp (a database trigger).
  */
 export function useUpsertMcppPackage() {
   const queryClient = useQueryClient();
@@ -245,21 +226,11 @@ export function useUpsertMcppPackage() {
         data: { user },
       } = await supabase.auth.getUser();
       const setAt = new Date().toISOString();
-      const ids = [...new Set(input.billIds)];
-      const saved =
-        input.patch.position !== undefined ? await readSavedRows(ids) : undefined;
-      const payload = ids
-        .map((billId) =>
-          buildMcppPayload(
-            billId,
-            patchFor(input, billId),
-            user?.id,
-            setAt,
-            saved?.get(billId)?.position ?? null
-          )
-        )
-        .filter(hasMcppChanges);
-      if (payload.length === 0) return [];
+      // Every row has the same keys, so the bulk upsert never fills a missing
+      // column with null or its default.
+      const payload = [...new Set(input.billIds)].map((billId) =>
+        buildMcppPayload(billId, patchFor(input, billId), user?.id, setAt)
+      );
 
       const { data, error } = await supabase
         .from("mcpp_positions")
@@ -277,24 +248,27 @@ export function useUpsertMcppPackage() {
       return (data ?? []) as DbMcppPosition[];
     },
     onSuccess: async (rows, variables) => {
-      // Only the bills written: one left out keeps its value and stamp.
-      const written = new Set(rows.map((row) => row.bill_id));
-      const billIds = variables.billIds.filter((id) => written.has(id));
-      if (billIds.length === 0) return;
-      // Every row in the statement has the same user and time.
-      const stamp = rows[0];
-      if (!variables.departmentsByBill) {
-        await applyMcppPatchToCaches(queryClient, billIds, variables.patch, stamp);
-        return;
-      }
-      // Bills with the same departments share a cache patch.
+      // Each bill keeps its own stamp: one already at the picked position has
+      // its earlier one. Bills with the same departments and stamp share a
+      // cache patch.
+      const stamps = new Map(rows.map((row) => [row.bill_id, row]));
       const groups = new Map<string, string[]>();
-      for (const billId of billIds) {
-        const key = JSON.stringify(patchFor(variables, billId).departments ?? null);
+      for (const billId of new Set(variables.billIds)) {
+        const stamp = stamps.get(billId);
+        const key = JSON.stringify([
+          patchFor(variables, billId).departments ?? null,
+          stamp?.set_by ?? null,
+          stamp?.set_at ?? null,
+        ]);
         groups.set(key, [...(groups.get(key) ?? []), billId]);
       }
       for (const group of groups.values()) {
-        await applyMcppPatchToCaches(queryClient, group, patchFor(variables, group[0]), stamp);
+        await applyMcppPatchToCaches(
+          queryClient,
+          group,
+          patchFor(variables, group[0]),
+          stamps.get(group[0]) ?? {}
+        );
       }
     },
     onError: toastMcppError,
