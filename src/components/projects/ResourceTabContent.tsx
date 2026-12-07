@@ -9,6 +9,7 @@ import { NoteEditorPanel } from "@/components/projects/NoteEditorPanel";
 import { HighlightEditorPanel } from "@/components/projects/HighlightEditorPanel";
 import { PdfViewerPanel } from "@/components/projects/PdfViewerPanel";
 import { CandidateResourcePanel } from "@/components/projects/CandidateResourcePanel";
+import { LinkActionsProvider } from "@/contexts/LinkActionsContext";
 import { Download, Link2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,7 +30,19 @@ interface ResourceTabContentProps {
   onRejectCandidate?: (runId: string, resourceId: string) => void;
 }
 
-export function ResourceTabContent({
+/**
+ * A project's open resource. A link clicked inside it offers "Open in new tab"
+ * and "Save to project" and saves to this project (PIP-522).
+ */
+export function ResourceTabContent(props: ResourceTabContentProps) {
+  return (
+    <LinkActionsProvider projectId={props.projectId}>
+      <ResourceTabBody {...props} />
+    </LinkActionsProvider>
+  );
+}
+
+function ResourceTabBody({
   tab,
   projectId,
   documents,

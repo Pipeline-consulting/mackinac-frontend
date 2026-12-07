@@ -1,7 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { BookmarkCheck, BookmarkPlus, Check, FolderOpen, Loader2, Plus } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,9 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useProjects } from "@/contexts/ProjectsContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useSaveLinkToProject } from "@/hooks/useSaveLinkToProject";
 import { cn } from "@/lib/utils";
-import { captureFailureMessage, linkMatchKey, projectsWithLink } from "@/utils/savedLinks";
+import { linkMatchKey, projectsWithLink } from "@/utils/savedLinks";
 
 /** A web link in a chat answer that can be saved to a project. */
 export interface SaveLinkTarget {
@@ -42,21 +40,6 @@ const NOT_SAVED: ReadonlySet<string> = new Set();
 function useProjectsWithLink(url: string | undefined): ReadonlySet<string> {
   const { projectLinks } = useProjects();
   return url ? projectsWithLink(projectLinks, url) : NOT_SAVED;
-}
-
-/** The archive-url failure's HTTP status and JSON body, when there is one. */
-async function readFunctionError(error: unknown): Promise<{ status: number | null; body: unknown }> {
-  const response = (error as { context?: unknown })?.context;
-  if (response instanceof Response) {
-    let body: unknown = null;
-    try {
-      body = await response.clone().json();
-    } catch {
-      // Not JSON.
-    }
-    return { status: response.status, body };
-  }
-  return { status: null, body: null };
 }
 
 interface SaveLinkButtonProps extends SaveLinkTarget {
@@ -117,8 +100,8 @@ interface SaveLinkDialogProps {
  * captured in the background; the chat stays where it is.
  */
 export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
-  const navigate = useNavigate();
-  const { projects, isLoading, createProject, addProjectLink, updateProjectLink } = useProjects();
+  const { projects, isLoading, createProject } = useProjects();
+  const saveLinkToProject = useSaveLinkToProject();
   const savedIn = useProjectsWithLink(target?.url);
   // The saves in progress: project id (or "new") by page. Kept by page, not by
   // target, so closing and reopening the picker during a slow save does not
@@ -148,37 +131,6 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
     button.focus({ preventScroll: true });
   };
 
-  const openProjectAction = (projectId: string) => ({
-    label: "Open project",
-    onClick: () => navigate(`/projects/${projectId}`),
-  });
-
-  // This warning covers the "Saved to" toast, so it opens the project too.
-  const warnNotCaptured = (projectId: string, status: number | null, body: unknown) =>
-    toast.warning("The link is saved, but its page could not be captured", {
-      description: captureFailureMessage(status, body),
-      action: openProjectAction(projectId),
-    });
-
-  const captureInBackground = async ({ url, title }: SaveLinkTarget, projectId: string, linkId: string) => {
-    try {
-      const { data, error } = await supabase.functions.invoke("archive-url", {
-        body: { url, projectId, title: title || undefined },
-      });
-      if (error || !data?.archiveId) {
-        const { status, body } = await readFunctionError(error);
-        await updateProjectLink(linkId, { archiveStatus: "failed" });
-        warnNotCaptured(projectId, status, body);
-        return;
-      }
-      await updateProjectLink(linkId, { archiveId: data.archiveId, archiveStatus: "success" });
-    } catch (err) {
-      console.error("Capturing a saved chat link failed", err);
-      await updateProjectLink(linkId, { archiveStatus: "failed" });
-      warnNotCaptured(projectId, null, null);
-    }
-  };
-
   const startSaving = (link: SaveLinkTarget, projectId: string) =>
     setPendingSaves((current) => new Map(current).set(linkMatchKey(link.url), projectId));
 
@@ -192,15 +144,11 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
   const saveTo = async (link: SaveLinkTarget, projectId: string, projectTitle: string) => {
     startSaving(link, projectId);
     try {
-      // addProjectLink shows its own error toast and returns null on failure.
-      const linkId = await addProjectLink(projectId, link.url, link.title || link.url);
-      if (!linkId) return;
-      if (targetRef.current === link) close();
-      toast.success(`Saved to ${projectTitle}`, {
-        description: link.title && link.title !== link.url ? link.title : undefined,
-        action: openProjectAction(projectId),
+      await saveLinkToProject(link, projectId, projectTitle, {
+        onAdded: () => {
+          if (targetRef.current === link) close();
+        },
       });
-      void captureInBackground(link, projectId, linkId);
     } finally {
       finishSaving(link);
     }

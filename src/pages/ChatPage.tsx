@@ -2341,6 +2341,18 @@ export default function ChatPage() {
                   <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
+                      // The markdown passes through sanitizeChatMarkdown (below, in the
+                      // children) BEFORE it is parsed, and that is what keeps raw HTML links
+                      // and signed storage URLs out of view: it rewrites a model's <a href>
+                      // (well formed or mangled) into a [label](url) link. rehypeRaw does not
+                      // do that. It only parses the HTML that is left into elements, so a
+                      // leaked <a href="signed-url"> would render as a link whose text is the
+                      // raw URL. It stays so that plain formatting in an answer or in a quoted
+                      // document (<br>, <sup>, tables) still renders, and rehypeStripUnsafeHtml
+                      // then removes what could run code. Keep all three: dropping the sanitizer
+                      // because rehypeRaw "handles HTML" brings back PIP-729/PIP-730. The
+                      // renderers in ChatMessageBubble and ChatPanel have no rehypeRaw, where an
+                      // unsanitized anchor shows as literal text.
                       rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
                       components={{
                         a: ({node, href, children, ...props}) => {

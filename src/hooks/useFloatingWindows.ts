@@ -15,6 +15,11 @@ function nextZ() {
   return ++zCounter;
 }
 
+/** The layer of the front-most floating window, for anything that must open above it. */
+export function topFloatingZIndex() {
+  return zCounter;
+}
+
 function staggeredPosition(index: number) {
   const offset = index * 30;
   return {
