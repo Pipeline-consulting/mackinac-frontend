@@ -25,11 +25,18 @@ export function buildMcppPayload(
   billId: string,
   patch: McppPatch,
   userId: string | undefined,
-  setAt: string
+  setAt: string,
+  /**
+   * The position saved on the bill now (null when none). Picking it again is
+   * no change, so it keeps who set it and when.
+   * shortcut: callers read it just before the write, so a change someone else
+   * saves in between is missed; a trigger comparing old.position would close that.
+   */
+  currentPosition: McppPositionValue | null = null
 ): McppPayload {
   const payload: McppPayload = { bill_id: billId };
-  // set_by / set_at are the "Position set by" stamp, so only a position save writes them.
-  if (patch.position !== undefined) {
+  // set_by / set_at are the "Position set by" stamp, so only a position change writes them.
+  if (patch.position !== undefined && patch.position !== currentPosition) {
     payload.position = patch.position;
     // Without a user, the upsert would keep the last setter's name beside this save's time.
     if (!userId) throw new Error("Sign in required to set a position");
@@ -44,4 +51,9 @@ export function buildMcppPayload(
     payload.is_watched = patch.isWatched;
   }
   return payload;
+}
+
+/** False when the payload holds only the bill id: nothing to save. */
+export function hasMcppChanges(payload: McppPayload): boolean {
+  return Object.keys(payload).length > 1;
 }

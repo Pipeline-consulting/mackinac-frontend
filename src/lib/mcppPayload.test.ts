@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildMcppPayload } from "./mcppPayload.ts";
+import { buildMcppPayload, hasMcppChanges } from "./mcppPayload.ts";
 
 const AT = "2026-12-07T12:00:00.000Z";
 
@@ -39,5 +39,33 @@ describe("buildMcppPayload", () => {
       assert.equal("set_by" in payload, false);
       assert.equal("set_at" in payload, false);
     }
+  });
+});
+
+describe("re-picking the saved position", () => {
+  it("writes nothing, so the first setter and time stay", () => {
+    const payload = buildMcppPayload("b1", { position: "support" }, "bob", AT, "support");
+    assert.deepEqual(payload, { bill_id: "b1" });
+    assert.equal(hasMcppChanges(payload), false);
+  });
+
+  it("does not need a user, since nothing is saved", () => {
+    assert.deepEqual(buildMcppPayload("b1", { position: "neutral" }, undefined, AT, "neutral"), {
+      bill_id: "b1",
+    });
+  });
+
+  it("stamps a real change, and a bill with no saved position", () => {
+    for (const current of ["oppose", null] as const) {
+      const payload = buildMcppPayload("b1", { position: "support" }, "bob", AT, current);
+      assert.deepEqual(payload, { bill_id: "b1", position: "support", set_by: "bob", set_at: AT });
+      assert.equal(hasMcppChanges(payload), true);
+    }
+  });
+
+  it("counts a priority, department or watch save as a change", () => {
+    assert.equal(hasMcppChanges(buildMcppPayload("b1", { priority: "high" }, "bob", AT)), true);
+    assert.equal(hasMcppChanges(buildMcppPayload("b1", { departments: [] }, "bob", AT)), true);
+    assert.equal(hasMcppChanges(buildMcppPayload("b1", { isWatched: true }, "bob", AT)), true);
   });
 });
