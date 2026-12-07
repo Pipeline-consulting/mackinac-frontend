@@ -32,7 +32,7 @@ import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
 import { linkMclReferences, splitStoppedAnswer } from "@/utils/mclReferences";
 import { ChatSearch, type ChatSearchHandle } from "@/components/chat/ChatSearch";
 import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
-import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, agOpinionNoticesByMessage } from "@/constants/agOpinions";
+import { AG_HISTORICAL_CHAT_NOTE, AG_OPINION_CHAT_NOTE, agOpinionNoticesByMessage } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -2657,18 +2657,15 @@ export default function ChatPage() {
                     caveat has to be visible without expanding Sources. It
                     follows the AG opinions the answer links to, not the ones
                     the search merely returned (PIP-1418). */}
-                {agNotices.get(message.id)?.current && (
-                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                {[
+                  agNotices.get(message.id)?.current && AG_OPINION_CHAT_NOTE,
+                  agNotices.get(message.id)?.historical && AG_HISTORICAL_CHAT_NOTE,
+                ].map((note) => note && (
+                  <p key={note} className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
                     <Info className="mt-px h-3 w-3 shrink-0" />
-                    <span>{AG_OPINION_DISCLAIMER}</span>
-                  </div>
-                )}
-                {agNotices.get(message.id)?.historical && (
-                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
-                    <Info className="mt-px h-3 w-3 shrink-0" />
-                    <span>{AG_HISTORICAL_DISCLAIMER}</span>
-                  </div>
-                )}
+                    <span>{note}</span>
+                  </p>
+                ))}
 
                 {/* AI Message Actions - positioned underneath the chat bubble */}
                 {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">

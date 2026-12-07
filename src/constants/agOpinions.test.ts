@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agOpinionNotices, agOpinionNoticesByMessage } from "./agOpinions.ts";
+import {
+  AG_HISTORICAL_CHAT_NOTE,
+  AG_OPINION_CHAT_NOTE,
+  agOpinionNotices,
+  agOpinionNoticesByMessage,
+} from "./agOpinions.ts";
 
 const AG = "Michigan Attorney General Opinions";
 
@@ -145,5 +150,20 @@ describe("AG notices follow the opinions an answer cites (PIP-1418)", () => {
       const earlier = messages.slice(0, index + 1).flatMap((m) => m.sources);
       assert.deepEqual(notices.get(message.id), agOpinionNotices(message.content, earlier), message.id);
     });
+  });
+});
+
+describe("the short chat notes keep each legal point of the full disclaimers (PIP-1637)", () => {
+  // Rewording is fine; dropping one of these points is a change to the disclaimer.
+  it("says a current opinion is a michigan.gov copy, not the signed one, not law and not our position", () => {
+    for (const point of [/michigan\.gov/, /not the signed official/, /not enacted law/, /not .*a Mackinac Center position/]) {
+      assert.match(AG_OPINION_CHAT_NOTE, point);
+    }
+  });
+
+  it("says a historical report is from 1838–1962, not a current michigan.gov opinion and not our position", () => {
+    for (const point of [/1838–1962/, /informational cop/, /not current michigan\.gov opinions/, /Mackinac Center position/]) {
+      assert.match(AG_HISTORICAL_CHAT_NOTE, point);
+    }
   });
 });
