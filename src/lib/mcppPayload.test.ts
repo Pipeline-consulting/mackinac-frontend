@@ -23,6 +23,14 @@ describe("buildMcppPayload", () => {
       bill_id: "b1",
       priority: "low",
     });
+    assert.deepEqual(buildMcppPayload("b1", { departments: ["labor"] }, undefined, AT), {
+      bill_id: "b1",
+      department: ["labor"],
+    });
+    assert.deepEqual(buildMcppPayload("b1", { isWatched: false }, undefined, AT), {
+      bill_id: "b1",
+      is_watched: false,
+    });
   });
 
   it("leaves the position stamp alone for priority, department and watch saves", () => {
