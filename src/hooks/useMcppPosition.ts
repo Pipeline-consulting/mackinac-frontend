@@ -3,30 +3,21 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type {
   BillDepartment,
-  BillPriority,
   DbBillNote,
   DbMcppPosition,
   FeedBill,
-  McppPositionValue,
 } from "@/data/bills";
 import { fetchProfileLabels, type BillDetailData } from "@/hooks/useBillDetail";
 import { BILLS_FEED_KEY, departmentsOfFeedKey } from "@/lib/billsFeedKey";
+import { buildMcppPayload, type McppPatch } from "@/lib/mcppPayload";
 
-export interface UpsertMcppPositionInput {
+export interface UpsertMcppPositionInput extends McppPatch {
   billId: string;
-  position?: McppPositionValue | null;
-  priority?: BillPriority | null;
-  /**
-   * The bill's full set of departments; empty clears it. Already in taxonomy
-   * order: the picker produces them that way and reads normalize them again.
-   */
-  departments?: BillDepartment[];
-  isWatched?: boolean;
 }
 
 function patchFeedBill(
   bill: FeedBill,
-  patch: Omit<UpsertMcppPositionInput, "billId">,
+  patch: McppPatch,
   meta?: Pick<FeedBill, "positionSetBy" | "positionSetAt">
 ): FeedBill {
   return {
@@ -60,37 +51,6 @@ function sortNotesPinnedFirst(notes: DbBillNote[]): DbBillNote[] {
   });
 }
 
-type McppPatch = Omit<UpsertMcppPositionInput, "billId">;
-
-type McppPayload = {
-  bill_id: string;
-  set_at: string;
-  set_by?: string | null;
-  position?: McppPositionValue | null;
-  priority?: BillPriority | null;
-  department?: BillDepartment[];
-  is_watched?: boolean;
-};
-
-function buildMcppPayload(
-  billId: string,
-  patch: McppPatch,
-  userId: string | undefined,
-  setAt: string
-): McppPayload {
-  const payload: McppPayload = { bill_id: billId, set_at: setAt };
-  if (userId) payload.set_by = userId;
-  if (patch.position !== undefined) payload.position = patch.position;
-  if (patch.priority !== undefined) payload.priority = patch.priority;
-  if (patch.departments !== undefined) {
-    payload.department = patch.departments;
-  }
-  if (patch.isWatched !== undefined) {
-    payload.is_watched = patch.isWatched;
-  }
-  return payload;
-}
-
 /** Feed pages, detail sheets and counts after the same patch saved on `billIds`. */
 async function applyMcppPatchToCaches(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -98,10 +58,11 @@ async function applyMcppPatchToCaches(
   patch: McppPatch,
   saved: Pick<DbMcppPosition, "set_by" | "set_at">
 ) {
-  const meta = {
-    positionSetBy: saved.set_by ?? null,
-    positionSetAt: saved.set_at ?? null,
-  };
+  // Other saves keep each bill's own stamp: `saved` is only one row of a package.
+  const meta =
+    patch.position !== undefined
+      ? { positionSetBy: saved.set_by ?? null, positionSetAt: saved.set_at ?? null }
+      : undefined;
   const ids = new Set(billIds);
 
   // The Positioned and High priority tiles count these fields; the feed
@@ -147,7 +108,7 @@ async function applyMcppPatchToCaches(
   }
 
   let positionSetterLabel: string | null | undefined;
-  if (saved.set_by) {
+  if (meta && saved.set_by) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("name, email")
@@ -251,7 +212,7 @@ function patchFor(input: UpsertMcppPackageInput, billId: string): UpsertMcppPack
 /**
  * The same position, priority or department on several bills (a tie-barred
  * package, PIP-1316) in one statement, so they either all save or none do.
- * Each row records who set it and when, as a single-bill save does.
+ * A position save records who set it and when, as a single-bill save does.
  */
 export function useUpsertMcppPackage() {
   const queryClient = useQueryClient();
