@@ -8,8 +8,8 @@
  * others. Rendering it here makes it deterministic.
  *
  * Two forms (PIP-1637): the document page shows the full disclaimers in a
- * box; chat shows the short notes as one grey line under the answer. Both say
- * the copy is not the signed official opinion.
+ * box; chat shows one short grey note per notice under the answer (a note can
+ * wrap). Both keep every legal point, which agOpinions.test.ts checks.
  *
  * The notice follows the opinions the answer itself links to, not the ones the
  * search retrieved: an AG opinion that is only in the Sources list does not
@@ -38,7 +38,7 @@ export const AG_OPINION_CHAT_NOTE =
   'AG opinions interpret law; they are not enacted law or a Mackinac Center position.';
 
 export const AG_HISTORICAL_CHAT_NOTE =
-  'Historical AG reports (1838–1962) are informational copies, not current opinions or a Mackinac Center position.';
+  'Historical AG reports (1838–1962) are informational copies, not current michigan.gov opinions or a Mackinac Center position.';
 
 type AgSource = {
   id?: unknown;
