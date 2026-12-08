@@ -1898,7 +1898,15 @@ export default function ChatPage() {
         const stored = saved?.messages ?? [];
         const last = stored[stored.length - 1];
         const before = stored[stored.length - 2];
+        // The stored pair must be this attempt, not an earlier turn with the
+        // same text ("continue", "yes"). When this request never reached the
+        // server, the server holds one question fewer than the screen.
+        const questionsOnScreen = messages
+          .slice(0, questionIndex + 1)
+          .filter(m => m.sender === 'user').length;
+        const questionsStored = stored.filter(m => m.role === 'user').length;
         if (
+          questionsStored === questionsOnScreen &&
           last?.role === 'assistant' &&
           last.stopped !== true &&
           last.content?.trim() &&
