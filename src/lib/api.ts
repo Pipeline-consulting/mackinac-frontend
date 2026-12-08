@@ -358,14 +358,27 @@ export const webSocketManager = new WebSocketManager();
 export const CHAT_CONNECTION_LOST_MESSAGE =
   'The connection dropped before the answer finished. Please try again.';
 
+/** Shown when the server reported a failure while answering (PIP-1642). */
+export const CHAT_SERVER_ERROR_MESSAGE =
+  'The server ran into a problem answering this question. Please try again.';
+
+/** A chat request the server answered with a non-2xx status. */
+class ChatStreamHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP error! status: ${status}`);
+    this.name = 'ChatStreamHttpError';
+  }
+}
+
 /**
  * What to tell the reader when a chat request failed before or during its
  * stream. The browser's own wording ("network error", "Failed to fetch") is
  * logged, not shown.
  */
 function chatStreamFailureMessage(error: unknown): string {
-  const status = error instanceof Error ? /^HTTP error! status: (\d+)/.exec(error.message)?.[1] : undefined;
-  if (status) return `The server could not answer this question (error ${status}). Please try again.`;
+  if (error instanceof ChatStreamHttpError) {
+    return `The server could not answer this question (error ${error.status}). Please try again.`;
+  }
   return CHAT_CONNECTION_LOST_MESSAGE;
 }
 
@@ -1428,7 +1441,7 @@ export const api = {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new ChatStreamHttpError(response.status);
       }
 
       const reader = response.body?.getReader();
@@ -1477,7 +1490,10 @@ export const api = {
                   break;
                 case 'error':
                   ended = true;
-                  onError?.(data.error);
+                  // The frame carries the server's exception text (a model
+                  // or database error). It is logged, not shown.
+                  console.error('Chat stream error frame:', data.error);
+                  onError?.(CHAT_SERVER_ERROR_MESSAGE);
                   break;
                 case 'answer_reset':
                   options?.onAnswerReset?.();

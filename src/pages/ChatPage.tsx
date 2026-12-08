@@ -1880,6 +1880,51 @@ export default function ChatPage() {
     ));
     setFeedbackOpen(true);
   };
+  // Try again on a failed answer (PIP-1642). The server may have finished and
+  // saved the answer after this side lost the connection. Show that answer
+  // instead of asking again: a second request would store the question twice
+  // and pay for a second answer.
+  const handleRetryFailedMessage = async (messageId: string) => {
+    if (!user || isLoading) return;
+    const index = messages.findIndex(m => m.id === messageId);
+    let questionIndex = index - 1;
+    while (questionIndex >= 0 && messages[questionIndex].sender !== 'user') questionIndex--;
+    const question = questionIndex >= 0 ? messages[questionIndex] : undefined;
+
+    if (question && conversationId) {
+      setIsLoading(true);
+      try {
+        const saved = await api.getConversation(user.id, conversationId);
+        const stored = saved?.messages ?? [];
+        const last = stored[stored.length - 1];
+        const before = stored[stored.length - 2];
+        if (
+          last?.role === 'assistant' &&
+          last.stopped !== true &&
+          last.content?.trim() &&
+          before?.role === 'user' &&
+          before.content === question.content
+        ) {
+          setMessages(prev => prev.map(msg => msg.id === messageId ? {
+            ...msg,
+            ...finalAnswerFields({ answer: last.content, sources: last.sources }),
+            streamingAnswer: undefined,
+            isStreaming: false,
+            failed: false,
+            errorText: undefined,
+          } : msg));
+          return;
+        }
+      } catch (error) {
+        console.error('Could not check for a saved answer; asking again:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    await handleRegenerateMessage(messageId);
+  };
+
   const handleRegenerateMessage = async (messageId: string) => {
     if (!user || isLoading) return;
     
@@ -2532,7 +2577,7 @@ export default function ChatPage() {
                   <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-foreground">
                     <AlertCircle className="h-4 w-4 flex-shrink-0 text-destructive" />
                     <span className="flex-1 min-w-[12rem]">{message.errorText || CHAT_ERROR_FALLBACK}</span>
-                    <Button variant="outline" size="sm" onClick={() => handleRegenerateMessage(message.id)} disabled={isLoading} className="h-8 gap-1.5">
+                    <Button variant="outline" size="sm" onClick={() => handleRetryFailedMessage(message.id)} disabled={isLoading} className="h-8 gap-1.5">
                       <RefreshCw className="h-3.5 w-3.5" />
                       Try again
                     </Button>
