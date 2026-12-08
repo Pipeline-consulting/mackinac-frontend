@@ -38,6 +38,7 @@ import {
   isStorageOrSignedUrl,
   labelForStorageUrl,
   sanitizeChatMarkdown,
+  stripChatTracking,
 } from "@/utils/chatMarkdown";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
 import { StandardChatInput, StandardChatInputRef } from "@/components/chat/StandardChatInput";
@@ -2545,7 +2546,7 @@ export default function ChatPage() {
                           <div
                             onClick={openInAppReference}
                             dangerouslySetInnerHTML={{
-                              __html: normalizeLinksInHTML((message.isStreaming ? message.streamingReferences : message.references) || '')
+                              __html: normalizeLinksInHTML(stripChatTracking((message.isStreaming ? message.streamingReferences : message.references) || ''))
                             }}
                           />
                         );

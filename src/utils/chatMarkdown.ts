@@ -504,6 +504,32 @@ function toMarkdownLink(label: string, href: string): string {
   return `[${text}](${href})`;
 }
 
+/** A web address in text, up to a space, quote, tag or backtick; closing brackets and end punctuation may trail it. */
+const WEB_ADDRESS = /https?:\/\/[^\s<>"'`]+/g;
+/** Where a query value ends: the next parameter, the fragment, or the end of the address. */
+const VALUE_END = String.raw`(?=$|&|#|[)\]}>]|[.,;:!?]+(?:$|[)\]}>]))`;
+const OPENAI_TRACKING = new RegExp(String.raw`(\?|&amp;|&)utm_source=openai` + VALUE_END, "g");
+const EMPTY_QUERY = new RegExp(String.raw`\?` + VALUE_END.replace("$|&|", "$|"), "g");
+
+/**
+ * OpenAI web search adds `utm_source=openai` to the links it cites (PIP-1638).
+ * Only that exact parameter goes, and only inside a web address: other utm_*
+ * values belong to the source's own URL, and text that mentions the parameter
+ * is content.
+ */
+export function stripChatTracking(text: string): string {
+  return text.replace(WEB_ADDRESS, (address) => {
+    if (!address.includes("utm_source=openai")) return address;
+    const cleaned = address.replace(OPENAI_TRACKING, (_match, separator: string) =>
+      separator === "?" ? "?" : ""
+    );
+    if (cleaned === address) return address;
+    // "?&next=1" -> "?next=1", and a "?" with nothing after it goes. Global:
+    // one match can hold two addresses, as in [address](address).
+    return cleaned.replace(/\?(?:&amp;|&)/g, "?").replace(EMPTY_QUERY, "");
+  });
+}
+
 /**
  * Rewrite chat message content so storage URLs never appear as visible raw text.
  * Safe to run on every assistant message before ReactMarkdown.
@@ -585,7 +611,8 @@ export function sanitizeChatMarkdown(
     });
   });
 
-  return result;
+  // 6) Tracking the model's web search adds to links. Markdown code (backticks) stays as written.
+  return mapOutsideCode(result, codeSpan, stripChatTracking);
 }
 
 /** Shared Tailwind prose classes for readable assistant chat responses. */
