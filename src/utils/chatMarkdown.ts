@@ -506,27 +506,36 @@ function toMarkdownLink(label: string, href: string): string {
 
 /** A web address in text, up to a space, quote, tag or backtick; closing brackets and end punctuation may trail it. */
 const WEB_ADDRESS = /https?:\/\/[^\s<>"'`]+/g;
-/** Where a query value ends: the next parameter, the fragment, or the end of the address. */
-const VALUE_END = String.raw`(?=$|&|#|[)\]}>]|[.,;:!?]+(?:$|[)\]}>]))`;
-const OPENAI_TRACKING = new RegExp(String.raw`(\?|&amp;|&)utm_source=openai` + VALUE_END, "g");
-const EMPTY_QUERY = new RegExp(String.raw`\?` + VALUE_END.replace("$|&|", "$|"), "g");
+/** `utm_source=openai` with the separator before it and any separators right after it. */
+const OPENAI_TRACKING = /(\?|&amp;|&)utm_source=openai((?:&amp;|&)*)/g;
+/** What may follow a whole parameter value: the fragment, a closer, end punctuation, or the end. */
+const VALUE_END = /^(?:$|#|[)\]}>]|[.,;:!?]+(?:$|[)\]}>]))/;
 
 /**
  * OpenAI web search adds `utm_source=openai` to the links it cites (PIP-1638).
- * Only that exact parameter goes, and only inside a web address: other utm_*
- * values belong to the source's own URL, and text that mentions the parameter
- * is content.
+ * Only that exact parameter goes, and only in a web address's query: other
+ * utm_* values belong to the source's own URL, a fragment is the page's own
+ * anchor, and text that mentions the parameter is content.
  */
 export function stripChatTracking(text: string): string {
-  return text.replace(WEB_ADDRESS, (address) => {
-    if (!address.includes("utm_source=openai")) return address;
-    const cleaned = address.replace(OPENAI_TRACKING, (_match, separator: string) =>
-      separator === "?" ? "?" : ""
+  return text.replace(WEB_ADDRESS, (match) => {
+    if (!match.includes("utm_source=openai")) return match;
+    return match.replace(
+      OPENAI_TRACKING,
+      (found: string, separator: string, after: string, offset: number) => {
+        const before = match.slice(0, offset);
+        // One match can hold two addresses, as in [address](address).
+        const start = Math.max(before.lastIndexOf("http://"), before.lastIndexOf("https://"));
+        if (before.indexOf("#", start) !== -1) return found;
+        const rest = match.slice(offset + found.length);
+        const valueEnds = VALUE_END.test(rest);
+        // A value that only starts with "openai" (openai+x, openai.com) is not this parameter.
+        if (!after && !valueEnds) return found;
+        // Another parameter follows: keep one separator for it.
+        if (after && !valueEnds) return separator;
+        return "";
+      }
     );
-    if (cleaned === address) return address;
-    // "?&next=1" -> "?next=1", and a "?" with nothing after it goes. Global:
-    // one match can hold two addresses, as in [address](address).
-    return cleaned.replace(/\?(?:&amp;|&)/g, "?").replace(EMPTY_QUERY, "");
   });
 }
 

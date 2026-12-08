@@ -35,7 +35,9 @@ describe("the References list under an answer (PIP-1638)", () => {
       referenceLinks(answer).map((link) => link.url),
       ["https://a.org/p", "https://b.org/q?id=1"]
     );
-    assert.ok(!referencesHtml(answer)?.includes("utm_source"));
+    const html = referencesHtml(answer);
+    assert.equal(typeof html, "string");
+    assert.ok(!html!.includes("utm_source"), html!);
   });
 });
 
@@ -77,5 +79,39 @@ describe("an answer link whose label is its address (PIP-1638)", () => {
     assert.equal(sanitizeChatMarkdown(md), "[https://a.org/p](https://a.org/p)");
     const withQuery = "[https://a.org/p?utm_source=openai&id=2](https://a.org/p?utm_source=openai&id=2)";
     assert.equal(stripChatTracking(withQuery), "[https://a.org/p?id=2](https://a.org/p?id=2)");
+  });
+});
+
+describe("Botterfly review on #268 (PIP-1638)", () => {
+  it("leaves a fragment alone, even when it holds the same text", () => {
+    for (const url of [
+      "https://a.org/p?x=1#frag&amp;utm_source=openai",
+      "https://a.org/p?x=1#frag&utm_source=openai",
+      "https://a.org/p#utm_source=openai",
+    ]) {
+      assert.equal(stripChatTracking(url), url);
+    }
+    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai#a?&b"), "https://a.org/p#a?&b");
+  });
+
+  it("checks fragments per address when one match holds two", () => {
+    const md = "[https://a.org/p?utm_source=openai#top](https://a.org/p?utm_source=openai#top)";
+    assert.equal(stripChatTracking(md), "[https://a.org/p#top](https://a.org/p#top)");
+  });
+
+  it("leaves no empty parameter after repeated separators", () => {
+    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&&b=2"), "https://a.org/p?b=2");
+    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&&b=2"), "https://a.org/p?a=1&b=2");
+    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&"), "https://a.org/p?a=1");
+  });
+
+  it("cleans a References block that arrives as HTML, and cleaning twice changes nothing", () => {
+    // ChatPage strips the References HTML it renders; for a finished answer that
+    // HTML is referencesHtml's output, which is already clean.
+    const backendHtml = '<a href="https://a.org/p?utm_source=openai">A</a><br><a href="https://b.org/q?id=1&amp;utm_source=openai">B</a>';
+    assert.equal(stripChatTracking(backendHtml), '<a href="https://a.org/p">A</a><br><a href="https://b.org/q?id=1">B</a>');
+    const answer = "See [A](https://a.org/p?utm_source=openai) and [B](https://b.org/q?id=1&utm_source=openai#x).";
+    const html = referencesHtml(answer)!;
+    assert.equal(stripChatTracking(html), html);
   });
 });
