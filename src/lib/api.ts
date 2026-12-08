@@ -354,6 +354,21 @@ class WebSocketManager {
 
 export const webSocketManager = new WebSocketManager();
 
+/** Shown when a chat answer's connection broke before the answer finished (PIP-1642). */
+export const CHAT_CONNECTION_LOST_MESSAGE =
+  'The connection dropped before the answer finished. Please try again.';
+
+/**
+ * What to tell the reader when a chat request failed before or during its
+ * stream. The browser's own wording ("network error", "Failed to fetch") is
+ * logged, not shown.
+ */
+function chatStreamFailureMessage(error: unknown): string {
+  const status = error instanceof Error ? /^HTTP error! status: (\d+)/.exec(error.message)?.[1] : undefined;
+  if (status) return `The server could not answer this question (error ${status}). Please try again.`;
+  return CHAT_CONNECTION_LOST_MESSAGE;
+}
+
 export const api = {
   // Get available sources
   async getSources(): Promise<APISource[]> {
@@ -1424,6 +1439,10 @@ export const api = {
         throw new Error('No reader available');
       }
 
+      // The answer is over once one of these arrives. A stream that ends
+      // without one was cut off on the way.
+      let ended = false;
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1449,12 +1468,15 @@ export const api = {
                   onStatus?.(data.message);
                   break;
                 case 'final':
+                  ended = true;
                   onFinal?.(data);
                   break;
                 case 'completion':
+                  ended = true;
                   onCompletion?.(data);
                   break;
                 case 'error':
+                  ended = true;
                   onError?.(data.error);
                   break;
                 case 'answer_reset':
@@ -1469,11 +1491,15 @@ export const api = {
           }
         }
       }
+      if (!ended && !signal?.aborted) {
+        console.error('Streaming error: the stream ended before the answer finished');
+        onError?.(CHAT_CONNECTION_LOST_MESSAGE);
+      }
     } catch (error) {
       // A stop is not a failure: the caller already showed the stopped state.
       if (signal?.aborted) return;
       console.error('Streaming error:', error);
-      onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
+      onError?.(chatStreamFailureMessage(error));
     }
   },
 
