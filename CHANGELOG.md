@@ -2,6 +2,35 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.47 (2026-12-09)
+
+### Highlights
+- **A chat answer that fails shows a clear message and a "Try again" button (PIP-1642):** Michael Van Beek asked a follow-up question and the answer was only the words "network error". A backend release had cut the connection mid-answer, and the chat printed the browser's own error text as if it were the answer. Now a failed answer keeps whatever text had arrived and shows a notice under it: "The connection dropped before the answer finished. Please try again.", "The server could not answer this question (error 500). Please try again." or "The server ran into a problem answering this question. Please try again." The server's own error text (a model or database error) is no longer shown either; it goes to the browser console. **Try again** first checks whether the server finished and saved the answer anyway, and shows that answer if so. Otherwise it asks the same question again in the same place; the question is not added a second time, and the failed attempt is not kept as a version to page back to. An answer stream that ends early without an error, which used to leave the "working" state on screen, shows the same notice. The matching backend change lets a release finish the answers it is already writing.
+- **The AG opinion notice in chat is a short grey footnote (PIP-1637):** Michael Van Beek said the long red box under an answer's sources was not needed. An answer that links an Attorney General opinion now shows a short note in muted text: an informational copy from michigan.gov, not the signed official opinion, and an interpretation of law, not enacted law or a Mackinac Center position. The historical (1838–1962) notice is shortened the same way. Which answers get a notice is unchanged, and the opinion's own document page keeps the full text.
+- **Assigning a department or priority no longer stamps the position (PIP-1643):** Michael Van Beek set a department on SB 935 and a "Position set by" line appeared with no position chosen. Every save wrote who and when, so a department, priority or watch change could also replace the name of the person who had set the position. Now only a position save writes them, on one bill or a tie-barred package, and the line shows only when the bill has a position. Picking the position a bill already has (or applying it to a package where some bills have it) keeps the earlier name and time: a new database trigger, `mcpp_positions_keep_position_stamp`, keeps the stamp whenever a save leaves the position unchanged, so it also holds for a save that races someone else's change. Bills stamped wrongly with no position stop showing it. Where an earlier save already replaced the name or time on a real position, the original cannot be recovered.
+
+### Technical details
+- Full commit range: `v0.3.46..v0.3.47`
+- Diff summary: 12 files changed, 513 insertions(+), 125 deletions(-). One migration: `supabase/migrations/20261207170000_mcpp_positions_keep_position_stamp.sql` (PIP-1643). No edge function change.
+- PIP-1642: `api.simpleChatStream` no longer passes the browser's `error.message` or a server `error` frame's text to `onError`. A broken connection gives `CHAT_CONNECTION_LOST_MESSAGE`, a non-2xx response throws `ChatStreamHttpError` (the status is a property, not parsed from the text) and gives a message with the status, an `error` frame gives `CHAT_SERVER_ERROR_MESSAGE`, and a stream that ends with no `final`, `completion` or `error` frame is reported as a lost connection. The raw error is still logged to the console. In `ChatPage.tsx` the three stream error handlers call `failStreamingMessage`, which sets client-only `failed` and `errorText` on the message instead of writing the error into `content`. Try again calls `handleRetryFailedMessage`: it reads the saved conversation (`api.getConversation`) and shows the stored answer with `finalAnswerFields` when `savedAnswerForRetry` (`src/utils/savedAnswerForRetry.ts`, with unit tests) says it is this attempt's: the stored tail is this question followed by a finished answer, the stored conversation has as many user messages as the screen has up to this question, and no earlier answer on screen (current content or a version) is that same text. The count keeps an earlier turn with the same text ("continue") from being shown when this attempt never reached the server; the on-screen check covers a regenerate, which stores its question again while the screen keeps one bubble; otherwise, or when the read fails, it calls `handleRegenerateMessage`. `handleRegenerateMessage` starts a failed message with an empty version list, and its `onError` shows the failure again when there is no earlier version to restore (a toast otherwise). `failed` is not stored, so a reloaded chat does not show the notice.
+
+### Commits
+- `e4e17d7` - PIP-1643: only a position save stamps 'Position set by', so a department or priority change (one bill or a tie-bar package) no longer adds or replaces it; block a position save when the user can't be read, and skip the setter lookup on bills with no position
+- `e43bd92` - PIP-1643: Botterfly fix - check that department and watch also save with no user
+- `ecc8fd9` - PIP-1643: Hassan fix - re-picking a bill's current position keeps its 'Position set by'; the save hooks read the saved position first and leave unchanged bills out
+- `6ccdf02` - PIP-1643: Hassan fixes - keep 'Position set by' in a database trigger when a save leaves the position unchanged; always write every bill and patch each with its own stamp
+- `00dc825` - PIP-1637: show the AG opinion notice in chat as a short grey footnote instead of a long red box, for current and historical opinions
+- `ae564d6` - PIP-1637: Botterfly fixes - header says one grey note per notice, historical note keeps 'michigan.gov', tests pin each legal point of the chat notes
+- `6e0a1ac` - PIP-1642: a failed chat answer shows a clear message and a Try again button.
+- `dd8ac85` - PIP-1642: review fixes for the failed-answer state.
+- `bdd2440` - PIP-1642: Try again shows a saved answer only when it is this attempt's.
+- `8c1d90f` - PIP-1642: Try again does not show an answer that is already on screen.
+
+### Deployment notes
+- Pairs with backend v0.3.49, which lets a release finish the answers it is already writing (PIP-1642). The frontend part works on its own: a failed answer shows a clear notice with Try again instead of "network error".
+- One migration to apply: merging to `main` runs "Deploy Supabase production", which applies `20261207170000_mcpp_positions_keep_position_stamp.sql` (PIP-1643, a trigger on `mcpp_positions`; no data change).
+- The Deploy Supabase job still redeploys every edge function on merge; boot-check them afterwards (OPTIONS returns 200).
+
 ## v0.3.46 (2026-12-04)
 
 ### Highlights
