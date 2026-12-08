@@ -115,3 +115,66 @@ describe("Botterfly review on #268 (PIP-1638)", () => {
     assert.equal(stripChatTracking(html), html);
   });
 });
+
+describe("Hassan review on #268 (PIP-1638)", () => {
+  it("cleans a bare link followed by emphasis, a table bar, a curly quote or another address", () => {
+    const cases: Array<[string, string]> = [
+      ["**https://a.org/p?utm_source=openai**", "**https://a.org/p**"],
+      ["_https://a.org/p?utm_source=openai_", "_https://a.org/p_"],
+      ["| https://a.org/p?utm_source=openai| x |", "| https://a.org/p| x |"],
+      ["https://a.org/p?utm_source=openai”", "https://a.org/p”"],
+      ["https://a.org/p?utm_source=openai,https://b.org/q", "https://a.org/p,https://b.org/q"],
+      ["**https://a.org/p?id=2&utm_source=openai**", "**https://a.org/p?id=2**"],
+    ];
+    for (const [input, expected] of cases) assert.equal(stripChatTracking(input), expected, input);
+  });
+
+  it("still keeps a value that only starts with openai", () => {
+    for (const url of ["https://a.org/p?utm_source=openai;x=1", "https://a.org/p?utm_source=openai:x", "https://a.org/p?utm_source=openai/y", "https://a.org/p?utm_source=openai~1", "https://a.org/p?utm_source=openai_x", "https://a.org/p?utm_source=openai.com", "https://a.org/p?utm_source=openai+x"]) {
+      assert.equal(stripChatTracking(url), url);
+    }
+  });
+
+  it("never turns a numeric entity after the parameter into a fragment", () => {
+    assert.equal(stripChatTracking("<li>https://a.org/p?utm_source=openai&#39; said</li>"), "<li>https://a.org/p&#39; said</li>");
+    assert.equal(stripChatTracking("<li>https://a.org/p?utm_source=openai&#x27; said</li>"), "<li>https://a.org/p&#x27; said</li>");
+    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&#38;b=2"), "https://a.org/p?b=2");
+  });
+
+  it("does not read a numeric entity earlier in the address as a fragment", () => {
+    assert.equal(
+      stripChatTracking('<a href="https://a.org/s?q=O&#39;Brien&amp;utm_source=openai">x</a>'),
+      '<a href="https://a.org/s?q=O&#39;Brien">x</a>'
+    );
+  });
+
+  it("cleans an address that holds an apostrophe, in the answer and in References", () => {
+    const md = "[Hobson's choice](https://en.wikipedia.org/wiki/Hobson's_choice?utm_source=openai)";
+    assert.equal(stripChatTracking(md), "[Hobson's choice](https://en.wikipedia.org/wiki/Hobson's_choice)");
+    assert.deepEqual(referenceLinks(md), [{ title: "Hobson's choice", url: "https://en.wikipedia.org/wiki/Hobson's_choice" }]);
+  });
+
+  it("removes the parameter when it appears twice", () => {
+    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&utm_source=openai"), "https://a.org/p?a=1");
+    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&utm_source=openai&b=2"), "https://a.org/p?b=2");
+  });
+
+  it("waits for the end of an address that is still streaming", () => {
+    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai", { streaming: true }), "See https://a.org/p?utm_source=openai");
+    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai and more", { streaming: true }), "See https://a.org/p and more");
+    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai"), "See https://a.org/p");
+  });
+
+  it("leaves ~~~ fences and double-backtick spans as written", () => {
+    const tilde = "~~~\ncurl https://a.org/p?utm_source=openai\n~~~";
+    assert.equal(sanitizeChatMarkdown(tilde), tilde);
+    const double = "``curl https://a.org/p?utm_source=openai``";
+    assert.equal(sanitizeChatMarkdown(double), double);
+    assert.equal(sanitizeChatMarkdown("[x](https://a.org/p?utm_source=openai) ``a ` b``"), "[x](https://a.org/p) ``a ` b``");
+  });
+
+  it("keeps a double-escaped ampersand as the parameter name it really is", () => {
+    // Decoded once, the query is utm_source=openai&amp;b=2: the next parameter is named "amp;b".
+    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&amp;amp;b=2"), "https://a.org/p?amp;b=2");
+  });
+});
