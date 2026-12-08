@@ -589,7 +589,7 @@ export function BillDetailSheet({
 
               <BillUserTags billId={bill.id} />
 
-              {bill.positionSetAt && (
+              {bill.position && bill.positionSetAt && (
                 <p className="text-[11px] text-muted-foreground">
                   Position set
                   {positionSetterLabel || bill.positionSetBy
