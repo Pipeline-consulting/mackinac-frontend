@@ -156,6 +156,8 @@ export function DocumentViewerPanel({
         department: content.department,
         bureau: content.bureau,
         chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined,
       };
 
       addToHistory(historyItem);

@@ -56,14 +56,18 @@ export interface NonCurrentItem {
 
 /**
  * A repeal stub: "380.1341 Repealed. 1995, Act 289", "MCL 750.40 Repealed. 2023, Act 12…",
- * a range "10.31-10.33 Repealed. 1995, Act 289", or, in a chapter list, "Repealed. 1995, Act 289".
- * What makes it a stub is a year that starts the act citation (punctuation, "Act" or the end
- * after it): "Repealed acts; effect." and "Repealed 1990 legislation; saving clause." are
- * current catchlines.
+ * "206.1 Repealed. 1995 PA 289", "380.5 Repealed by Act 289 of 1995", a range
+ * "10.31-10.33 Repealed. 1995, Act 289", or, in a chapter list, "Repealed. 1995, Act 289".
+ * What makes it a stub is an act citation: a year followed by punctuation, "Act", "PA",
+ * "Eff." or the end, or "by Act <number> of <year>". "Repealed acts; effect." and
+ * "Repealed 1990 legislation; saving clause." are current catchlines.
  */
 const SECTION_NUMBER = String.raw`(?:MCL\s+)?\d+\.\d+[a-z]*(?:\s*-\s*\d+\.\d+[a-z]*)?`;
+const YEAR = String.raw`(?:1[89]|20)\d{2}`;
 const REPEALED_TITLE = new RegExp(
-  String.raw`^(?:${SECTION_NUMBER}\s+)?Repealed[.,:]?\s+(?:by\s+)?(?:1[89]|20)\d{2}(?=\s*(?:[.,;:]|Act\b|$))`,
+  String.raw`^(?:${SECTION_NUMBER}\s+)?Repealed[.,:]?\s+(?:` +
+    String.raw`(?:by\s+)?${YEAR}(?=\s*(?:[.,;:]|Act\b|P\.?\s?A\b|Eff\b|$))` +
+    String.raw`|by\s+(?:Public\s+)?Act\s+\d+\s+of\s+${YEAR}\b)`,
   "i"
 );
 /** A bill source's title carries its session: "SB 731 (2023-2024), Introduced: …". */

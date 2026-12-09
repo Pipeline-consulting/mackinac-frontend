@@ -34,6 +34,11 @@ describe("repealed Compiled Laws sections (PIP-1641)", () => {
       "10.31-10.33 Repealed. 1995, Act 289",
       "10.31 - 10.33a Repealed. 1995, Act 289",
       "750.40 Repealed. 2023 Act 12",
+      "206.1 Repealed. 1995 PA 289",
+      "206.2 Repealed. 1995 P.A. 289",
+      "206.3 Repealed. 1995, Eff. Jan. 1, 1996.",
+      "380.5 Repealed by Act 289 of 1995",
+      "380.6 Repealed by Public Act 289 of 1995.",
     ]) {
       const marker = nonCurrentOf({ source: MCL, title });
       assert.equal(marker?.kind, "repealed", title);
@@ -52,6 +57,8 @@ describe("repealed Compiled Laws sections (PIP-1641)", () => {
       "MCL 8.4 Repealed acts not revived",
       "Repealed 1990 legislation; saving clause.",
       "8.6 Repealed 1990 legislation; saving clause.",
+      "8.7 Repealed by implication; construction.",
+      "8.8 Repealed by act of the legislature; effect.",
     ]) {
       assert.equal(nonCurrentOf({ source: MCL, title }), null, title);
     }

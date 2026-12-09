@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 import { nonCurrentOf, type NonCurrent, type NonCurrentItem } from "@/utils/nonCurrent";
 
 /**
- * The one marker for a law or bill that is not current (PIP-1641): amber, with
+ * The one marker for a law or bill that is not current (PIP-1641): solid orange,
+ * which no source badge uses (they are all pale fills), with
  * a clock icon, in every list and card; and a banner on a page that is read.
  */
 export function NonCurrentBadge({ marker, className }: { marker: NonCurrent | null; className?: string }) {
@@ -12,7 +13,7 @@ export function NonCurrentBadge({ marker, className }: { marker: NonCurrent | nu
     <span
       title={marker.notice}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-amber-900",
+        "inline-flex shrink-0 items-center gap-1 rounded border border-orange-800 bg-orange-700 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-white",
         className
       )}
     >
@@ -28,9 +29,9 @@ export function NonCurrentBanner({ marker, className }: { marker: NonCurrent | n
   return (
     <div
       role="note"
-      className={cn("mb-6 flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950", className)}
+      className={cn("mb-6 flex items-start gap-3 rounded-md border border-orange-300 bg-orange-50 px-4 py-3 text-orange-950", className)}
     >
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden />
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-orange-700" aria-hidden />
       <div className="text-sm">
         <p className="font-semibold uppercase tracking-wide">Not current: {marker.label.toLowerCase()}</p>
         <p className="mt-0.5">{marker.notice}</p>

@@ -221,7 +221,9 @@ export default function RegulationDetailsPage() {
         section_number: documentData.section_number || content.section_number,
         department: content.department,
         bureau: documentData.bureau || content.bureau,
-        chapter: content.chapter
+        chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined
       };
       addToHistory(historyItem);
     }

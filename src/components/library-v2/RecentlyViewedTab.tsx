@@ -30,7 +30,14 @@ const columns: ColumnDef<ViewHistoryItem>[] = [
           )}>
             {badge.label}
           </span>
-          <NonCurrentBadge marker={nonCurrentOf({ source: item.sourceName, title: item.title })} />
+          <NonCurrentBadge
+            marker={nonCurrentOf({
+              source: item.sourceName,
+              title: item.title,
+              legislativeCycle: item.legislativeCycle,
+              isRepealed: item.isRepealed,
+            })}
+          />
           <div className="min-w-0">
             <p className="text-sm font-medium truncate">{item.title}</p>
             {(item.department || item.chapter) && (
