@@ -8,6 +8,7 @@
  * Tested with node:test, so this file only imports dependency-free modules.
  */
 import { isSafeHref } from "./chatMarkdown.ts";
+import { cleanTrackingLabel, cleanTrackingUrl } from "./chatTracking.ts";
 import { decodeEntities, escapeHtml } from "./htmlText.ts";
 
 /** A markdown link up to its address. The label may hold escaped or paired brackets. */
@@ -68,8 +69,8 @@ export function referenceLinks(content: string): { title: string; url: string }[
     LINK_END.lastIndex = end;
     if (!LINK_END.test(text)) continue;
     const address = text.slice(start, end).replace(/^<(.*)>$/, "$1");
-    const url = decodeEntities(address.replace(ESCAPED, "$1"));
-    if (url && isSafeHref(url)) links.push({ title: labelText(match[1]), url });
+    const url = cleanTrackingUrl(decodeEntities(address.replace(ESCAPED, "$1")));
+    if (url && isSafeHref(url)) links.push({ title: cleanTrackingLabel(labelText(match[1])), url });
   }
   return links;
 }

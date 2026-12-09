@@ -139,3 +139,12 @@ describe("captureFailureMessage", () => {
     assert.match(captureFailureMessage(401, {}), /session has expired/);
   });
 });
+
+describe("links saved with utm_source=openai still match the clean link (PIP-1638)", () => {
+  it("compares a stored tracked address and the clean one the chat now shows as one link", () => {
+    assert.equal(linkMatchKey("https://a.org/p?utm_source=openai"), linkMatchKey("https://a.org/p"));
+    assert.equal(linkMatchKey("https://a.org/p?id=2&utm_source=openai#x"), linkMatchKey("https://a.org/p?id=2#x"));
+    assert.equal(duplicateLinkKey("https://www.a.org/p?utm_source=openai"), duplicateLinkKey("a.org/p"));
+    assert.notEqual(linkMatchKey("https://a.org/p?utm_source=newsletter"), linkMatchKey("https://a.org/p"));
+  });
+});

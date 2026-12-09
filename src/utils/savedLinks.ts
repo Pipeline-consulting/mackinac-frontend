@@ -3,8 +3,9 @@
  * saved, how one is matched against the links a project already has, and the
  * message shown when the page cannot be captured.
  *
- * Tested with node:test, so this file imports nothing.
+ * Tested with node:test, so this file only imports dependency-free modules.
  */
+import { cleanTrackingUrl } from "./chatTracking.ts";
 
 /** An absolute http(s) address: a page on the web that a project can save. */
 export function isSaveableLink(href: string | null | undefined): href is string {
@@ -25,7 +26,8 @@ export function isSaveableLink(href: string | null | undefined): href is string 
  * different page.
  */
 export function linkMatchKey(href: string): string {
-  const trimmed = href.trim();
+  // A link saved before PIP-1638 kept utm_source=openai; the chat now shows it without.
+  const trimmed = cleanTrackingUrl(href.trim());
   try {
     const url = new URL(trimmed);
     const path = url.pathname.replace(/\/+$/, "");
@@ -55,7 +57,7 @@ const OTHER_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\/\/|\d)/i;
  * changed: the chat bookmark depends on it.
  */
 export function duplicateLinkKey(href: string): string {
-  const text = href.trim();
+  const text = cleanTrackingUrl(href.trim());
   try {
     const written = HAS_SCHEME.test(text);
     // Without a scheme, "a@b.com" would read as a login on b.com.
