@@ -56,10 +56,12 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
   }
 
   return (
+    <>
+    {/* Outside the highlight and selection area, so no highlight is saved on or placed on it (PIP-1641). */}
+    <NonCurrentDocumentBanner document={formattedDocument} />
     <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick} contentVersion={linkVersion}>
       <div ref={contentRef} className="w-full">
         <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
-          <NonCurrentDocumentBanner document={formattedDocument} />
           {isFiscalAnalysisDocument(formattedDocument) ? (
             <FiscalAnalysisFormatter
               content={formattedDocument.content}
@@ -177,5 +179,6 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
         </DocumentLinkWrapper>
       </div>
     </HighlightedContent>
+    </>
   );
 });

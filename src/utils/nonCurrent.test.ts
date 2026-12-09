@@ -28,6 +28,9 @@ describe("repealed Compiled Laws sections (PIP-1641)", () => {
       "380.1341a Repealed. 1995, Act 289",
       "MCL 750.40 repealed. 2023, Act 12, Eff. Feb. 13, 2024.",
       "Repealed. 1995, Act 289", // a chapter list shows the title without the number
+      "18.1364 Repealed. 1990, Act 1, stored under 18.1364.",
+      "750.40 Repealed by 2023, Act 12.",
+      "123.45 REPEALED 1937",
     ]) {
       const marker = nonCurrentOf({ source: MCL, title });
       assert.equal(marker?.kind, "repealed", title);
@@ -41,6 +44,9 @@ describe("repealed Compiled Laws sections (PIP-1641)", () => {
       "MCL 18.1364 — local fixture",
       "324.101 Definitions.",
       "333.1101 Short title; amended, not repealed.",
+      "8.5 Repealed acts; effect.",
+      "Repealed statutes; saving clause.",
+      "MCL 8.4 Repealed acts not revived",
     ]) {
       assert.equal(nonCurrentOf({ source: MCL, title }), null, title);
     }
@@ -75,8 +81,19 @@ describe("bills (PIP-1641)", () => {
     assert.equal(nonCurrentOf({ source: BILLS, title: "SB 731 introduced" }), null);
   });
 
+  it("from a session later than the current one are not marked, even before the constant moves on", () => {
+    const start = Number(DEFAULT_LEGISLATIVE_CYCLE.slice(0, 4));
+    assert.equal(nonCurrentBill(`${start + 2}-${start + 3}`), null);
+    assert.equal(nonCurrentBill(`${start + 10}-${start + 11}`), null);
+    assert.equal(nonCurrentOf({ source: BILLS, title: `SB 1 (${start + 2}-${start + 3}), Introduced: New session` }), null);
+    assert.equal(nonCurrentBill(`${start - 2}-${start - 1}`)?.kind, "past-session");
+    assert.equal(nonCurrentBill("1997-1998")?.detail, "1997–1998");
+  });
+
   it("are not marked on a value that is not a session", () => {
-    for (const cycle of ["", "all", null, undefined, "2023"]) assert.equal(nonCurrentBill(cycle), null);
+    for (const cycle of ["", "all", null, undefined, "2023", " 2023-2024x", "2023–2024"]) assert.equal(nonCurrentBill(cycle), null);
+    // Spaces around a session are trimmed.
+    assert.equal(nonCurrentBill(" 2023-2024 ")?.kind, "past-session");
   });
 
   it("are not guessed for another source that happens to name a session", () => {

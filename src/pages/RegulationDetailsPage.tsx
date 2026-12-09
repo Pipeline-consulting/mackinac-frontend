@@ -779,6 +779,13 @@ export default function RegulationDetailsPage() {
                       onOpenSection={openMclSection}
                       barClassName="mx-auto w-full max-w-[1000px]"
                     >
+                    {/* Outside HighlightedContent: a saved highlight is placed on the first
+                        match of its text there, and must never land on this notice (PIP-1641). */}
+                    {!isLoadingRegulationFinal && formattedDocument && (
+                      <div className="mx-auto w-full max-w-[1000px]">
+                        <NonCurrentDocumentBanner document={formattedDocument} />
+                      </div>
+                    )}
                     <HighlightedContent 
                       documentId={id || ""}
                       onHighlightClick={(highlightId) => {
@@ -797,7 +804,6 @@ export default function RegulationDetailsPage() {
                           </div>
                         ) : formattedDocument ? (
                           <div className="mx-auto w-full max-w-[1000px]">
-                            <NonCurrentDocumentBanner document={formattedDocument} />
                             {isFiscalAnalysisDocument(formattedDocument) ? (
                               <FiscalAnalysisFormatter
                                 content={formattedDocument.content}

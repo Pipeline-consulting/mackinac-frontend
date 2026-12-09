@@ -7,10 +7,13 @@
  * - a historical session law, as enacted (source "Michigan Historical Session
  *   Laws"; the backend sends its own disclaimer);
  * - a repealed Compiled Laws section (its title is "Repealed. <act>");
- * - a bill from a session that has ended (not DEFAULT_LEGISLATIVE_CYCLE).
+ * - a bill from a session that ended: one that started before
+ *   DEFAULT_LEGISLATIVE_CYCLE. A later session is not "past", even before that
+ *   constant is moved on.
  *
- * Administrative Code rules are not marked: the code stores only rules in force,
- * and a rescinded rule is a gap in its range, not a record.
+ * Administrative Code rules have no signal of their own: the code stores only
+ * rules in force, and a rescinded rule is a gap in its range, not a record. A
+ * record the backend flags `is_repealed` is marked, whatever its source.
  *
  * Tested with node:test, so this file only imports dependency-free modules.
  */
@@ -51,16 +54,26 @@ export interface NonCurrentItem {
   legislativeCycle?: string | null;
 }
 
-/** "380.1341 Repealed. 1995, Act 289", "MCL 380.1341 Repealed. …" or, in a chapter list, "Repealed. 1995, Act 289". */
-const REPEALED_TITLE = /^(?:(?:MCL\s+)?\d+\.\d+[a-z]*\s+)?Repealed\b/i;
+/**
+ * A repeal stub: "380.1341 Repealed. 1995, Act 289", "MCL 750.40 Repealed. 2023, Act 12…"
+ * or, in a chapter list, "Repealed. 1995, Act 289". The year after it is what makes it a
+ * stub: a current catchline such as "Repealed acts; effect." is not one.
+ */
+const REPEALED_TITLE = /^(?:(?:MCL\s+)?\d+\.\d+[a-z]*\s+)?Repealed[.,:]?\s+(?:by\s+)?(?:1[89]|20)\d{2}\b/i;
 /** A bill source's title carries its session: "SB 731 (2023-2024), Introduced: …". */
 const CYCLE_IN_TITLE = /\((\d{4}-\d{4})\)/;
-const CYCLE = /^\d{4}-\d{4}$/;
+const CYCLE = /^(\d{4})-\d{4}$/;
 
-/** A bill from a session that has ended. A value that is not a session ("", "all") is no marker. */
+/**
+ * A bill from a session that has ended: one that started before the current
+ * session. The current session, a later one, and a value that is not a session
+ * ("", "all") are no marker.
+ */
 export function nonCurrentBill(cycle: string | null | undefined): NonCurrent | null {
   const session = (cycle ?? "").trim();
-  if (!CYCLE.test(session) || session === DEFAULT_LEGISLATIVE_CYCLE) return null;
+  const start = CYCLE.exec(session)?.[1];
+  const currentStart = CYCLE.exec(DEFAULT_LEGISLATIVE_CYCLE)?.[1];
+  if (!start || !currentStart || Number(start) >= Number(currentStart)) return null;
   const shown = formatCycleLabel(session);
   return {
     kind: "past-session",

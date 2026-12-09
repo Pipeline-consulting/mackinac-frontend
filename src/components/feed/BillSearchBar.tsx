@@ -10,6 +10,8 @@ import {
 import { useBillSuggestions } from "@/hooks/useBillSuggestions";
 import type { BillSuggestion } from "@/lib/billSuggestions";
 import { cn } from "@/lib/utils";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 
 interface BillSearchBarProps {
   value: string;
@@ -193,6 +195,8 @@ export function BillSearchBar({
           {suggestions.map((bill, index) => {
             const fullTitle = billDisplayTitle(bill.title, bill.description);
             const otherSession = cycle === null || bill.legislative_cycle !== cycle;
+            // An ended session gets the same marker as its card and sheet (PIP-1641).
+            const pastSession = nonCurrentBill(bill.legislative_cycle);
             return (
               <div
                 key={bill.id}
@@ -212,10 +216,14 @@ export function BillSearchBar({
                 <span className="shrink-0 font-medium tabular-nums">
                   {formatBillNumber(bill.bill_type, bill.bill_number)}
                 </span>
-                {otherSession && (
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
-                    {formatCycleLabel(bill.legislative_cycle)}
-                  </span>
+                {pastSession ? (
+                  <NonCurrentBadge marker={pastSession} className="self-center" />
+                ) : (
+                  otherSession && (
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatCycleLabel(bill.legislative_cycle)}
+                    </span>
+                  )
                 )}
                 <span className="min-w-0 truncate text-muted-foreground" title={fullTitle || undefined}>
                   {trimFeedCardTitle(fullTitle) || "Untitled"}

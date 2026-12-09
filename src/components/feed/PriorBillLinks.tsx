@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link2, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { BillSearchBar } from "@/components/feed/BillSearchBar";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -126,9 +128,13 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
                   {formatBillNumber(prior.bill_type, prior.bill_number)}
                 </span>
               )}
-              <span className="shrink-0 text-muted-foreground">
-                {formatCycleLabel(prior.legislative_cycle)}
-              </span>
+              {nonCurrentBill(prior.legislative_cycle) ? (
+                <NonCurrentBadge marker={nonCurrentBill(prior.legislative_cycle)} className="self-center" />
+              ) : (
+                <span className="shrink-0 text-muted-foreground">
+                  {formatCycleLabel(prior.legislative_cycle)}
+                </span>
+              )}
               <span
                 className="min-w-0 flex-1 truncate text-muted-foreground"
                 title={billDisplayTitle(prior.title, prior.description) || undefined}

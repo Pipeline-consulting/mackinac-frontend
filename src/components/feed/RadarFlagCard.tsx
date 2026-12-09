@@ -1,10 +1,13 @@
 import { format } from "date-fns";
 import { Flag } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { NonCurrentBadge } from "@/components/NonCurrentMarker";
 import { nonCurrentBill } from "@/utils/nonCurrent";
 import { Card } from "@/components/ui/card";
 import {
+  DEFAULT_LEGISLATIVE_CYCLE,
   STATUS_BADGE_COLORS,
+  formatCycleLabel,
   statusLabel,
   trimFeedCardTitle,
   type BillStatusDb,
@@ -51,7 +54,15 @@ export function RadarFlagCard({ item, isNew, onOpen }: RadarFlagCardProps) {
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {item.billNumber}
             </span>
-            <NonCurrentBadge marker={nonCurrentBill(item.legislativeCycle)} />
+            {nonCurrentBill(item.legislativeCycle) ? (
+              <NonCurrentBadge marker={nonCurrentBill(item.legislativeCycle)} />
+            ) : (
+              item.legislativeCycle !== DEFAULT_LEGISLATIVE_CYCLE && (
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                  {formatCycleLabel(item.legislativeCycle)}
+                </Badge>
+              )
+            )}
             <h3 className="text-sm font-semibold leading-snug" title={item.title}>
               {trimFeedCardTitle(item.title)}
             </h3>
