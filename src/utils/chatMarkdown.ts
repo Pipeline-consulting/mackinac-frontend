@@ -162,9 +162,6 @@ const JSON_ANSWER_START = /\{\s*\\?"answer\\?"\s*:\s*/g;
  */
 const CODE_SPAN_STREAMING = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
 const CODE_SPAN_FINISHED = /```[\s\S]*?```|`[^`\n]*`/g;
-/** Code the tracking step leaves alone: also ~~~ fences and double-backtick spans. */
-const TRACKING_CODE_STREAMING = /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|``(?:[^`\n]|`(?!`))+``|`[^`\n]*`/g;
-const TRACKING_CODE_FINISHED = /```[\s\S]*?```|~~~[\s\S]*?~~~|``(?:[^`\n]|`(?!`))+``|`[^`\n]*`/g;
 const ANCHOR_TAG = /<a\b[^>]{0,2000}>/gi;
 const LITERAL_NEWLINES = /(?:\\r)?\\n(?:(?:\\r)?\\n)*/g;
 /**
@@ -507,68 +504,6 @@ function toMarkdownLink(label: string, href: string): string {
   return `[${text}](${href})`;
 }
 
-/** A web address in text, up to a space, quote, tag or backtick; closing punctuation may trail it. */
-const WEB_ADDRESS = /https?:\/\/[^\s<>"`]+/g;
-/** A query separator: `&`, `&amp;`, or `&` written as a numeric entity. Never the `&` of another numeric entity such as `&#39;`. */
-const AMP = String.raw`(?:&amp;|&#38;|&#x26;|&(?!#(?:\d+|x[0-9a-f]+);))`;
-/** `utm_source=openai` with the separator before it and any separators right after it. */
-const OPENAI_TRACKING = new RegExp(String.raw`(\?|${AMP})utm_source=openai(${AMP}*)`, "gi");
-/**
- * What may follow a whole parameter value: the fragment; a closing bracket;
- * only closing punctuation, emphasis, a table bar or quotes up to the end of
- * the address; another address; or an entity such as `&#39;`. Anything else
- * (`;x=1`, `.com`, `+x`, `_x`) continues the value, so it is not this parameter.
- */
-const VALUE_END = /^(?:$|#|[)\]}>]|[.,;:!?*_~|'"‘’“”]+$|[,;]?https?:\/\/|&#(?:\d+|x[0-9a-f]+);)/i;
-
-/** A `#` that starts a fragment, from `start` on; the `#` of `&#39;` does not count. */
-function hasFragment(text: string, start: number): boolean {
-  for (let at = text.indexOf("#", start); at !== -1; at = text.indexOf("#", at + 1)) {
-    if (text[at - 1] !== "&") return true;
-  }
-  return false;
-}
-
-function stripOnce(address: string): string {
-  return address.replace(
-    OPENAI_TRACKING,
-    (found: string, separator: string, after: string, offset: number) => {
-      const before = address.slice(0, offset);
-      // One match can hold two addresses, as in [address](address).
-      const start = Math.max(before.lastIndexOf("http://"), before.lastIndexOf("https://"));
-      if (hasFragment(before, start)) return found;
-      const valueEnds = VALUE_END.test(address.slice(offset + found.length));
-      // A value that only starts with "openai" (openai+x, openai.com) is not this parameter.
-      if (!after && !valueEnds) return found;
-      // Another parameter follows: keep one separator for it.
-      if (after && !valueEnds) return separator;
-      return "";
-    }
-  );
-}
-
-/**
- * OpenAI web search adds `utm_source=openai` to the links it cites (PIP-1638).
- * Only that exact parameter goes, and only in a web address's query: other
- * utm_* values belong to the source's own URL, a fragment is the page's own
- * anchor, and text that mentions the parameter is content. With `streaming`,
- * an address that ends the text is left until the rest of it arrives.
- */
-export function stripChatTracking(text: string, options: { streaming?: boolean } = {}): string {
-  return text.replace(WEB_ADDRESS, (match: string, offset: number) => {
-    if (!/utm_source=openai/i.test(match)) return match;
-    if (options.streaming && offset + match.length === text.length) return match;
-    // A parameter written twice: the first removal can take the separator the second needs.
-    let cleaned = match;
-    for (let pass = 0; pass < 4; pass++) {
-      const next = stripOnce(cleaned);
-      if (next === cleaned) break;
-      cleaned = next;
-    }
-    return cleaned;
-  });
-}
-
 /**
  * Rewrite chat message content so storage URLs never appear as visible raw text.
  * Safe to run on every assistant message before ReactMarkdown.
@@ -650,14 +585,7 @@ export function sanitizeChatMarkdown(
     });
   });
 
-  // 6) Tracking the model's web search adds to links. Fenced code (``` or ~~~)
-  // and inline code (` or ``) stay as written. Indented code is not detected:
-  // here it cannot be told from an indented list line.
-  return mapOutsideCode(
-    result,
-    options.streaming ? TRACKING_CODE_STREAMING : TRACKING_CODE_FINISHED,
-    (segment) => stripChatTracking(segment, { streaming: options.streaming })
-  );
+  return result;
 }
 
 /** Shared Tailwind prose classes for readable assistant chat responses. */

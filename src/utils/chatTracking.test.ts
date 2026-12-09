@@ -1,180 +1,163 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sanitizeChatMarkdown, stripChatTracking } from "./chatMarkdown.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
+import { cleanTrackingLabel, cleanTrackingUrl, rehypeStripChatTracking, stripTrackingFromHtml } from "./chatTracking.ts";
 import { referenceLinks, referencesHtml } from "./chatReferences.ts";
 
-describe("stripChatTracking (PIP-1638)", () => {
+const unescape = (text: string) =>
+  text.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+/** The links an answer renders with ChatPage's plugins: [address, text]. */
+function renderedLinks(markdown: string): Array<[string, string]> {
+  const html = renderToStaticMarkup(
+    createElement(ReactMarkdown, { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaw, rehypeStripChatTracking] }, markdown)
+  );
+  return [...html.matchAll(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, href, text]) => [
+    unescape(href),
+    unescape(text.replace(/<[^>]+>/g, "")),
+  ]);
+}
+
+describe("cleanTrackingUrl, on one address (PIP-1638)", () => {
   it("removes utm_source=openai and keeps the rest of the address", () => {
     const cases: Array<[string, string]> = [
       ["https://a.org/p?utm_source=openai", "https://a.org/p"],
       ["https://a.org/p?utm_source=openai#part", "https://a.org/p#part"],
       ["https://a.org/p?utm_source=openai&id=2", "https://a.org/p?id=2"],
       ["https://a.org/p?id=2&utm_source=openai", "https://a.org/p?id=2"],
-      ["([a.org](https://a.org/p?utm_source=openai))", "([a.org](https://a.org/p))"],
-      ["See https://a.org/p?utm_source=openai.", "See https://a.org/p."],
+      ["https://a.org/p?a=1&utm_source=openai&b=2", "https://a.org/p?a=1&b=2"],
+      ["https://a.org/p?utm_source=openai&&b=2", "https://a.org/p?b=2"],
+      ["https://a.org/p?a=1&utm_source=openai&utm_source=openai", "https://a.org/p?a=1"],
+      ["HTTPS://a.org/p?UTM_SOURCE=OpenAI", "HTTPS://a.org/p"],
+      ["www.a.org/p?utm_source=openai", "www.a.org/p"],
     ];
-    for (const [input, expected] of cases) assert.equal(stripChatTracking(input), expected, input);
+    for (const [input, expected] of cases) assert.equal(cleanTrackingUrl(input), expected, input);
   });
 
-  it("keeps a source's own tracking values", () => {
-    for (const url of ["https://a.org/p?utm_source=newsletter", "https://a.org/p?utm_source=openai.com", "https://a.org/p?utm_medium=email"]) {
-      assert.equal(stripChatTracking(url), url);
+  it("splits an address taken from HTML only on real separators", () => {
+    assert.equal(cleanTrackingUrl("https://a.org/p?id=1&amp;utm_source=openai"), "https://a.org/p?id=1");
+    assert.equal(cleanTrackingUrl("https://a.org/p?utm_source=openai&amp;page=2"), "https://a.org/p?page=2");
+    assert.equal(cleanTrackingUrl("https://a.org/p?utm_source=openai&#38;b=2"), "https://a.org/p?b=2");
+    // A named or numeric entity is part of a value, never a separator.
+    assert.equal(cleanTrackingUrl("https://a.org/s?q=O&#39;Brien&amp;utm_source=openai"), "https://a.org/s?q=O&#39;Brien");
+    assert.equal(cleanTrackingUrl("https://a.org/s?q=a&quot;b&utm_source=openai"), "https://a.org/s?q=a&quot;b");
+  });
+
+  it("leaves everything else as written", () => {
+    for (const url of [
+      "https://a.org/p?utm_source=newsletter",
+      "https://a.org/p?utm_medium=email",
+      "https://a.org/p?utm_source=openai.com",
+      "https://a.org/p?utm_source=openai+x",
+      "https://a.org/p?utm_source=openai;x=1",
+      "https://a.org/p?utm_source=openai”",
+      // The fragment is the page's own anchor, a hash route included.
+      "https://a.org/p?x=1#frag&utm_source=openai",
+      "https://a.org/#/route?utm_source=openai",
+      // A parameter of an address inside the query belongs to that address.
+      "https://a.org/p?redirect=https://b.org/q?utm_source=openai&x=1",
+      "https://a.org/p",
+    ]) {
+      assert.equal(cleanTrackingUrl(url), url);
     }
   });
 
-  it("cleans answer links but leaves code as written", () => {
-    const out = sanitizeChatMarkdown("[x](https://a.org/p?utm_source=openai) `https://a.org/p?utm_source=openai`");
-    assert.equal(out, "[x](https://a.org/p) `https://a.org/p?utm_source=openai`");
+  it("cleans a label only when it is the whole address", () => {
+    assert.equal(cleanTrackingLabel("https://a.org/p?utm_source=openai"), "https://a.org/p");
+    assert.equal(cleanTrackingLabel("See ?utm_source=openai"), "See ?utm_source=openai");
+    assert.equal(cleanTrackingLabel("epa.gov"), "epa.gov");
   });
 });
 
-describe("the References list under an answer (PIP-1638)", () => {
-  it("links the clean address", () => {
-    const answer = "See [A](https://a.org/p?utm_source=openai) and [B](https://b.org/q?id=1&utm_source=openai).";
+describe("links in a rendered answer (PIP-1638)", () => {
+  it("cleans markdown links and links labelled with their own address", () => {
+    assert.deepEqual(renderedLinks("([epa.gov](https://www.epa.gov/w?utm_source=openai))"), [["https://www.epa.gov/w", "epa.gov"]]);
     assert.deepEqual(
-      referenceLinks(answer).map((link) => link.url),
-      ["https://a.org/p", "https://b.org/q?id=1"]
+      renderedLinks("[https://a.org/p?utm_source=openai#top](https://a.org/p?utm_source=openai#top)"),
+      [["https://a.org/p#top", "https://a.org/p#top"]]
     );
+    assert.deepEqual(
+      renderedLinks("[Hobson's choice](https://en.wikipedia.org/wiki/Hobson's_choice?utm_source=openai)"),
+      [["https://en.wikipedia.org/wiki/Hobson's_choice", "Hobson's choice"]]
+    );
+  });
+
+  it("cleans a bare address wherever the parser ends the link", () => {
+    for (const md of [
+      "(See https://a.org/p?utm_source=openai.)",
+      "**https://a.org/p?utm_source=openai**",
+      "_https://a.org/p?utm_source=openai_",
+      "| Link |\n|---|\n| https://a.org/p?utm_source=openai|",
+      "&lt;https://a.org/p?utm_source=openai&gt;",
+      "HTTPS://a.org/p?utm_source=openai",
+    ]) {
+      const [[href, text]] = renderedLinks(md);
+      assert.ok(!/utm_source/i.test(href) && !/utm_source/i.test(text), `${md} -> ${href} | ${text}`);
+    }
+    assert.deepEqual(renderedLinks("www.a.org/p?utm_source=openai"), [["http://www.a.org/p", "www.a.org/p"]]);
+  });
+
+  it("cleans an HTML anchor in the answer", () => {
+    assert.deepEqual(
+      renderedLinks('<a href="https://a.org/p?id=7&amp;utm_source=openai">Guide</a>'),
+      [["https://a.org/p?id=7", "Guide"]]
+    );
+  });
+
+  it("leaves the path alone when the parser makes more text part of the address", () => {
+    // These links already end in "openai,and", "openai**bold", "openai.[1" or
+    // "openai”": removing the parameter would put that text into the path.
+    for (const md of [
+      "https://a.org/p?utm_source=openai,and",
+      "https://a.org/p?utm_source=openai**bold**",
+      "https://a.org/p?utm_source=openai.[1]",
+      "https://a.org/p?utm_source=openai”",
+      "https://a.org/p?utm_source=openai,https://b.org/q",
+    ]) {
+      const [[href]] = renderedLinks(md);
+      assert.ok(href.startsWith("https://a.org/p?utm_source=openai"), `${md} -> ${href}`);
+    }
+  });
+
+  it("does not touch text that only mentions the parameter, or code", () => {
+    assert.deepEqual(renderedLinks("Links end with ?utm_source=openai so sites know."), []);
+    assert.deepEqual(renderedLinks("`https://a.org/p?utm_source=openai`"), []);
+    assert.deepEqual(renderedLinks("~~~\ncurl https://a.org/p?utm_source=openai\n~~~"), []);
+    assert.deepEqual(renderedLinks("    curl https://a.org/p?utm_source=openai"), []);
+  });
+
+  it("does not shorten an address still arriving in a stream", () => {
+    assert.deepEqual(renderedLinks("See https://a.org/p?utm_source=open"), [["https://a.org/p?utm_source=open", "https://a.org/p?utm_source=open"]]);
+  });
+});
+
+describe("References (PIP-1638)", () => {
+  it("lists the clean address, and the clean title when the title is the address", () => {
+    const answer = "See [A](https://a.org/p?utm_source=openai) and [https://b.org/q?id=1&utm_source=openai](https://b.org/q?id=1&utm_source=openai).";
+    assert.deepEqual(referenceLinks(answer), [
+      { title: "A", url: "https://a.org/p" },
+      { title: "https://b.org/q?id=1", url: "https://b.org/q?id=1" },
+    ]);
     const html = referencesHtml(answer);
     assert.equal(typeof html, "string");
     assert.ok(!html!.includes("utm_source"), html!);
   });
-});
 
-describe("review fixes (PIP-1638)", () => {
-  it("leaves a value that only starts with openai, so the path never changes", () => {
-    for (const url of ["https://a.org/p?utm_source=openai+x", "https://a.org/p?utm_source=openai;x=1", "https://a.org/p?utm_source=openai:x", "https://a.org/p?utm_source=openai/y", "https://a.org/p?utm_source=openai~1"]) {
-      assert.equal(stripChatTracking(url), url);
-    }
-  });
-
-  it("does not touch the parameter when it is only mentioned in text", () => {
-    const text = "Links end with ?utm_source=openai so sites know where the visit came from.";
-    assert.equal(stripChatTracking(text), text);
-    assert.equal(sanitizeChatMarkdown(text), text);
-  });
-
-  it("leaves no stray ? or & behind", () => {
-    const cases: Array<[string, string]> = [
-      ["https://a.org/p?utm_source=openai&#x", "https://a.org/p#x"],
-      ["https://a.org/p?utm_source=openai&", "https://a.org/p"],
-      ["https://a.org/p?utm_source=openai&amp;page=2", "https://a.org/p?page=2"],
-      ['<a href="https://a.org/p?id=7&amp;utm_source=openai">G</a>', '<a href="https://a.org/p?id=7">G</a>'],
-      ["https://a.org/p?a=1&utm_source=openai&b=2", "https://a.org/p?a=1&b=2"],
-      ["(see https://a.org/p?utm_source=openai).", "(see https://a.org/p)."],
-    ];
-    for (const [input, expected] of cases) assert.equal(stripChatTracking(input), expected, input);
-  });
-
-  it("cleans a References title that is itself the address", () => {
-    const answer = "[https://a.org/p?utm_source=openai](https://a.org/p?utm_source=openai)";
-    assert.deepEqual(referenceLinks(answer), [{ title: "https://a.org/p", url: "https://a.org/p" }]);
-  });
-});
-
-describe("an answer link whose label is its address (PIP-1638)", () => {
-  it("cleans the label and the link, with no stray ?", () => {
-    const md = "[https://a.org/p?utm_source=openai](https://a.org/p?utm_source=openai)";
-    assert.equal(stripChatTracking(md), "[https://a.org/p](https://a.org/p)");
-    assert.equal(sanitizeChatMarkdown(md), "[https://a.org/p](https://a.org/p)");
-    const withQuery = "[https://a.org/p?utm_source=openai&id=2](https://a.org/p?utm_source=openai&id=2)";
-    assert.equal(stripChatTracking(withQuery), "[https://a.org/p?id=2](https://a.org/p?id=2)");
-  });
-});
-
-describe("Botterfly review on #268 (PIP-1638)", () => {
-  it("leaves a fragment alone, even when it holds the same text", () => {
-    for (const url of [
-      "https://a.org/p?x=1#frag&amp;utm_source=openai",
-      "https://a.org/p?x=1#frag&utm_source=openai",
-      "https://a.org/p#utm_source=openai",
-    ]) {
-      assert.equal(stripChatTracking(url), url);
-    }
-    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai#a?&b"), "https://a.org/p#a?&b");
-  });
-
-  it("checks fragments per address when one match holds two", () => {
-    const md = "[https://a.org/p?utm_source=openai#top](https://a.org/p?utm_source=openai#top)";
-    assert.equal(stripChatTracking(md), "[https://a.org/p#top](https://a.org/p#top)");
-  });
-
-  it("leaves no empty parameter after repeated separators", () => {
-    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&&b=2"), "https://a.org/p?b=2");
-    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&&b=2"), "https://a.org/p?a=1&b=2");
-    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&"), "https://a.org/p?a=1");
-  });
-
-  it("cleans a References block that arrives as HTML, and cleaning twice changes nothing", () => {
-    // ChatPage strips the References HTML it renders; for a finished answer that
-    // HTML is referencesHtml's output, which is already clean.
-    const backendHtml = '<a href="https://a.org/p?utm_source=openai">A</a><br><a href="https://b.org/q?id=1&amp;utm_source=openai">B</a>';
-    assert.equal(stripChatTracking(backendHtml), '<a href="https://a.org/p">A</a><br><a href="https://b.org/q?id=1">B</a>');
-    const answer = "See [A](https://a.org/p?utm_source=openai) and [B](https://b.org/q?id=1&utm_source=openai#x).";
-    const html = referencesHtml(answer)!;
-    assert.equal(stripChatTracking(html), html);
-  });
-});
-
-describe("Hassan review on #268 (PIP-1638)", () => {
-  it("cleans a bare link followed by emphasis, a table bar, a curly quote or another address", () => {
-    const cases: Array<[string, string]> = [
-      ["**https://a.org/p?utm_source=openai**", "**https://a.org/p**"],
-      ["_https://a.org/p?utm_source=openai_", "_https://a.org/p_"],
-      ["| https://a.org/p?utm_source=openai| x |", "| https://a.org/p| x |"],
-      ["https://a.org/p?utm_source=openai”", "https://a.org/p”"],
-      ["https://a.org/p?utm_source=openai,https://b.org/q", "https://a.org/p,https://b.org/q"],
-      ["**https://a.org/p?id=2&utm_source=openai**", "**https://a.org/p?id=2**"],
-    ];
-    for (const [input, expected] of cases) assert.equal(stripChatTracking(input), expected, input);
-  });
-
-  it("still keeps a value that only starts with openai", () => {
-    for (const url of ["https://a.org/p?utm_source=openai;x=1", "https://a.org/p?utm_source=openai:x", "https://a.org/p?utm_source=openai/y", "https://a.org/p?utm_source=openai~1", "https://a.org/p?utm_source=openai_x", "https://a.org/p?utm_source=openai.com", "https://a.org/p?utm_source=openai+x"]) {
-      assert.equal(stripChatTracking(url), url);
-    }
-  });
-
-  it("never turns a numeric entity after the parameter into a fragment", () => {
-    assert.equal(stripChatTracking("<li>https://a.org/p?utm_source=openai&#39; said</li>"), "<li>https://a.org/p&#39; said</li>");
-    assert.equal(stripChatTracking("<li>https://a.org/p?utm_source=openai&#x27; said</li>"), "<li>https://a.org/p&#x27; said</li>");
-    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&#38;b=2"), "https://a.org/p?b=2");
-  });
-
-  it("does not read a numeric entity earlier in the address as a fragment", () => {
+  it("cleans a References block stored as HTML, anchors only", () => {
+    const stored = '<a href="https://a.org/p?id=1&amp;utm_source=openai">https://a.org/p?id=1&amp;utm_source=openai</a><br><a href=\'https://b.org/q?q=O&#x27;Brien&amp;utm_source=openai\'>O&#x27;Brien</a>';
     assert.equal(
-      stripChatTracking('<a href="https://a.org/s?q=O&#39;Brien&amp;utm_source=openai">x</a>'),
-      '<a href="https://a.org/s?q=O&#39;Brien">x</a>'
+      stripTrackingFromHtml(stored),
+      '<a href="https://a.org/p?id=1">https://a.org/p?id=1</a><br><a href=\'https://b.org/q?q=O&#x27;Brien\'>O&#x27;Brien</a>'
     );
-  });
-
-  it("cleans an address that holds an apostrophe, in the answer and in References", () => {
-    const md = "[Hobson's choice](https://en.wikipedia.org/wiki/Hobson's_choice?utm_source=openai)";
-    assert.equal(stripChatTracking(md), "[Hobson's choice](https://en.wikipedia.org/wiki/Hobson's_choice)");
-    assert.deepEqual(referenceLinks(md), [{ title: "Hobson's choice", url: "https://en.wikipedia.org/wiki/Hobson's_choice" }]);
-  });
-
-  it("removes the parameter when it appears twice", () => {
-    assert.equal(stripChatTracking("https://a.org/p?a=1&utm_source=openai&utm_source=openai"), "https://a.org/p?a=1");
-    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&utm_source=openai&b=2"), "https://a.org/p?b=2");
-  });
-
-  it("waits for the end of an address that is still streaming", () => {
-    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai", { streaming: true }), "See https://a.org/p?utm_source=openai");
-    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai and more", { streaming: true }), "See https://a.org/p and more");
-    assert.equal(sanitizeChatMarkdown("See https://a.org/p?utm_source=openai"), "See https://a.org/p");
-  });
-
-  it("leaves ~~~ fences and double-backtick spans as written", () => {
-    const tilde = "~~~\ncurl https://a.org/p?utm_source=openai\n~~~";
-    assert.equal(sanitizeChatMarkdown(tilde), tilde);
-    const double = "``curl https://a.org/p?utm_source=openai``";
-    assert.equal(sanitizeChatMarkdown(double), double);
-    assert.equal(sanitizeChatMarkdown("[x](https://a.org/p?utm_source=openai) ``a ` b``"), "[x](https://a.org/p) ``a ` b``");
-  });
-
-  it("keeps a double-escaped ampersand as the parameter name it really is", () => {
-    // Decoded once, the query is utm_source=openai&amp;b=2: the next parameter is named "amp;b".
-    assert.equal(stripChatTracking("https://a.org/p?utm_source=openai&amp;amp;b=2"), "https://a.org/p?amp;b=2");
+    // Escaped text is not an anchor: it stays exactly as written.
+    for (const text of ["<li>&quot;https://a.org/p?utm_source=openai&quot;</li>", "&lt;https://a.org/p?utm_source=openai&gt;"]) {
+      assert.equal(stripTrackingFromHtml(text), text);
+    }
+    const clean = referencesHtml("See [A](https://a.org/p?utm_source=openai).")!;
+    assert.equal(stripTrackingFromHtml(clean), clean);
   });
 });
