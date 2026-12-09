@@ -23,6 +23,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeStripUnsafeHtml from "@/utils/rehypeStripUnsafeHtml";
+import { rehypeStripChatTracking, stripTrackingFromHtml } from "@/utils/chatTracking";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
@@ -2405,7 +2406,7 @@ export default function ChatPage() {
                       // because rehypeRaw "handles HTML" brings back PIP-729/PIP-730. The
                       // renderers in ChatMessageBubble and ChatPanel have no rehypeRaw, where an
                       // unsanitized anchor shows as literal text.
-                      rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
+                      rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml, rehypeStripChatTracking]}
                       components={{
                         a: ({node, href, children, ...props}) => {
                           // No conversation id in the href, so "Copy link address" and drag
@@ -2609,7 +2610,7 @@ export default function ChatPage() {
                           <div
                             onClick={openInAppReference}
                             dangerouslySetInnerHTML={{
-                              __html: normalizeLinksInHTML((message.isStreaming ? message.streamingReferences : message.references) || '')
+                              __html: normalizeLinksInHTML(stripTrackingFromHtml((message.isStreaming ? message.streamingReferences : message.references) || ''))
                             }}
                           />
                         );
