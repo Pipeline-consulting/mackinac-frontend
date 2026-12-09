@@ -7,6 +7,10 @@
  * to repeat it — Brian's staging review saw it appear on some turns and not
  * others. Rendering it here makes it deterministic.
  *
+ * Two forms (PIP-1637): the document page shows the full disclaimers in a
+ * box; chat shows one short grey note per notice under the answer (a note can
+ * wrap). Both keep every legal point, which agOpinions.test.ts checks.
+ *
  * The notice follows the opinions the answer itself links to, not the ones the
  * search retrieved: an AG opinion that is only in the Sources list does not
  * trigger it (PIP-1418).
@@ -27,6 +31,14 @@ export const AG_HISTORICAL_DISCLAIMER =
   'Informational copy from a historical bound report of the Michigan Attorney General, ' +
   '1838–1962. It is not a current opinion from michigan.gov, and it is not a Mackinac ' +
   'Center position.';
+
+/** The short forms shown under a chat answer. Plural, since one answer can link several opinions. */
+export const AG_OPINION_CHAT_NOTE =
+  'Informational copies from michigan.gov, not the signed official opinions. ' +
+  'AG opinions interpret law; they are not enacted law or a Mackinac Center position.';
+
+export const AG_HISTORICAL_CHAT_NOTE =
+  'Historical AG reports (1838–1962) are informational copies, not current michigan.gov opinions or a Mackinac Center position.';
 
 type AgSource = {
   id?: unknown;
@@ -124,7 +136,7 @@ type HistoricalLike = {
   document_type?: string;
 } | null | undefined;
 
-/** One check for the document page and the chat banners. */
+/** One check for the document page and the chat notes. */
 export function isHistoricalAgRecord(doc: HistoricalLike): boolean {
   if (!doc) return false;
   if (doc.is_historical === true || doc.is_historical === 'true') return true;

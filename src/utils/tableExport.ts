@@ -4,6 +4,8 @@
  * holds what the user sees (a link's label, not its URL).
  */
 
+import { downloadBlob } from "./downloadBlob.ts";
+
 export type TableRows = string[][];
 export type TableFileFormat = "csv" | "xlsx";
 
@@ -352,13 +354,5 @@ export async function downloadTable(rows: TableRows, format: TableFileFormat): P
     format === "csv"
       ? new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" })
       : await toXlsx(rows);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = tableFileName(format);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Some browsers start the download after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(blob, tableFileName(format));
 }

@@ -68,6 +68,7 @@ import { AiGeneratedMeta } from "@/components/feed/AiGeneratedMeta";
 import { AiSuggestionCard } from "@/components/feed/AiSuggestionCard";
 import { AskExpertModal } from "@/components/feed/AskExpertModal";
 import { DepartmentMultiSelect } from "@/components/feed/DepartmentMultiSelect";
+import { DepartmentSuggestion } from "@/components/feed/DepartmentSuggestion";
 import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
@@ -1146,6 +1147,15 @@ export function BillDetailSheet({
                       }
                     />
                   </ControlField>
+
+                  <DepartmentSuggestion
+                    billId={bill.id}
+                    hasDepartment={bill.departments.length > 0}
+                    saving={upsertPosition.isPending}
+                    onSave={(departments) =>
+                      changeOrOfferPackage({ field: "departments", value: departments })
+                    }
+                  />
 
                   <BillUserTags billId={bill.id} />
 

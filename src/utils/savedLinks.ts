@@ -40,6 +40,53 @@ export function isSameLink(a: string, b: string): boolean {
   return linkMatchKey(a) === linkMatchKey(b);
 }
 
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+/** "mailto:a@b.com", "javascript:x": a scheme with no "//" (and not a port, as in "example.com:8080"). */
+const OTHER_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\/\/|\d)/i;
+
+/**
+ * The form two copies of one saved link share (PIP-1618), looser than
+ * `linkMatchKey`: "http://", "https://" and no scheme at all, with or without
+ * "www.", in any host case and with or without a trailing slash, are one
+ * page. The query and the #fragment stay, because both can pick a different
+ * page (the Mackinac study chapters "S2019-04#regulatory-competition" and
+ * "S2019-04#labor" are two). Text that is not a web address ("New law in
+ * Michigan") is compared as written, in lower case. `linkMatchKey` is not
+ * changed: the chat bookmark depends on it.
+ */
+export function duplicateLinkKey(href: string): string {
+  const text = href.trim();
+  try {
+    const written = HAS_SCHEME.test(text);
+    // Without a scheme, "a@b.com" would read as a login on b.com.
+    if (!written && OTHER_SCHEME.test(text)) return text.toLowerCase();
+    const url = new URL(written ? text : `https://${text}`);
+    const login = !written && (url.username || url.password);
+    if (!login && (url.protocol === "http:" || url.protocol === "https:") && url.hostname.includes(".")) {
+      const host = url.host.toLowerCase().replace(/^www\./, "");
+      return `${host}${url.pathname.replace(/\/+$/, "")}${url.search}${url.hash}`;
+    }
+  } catch {
+    // Not an address: fall through.
+  }
+  return text.toLowerCase();
+}
+
+/** The earliest-saved link in `links` that is the same page as `href`, if any. */
+export function findSavedLink<T extends { url: string; addedAt: string }>(
+  links: readonly T[],
+  href: string
+): T | undefined {
+  const key = duplicateLinkKey(href);
+  const time = (link: T) => {
+    const parsed = Date.parse(link.addedAt);
+    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+  };
+  return links
+    .filter((link) => duplicateLinkKey(link.url) === key)
+    .sort((a, b) => time(a) - time(b))[0];
+}
+
 type SavedLink = { url: string; projectId: string };
 
 let indexed: { links: readonly SavedLink[]; byKey: Map<string, Set<string>> } | null = null;

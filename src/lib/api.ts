@@ -354,6 +354,34 @@ class WebSocketManager {
 
 export const webSocketManager = new WebSocketManager();
 
+/** Shown when a chat answer's connection broke before the answer finished (PIP-1642). */
+export const CHAT_CONNECTION_LOST_MESSAGE =
+  'The connection dropped before the answer finished. Please try again.';
+
+/** Shown when the server reported a failure while answering (PIP-1642). */
+export const CHAT_SERVER_ERROR_MESSAGE =
+  'The server ran into a problem answering this question. Please try again.';
+
+/** A chat request the server answered with a non-2xx status. */
+class ChatStreamHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP error! status: ${status}`);
+    this.name = 'ChatStreamHttpError';
+  }
+}
+
+/**
+ * What to tell the reader when a chat request failed before or during its
+ * stream. The browser's own wording ("network error", "Failed to fetch") is
+ * logged, not shown.
+ */
+function chatStreamFailureMessage(error: unknown): string {
+  if (error instanceof ChatStreamHttpError) {
+    return `The server could not answer this question (error ${error.status}). Please try again.`;
+  }
+  return CHAT_CONNECTION_LOST_MESSAGE;
+}
+
 export const api = {
   // Get available sources
   async getSources(): Promise<APISource[]> {
@@ -1413,7 +1441,7 @@ export const api = {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new ChatStreamHttpError(response.status);
       }
 
       const reader = response.body?.getReader();
@@ -1423,6 +1451,10 @@ export const api = {
       if (!reader) {
         throw new Error('No reader available');
       }
+
+      // The answer is over once one of these arrives. A stream that ends
+      // without one was cut off on the way.
+      let ended = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -1449,13 +1481,19 @@ export const api = {
                   onStatus?.(data.message);
                   break;
                 case 'final':
+                  ended = true;
                   onFinal?.(data);
                   break;
                 case 'completion':
+                  ended = true;
                   onCompletion?.(data);
                   break;
                 case 'error':
-                  onError?.(data.error);
+                  ended = true;
+                  // The frame carries the server's exception text (a model
+                  // or database error). It is logged, not shown.
+                  console.error('Chat stream error frame:', data.error);
+                  onError?.(CHAT_SERVER_ERROR_MESSAGE);
                   break;
                 case 'answer_reset':
                   options?.onAnswerReset?.();
@@ -1469,11 +1507,15 @@ export const api = {
           }
         }
       }
+      if (!ended && !signal?.aborted) {
+        console.error('Streaming error: the stream ended before the answer finished');
+        onError?.(CHAT_CONNECTION_LOST_MESSAGE);
+      }
     } catch (error) {
       // A stop is not a failure: the caller already showed the stopped state.
       if (signal?.aborted) return;
       console.error('Streaming error:', error);
-      onError?.(error instanceof Error ? error.message : 'Unknown error occurred');
+      onError?.(chatStreamFailureMessage(error));
     }
   },
 
@@ -1971,6 +2013,48 @@ export async function generateBillSummary(
         `Failed to generate bill summary: ${response.status}`
       )
     );
+  }
+
+  return response.json();
+}
+
+/** Response from POST /bills/{id}/department-suggestion (PIP-1526). */
+export interface DepartmentSuggestionResponse {
+  id: string;
+  bill_id: string;
+  /** Suggested department slugs, at most two. Empty means no clear department. */
+  departments: string[];
+  reasons: { slug: string; reason: string }[];
+  model_version: string | null;
+  /** "accepted" or "edited" once a person saved a department. */
+  outcome: string | null;
+  final_departments: string[] | null;
+  created_at: string;
+  cached: boolean;
+}
+
+/**
+ * Generate (or fetch cached) the AI department suggestion for a bill with no
+ * department. Suggest only: the API never sets the department.
+ */
+export async function generateDepartmentSuggestion(
+  billId: string
+): Promise<DepartmentSuggestionResponse> {
+  const response = await researchFetch(
+    `${API_BASE_URL}/bills/${encodeURIComponent(billId)}/department-suggestion`,
+    {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const detail =
+      typeof errorData.detail === 'string'
+        ? errorData.detail
+        : `Failed to suggest a department: ${response.status}`;
+    throw new Error(detail);
   }
 
   return response.json();

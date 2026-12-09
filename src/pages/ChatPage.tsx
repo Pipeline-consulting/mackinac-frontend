@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, Check, Pencil } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, Check, Pencil, AlertCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -32,7 +32,7 @@ import { useMclDocsForMessages } from "@/hooks/useMclRefDocs";
 import { linkMclReferences, splitStoppedAnswer } from "@/utils/mclReferences";
 import { ChatSearch, type ChatSearchHandle } from "@/components/chat/ChatSearch";
 import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
-import { AG_HISTORICAL_DISCLAIMER, AG_OPINION_DISCLAIMER, agOpinionNoticesByMessage } from "@/constants/agOpinions";
+import { AG_HISTORICAL_CHAT_NOTE, AG_OPINION_CHAT_NOTE, agOpinionNoticesByMessage } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
@@ -64,6 +64,7 @@ import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
 import { isSameLink, isSaveableLink } from "@/utils/savedLinks";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
+import { savedAnswerForRetry } from "@/utils/savedAnswerForRetry";
 
 /** The text of a markdown node, its formatted parts (emphasis, code) included. */
 type HastNode = { type: string; value?: string; children?: HastNode[] };
@@ -129,6 +130,9 @@ interface Message {
   isStreaming?: boolean;
   /** The reader stopped this answer before it finished; `content` is the part they saw. */
   stopped?: boolean;
+  /** Client-only: the request failed; `content` is the part that arrived and `errorText` says why (PIP-1642). */
+  failed?: boolean;
+  errorText?: string;
   sources?: any[];
   metadata?: any;
   references?: string | null;
@@ -176,6 +180,23 @@ function stopStreamingMessage(msg: Message): Message {
     ...(msg.versions
       ? { versions: msg.versions.map((v, i) => (i === currentIdx ? { ...v, references, stopped: true } : v)) }
       : {}),
+  };
+}
+
+const CHAT_ERROR_FALLBACK = 'An error occurred while processing your message. Please try again.';
+
+/**
+ * A streaming answer whose request failed: keep what arrived, say why under
+ * it, and offer a retry. The error is not written into the answer itself.
+ */
+function failStreamingMessage(msg: Message, error?: string): Message {
+  return {
+    ...msg,
+    content: msg.streamingAnswer || '',
+    streamingAnswer: undefined,
+    isStreaming: false,
+    failed: true,
+    errorText: error || CHAT_ERROR_FALLBACK,
   };
 }
 
@@ -1088,14 +1109,8 @@ export default function ChatPage() {
                 },
                 (error) => {
                   console.error('Auto-send error:', error);
-                  setMessages(prev => prev.map(msg => 
-                    msg.id === aiMessageId
-                      ? { 
-                          ...msg, 
-                          content: error || 'An error occurred while processing your message.', 
-                          isStreaming: false 
-                        }
-                      : msg
+                  setMessages(prev => prev.map(msg =>
+                    msg.id === aiMessageId ? failStreamingMessage(msg, error) : msg
                   ));
                   endLoading(controller);
                 },
@@ -1114,14 +1129,8 @@ export default function ChatPage() {
             }
           } catch (error) {
             console.error('Auto-send streaming error:', error);
-            setMessages(prev => prev.map(msg => 
-              msg.id === aiMessageId
-                ? {
-                    ...msg,
-                    content: 'Sorry, I encountered an error while processing your message. Please try again.',
-                    isStreaming: false
-                  }
-                : msg
+            setMessages(prev => prev.map(msg =>
+              msg.id === aiMessageId ? failStreamingMessage(msg) : msg
             ));
             endLoading(controller);
           } finally {
@@ -1701,14 +1710,8 @@ export default function ChatPage() {
           // onError
           (error) => {
             console.error('Streaming error:', error);
-            setMessages(prev => prev.map(msg => 
-              msg.id === aiMessageId
-                ? { 
-                    ...msg, 
-                    content: error || 'An error occurred while processing your message.', 
-                    isStreaming: false 
-                  }
-                : msg
+            setMessages(prev => prev.map(msg =>
+              msg.id === aiMessageId ? failStreamingMessage(msg, error) : msg
             ));
             endLoading(controller);
           },
@@ -1827,11 +1830,7 @@ export default function ChatPage() {
       }
     } catch (error) {
       console.error('Streaming error:', error);
-      setMessages(prev => prev.map(msg => msg.id === aiMessageId ? {
-        ...msg,
-        content: 'Sorry, I encountered an error while processing your message. Please try again.',
-        isStreaming: false
-      } : msg));
+      setMessages(prev => prev.map(msg => msg.id === aiMessageId ? failStreamingMessage(msg) : msg));
       endLoading(controller);
     } finally {
       endStream(controller);
@@ -1887,6 +1886,40 @@ export default function ChatPage() {
     ));
     setFeedbackOpen(true);
   };
+  // Try again on a failed answer (PIP-1642). The server may have finished and
+  // saved the answer after this side lost the connection. Show that answer
+  // instead of asking again: a second request would store the question twice
+  // and pay for a second answer.
+  const handleRetryFailedMessage = async (messageId: string) => {
+    if (!user || isLoading) return;
+    const index = messages.findIndex(m => m.id === messageId);
+
+    if (index > 0 && conversationId) {
+      setIsLoading(true);
+      try {
+        const saved = await api.getConversation(user.id, conversationId);
+        const answer = savedAnswerForRetry(saved?.messages ?? [], messages, index);
+        if (answer) {
+          setMessages(prev => prev.map(msg => msg.id === messageId ? {
+            ...msg,
+            ...finalAnswerFields({ answer: answer.content, sources: answer.sources }),
+            streamingAnswer: undefined,
+            isStreaming: false,
+            failed: false,
+            errorText: undefined,
+          } : msg));
+          return;
+        }
+      } catch (error) {
+        console.error('Could not check for a saved answer; asking again:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    await handleRegenerateMessage(messageId);
+  };
+
   const handleRegenerateMessage = async (messageId: string) => {
     if (!user || isLoading) return;
     
@@ -1908,8 +1941,9 @@ export default function ChatPage() {
     // Save current version and add a new streaming version
     setMessages(prev => prev.map(msg => {
       if (msg.id === messageId) {
-        // Initialize versions array if it doesn't exist
-        const versions = msg.versions || [{
+        // Initialize versions array if it doesn't exist. A failed answer is
+        // not a version to page back to: the retry takes its place.
+        const versions = msg.versions || (msg.failed ? [] : [{
           id: msg.id,
           content: msg.content,
           answer: msg.answer,
@@ -1917,7 +1951,7 @@ export default function ChatPage() {
           sources: msg.sources,
           timestamp: msg.timestamp,
           stopped: msg.stopped
-        }];
+        }]);
         
         // Add new streaming version
         const newVersionId = `${msg.id}-v${versions.length}`;
@@ -1940,6 +1974,8 @@ export default function ChatPage() {
           sources: [],
           isStreaming: true,
           stopped: false,
+          failed: false,
+          errorText: undefined,
           streamingAnswer: "",
           streamingReferences: "",
           streamStartMs: Date.now(),
@@ -2056,7 +2092,15 @@ export default function ChatPage() {
                 // Remove the failed version
                 const versions = msg.versions?.slice(0, -1) || [];
                 const previousIdx = versions.length - 1;
-                
+                // The retry of a failed answer failed too: no earlier answer
+                // to go back to, so show the failure again.
+                if (previousIdx < 0) {
+                  return failStreamingMessage(
+                    { ...msg, versions: undefined, currentVersionIndex: undefined },
+                    error
+                  );
+                }
+
                 return {
                   ...msg,
                   versions,
@@ -2071,6 +2115,14 @@ export default function ChatPage() {
               }
               return msg;
             }));
+            // An earlier answer is back on screen; say the new one did not arrive.
+            if (!messageToRegenerate.failed) {
+              toast({
+                title: "Regeneration Failed",
+                description: error || CHAT_ERROR_FALLBACK,
+                variant: "destructive",
+              });
+            }
             endLoading(controller);
           },
           {
@@ -2363,6 +2415,18 @@ export default function ChatPage() {
                   <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
+                      // The markdown passes through sanitizeChatMarkdown (below, in the
+                      // children) BEFORE it is parsed, and that is what keeps raw HTML links
+                      // and signed storage URLs out of view: it rewrites a model's <a href>
+                      // (well formed or mangled) into a [label](url) link. rehypeRaw does not
+                      // do that. It only parses the HTML that is left into elements, so a
+                      // leaked <a href="signed-url"> would render as a link whose text is the
+                      // raw URL. It stays so that plain formatting in an answer or in a quoted
+                      // document (<br>, <sup>, tables) still renders, and rehypeStripUnsafeHtml
+                      // then removes what could run code. Keep all three: dropping the sanitizer
+                      // because rehypeRaw "handles HTML" brings back PIP-729/PIP-730. The
+                      // renderers in ChatMessageBubble and ChatPanel have no rehypeRaw, where an
+                      // unsanitized anchor shows as literal text.
                       rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
                       components={{
                         a: ({node, href, children, ...props}) => {
@@ -2461,7 +2525,7 @@ export default function ChatPage() {
                           );
                         },
                         // A stopped answer is cut off like a streaming one: its table may be partial.
-                        table: message.isStreaming || message.stopped ? CHAT_PAGE_TABLES.partial : CHAT_PAGE_TABLES.ready,
+                        table: message.isStreaming || message.stopped || message.failed ? CHAT_PAGE_TABLES.partial : CHAT_PAGE_TABLES.ready,
                         thead: ({node, ...props}) => (
                           <thead className="bg-muted" {...props} />
                         ),
@@ -2488,7 +2552,7 @@ export default function ChatPage() {
                     >
                       {(() => {
                         // A stopped answer is cut off mid-sentence, like a streaming one.
-                        const partial = message.isStreaming || message.stopped;
+                        const partial = message.isStreaming || message.stopped || message.failed;
                         const answer = sanitizeChatMarkdown(message.streamingAnswer || message.content, {
                           streaming: partial,
                         });
@@ -2496,7 +2560,7 @@ export default function ChatPage() {
                         // another section, so it is linked once it finishes. A stopped one
                         // will not finish: everything but its last word is linked.
                         if (message.isStreaming) return answer;
-                        if (message.stopped) {
+                        if (message.stopped || message.failed) {
                           const [complete, tail] = splitStoppedAnswer(answer);
                           return linkMclReferences(complete, mclDocs) + tail;
                         }
@@ -2517,6 +2581,18 @@ export default function ChatPage() {
                   <div role="status" className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Square className="h-3 w-3 fill-current" />
                     <span>Response stopped</span>
+                  </div>
+                )}
+
+                {/* The request failed: say why and offer a retry (PIP-1642). */}
+                {message.failed && (
+                  <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-foreground">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0 text-destructive" />
+                    <span className="flex-1 min-w-[12rem]">{message.errorText || CHAT_ERROR_FALLBACK}</span>
+                    <Button variant="outline" size="sm" onClick={() => handleRetryFailedMessage(message.id)} disabled={isLoading} className="h-8 gap-1.5">
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Try again
+                    </Button>
                   </div>
                 )}
                 
@@ -2667,21 +2743,19 @@ export default function ChatPage() {
                     caveat has to be visible without expanding Sources. It
                     follows the AG opinions the answer links to, not the ones
                     the search merely returned (PIP-1418). */}
-                {agNotices.get(message.id)?.current && (
-                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+                {[
+                  agNotices.get(message.id)?.current && AG_OPINION_CHAT_NOTE,
+                  agNotices.get(message.id)?.historical && AG_HISTORICAL_CHAT_NOTE,
+                ].map((note) => note && (
+                  <p key={note} className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
                     <Info className="mt-px h-3 w-3 shrink-0" />
-                    <span>{AG_OPINION_DISCLAIMER}</span>
-                  </div>
-                )}
-                {agNotices.get(message.id)?.historical && (
-                  <div className="mt-2 flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
-                    <Info className="mt-px h-3 w-3 shrink-0" />
-                    <span>{AG_HISTORICAL_DISCLAIMER}</span>
-                  </div>
-                )}
+                    <span>{note}</span>
+                  </p>
+                ))}
 
-                {/* AI Message Actions - positioned underneath the chat bubble */}
-                {!message.isStreaming && <div className="flex gap-2 mt-2 items-center">
+                {/* AI Message Actions - positioned underneath the chat bubble.
+                    A failed answer has its own "Try again" instead. */}
+                {!message.isStreaming && !message.failed && <div className="flex gap-2 mt-2 items-center">
                   {/* Version Navigation - only show if multiple versions exist */}
                   {message.versions && message.versions.length > 1 && (
                     <div className="flex items-center gap-1 mr-2">

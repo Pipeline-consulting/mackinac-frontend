@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, Users, Sparkles } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, Users, Sparkles, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
@@ -46,6 +46,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { downloadProjectForZotero } from "@/lib/zoteroExport";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { tasksApi, type TaskRecord, type TaskOutcomeRecord, isTaskInFlight } from "@/lib/tasksApi";
@@ -102,6 +103,7 @@ export default function ProjectDetailPage() {
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
+  const [isExportingLinks, setIsExportingLinks] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
@@ -574,6 +576,9 @@ export default function ProjectDetailPage() {
   const documents = projectId ? getProjectDocuments(projectId) : [];
   const linkedDocuments = projectId ? getProjectLinkedDocuments(projectId) : [];
   const projectLinks = projectId ? getProjectLinks(projectId) : [];
+  // The Zotero export holds saved links and linked library documents; uploaded
+  // files, notes and highlights are not part of it.
+  const nothingToExport = projectLinks.length === 0 && linkedDocuments.length === 0;
   const projectNotes = projectId ? getProjectNotes(projectId) : [];
   const projectFiles = projectId ? getProjectFiles(projectId) : [];
   const screenshots: ScreenshotFile[] = projectId ? getProjectScreenshots(projectId) : [];
@@ -690,6 +695,37 @@ export default function ProjectDetailPage() {
     if (projectId) {
       addLinkedDocument(projectId, doc);
       toast.success("Document linked");
+    }
+  };
+
+  const handleExportLinks = async () => {
+    if (!project || isExportingLinks) return;
+    setIsExportingLinks(true);
+    try {
+      const { exported, skipped, combined } = await downloadProjectForZotero(project.id, project.title);
+      if (exported === 0) {
+        toast.info(
+          skipped === 0
+            ? "This project has nothing to export"
+            : "None of this project's saved links is a web address, so there is nothing to export"
+        );
+        return;
+      }
+      const combinedNote =
+        // A copy can be a link saved twice or a library document linked twice.
+        combined === 0 ? "" : ` ${combined} ${combined === 1 ? "duplicate was" : "duplicates were"} combined.`;
+      const skippedNote =
+        skipped === 0
+          ? ""
+          : ` ${skipped} saved ${skipped === 1 ? "link is not a web address and was" : "links are not web addresses and were"} left out.`;
+      toast.success(`Exported ${exported} ${exported === 1 ? "item" : "items"} for Zotero`, {
+        description: `In Zotero, choose File > Import and pick the downloaded file.${combinedNote}${skippedNote}`,
+      });
+    } catch (error) {
+      console.error("Exporting project failed", error);
+      toast.error("Could not export. Try again.");
+    } finally {
+      setIsExportingLinks(false);
     }
   };
 
@@ -1133,6 +1169,22 @@ export default function ProjectDetailPage() {
             <SelectItem value="note">Notes</SelectItem>
           </SelectContent>
         </Select>
+        {/* The title is on the span: a disabled button gets no hover. */}
+        <span
+          className="inline-flex shrink-0"
+          title={nothingToExport ? "Nothing to export" : "Export for Zotero"}
+        >
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9"
+            onClick={handleExportLinks}
+            disabled={isExportingLinks || nothingToExport}
+            aria-label="Export for Zotero"
+          >
+            {isExportingLinks ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          </Button>
+        </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="default" className="h-9 w-9 shrink-0">
@@ -1590,6 +1642,7 @@ export default function ProjectDetailPage() {
         defaultTab={addFileDefaultTab}
         projectId={project.id}
         existingDocIds={linkedDocuments.map(d => d.docId).filter((id): id is string => !!id)}
+        existingLinks={projectLinks}
         onLibraryDocumentAdd={handleLibraryDocumentAdd}
         onUrlAdd={handleUrlAdd}
         onUrlArchiveComplete={handleUrlArchiveComplete}
