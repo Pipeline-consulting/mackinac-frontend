@@ -34,6 +34,26 @@ export function useNotifications() {
   });
 }
 
+export function useHasActiveTaskRuns() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['active-task-runs', user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('task_runs')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user!.id)
+        .in('status', ['queued', 'running']);
+
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+    enabled: !!user?.id,
+    refetchInterval: 15_000,
+  });
+}
+
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient();
   const { user } = useAuth();

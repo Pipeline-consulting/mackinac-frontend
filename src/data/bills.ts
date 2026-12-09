@@ -255,10 +255,10 @@ export const EXPERT_FLAG_SELECT =
   "id, bill_id, expert_id, note, flagged_by, flagged_at, email_sent_at, email_error";
 
 export const POSITION_CHIP: Record<McppPositionValue, string> = {
-  support: "bg-emerald-700 text-white",
-  oppose: "bg-red-700 text-white",
-  neutral: "bg-amber-600 text-white",
-  no_position: "bg-slate-500 text-white",
+  support: "bg-emerald-700 text-white dark:bg-emerald-900 dark:text-emerald-200",
+  oppose: "bg-red-700 text-white dark:bg-red-900 dark:text-red-200",
+  neutral: "bg-amber-600 text-white dark:bg-amber-900 dark:text-amber-200",
+  no_position: "bg-slate-500 text-white dark:bg-slate-700 dark:text-slate-200",
 };
 
 export const POSITION_OPTIONS: {
@@ -334,15 +334,15 @@ export const STATUS_LABELS: Record<BillStatusDb, string> = Object.fromEntries(
 ) as Record<BillStatusDb, string>;
 
 export const STATUS_BADGE_COLORS: Record<string, string> = {
-  Introduced: "bg-slate-100 text-slate-700 border-slate-200",
-  "In Committee": "bg-yellow-50 text-yellow-700 border-yellow-200",
-  "Committee Passed": "bg-orange-50 text-orange-700 border-orange-200",
-  "Passed House": "bg-blue-50 text-blue-700 border-blue-200",
-  "Passed Senate": "bg-indigo-50 text-indigo-700 border-indigo-200",
-  Enrolled: "bg-purple-50 text-purple-700 border-purple-200",
-  Signed: "bg-green-50 text-green-700 border-green-200",
-  Vetoed: "bg-red-50 text-red-700 border-red-200",
-  Died: "bg-slate-100 text-slate-500 border-slate-200",
+  Introduced: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
+  "In Committee": "bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-950/40 dark:text-yellow-200 dark:border-yellow-800",
+  "Committee Passed": "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-800",
+  "Passed House": "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-800",
+  "Passed Senate": "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-200 dark:border-indigo-800",
+  Enrolled: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-200 dark:border-purple-800",
+  Signed: "bg-green-50 text-green-700 border-green-200 dark:bg-green-950/40 dark:text-green-200 dark:border-green-800",
+  Vetoed: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-200 dark:border-red-800",
+  Died: "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
 };
 
 /** Formula C (PIP-1078). Older rows stay visible until someone clicks Relevance. */

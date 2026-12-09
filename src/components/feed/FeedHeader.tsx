@@ -12,7 +12,7 @@ import { DEFAULT_LEGISLATIVE_CYCLE, formatCycleLabel } from "@/data/bills";
 
 interface FeedHeaderProps {
   cycle: string;
-  /** The bill search box, under the title. */
+  /** The bill search box, shown on narrow screens. */
   search?: ReactNode;
 }
 
@@ -32,7 +32,7 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
             Michigan Legislature · {formatCycleLabel(cycle)} session
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             asChild
             variant="outline"
@@ -46,16 +46,13 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
           </Button>
           <CheckForNewBillsButton checking={sync.checking} onClick={sync.onClick} />
           <RunsLink />
-          <span className="text-xs font-medium px-3 py-1 rounded-full border bg-muted/50 uppercase tracking-wide">
-            {formatCycleLabel(cycle)} Session
-          </span>
         </div>
       </div>
       <BillSyncStatusLine line={sync.line} viewRunId={sync.viewRunId} />
       {sync.error ? (
         <p className="text-xs text-destructive">{sync.error}</p>
       ) : null}
-      {search ? <div className="pt-2 max-w-xl">{search}</div> : null}
+      {search ? <div className="pt-2 w-full">{search}</div> : null}
     </div>
   );
 }

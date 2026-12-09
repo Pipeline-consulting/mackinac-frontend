@@ -66,6 +66,7 @@ export interface StandardTableProps<T> {
 
   defaultView?: 'table' | 'card';
   showViewToggle?: boolean;
+  flat?: boolean;
 
   loading?: boolean;
   emptyMessage?: string;

@@ -599,7 +599,7 @@ Guidelines:
                     <div className="flex justify-between items-center text-xs text-muted-foreground">
                       {qa.lastUpdated && <span>Last updated: {formatLocalDateTime(qa.lastUpdated)}</span>}
                       {qa.systemPromptVersion && (
-                        <span className="px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full text-xs">{qa.systemPromptVersion}</span>
+                        <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{qa.systemPromptVersion}</span>
                       )}
                     </div>
                   </CardContent>
@@ -610,7 +610,7 @@ Guidelines:
       </Tabs>
 
       {/* Save bar */}
-      <div className="shrink-0 border-t bg-white -mx-6 px-6 py-2 flex items-center justify-end gap-2">
+      <div className="shrink-0 border-t border-border bg-background -mx-6 px-6 py-2 flex items-center justify-end gap-2">
         {hasUnsavedChanges && (
           <Button variant="outline" onClick={handleCancelChanges}>Cancel</Button>
         )}

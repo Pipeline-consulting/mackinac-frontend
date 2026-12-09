@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
 import { Sentry } from "@/lib/sentry";
 import { AuthProvider } from "./contexts/AuthContext";
 import { InactivityMonitor } from "@/components/InactivityMonitor";
@@ -56,11 +57,12 @@ const SentryRoutes = Sentry.withSentryReactRouterV6Routing(Routes);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <AuthProvider>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <AuthProvider>
           <InactivityMonitor />
           <WorkspaceProvider>
             <ViewHistoryProvider>
@@ -152,9 +154,10 @@ const App = () => (
               </StarredConversationsProvider>
             </ViewHistoryProvider>
           </WorkspaceProvider>
-        </AuthProvider>
-      </BrowserRouter>
-    </TooltipProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 

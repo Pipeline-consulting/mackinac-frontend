@@ -25,7 +25,7 @@ export function CheckForNewBillsButton({
 
 export function RunsLink() {
   return (
-    <Button variant="ghost" size="sm" className="h-8 text-xs" asChild>
+    <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
       <Link to="/feed/sync">Runs</Link>
     </Button>
   );

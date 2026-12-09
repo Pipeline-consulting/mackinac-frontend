@@ -36,43 +36,45 @@ export function FeedDocumentTable({
 
   const columns: ColumnDef<Regulation>[] = [
     {
-      id: 'document',
-      header: 'Document',
-      className: 'w-[45%]',
+      id: 'rule',
+      header: 'Rule',
+      className: 'w-[110px] font-mono text-xs text-muted-foreground',
       cell: (row) => (
-        <span className={cn(
-          "text-primary hover:underline font-medium truncate",
-          activeDocId === row.id && "text-shakespeare-700"
-        )}>
-          {highlightSearchTerm(row.title || row.regulationId, searchQuery)}
+        <span className="whitespace-nowrap">
+          {highlightSearchTerm(row.regulationId, searchQuery)}
         </span>
+      ),
+    },
+    {
+      id: 'title',
+      header: 'Title',
+      className: 'min-w-[280px]',
+      cell: (row) => (
+        <div className="min-w-0">
+          <span className={cn("font-medium text-foreground", activeDocId === row.id && "text-primary")}>
+            {highlightSearchTerm(row.title || row.regulationId, searchQuery)}
+          </span>
+          {row.description && <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{highlightSearchTerm(row.description, searchQuery)}</div>}
+          {isRepealed(row.status) && <span className="mt-1 inline-block text-xs font-medium text-destructive">Under review</span>}
+        </div>
+      ),
+    },
+    {
+      id: 'bureau',
+      header: 'Bureau',
+      className: 'w-[180px]',
+      hideOnMobile: true,
+      cell: (row) => (
+        <span className="text-muted-foreground">{highlightSearchTerm(row.division || row.department || "—", searchQuery)}</span>
       ),
     },
     {
       id: 'type',
       header: 'Type',
-      className: 'w-[20%]',
+      className: 'w-[110px]',
       hideOnMobile: true,
       cell: (row) => (
-        <span className="text-muted-foreground">
-          {row.sourceName === "Michigan Compiled Laws" ? "Statute" : "Rule"}
-        </span>
-      ),
-    },
-    {
-      id: 'description',
-      header: 'Description',
-      className: 'w-[35%]',
-      hideOnMobile: true,
-      cell: (row) => (
-        <div className="truncate">
-          {isRepealed(row.status) && (
-            <span className="text-destructive font-medium">Repealed - </span>
-          )}
-          <span className={isRepealed(row.status) ? "text-muted-foreground" : ""}>
-            {highlightSearchTerm(row.division || row.description, searchQuery)}
-          </span>
-        </div>
+        <span className="text-muted-foreground">{row.sourceName === "Michigan Compiled Laws" ? "Statute" : "Rule"}</span>
       ),
     },
   ];
@@ -84,10 +86,12 @@ export function FeedDocumentTable({
       keyField="id"
       onRowClick={onDocumentClick}
       rowClassName={(row) =>
-        activeDocId === row.id ? "bg-shakespeare-50 hover:bg-shakespeare-100" : ""
+        activeDocId === row.id ? "bg-accent/60 hover:bg-accent" : ""
       }
       pagination={pagination}
       loading={loading}
+      flat
+      defaultView="table"
       emptyMessage={
         searchQuery
           ? `No regulations found for "${searchQuery}"`

@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, MessageSquarePlus, Users, Download } from "lucide-react";
-import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, Users, Sparkles, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
@@ -60,7 +59,7 @@ export default function ProjectDetailPage() {
 
   const MIN_CHAT_WIDTH = 320;
   const MAX_CHAT_WIDTH = 640;
-  const DEFAULT_CHAT_WIDTH = 420;
+  const DEFAULT_CHAT_WIDTH = 360;
 
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -102,7 +101,6 @@ export default function ProjectDetailPage() {
   useResourceSync(projectId, syncProjectResources);
   useResourceSync(projectId, syncHighlightsForProject);
 
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
   const [isExportingLinks, setIsExportingLinks] = useState(false);
@@ -250,6 +248,9 @@ export default function ProjectDetailPage() {
   const [chatWidth, setChatWidth] = useState(DEFAULT_CHAT_WIDTH);
   const [isResizingChat, setIsResizingChat] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const chatPanelRef = useRef<HTMLDivElement>(null);
+  const pendingChatWidthRef = useRef(chatWidth);
+  const resizeFrameRef = useRef<number | null>(null);
 
   // Right panel (Resources) state
   const resourcesPanelRef = useRef<HTMLDivElement>(null);
@@ -379,31 +380,44 @@ export default function ProjectDetailPage() {
   }, [projectId, activeRunId, tasks, outcomesByTaskId, loadingOutcomeForTaskId]);
 
   const handleStartResize = () => {
+    pendingChatWidthRef.current = chatWidth;
     setIsResizingChat(true);
   };
 
   useEffect(() => {
     if (!isResizingChat) return;
 
-    const handleMouseMove = (event: MouseEvent) => {
+    const handlePointerMove = (event: PointerEvent) => {
       if (!chatContainerRef.current) return;
       const containerRect = chatContainerRef.current.getBoundingClientRect();
-      const nextWidth = event.clientX - containerRect.left;
-      setChatWidth(clampChatWidth(nextWidth));
+      pendingChatWidthRef.current = clampChatWidth(containerRect.right - event.clientX);
+      if (resizeFrameRef.current === null) {
+        resizeFrameRef.current = window.requestAnimationFrame(() => {
+          if (chatPanelRef.current) {
+            chatPanelRef.current.style.width = `${pendingChatWidthRef.current}px`;
+          }
+          resizeFrameRef.current = null;
+        });
+      }
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
+      setChatWidth(pendingChatWidthRef.current);
       setIsResizingChat(false);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
     document.body.classList.add("resizing");
     document.body.style.cursor = "col-resize";
 
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      if (resizeFrameRef.current !== null) {
+        window.cancelAnimationFrame(resizeFrameRef.current);
+        resizeFrameRef.current = null;
+      }
       document.body.classList.remove("resizing");
       document.body.style.cursor = "";
     };
@@ -1325,7 +1339,7 @@ export default function ProjectDetailPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Page Header */}
-      <div className={cn("relative shrink-0 border-b border-border group h-24 bg-background", project.coverImageUrl && "cursor-pointer")} onClick={() => project.coverImageUrl && setIsEditDialogOpen(true)}>
+      <div className={cn("group relative h-[168px] shrink-0 border-b border-border bg-secondary", project.coverImageUrl && "cursor-pointer")} onClick={() => project.coverImageUrl && setIsEditDialogOpen(true)}>
         {project.coverImageUrl && (
           <>
             <img
@@ -1333,34 +1347,37 @@ export default function ProjectDetailPage() {
               alt={`${project.title} cover`}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-black/45 group-hover:bg-black/55 transition-colors" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/10 transition-colors group-hover:from-black/75" />
           </>
         )}
 
-        <div className={cn("relative z-10 flex h-full items-center justify-between px-4 md:px-6", project.coverImageUrl && "text-white")}>
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={(e) => { e.stopPropagation(); navigate("/projects"); }}
-              className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <h1 className="truncate text-xl font-semibold">{project.title}</h1>
-          </div>
-
-          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className={cn("relative z-10 flex h-full flex-col justify-between px-4 py-4 md:px-7", project.coverImageUrl && "text-white")}>
+          <div className="flex items-start justify-between gap-3">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setFeedbackOpen(true)}
-              className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
+              onClick={(e) => { e.stopPropagation(); navigate("/projects"); }}
+              className={cn("-ml-2 gap-1.5", project.coverImageUrl && "bg-black/35 text-white hover:bg-black/55 hover:text-white")}
             >
-              <MessageSquarePlus className="h-4 w-4 mr-1.5" />
-              Feedback
+              <ArrowLeft className="h-4 w-4" />
+              Projects
             </Button>
 
+          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {isProjectChatCollapsed && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setLeftPanelTab("assistant");
+                  setIsProjectChatCollapsed(false);
+                }}
+                className={cn(project.coverImageUrl && "bg-black/40 text-white hover:bg-black/60 hover:text-white")}
+              >
+                <Sparkles className="mr-1.5 h-4 w-4" />
+                Agent
+              </Button>
+            )}
             <ShareProjectDialog
               projectId={project.id}
               ownerId={project.userId}
@@ -1450,6 +1467,16 @@ export default function ProjectDetailPage() {
               </DropdownMenu>
             )}
           </div>
+          </div>
+
+          <div className="min-w-0">
+            <h1 className="truncate text-2xl font-semibold tracking-tight md:text-[28px]">{project.title}</h1>
+            <p className={cn("mt-1 truncate text-sm text-muted-foreground", project.coverImageUrl && "text-white/80")}>
+              {[project.description, `${resourcesCount} resources`, `Updated ${formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -1459,7 +1486,8 @@ export default function ProjectDetailPage() {
         {/* Left panel — AI Assistant / Automations */}
         {!isProjectChatCollapsed ? (
           <div
-            className="hidden lg:flex flex-col border-r border-border bg-background"
+            ref={chatPanelRef}
+            className="hidden lg:flex lg:order-3 flex-col border-l border-border bg-background"
             style={{ width: `${chatWidth}px`, flexShrink: 0 }}
           >
             {/* Left panel tab bar */}
@@ -1473,7 +1501,7 @@ export default function ProjectDetailPage() {
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                 )}
               >
-                AI Assistant
+                Chat
               </button>
               <button
                 onClick={() => setLeftPanelTab("automations")}
@@ -1536,19 +1564,7 @@ export default function ProjectDetailPage() {
               </div>
             </div>
           </div>
-        ) : (
-          <div className="hidden lg:flex w-10 shrink-0 border-r border-border bg-background">
-            <Button
-              variant="ghost"
-              className="h-full w-full rounded-none p-0 text-muted-foreground hover:text-foreground hover:bg-primary/10"
-              onClick={() => setIsProjectChatCollapsed(false)}
-            >
-              <span className="-rotate-90 block text-xs font-medium whitespace-nowrap">
-                {leftPanelTab === "assistant" ? "AI Assistant" : "Tasks"}
-              </span>
-            </Button>
-          </div>
-        )}
+        ) : null}
 
         {/* Left resize handle */}
         {!isProjectChatCollapsed && (
@@ -1557,10 +1573,10 @@ export default function ProjectDetailPage() {
             aria-orientation="vertical"
             aria-label="Resize chat panel"
             className={cn(
-              "hidden lg:flex w-1 shrink-0 cursor-col-resize bg-border/60 transition-colors",
+              "hidden lg:flex lg:order-2 w-1 shrink-0 cursor-col-resize bg-border/60 transition-colors",
               isResizingChat ? "bg-primary/60" : "hover:bg-primary/40"
             )}
-            onMouseDown={handleStartResize}
+            onPointerDown={handleStartResize}
           />
         )}
 
@@ -1568,7 +1584,7 @@ export default function ProjectDetailPage() {
         {/* Right panel — Resources */}
         <div
           ref={resourcesPanelRef}
-          className="hidden lg:flex flex-col border-l border-border bg-background min-w-0"
+          className="hidden lg:flex lg:order-1 flex-col border-r border-border bg-background min-w-0"
           style={{ flex: 1 }}
         >
             <ResourceTabBar
@@ -1610,7 +1626,6 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* Dialogs */}
-      <SubmitIdeaDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <CreateDocumentDialog
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}

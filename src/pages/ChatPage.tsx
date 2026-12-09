@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, AlertCircle } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, Check, Pencil, AlertCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -44,7 +44,6 @@ import { StandardChatInput, StandardChatInputRef } from "@/components/chat/Stand
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
 import { useDocumentTabs, type DocumentTab, type OpenReaderDocument } from "@/components/feed/useDocumentTabs";
-import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
 import { cn } from "@/lib/utils";
@@ -55,7 +54,7 @@ import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { markdownTables } from "@/components/chat/markdownTables";
 import { SaveLinkButton, SaveLinkDialog, type SaveLinkRequest } from "@/components/chat/SaveLinkButton";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
 import { useResourcePanel } from "@/contexts/ResourcePanelContext";
@@ -423,6 +422,8 @@ export default function ChatPage() {
 
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
+  const [isEditingConversationTitle, setIsEditingConversationTitle] = useState(false);
+  const [conversationTitleDraft, setConversationTitleDraft] = useState("");
 
   // Chat history drawer state
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -432,8 +433,8 @@ export default function ChatPage() {
     toast
   } = useToast();
   
-  // Document tabs for side panel
-  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
+  // Open document tabs in the full-page reader.
+  const { openTabs, activeTabId, openTab, stepTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -611,11 +612,6 @@ export default function ChatPage() {
     ({ id, title }) => openDocumentTab({ id, title, regulationId: title }),
     [openDocumentTab]
   );
-
-  const closeDocumentTab = useCallback((tabId: string) => {
-    captureChatScrollPosition();
-    closeTab(tabId);
-  }, [captureChatScrollPosition, closeTab]);
 
   const closeAllDocumentTabs = useCallback(() => {
     captureChatScrollPosition();
@@ -797,6 +793,14 @@ export default function ChatPage() {
     };
     loadConversationHistory();
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!conversationId || isEditingConversationTitle || isSharedView) return;
+    const activeConversation = conversationHistory.find(
+      (conversation) => conversation.id === conversationId
+    );
+    if (activeConversation?.title) setConversationTitle(activeConversation.title);
+  }, [conversationId, conversationHistory, isEditingConversationTitle, isSharedView]);
 
   const loadMoreConversationHistory = useCallback(async () => {
     if (!user?.id || !hasMoreConversationHistory || !conversationHistoryCursor || isLoadingMoreConversationHistory) {
@@ -1328,6 +1332,7 @@ export default function ChatPage() {
     
     // Use external_conversation_id for the API call and URL (this is the backend's conversation ID)
     const conversationIdToLoad = conversation.external_conversation_id || conversation.id;
+    setConversationTitle(conversation.title || "Untitled Conversation");
     
     console.log('🔍 [loadConversation] Conversation details:', {
       displayId: conversation.id,
@@ -2242,7 +2247,7 @@ export default function ChatPage() {
     try {
       const userId = (await supabase.auth.getUser()).data.user?.id;
       if (userId) {
-        await supabase
+        const { error } = await supabase
           .from('agent_conversations')
           .upsert({
             user_id: userId,
@@ -2252,10 +2257,29 @@ export default function ChatPage() {
           }, {
             onConflict: 'user_id,external_conversation_id'
           });
+        if (error) throw error;
       }
     } catch (error) {
       console.error('Error saving renamed title to database:', error);
+      toast({
+        title: "Title changed for this session",
+        description: "We couldn't save the new title to chat history.",
+        variant: "destructive",
+      });
     }
+  };
+
+  const saveConversationTitle = () => {
+    const nextTitle = conversationTitleDraft.trim();
+    setIsEditingConversationTitle(false);
+    if (nextTitle && conversationId && nextTitle !== conversationTitle) {
+      void handleRenameConversation(conversationId, nextTitle);
+    }
+  };
+
+  const cancelConversationTitleEdit = () => {
+    setIsEditingConversationTitle(false);
+    setConversationTitleDraft(conversationTitle);
   };
 
   // One search button, shown in the page's button group, or inside the chat
@@ -2313,8 +2337,6 @@ export default function ChatPage() {
         <>
           <div className="flex-1 relative">
             {/* Below the document banner, so it never covers the banner's close button. */}
-            {(isDocumentPanelOpen || isHighlightDrawerOpen) &&
-              searchChatButton("absolute right-5 top-3 z-20 h-8 w-8 p-0 bg-background/90 shadow-sm backdrop-blur")}
             <div ref={chatContainerRef} data-chat-scroll className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
               <div className="max-w-3xl mx-auto p-4 space-y-4">
             {isLoadingConversation && messages.length === 0 && (
@@ -2873,39 +2895,96 @@ export default function ChatPage() {
         </div>
   );
 
+  const chatPaneWithHeader = (
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
+        <h1 className="min-w-0 flex-1 text-sm font-medium text-foreground" title={conversationTitle}>
+          {isEditingConversationTitle && conversationId && !isSharedView ? (
+            <div className="flex max-w-xl items-center gap-1.5">
+              <Input
+                autoFocus
+                value={conversationTitleDraft}
+                onChange={(event) => setConversationTitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    saveConversationTitle();
+                  }
+                  if (event.key === "Escape") cancelConversationTitleEdit();
+                }}
+                aria-label="Conversation title"
+                className="h-9 text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label="Save conversation title"
+                onClick={saveConversationTitle}
+              >
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label="Cancel title edit"
+                onClick={cancelConversationTitleEdit}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!conversationId || isSharedView}
+              onClick={() => {
+                setConversationTitleDraft(conversationTitle);
+                setIsEditingConversationTitle(true);
+              }}
+              className="group flex max-w-full items-center gap-2 text-left disabled:cursor-default"
+              aria-label={conversationId && !isSharedView ? "Rename conversation" : undefined}
+            >
+              <span className="truncate">{conversationTitle || "New conversation"}</span>
+              {conversationId && !isSharedView && (
+                <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+              )}
+            </button>
+          )}
+        </h1>
+        <div className="flex shrink-0 items-center gap-2">
+          {!showWelcomeScreen && searchChatButton("h-9 w-9 p-0")}
+          {conversationId && !isSharedView && (
+            <Button variant="outline" size="sm" className="h-9" onClick={shareConversation}>
+              <Share2 className="mr-1.5 h-4 w-4" />
+              Share
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={toggleHistoryPanel}
+            aria-pressed={isHistoryPanelOpen}
+          >
+            History
+          </Button>
+        </div>
+      </header>
+      <div className="relative min-h-0 flex-1">{chatArea}</div>
+    </div>
+  );
+
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      {/* `isolate` keeps the chat's own layers (the z-70 toolbar, the z-75 search
-          bar and History backdrop, the z-80 History panel) inside this box, under
+      {/* `isolate` keeps the chat's own layers (the z-70 header, the z-75 History
+          backdrop, the z-80 History panel) inside this box, under
           panels and dialogs opened in a portal: the toolbar was drawing over the
           resource panel's header (PIP-965). On a phone the bottom nav, outside
           this box, is over it too, so History keeps clear of it. */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden isolate">
-        {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
-          <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
-            {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
-            {conversationId && !isSharedView && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-background/90 shadow-sm backdrop-blur"
-                onClick={shareConversation}
-              >
-                <Share2 className="h-3.5 w-3.5 mr-1.5" />
-                Share
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-background/90 shadow-sm backdrop-blur"
-              onClick={toggleHistoryPanel}
-            >
-              {isHistoryPanelOpen ? "Close" : "History"}
-            </Button>
-          </div>
-        )}
-
         <div
           className={cn(
             "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
@@ -2940,44 +3019,60 @@ export default function ChatPage() {
           />
         )}
 
-        {isDocumentPanelOpen ? (
-          <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
-            <ResizablePanel defaultSize={55} minSize={35} className="min-w-0">
-              {chatArea}
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={45} minSize={30} className="min-w-0">
-              <div className="h-full flex flex-col border-l border-border min-w-0">
-                <DocumentTabs
-                  tabs={openTabs}
-                  activeTabId={activeTabId}
-                  onTabClick={setActiveTab}
-                  onTabClose={closeDocumentTab}
-                  onCloseAll={closeAllDocumentTabs}
-                />
-                {activeTabId && (
-                  <div className="flex-1 overflow-hidden">
-                    {activeTab?.kind === 'file' ? (
-                      <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
-                    ) : (
-                      <DocumentViewerPanel
-                        docId={activeTabId}
-                        onOpenDocument={openReaderDocument}
-                        onStepDocument={stepTab}
-                        readerScroll={readerScroll}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        ) : (
-          <div className="flex-1 min-w-0">
-            {chatArea}
-          </div>
-        )}
+        <div className="flex-1 min-w-0">{chatPaneWithHeader}</div>
       </div>
+
+      <Dialog
+        open={isDocumentPanelOpen}
+        onOpenChange={(open) => {
+          if (!open) closeAllDocumentTabs();
+        }}
+      >
+        <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-[100] flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl sm:rounded-xl [&>button]:hidden">
+          <DialogTitle className="sr-only">Document viewer</DialogTitle>
+          <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-5">
+            {openTabs.length > 1 ? (
+              <Select value={activeTabId ?? undefined} onValueChange={setActiveTab}>
+                <SelectTrigger className="h-9 w-[min(70vw,420px)] border-0 px-0 text-left text-sm font-medium shadow-none focus:ring-0">
+                  <SelectValue placeholder="Choose a document" />
+                </SelectTrigger>
+                <SelectContent>
+                  {openTabs.map((tab) => (
+                    <SelectItem key={tab.id} value={tab.id}>
+                      {tab.title || (tab.kind === "file" ? tab.fileName : tab.regulationId)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="truncate text-sm font-medium text-foreground">
+                {activeTab?.title || (activeTab?.kind === "file" ? activeTab.fileName : "Document")}
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={closeAllDocumentTabs}
+              aria-label="Close document viewer"
+              title="Close document viewer"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {activeTabId && (activeTab?.kind === 'file' ? (
+              <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
+            ) : (
+              <DocumentViewerPanel
+                docId={activeTabId}
+                onOpenDocument={openReaderDocument}
+                onStepDocument={stepTab}
+                readerScroll={readerScroll}
+              />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <ChatSearch
         ref={chatSearchRef}

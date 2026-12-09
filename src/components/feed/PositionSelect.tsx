@@ -25,22 +25,22 @@ export const POSITION_STYLES: Record<
   { button: string; icon: ReactNode; label: string }
 > = {
   support: {
-    button: "bg-emerald-700 hover:bg-emerald-800 text-white border-transparent",
+    button: "bg-emerald-700 hover:bg-emerald-800 text-white border-transparent dark:bg-emerald-900 dark:hover:bg-emerald-800",
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     label: "Support",
   },
   oppose: {
-    button: "bg-red-700 hover:bg-red-800 text-white border-transparent",
+    button: "bg-red-700 hover:bg-red-800 text-white border-transparent dark:bg-red-900 dark:hover:bg-red-800",
     icon: <ThumbsDown className="h-3.5 w-3.5" />,
     label: "Oppose",
   },
   neutral: {
-    button: "bg-amber-600 hover:bg-amber-700 text-white border-transparent",
+    button: "bg-amber-600 hover:bg-amber-700 text-white border-transparent dark:bg-amber-900 dark:hover:bg-amber-800",
     icon: <Minus className="h-3.5 w-3.5" />,
     label: "Neutral",
   },
   no_position: {
-    button: "bg-slate-500 hover:bg-slate-600 text-white border-transparent",
+    button: "bg-slate-500 hover:bg-slate-600 text-white border-transparent dark:bg-slate-700 dark:hover:bg-slate-600",
     icon: <CircleDashed className="h-3.5 w-3.5" />,
     label: "No position",
   },
@@ -48,7 +48,7 @@ export const POSITION_STYLES: Record<
 
 const UNSET_STYLE = {
   button:
-    "bg-white hover:bg-muted/50 text-foreground border-border shadow-sm",
+    "bg-white hover:bg-muted/50 text-foreground border-border shadow-sm dark:bg-card dark:hover:bg-muted/70",
   icon: null as ReactNode,
   label: "Set position",
 };

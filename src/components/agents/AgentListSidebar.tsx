@@ -46,9 +46,9 @@ export function AgentListSidebar({ agents, selectedAgentId, onSelectAgent, loadi
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-2">
         {loading ? (
           [...Array(4)].map((_, i) => (
-            <div key={i} className="rounded-lg p-3 animate-pulse">
+            <div key={i} className="animate-pulse rounded-xl p-3">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-muted flex-shrink-0" />
+                <div className="h-9 w-9 shrink-0 rounded-lg bg-muted" />
                 <div className="flex-1 space-y-2">
                   <div className="h-4 bg-muted rounded w-2/3" />
                   <div className="h-3 bg-muted rounded w-full" />
@@ -65,14 +65,14 @@ export function AgentListSidebar({ agents, selectedAgentId, onSelectAgent, loadi
             <button
               key={agent.id}
               onClick={() => onSelectAgent(agent)}
-              className={`w-full text-left rounded-lg p-3 transition-colors ${
+              className={`w-full rounded-xl border border-transparent p-3 text-left transition-colors ${
                 agent.id === selectedAgentId
-                  ? "bg-primary/10"
-                  : "hover:bg-muted border border-transparent"
+                  ? "bg-accent"
+                  : "hover:bg-muted/70"
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 bg-rose-100 text-rose-600">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${agent.id === selectedAgentId ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
                   {getAgentInitials(agent.name)}
                 </div>
                 <div className="min-w-0">
