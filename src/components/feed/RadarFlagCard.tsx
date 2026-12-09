@@ -34,6 +34,9 @@ interface RadarFlagCardProps {
 export function RadarFlagCard({ item, isNew, onOpen }: RadarFlagCardProps) {
   const flaggedOn = shortDate(item.flaggedAt);
   const status = statusLabel(item.status as BillStatusDb | null);
+  // Amber for an ended session; a plain label for any other session that is not
+  // the current one, such as the next (PIP-1641).
+  const pastSession = nonCurrentBill(item.legislativeCycle);
 
   return (
     <Card
@@ -54,8 +57,8 @@ export function RadarFlagCard({ item, isNew, onOpen }: RadarFlagCardProps) {
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {item.billNumber}
             </span>
-            {nonCurrentBill(item.legislativeCycle) ? (
-              <NonCurrentBadge marker={nonCurrentBill(item.legislativeCycle)} />
+            {pastSession ? (
+              <NonCurrentBadge marker={pastSession} />
             ) : (
               item.legislativeCycle !== DEFAULT_LEGISLATIVE_CYCLE && (
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">

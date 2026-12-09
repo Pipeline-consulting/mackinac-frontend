@@ -55,11 +55,17 @@ export interface NonCurrentItem {
 }
 
 /**
- * A repeal stub: "380.1341 Repealed. 1995, Act 289", "MCL 750.40 Repealed. 2023, Act 12…"
- * or, in a chapter list, "Repealed. 1995, Act 289". The year after it is what makes it a
- * stub: a current catchline such as "Repealed acts; effect." is not one.
+ * A repeal stub: "380.1341 Repealed. 1995, Act 289", "MCL 750.40 Repealed. 2023, Act 12…",
+ * a range "10.31-10.33 Repealed. 1995, Act 289", or, in a chapter list, "Repealed. 1995, Act 289".
+ * What makes it a stub is a year that starts the act citation (punctuation, "Act" or the end
+ * after it): "Repealed acts; effect." and "Repealed 1990 legislation; saving clause." are
+ * current catchlines.
  */
-const REPEALED_TITLE = /^(?:(?:MCL\s+)?\d+\.\d+[a-z]*\s+)?Repealed[.,:]?\s+(?:by\s+)?(?:1[89]|20)\d{2}\b/i;
+const SECTION_NUMBER = String.raw`(?:MCL\s+)?\d+\.\d+[a-z]*(?:\s*-\s*\d+\.\d+[a-z]*)?`;
+const REPEALED_TITLE = new RegExp(
+  String.raw`^(?:${SECTION_NUMBER}\s+)?Repealed[.,:]?\s+(?:by\s+)?(?:1[89]|20)\d{2}(?=\s*(?:[.,;:]|Act\b|$))`,
+  "i"
+);
 /** A bill source's title carries its session: "SB 731 (2023-2024), Introduced: …". */
 const CYCLE_IN_TITLE = /\((\d{4}-\d{4})\)/;
 const CYCLE = /^(\d{4})-\d{4}$/;

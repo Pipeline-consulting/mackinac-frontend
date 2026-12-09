@@ -112,7 +112,9 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
         <p className="text-xs text-muted-foreground">No prior bill linked.</p>
       ) : (
         <ul className="divide-y rounded-md border">
-          {links.map(({ id, prior }) => (
+          {links.map(({ id, prior }) => {
+            const pastSession = nonCurrentBill(prior.legislative_cycle);
+            return (
             <li key={id} className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
               <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               {onOpenBill ? (
@@ -128,8 +130,8 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
                   {formatBillNumber(prior.bill_type, prior.bill_number)}
                 </span>
               )}
-              {nonCurrentBill(prior.legislative_cycle) ? (
-                <NonCurrentBadge marker={nonCurrentBill(prior.legislative_cycle)} className="self-center" />
+              {pastSession ? (
+                <NonCurrentBadge marker={pastSession} className="self-center" />
               ) : (
                 <span className="shrink-0 text-muted-foreground">
                   {formatCycleLabel(prior.legislative_cycle)}
@@ -151,7 +153,8 @@ export function PriorBillLinks({ billId, billLabel, cycle, onOpenBill }: PriorBi
                 <X className="h-3.5 w-3.5" />
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
