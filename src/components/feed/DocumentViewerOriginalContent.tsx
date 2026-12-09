@@ -12,6 +12,7 @@ import { isBillDocument } from "@/utils/formatBillDocument";
 import { agOpinionMclSections, historicalAgFormatterFields, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import type { OpenReaderDocument } from "@/components/feed/useDocumentTabs";
 
@@ -58,6 +59,7 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
     <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick} contentVersion={linkVersion}>
       <div ref={contentRef} className="w-full">
         <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
+          <NonCurrentDocumentBanner document={formattedDocument} />
           {isFiscalAnalysisDocument(formattedDocument) ? (
             <FiscalAnalysisFormatter
               content={formattedDocument.content}

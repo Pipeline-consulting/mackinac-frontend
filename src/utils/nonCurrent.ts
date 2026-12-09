@@ -1,0 +1,90 @@
+/**
+ * Which laws and bills are not current, so every screen can mark them the same
+ * way (PIP-1641): Michael Van Beek read an old bill and could have taken it for
+ * a current one.
+ *
+ * Three kinds, each from a signal the data already carries:
+ * - a historical session law, as enacted (source "Michigan Historical Session
+ *   Laws"; the backend sends its own disclaimer);
+ * - a repealed Compiled Laws section (its title is "Repealed. <act>");
+ * - a bill from a session that has ended (not DEFAULT_LEGISLATIVE_CYCLE).
+ *
+ * Administrative Code rules are not marked: the code stores only rules in force,
+ * and a rescinded rule is a gap in its range, not a record.
+ *
+ * Tested with node:test, so this file only imports dependency-free modules.
+ */
+import { DEFAULT_LEGISLATIVE_CYCLE, formatCycleLabel } from "../data/bills.ts";
+
+export const SESSION_LAWS_SOURCE = "Michigan Historical Session Laws";
+export const BILLS_SOURCE = "Michigan Legislature Bills";
+export const MCL_SOURCE = "Michigan Compiled Laws";
+const MAC_SOURCE = "Michigan Administrative Code";
+const SESSION_LAW_DOCUMENT_TYPE = "historical_session_law";
+
+/** The same words as `HISTORICAL_DISCLAIMER` in the backend's session_law_corpus.py, used when a record has none. */
+export const SESSION_LAW_NOTICE =
+  "Historical session law as enacted; it may since have been amended or repealed. " +
+  "Not current law — for current law, check the MCL.";
+
+export type NonCurrentKind = "historical-law" | "repealed" | "past-session";
+
+export interface NonCurrent {
+  kind: NonCurrentKind;
+  /** The marker's short name: "Historical law", "Repealed", "Past session". */
+  label: string;
+  /** The sentence that says what is not current about it. */
+  notice: string;
+  /** What a badge adds to its label, such as a session "2023–2024". */
+  detail?: string;
+}
+
+export interface NonCurrentItem {
+  source?: string | null;
+  documentType?: string | null;
+  title?: string | null;
+  /** The backend's flag for a repealed section or rule, when a record has one. */
+  isRepealed?: boolean | null;
+  /** The notice the backend sent with a historical record. */
+  disclaimer?: string | null;
+  /** A bill's session, such as "2023-2024". */
+  legislativeCycle?: string | null;
+}
+
+/** "380.1341 Repealed. 1995, Act 289", "MCL 380.1341 Repealed. …" or, in a chapter list, "Repealed. 1995, Act 289". */
+const REPEALED_TITLE = /^(?:(?:MCL\s+)?\d+\.\d+[a-z]*\s+)?Repealed\b/i;
+/** A bill source's title carries its session: "SB 731 (2023-2024), Introduced: …". */
+const CYCLE_IN_TITLE = /\((\d{4}-\d{4})\)/;
+const CYCLE = /^\d{4}-\d{4}$/;
+
+/** A bill from a session that has ended. A value that is not a session ("", "all") is no marker. */
+export function nonCurrentBill(cycle: string | null | undefined): NonCurrent | null {
+  const session = (cycle ?? "").trim();
+  if (!CYCLE.test(session) || session === DEFAULT_LEGISLATIVE_CYCLE) return null;
+  const shown = formatCycleLabel(session);
+  return {
+    kind: "past-session",
+    label: "Past session",
+    detail: shown,
+    notice: `This bill is from the ${shown} legislative session, which has ended. It is not a current bill.`,
+  };
+}
+
+/** The marker for a document, a chat source or a list row, or null when it is current (or cannot be told). */
+export function nonCurrentOf(item: NonCurrentItem | null | undefined): NonCurrent | null {
+  if (!item) return null;
+  const source = (item.source ?? "").trim();
+  const title = (item.title ?? "").trim();
+
+  if (source === SESSION_LAWS_SOURCE || item.documentType === SESSION_LAW_DOCUMENT_TYPE) {
+    return { kind: "historical-law", label: "Historical law", notice: item.disclaimer?.trim() || SESSION_LAW_NOTICE };
+  }
+  if (item.isRepealed === true || (source === MCL_SOURCE && REPEALED_TITLE.test(title))) {
+    const noun = source === MAC_SOURCE ? "rule" : "section";
+    return { kind: "repealed", label: "Repealed", notice: `This ${noun} has been repealed. It is not current law.` };
+  }
+  if (source === BILLS_SOURCE) {
+    return nonCurrentBill(item.legislativeCycle || CYCLE_IN_TITLE.exec(title)?.[1]);
+  }
+  return null;
+}

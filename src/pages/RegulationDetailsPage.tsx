@@ -44,6 +44,7 @@ import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
 import { mclNavigationSection } from "@/utils/mclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
 import "@/styles/legal-document.css";
@@ -796,6 +797,7 @@ export default function RegulationDetailsPage() {
                           </div>
                         ) : formattedDocument ? (
                           <div className="mx-auto w-full max-w-[1000px]">
+                            <NonCurrentDocumentBanner document={formattedDocument} />
                             {isFiscalAnalysisDocument(formattedDocument) ? (
                               <FiscalAnalysisFormatter
                                 content={formattedDocument.content}

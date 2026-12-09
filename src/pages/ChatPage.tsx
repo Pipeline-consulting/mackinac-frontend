@@ -23,6 +23,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeStripUnsafeHtml from "@/utils/rehypeStripUnsafeHtml";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentOf } from "@/utils/nonCurrent";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
@@ -2685,6 +2687,7 @@ export default function ChatPage() {
                               <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
                           )}
+                          <NonCurrentBadge marker={nonCurrentOf({ source: source.metadata?.source, title: sourceTitle })} />
                           {dateLabel && (
                             <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
                           )}

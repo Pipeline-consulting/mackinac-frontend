@@ -80,6 +80,8 @@ import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { NonCurrentBadge, NonCurrentBanner } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { SponsorLink } from "@/components/feed/SponsorLink";
 import { sponsorFeedHref } from "@/lib/billSponsors";
 import {
@@ -196,6 +198,8 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  // A bill from a session that has ended is marked in the header and under it (PIP-1641).
+  const pastSession = nonCurrentBill(bill?.legislativeCycle);
   // The sponsor's name, in the header and the Summary tab (PIP-1522), with
   // party, district and hometown after it when matched (PIP-1564).
   const sponsorLink = bill ? (
@@ -456,9 +460,13 @@ export function BillDetailSheet({
                       {bill.billNumber}
                     </span>
                     <Badge variant="outline">{bill.chamber}</Badge>
-                    <Badge variant="secondary" className="font-normal">
-                      {formatCycleLabel(bill.legislativeCycle)}
-                    </Badge>
+                    {pastSession ? (
+                      <NonCurrentBadge marker={pastSession} />
+                    ) : (
+                      <Badge variant="secondary" className="font-normal">
+                        {formatCycleLabel(bill.legislativeCycle)}
+                      </Badge>
+                    )}
                     <SheetTitle className="text-lg font-semibold leading-snug">
                       {shortTitle}
                     </SheetTitle>
@@ -607,6 +615,8 @@ export function BillDetailSheet({
                 <TieBarApplyDialog billId={bill.id} billNumber={bill.billNumber} {...tieBar.dialog} />
               )}
             </SheetHeader>
+
+            {pastSession && <NonCurrentBanner marker={pastSession} className="mx-6 mb-0 mt-4 shrink-0" />}
 
             <div className="shrink-0 px-6 pt-4">
               <div

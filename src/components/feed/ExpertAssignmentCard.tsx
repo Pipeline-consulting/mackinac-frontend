@@ -1,11 +1,10 @@
 import { format } from "date-fns";
 import { AlertTriangle, LinkIcon, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { Card } from "@/components/ui/card";
 import {
-  DEFAULT_LEGISLATIVE_CYCLE,
   POSITION_CHIP,
-  formatCycleLabel,
   positionLabel,
   priorityLabel,
   trimFeedCardTitle,
@@ -72,11 +71,7 @@ export function ExpertAssignmentCard({
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {assignment.billNumber}
             </span>
-            {assignment.legislativeCycle !== DEFAULT_LEGISLATIVE_CYCLE && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
-                {formatCycleLabel(assignment.legislativeCycle)}
-              </Badge>
-            )}
+            <NonCurrentBadge marker={nonCurrentBill(assignment.legislativeCycle)} />
             <h3
               className="text-sm font-semibold leading-snug"
               title={assignment.title}
