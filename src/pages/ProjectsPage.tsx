@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Plus, FolderOpen, FileText, Users } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Plus, FolderOpen, FileText, Users, Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -8,15 +8,21 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHighlights } from "@/contexts/HighlightsContext";
 import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
 import { PageHeader } from "@/components/PageHeader";
-import { StandardTable, type ColumnDef } from "@/components/standard-table";
+import { StandardTable, type ColumnDef, type RowAction } from "@/components/standard-table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DeleteProjectDialog } from "@/components/projects/DeleteProjectDialog";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { onlyArchived, withoutArchived } from "@/lib/projectArchives";
 import { formatDistanceToNow } from "date-fns";
 import type { Project } from "@/contexts/ProjectsContext";
 
 export default function ProjectsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const {
     projects,
+    deleteProject,
     getProjectDocuments,
     getProjectFiles,
     getProjectLinkedDocuments,
@@ -28,6 +34,23 @@ export default function ProjectsPage() {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  // Archived projects are per person and sit in their own tab (PIP-1636).
+  const archives = useProjectArchives();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsArchived = searchParams.get("view") === "archived";
+  const showArchived = archives.ready && wantsArchived;
+  const activeProjects = withoutArchived(projects, archives.archivedIds);
+  const archivedProjects = onlyArchived(projects, archives.archivedIds);
+  const setView = (view: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (view === "archived") next.set("view", "archived");
+        else next.delete("view");
+        return next;
+      },
+      { replace: true }
+    );
 
   useEffect(() => {
     if (location.state?.openCreateDialog) {
@@ -36,7 +59,7 @@ export default function ProjectsPage() {
     }
   }, [location.state]);
 
-  const sortedProjects = [...projects]
+  const sortedProjects = [...(showArchived ? archivedProjects : activeProjects)]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .filter((p) => p.title.toLowerCase().includes(search.toLowerCase()));
 
@@ -137,6 +160,30 @@ export default function ProjectsPage() {
     notesCount: getProjectNotes(p.id).length,
   }));
 
+  type Row = (typeof data)[number];
+  const actions: RowAction<Row>[] = [
+    {
+      label: "Archive",
+      icon: Archive,
+      onClick: (row) => archives.archive(row.id, row.title),
+      hidden: (row) => !archives.ready || archives.isArchived(row.id),
+    },
+    {
+      label: "Restore",
+      icon: ArchiveRestore,
+      onClick: (row) => archives.restore(row.id, row.title),
+      hidden: (row) => !archives.isArchived(row.id),
+    },
+    {
+      label: "Delete",
+      icon: Trash2,
+      variant: "destructive",
+      onClick: (row) => setDeleteTarget(row),
+      // Only the owner can delete, as inside the project.
+      hidden: (row) => row.userId !== user?.id,
+    },
+  ];
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <PageHeader
@@ -150,20 +197,59 @@ export default function ProjectsPage() {
         }
       />
 
+      {archives.loadFailed && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Your archived projects could not be loaded, so they show in this list for now. Reload the page to try again.
+        </p>
+      )}
+
       <StandardTable
         data={data}
         columns={columns}
         keyField="id"
         search={{ value: search, onChange: setSearch, placeholder: "Search projects..." }}
+        headerActions={
+          archives.ready && (
+            <Tabs value={showArchived ? "archived" : "active"} onValueChange={setView}>
+              <TabsList>
+                <TabsTrigger value="active">Active ({activeProjects.length})</TabsTrigger>
+                <TabsTrigger value="archived">Archived ({archivedProjects.length})</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )
+        }
+        actions={actions}
         onRowClick={(row) => navigate(`/projects/${row.id}`)}
-        emptyMessage="No projects yet"
+        emptyMessage={
+          search
+            ? "No projects match your search"
+            : showArchived
+              ? "No archived projects. Archive one from its ⋯ menu to hide it from this list."
+              : archivedProjects.length > 0
+                ? "No active projects. Your archived projects are in the Archived tab."
+                : "No projects yet"
+        }
         emptyIcon={FolderOpen}
         showViewToggle={false}
+        // A link to the Archived tab waits for the archive list; it has nothing
+        // right to show without it. Active does not wait: if the archive list is
+        // slow or down, the projects still show at once.
+        loading={wantsArchived && archives.loading}
       />
 
       <CreateProjectDialog
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
+      />
+
+      <DeleteProjectDialog
+        project={deleteTarget}
+        documentCount={deleteTarget ? getProjectDocuments(deleteTarget.id).length : 0}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) void deleteProject(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
       />
     </div>
   );

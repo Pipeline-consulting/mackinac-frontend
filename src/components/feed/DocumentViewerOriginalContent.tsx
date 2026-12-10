@@ -12,6 +12,7 @@ import { isBillDocument } from "@/utils/formatBillDocument";
 import { agOpinionMclSections, historicalAgFormatterFields, isAgOpinionDocument } from "@/utils/formatAgOpinion";
 import { HighlightedContent } from "@/components/highlights/HighlightedContent";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { formatDocumentBySource } from "@/utils/documentFormatter";
 import type { OpenReaderDocument } from "@/components/feed/useDocumentTabs";
 
@@ -55,6 +56,9 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
   }
 
   return (
+    <>
+    {/* Outside the highlight and selection area, so no highlight is saved on or placed on it (PIP-1641). */}
+    <NonCurrentDocumentBanner document={formattedDocument} />
     <HighlightedContent documentId={docId} onHighlightClick={handleHighlightClick} contentVersion={linkVersion}>
       <div ref={contentRef} className="w-full">
         <DocumentLinkWrapper className="w-full min-w-0 break-words [overflow-wrap:anywhere]">
@@ -175,5 +179,6 @@ export const DocumentViewerOriginalContent = memo(function DocumentViewerOrigina
         </DocumentLinkWrapper>
       </div>
     </HighlightedContent>
+    </>
   );
 });
