@@ -31,6 +31,8 @@ import MackniacLogo from "@/assets/MackniacLogo.svg";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
 import { useStarredConversations } from "@/contexts/StarredConversationsContext";
 import { useProjects, Project } from "@/contexts/ProjectsContext";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { withoutArchived } from "@/lib/projectArchives";
 import { WorkspaceSwitcherDialog } from "./WorkspaceSwitcherDialog";
 import { NotificationsPopout } from "./NotificationsPopout";
 import { canAccessBillTracker } from "@/lib/roles";
@@ -57,7 +59,9 @@ export function Sidebar() {
     canAccessBillTracker(user)
   );
   
-  const starredProjects = getStarredProjects();
+  // An archived project leaves Starred too; it stays starred for when it is restored (PIP-1636).
+  const { archivedIds } = useProjectArchives();
+  const starredProjects = withoutArchived(getStarredProjects(), archivedIds);
   
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");

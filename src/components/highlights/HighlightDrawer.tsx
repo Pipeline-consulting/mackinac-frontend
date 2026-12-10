@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/select";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { useSupabaseProjects } from "@/hooks/useProjects";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { withoutArchived } from "@/lib/projectArchives";
 import { TagInput } from "./TagInput";
 
 interface HighlightDrawerProps {
@@ -56,7 +58,8 @@ export function HighlightDrawer({
   hideProjectSelector = false,
   defaultProjectId,
 }: HighlightDrawerProps) {
-  const { projects, createProject } = useSupabaseProjects();
+  const { projects: allProjects, createProject } = useSupabaseProjects();
+  const { archivedIds } = useProjectArchives();
   const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
 
   const isConversationHighlight = !!conversationId;
@@ -65,6 +68,8 @@ export function HighlightDrawer({
   const [color, setColor] = useState<Highlight['color']>('green');
   const [tags, setTags] = useState<string[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>(defaultProjectId || "");
+  // Archived projects stay out of the picker, unless one is already selected (PIP-1636).
+  const projects = withoutArchived(allProjects, archivedIds, selectedProject ? [selectedProject] : []);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
 
