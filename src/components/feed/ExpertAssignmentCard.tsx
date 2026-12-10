@@ -1,6 +1,8 @@
 import { format } from "date-fns";
 import { AlertTriangle, LinkIcon, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { Card } from "@/components/ui/card";
 import {
   DEFAULT_LEGISLATIVE_CYCLE,
@@ -49,6 +51,9 @@ export function ExpertAssignmentCard({
   const waiting = waitingLabel(daysWaiting(assignment.requestedAt));
   const assignedOn = shortDate(assignment.requestedAt);
   const answeredOn = assignment.respondedAt ? shortDate(assignment.respondedAt) : "";
+  // Amber for an ended session; a plain label for any other session that is not
+  // the current one, such as the next (PIP-1641).
+  const pastSession = nonCurrentBill(assignment.legislativeCycle);
 
   return (
     <Card
@@ -72,10 +77,14 @@ export function ExpertAssignmentCard({
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {assignment.billNumber}
             </span>
-            {assignment.legislativeCycle !== DEFAULT_LEGISLATIVE_CYCLE && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
-                {formatCycleLabel(assignment.legislativeCycle)}
-              </Badge>
+            {pastSession ? (
+              <NonCurrentBadge marker={pastSession} />
+            ) : (
+              assignment.legislativeCycle !== DEFAULT_LEGISLATIVE_CYCLE && (
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                  {formatCycleLabel(assignment.legislativeCycle)}
+                </Badge>
+              )
             )}
             <h3
               className="text-sm font-semibold leading-snug"

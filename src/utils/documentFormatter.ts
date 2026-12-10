@@ -10,6 +10,7 @@ import { formatAgOpinionText, isAgOpinionDocument } from './formatAgOpinion';
 import { formatCourtOpinionText, isCourtOpinionDocument } from './formatCourtOpinion';
 import { firstAuthorNames, isMissingValue } from './authors';
 import { mackinacArticleText } from './mackinacArticleBody';
+import { SESSION_LAWS_SOURCE } from './nonCurrent';
 
 interface DocumentData {
   source: string;
@@ -507,8 +508,11 @@ export function formatDocumentBySource(doc_data: DocumentData): FormattedDocumen
         : addParagraphBreaks(rawBody);
     const isPlain = (value: unknown) =>
       ['string', 'number', 'boolean'].includes(typeof value) && String(value).trim() !== '';
+    // A session law's notice is the "Not current" banner above the text (PIP-1641).
+    // A court opinion's disclaimer has no banner, so it stays in the list.
+    const shownInBanner = source === SESSION_LAWS_SOURCE ? ['disclaimer', 'is_historical'] : [];
     const details = Object.entries(doc_data)
-      .filter(([key]) => !['source', 'title', 'content'].includes(key) && !INTERNAL_FIELD.test(key))
+      .filter(([key]) => !['source', 'title', 'content', ...shownInBanner].includes(key) && !INTERNAL_FIELD.test(key))
       .map(([key, value]) => [key, Array.isArray(value) && value.every(isPlain) ? value.join(', ') : value] as const)
       .filter(([, value]) => isPlain(value))
       .map(([key, value]) => `**${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:** ${value}`);

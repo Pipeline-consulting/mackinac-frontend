@@ -23,6 +23,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeStripUnsafeHtml from "@/utils/rehypeStripUnsafeHtml";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentOf } from "@/utils/nonCurrent";
 import { rehypeStripChatTracking, stripTrackingFromHtml } from "@/utils/chatTracking";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -2686,6 +2688,17 @@ export default function ChatPage() {
                               <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
                           )}
+                          {/* Older classic-chat sources copy the stored record's own fields, so
+                              they can carry a session, a repealed flag or a document type (PIP-1641). */}
+                          <NonCurrentBadge
+                            marker={nonCurrentOf({
+                              source: source.metadata?.source || source.source,
+                              title: sourceTitle,
+                              legislativeCycle: source.metadata?.legislative_cycle,
+                              isRepealed: source.metadata?.is_repealed,
+                              documentType: source.metadata?.document_type,
+                            })}
+                          />
                           {dateLabel && (
                             <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
                           )}
