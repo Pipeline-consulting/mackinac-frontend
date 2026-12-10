@@ -37,15 +37,17 @@ export default function ProjectsPage() {
   // Archived projects are per person and sit in their own tab (PIP-1636).
   const archives = useProjectArchives();
   const [searchParams, setSearchParams] = useSearchParams();
-  const showArchived = archives.ready && searchParams.get("view") === "archived";
+  const wantsArchived = searchParams.get("view") === "archived";
+  const showArchived = archives.ready && wantsArchived;
   const activeProjects = withoutArchived(projects, archives.archivedIds);
   const archivedProjects = onlyArchived(projects, archives.archivedIds);
   const setView = (view: string) =>
     setSearchParams(
-      (params) => {
-        if (view === "archived") params.set("view", "archived");
-        else params.delete("view");
-        return params;
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (view === "archived") next.set("view", "archived");
+        else next.delete("view");
+        return next;
       },
       { replace: true }
     );
@@ -229,6 +231,10 @@ export default function ProjectsPage() {
         }
         emptyIcon={FolderOpen}
         showViewToggle={false}
+        // A link to the Archived tab waits for the archive list; it has nothing
+        // right to show without it. Active does not wait: if the archive list is
+        // slow or down, the projects still show at once.
+        loading={wantsArchived && archives.loading}
       />
 
       <CreateProjectDialog

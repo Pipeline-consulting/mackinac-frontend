@@ -98,6 +98,8 @@ export function useProjectArchives() {
     archivedIds,
     /** False until loaded, and while the migration has not run. */
     ready: Array.isArray(query.data),
+    /** The first load is still running (not a missing table, not a failure). */
+    loading: query.isLoading,
     /**
      * The list could not be loaded (not a missing table). Archived projects then
      * show as active, the safe side, and the page says so.
