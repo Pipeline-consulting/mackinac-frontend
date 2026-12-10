@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { emptyPickerMessage, withoutArchived } from "@/lib/projectArchives";
 import { useSaveLinkToProject } from "@/hooks/useSaveLinkToProject";
 import { cn } from "@/lib/utils";
 import { linkMatchKey, projectsWithLink } from "@/utils/savedLinks";
@@ -100,9 +102,12 @@ interface SaveLinkDialogProps {
  * captured in the background; the chat stays where it is.
  */
 export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
-  const { projects, isLoading, createProject } = useProjects();
+  const { projects: allProjects, isLoading, createProject } = useProjects();
   const saveLinkToProject = useSaveLinkToProject();
   const savedIn = useProjectsWithLink(target?.url);
+  // Archived projects stay out of the picker, unless this link is already there (PIP-1636).
+  const { archivedIds } = useProjectArchives();
+  const projects = withoutArchived(allProjects, archivedIds, savedIn);
   // The saves in progress: project id (or "new") by page. Kept by page, not by
   // target, so closing and reopening the picker during a slow save does not
   // offer it again, while another link's picker stays usable.
@@ -202,7 +207,7 @@ export function SaveLinkDialog({ target, onClose }: SaveLinkDialogProps) {
             </div>
           ) : projects.length === 0 && !isCreating ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              No projects yet. Create one to save this link.
+              {emptyPickerMessage(allProjects.length, "link")}
             </p>
           ) : (
             <div className="min-h-0 max-h-[min(300px,calc(70vh-12rem))] overflow-y-auto overscroll-y-contain">

@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/select";
 import { useHighlights, Highlight } from "@/contexts/HighlightsContext";
 import { useSupabaseProjects } from "@/hooks/useProjects";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { withoutArchived } from "@/lib/projectArchives";
 import { TagInput } from "./TagInput";
 
 interface HighlightDrawerProps {
@@ -56,7 +58,8 @@ export function HighlightDrawer({
   hideProjectSelector = false,
   defaultProjectId,
 }: HighlightDrawerProps) {
-  const { projects, createProject } = useSupabaseProjects();
+  const { projects: allProjects, createProject } = useSupabaseProjects();
+  const { archivedIds } = useProjectArchives();
   const { createHighlight, updateHighlight, deleteHighlight, highlights, getAllTags } = useHighlights();
 
   const isConversationHighlight = !!conversationId;
@@ -76,6 +79,13 @@ export function HighlightDrawer({
   // Use selectedText directly since parent now provides stable payload
   const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
+  // Archived projects stay out of the picker, except the one selected and the
+  // project the highlight being edited is in, so it can be picked again (PIP-1636).
+  const projects = withoutArchived(
+    allProjects,
+    archivedIds,
+    [selectedProject, existingHighlight?.projectId].filter((id): id is string => Boolean(id))
+  );
   const canSave = true;
 
   useEffect(() => {
