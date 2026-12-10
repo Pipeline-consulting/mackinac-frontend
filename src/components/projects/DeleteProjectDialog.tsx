@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,14 +20,19 @@ interface DeleteProjectDialogProps {
 
 /** The one confirmation before a project is deleted, from its page or from the Projects list (PIP-1636). */
 export function DeleteProjectDialog({ project, documentCount, onOpenChange, onConfirm }: DeleteProjectDialogProps) {
+  // The dialog fades out after the parent clears `project`; it keeps the last
+  // title and count until then, so it never reads 'delete ""? … 0 documents'.
+  const shown = useRef({ title: "", documentCount: 0 });
+  if (project) shown.current = { title: project.title, documentCount };
+  const { title, documentCount: count } = shown.current;
   return (
     <AlertDialog open={project !== null} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete Project</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete "{project?.title}"? This will also delete
-            all {documentCount} document{documentCount !== 1 ? "s" : ""} in this
+            Are you sure you want to delete "{title}"? This will also delete
+            all {count} document{count !== 1 ? "s" : ""} in this
             project. This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>

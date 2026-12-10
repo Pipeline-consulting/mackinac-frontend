@@ -53,8 +53,13 @@ export function HighlightEditorPanel({
   const [color, setColor] = useState<Highlight['color']>('yellow');
   const [tags, setTags] = useState<string[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>("");
-  // Archived projects stay out of the picker, unless one is already selected (PIP-1636).
-  const projects = withoutArchived(allProjects, archivedIds, selectedProject ? [selectedProject] : []);
+  // Archived projects stay out of the picker, except the one selected and the
+  // project this highlight is in, so it can be picked again (PIP-1636).
+  const projects = withoutArchived(
+    allProjects,
+    archivedIds,
+    [selectedProject, highlight?.projectId].filter((id): id is string => Boolean(id))
+  );
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [hasChanges, setHasChanges] = useState(false);

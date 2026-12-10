@@ -195,6 +195,12 @@ export default function ProjectsPage() {
         }
       />
 
+      {archives.loadFailed && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Your archived projects could not be loaded, so they show in this list for now. Reload the page to try again.
+        </p>
+      )}
+
       <StandardTable
         data={data}
         columns={columns}

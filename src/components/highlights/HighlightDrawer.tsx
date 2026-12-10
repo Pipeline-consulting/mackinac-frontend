@@ -68,8 +68,6 @@ export function HighlightDrawer({
   const [color, setColor] = useState<Highlight['color']>('green');
   const [tags, setTags] = useState<string[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>(defaultProjectId || "");
-  // Archived projects stay out of the picker, unless one is already selected (PIP-1636).
-  const projects = withoutArchived(allProjects, archivedIds, selectedProject ? [selectedProject] : []);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
 
@@ -81,6 +79,13 @@ export function HighlightDrawer({
   // Use selectedText directly since parent now provides stable payload
   const displayText = existingHighlight?.text || selectedText;
   const isEditing = !!existingHighlight;
+  // Archived projects stay out of the picker, except the one selected and the
+  // project the highlight being edited is in, so it can be picked again (PIP-1636).
+  const projects = withoutArchived(
+    allProjects,
+    archivedIds,
+    [selectedProject, existingHighlight?.projectId].filter((id): id is string => Boolean(id))
+  );
   const canSave = true;
 
   useEffect(() => {

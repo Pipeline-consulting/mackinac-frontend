@@ -7,7 +7,10 @@
 -- project for every member, only the owner could set it (projects' update
 -- policy), and setting it would bump projects.updated_at, which orders the list.
 --
--- Restoring deletes the row. A row goes with its project or its user.
+-- Restoring deletes the row. A row goes with its project or its user. It stays
+-- when a member is removed from a shared project: they cannot see it then, and
+-- if they are added back it is still their own choice, in their Archived tab
+-- with Restore, so it is not reset behind their back.
 
 create table if not exists public.project_archives (
   user_id uuid not null references auth.users(id) on delete cascade,

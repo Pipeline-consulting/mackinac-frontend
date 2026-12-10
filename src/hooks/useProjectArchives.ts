@@ -8,6 +8,12 @@ import { isMissingTable } from "@/lib/supabaseErrors";
 import { useAuth } from "@/contexts/AuthContext";
 
 const archivesKey = (userId: string | undefined) => ["project-archives", userId ?? null] as const;
+
+/** `ids` with `projectId` archived or not, the rest unchanged. */
+function setArchived(ids: string[] | null | undefined, projectId: string, archived: boolean): string[] {
+  const rest = (ids ?? []).filter((id) => id !== projectId);
+  return archived ? [...rest, projectId] : rest;
+}
 const NONE: ReadonlySet<string> = new Set();
 
 /**
@@ -21,6 +27,7 @@ export function useProjectArchives() {
   const userId = user?.id;
   const queryClient = useQueryClient();
   const key = archivesKey(userId);
+  const changeKey = [...key, "change"] as const;
 
   const query = useQuery({
     queryKey: key,
@@ -35,9 +42,17 @@ export function useProjectArchives() {
       return (data ?? []).map((row) => row.project_id as string);
     },
     staleTime: 60_000,
+    // The Supabase client already retries a network error or a 503 three times,
+    // so one more try here is enough before the page says the load failed.
+    retry: 1,
+    // A failed load is not started again just because another component that
+    // reads this list mounts (opening Projects, say): that would clear the error
+    // and the message with it. A window focus or a reload still tries again.
+    retryOnMount: false,
   });
 
   const change = useMutation({
+    mutationKey: changeKey,
     mutationFn: async ({ projectId, archive }: { projectId: string; archive: boolean; title: string }) => {
       if (!userId) throw new Error("Sign in to archive projects.");
       const { error } = archive
@@ -49,15 +64,13 @@ export function useProjectArchives() {
     },
     onMutate: async ({ projectId, archive }) => {
       await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<string[] | null>(key);
-      queryClient.setQueryData<string[] | null>(key, (ids) => {
-        const rest = (ids ?? []).filter((id) => id !== projectId);
-        return archive ? [...rest, projectId] : rest;
-      });
-      return { previous };
+      const wasArchived = (queryClient.getQueryData<string[] | null>(key) ?? []).includes(projectId);
+      queryClient.setQueryData<string[] | null>(key, (ids) => setArchived(ids, projectId, archive));
+      return { wasArchived };
     },
-    onError: (_error, { archive, title }, context) => {
-      queryClient.setQueryData(key, context?.previous ?? null);
+    onError: (_error, { projectId, archive, title }, context) => {
+      // Put back only this project, so another change made meanwhile stays.
+      queryClient.setQueryData<string[] | null>(key, (ids) => setArchived(ids, projectId, context?.wasArchived ?? !archive));
       toast.error(archive ? `Could not archive "${title}".` : `Could not restore "${title}".`);
     },
     onSuccess: (_data, { projectId, archive, title }) => {
@@ -69,7 +82,13 @@ export function useProjectArchives() {
         toast.success(`Restored "${title}" to your Projects list.`);
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    // Refetch only when the last change in flight settles: an earlier change's
+    // refetch could return before a later one is saved and undo it on screen.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: changeKey }) === 1) {
+        return queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
   });
 
   const archivedIds = useMemo<ReadonlySet<string>>(() => (query.data ? new Set(query.data) : NONE), [query.data]);
@@ -79,6 +98,11 @@ export function useProjectArchives() {
     archivedIds,
     /** False until loaded, and while the migration has not run. */
     ready: Array.isArray(query.data),
+    /**
+     * The list could not be loaded (not a missing table). Archived projects then
+     * show as active, the safe side, and the page says so.
+     */
+    loadFailed: query.isError,
     isArchived: (projectId: string) => archivedIds.has(projectId),
     archive: (projectId: string, title: string) => change.mutate({ projectId, archive: true, title }),
     restore: (projectId: string, title: string) => change.mutate({ projectId, archive: false, title }),
