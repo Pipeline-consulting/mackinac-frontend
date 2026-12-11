@@ -24,7 +24,7 @@ export function extractDocIdFromUrl(url: string): ResourceDocInfo | null {
 }
 
 export function isExternalHttpUrl(url: string): boolean {
-  return url.startsWith("http://") || url.startsWith("https://");
+  return /^https?:\/\//i.test(url);
 }
 
 /** True when the URL is this app (relative, or the same origin as the page). */

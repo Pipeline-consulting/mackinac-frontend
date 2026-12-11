@@ -5,7 +5,7 @@ import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 import { buildCopyPayload } from "@/utils/chatCopy";
 import { linkTitle } from "@/utils/linkActions";
 import { openLink } from "@/utils/openLink";
-import { isWebsiteUrl } from "@/utils/resourceUrl";
+import { isExternalHttpUrl, isWebsiteUrl } from "@/utils/resourceUrl";
 
 interface DocumentLinkWrapperProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "onAuxClick" | "onCopy"> {
@@ -54,7 +54,7 @@ export function DocumentLinkWrapper({ children, className, webLinksInNewTab = fa
       if (link.hasAttribute("data-open-in-new-tab")) return;
 
       // Only intercept external http/https links — let internal paths and fragments work normally
-      if (!rawHref.startsWith("http://") && !rawHref.startsWith("https://")) return;
+      if (!isExternalHttpUrl(rawHref)) return;
 
       // Let users keep the classic new-tab flow when they ask for it explicitly
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {

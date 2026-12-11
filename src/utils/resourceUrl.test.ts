@@ -39,6 +39,8 @@ describe("isWebsiteUrl (PIP-1626)", () => {
   it("is true for a page on another website", () => {
     assert.equal(isWebsiteUrl("https://www.epa.gov/wetlands"), true);
     assert.equal(isWebsiteUrl("http://www.legislature.mi.gov/doc.aspx?mcl-324-101"), true);
+    // A scheme is case-insensitive, and a link keeps the case it was written in.
+    assert.equal(isWebsiteUrl("HTTPS://www.epa.gov/wetlands"), true);
     // An article on the Center's public site is a web page, not a page of the app.
     assert.equal(isWebsiteUrl("https://www.mackinac.org/news/some-article"), true);
   });
@@ -47,6 +49,7 @@ describe("isWebsiteUrl (PIP-1626)", () => {
     assert.equal(isWebsiteUrl("/regulation/abc"), false);
     assert.equal(isWebsiteUrl("https://staging.example.com/feed?bill_id=1"), false);
     assert.equal(isWebsiteUrl("https://research.mackinac.org/library"), false);
+    assert.equal(isWebsiteUrl("HTTPS://research.mackinac.org/library"), false);
     assert.equal(isWebsiteUrl("https://mackinac-center.pipeline.app/document/abc"), false);
     assert.equal(isWebsiteUrl("http://localhost:8080/chat"), false);
   });
