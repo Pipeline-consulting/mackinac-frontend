@@ -4,17 +4,26 @@ import { useLinkActionsProject } from "@/contexts/LinkActionsContext";
 import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 import { buildCopyPayload } from "@/utils/chatCopy";
 import { linkTitle } from "@/utils/linkActions";
+import { openLink } from "@/utils/openLink";
+import { isWebsiteUrl } from "@/utils/resourceUrl";
 
 interface DocumentLinkWrapperProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "onAuxClick" | "onCopy"> {
   children: React.ReactNode;
   className?: string;
+  /**
+   * A link to another website opens that page in a new tab, with no panel and
+   * no snapshot (PIP-1626). Set in a chat answer, whose links have a Save
+   * button for keeping a copy. Links to the app's own pages still open in the panel.
+   */
+  webLinksInNewTab?: boolean;
 }
 
 /**
  * Intercepts clicks on external http(s) anchors and opens them in ResourcePanel.
  * Inside a project's saved resource (LinkActionsProvider, PIP-522) a click opens
  * a small menu instead, "Open in new tab" and "Save to project", at the link.
+ * With `webLinksInNewTab`, a link to another website is left to open in a new tab.
  *
  * Preserves the previous new-tab flow for:
  * - Cmd/Ctrl + click
@@ -27,7 +36,7 @@ interface DocumentLinkWrapperProps
  * go so pasting into Word does not introduce unwanted borders (PIP-797), and
  * links become absolute and lose the app's conversation id (PIP-1399).
  */
-export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLinkWrapperProps) {
+export function DocumentLinkWrapper({ children, className, webLinksInNewTab = false, ...rest }: DocumentLinkWrapperProps) {
   const resourcePanel = useOptionalResourcePanel();
   const savedResourceProject = useLinkActionsProject();
   const [menu, setMenu] = useState<LinkActionTarget | null>(null);
@@ -49,6 +58,16 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
 
       // Let users keep the classic new-tab flow when they ask for it explicitly
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+        return;
+      }
+
+      // A web page opens as it is, in a new tab (PIP-1626). The link's own
+      // target does that; one without it is opened here.
+      if (webLinksInNewTab && !savedResourceProject && isWebsiteUrl(rawHref)) {
+        if (link.target !== "_blank") {
+          e.preventDefault();
+          openLink(link.href || rawHref);
+        }
         return;
       }
 
@@ -83,7 +102,7 @@ export function DocumentLinkWrapper({ children, className, ...rest }: DocumentLi
       // Fallback when provider is unavailable
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    [resourcePanel, savedResourceProject]
+    [resourcePanel, savedResourceProject, webLinksInNewTab]
   );
 
   const handleAuxClick = useCallback((e: React.MouseEvent) => {

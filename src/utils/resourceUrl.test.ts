@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { sameUrlVariants } from "./resourceUrl.ts";
+import { after, before, describe, it } from "node:test";
+import { isWebsiteUrl, sameUrlVariants } from "./resourceUrl.ts";
 
 describe("sameUrlVariants", () => {
   it("matches a URL with and without its trailing slash", () => {
@@ -20,5 +20,46 @@ describe("sameUrlVariants", () => {
     assert.ok(sameUrlVariants("HTTPS://Example.com/A").includes("HTTPS://Example.com/A"));
     assert.deepEqual(sameUrlVariants("not a url"), ["not a url"]);
     assert.deepEqual(sameUrlVariants("   "), []);
+  });
+});
+
+describe("isWebsiteUrl (PIP-1626)", () => {
+  // The page this runs in: a staging copy of the app.
+  const page = { origin: "https://staging.example.com", hostname: "staging.example.com" };
+  const saved = { window: (globalThis as { window?: unknown }).window, location: (globalThis as { location?: unknown }).location };
+  before(() => {
+    Object.assign(globalThis, { window: { location: page }, location: page });
+  });
+  after(() => {
+    Object.assign(globalThis, saved);
+    if (saved.window === undefined) delete (globalThis as { window?: unknown }).window;
+    if (saved.location === undefined) delete (globalThis as { location?: unknown }).location;
+  });
+
+  it("is true for a page on another website", () => {
+    assert.equal(isWebsiteUrl("https://www.epa.gov/wetlands"), true);
+    assert.equal(isWebsiteUrl("http://www.legislature.mi.gov/doc.aspx?mcl-324-101"), true);
+    // An article on the Center's public site is a web page, not a page of the app.
+    assert.equal(isWebsiteUrl("https://www.mackinac.org/news/some-article"), true);
+  });
+
+  it("is false for the app's own pages, relative or absolute, under any of its hosts", () => {
+    assert.equal(isWebsiteUrl("/regulation/abc"), false);
+    assert.equal(isWebsiteUrl("https://staging.example.com/feed?bill_id=1"), false);
+    assert.equal(isWebsiteUrl("https://research.mackinac.org/library"), false);
+    assert.equal(isWebsiteUrl("https://mackinac-center.pipeline.app/document/abc"), false);
+    assert.equal(isWebsiteUrl("http://localhost:8080/chat"), false);
+  });
+
+  it("is false for addresses that are not web pages", () => {
+    assert.equal(isWebsiteUrl("mailto:someone@example.com"), false);
+    assert.equal(isWebsiteUrl("tel:5175551234"), false);
+    assert.equal(isWebsiteUrl("javascript:alert(1)"), false);
+    assert.equal(isWebsiteUrl("#section"), false);
+    assert.equal(isWebsiteUrl(""), false);
+  });
+
+  it("is false for an address that cannot be read", () => {
+    assert.equal(isWebsiteUrl("https://"), false);
   });
 });

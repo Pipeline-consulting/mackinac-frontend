@@ -61,8 +61,6 @@ import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
-import { useResourcePanel } from "@/contexts/ResourcePanelContext";
-import { isExternalHttpUrl } from "@/utils/resourceUrl";
 import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
@@ -413,7 +411,6 @@ export default function ChatPage() {
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const { highlights } = useHighlights();
-  const { openResource } = useResourcePanel();
   // The link being saved to a project from an answer (PIP-660). Held here, not in
   // each link's button: the answer's links are rebuilt on every render.
   const [saveLinkTarget, setSaveLinkTarget] = useState<SaveLinkRequest | null>(null);
@@ -2393,7 +2390,7 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text>
+                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text webLinksInNewTab>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       // The markdown passes through sanitizeChatMarkdown (below, in the
@@ -2582,7 +2579,7 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     References
                   </summary>
-                  <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground">
+                  <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground" webLinksInNewTab>
                     {/* Same as Sources below: the href carries no conversation id, so
                         "Copy link address" and drag stay clean, and the click adds it
                         when it navigates (PIP-1399). */}
@@ -2644,7 +2641,7 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     Sources ({message.sources!.filter((s: any) => s.type !== 'context_reuse').length})
                   </summary>
-                  <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
+                  <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto" webLinksInNewTab>
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
                       const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
@@ -2674,10 +2671,7 @@ export default function ChatPage() {
                                 }
                                 return;
                               }
-                              if (isExternalHttpUrl(transformedUrl)) {
-                                e.preventDefault();
-                                openResource({ url: transformedUrl, title: sourceTitle, opener: e.currentTarget });
-                              }
+                              // A web page is left to open in a new tab (PIP-1626).
                             }}>
                               {sourceTitle}
                               <ExternalLink className="h-3 w-3" />

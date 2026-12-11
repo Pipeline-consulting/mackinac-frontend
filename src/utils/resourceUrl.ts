@@ -1,3 +1,5 @@
+import { isAppHost } from "./linkTransform.ts";
+
 /**
  * Helpers for classifying and parsing resource URLs opened in ResourcePanel.
  */
@@ -30,6 +32,21 @@ export function isSameOriginUrl(url: string): boolean {
   if (url.startsWith("/") && !url.startsWith("//")) return true;
   try {
     return new URL(url, window.location.origin).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A page on another website: an http(s) address that is neither this page's
+ * origin nor a host that serves the app (PIP-1626). Links to the app's own
+ * pages (laws, bills, library documents), also under another host such as
+ * production seen from staging, are not websites.
+ */
+export function isWebsiteUrl(url: string): boolean {
+  if (!isExternalHttpUrl(url) || isSameOriginUrl(url)) return false;
+  try {
+    return !isAppHost(new URL(url).hostname);
   } catch {
     return false;
   }
