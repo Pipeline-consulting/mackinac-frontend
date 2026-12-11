@@ -40,6 +40,7 @@ import {
   CHAT_PROSE_CLASSES,
   isStorageOrSignedUrl,
   labelForStorageUrl,
+  storageFileTab,
   sanitizeChatMarkdown,
 } from "@/utils/chatMarkdown";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
@@ -605,6 +606,18 @@ export default function ChatPage() {
     captureChatScrollPosition();
     openTab(tab);
   }, [captureChatScrollPosition, openTab]);
+
+  // An uploaded file opens in the reader wherever an answer links it, with a
+  // modifier key held too, so a click does not put its signed address in a
+  // browser tab. False for any other link, which is left alone.
+  const openUploadedFile = (event: React.MouseEvent, href: string): boolean => {
+    const tab = storageFileTab(href);
+    if (!tab) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    openDocumentTab(tab);
+    return true;
+  };
 
   // A statute cited inside the document being read opens as a tab beside it (PIP-1381).
   const openReaderDocument = useCallback<OpenReaderDocument>(
@@ -2448,30 +2461,10 @@ export default function ChatPage() {
                           }
 
                           if (isStorageOrSignedUrl(transformedHref)) {
-                            // Same source of truth as linkLabel above: derive from the
-                            // URL, not the model's text, so the tab title always matches
-                            // what the link itself displays.
-                            const fileName = labelForStorageUrl(transformedHref);
-                            let tabId = transformedHref;
-                            try {
-                              tabId = new URL(transformedHref).pathname;
-                            } catch {
-                              // Fall back to the raw href if it isn't a parseable absolute URL.
-                            }
                             return (
                               <a
                                 href={transformedHref}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  openDocumentTab({
-                                    id: `file:${tabId}`,
-                                    title: fileName,
-                                    kind: 'file',
-                                    fileUrl: transformedHref,
-                                    fileName,
-                                  });
-                                }}
+                                onClick={(e) => openUploadedFile(e, transformedHref)}
                                 className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
                               >
@@ -2585,9 +2578,10 @@ export default function ChatPage() {
                         when it navigates (PIP-1399). */}
                     {(() => {
                       const openInAppReference = (e: React.MouseEvent) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         const link = (e.target as HTMLElement).closest('a');
                         const href = link?.getAttribute('href') ?? '';
+                        if (openUploadedFile(e, href)) return;
+                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         if (!link || !href.startsWith('/')) return;
                         e.preventDefault();
                         const title = link.textContent?.trim() || href;
@@ -2654,8 +2648,9 @@ export default function ChatPage() {
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           {sourceUrl ? (
                             <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                               const transformedUrl = normalizeInternalLinks(sourceUrl) ?? sourceUrl;
+                              if (openUploadedFile(e, transformedUrl)) return;
+                              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                               if (transformedUrl.startsWith('/')) {
                                 e.preventDefault();
                                 const docInfo = extractDocIdFromUrl(transformedUrl);

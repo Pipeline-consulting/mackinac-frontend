@@ -244,7 +244,6 @@ export default function ProjectsPage() {
 
       <DeleteProjectDialog
         project={deleteTarget}
-        documentCount={deleteTarget ? getProjectDocuments(deleteTarget.id).length : 0}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) void deleteProject(deleteTarget.id);

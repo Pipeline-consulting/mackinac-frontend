@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sanitizeChatMarkdown } from "./chatMarkdown.ts";
+import { sanitizeChatMarkdown, storageFileTab } from "./chatMarkdown.ts";
 
 const STORAGE = "https://abc.supabase.co/storage/v1/object/sign/uploads/c94b/My%20Report.pdf?token=eyJhbGciOi";
 
@@ -271,5 +271,28 @@ describe("sanitizeChatMarkdown: bounded work", () => {
 
   it("does not hang on a long run of anchor attributes before a storage URL", () => {
     clean(sanitizedWithin(2000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
+  });
+});
+
+describe("storageFileTab (PIP-1626)", () => {
+  it("opens an uploaded file under its own name, keeping the signed address for the viewer", () => {
+    const tab = storageFileTab(STORAGE);
+    assert.equal(tab?.kind, "file");
+    assert.equal(tab?.fileName, "My Report.pdf");
+    assert.equal(tab?.title, "My Report.pdf");
+    assert.equal(tab?.fileUrl, STORAGE);
+  });
+
+  it("gives a file the same tab when its link is signed again", () => {
+    const signedAgain = STORAGE.replace(/token=.*/, "token=another");
+    assert.notEqual(signedAgain, STORAGE);
+    assert.equal(storageFileTab(signedAgain)?.id, storageFileTab(STORAGE)?.id);
+    assert.ok(!storageFileTab(STORAGE)?.id.includes("token"));
+  });
+
+  it("is null for a web page or a page of the app", () => {
+    assert.equal(storageFileTab("https://www.epa.gov/wetlands"), null);
+    assert.equal(storageFileTab("/regulation/abc"), null);
+    assert.equal(storageFileTab(""), null);
   });
 });

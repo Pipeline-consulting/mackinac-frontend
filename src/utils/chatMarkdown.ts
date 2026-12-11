@@ -456,6 +456,23 @@ export function isStorageOrSignedUrl(url: string | undefined | null): boolean {
 }
 
 /**
+ * The reader tab for an uploaded file's link, or null for any other link. Its
+ * title comes from the address, not the model's text, so it always names the
+ * file. The id leaves out the token, so a freshly signed link reuses the tab.
+ */
+export function storageFileTab(url: string) {
+  if (!isStorageOrSignedUrl(url)) return null;
+  const fileName = labelForStorageUrl(url);
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    // Not an absolute address: it identifies the file as it is.
+  }
+  return { id: `file:${path}`, title: fileName, kind: "file" as const, fileUrl: url, fileName };
+}
+
+/**
  * Derive a short human-readable label from a storage URL path, e.g.
  * `.../ba0a9e_House_Bill_5493.pdf` → `House Bill 5493.pdf`
  */
