@@ -33,8 +33,10 @@ const PUBLIC_SITE_HOST = /(^|\.)mackinac\.org$/i;
 /** App pages an answer may link on the public site's hosts; anything else there is an article. */
 const APP_PATH = /^\/(regulation|document|library|chat)(\/|$)/i;
 
-/** A URL that opens in this app, not a public-site article (PIP-660). */
+/** A URL that opens in this app, not a public-site article (PIP-660) or a stored file. */
 function isAppUrl(url: URL): boolean {
+  // On the local stack the storage API shares the app's host name (PIP-1626).
+  if (url.pathname.startsWith('/storage/v1/')) return false;
   return isAppHost(url.hostname) || (PUBLIC_SITE_HOST.test(url.hostname) && APP_PATH.test(url.pathname));
 }
 
