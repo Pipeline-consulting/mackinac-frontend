@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useProjects } from "@/contexts/ProjectsContext";
+import { useProjectContents } from "@/hooks/useProjectContents";
 import { describeProjectContents } from "@/lib/projectContents";
 
 interface DeleteProjectDialogProps {
@@ -21,28 +21,12 @@ interface DeleteProjectDialogProps {
 
 /** The one confirmation before a project is deleted, from its page or from the Projects list (PIP-1636). */
 export function DeleteProjectDialog({ project, onOpenChange, onConfirm }: DeleteProjectDialogProps) {
-  const {
-    getProjectDocuments,
-    getProjectLinkedDocuments,
-    getProjectLinks,
-    getProjectFiles,
-    getProjectScreenshots,
-    getProjectNotes,
-  } = useProjects();
+  const counts = useProjectContents(project?.id);
   // The dialog fades out after the parent clears `project`; it keeps the last
   // title and contents until then, so it never reads 'delete ""?'.
   const shown = useRef({ title: "", contents: "" });
   if (project) {
-    shown.current = {
-      title: project.title,
-      contents: describeProjectContents({
-        documents: getProjectDocuments(project.id).length,
-        libraryDocuments: getProjectLinkedDocuments(project.id).length,
-        links: getProjectLinks(project.id).length,
-        files: getProjectFiles(project.id).length + getProjectScreenshots(project.id).length,
-        notes: getProjectNotes(project.id).length,
-      }),
-    };
+    shown.current = { title: project.title, contents: describeProjectContents(counts) };
   }
   const { title, contents } = shown.current;
   return (

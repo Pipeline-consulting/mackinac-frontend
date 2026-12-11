@@ -456,20 +456,30 @@ export function isStorageOrSignedUrl(url: string | undefined | null): boolean {
 }
 
 /**
+ * A file uploaded to the app: an address on its own Supabase storage, at
+ * `supabaseUrl` (VITE_SUPABASE_URL). Unlike isStorageOrSignedUrl, which only
+ * looks at the shape of an address to keep tokens out of sight, this is false
+ * for a file or page another site hosts, however its address reads.
+ */
+export function isUploadedFileUrl(url: string | undefined | null, supabaseUrl: string | undefined): boolean {
+  if (!url || !supabaseUrl) return false;
+  try {
+    const { origin, pathname } = new URL(url);
+    return origin === new URL(supabaseUrl).origin && pathname.startsWith("/storage/v1/");
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The reader tab for an uploaded file's link, or null for any other link. Its
  * title comes from the address, not the model's text, so it always names the
  * file. The id leaves out the token, so a freshly signed link reuses the tab.
  */
-export function storageFileTab(url: string) {
-  if (!isStorageOrSignedUrl(url)) return null;
+export function storageFileTab(url: string, supabaseUrl: string | undefined) {
+  if (!isUploadedFileUrl(url, supabaseUrl)) return null;
   const fileName = labelForStorageUrl(url);
-  let path = url;
-  try {
-    path = new URL(url).pathname;
-  } catch {
-    // Not an absolute address: it identifies the file as it is.
-  }
-  return { id: `file:${path}`, title: fileName, kind: "file" as const, fileUrl: url, fileName };
+  return { id: `file:${new URL(url).pathname}`, title: fileName, kind: "file" as const, fileUrl: url, fileName };
 }
 
 /**

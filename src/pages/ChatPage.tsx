@@ -38,7 +38,7 @@ import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
 import { AG_HISTORICAL_CHAT_NOTE, AG_OPINION_CHAT_NOTE, agOpinionNoticesByMessage } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
-  isStorageOrSignedUrl,
+  isUploadedFileUrl,
   labelForStorageUrl,
   storageFileTab,
   sanitizeChatMarkdown,
@@ -185,6 +185,9 @@ function stopStreamingMessage(msg: Message): Message {
       : {}),
   };
 }
+
+/** A file uploaded to this app, as opposed to a file or page on another website. */
+const isUploadedFile = (url: string | undefined) => isUploadedFileUrl(url, env.VITE_SUPABASE_URL);
 
 const CHAT_ERROR_FALLBACK = 'An error occurred while processing your message. Please try again.';
 
@@ -611,7 +614,7 @@ export default function ChatPage() {
   // modifier key held too, so a click does not put its signed address in a
   // browser tab. False for any other link, which is left alone.
   const openUploadedFile = (event: React.MouseEvent, href: string): boolean => {
-    const tab = storageFileTab(href);
+    const tab = storageFileTab(href, env.VITE_SUPABASE_URL);
     if (!tab) return false;
     event.preventDefault();
     event.stopPropagation();
@@ -2427,10 +2430,10 @@ export default function ChatPage() {
                           const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
                           // From the markdown node, so `[*Smith v. Jones*](…)` keeps its text.
                           const childText = hastText(node as HastNode | undefined).trim();
-                          // Storage/signed URLs (uploaded files) always show the filename
+                          // An uploaded file's link always shows the filename
                           // derived from the URL itself, never the model's link text —
                           // the model can paraphrase, the URL can't.
-                          const linkLabel = isStorageOrSignedUrl(transformedHref)
+                          const linkLabel = isUploadedFile(transformedHref)
                             ? labelForStorageUrl(transformedHref)
                             : children;
 
@@ -2460,7 +2463,7 @@ export default function ChatPage() {
                             );
                           }
 
-                          if (isStorageOrSignedUrl(transformedHref)) {
+                          if (isUploadedFile(transformedHref)) {
                             return (
                               <a
                                 href={transformedHref}
@@ -2476,7 +2479,7 @@ export default function ChatPage() {
                           const link = (
                             <a
                               href={transformedHref}
-                              title={isStorageOrSignedUrl(transformedHref) ? undefined : transformedHref}
+                              title={transformedHref}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-primary hover:text-primary/80 underline underline-offset-2"
@@ -2618,7 +2621,7 @@ export default function ChatPage() {
                               <span key={idx}>
                                 {idx > 0 && <br />}
                                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{title}</a>
-                                {isSaveableLink(href) && !isStorageOrSignedUrl(href) && (
+                                {isSaveableLink(href) && !isUploadedFile(href) && (
                                   <SaveLinkButton url={href} title={title} onSave={setSaveLinkTarget} />
                                 )}
                               </span>
@@ -2672,7 +2675,7 @@ export default function ChatPage() {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
-                          {!message.isStreaming && sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isStorageOrSignedUrl(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
+                          {!message.isStreaming && sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isUploadedFile(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
                             <span className="inline-flex items-center">
                               <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
@@ -2704,7 +2707,7 @@ export default function ChatPage() {
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           )}
-                          {!message.isStreaming && originalUrl && isSaveableLink(originalUrl) && !isStorageOrSignedUrl(originalUrl) &&
+                          {!message.isStreaming && originalUrl && isSaveableLink(originalUrl) && !isUploadedFile(originalUrl) &&
                             !(sourceUrl && isSameLink(originalUrl, normalizeInternalLinks(sourceUrl) ?? sourceUrl)) && (
                             <span className="inline-flex items-center">
                               <SaveLinkButton url={originalUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
