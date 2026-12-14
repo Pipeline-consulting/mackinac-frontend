@@ -12,16 +12,20 @@ export function prepareSnapshotHtml(html: string): string {
  * site put on <html>/<body> while it was open (overflow hidden or clip,
  * pointer-events none, user-select none, a fixed body). The snapshot runs no
  * script, so nothing else can close it; the Free Press "Special offer" left the
- * page unscrollable and its text unselectable. An element holding most of the
- * page's text is content and stays. A full-screen layer counts as a backdrop
- * only beside an open dialog or a lock. A page with no pop-up keeps its own
+ * page unscrollable and its text unselectable. An element holding an
+ * <article>/<main> or a quarter of the page's text is content and stays (a story
+ * opened as a modal over a feed is the page). A full-screen layer counts as a
+ * backdrop only beside an open dialog or a lock, and at any z-index but a
+ * negative one (behind the page). A page with no pop-up keeps its own
  * overflow; `pointer-events: none` on the whole page is never meant to stay, so
  * that one is lifted either way. The capture (mackinac-backend
  * `_RELEASE_OVERLAYS_JS`, keep the two in step) does the same before saving,
  * hiding rather than removing; this covers snapshots saved earlier.
  *
- * `removePopUps: false` only lifts a whole-page `pointer-events: none`: before
- * the page's stylesheets arrive, a closed dialog they hide still looks open.
+ * `removePopUps: false` removes nothing, because before the page's stylesheets
+ * arrive a closed dialog they hide still looks open. A page that carries a
+ * whole-page `pointer-events: none` still has its whole lock lifted (overflow,
+ * user-select and a fixed body too), so it scrolls while its images load.
  * Returns what was changed.
  */
 export function releaseSnapshotLocks(
@@ -37,7 +41,8 @@ export function releaseSnapshotLocks(
     return r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden";
   };
   const holdsContent = (el: Element) =>
-    pageText > 0 && ((el as HTMLElement).innerText ?? "").length > pageText * 0.5;
+    el.querySelector('article, main, [role="main"]') !== null ||
+    (pageText > 0 && ((el as HTMLElement).innerText ?? "").length > pageText * 0.25);
   const coversView = (el: Element) => {
     // A panel still opening has no size: then nothing covers it.
     if (view.w * view.h === 0) return false;
@@ -50,8 +55,10 @@ export function releaseSnapshotLocks(
   const roots = [doc.documentElement, doc.body];
   const doomed = new Set<Element>();
   if (removePopUps) {
-    // An open modal dialog: it sits over the page by definition.
-    doc.querySelectorAll('[aria-modal="true"], dialog[open]').forEach((el) => {
+    // An open modal dialog: it sits over the page by definition. Not a <dialog open>:
+    // a saved showModal() one renders in the flow with no backdrop, and a static one
+    // is the page's own notice (the capture uses `dialog:modal`, which no snapshot has).
+    doc.querySelectorAll('[aria-modal="true"]').forEach((el) => {
       if (shown(el, win.getComputedStyle(el)) && !holdsContent(el)) doomed.add(el);
     });
     // A backdrop: a fixed layer above the page that covers (nearly) all of the view.
@@ -64,7 +71,7 @@ export function releaseSnapshotLocks(
     if (doomed.size > 0 || locked) {
       doc.body.querySelectorAll("*").forEach((el) => {
         const style = win.getComputedStyle(el);
-        if (style.position !== "fixed" || !(parseInt(style.zIndex, 10) > 0)) return;
+        if (style.position !== "fixed" || parseInt(style.zIndex, 10) < 0) return;
         if (shown(el, style) && coversView(el) && !holdsContent(el)) doomed.add(el);
       });
     }

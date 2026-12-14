@@ -423,10 +423,12 @@ export function IframeArchivedView({
   // parsed document has no event to listen for from here, so it is polled.
   useEffect(() => {
     if (!snapshotHtml) return;
+    let tries = 0;
     const timer = window.setInterval(() => {
       const doc = iframeRef.current?.contentDocument;
-      if (!doc) {
-        window.clearInterval(timer); // the frame left the snapshot
+      // The frame left the snapshot, or 10 s went by: `onLoad` still does the work.
+      if (!doc || ++tries > 200) {
+        window.clearInterval(timer);
         return;
       }
       if (doc.URL !== "about:srcdoc" || doc.readyState === "loading") return;
@@ -582,7 +584,12 @@ export function IframeArchivedView({
           // Once everything has loaded: the pop-up saved with the page goes,
           // with its lock (PIP-725, see above).
           const doc = event.currentTarget.contentDocument;
-          if (doc) releaseSnapshotLocks(doc);
+          if (doc) {
+            releaseSnapshotLocks(doc);
+            // A search run at parse may count text in the pop-up just removed, and
+            // its scroll target has moved now that the images are in.
+            applySearchToDoc(doc);
+          }
           setIframeReady(true);
         }}
       />
