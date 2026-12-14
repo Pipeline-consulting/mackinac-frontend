@@ -44,6 +44,7 @@ import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
 import { mclNavigationSection } from "@/utils/mclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
 import "@/styles/legal-document.css";
@@ -220,7 +221,9 @@ export default function RegulationDetailsPage() {
         section_number: documentData.section_number || content.section_number,
         department: content.department,
         bureau: documentData.bureau || content.bureau,
-        chapter: content.chapter
+        chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined
       };
       addToHistory(historyItem);
     }
@@ -778,6 +781,13 @@ export default function RegulationDetailsPage() {
                       onOpenSection={openMclSection}
                       barClassName="mx-auto w-full max-w-[1000px]"
                     >
+                    {/* Outside HighlightedContent: a saved highlight is placed on the first
+                        match of its text there, and must never land on this notice (PIP-1641). */}
+                    {!isLoadingRegulationFinal && formattedDocument && (
+                      <div className="mx-auto w-full max-w-[1000px]">
+                        <NonCurrentDocumentBanner document={formattedDocument} />
+                      </div>
+                    )}
                     <HighlightedContent 
                       documentId={id || ""}
                       onHighlightClick={(highlightId) => {

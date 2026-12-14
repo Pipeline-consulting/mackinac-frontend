@@ -3,6 +3,7 @@ import { Bot } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
+import { rehypeStripChatTracking } from "@/utils/chatTracking";
 import remarkGfm from "remark-gfm";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
@@ -84,6 +85,7 @@ export function ChatMessageBubble({
           <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeStripChatTracking]}
               components={{
                 a: ({ href, children, ...props }) => {
                   const childText = typeof children === "string" ? children : "";

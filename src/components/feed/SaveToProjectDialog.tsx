@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, FolderOpen, Check, Loader2 } from "lucide-react";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { emptyPickerMessage, withoutArchived } from "@/lib/projectArchives";
 import { MCL_SOURCE_ID, MAC_SOURCE_ID } from "@/lib/api";
 
 export type SaveTarget =
@@ -30,7 +32,8 @@ export function SaveToProjectDialog({
   target,
   onSave,
 }: SaveToProjectDialogProps) {
-  const { projects, isLoading, createProject, addLinkedDocument, getProjectLinkedDocuments, isScopeLinked } = useProjects();
+  const { projects: allProjects, isLoading, createProject, addLinkedDocument, getProjectLinkedDocuments, isScopeLinked } = useProjects();
+  const { archivedIds } = useProjectArchives();
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -119,6 +122,13 @@ export function SaveToProjectDialog({
     return null;
   })();
 
+  // Archived projects stay out of the picker, unless the document is already there (PIP-1636).
+  const projects = withoutArchived(
+    allProjects,
+    archivedIds,
+    allProjects.filter((project) => isDocumentInProject(project.id)).map((project) => project.id)
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md max-h-[90vh] overflow-hidden flex flex-col">
@@ -137,7 +147,7 @@ export function SaveToProjectDialog({
           ) : projects.length === 0 && !isCreatingProject ? (
             <div className="text-center py-6">
               <p className="text-sm text-muted-foreground mb-4">
-                No projects yet. Create one to save this document.
+                {emptyPickerMessage(allProjects.length, "document")}
               </p>
             </div>
           ) : (
