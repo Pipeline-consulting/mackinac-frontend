@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sanitizeChatMarkdown } from "./chatMarkdown.ts";
+import { isUploadedFileUrl, sanitizeChatMarkdown, storageFileTab } from "./chatMarkdown.ts";
 
 const STORAGE = "https://abc.supabase.co/storage/v1/object/sign/uploads/c94b/My%20Report.pdf?token=eyJhbGciOi";
 
@@ -271,5 +271,55 @@ describe("sanitizeChatMarkdown: bounded work", () => {
 
   it("does not hang on a long run of anchor attributes before a storage URL", () => {
     clean(sanitizedWithin(2000, `<a href="https://example.com/x" `.repeat(3000) + "https://abc.supabase.co/storage/x"));
+  });
+});
+
+const SUPABASE_URL = "https://abc.supabase.co";
+
+describe("storageFileTab (PIP-1626)", () => {
+  it("opens an uploaded file under its own name, keeping the signed address for the viewer", () => {
+    const tab = storageFileTab(STORAGE, SUPABASE_URL);
+    assert.equal(tab?.kind, "file");
+    assert.equal(tab?.fileName, "My Report.pdf");
+    assert.equal(tab?.title, "My Report.pdf");
+    assert.equal(tab?.fileUrl, STORAGE);
+  });
+
+  it("gives a file the same tab when its link is signed again", () => {
+    const signedAgain = STORAGE.replace(/token=.*/, "token=another");
+    assert.notEqual(signedAgain, STORAGE);
+    assert.equal(storageFileTab(signedAgain, SUPABASE_URL)?.id, storageFileTab(STORAGE, SUPABASE_URL)?.id);
+    assert.ok(!storageFileTab(STORAGE, SUPABASE_URL)?.id.includes("token"));
+  });
+
+  it("is null for a web page or a page of the app", () => {
+    assert.equal(storageFileTab("https://www.epa.gov/wetlands", SUPABASE_URL), null);
+    assert.equal(storageFileTab("/regulation/abc", SUPABASE_URL), null);
+    assert.equal(storageFileTab("", SUPABASE_URL), null);
+  });
+});
+
+describe("isUploadedFileUrl (PIP-1626)", () => {
+  it("is true for a file on the app's own storage, public or signed", () => {
+    assert.equal(isUploadedFileUrl(STORAGE, SUPABASE_URL), true);
+    assert.equal(isUploadedFileUrl("https://abc.supabase.co/storage/v1/object/public/chat-attachments/u/a.pdf", `${SUPABASE_URL}/`), true);
+    assert.equal(isUploadedFileUrl("http://127.0.0.1:54331/storage/v1/object/public/a/b.pdf", "http://127.0.0.1:54331"), true);
+  });
+
+  it("is false for a website whose address only looks like a file's", () => {
+    for (const url of [
+      "https://www.michigan.gov/lara/bureau-list/bfs/storage-tanks?token=test",
+      "https://www.mackinac.org/blog?signature=test&topic=energy-storage",
+      "https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/report.pdf?alt=media&token=abc",
+      "https://example.supabase.co/storage/v1/object/public/reports/michigan-budget.pdf",
+      "https://cdn.example.org/storage/v1/object/public/docs/bill-summary.pdf",
+      "https://abc.supabase.co.evil.com/storage/v1/object/public/a.pdf",
+      "https://example.org/?next=https://abc.supabase.co/storage/v1/object/public/a.pdf",
+      "https://abc.supabase.co/functions/v1/x",
+    ]) {
+      assert.equal(isUploadedFileUrl(url, SUPABASE_URL), false, url);
+    }
+    assert.equal(isUploadedFileUrl(STORAGE, undefined), false);
+    assert.equal(isUploadedFileUrl(undefined, SUPABASE_URL), false);
   });
 });

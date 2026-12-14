@@ -28,6 +28,11 @@ describe("normalizeInternalLinks", () => {
     assert.equal(normalizeInternalLinks("https://staging.research.mackinac.org/projects/p1"), "/projects/p1");
   });
 
+  it("keeps a storage file on an app host as written: it is not a page (PIP-1626)", () => {
+    const file = "http://127.0.0.1:54331/storage/v1/object/public/chat-attachments/u/a.pdf";
+    assert.equal(normalizeInternalLinks(file), file);
+  });
+
   it("leaves other links as written", () => {
     assert.equal(normalizeInternalLinks("https://notmackinac.org.evil.example/p"), "https://notmackinac.org.evil.example/p");
     assert.equal(normalizeInternalLinks("https://www.legislature.mi.gov/x"), "https://www.legislature.mi.gov/x");
