@@ -1643,7 +1643,6 @@ export default function ProjectDetailPage() {
       />
       <DeleteProjectDialog
         project={isDeleteDialogOpen ? project : null}
-        documentCount={documents.length}
         onOpenChange={setIsDeleteDialogOpen}
         onConfirm={handleDeleteProject}
       />
