@@ -2,6 +2,42 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.48 (2026-12-14)
+
+### Highlights
+- **New Memory tab in Settings (PIP-1640):** Michael Van Beek asked for JACK to remember things across chats. The Research API now saves short facts about each user after their chats (role, topics, answer preferences, bills, projects) and uses them in later chats and in the project assistant. Settings > Memory lists the facts grouped by tag. A user can edit or delete a fact, add one by hand, clear all (after a confirm), and turn memory off. Off means nothing new is saved and nothing is read into answers. The new migration `20261211120000_user_memories.sql` adds the owner-only table `user_memories` and `profiles.memory_enabled` (on by default). Until it is applied, the tab shows an empty list and the switch shows as on. Touched: `src/hooks/useMemories.ts`, `src/components/settings/MemorySettings.tsx`, `src/pages/SettingsPage.tsx`, the migration.
+- **Old and non-current laws and bills carry one clear orange marker (PIP-1641):** Michael Van Beek read an old bill and could have taken it for a current one. Three kinds are now marked the same way: a historical session law ("Historical law"), a repealed Compiled Laws section ("Repealed") and a bill from a session that has ended ("Past session · 2023–2024"). The marker is a small solid orange badge, a colour no source badge uses, in the library results and chapter lists, Recently viewed, the chat's Sources list, and the Bill Tracker cards and bill header, and an orange "Not current" box above the text on a document page (full page and side panel) and under a past bill's header. Current laws and bills show nothing. A session law's notice used to sit as a "Disclaimer:" line at the bottom of the page; it is now at the top. Administrative Code rules have no marker of their own: the code holds only rules in force, so only a rule the backend flags as repealed would be marked. A bill is "past" when its session started before `DEFAULT_LEGISLATIVE_CYCLE`, so bills from the next session are not marked before that constant is moved on. The search dropdown and the prior-bills list use the same marker.
+- **Archive projects from the Projects list (PIP-1636):** Michael Van Beek's Projects list kept growing, and deleting meant opening each project. Each row on Projects now has a ⋯ menu with **Archive** and, for a project you own, **Delete** (the same confirmation as inside the project). An archived project moves to the new **Archived** tab, where **Restore** brings it back; the toast after archiving also has **Undo**. Archiving is per person: it hides the project from your own list, the sidebar's Starred section and the "Save to project" pickers (links, library documents and highlights), not from the owner or other members, and a member can archive a shared project. A picker still shows an archived project that already holds the item or is the one selected. An archived project still opens by its link, with a bar that says it is archived and a **Restore** button. It keeps its star, its contents and its "Updated" time.
+- **Links in chat answers no longer carry `utm_source=openai` (PIP-1638):** Michael Van Beek asked for clean links. The chat now removes that one parameter from the links in an answer and in its References list as they are shown, saved conversations included, in the main chat, the project assistant and document chat. Copying an answer gives the clean links too. Other `utm_` values are kept, because they belong to the source's own address. A link saved to a project before this change still shows as saved.
+
+### Technical details
+- Full commit range: `v0.3.47..v0.3.48`
+- Diff summary: 42 files changed, 1707 insertions(+), 94 deletions(-). Two migrations: `supabase/migrations/20261210120000_project_archives.sql` (PIP-1636) and `supabase/migrations/20261211120000_user_memories.sql` (PIP-1640). No edge function change.
+- PIP-1640: `src/hooks/useMemories.ts`, `src/components/settings/MemorySettings.tsx`, `src/pages/SettingsPage.tsx`. The migration adds the owner-only table `user_memories` and `profiles.memory_enabled` (on by default).
+- PIP-1641: `src/utils/nonCurrent.ts` decides what is non-current and `src/components/NonCurrentMarker.tsx` draws the badge and the "Not current" box; used in the library, document view, chat Sources, Recently viewed and the Bill Tracker components.
+- PIP-1636: `src/hooks/useProjectArchives.ts`, `src/lib/projectArchives.ts`, `src/components/projects/DeleteProjectDialog.tsx`, `src/pages/ProjectsPage.tsx`, `src/pages/ProjectDetailPage.tsx`. The migration adds the per-person table `project_archives`.
+- PIP-1638: `src/utils/chatTracking.ts` removes the parameter after markdown parsing; `src/utils/savedLinks.ts` still matches links saved with it.
+
+### Commits
+- `e13c434` - PIP-1638: remove utm_source=openai from chat links as shown, including the References list; other tracking values stay
+- `4f11c79` - PIP-1638: Botterfly fixes - leave fragments alone, remove repeated separators with the parameter, drop the string-built EMPTY_QUERY, assert References HTML exists before checking it
+- `db55780` - PIP-1638: Hassan fixes - end the value at closing punctuation, emphasis, a table bar, quotes or another address; never take an entity's & as a separator; clean addresses with an apostrophe, repeated parameters, and wait for a streaming address to finish; skip ~~~ and double-backtick code
+- `30f261c` - PIP-1638: Hassan fixes round 2 - clean links after markdown parsing instead of scanning text; old saved links with utm_source=openai still match; stopped answers cleaned; named entities no longer split the query
+- `bba76f5` - PIP-1641: Mark historical session laws, repealed sections and past-session bills with one amber marker in the library, document view, chat Sources and Bill Tracker
+- `1c9983d` - PIP-1641: Review fixes - session law notice shown once, next-session bills not marked past, banner kept out of highlights, marker in search and prior bills, stricter repeal match, session badge kept on My Bills cards
+- `531663e` - PIP-1641: Botterfly fixes - compute the past-session marker once per render, explain the two session checks, mark range repeal headings, stop marking 'Repealed <year> legislation' catchlines
+- `db5e5fe` - PIP-1641: Hassan fixes - chat Sources and Recently viewed read the session and repealed flag, more repeal wordings (PA, Eff., by Act), solid orange marker distinct from source badges
+- `4fe6d6d` - PIP-1636: Archive projects from the Projects list - per-person project_archives table, Archive/Restore/Delete row actions, Archived tab, archived projects hidden from Starred and save pickers, restore bar on the project page
+- `6fdcb3e` - PIP-1636: Review fixes - delete dialog keeps its text while closing, overlapping archive changes no longer undo each other, highlight keeps its own archived project, Projects says when archives fail to load, note on removed members' rows
+- `f5acf57` - PIP-1636: Debugger fixes - copy search params before changing the tab, Archived tab link waits for the archive list instead of showing Active first
+- `ab6a33e` - PIP-1640: Memory tab in Settings and user_memories migration
+
+### Deployment notes
+- Pairs with backend v0.3.50, which saves and uses the memory facts (PIP-1640). Merge this release first, so the `user_memories` table exists before the API writes to it. Until the API ships, Settings > Memory shows an empty list.
+- Two migrations to apply: merging to `main` runs "Deploy Supabase production", which applies `20261210120000_project_archives.sql` (PIP-1636, new table `project_archives`) and `20261211120000_user_memories.sql` (PIP-1640, new table `user_memories` and column `profiles.memory_enabled`). Both only add; no existing data changes.
+- **PIP-1636:** until its migration runs, the SPA hides the archive controls and the Archived tab; Delete from the list works without it.
+- The Deploy Supabase job still redeploys every edge function on merge; boot-check them afterwards (OPTIONS returns 200).
+
 ## v0.3.47 (2026-12-09)
 
 ### Highlights
