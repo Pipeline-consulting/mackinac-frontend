@@ -18,7 +18,7 @@ export function prepareSnapshotHtml(html: string): string {
  * canvas, video or image, or a layer framing one (a document viewer, a map), on
  * a page with little text of its own (over an article it is a consent wall drawn
  * in an iframe). A pop-up slid off screen or faded out is closed; one still
- * fading in is not (the snapshot replays its animation). A full-screen layer
+ * opening is not (the snapshot replays its slide or fade in). A full-screen layer
  * counts as a backdrop only beside an open dialog or a lock, and at any z-index
  * but a negative one (behind the page). A page with no pop-up keeps its own
  * overflow; `pointer-events: none` on the whole page is never meant to stay, so
@@ -32,6 +32,11 @@ export function prepareSnapshotHtml(html: string): string {
  * user-select and a fixed body too), so it scrolls while its images load.
  * Returns what was changed.
  */
+// Pages whose lock this lifted: the `load` pass must still see them as locked once
+// the early pass has (else a pop-up marked as no dialog is never found). Keyed by
+// <html>, so it ends with the document. The capture keeps the same on `<html>`.
+const liftedLocks = new WeakSet<Element>();
+
 export function releaseSnapshotLocks(
   doc: Document,
   { removePopUps = true }: { removePopUps?: boolean } = {},
@@ -43,15 +48,19 @@ export function releaseSnapshotLocks(
   const shown = (el: Element, style: CSSStyleDeclaration) => {
     const r = el.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden")) return false;
+    // One still opening (a finite animation running on it or above) is shown: the
+    // snapshot replays its slide or fade in, from off screen or opacity 0.
+    for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
+      const opening = n.getAnimations().some(
+        (a) => (a.playState === "running" || a.pending) && a.effect?.getComputedTiming().endTime !== Infinity,
+      );
+      if (opening) return true;
+    }
     // A closed pop-up kept in the page: slid off screen, or faded out here or above.
-    // Not one still fading in: the snapshot replays its opening animation from opacity 0.
     // With no size yet (a panel still opening), nothing is on screen to test against.
     if (view.w * view.h > 0 && (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h)) return false;
     for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
-      if (
-        parseFloat(win.getComputedStyle(n).opacity) === 0 &&
-        !n.getAnimations().some((a) => a.playState === "running" || a.pending)
-      ) return false;
+      if (parseFloat(win.getComputedStyle(n).opacity) === 0) return false;
     }
     return true;
   };
@@ -89,7 +98,8 @@ export function releaseSnapshotLocks(
     });
     // A backdrop: a fixed layer above the page that covers (nearly) all of the view.
     // Only beside an open dialog or a lock: else it is the page's own (a fixed background).
-    const locked = roots.some((el) => {
+    // The early pass may have lifted the lock already: it still counts.
+    const locked = liftedLocks.has(doc.documentElement) || roots.some((el) => {
       const s = win.getComputedStyle(el);
       return s.overflowY === "hidden" || s.overflowY === "clip" || s.pointerEvents === "none"
         || (el === doc.body && s.position === "fixed");
@@ -134,6 +144,7 @@ export function releaseSnapshotLocks(
       el.style.removeProperty("top");
     }
   }
+  if (unlocked > 0) liftedLocks.add(doc.documentElement);
   return { removed: doomed.size, unlocked };
 }
 

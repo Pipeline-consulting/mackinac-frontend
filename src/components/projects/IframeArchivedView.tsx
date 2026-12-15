@@ -433,7 +433,12 @@ export function IframeArchivedView({
       }
       if (doc.URL !== "about:srcdoc" || doc.readyState === "loading") return;
       window.clearInterval(timer);
-      releaseSnapshotLocks(doc, { removePopUps: false });
+      // Best effort: a failure here must not keep the links and highlights from attaching.
+      try {
+        releaseSnapshotLocks(doc, { removePopUps: false });
+      } catch {
+        // The snapshot keeps its lock; it still opens.
+      }
       setIframeReady(true);
     }, 50);
     return () => window.clearInterval(timer);
@@ -585,7 +590,11 @@ export function IframeArchivedView({
           // with its lock (PIP-725, see above).
           const doc = event.currentTarget.contentDocument;
           if (doc) {
-            releaseSnapshotLocks(doc);
+            try {
+              releaseSnapshotLocks(doc);
+            } catch {
+              // The pop-up stays; the snapshot still opens.
+            }
             // A search run at parse may count text in the pop-up just removed, and
             // its scroll target has moved now that the images are in.
             applySearchToDoc(doc);
