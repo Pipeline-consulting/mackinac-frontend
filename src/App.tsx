@@ -87,7 +87,9 @@ const App = () => (
                         <Route path="/" element={<MainLayout />}>
                           <Route index element={<MobileAdvancementRedirect><ChatPage /></MobileAdvancementRedirect>} />
                           <Route path="library" element={<HomePage />} />
-                          <Route path="chat" element={<ChatPage />} />
+                          {/* Same element tree as the index route, so moving between / and /chat
+                              keeps the chat page, and an answer it is streaming (PIP-1665). */}
+                          <Route path="chat" element={<MobileAdvancementRedirect enabled={false}><ChatPage /></MobileAdvancementRedirect>} />
                           
                           <Route path="sources/:id" element={<SourceDetailsPage />} />
                           <Route path="agents" element={
