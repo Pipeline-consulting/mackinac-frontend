@@ -1,3 +1,4 @@
+import type { PageContextPayload } from "@/types/askJack";
 import type {
   APISource,
   SourcesResponse,
@@ -1402,6 +1403,8 @@ export const api = {
       onAnswerReset?: () => void;
       /** Abort to stop the request; the backend cancels it when the connection closes. */
       signal?: AbortSignal;
+      /** What the reader has on screen; agentic mode only (PIP-1090). */
+      pageContext?: PageContextPayload;
     }
   ): Promise<void> {
     const signal = options?.signal;
@@ -1414,6 +1417,9 @@ export const api = {
       }
       if (source_id) formData.append('source_id', source_id);
       if (doc_id) formData.append('doc_id', doc_id);
+      if (options?.pageContext) {
+        formData.append('page_context', JSON.stringify(options.pageContext));
+      }
       
       // Add web_search and reasoning flags
       formData.append('web_search', String(web_search || false));
