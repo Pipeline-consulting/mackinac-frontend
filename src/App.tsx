@@ -12,6 +12,7 @@ import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
 import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { ProjectsProvider } from "./contexts/ProjectsContext";
+import { AskJackProvider } from "./contexts/AskJackContext";
 import { ResourcePanelProvider } from "./contexts/ResourcePanelContext";
 import { ViewHistoryProvider } from "./contexts/ViewHistoryContext";
 import { WorkspaceProvider } from "./contexts/WorkspaceContext";
@@ -70,6 +71,7 @@ const App = () => (
                   <HighlightsProvider>
                     <ProjectsProvider>
                       <ResourcePanelProvider>
+                        <AskJackProvider>
                         <ResourcePanel />
                         <SentryRoutes>
                         <Route path="/login" element={<LoginPage />} />
@@ -146,6 +148,7 @@ const App = () => (
                         </Route>
                         <Route path="*" element={<NotFound />} />
                         </SentryRoutes>
+                        </AskJackProvider>
                       </ResourcePanelProvider>
                     </ProjectsProvider>
                   </HighlightsProvider>
