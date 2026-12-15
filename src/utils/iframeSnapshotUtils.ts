@@ -14,7 +14,9 @@ export function prepareSnapshotHtml(html: string): string {
  * script, so nothing else can close it; the Free Press "Special offer" left the
  * page unscrollable and its text unselectable. An element holding an
  * <article>/<main> or a quarter of the page's text is content and stays (a story
- * opened as a modal over a feed is the page). A full-screen layer counts as a
+ * opened as a modal over a feed is the page), and so does a full-screen iframe,
+ * canvas, video or image, or a layer framing one (a document viewer, a map). A
+ * pop-up slid off screen or faded out is closed. A full-screen layer counts as a
  * backdrop only beside an open dialog or a lock, and at any z-index but a
  * negative one (behind the page). A page with no pop-up keeps its own
  * overflow; `pointer-events: none` on the whole page is never meant to stay, so
@@ -38,11 +40,14 @@ export function releaseSnapshotLocks(
   const pageText = doc.body.innerText.length;
   const shown = (el: Element, style: CSSStyleDeclaration) => {
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+    if (!(r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden")) return false;
+    // A closed pop-up kept in the page: slid off screen, or faded out here or above.
+    if (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h) return false;
+    for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
+      if (parseFloat(win.getComputedStyle(n).opacity) === 0) return false;
+    }
+    return true;
   };
-  const holdsContent = (el: Element) =>
-    el.querySelector('article, main, [role="main"]') !== null ||
-    (pageText > 0 && ((el as HTMLElement).innerText ?? "").length > pageText * 0.25);
   const coversView = (el: Element) => {
     // A panel still opening has no size: then nothing covers it.
     if (view.w * view.h === 0) return false;
@@ -51,6 +56,13 @@ export function releaseSnapshotLocks(
     const h = Math.max(0, Math.min(r.bottom, view.h) - Math.max(r.top, 0));
     return w * h >= view.w * view.h * 0.8;
   };
+  // A full-screen iframe, canvas, video or image is the page itself (a document
+  // viewer, a map), and a layer holding one that fills the view is its frame.
+  const media = "iframe, embed, object, video, canvas, img";
+  const holdsContent = (el: Element) =>
+    el.querySelector('article, main, [role="main"]') !== null ||
+    (pageText > 0 && ((el as HTMLElement).innerText ?? "").length > pageText * 0.25) ||
+    (coversView(el) && (el.matches(media) || Array.from(el.querySelectorAll(media)).some(coversView)));
 
   const roots = [doc.documentElement, doc.body];
   const doomed = new Set<Element>();
@@ -89,7 +101,18 @@ export function releaseSnapshotLocks(
       el.style.setProperty(prop, value, "important");
       unlocked += 1;
     };
-    if (style.overflowY === "hidden" || style.overflowY === "clip") fix("overflow-y", "auto");
+    if (style.overflowY === "hidden" || style.overflowY === "clip") {
+      if (el === doc.documentElement) fix("overflow-y", "auto");
+      else {
+        // <body> must not become a scroll box of its own: beside a set <html> it no
+        // longer hands its overflow to the window, so a 100%-high body would scroll
+        // inside itself (and print one screen).
+        fix("overflow-y", "visible");
+        if (style.overflowX !== "visible" && style.overflowX !== "clip") {
+          el.style.setProperty("overflow-x", "clip", "important");
+        }
+      }
+    }
     if (style.pointerEvents === "none") fix("pointer-events", "auto");
     if (style.userSelect === "none") fix("user-select", "text");
     if (el === doc.body && style.position === "fixed") {
