@@ -15,10 +15,12 @@ export function prepareSnapshotHtml(html: string): string {
  * page unscrollable and its text unselectable. An element holding an
  * <article>/<main> or a quarter of the page's text is content and stays (a story
  * opened as a modal over a feed is the page), and so does a full-screen iframe,
- * canvas, video or image, or a layer framing one (a document viewer, a map). A
- * pop-up slid off screen or faded out is closed. A full-screen layer counts as a
- * backdrop only beside an open dialog or a lock, and at any z-index but a
- * negative one (behind the page). A page with no pop-up keeps its own
+ * canvas, video or image, or a layer framing one (a document viewer, a map), on
+ * a page with little text of its own (over an article it is a consent wall drawn
+ * in an iframe). A pop-up slid off screen or faded out is closed; one still
+ * fading in is not (the snapshot replays its animation). A full-screen layer
+ * counts as a backdrop only beside an open dialog or a lock, and at any z-index
+ * but a negative one (behind the page). A page with no pop-up keeps its own
  * overflow; `pointer-events: none` on the whole page is never meant to stay, so
  * that one is lifted either way. The capture (mackinac-backend
  * `_RELEASE_OVERLAYS_JS`, keep the two in step) does the same before saving,
@@ -42,9 +44,14 @@ export function releaseSnapshotLocks(
     const r = el.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden")) return false;
     // A closed pop-up kept in the page: slid off screen, or faded out here or above.
-    if (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h) return false;
+    // Not one still fading in: the snapshot replays its opening animation from opacity 0.
+    // With no size yet (a panel still opening), nothing is on screen to test against.
+    if (view.w * view.h > 0 && (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h)) return false;
     for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
-      if (parseFloat(win.getComputedStyle(n).opacity) === 0) return false;
+      if (
+        parseFloat(win.getComputedStyle(n).opacity) === 0 &&
+        !n.getAnimations().some((a) => a.playState === "running" || a.pending)
+      ) return false;
     }
     return true;
   };
@@ -57,12 +64,19 @@ export function releaseSnapshotLocks(
     return w * h >= view.w * view.h * 0.8;
   };
   // A full-screen iframe, canvas, video or image is the page itself (a document
-  // viewer, a map), and a layer holding one that fills the view is its frame.
+  // viewer, a map), and a layer holding one that fills the view is its frame. Not
+  // over a page with text of its own: then it is a wall drawn in an iframe (consent).
   const media = "iframe, embed, object, video, canvas, img";
-  const holdsContent = (el: Element) =>
-    el.querySelector('article, main, [role="main"]') !== null ||
-    (pageText > 0 && ((el as HTMLElement).innerText ?? "").length > pageText * 0.25) ||
-    (coversView(el) && (el.matches(media) || Array.from(el.querySelectorAll(media)).some(coversView)));
+  const holdsContent = (el: Element) => {
+    const text = ((el as HTMLElement).innerText ?? "").length;
+    return (
+      el.querySelector('article, main, [role="main"]') !== null ||
+      (pageText > 0 && text > pageText * 0.25) ||
+      (pageText - text < 500 &&
+        coversView(el) &&
+        (el.matches(media) || Array.from(el.querySelectorAll(media)).some(coversView)))
+    );
+  };
 
   const roots = [doc.documentElement, doc.body];
   const doomed = new Set<Element>();
