@@ -56,7 +56,8 @@ export function savedAnswerForRetry<T extends StoredChatMessage>(
     last.stopped === true ||
     !last.content?.trim() ||
     before?.role !== "user" ||
-    before.content !== question.content
+    // The server stores the question trimmed; the screen keeps it as typed.
+    before.content?.trim() !== question.content.trim()
   ) {
     return null;
   }
