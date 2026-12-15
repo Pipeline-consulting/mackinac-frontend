@@ -61,6 +61,9 @@ import {
 } from "@/hooks/useMcppPosition";
 import { useAuth } from "@/contexts/AuthContext";
 import type { DbBillNote } from "@/data/bills";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
@@ -198,6 +201,22 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  const { isOpen: askJackOpen } = useAskJack();
+  const [shownVersionId, setShownVersionId] = useState<string | null>(null);
+  useAskJackPage(
+    "bill",
+    open && billId && !error
+      ? {
+          label: bill?.id === billId ? bill.billNumber : "this bill",
+          item: {
+            kind: "bill",
+            id: billId,
+            document_id: tab === "full-text" ? shownVersionId : null,
+            active_tab: tab,
+          },
+        }
+      : null
+  );
   // A bill from a session that has ended is marked in the header and under it (PIP-1641).
   const pastSession = nonCurrentBill(bill?.legislativeCycle);
   // The sponsor's name, in the header and the Summary tab (PIP-1522), with
@@ -372,13 +391,17 @@ export function BillDetailSheet({
       <SheetContent
         side={showExpanded ? "center" : "right"}
         className={cn(
-          "p-0 gap-0 flex flex-col overflow-hidden",
+          "p-0 gap-0 flex overflow-hidden",
           showExpanded
             ? // Below 768px the panel already fills the screen, so this must not be smaller.
               "h-[100dvh] w-full md:h-[94dvh] md:w-[min(1000px,96vw)] max-md:rounded-none max-md:border-0"
-            : "h-full w-full sm:max-w-[720px]"
+            : "h-full w-full sm:max-w-[720px]",
+          // Ask JACK sits beside the bill, so the bill keeps its width.
+          askJackOpen && (showExpanded ? "lg:w-[min(1400px,96vw)]" : "lg:max-w-[1120px]")
         )}
       >
+        {/* `relative`: the header icons belong to the bill, not to the chat beside it. */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {isLoading && (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -507,6 +530,7 @@ export function BillDetailSheet({
                       exclusionTopics={bill.relevanceExclusionTopics}
                       algoVersion={bill.relevanceAlgoVersion}
                     />
+                    <AskJackButton />
                   </div>
                   {bill.relevanceExcluded && (
                     <p className="text-xs text-muted-foreground">
@@ -1283,11 +1307,18 @@ export function BillDetailSheet({
                     isCurrentSession={bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
                     hasAnalyses={analysisDocuments.length + analyses.length > 0}
                     onShowDocuments={() => setTab("documents")}
+                    onVersionShown={setShownVersionId}
                   />
                 </TabsContent>
               </div>
             </Tabs>
           </div>
+        )}
+        </div>
+        {/* Inside the sheet: it is modal, so nothing beside it could be clicked.
+            On a small screen the chat covers the bill, the sheet's X included. */}
+        {askJackOpen && (
+          <AskJackPanel className="absolute inset-0 z-30 lg:static lg:z-auto lg:w-[400px] lg:shrink-0 lg:border-l" />
         )}
       </SheetContent>
 
