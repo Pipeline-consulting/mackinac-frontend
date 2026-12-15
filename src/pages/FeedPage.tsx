@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Loader2, Circle, SlidersHorizontal } from "lucide-react";
 
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { MAX_VISIBLE_BILLS, filterSummary } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
 import { BillCard } from "@/components/feed/BillCard";
 import { BillSearchBar } from "@/components/feed/BillSearchBar";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
@@ -419,6 +423,58 @@ export default function FeedPage() {
     };
   }, [bills, sort, allSessions]);
 
+  const { isOpen: askJackOpen } = useAskJack();
+  // An open bill has the chat inside its own window.
+  const askJackDocked = askJackOpen && !detailOpen;
+  const optionLabel = (options: readonly { value: string; label: string }[], value: string) =>
+    options.find((option) => option.value === value)?.label ?? value;
+  const onScreen = groupedBills ? groupedBills.groups.flatMap((group) => group.bills) : bills;
+  useAskJackPage(
+    "bill_list",
+    isLoading || !feedReady || error
+      ? null
+      : {
+          label: "Bill list",
+          item: {
+            kind: "bill_list",
+            filters: filterSummary([
+              ["Session", allSessions ? "all sessions" : cycle],
+              ["Search", debouncedSearch],
+              ["Chamber", chamberFilter !== "all" && chamberFilter],
+              ["Status", statusFilter !== "all" && optionLabel(BILL_STATUS_OPTIONS, statusFilter)],
+              ["Category", impactFilter !== "all" && impactFilter],
+              [
+                "Position",
+                positionFilter === "unset"
+                  ? "not set"
+                  : positionFilter === "positioned"
+                    ? "any position set"
+                    : positionFilter !== "all" && optionLabel(POSITION_OPTIONS, positionFilter),
+              ],
+              ["Priority", priorityFilter !== "all" && optionLabel(PRIORITY_OPTIONS, priorityFilter)],
+              ["Department", departmentFilter.join(", ")],
+              [
+                "Expert",
+                expertFilter === EXPERT_FILTER_ME
+                  ? "me"
+                  : expertFilter !== "all" &&
+                    experts
+                      .filter((expert) => expert.id === expertFilter)
+                      .map((expert) => `${expert.first_name} ${expert.last_name}`)[0],
+              ],
+              ["Watched only", watchFilter && "yes"],
+              ["Skipped committee", skippedCommitteeFilter && "yes"],
+              ["Personal tag", tagFilter !== "all" && userTags.find((tag) => tag.id === tagFilter)?.name],
+              ["Sponsor", sponsorFilter !== "all" && sponsorFilter],
+              ["Committee", committeeFilter !== "all" && committeeFilter],
+              ["Sorted by", sort],
+            ]),
+            total: totalCount,
+            visible_ids: onScreen.slice(0, MAX_VISIBLE_BILLS).map((bill) => bill.id),
+          },
+        }
+  );
+
   const handleSearchSubmit = (query: string) => {
     const q = query.trim();
     updateParams((params) => {
@@ -670,7 +726,7 @@ export default function FeedPage() {
   };
 
   return (
-    <div className="flex-1 overflow-auto">
+    <div className={cn("flex-1 overflow-auto", askJackDocked && "lg:pr-[400px]")}>
       <div className="px-6 pt-6 max-w-7xl mx-auto w-full space-y-4 mb-4">
         <FeedHeader
           cycle={cycle}
@@ -944,6 +1000,10 @@ export default function FeedPage() {
         expanded={detailExpanded}
         onExpandedChange={handleExpandedChange}
       />
+
+      {askJackDocked && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
+      )}
     </div>
   );
 }

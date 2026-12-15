@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ListChecks } from "lucide-react";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
 import { Button } from "@/components/ui/button";
 import {
   BillSyncStatusLine,
@@ -33,6 +34,7 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <AskJackButton />
           <Button
             asChild
             variant="outline"
