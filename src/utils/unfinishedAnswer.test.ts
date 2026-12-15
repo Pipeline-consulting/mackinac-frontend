@@ -65,4 +65,25 @@ describe("endUnfinishedAnswer", () => {
     assert.equal(ended.streamingReferences, undefined);
     assert.equal(ended.streamSteps, undefined);
   });
+
+  it("takes nothing from the abandoned answer when the earlier one has no references or text", () => {
+    // The regenerate writes its half-streamed text and references into the message itself.
+    const ended = endUnfinishedAnswer(streaming({
+      content: "New half",
+      answer: "New half",
+      references: "<a>new half ref</a>",
+      sources: [9],
+      streamingAnswer: "New half",
+      versions: [
+        { content: "", answer: "", references: null, sources: [], stopped: true },
+        { content: "New half", answer: "New half", references: "<a>new half ref</a>" },
+      ],
+      currentVersionIndex: 1,
+    }));
+    assert.equal(ended.content, "");
+    assert.equal(ended.answer, "");
+    assert.equal(ended.references, null);
+    assert.deepEqual(ended.sources, []);
+    assert.equal(ended.stopped, true);
+  });
 });

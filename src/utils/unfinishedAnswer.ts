@@ -60,15 +60,18 @@ export function endUnfinishedAnswer<T extends UnfinishedAnswerMessage>(msg: T, e
     );
   }
 
+  // All from the earlier answer, never `msg`: the regenerate has written its own
+  // half-streamed text and references there, and the earlier answer may have none.
+  const previous = versions[previousIdx];
   return {
     ...msg,
     versions,
     currentVersionIndex: previousIdx,
-    content: versions[previousIdx]?.content || msg.content,
-    answer: versions[previousIdx]?.answer || msg.answer,
-    references: versions[previousIdx]?.references || msg.references,
-    sources: versions[previousIdx]?.sources || msg.sources,
-    stopped: versions[previousIdx]?.stopped,
+    content: previous.content,
+    answer: previous.answer,
+    references: previous.references ?? null,
+    sources: previous.sources ?? [],
+    stopped: previous.stopped,
     isStreaming: false,
     // The bubble shows `streamingAnswer` before `content`: the half-written new
     // answer must go with the rest of it.

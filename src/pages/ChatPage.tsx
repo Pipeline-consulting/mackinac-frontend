@@ -494,6 +494,11 @@ export default function ChatPage() {
         message.isStreaming ? endUnfinishedAnswer(message, CHAT_INTERRUPTED_TEXT) : message
       );
       const parsedTabs = deserializeSnapshotTabs(parsedSnapshot.openTabs);
+      // Saved back as corrected now: the save below is skipped while restoring, so a
+      // later visit would roll back (and show its toast) all over again.
+      if (savedMessages.some((message) => message.isStreaming)) {
+        sessionStorage.setItem(snapshotStorageKey, JSON.stringify({ ...parsedSnapshot, messages: parsedMessages }));
+      }
 
       isRestoringSnapshotRef.current = true;
 
@@ -514,7 +519,8 @@ export default function ChatPage() {
         // A regenerate went back to the answer before it: say why the new one is gone.
         toast({
           title: "Regenerate was interrupted",
-          description: "You left the chat before the new answer arrived, so the earlier one is shown. Regenerate to try again.",
+          description:
+            "The chat was opened again before the new answer arrived, so the earlier one is shown. The new one may still be saved: reopen this chat from History to see it.",
         });
       }
       if (parsedConversationId) {
@@ -1232,11 +1238,6 @@ export default function ChatPage() {
       console.error('🔍 [loadConversationFromAPI] No user ID found');
       return;
     }
-    // An answer still streaming in the conversation being left finishes and is
-    // saved, as with New Chat; Stop here must not abort it. Here, not only in
-    // loadConversation: a starred link opens a conversation by URL, from `/` too.
-    streamAbortRef.current = null;
-    setIsLoading(false);
     setIsLoadingConversation(true);
     try {
       console.log('🔍 [loadConversationFromAPI] Starting to load conversation:', conversationId);
@@ -1279,6 +1280,12 @@ export default function ChatPage() {
         }));
         
         console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
+        // An answer still streaming in the conversation left behind finishes and is
+        // saved, as with New Chat; Stop here must not abort it. Here, not only in
+        // loadConversation: a starred link opens a conversation by URL, from `/` too.
+        // Only once it has loaded: if it fails, that answer is still on screen.
+        streamAbortRef.current = null;
+        setIsLoading(false);
         setMessages(convertedMessages);
         setConversationId(conversationId);
         setIsSharedView(sharedView);
