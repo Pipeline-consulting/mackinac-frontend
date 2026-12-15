@@ -18,7 +18,8 @@ export function prepareSnapshotHtml(html: string): string {
  * canvas, video or image, or a layer framing one (a document viewer, a map), on
  * a page with little text of its own (over an article it is a consent wall drawn
  * in an iframe). A pop-up slid off screen or faded out is closed; one still
- * opening is not (the snapshot replays its slide or fade in). A full-screen layer
+ * opening is not (the snapshot replays its slide or fade in), though the page
+ * fading or sliding in itself does not open anything. A full-screen layer
  * counts as a backdrop only beside an open dialog or a lock, and at any z-index
  * but a negative one (behind the page). A page with no pop-up keeps its own
  * overflow; `pointer-events: none` on the whole page is never meant to stay, so
@@ -45,22 +46,34 @@ export function releaseSnapshotLocks(
   if (!win || !doc.body) return { removed: 0, unlocked: 0 };
   const view = { w: win.innerWidth, h: win.innerHeight };
   const pageText = doc.body.innerText.length;
+  // Whether a time-based animation running on `n` changes one of `props`. Not a
+  // scroll-driven one: it runs for as long as the page does.
+  const animates = (n: Element, props: string[]) =>
+    n.getAnimations().some(
+      (a) =>
+        (a.playState === "running" || a.pending) &&
+        a.timeline === doc.timeline &&
+        a.effect?.getComputedTiming().endTime !== Infinity &&
+        // The snapshot's own KeyframeEffect: another window's class, so not `instanceof`.
+        ((a.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).some((k) => props.some((p) => p in k)),
+    );
   const shown = (el: Element, style: CSSStyleDeclaration) => {
     const r = el.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden")) return false;
-    // One still opening (a finite animation running on it or above) is shown: the
-    // snapshot replays its slide or fade in, from off screen or opacity 0.
-    for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
-      const opening = n.getAnimations().some(
-        (a) => (a.playState === "running" || a.pending) && a.effect?.getComputedTiming().endTime !== Infinity,
-      );
-      if (opening) return true;
+    // Still opening: the snapshot replays a pop-up moving in (it or its own fixed box,
+    // not the page, which may fade or slide in itself) or a layer fading in.
+    let moving = false;
+    for (let n: Element | null = el; n && n !== doc.documentElement && !moving; n = n.parentElement) {
+      moving = animates(n, ["transform", "translate", "top", "left", "right", "bottom", "inset"]);
+      if (win.getComputedStyle(n).position === "fixed") break;
     }
     // A closed pop-up kept in the page: slid off screen, or faded out here or above.
     // With no size yet (a panel still opening), nothing is on screen to test against.
-    if (view.w * view.h > 0 && (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h)) return false;
+    if (!moving && view.w * view.h > 0 && (r.right <= 0 || r.bottom <= 0 || r.left >= view.w || r.top >= view.h)) {
+      return false;
+    }
     for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
-      if (parseFloat(win.getComputedStyle(n).opacity) === 0) return false;
+      if (parseFloat(win.getComputedStyle(n).opacity) === 0 && !animates(n, ["opacity"])) return false;
     }
     return true;
   };
