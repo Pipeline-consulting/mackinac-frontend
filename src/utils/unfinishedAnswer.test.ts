@@ -44,6 +44,8 @@ describe("endUnfinishedAnswer", () => {
     const ended = endUnfinishedAnswer(streaming({
       content: "",
       streamingAnswer: "New part",
+      streamingReferences: "<a>new ref</a>",
+      streamSteps: ["Searching"],
       versions: [
         { content: "Old answer", answer: "Old answer", references: "<a>ref</a>", sources: [1], stopped: true },
         { content: "" },
@@ -58,5 +60,9 @@ describe("endUnfinishedAnswer", () => {
     assert.equal(ended.stopped, true);
     assert.equal(ended.versions?.length, 1);
     assert.equal(ended.currentVersionIndex, 0);
+    // The half-written new answer goes too: the bubble shows `streamingAnswer` first.
+    assert.equal(ended.streamingAnswer, undefined);
+    assert.equal(ended.streamingReferences, undefined);
+    assert.equal(ended.streamSteps, undefined);
   });
 });

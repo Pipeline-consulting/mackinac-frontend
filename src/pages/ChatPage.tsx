@@ -501,19 +501,21 @@ export default function ChatPage() {
         setMessages(parsedMessages);
       }
       const interrupted = parsedMessages[parsedMessages.length - 1];
-      if (savedMessages[savedMessages.length - 1]?.isStreaming) {
-        if (interrupted.failed) {
-          // The server may save that answer still: look for it (see below).
-          if (parsedConversationId) {
-            setAwaitedAnswer({ messageId: interrupted.id, conversationId: parsedConversationId });
-          }
-        } else {
-          // A regenerate went back to the answer before it: say why the new one is gone.
-          toast({
-            title: "Regenerate was interrupted",
-            description: "You left the chat before the new answer arrived, so the earlier one is shown. Regenerate to try again.",
-          });
-        }
+      const wasStreaming = savedMessages[savedMessages.length - 1]?.isStreaming === true;
+      // The server may save that answer still: look for it (see below). Also when this
+      // copy already holds the notice: the page saved it after an earlier restore.
+      if (
+        parsedConversationId &&
+        interrupted?.failed &&
+        (wasStreaming || interrupted.errorText === CHAT_INTERRUPTED_TEXT)
+      ) {
+        setAwaitedAnswer({ messageId: interrupted.id, conversationId: parsedConversationId });
+      } else if (wasStreaming && !interrupted.failed) {
+        // A regenerate went back to the answer before it: say why the new one is gone.
+        toast({
+          title: "Regenerate was interrupted",
+          description: "You left the chat before the new answer arrived, so the earlier one is shown. Regenerate to try again.",
+        });
       }
       if (parsedConversationId) {
         setConversationId(parsedConversationId);
@@ -1230,6 +1232,11 @@ export default function ChatPage() {
       console.error('🔍 [loadConversationFromAPI] No user ID found');
       return;
     }
+    // An answer still streaming in the conversation being left finishes and is
+    // saved, as with New Chat; Stop here must not abort it. Here, not only in
+    // loadConversation: a starred link opens a conversation by URL, from `/` too.
+    streamAbortRef.current = null;
+    setIsLoading(false);
     setIsLoadingConversation(true);
     try {
       console.log('🔍 [loadConversationFromAPI] Starting to load conversation:', conversationId);
@@ -1424,11 +1431,6 @@ export default function ChatPage() {
     
     // Close history drawer as soon as a conversation is selected.
     setIsHistoryPanelOpen(false);
-
-    // An answer still streaming in the conversation being left finishes and is
-    // saved, as with New Chat; Stop here must not abort it.
-    streamAbortRef.current = null;
-    setIsLoading(false);
 
     // Update URL FIRST, before loading data
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);

@@ -22,6 +22,8 @@ export interface UnfinishedAnswerMessage {
   stopped?: boolean;
   isStreaming?: boolean;
   streamingAnswer?: string;
+  streamingReferences?: string;
+  streamSteps?: readonly string[];
   failed?: boolean;
   errorText?: string;
   versions?: AnswerVersion[];
@@ -68,5 +70,10 @@ export function endUnfinishedAnswer<T extends UnfinishedAnswerMessage>(msg: T, e
     sources: versions[previousIdx]?.sources || msg.sources,
     stopped: versions[previousIdx]?.stopped,
     isStreaming: false,
+    // The bubble shows `streamingAnswer` before `content`: the half-written new
+    // answer must go with the rest of it.
+    streamingAnswer: undefined,
+    streamingReferences: undefined,
+    streamSteps: undefined,
   };
 }
