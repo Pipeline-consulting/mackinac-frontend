@@ -68,6 +68,7 @@ import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
 import { isSameLink, isSaveableLink } from "@/utils/savedLinks";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
 import { savedAnswerForRetry } from "@/utils/savedAnswerForRetry";
+import { CHAT_ERROR_FALLBACK, endUnfinishedAnswer, failStreamingMessage } from "@/utils/unfinishedAnswer";
 
 /** The text of a markdown node, its formatted parts (emphasis, code) included. */
 type HastNode = { type: string; value?: string; children?: HastNode[] };
@@ -189,22 +190,22 @@ function stopStreamingMessage(msg: Message): Message {
 /** A file uploaded to this app, as opposed to a file or page on another website. */
 const isUploadedFile = (url: string | undefined) => isUploadedFileUrl(url, env.VITE_SUPABASE_URL);
 
-const CHAT_ERROR_FALLBACK = 'An error occurred while processing your message. Please try again.';
+// A chat page opened again mid-answer has no stream attached (PIP-1665).
+const CHAT_INTERRUPTED_TEXT =
+  'This answer stopped updating when you left the chat or opened it in another tab. Try again to show it if it has finished, or to ask again.';
+// When a chat opened again mid-answer looks for that answer on the server:
+// right away, then while a long answer may still be finishing (about a minute).
+const AWAITED_ANSWER_CHECK_DELAYS_MS = [0, 5_000, 10_000, 15_000, 30_000];
 
-/**
- * A streaming answer whose request failed: keep what arrived, say why under
- * it, and offer a retry. The error is not written into the answer itself.
- */
-function failStreamingMessage(msg: Message, error?: string): Message {
-  return {
-    ...msg,
-    content: msg.streamingAnswer || '',
-    streamingAnswer: undefined,
-    isStreaming: false,
-    failed: true,
-    errorText: error || CHAT_ERROR_FALLBACK,
-  };
-}
+/** A failed answer the server saved after all, shown as if it had arrived (PIP-1642). */
+const withSavedAnswer = (msg: Message, answer: { content: string; sources?: unknown[] }): Message => ({
+  ...msg,
+  ...finalAnswerFields({ answer: answer.content, sources: answer.sources }),
+  streamingAnswer: undefined,
+  isStreaming: false,
+  failed: false,
+  errorText: undefined,
+});
 
 type ConversationHistoryItem = {
   id: string;
@@ -322,6 +323,11 @@ export default function ChatPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
+  // For checks that run after a delay and must see the messages as they are then.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  // An answer this page was opened again in the middle of (PIP-1665).
+  const [awaitedAnswer, setAwaitedAnswer] = useState<{ messageId: string; conversationId: string } | null>(null);
   const agNotices = useMemo(() => agOpinionNoticesByMessage(messages), [messages]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -476,17 +482,46 @@ export default function ChatPage() {
         return;
       }
 
-      const parsedMessages = Array.isArray(parsedSnapshot.messages)
+      const savedMessages = Array.isArray(parsedSnapshot.messages)
         ? parsedSnapshot.messages
             .map((message) => deserializeSnapshotMessage(message))
             .filter((message): message is Message => message !== null)
         : [];
+      // The snapshot was taken mid-answer (the page remounted, or a second tab
+      // copied it). That stream belongs to the old page, so this one must not
+      // spin forever waiting for it (PIP-1665).
+      const parsedMessages = savedMessages.map((message) =>
+        message.isStreaming ? endUnfinishedAnswer(message, CHAT_INTERRUPTED_TEXT) : message
+      );
       const parsedTabs = deserializeSnapshotTabs(parsedSnapshot.openTabs);
+      // Saved back as corrected now: the save below is skipped while restoring, so a
+      // later visit would roll back (and show its toast) all over again.
+      if (savedMessages.some((message) => message.isStreaming)) {
+        sessionStorage.setItem(snapshotStorageKey, JSON.stringify({ ...parsedSnapshot, messages: parsedMessages }));
+      }
 
       isRestoringSnapshotRef.current = true;
 
       if (parsedMessages.length > 0) {
         setMessages(parsedMessages);
+      }
+      const interrupted = parsedMessages[parsedMessages.length - 1];
+      const wasStreaming = savedMessages[savedMessages.length - 1]?.isStreaming === true;
+      // The server may save that answer still: look for it (see below). Also when this
+      // copy already holds the notice: the page saved it after an earlier restore.
+      if (
+        parsedConversationId &&
+        interrupted?.failed &&
+        (wasStreaming || interrupted.errorText === CHAT_INTERRUPTED_TEXT)
+      ) {
+        setAwaitedAnswer({ messageId: interrupted.id, conversationId: parsedConversationId });
+      } else if (wasStreaming && !interrupted.failed) {
+        // A regenerate went back to the answer before it: say why the new one is gone.
+        toast({
+          title: "Regenerate was interrupted",
+          description:
+            "The chat was opened again before the new answer arrived, so the earlier one is shown. The new one may still be saved: reopen this chat from History to see it.",
+        });
       }
       if (parsedConversationId) {
         setConversationId(parsedConversationId);
@@ -512,7 +547,48 @@ export default function ChatPage() {
         isRestoringSnapshotRef.current = false;
       }, 0);
     }
-  }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey]);
+  }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey, toast]);
+
+  // The answer a chat opened again mid-answer was waiting for (PIP-1665). The
+  // old page's request may still be running, so look for the saved answer a few
+  // times. It stops once the notice is no longer the last message (Try again, a
+  // new question, another chat) or the page closes.
+  useEffect(() => {
+    if (!awaitedAnswer || !user?.id) return;
+    const { messageId, conversationId: awaitedConversationId } = awaitedAnswer;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const check = async (attempt: number) => {
+      const screen = messagesRef.current;
+      const index = screen.length - 1;
+      if (cancelled || screen[index]?.id !== messageId || !screen[index].failed) return;
+      try {
+        const saved = await api.getConversation(user.id, awaitedConversationId);
+        const answer = savedAnswerForRetry(saved?.messages ?? [], screen, index);
+        if (answer) {
+          if (!cancelled) {
+            setMessages(prev => prev.map(msg =>
+              msg.id === messageId && msg.failed ? withSavedAnswer(msg, answer) : msg
+            ));
+          }
+          return;
+        }
+      } catch (error) {
+        console.warn("[ChatPage] Could not check for a saved answer:", error);
+      }
+      const next = attempt + 1;
+      if (!cancelled && next < AWAITED_ANSWER_CHECK_DELAYS_MS.length) {
+        timer = setTimeout(() => check(next), AWAITED_ANSWER_CHECK_DELAYS_MS[next]);
+      }
+    };
+
+    timer = setTimeout(() => check(0), AWAITED_ANSWER_CHECK_DELAYS_MS[0]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [awaitedAnswer, user?.id]);
 
   const resetToNewChat = useCallback(() => {
     setMessages([]);
@@ -1204,6 +1280,12 @@ export default function ChatPage() {
         }));
         
         console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
+        // An answer still streaming in the conversation left behind finishes and is
+        // saved, as with New Chat; Stop here must not abort it. Here, not only in
+        // loadConversation: a starred link opens a conversation by URL, from `/` too.
+        // Only once it has loaded: if it fails, that answer is still on screen.
+        streamAbortRef.current = null;
+        setIsLoading(false);
         setMessages(convertedMessages);
         setConversationId(conversationId);
         setIsSharedView(sharedView);
@@ -1356,11 +1438,6 @@ export default function ChatPage() {
     
     // Close history drawer as soon as a conversation is selected.
     setIsHistoryPanelOpen(false);
-
-    // An answer still streaming in the conversation being left finishes and is
-    // saved, as with New Chat; Stop here must not abort it.
-    streamAbortRef.current = null;
-    setIsLoading(false);
 
     // Update URL FIRST, before loading data
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
@@ -1911,14 +1988,7 @@ export default function ChatPage() {
         const saved = await api.getConversation(user.id, conversationId);
         const answer = savedAnswerForRetry(saved?.messages ?? [], messages, index);
         if (answer) {
-          setMessages(prev => prev.map(msg => msg.id === messageId ? {
-            ...msg,
-            ...finalAnswerFields({ answer: answer.content, sources: answer.sources }),
-            streamingAnswer: undefined,
-            isStreaming: false,
-            failed: false,
-            errorText: undefined,
-          } : msg));
+          setMessages(prev => prev.map(msg => msg.id === messageId ? withSavedAnswer(msg, answer) : msg));
           return;
         }
       } catch (error) {
@@ -2100,29 +2170,7 @@ export default function ChatPage() {
             console.error('Regeneration error:', error);
             setMessages(prev => prev.map(msg => {
               if (msg.id === messageId) {
-                // Remove the failed version
-                const versions = msg.versions?.slice(0, -1) || [];
-                const previousIdx = versions.length - 1;
-                // The retry of a failed answer failed too: no earlier answer
-                // to go back to, so show the failure again.
-                if (previousIdx < 0) {
-                  return failStreamingMessage(
-                    { ...msg, versions: undefined, currentVersionIndex: undefined },
-                    error
-                  );
-                }
-
-                return {
-                  ...msg,
-                  versions,
-                  currentVersionIndex: previousIdx,
-                  content: versions[previousIdx]?.content || msg.content,
-                  answer: versions[previousIdx]?.answer || msg.answer,
-                  references: versions[previousIdx]?.references || msg.references,
-                  sources: versions[previousIdx]?.sources || msg.sources,
-                  stopped: versions[previousIdx]?.stopped,
-                  isStreaming: false
-                };
+                return endUnfinishedAnswer(msg, error);
               }
               return msg;
             }));
