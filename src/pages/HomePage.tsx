@@ -18,6 +18,10 @@ import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
 import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
 import { SaveToProjectDialog, type SaveTarget } from "../components/feed/SaveToProjectDialog";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { filterSummary, libraryDocPage, libraryListIds } from "@/lib/askJack";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
@@ -446,6 +450,37 @@ export default function HomePage() {
   );
 
   const hasOpenTabs = openTabs.length > 0;
+
+  // Recently viewed shows neither the reader nor this list.
+  const browsing = libraryMode !== 'recent';
+  const { isOpen: askJackOpen } = useAskJack();
+  const readingTab = browsing ? openTabs.find((tab) => tab.id === activeTabId) : undefined;
+  useAskJackPage("library_doc", readingTab ? libraryDocPage(readingTab.id, readingTab.title) : null);
+  useAskJackPage(
+    "library_list",
+    !browsing || loading
+      ? null
+      : {
+          label: "Library list",
+          item: {
+            kind: "library_list",
+            filters: filterSummary([
+              ["Source", sources.find((source) => source.id === selectedSource)?.name],
+              ["Search", isSearching && searchQuery],
+              // A search covers the whole source, whatever is picked below it.
+              ["Department", !isSearching && isMACSource && selectedDepartment],
+              ["Bureau", !isSearching && isMACSource && selectedBureau],
+              ["Chapter", !isSearching && isMCLSource && selectedChapter],
+              ["Act", !isSearching && isMCLSource && selectedStatute],
+              ["Section", !isSearching && isMCLSource && selectedSection],
+              ["Page", totalPages > 1 && `${currentPage} of ${totalPages}`],
+            ]),
+            // A list that failed to load keeps the last count.
+            total: filteredRegulations.length > 0 ? totalCount : 0,
+            visible_ids: libraryListIds(filteredRegulations.map((doc) => doc.id)),
+          },
+        }
+  );
   
   // Document list with pagination component for reuse
   const DocumentListWithPagination = () => (
@@ -488,11 +523,12 @@ export default function HomePage() {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <div className={cn("h-screen flex flex-col bg-background", askJackOpen && "lg:pr-[400px]")}>
       {/* Header */}
       <div className="px-6 pt-6 max-w-7xl mx-auto w-full">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
+          {(browsing || askJackOpen) && <AskJackButton />}
         </div>
       </div>
       <div className="border-b">
@@ -514,7 +550,13 @@ export default function HomePage() {
           <>
             {/* Left Panel - Navigation (+ document list when doc viewer is open) */}
             {(isMACSource || isMCLSource) && (
-              <div className="w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden">
+              <div
+                className={cn(
+                  "w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden",
+                  // Beside the chat, a smaller screen has room for the document only.
+                  askJackOpen && hasOpenTabs && "hidden min-[1440px]:block"
+                )}
+              >
                 {isMACSource && (
                   <MACNavigation
                     departments={macDepartments}
@@ -616,6 +658,10 @@ export default function HomePage() {
           target={bulkSaveTarget}
           onSave={() => toast.success('Saved to project')}
         />
+      )}
+
+      {askJackOpen && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
       )}
     </div>
   );

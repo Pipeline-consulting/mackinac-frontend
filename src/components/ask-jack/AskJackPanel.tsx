@@ -222,7 +222,13 @@ export function AskJackPanel({ className }: { className?: string }) {
           onSubmit={() => ask(chat.draft)}
           onStop={chat.stop}
           isLoading={isLoading}
-          placeholder={page?.item.kind === "bill" ? "Ask about this bill..." : "Ask JACK..."}
+          placeholder={
+            page?.item.kind === "bill"
+              ? "Ask about this bill..."
+              : page?.item.kind === "library_doc"
+                ? "Ask about this document..."
+                : "Ask JACK..."
+          }
           showWebSearch
           webSearchEnabled={chat.webSearch}
           onWebSearchToggle={chat.toggleWebSearch}
