@@ -10,7 +10,7 @@ interface AskJackPanelValue {
   available: boolean;
   isOpen: boolean;
   setOpen: (open: boolean) => void;
-  /** What is on screen now: an open bill, else the list behind it. */
+  /** What is on screen now: an open bill or document, else the list behind it. */
   page: AskJackPage | null;
   setPage: (slot: Slot, page: AskJackPage | null) => void;
 }
@@ -32,7 +32,7 @@ export function AskJackProvider({ children }: { children: ReactNode }) {
       available: enabled,
       isOpen: enabled && open,
       setOpen,
-      page: pages.bill ?? pages.bill_list ?? null,
+      page: pages.bill ?? pages.library_doc ?? pages.bill_list ?? pages.library_list ?? null,
       setPage: (slot, page) => setPages((prev) => ({ ...prev, [slot]: page })),
     }),
     [enabled, open, pages]

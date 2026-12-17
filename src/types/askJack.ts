@@ -17,6 +17,18 @@ export type AskJackItem =
       total: number;
       /** In screen order, at most `MAX_VISIBLE_BILLS`. */
       visible_ids: string[];
+    }
+  | {
+      /** Any document the Library opens: a law, rule, opinion, article, analysis or bill text. */
+      kind: "library_doc";
+      id: string;
+    }
+  | {
+      kind: "library_list";
+      filters: string;
+      total: number;
+      /** In screen order. The list shows fewer than the Research API's limit of 25. */
+      visible_ids: string[];
     };
 
 /** An item with the name the panel shows for it. */
