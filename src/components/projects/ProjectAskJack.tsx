@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ExternalLink, Eye, FileText, History, Loader2, SquarePen, ThumbsDown, ThumbsUp } from "lucide-react";
 import { AskJackMessageList } from "@/components/ask-jack/AskJackMessageList";
@@ -41,7 +41,7 @@ interface DocumentChange {
 
 export interface ProjectAskJackProps {
   project: { id: string; title: string };
-  openedDocument: { id: string; title: string } | null;
+  openedDocument: { id: string; title: string; content?: string } | null;
   openedDocumentVersions: DocumentVersionListItem[];
   onDocumentUpdated: (update: DocumentChange & { changeSummary: string }) => void;
   onVersionRestored: (update: DocumentChange) => void;
@@ -56,6 +56,11 @@ export interface ProjectAskJackProps {
   /** Resolves when the editor's last change is saved, so JACK reads what is on screen. */
   whenSaved?: () => Promise<unknown> | undefined;
 }
+
+/** How long a question waits for the editor's save before it is sent anyway. */
+const SAVE_WAIT_MS = 3000;
+/** When to look for an edit after Stop: the save can finish after the answer was cut off. */
+const STOPPED_EDIT_CHECKS_MS = [2000, 7000];
 
 function toProposal(action: TaskProposalAction, fromHistory: boolean | undefined): TaskProposal {
   return {
@@ -95,8 +100,16 @@ export function ProjectAskJack({
   const [commentText, setCommentText] = useState("");
   const [savingComment, setSavingComment] = useState(false);
 
+  // Versions the page already shows, so an edit is applied once.
+  const knownVersions = useRef(new Set<string>());
+  versions.forEach((version) => knownVersions.current.add(version.id));
+  // What the editor shows now, for the check after Stop.
+  const shownContent = useRef<string | undefined>(undefined);
+  shownContent.current = openedDocument?.content;
+
   const applyAction = (action: AssistantChatAction) => {
     if (action.type !== "document_update") return;
+    knownVersions.current.add(action.version.id);
     onDocumentUpdated({
       documentId: action.document_id,
       content: action.updated_content,
@@ -145,9 +158,57 @@ export function ProjectAskJack({
   const ask = async (question: string) => {
     if (!question.trim() || chat.isLoading) return;
     follow.toEnd();
-    // JACK reads the saved document, so the last keystrokes must be in it.
-    await whenSaved?.();
+    // JACK reads the saved document, so the last keystrokes should be in it.
+    // A save that fails or hangs must not swallow the question: it is sent
+    // anyway, and JACK answers from the last saved text.
+    await Promise.race([
+      Promise.resolve(whenSaved?.()).catch((error) => console.error("The document's save failed:", error)),
+      new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS)),
+    ]);
     chat.send(question, page);
+  };
+
+  const stopTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => stopTimers.current.forEach(clearTimeout), []);
+
+  /** An edit JACK saved that this page was never told about. */
+  const applyUnseenEdit = async (documentId: string) => {
+    const { data, error } = await supabase
+      .from("project_document_versions")
+      .select("id, version_number, content, change_description")
+      .eq("document_id", documentId)
+      .order("version_number", { ascending: false })
+      .limit(1);
+    const latest = data?.[0];
+    if (error || !latest || knownVersions.current.has(latest.id)) return;
+    knownVersions.current.add(latest.id);
+    const content = latest.content ?? "";
+    // The editor already has it: nothing to tell.
+    if (content === shownContent.current) return;
+    onDocumentUpdated({
+      documentId,
+      content,
+      wordCount: content.trim().split(/\s+/).filter(Boolean).length,
+      versionId: latest.id,
+      versionNumber: latest.version_number,
+      changeSummary: latest.change_description ?? "",
+    });
+    toast({
+      title: "Document updated",
+      description: `JACK had already saved version ${latest.version_number} when you stopped it.`,
+    });
+  };
+
+  // Stop ends the answer, not an edit that is already being saved, and the
+  // stopped answer never tells this page about it.
+  const stop = () => {
+    chat.stop();
+    const documentId = openedDocument?.id;
+    if (!documentId) return;
+    stopTimers.current.forEach(clearTimeout);
+    stopTimers.current = STOPPED_EDIT_CHECKS_MS.map((delay) =>
+      setTimeout(() => void applyUnseenEdit(documentId), delay)
+    );
   };
 
   const restoreVersion = async (version: DocumentVersionListItem) => {
@@ -439,7 +500,7 @@ export function ProjectAskJack({
           value={chat.draft}
           onChange={chat.setDraft}
           onSubmit={() => void ask(chat.draft)}
-          onStop={chat.stop}
+          onStop={stop}
           isLoading={chat.isLoading}
           placeholder={openedDocument ? "Ask or edit this document…" : "Ask about this project…"}
           showWebSearch
