@@ -2,6 +2,31 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.50 (2026-12-22)
+
+### Highlights
+- **Two gaps in the new project chat are closed (PIP-1674 follow-up, New UI testers only):** Review of the project chat found two cases where the screen and the document could disagree. If the editor's save failed or hung, the question was never sent and nothing was shown; it is now sent after at most 3 seconds, and JACK answers from the last saved text. And pressing Stop after JACK had started saving an edit left the editor on the old text until a reload, with no "saved" message; the chat now checks 2 and 7 seconds after Stop for a version it was not told about, puts it in the editor and says so. Touched: `src/components/projects/ProjectAskJack.tsx`.
+- **The project chat runs on the Ask JACK agent (PIP-1674, New UI testers only):** The chat on a project's page was a separate, older assistant: it could not search Michigan law, showed no sources, did not stream and forgot the chat on reload. With the New UI switch on, the same left panel now shows a chat on the Ask JACK agent. Answers stream with steps, Stop, Try again, New chat, a Sources list and a web search switch. JACK can search the library and read the text of the project's linked laws. The chat is saved: it is in chat history under the project's name and is shown again when the project is opened again in the same browser. What the old chat did is kept: JACK edits the open document (saved as a new version, with the "Applied" badge), the version menu restores a version, a task draft shows as a card with Approve, Reject and the repeat options, the Output template menu, and thumbs up and down with a comment. The page sends ids only (`page_context` kind `project`); JACK reads the saved document, so the chat waits for the editor's last save before it sends. The paperclip is not in the new chat: in the old one it uploaded a file the assistant never received. A task card from an earlier visit shows without Approve, so a task is not created twice. Everyone else keeps the old chat, unchanged. Needs backend PIP-1674 (steps 1 and 2). Touched: `src/components/projects/ProjectAskJack.tsx` and `TaskProposalCard.tsx` (new), `src/components/ask-jack/AskJackMessageList.tsx` (the panel's message list, moved out to be shared), `src/hooks/useAskJackChat.ts`, `src/hooks/useFollowAnswer.ts`, `src/lib/askJack.ts`, `src/types/askJack.ts`, `src/pages/ProjectDetailPage.tsx`.
+- **Ask JACK in the Library (PIP-1090, New UI testers only):** The Ask JACK panel from the Bills page now also opens on the Library page and on a full document page. JACK knows the open law, rule, opinion, article, analysis or bill text, so "What does this say in plain words?" is enough. With no document open it knows the list on screen and its filters. Beside an open document, the Library's left column hides while the chat is open on screens narrower than 1440px. The Recently viewed tab has no button, because it has nothing to ask about. A chat goes on when moving between Bills and the Library. With the switch off nothing changes. Needs the Research API release that accepts `library_doc` and `library_list`; before it, JACK answers without knowing what is on screen.
+
+### Technical details
+- Full commit range: `v0.3.49..v0.3.50`
+- Diff summary: 14 files changed, 1214 insertions(+), 180 deletions(-). No migration and no edge function change.
+- Everything in this release is behind the New UI switch (`useNewUI`, `VITE_NEW_UI_EMAILS`). With the switch off, or for a user who is not a tester, the Library and the project page are as before, and the old project chat (`src/components/ChatPanel.tsx`) is not changed.
+- PIP-1090 (Library): `src/pages/HomePage.tsx` and `src/pages/RegulationDetailsPage.tsx` register what they show (`library_doc`, `library_list`) and mount the Ask JACK button and panel.
+- PIP-1674 (project chat): new `src/components/projects/ProjectAskJack.tsx` and `TaskProposalCard.tsx`; `src/pages/ProjectDetailPage.tsx` shows it in the left panel when the switch is on. The panel's message list moved to `src/components/ask-jack/AskJackMessageList.tsx` and `src/hooks/useFollowAnswer.ts` so both chats use it. `src/hooks/useAskJackChat.ts` takes two optional settings: `onAction` (a document edit or a task draft from the `final` frame) and `storageKey` (the chat's id is kept in `localStorage` per user and project and loaded again with `api.getConversation`).
+- The page sends ids only (`page_context` kind `project`): the Research API reads the saved document, so the chat waits up to 3 seconds for the editor's last save before it sends.
+
+### Commits
+- `45188d6` - PIP-1090: Ask JACK in the Library, for New UI testers
+- `7c06a24` - PIP-1674: the project chat runs on the Ask JACK agent (New UI testers only)
+- `8e95d6a` - PIP-1674: project chat sends the question when a save fails, and shows an edit made before Stop
+
+### Deployment notes
+- Pairs with backend v0.3.52, which accepts the `library_doc`, `library_list` and `project` kinds and the project tools. Merge the backend first. Until it ships, a tester's Ask JACK in the Library answers without knowing what is open, and the new project chat answers but cannot edit.
+- No migration. Merging to `main` still runs "Deploy Supabase production", which redeploys the edge functions: boot-check them afterwards (OPTIONS returns 200).
+- No new environment variable. `VITE_NEW_UI_EMAILS` is already set on production.
+
 ## v0.3.49 (2026-12-16)
 
 ### Highlights
