@@ -38,7 +38,26 @@ export function askJackTitle(label: string, question: string): string {
   return label ? `${label}: ${short}` : short;
 }
 
+/** A project and the document open in it, for the project chat (PIP-1674). */
+export function projectPage(
+  project: { id: string; title: string },
+  document: { id: string; title: string } | null,
+  templateId: string | null
+): AskJackPage {
+  const name = `the project "${project.title || "Untitled"}"`;
+  const label = document ? `"${document.title || "Untitled"}" in ${name}` : name;
+  return {
+    label: label.length > 160 ? `${label.slice(0, 160).trimEnd()}...` : label,
+    item: { kind: "project", id: project.id, document_id: document?.id ?? null, template_id: templateId },
+  };
+}
+
 export function starterQuestions(page: AskJackPage | null): string[] {
+  if (page?.item.kind === "project") {
+    return page.item.document_id
+      ? ["Summarize this document", "What do my sources say that this document leaves out?"]
+      : ["What is in this project?", "What has Mackinac written about this topic?"];
+  }
   if (page?.item.kind === "bill") {
     return ["What does this bill do?", "Which laws does it change?", "Should we support or oppose it?"];
   }

@@ -16,6 +16,8 @@ import { AutomationCreateForm } from "@/components/projects/AutomationCreateForm
 import { RecurringEditPanel } from "@/components/projects/RecurringEditPanel";
 import { AddFileDialog, type TabType as AddFileTab } from "@/components/projects/AddFileDialog";
 import { ChatPanel } from "@/components/ChatPanel";
+import { ProjectAskJack } from "@/components/projects/ProjectAskJack";
+import { useNewUI } from "@/hooks/useNewUI";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
 import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
 import { useResourceTabs } from "@/hooks/useResourceTabs";
@@ -192,6 +194,11 @@ export default function ProjectDetailPage() {
   );
   const [isSaving, setIsSaving] = useState(false);
   const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The save of the editor's last change. The new project chat waits for it,
+  // because JACK reads the saved document, not the text in the browser.
+  const pendingSaveRef = useRef<Promise<unknown> | undefined>(undefined);
+  // Testers of the new UI get the project chat on the Ask JACK agent (PIP-1674).
+  const { enabled: newProjectChat } = useNewUI();
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
   const [newFolderTrigger, setNewFolderTrigger] = useState(0);
 
@@ -1509,32 +1516,60 @@ export default function ProjectDetailPage() {
               <div
                 className={`absolute inset-0 ${leftPanelTab === "assistant" ? "" : "hidden"}`}
               >
-                <ChatPanel
-                  isCollapsed={false}
-                  onToggle={() => setIsProjectChatCollapsed(true)}
-                  projectId={project.id}
-                  openedDocument={openedDocumentForChat}
-                  openedDocumentVersions={openedDocumentVersions}
-                  onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
-                    applyRemoteDocumentUpdate(documentId, {
-                      content,
-                      wordCount,
-                      versionId,
-                      versionNumber,
-                      changeDescription: changeSummary,
-                    });
-                  }}
-                  onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
-                    applyRemoteDocumentUpdate(documentId, {
-                      content,
-                      wordCount,
-                      versionId,
-                      versionNumber,
-                      changeDescription: `Restored version`,
-                    });
-                  }}
-                  onTaskProposalApproved={handleApproveTaskProposal}
-                />
+                {newProjectChat ? (
+                  <ProjectAskJack
+                    project={project}
+                    openedDocument={openedDocumentForChat}
+                    openedDocumentVersions={openedDocumentVersions}
+                    onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: changeSummary,
+                      });
+                    }}
+                    onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: `Restored version`,
+                      });
+                    }}
+                    onTaskProposalApproved={handleApproveTaskProposal}
+                    whenSaved={() => pendingSaveRef.current}
+                  />
+                ) : (
+                  <ChatPanel
+                    isCollapsed={false}
+                    onToggle={() => setIsProjectChatCollapsed(true)}
+                    projectId={project.id}
+                    openedDocument={openedDocumentForChat}
+                    openedDocumentVersions={openedDocumentVersions}
+                    onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: changeSummary,
+                      });
+                    }}
+                    onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: `Restored version`,
+                      });
+                    }}
+                    onTaskProposalApproved={handleApproveTaskProposal}
+                  />
+                )}
               </div>
               <div
                 className={`absolute inset-0 overflow-hidden ${leftPanelTab === "assistant" ? "hidden" : ""}`}
@@ -1596,7 +1631,7 @@ export default function ProjectDetailPage() {
                   allTags={getAllTags()}
                   onClose={() => closeTab(activeTab.id)}
                   onContentChange={(docId, content) => {
-                    updateDocument(docId, { content, status: "complete" });
+                    pendingSaveRef.current = updateDocument(docId, { content, status: "complete" });
                     setIsSaving(true);
                     if (savingTimerRef.current) clearTimeout(savingTimerRef.current);
                     savingTimerRef.current = setTimeout(() => setIsSaving(false), 1500);

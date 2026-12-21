@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { askJackTitle, filterSummary, libraryDocPage, libraryListIds, starterQuestions } from "./askJack.ts";
+import {
+  askJackTitle,
+  filterSummary,
+  libraryDocPage,
+  libraryListIds,
+  projectPage,
+  starterQuestions,
+} from "./askJack.ts";
 
 describe("askJack", () => {
   it("lists only the filters that are on", () => {
@@ -49,5 +56,18 @@ describe("askJack", () => {
     // A row without an id gets a random number on the Library page.
     assert.equal(libraryDocPage("0.7261", "A law"), null);
     assert.deepEqual(libraryListIds(["0.7261", "65a1b2c3d4e5f60718293a4b"]), ["65a1b2c3d4e5f60718293a4b"]);
+  });
+
+  it("names a project and the document open in it", () => {
+    const project = { id: "p1", title: "School aid" };
+    assert.deepEqual(projectPage(project, null, null), {
+      label: 'the project "School aid"',
+      item: { kind: "project", id: "p1", document_id: null, template_id: null },
+    });
+    const open = projectPage(project, { id: "d1", title: "Draft memo" }, "t1");
+    assert.equal(open.label, '"Draft memo" in the project "School aid"');
+    assert.deepEqual(open.item, { kind: "project", id: "p1", document_id: "d1", template_id: "t1" });
+    assert.ok(starterQuestions(open).includes("Summarize this document"));
+    assert.ok(!starterQuestions(projectPage(project, null, null)).includes("Summarize this document"));
   });
 });
