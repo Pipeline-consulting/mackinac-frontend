@@ -17,6 +17,26 @@ export type AskJackItem =
       total: number;
       /** In screen order, at most `MAX_VISIBLE_BILLS`. */
       visible_ids: string[];
+    }
+  | {
+      /** Any document the Library opens: a law, rule, opinion, article, analysis or bill text. */
+      kind: "library_doc";
+      id: string;
+    }
+  | {
+      kind: "library_list";
+      filters: string;
+      total: number;
+      /** In screen order. The list shows fewer than the Research API's limit of 25. */
+      visible_ids: string[];
+    }
+  | {
+      /** A project, with the document open in it (PIP-1674). The project chat only. */
+      kind: "project";
+      id: string;
+      document_id: string | null;
+      /** The output template chosen in the project chat. */
+      template_id: string | null;
     };
 
 /** An item with the name the panel shows for it. */

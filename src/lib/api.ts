@@ -162,6 +162,10 @@ export interface ConversationMessageRecord {
   metadata?: Record<string, any>;
   /** Set by the backend on an answer the user stopped (PIP-1415). */
   stopped?: boolean;
+  /** What was on screen when the question was asked (PIP-1090). */
+  page_context?: { label?: string; items?: unknown[] };
+  /** A document edit or a task draft from the project chat (PIP-1674). */
+  action?: unknown;
 }
 
 export interface ConversationDetailResponse {

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { askJackTitle, filterSummary, starterQuestions } from "./askJack.ts";
+import {
+  askJackTitle,
+  filterSummary,
+  libraryDocPage,
+  libraryListIds,
+  projectPage,
+  starterQuestions,
+} from "./askJack.ts";
 
 describe("askJack", () => {
   it("lists only the filters that are on", () => {
@@ -31,5 +38,36 @@ describe("askJack", () => {
       }).length,
       3
     );
+  });
+
+  it("names an open Library document, whichever kind of id it has", () => {
+    const mongo = "65a1b2c3d4e5f60718293a4b";
+    assert.deepEqual(libraryDocPage(mongo, "257.32b Moped defined. (Score: 2.31)"), {
+      label: "257.32b Moped defined.",
+      item: { kind: "library_doc", id: mongo },
+    });
+    const uuid = "99bd27a1-9274-4d13-9891-3b8370bd4a32";
+    assert.equal(libraryDocPage(uuid, "x".repeat(80))?.label, `${"x".repeat(60)}...`);
+    assert.equal(libraryDocPage(uuid, " ")?.label, "this document");
+    assert.equal(starterQuestions(libraryDocPage(uuid, "A law")).length, 3);
+  });
+
+  it("leaves out documents the API cannot look up", () => {
+    // A row without an id gets a random number on the Library page.
+    assert.equal(libraryDocPage("0.7261", "A law"), null);
+    assert.deepEqual(libraryListIds(["0.7261", "65a1b2c3d4e5f60718293a4b"]), ["65a1b2c3d4e5f60718293a4b"]);
+  });
+
+  it("names a project and the document open in it", () => {
+    const project = { id: "p1", title: "School aid" };
+    assert.deepEqual(projectPage(project, null, null), {
+      label: 'the project "School aid"',
+      item: { kind: "project", id: "p1", document_id: null, template_id: null },
+    });
+    const open = projectPage(project, { id: "d1", title: "Draft memo" }, "t1");
+    assert.equal(open.label, '"Draft memo" in the project "School aid"');
+    assert.deepEqual(open.item, { kind: "project", id: "p1", document_id: "d1", template_id: "t1" });
+    assert.ok(starterQuestions(open).includes("Summarize this document"));
+    assert.ok(!starterQuestions(projectPage(project, null, null)).includes("Summarize this document"));
   });
 });
