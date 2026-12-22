@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, Users, Sparkles, Download } from "lucide-react";
+import { ArrowLeft, Plus, FileText, MoreHorizontal, Pencil, Trash2, Search, Archive, ArchiveRestore, Star, Upload, Loader2, Link as LinkIcon, NotebookPen, FolderClosed, Users, Sparkles, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useProjects, LinkedDocument, ProjectFile, ProjectNote, ScreenshotFile } from "@/contexts/ProjectsContext";
@@ -15,6 +15,8 @@ import { AutomationCreateForm } from "@/components/projects/AutomationCreateForm
 import { RecurringEditPanel } from "@/components/projects/RecurringEditPanel";
 import { AddFileDialog, type TabType as AddFileTab } from "@/components/projects/AddFileDialog";
 import { ChatPanel } from "@/components/ChatPanel";
+import { ProjectAskJack } from "@/components/projects/ProjectAskJack";
+import { useNewUI } from "@/hooks/useNewUI";
 import { ResourceTabBar } from "@/components/projects/ResourceTabBar";
 import { ResourceTabContent } from "@/components/projects/ResourceTabContent";
 import { useResourceTabs } from "@/hooks/useResourceTabs";
@@ -35,16 +37,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DeleteProjectDialog } from "@/components/projects/DeleteProjectDialog";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
 import { toast } from "sonner";
 import { downloadProjectForZotero } from "@/lib/zoteroExport";
 import { formatDistanceToNow } from "date-fns";
@@ -106,6 +100,7 @@ export default function ProjectDetailPage() {
   const [isExportingLinks, setIsExportingLinks] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const archives = useProjectArchives();
   const [isAddFileDialogOpen, setIsAddFileDialogOpen] = useState(false);
   const [addFileDefaultTab, setAddFileDefaultTab] = useState<AddFileTab>('library');
   const [resourceSearch, setResourceSearch] = useState("");
@@ -197,6 +192,11 @@ export default function ProjectDetailPage() {
   );
   const [isSaving, setIsSaving] = useState(false);
   const savingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The save of the editor's last change. The new project chat waits for it,
+  // because JACK reads the saved document, not the text in the browser.
+  const pendingSaveRef = useRef<Promise<unknown> | undefined>(undefined);
+  // Testers of the new UI get the project chat on the Ask JACK agent (PIP-1674).
+  const { enabled: newProjectChat } = useNewUI();
   const [isResourceDropActive, setIsResourceDropActive] = useState(false);
   const [newFolderTrigger, setNewFolderTrigger] = useState(0);
 
@@ -1480,6 +1480,20 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
+      {/* Archived projects are hidden from this person's list, sidebar and pickers (PIP-1636). */}
+      {archives.isArchived(project.id) && (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-4 py-2 text-sm md:px-6">
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Archive className="h-4 w-4 shrink-0" />
+            You archived this project. It is hidden from your Projects list.
+          </span>
+          <Button variant="outline" size="sm" onClick={() => archives.restore(project.id, project.title)}>
+            <ArchiveRestore className="h-4 w-4 mr-1.5" />
+            Restore
+          </Button>
+        </div>
+      )}
+
       {/* Three-column body */}
       <div className="flex flex-1 min-h-0" ref={chatContainerRef}>
 
@@ -1530,32 +1544,60 @@ export default function ProjectDetailPage() {
               <div
                 className={`absolute inset-0 ${leftPanelTab === "assistant" ? "" : "hidden"}`}
               >
-                <ChatPanel
-                  isCollapsed={false}
-                  onToggle={() => setIsProjectChatCollapsed(true)}
-                  projectId={project.id}
-                  openedDocument={openedDocumentForChat}
-                  openedDocumentVersions={openedDocumentVersions}
-                  onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
-                    applyRemoteDocumentUpdate(documentId, {
-                      content,
-                      wordCount,
-                      versionId,
-                      versionNumber,
-                      changeDescription: changeSummary,
-                    });
-                  }}
-                  onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
-                    applyRemoteDocumentUpdate(documentId, {
-                      content,
-                      wordCount,
-                      versionId,
-                      versionNumber,
-                      changeDescription: `Restored version`,
-                    });
-                  }}
-                  onTaskProposalApproved={handleApproveTaskProposal}
-                />
+                {newProjectChat ? (
+                  <ProjectAskJack
+                    project={project}
+                    openedDocument={openedDocumentForChat}
+                    openedDocumentVersions={openedDocumentVersions}
+                    onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: changeSummary,
+                      });
+                    }}
+                    onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: `Restored version`,
+                      });
+                    }}
+                    onTaskProposalApproved={handleApproveTaskProposal}
+                    whenSaved={() => pendingSaveRef.current}
+                  />
+                ) : (
+                  <ChatPanel
+                    isCollapsed={false}
+                    onToggle={() => setIsProjectChatCollapsed(true)}
+                    projectId={project.id}
+                    openedDocument={openedDocumentForChat}
+                    openedDocumentVersions={openedDocumentVersions}
+                    onDocumentUpdated={({ documentId, content, wordCount, versionId, versionNumber, changeSummary }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: changeSummary,
+                      });
+                    }}
+                    onVersionRestored={({ documentId, content, wordCount, versionId, versionNumber }) => {
+                      applyRemoteDocumentUpdate(documentId, {
+                        content,
+                        wordCount,
+                        versionId,
+                        versionNumber,
+                        changeDescription: `Restored version`,
+                      });
+                    }}
+                    onTaskProposalApproved={handleApproveTaskProposal}
+                  />
+                )}
               </div>
               <div
                 className={`absolute inset-0 overflow-hidden ${leftPanelTab === "assistant" ? "hidden" : ""}`}
@@ -1605,7 +1647,7 @@ export default function ProjectDetailPage() {
                   allTags={getAllTags()}
                   onClose={() => closeTab(activeTab.id)}
                   onContentChange={(docId, content) => {
-                    updateDocument(docId, { content, status: "complete" });
+                    pendingSaveRef.current = updateDocument(docId, { content, status: "complete" });
                     setIsSaving(true);
                     if (savingTimerRef.current) clearTimeout(savingTimerRef.current);
                     savingTimerRef.current = setTimeout(() => setIsSaving(false), 1500);
@@ -1649,27 +1691,11 @@ export default function ProjectDetailPage() {
         onUrlArchiveFailed={handleUrlArchiveFailed}
         onFilesAdd={handleFilesAdd}
       />
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Project</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{project.title}"? This will also delete
-              all {documents.length} document{documents.length !== 1 ? "s" : ""} in this
-              project. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteProject}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteProjectDialog
+        project={isDeleteDialogOpen ? project : null}
+        onOpenChange={setIsDeleteDialogOpen}
+        onConfirm={handleDeleteProject}
+      />
     </div>
   );
 }

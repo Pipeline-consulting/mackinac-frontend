@@ -21,6 +21,7 @@ import {
 } from "@/utils/iframeSearchHighlight";
 import {
   prepareSnapshotHtml,
+  releaseSnapshotLocks,
   safeRemoveEventListener,
 } from "@/utils/iframeSnapshotUtils";
 import { fragmentId, linkTitle } from "@/utils/linkActions";
@@ -414,6 +415,35 @@ export function IframeArchivedView({
     setLinkTooltip(null);
   }, [dismissTooltip]);
 
+  // The snapshot is ready as soon as it is parsed: `load` waits for every image
+  // and ad on the page, and a pop-up saved with it (PIP-725) would keep it from
+  // scrolling until then. Its lock is lifted here, and the link handlers attach
+  // now too, so an early click stays in the snapshot. The pop-up itself goes on
+  // `load` (below), once the page's own stylesheets say what is showing. The
+  // parsed document has no event to listen for from here, so it is polled.
+  useEffect(() => {
+    if (!snapshotHtml) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const doc = iframeRef.current?.contentDocument;
+      // The frame left the snapshot, or 10 s went by: `onLoad` still does the work.
+      if (!doc || ++tries > 200) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (doc.URL !== "about:srcdoc" || doc.readyState === "loading") return;
+      window.clearInterval(timer);
+      // Best effort: a failure here must not keep the links and highlights from attaching.
+      try {
+        releaseSnapshotLocks(doc, { removePopUps: false });
+      } catch {
+        // The snapshot keeps its lock; it still opens.
+      }
+      setIframeReady(true);
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [snapshotHtml]);
+
   // Wire up listeners + apply highlights once the iframe document is ready
   // and re-run whenever highlights or the document instance change.
   useEffect(() => {
@@ -555,7 +585,22 @@ export function IframeArchivedView({
         // bridge or highlight wrappers.
         sandbox="allow-same-origin"
         className="w-full h-full border-0 bg-background"
-        onLoad={() => setIframeReady(true)}
+        onLoad={(event) => {
+          // Once everything has loaded: the pop-up saved with the page goes,
+          // with its lock (PIP-725, see above).
+          const doc = event.currentTarget.contentDocument;
+          if (doc) {
+            try {
+              releaseSnapshotLocks(doc);
+            } catch {
+              // The pop-up stays; the snapshot still opens.
+            }
+            // A search run at parse may count text in the pop-up just removed, and
+            // its scroll target has moved now that the images are in.
+            applySearchToDoc(doc);
+          }
+          setIframeReady(true);
+        }}
       />
       </div>
 

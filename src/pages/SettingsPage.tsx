@@ -17,6 +17,7 @@ import { Checkbox } from "../components/ui/checkbox";
 import { EmailTemplatePreview } from "../components/EmailTemplatePreview";
 import { canAccessBillTracker } from "../lib/roles";
 import { useNewUI } from "../hooks/useNewUI";
+import { MemorySettings } from "../components/settings/MemorySettings";
 
 interface TeamMember {
   id: string;
@@ -708,6 +709,12 @@ export default function SettingsPage() {
             >
               Account
             </TabsTrigger>
+            <TabsTrigger
+              value="memory"
+              className="px-0 pb-3 text-sm font-medium border-b-2 border-transparent rounded-none bg-transparent data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:shadow-none text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Memory
+            </TabsTrigger>
             {isCurrentUserAdmin && (
               <TabsTrigger
                 value="members"
@@ -725,6 +732,10 @@ export default function SettingsPage() {
           </TabsList>
           </div>
         </div>
+
+        <TabsContent value="memory" className="mt-6 max-w-7xl mx-auto px-6">
+          <MemorySettings />
+        </TabsContent>
 
         <TabsContent value="account" className="mt-6 space-y-6 max-w-7xl mx-auto px-6">
           {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this bar. */}

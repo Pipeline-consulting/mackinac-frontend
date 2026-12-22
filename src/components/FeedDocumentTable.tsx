@@ -1,6 +1,8 @@
 import { StandardTable, type ColumnDef, type PaginationConfig } from '@/components/standard-table';
 import { highlightSearchTerm } from "@/utils/textHighlighter";
 import { cn } from "@/lib/utils";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentOf } from "@/utils/nonCurrent";
 
 interface Regulation {
   id: string;
@@ -32,7 +34,9 @@ export function FeedDocumentTable({
   pagination,
   loading,
 }: FeedDocumentTableProps) {
-  const isRepealed = (status: string) => status === "Under Review";
+  // "Under Review" is how a repealed record's status reaches this table.
+  const markerFor = (row: Regulation) =>
+    nonCurrentOf({ source: row.sourceName, title: row.title, isRepealed: row.status === "Under Review" });
 
   const columns: ColumnDef<Regulation>[] = [
     {
@@ -55,7 +59,7 @@ export function FeedDocumentTable({
             {highlightSearchTerm(row.title || row.regulationId, searchQuery)}
           </span>
           {row.description && <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{highlightSearchTerm(row.description, searchQuery)}</div>}
-          {isRepealed(row.status) && <span className="mt-1 inline-block text-xs font-medium text-destructive">Under review</span>}
+          <NonCurrentBadge marker={markerFor(row)} className="mt-1" />
         </div>
       ),
     },

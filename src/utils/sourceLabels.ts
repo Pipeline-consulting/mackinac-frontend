@@ -14,7 +14,7 @@ const SOURCE_BADGE_LABELS: Record<string, string> = {
   'Michigan Attorney General Opinions': 'AG Opinion',
   'Michigan House and Senate Fiscal Agency Analyses': 'Fiscal analysis',
   'Michigan Legislature Bills': 'Bill',
-  'Michigan Historical Session Laws': 'Session Law (Historical)',
+  'Michigan Historical Session Laws': 'Session Law',
   'Michigan Court Opinions': 'Court Opinion',
 };
 

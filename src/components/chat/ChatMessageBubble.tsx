@@ -3,6 +3,7 @@ import { Bot } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
+import { rehypeStripChatTracking } from "@/utils/chatTracking";
 import remarkGfm from "remark-gfm";
 import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
@@ -25,6 +26,8 @@ interface ChatMessageBubbleProps {
   isStreaming?: boolean;
   timeToFirstTokenMs?: number | null;
   className?: string;
+  /** See DocumentLinkWrapper: a website opens in a new tab, not the side panel. */
+  webLinksInNewTab?: boolean;
 }
 
 export function ChatMessageBubble({
@@ -35,6 +38,7 @@ export function ChatMessageBubble({
   isStreaming,
   timeToFirstTokenMs,
   className,
+  webLinksInNewTab,
 }: ChatMessageBubbleProps) {
   const isUser = role === "user";
   // MCL references in the answer become links to the statute (PIP-1420).
@@ -81,9 +85,10 @@ export function ChatMessageBubble({
         {isStreaming && !content ? (
           <StreamingStatus label="Working on it" searching={false} />
         ) : (
-          <DocumentLinkWrapper className={CHAT_PROSE_CLASSES}>
+          <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} webLinksInNewTab={webLinksInNewTab}>
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeStripChatTracking]}
               components={{
                 a: ({ href, children, ...props }) => {
                   const childText = typeof children === "string" ? children : "";

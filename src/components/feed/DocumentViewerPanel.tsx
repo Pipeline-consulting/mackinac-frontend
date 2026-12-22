@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +54,8 @@ interface DocumentViewerPanelProps {
   /** Uses the reader as a full-page Library view without document tabs. */
   singleDocumentMode?: boolean;
   onExitReader?: () => void;
+  /** Shown at the right of the search row, e.g. the Ask JACK button. */
+  toolbarAction?: ReactNode;
   /**
    * Shows the previous or next statute section in place of this one (PIP-1562);
    * without it a section opens like a cross-reference.
@@ -71,6 +73,7 @@ export function DocumentViewerPanel({
   onStepDocument,
   singleDocumentMode = false,
   onExitReader,
+  toolbarAction,
 }: DocumentViewerPanelProps) {
   const navigate = useNavigate();
   const { addToHistory } = useViewHistory();
@@ -163,6 +166,8 @@ export function DocumentViewerPanel({
         department: content.department,
         bureau: content.bureau,
         chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined,
       };
 
       addToHistory(historyItem);
@@ -524,6 +529,7 @@ export function DocumentViewerPanel({
             onClear={clearSearch}
           />
         </div>
+        {toolbarAction}
       </div>
 
       {/* Header - slides up/down based on scroll */}

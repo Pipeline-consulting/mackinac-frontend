@@ -47,8 +47,14 @@ import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
 import { mclNavigationSection } from "@/utils/mclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { libraryDocPage } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
@@ -116,7 +122,18 @@ function scrollContainerOf(element: HTMLElement | null): Element | null {
  */
 export function RegulationDetailsRoute() {
   const { id } = useParams<{ id: string }>();
-  return <RegulationDetailsPage key={id} />;
+  const { isOpen: askJackOpen } = useAskJack();
+  // The chat is outside the keyed page, so it stays while another section loads.
+  return (
+    <>
+      <div className={cn(askJackOpen && "lg:pr-[400px]")}>
+        <RegulationDetailsPage key={id} />
+      </div>
+      {askJackOpen && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
+      )}
+    </>
+  );
 }
 
 export default function RegulationDetailsPage() {
@@ -227,7 +244,9 @@ export default function RegulationDetailsPage() {
         section_number: documentData.section_number || content.section_number,
         department: content.department,
         bureau: documentData.bureau || content.bureau,
-        chapter: content.chapter
+        chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined
       };
       addToHistory(historyItem);
     }
@@ -445,8 +464,10 @@ export default function RegulationDetailsPage() {
     
     const selection = window.getSelection();
     const text = selection?.toString().trim();
+    // Text selected in the Ask JACK panel is not part of the document.
+    const inPage = pageRef.current?.contains(selection?.anchorNode ?? null);
     
-    if (text && text.length > 0) {
+    if (inPage && text && text.length > 0) {
       const range = selection?.getRangeAt(0);
       const rect = range?.getBoundingClientRect();
       
@@ -497,6 +518,8 @@ export default function RegulationDetailsPage() {
     setSelectionPosition(null);
     window.getSelection()?.removeAllRanges();
   };
+
+  useAskJackPage("library_doc", id && finalRegulation ? libraryDocPage(id, finalRegulation.title) : null);
 
   const documentSourceType: 'mcl' | 'mac' =
     finalRegulation?.sourceName?.toLowerCase().includes('administrative') ||
@@ -755,8 +778,9 @@ export default function RegulationDetailsPage() {
               )}
             </div>
 
-            {/* Right: Save and Chat buttons */}
-            <div className="flex items-center gap-2">
+            {/* Right: Ask JACK and Save buttons */}
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+              <AskJackButton />
               {documentSourceType === 'mcl' && (
                 formattedDocument?.raw_data?.chapter ||
                 formattedDocument?.raw_data?.act_info?.act_document
@@ -886,6 +910,13 @@ export default function RegulationDetailsPage() {
                       onOpenSection={openMclSection}
                       barClassName="mx-auto w-full max-w-[1000px]"
                     >
+                    {/* Outside HighlightedContent: a saved highlight is placed on the first
+                        match of its text there, and must never land on this notice (PIP-1641). */}
+                    {!isLoadingRegulationFinal && formattedDocument && (
+                      <div className="mx-auto w-full max-w-[1000px]">
+                        <NonCurrentDocumentBanner document={formattedDocument} />
+                      </div>
+                    )}
                     <HighlightedContent 
                       documentId={id || ""}
                       onHighlightClick={(highlightId) => {

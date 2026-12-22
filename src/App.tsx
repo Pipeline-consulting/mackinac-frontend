@@ -13,6 +13,7 @@ import { SavedRegulationsProvider } from "./contexts/SavedRegulationsContext";
 import { StarredConversationsProvider } from "./contexts/StarredConversationsContext";
 import { HighlightsProvider } from "./contexts/HighlightsContext";
 import { ProjectsProvider } from "./contexts/ProjectsContext";
+import { AskJackProvider } from "./contexts/AskJackContext";
 import { ResourcePanelProvider } from "./contexts/ResourcePanelContext";
 import { ViewHistoryProvider } from "./contexts/ViewHistoryContext";
 import { WorkspaceProvider } from "./contexts/WorkspaceContext";
@@ -72,6 +73,7 @@ const App = () => (
                   <HighlightsProvider>
                     <ProjectsProvider>
                       <ResourcePanelProvider>
+                        <AskJackProvider>
                         <ResourcePanel />
                         <SentryRoutes>
                         <Route path="/login" element={<LoginPage />} />
@@ -89,7 +91,9 @@ const App = () => (
                         <Route path="/" element={<MainLayout />}>
                           <Route index element={<MobileAdvancementRedirect><ChatPage /></MobileAdvancementRedirect>} />
                           <Route path="library" element={<HomePage />} />
-                          <Route path="chat" element={<ChatPage />} />
+                          {/* Same element tree as the index route, so moving between / and /chat
+                              keeps the chat page, and an answer it is streaming (PIP-1665). */}
+                          <Route path="chat" element={<MobileAdvancementRedirect enabled={false}><ChatPage /></MobileAdvancementRedirect>} />
                           
                           <Route path="sources/:id" element={<SourceDetailsPage />} />
                           <Route path="agents" element={
@@ -146,6 +150,7 @@ const App = () => (
                         </Route>
                         <Route path="*" element={<NotFound />} />
                         </SentryRoutes>
+                        </AskJackProvider>
                       </ResourcePanelProvider>
                     </ProjectsProvider>
                   </HighlightsProvider>

@@ -54,6 +54,9 @@ import {
 } from "@/hooks/useMcppPosition";
 import { useAuth } from "@/contexts/AuthContext";
 import type { DbBillNote } from "@/data/bills";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
 import { BillTextPanel } from "@/components/feed/BillTextPanel";
 import { StoredAnalysisText } from "@/components/feed/BillDocumentText";
 import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
@@ -73,6 +76,8 @@ import { ExpertFlagList } from "@/components/feed/ExpertFlagList";
 import { ExpertResponseCard } from "@/components/feed/ExpertResponseCard";
 import { useExpertRequest } from "@/hooks/useExpertRequest";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { NonCurrentBadge, NonCurrentBanner } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { SponsorLink } from "@/components/feed/SponsorLink";
 import { sponsorFeedHref } from "@/lib/billSponsors";
 import {
@@ -188,6 +193,24 @@ export function BillDetailSheet({
   }, [billId, open]);
 
   const bill = data?.bill;
+  const { isOpen: askJackOpen } = useAskJack();
+  const [shownVersionId, setShownVersionId] = useState<string | null>(null);
+  useAskJackPage(
+    "bill",
+    open && billId && !error
+      ? {
+          label: bill?.id === billId ? bill.billNumber : "this bill",
+          item: {
+            kind: "bill",
+            id: billId,
+            document_id: tab === "full-text" ? shownVersionId : null,
+            active_tab: tab,
+          },
+        }
+      : null
+  );
+  // A bill from a session that has ended is marked in the header and under it (PIP-1641).
+  const pastSession = nonCurrentBill(bill?.legislativeCycle);
   // The sponsor's name, in the header and the Summary tab (PIP-1522), with
   // party, district and hometown after it when matched (PIP-1564).
   const sponsorLink = bill ? (
@@ -357,8 +380,10 @@ export function BillDetailSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-50 flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border bg-background p-0 shadow-2xl sm:rounded-xl">
+      <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-50 flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-xl border bg-background p-0 shadow-2xl sm:rounded-xl">
         <DialogTitle className="sr-only">{bill?.billNumber ?? "Bill details"}</DialogTitle>
+        {/* `relative`: the header icons belong to the bill, not to the chat beside it. */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {isLoading && (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -426,9 +451,13 @@ export function BillDetailSheet({
                       {bill.billNumber}
                     </span>
                     <Badge variant="outline">{bill.chamber}</Badge>
-                    <Badge variant="secondary" className="font-normal">
-                      {formatCycleLabel(bill.legislativeCycle)}
-                    </Badge>
+                    {pastSession ? (
+                      <NonCurrentBadge marker={pastSession} />
+                    ) : (
+                      <Badge variant="secondary" className="font-normal">
+                        {formatCycleLabel(bill.legislativeCycle)}
+                      </Badge>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span>
                       {sponsorLink}
@@ -456,6 +485,7 @@ export function BillDetailSheet({
                       exclusionTopics={bill.relevanceExclusionTopics}
                       algoVersion={bill.relevanceAlgoVersion}
                     />
+                    <AskJackButton />
                   </div>
                   <h2 className="max-w-5xl text-2xl font-semibold leading-tight tracking-tight">
                     {shortTitle}
@@ -477,6 +507,12 @@ export function BillDetailSheet({
               </div>
 
             </div>
+
+            {pastSession && (
+              <div className="mx-auto w-full max-w-[1760px] shrink-0 px-6 pt-4">
+                <NonCurrentBanner marker={pastSession} className="mb-0" />
+              </div>
+            )}
 
             <div className="mx-auto grid w-full max-w-[1760px] grid-cols-1 items-start gap-6 px-6 py-5 lg:grid-cols-4">
               <Tabs
@@ -1085,6 +1121,7 @@ export function BillDetailSheet({
                     isCurrentSession={bill.legislativeCycle === DEFAULT_LEGISLATIVE_CYCLE}
                     hasAnalyses={analysisDocuments.length + analyses.length > 0}
                     onShowDocuments={() => setTab("documents")}
+                    onVersionShown={setShownVersionId}
                   />
                 </TabsContent>
               </div>
@@ -1222,6 +1259,12 @@ export function BillDetailSheet({
               </aside>
             </div>
           </div>
+        )}
+        </div>
+        {/* Inside the dialog: it is modal, so nothing beside it could be clicked.
+            On a small screen the chat covers the bill, the dialog's X included. */}
+        {askJackOpen && (
+          <AskJackPanel className="absolute inset-0 z-30 lg:static lg:z-auto lg:w-[400px] lg:shrink-0 lg:border-l" />
         )}
       </DialogContent>
 

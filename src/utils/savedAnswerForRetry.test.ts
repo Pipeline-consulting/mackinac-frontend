@@ -30,6 +30,11 @@ describe("saved answer for Try again (PIP-1642)", () => {
     assert.equal(savedAnswerForRetry(stored, [asked("hello"), failed()], 1), stored[1]);
   });
 
+  it("matches a question typed with spaces around it, which the server stores trimmed", () => {
+    const stored = [user("give me an essay."), assistant("An essay.")];
+    assert.equal(savedAnswerForRetry(stored, [asked("give me an essay. \n"), failed()], 1), stored[1]);
+  });
+
   it("asks again when the same text was asked before and this request never arrived", () => {
     const stored = [user("continue"), assistant("FIRST continue answer")];
     const screen = [asked("continue"), answered("FIRST continue answer"), asked("continue"), failed()];

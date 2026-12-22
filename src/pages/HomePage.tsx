@@ -17,6 +17,11 @@ import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
 import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
 import { SaveToProjectDialog, type SaveTarget } from "../components/feed/SaveToProjectDialog";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { filterSummary, libraryDocPage, libraryListIds } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   const [searchParams] = useSearchParams();
@@ -444,6 +449,37 @@ export default function HomePage() {
   );
 
   const hasOpenTabs = openTabs.length > 0;
+
+  // Recently viewed shows neither the reader nor this list.
+  const browsing = libraryMode !== 'recent';
+  const { isOpen: askJackOpen } = useAskJack();
+  const readingTab = browsing ? openTabs.find((tab) => tab.id === activeTabId) : undefined;
+  useAskJackPage("library_doc", readingTab ? libraryDocPage(readingTab.id, readingTab.title) : null);
+  useAskJackPage(
+    "library_list",
+    !browsing || loading
+      ? null
+      : {
+          label: "Library list",
+          item: {
+            kind: "library_list",
+            filters: filterSummary([
+              ["Source", sources.find((source) => source.id === selectedSource)?.name],
+              ["Search", isSearching && searchQuery],
+              // A search covers the whole source, whatever is picked below it.
+              ["Department", !isSearching && isMACSource && selectedDepartment],
+              ["Bureau", !isSearching && isMACSource && selectedBureau],
+              ["Chapter", !isSearching && isMCLSource && selectedChapter],
+              ["Act", !isSearching && isMCLSource && selectedStatute],
+              ["Section", !isSearching && isMCLSource && selectedSection],
+              ["Page", totalPages > 1 && `${currentPage} of ${totalPages}`],
+            ]),
+            // A list that failed to load keeps the last count.
+            total: filteredRegulations.length > 0 ? totalCount : 0,
+            visible_ids: libraryListIds(filteredRegulations.map((doc) => doc.id)),
+          },
+        }
+  );
   
   // Document list with pagination component for reuse
   const DocumentListWithPagination = () => (
@@ -492,7 +528,7 @@ export default function HomePage() {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className={cn("flex h-full min-h-0 flex-col bg-background", askJackOpen && "lg:pr-[400px]")}>
       {!hasOpenTabs && <div className="mx-auto w-full max-w-[1394px] shrink-0 space-y-6 px-6 pb-4 pt-12 md:px-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -503,10 +539,13 @@ export default function HomePage() {
                 : `${totalCount.toLocaleString()} administrative rules and the Michigan Compiled Laws, in one place.`}
             </p>
           </div>
-          <ModeSelector
-            selectedMode={libraryMode}
-            onChange={handleLibraryModeChange}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            {(browsing || askJackOpen) && <AskJackButton />}
+            <ModeSelector
+              selectedMode={libraryMode}
+              onChange={handleLibraryModeChange}
+            />
+          </div>
         </div>
         {libraryMode !== "recent" && (
           <div className="flex flex-wrap items-center gap-3">
@@ -580,6 +619,7 @@ export default function HomePage() {
             readerScroll={readerScroll}
             singleDocumentMode
             onExitReader={closeAllTabs}
+            toolbarAction={<AskJackButton className="h-9" />}
           />
         </div>
       ) : (
@@ -606,6 +646,10 @@ export default function HomePage() {
           target={bulkSaveTarget}
           onSave={() => toast.success('Saved to project')}
         />
+      )}
+
+      {askJackOpen && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
       )}
     </div>
   );

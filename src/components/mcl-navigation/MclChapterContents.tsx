@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMclChapter } from "@/hooks/useMclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { MCL_SOURCE, nonCurrentOf } from "@/utils/nonCurrent";
 import {
   isPlainClick,
   mclChapterGroups,
@@ -139,6 +141,10 @@ export function MclChapterContents({ chapter, currentDocId, onOpenSection, class
                       >
                         <span className="shrink-0 tabular-nums text-primary">{mclSectionNumber(section)}</span>
                         <span className="min-w-0 truncate">{section.title}</span>
+                        <NonCurrentBadge
+                          className="ml-auto self-center"
+                          marker={nonCurrentOf({ source: MCL_SOURCE, title: section.title })}
+                        />
                       </a>
                     </li>
                   );
