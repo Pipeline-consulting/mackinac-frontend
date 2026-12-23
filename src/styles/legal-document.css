@@ -6,7 +6,7 @@
   line-height: var(--doc-line-height, 1.6);
   color: hsl(var(--foreground));
   width: 100%;
-  max-width: 1280px;
+  max-width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
   overflow-wrap: anywhere;
@@ -420,4 +420,9 @@
   .mcl-heading-centered {
     font-size: 1em;
   }
+}
+
+/* New UI (PIP-1561): the reader keeps a readable line length. */
+html.new-ui .legal-document {
+  max-width: 1280px;
 }
