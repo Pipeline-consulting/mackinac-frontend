@@ -126,7 +126,8 @@ export function RegulationDetailsRoute() {
   // The chat is outside the keyed page, so it stays while another section loads.
   return (
     <>
-      <div className={cn(askJackOpen && "lg:pr-[400px]")}>
+      {/* `h-full`: the page inside fills its parent and scrolls on its own. */}
+      <div className={cn("h-full", askJackOpen && "lg:pr-[400px]")}>
         <RegulationDetailsPage key={id} />
       </div>
       {askJackOpen && (
