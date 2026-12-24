@@ -10,10 +10,11 @@ import {
 } from "@/components/feed/BillSyncControls";
 import { useBillSyncControls } from "@/hooks/useBillSync";
 import { DEFAULT_LEGISLATIVE_CYCLE, formatCycleLabel } from "@/data/bills";
+import { useNewUI } from "@/hooks/useNewUI";
 
 interface FeedHeaderProps {
   cycle: string;
-  /** The bill search box, shown on narrow screens. */
+  /** The bill search box: under the title, and in the redesign on narrow screens only. */
   search?: ReactNode;
 }
 
@@ -23,6 +24,7 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
       ? "/feed/backfill"
       : `/feed/backfill?cycle=${encodeURIComponent(cycle)}`;
   const sync = useBillSyncControls();
+  const { enabled: newUI } = useNewUI();
 
   return (
     <div className="space-y-2">
@@ -33,7 +35,7 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
             Michigan Legislature · {formatCycleLabel(cycle)} session
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={newUI ? "flex flex-wrap items-center gap-3" : "flex items-center gap-3"}>
           <AskJackButton />
           <Button
             asChild
@@ -48,13 +50,18 @@ export function FeedHeader({ cycle, search }: FeedHeaderProps) {
           </Button>
           <CheckForNewBillsButton checking={sync.checking} onClick={sync.onClick} />
           <RunsLink />
+          {!newUI && (
+            <span className="text-xs font-medium px-3 py-1 rounded-full border bg-muted/50 uppercase tracking-wide">
+              {formatCycleLabel(cycle)} Session
+            </span>
+          )}
         </div>
       </div>
       <BillSyncStatusLine line={sync.line} viewRunId={sync.viewRunId} />
       {sync.error ? (
         <p className="text-xs text-destructive">{sync.error}</p>
       ) : null}
-      {search ? <div className="pt-2 w-full">{search}</div> : null}
+      {search ? <div className={newUI ? "pt-2 w-full" : "pt-2 max-w-xl"}>{search}</div> : null}
     </div>
   );
 }
