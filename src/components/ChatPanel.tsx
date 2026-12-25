@@ -22,6 +22,7 @@ import type { APISource, PromptTemplate } from "../types";
 import { env } from "@/lib/env";
 import { researchFetch } from "@/lib/apiAuth";
 import ReactMarkdown from "react-markdown";
+import { rehypeStripChatTracking } from "@/utils/chatTracking";
 import remarkGfm from "remark-gfm";
 import { CHAT_MARKDOWN_TABLES } from "@/components/chat/markdownTables";
 import { supabase } from "@/integrations/supabase/client";
@@ -1033,6 +1034,7 @@ export function ChatPanel({
                       <div data-copy-root>
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
+                        rehypePlugins={[rehypeStripChatTracking]}
                         components={{
                           a: ({ children, href, ...props }) => {
                             const childText = typeof children === "string" ? children : "";

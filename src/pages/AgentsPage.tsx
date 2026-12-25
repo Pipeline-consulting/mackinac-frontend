@@ -7,6 +7,8 @@ import { AgentListSidebar } from "../components/agents/AgentListSidebar";
 import { DocumentAgentDetail } from "../components/agents/DocumentAgentDetail";
 import { ChatAgentDetail } from "../components/agents/ChatAgentDetail";
 import { SourceAgentDetail } from "../components/agents/SourceAgentDetail";
+import { PageHeader } from "../components/PageHeader";
+import { useNewUI } from "../hooks/useNewUI";
 
 function getAgentType(agent: SystemAgent): 'document' | 'chat' | 'source' {
   const name = agent.name.toLowerCase();
@@ -18,6 +20,7 @@ function getAgentType(agent: SystemAgent): 'document' | 'chat' | 'source' {
 export default function AgentsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { enabled: newUI } = useNewUI();
   const [agents, setAgents] = useState<SystemAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedAgent, setSelectedAgent] = useState<SystemAgent | null>(null);
@@ -49,9 +52,13 @@ export default function AgentsPage() {
 
   return (
     <div className="h-full flex min-h-0">
-      <div className="flex h-full min-h-0 w-[300px] shrink-0 flex-col border-r border-border">
-        <div className="shrink-0 px-6 pb-2 pt-8">
-          <h1 className="text-lg font-semibold tracking-tight">Agents</h1>
+      <div className={newUI ? "flex h-full min-h-0 w-[300px] shrink-0 flex-col border-r border-border" : "w-80 flex flex-col border-r shrink-0 h-full min-h-0"}>
+        <div className={newUI ? "shrink-0 px-6 pb-2 pt-8" : "px-6 pt-6 pb-2 shrink-0"}>
+          {newUI ? (
+            <h1 className="text-lg font-semibold tracking-tight">Agents</h1>
+          ) : (
+            <PageHeader title="AI Agents" />
+          )}
         </div>
         <AgentListSidebar
           agents={agents}
@@ -60,7 +67,7 @@ export default function AgentsPage() {
           loading={loading}
         />
       </div>
-      <div className="flex h-full flex-1 flex-col overflow-hidden px-9 pb-0 pt-6">
+      <div className={newUI ? "flex h-full flex-1 flex-col overflow-hidden px-9 pb-0 pt-6" : "flex-1 px-6 pt-4 pb-0 overflow-hidden h-full flex flex-col"}>
         {selectedAgent ? (
           (() => {
             const type = getAgentType(selectedAgent);

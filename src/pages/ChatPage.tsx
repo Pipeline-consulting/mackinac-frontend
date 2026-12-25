@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { SubmitIdeaDialog } from "@/components/ideas/SubmitIdeaDialog";
-import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, Check, Pencil, AlertCircle } from "lucide-react";
+import { Send, Bot, User, Loader2, X, Plus, Paperclip, FileText, Image as ImageIcon, File, Download, ThumbsUp, ThumbsDown, RefreshCw, MoreVertical, Pin, PinOff, Trash2, ExternalLink, ChevronDown, ChevronLeft, ChevronRight, Globe, Share2, CopyPlus, Info, Search, Square, AlertCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow, isToday, isYesterday, format, differenceInDays } from "date-fns";
 import { formatConversationTime as formatConversationTimeUtil } from "@/utils/dateUtils";
@@ -23,6 +23,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeStripUnsafeHtml from "@/utils/rehypeStripUnsafeHtml";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentOf } from "@/utils/nonCurrent";
+import { rehypeStripChatTracking, stripTrackingFromHtml } from "@/utils/chatTracking";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentContextBanner } from "@/components/DocumentContextBanner";
@@ -35,8 +38,9 @@ import { FIND_SHORTCUT_LABEL } from "@/hooks/useChatSearch";
 import { AG_HISTORICAL_CHAT_NOTE, AG_OPINION_CHAT_NOTE, agOpinionNoticesByMessage } from "@/constants/agOpinions";
 import {
   CHAT_PROSE_CLASSES,
-  isStorageOrSignedUrl,
+  isUploadedFileUrl,
   labelForStorageUrl,
+  storageFileTab,
   sanitizeChatMarkdown,
 } from "@/utils/chatMarkdown";
 import { ChatWelcomeScreen } from "@/components/chat/ChatWelcomeScreen";
@@ -44,6 +48,7 @@ import { StandardChatInput, StandardChatInputRef } from "@/components/chat/Stand
 import { useProfile } from "@/hooks/useProfile";
 import { ConversationHistoryPanel, type BulkDeleteRequest } from "@/components/chat/ConversationHistoryPanel";
 import { useDocumentTabs, type DocumentTab, type OpenReaderDocument } from "@/components/feed/useDocumentTabs";
+import { DocumentTabs } from "@/components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "@/components/feed/DocumentViewerPanel";
 import { ChatFileViewerPanel } from "@/components/feed/ChatFileViewerPanel";
 import { cn } from "@/lib/utils";
@@ -54,17 +59,18 @@ import { StreamingStatus } from "@/components/chat/StreamingStatus";
 import { markdownTables } from "@/components/chat/markdownTables";
 import { SaveLinkButton, SaveLinkDialog, type SaveLinkRequest } from "@/components/chat/SaveLinkButton";
 import { ThinkingGridLoader } from "@/components/chat/ThinkingGridLoader";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { DocumentLinkWrapper } from "@/components/DocumentLinkWrapper";
 import { CopyMessageButton } from "@/components/chat/CopyMessageButton";
-import { useResourcePanel } from "@/contexts/ResourcePanelContext";
-import { isExternalHttpUrl } from "@/utils/resourceUrl";
 import { sourceDateLabel } from "@/utils/sourceDate";
 import { originalUrlForChatSource } from "@/utils/originalSource";
 import { referenceLinks, referencesHtml } from "@/utils/chatReferences";
 import { isSameLink, isSaveableLink } from "@/utils/savedLinks";
 import { addStreamStep, showsStepUnderText } from "@/utils/streamStatus";
 import { savedAnswerForRetry } from "@/utils/savedAnswerForRetry";
+import { CHAT_ERROR_FALLBACK, endUnfinishedAnswer, failStreamingMessage } from "@/utils/unfinishedAnswer";
+import { useNewUI } from "@/hooks/useNewUI";
+import NewChatPage from "@/pages/new-ui/ChatPage";
 
 /** The text of a markdown node, its formatted parts (emphasis, code) included. */
 type HastNode = { type: string; value?: string; children?: HastNode[] };
@@ -183,22 +189,25 @@ function stopStreamingMessage(msg: Message): Message {
   };
 }
 
-const CHAT_ERROR_FALLBACK = 'An error occurred while processing your message. Please try again.';
+/** A file uploaded to this app, as opposed to a file or page on another website. */
+const isUploadedFile = (url: string | undefined) => isUploadedFileUrl(url, env.VITE_SUPABASE_URL);
 
-/**
- * A streaming answer whose request failed: keep what arrived, say why under
- * it, and offer a retry. The error is not written into the answer itself.
- */
-function failStreamingMessage(msg: Message, error?: string): Message {
-  return {
-    ...msg,
-    content: msg.streamingAnswer || '',
-    streamingAnswer: undefined,
-    isStreaming: false,
-    failed: true,
-    errorText: error || CHAT_ERROR_FALLBACK,
-  };
-}
+// A chat page opened again mid-answer has no stream attached (PIP-1665).
+const CHAT_INTERRUPTED_TEXT =
+  'This answer stopped updating when you left the chat or opened it in another tab. Try again to show it if it has finished, or to ask again.';
+// When a chat opened again mid-answer looks for that answer on the server:
+// right away, then while a long answer may still be finishing (about a minute).
+const AWAITED_ANSWER_CHECK_DELAYS_MS = [0, 5_000, 10_000, 15_000, 30_000];
+
+/** A failed answer the server saved after all, shown as if it had arrived (PIP-1642). */
+const withSavedAnswer = (msg: Message, answer: { content: string; sources?: unknown[] }): Message => ({
+  ...msg,
+  ...finalAnswerFields({ answer: answer.content, sources: answer.sources }),
+  streamingAnswer: undefined,
+  isStreaming: false,
+  failed: false,
+  errorText: undefined,
+});
 
 type ConversationHistoryItem = {
   id: string;
@@ -307,7 +316,7 @@ const deserializeSnapshotTabs = (rawTabs: unknown): DocumentTab[] => {
   });
 };
 
-export default function ChatPage() {
+function CurrentChatPage() {
   const {
     user
   } = useAuth();
@@ -316,6 +325,11 @@ export default function ChatPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
+  // For checks that run after a delay and must see the messages as they are then.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  // An answer this page was opened again in the middle of (PIP-1665).
+  const [awaitedAnswer, setAwaitedAnswer] = useState<{ messageId: string; conversationId: string } | null>(null);
   const agNotices = useMemo(() => agOpinionNoticesByMessage(messages), [messages]);
   const [input, setInput] = useState("");
   const [sources, setSources] = useState<APISource[]>([]);
@@ -409,7 +423,6 @@ export default function ChatPage() {
   const [messageIdToHighlight, setMessageIdToHighlight] = useState<string | null>(null);
   const [editingHighlightId, setEditingHighlightId] = useState<string | null>(null);
   const { highlights } = useHighlights();
-  const { openResource } = useResourcePanel();
   // The link being saved to a project from an answer (PIP-660). Held here, not in
   // each link's button: the answer's links are rebuilt on every render.
   const [saveLinkTarget, setSaveLinkTarget] = useState<SaveLinkRequest | null>(null);
@@ -422,8 +435,6 @@ export default function ChatPage() {
 
   // Conversation title state
   const [conversationTitle, setConversationTitle] = useState("New conversation");
-  const [isEditingConversationTitle, setIsEditingConversationTitle] = useState(false);
-  const [conversationTitleDraft, setConversationTitleDraft] = useState("");
 
   // Chat history drawer state
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
@@ -433,8 +444,8 @@ export default function ChatPage() {
     toast
   } = useToast();
   
-  // Open document tabs in the full-page reader.
-  const { openTabs, activeTabId, openTab, stepTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
+  // Document tabs for side panel
+  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab, readerScroll } = useDocumentTabs();
   const isDocumentPanelOpen = openTabs.length > 0;
   const activeTab = openTabs.find(tab => tab.id === activeTabId) ?? null;
   const hasHydratedSnapshotRef = useRef(false);
@@ -473,17 +484,46 @@ export default function ChatPage() {
         return;
       }
 
-      const parsedMessages = Array.isArray(parsedSnapshot.messages)
+      const savedMessages = Array.isArray(parsedSnapshot.messages)
         ? parsedSnapshot.messages
             .map((message) => deserializeSnapshotMessage(message))
             .filter((message): message is Message => message !== null)
         : [];
+      // The snapshot was taken mid-answer (the page remounted, or a second tab
+      // copied it). That stream belongs to the old page, so this one must not
+      // spin forever waiting for it (PIP-1665).
+      const parsedMessages = savedMessages.map((message) =>
+        message.isStreaming ? endUnfinishedAnswer(message, CHAT_INTERRUPTED_TEXT) : message
+      );
       const parsedTabs = deserializeSnapshotTabs(parsedSnapshot.openTabs);
+      // Saved back as corrected now: the save below is skipped while restoring, so a
+      // later visit would roll back (and show its toast) all over again.
+      if (savedMessages.some((message) => message.isStreaming)) {
+        sessionStorage.setItem(snapshotStorageKey, JSON.stringify({ ...parsedSnapshot, messages: parsedMessages }));
+      }
 
       isRestoringSnapshotRef.current = true;
 
       if (parsedMessages.length > 0) {
         setMessages(parsedMessages);
+      }
+      const interrupted = parsedMessages[parsedMessages.length - 1];
+      const wasStreaming = savedMessages[savedMessages.length - 1]?.isStreaming === true;
+      // The server may save that answer still: look for it (see below). Also when this
+      // copy already holds the notice: the page saved it after an earlier restore.
+      if (
+        parsedConversationId &&
+        interrupted?.failed &&
+        (wasStreaming || interrupted.errorText === CHAT_INTERRUPTED_TEXT)
+      ) {
+        setAwaitedAnswer({ messageId: interrupted.id, conversationId: parsedConversationId });
+      } else if (wasStreaming && !interrupted.failed) {
+        // A regenerate went back to the answer before it: say why the new one is gone.
+        toast({
+          title: "Regenerate was interrupted",
+          description:
+            "The chat was opened again before the new answer arrived, so the earlier one is shown. The new one may still be saved: reopen this chat from History to see it.",
+        });
       }
       if (parsedConversationId) {
         setConversationId(parsedConversationId);
@@ -509,7 +549,48 @@ export default function ChatPage() {
         isRestoringSnapshotRef.current = false;
       }, 0);
     }
-  }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey]);
+  }, [user?.id, searchParams, openTab, setActiveTab, snapshotStorageKey, toast]);
+
+  // The answer a chat opened again mid-answer was waiting for (PIP-1665). The
+  // old page's request may still be running, so look for the saved answer a few
+  // times. It stops once the notice is no longer the last message (Try again, a
+  // new question, another chat) or the page closes.
+  useEffect(() => {
+    if (!awaitedAnswer || !user?.id) return;
+    const { messageId, conversationId: awaitedConversationId } = awaitedAnswer;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const check = async (attempt: number) => {
+      const screen = messagesRef.current;
+      const index = screen.length - 1;
+      if (cancelled || screen[index]?.id !== messageId || !screen[index].failed) return;
+      try {
+        const saved = await api.getConversation(user.id, awaitedConversationId);
+        const answer = savedAnswerForRetry(saved?.messages ?? [], screen, index);
+        if (answer) {
+          if (!cancelled) {
+            setMessages(prev => prev.map(msg =>
+              msg.id === messageId && msg.failed ? withSavedAnswer(msg, answer) : msg
+            ));
+          }
+          return;
+        }
+      } catch (error) {
+        console.warn("[ChatPage] Could not check for a saved answer:", error);
+      }
+      const next = attempt + 1;
+      if (!cancelled && next < AWAITED_ANSWER_CHECK_DELAYS_MS.length) {
+        timer = setTimeout(() => check(next), AWAITED_ANSWER_CHECK_DELAYS_MS[next]);
+      }
+    };
+
+    timer = setTimeout(() => check(0), AWAITED_ANSWER_CHECK_DELAYS_MS[0]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [awaitedAnswer, user?.id]);
 
   const resetToNewChat = useCallback(() => {
     setMessages([]);
@@ -607,11 +688,28 @@ export default function ChatPage() {
     openTab(tab);
   }, [captureChatScrollPosition, openTab]);
 
+  // An uploaded file opens in the reader wherever an answer links it, with a
+  // modifier key held too, so a click does not put its signed address in a
+  // browser tab. False for any other link, which is left alone.
+  const openUploadedFile = (event: React.MouseEvent, href: string): boolean => {
+    const tab = storageFileTab(href, env.VITE_SUPABASE_URL);
+    if (!tab) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    openDocumentTab(tab);
+    return true;
+  };
+
   // A statute cited inside the document being read opens as a tab beside it (PIP-1381).
   const openReaderDocument = useCallback<OpenReaderDocument>(
     ({ id, title }) => openDocumentTab({ id, title, regulationId: title }),
     [openDocumentTab]
   );
+
+  const closeDocumentTab = useCallback((tabId: string) => {
+    captureChatScrollPosition();
+    closeTab(tabId);
+  }, [captureChatScrollPosition, closeTab]);
 
   const closeAllDocumentTabs = useCallback(() => {
     captureChatScrollPosition();
@@ -793,14 +891,6 @@ export default function ChatPage() {
     };
     loadConversationHistory();
   }, [user?.id]);
-
-  useEffect(() => {
-    if (!conversationId || isEditingConversationTitle || isSharedView) return;
-    const activeConversation = conversationHistory.find(
-      (conversation) => conversation.id === conversationId
-    );
-    if (activeConversation?.title) setConversationTitle(activeConversation.title);
-  }, [conversationId, conversationHistory, isEditingConversationTitle, isSharedView]);
 
   const loadMoreConversationHistory = useCallback(async () => {
     if (!user?.id || !hasMoreConversationHistory || !conversationHistoryCursor || isLoadingMoreConversationHistory) {
@@ -1192,6 +1282,12 @@ export default function ChatPage() {
         }));
         
         console.log('✅ [loadConversationFromAPI] Converted messages:', convertedMessages);
+        // An answer still streaming in the conversation left behind finishes and is
+        // saved, as with New Chat; Stop here must not abort it. Here, not only in
+        // loadConversation: a starred link opens a conversation by URL, from `/` too.
+        // Only once it has loaded: if it fails, that answer is still on screen.
+        streamAbortRef.current = null;
+        setIsLoading(false);
         setMessages(convertedMessages);
         setConversationId(conversationId);
         setIsSharedView(sharedView);
@@ -1332,7 +1428,6 @@ export default function ChatPage() {
     
     // Use external_conversation_id for the API call and URL (this is the backend's conversation ID)
     const conversationIdToLoad = conversation.external_conversation_id || conversation.id;
-    setConversationTitle(conversation.title || "Untitled Conversation");
     
     console.log('🔍 [loadConversation] Conversation details:', {
       displayId: conversation.id,
@@ -1345,11 +1440,6 @@ export default function ChatPage() {
     
     // Close history drawer as soon as a conversation is selected.
     setIsHistoryPanelOpen(false);
-
-    // An answer still streaming in the conversation being left finishes and is
-    // saved, as with New Chat; Stop here must not abort it.
-    streamAbortRef.current = null;
-    setIsLoading(false);
 
     // Update URL FIRST, before loading data
     console.log('🔍 [loadConversation] Updating URL to:', `/chat?conversation=${conversationIdToLoad}`);
@@ -1900,14 +1990,7 @@ export default function ChatPage() {
         const saved = await api.getConversation(user.id, conversationId);
         const answer = savedAnswerForRetry(saved?.messages ?? [], messages, index);
         if (answer) {
-          setMessages(prev => prev.map(msg => msg.id === messageId ? {
-            ...msg,
-            ...finalAnswerFields({ answer: answer.content, sources: answer.sources }),
-            streamingAnswer: undefined,
-            isStreaming: false,
-            failed: false,
-            errorText: undefined,
-          } : msg));
+          setMessages(prev => prev.map(msg => msg.id === messageId ? withSavedAnswer(msg, answer) : msg));
           return;
         }
       } catch (error) {
@@ -2089,29 +2172,7 @@ export default function ChatPage() {
             console.error('Regeneration error:', error);
             setMessages(prev => prev.map(msg => {
               if (msg.id === messageId) {
-                // Remove the failed version
-                const versions = msg.versions?.slice(0, -1) || [];
-                const previousIdx = versions.length - 1;
-                // The retry of a failed answer failed too: no earlier answer
-                // to go back to, so show the failure again.
-                if (previousIdx < 0) {
-                  return failStreamingMessage(
-                    { ...msg, versions: undefined, currentVersionIndex: undefined },
-                    error
-                  );
-                }
-
-                return {
-                  ...msg,
-                  versions,
-                  currentVersionIndex: previousIdx,
-                  content: versions[previousIdx]?.content || msg.content,
-                  answer: versions[previousIdx]?.answer || msg.answer,
-                  references: versions[previousIdx]?.references || msg.references,
-                  sources: versions[previousIdx]?.sources || msg.sources,
-                  stopped: versions[previousIdx]?.stopped,
-                  isStreaming: false
-                };
+                return endUnfinishedAnswer(msg, error);
               }
               return msg;
             }));
@@ -2247,7 +2308,7 @@ export default function ChatPage() {
     try {
       const userId = (await supabase.auth.getUser()).data.user?.id;
       if (userId) {
-        const { error } = await supabase
+        await supabase
           .from('agent_conversations')
           .upsert({
             user_id: userId,
@@ -2257,29 +2318,10 @@ export default function ChatPage() {
           }, {
             onConflict: 'user_id,external_conversation_id'
           });
-        if (error) throw error;
       }
     } catch (error) {
       console.error('Error saving renamed title to database:', error);
-      toast({
-        title: "Title changed for this session",
-        description: "We couldn't save the new title to chat history.",
-        variant: "destructive",
-      });
     }
-  };
-
-  const saveConversationTitle = () => {
-    const nextTitle = conversationTitleDraft.trim();
-    setIsEditingConversationTitle(false);
-    if (nextTitle && conversationId && nextTitle !== conversationTitle) {
-      void handleRenameConversation(conversationId, nextTitle);
-    }
-  };
-
-  const cancelConversationTitleEdit = () => {
-    setIsEditingConversationTitle(false);
-    setConversationTitleDraft(conversationTitle);
   };
 
   // One search button, shown in the page's button group, or inside the chat
@@ -2337,6 +2379,8 @@ export default function ChatPage() {
         <>
           <div className="flex-1 relative">
             {/* Below the document banner, so it never covers the banner's close button. */}
+            {(isDocumentPanelOpen || isHighlightDrawerOpen) &&
+              searchChatButton("absolute right-5 top-3 z-20 h-8 w-8 p-0 bg-background/90 shadow-sm backdrop-blur")}
             <div ref={chatContainerRef} data-chat-scroll className="absolute inset-0 overflow-y-auto bg-background scroll-smooth">
               <div className="max-w-3xl mx-auto p-4 space-y-4">
             {isLoadingConversation && messages.length === 0 && (
@@ -2412,7 +2456,7 @@ export default function ChatPage() {
                     }
                   }}
                 >
-                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text>
+                  <DocumentLinkWrapper className={CHAT_PROSE_CLASSES} data-copy-root data-chat-search-text webLinksInNewTab>
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       // The markdown passes through sanitizeChatMarkdown (below, in the
@@ -2427,7 +2471,7 @@ export default function ChatPage() {
                       // because rehypeRaw "handles HTML" brings back PIP-729/PIP-730. The
                       // renderers in ChatMessageBubble and ChatPanel have no rehypeRaw, where an
                       // unsanitized anchor shows as literal text.
-                      rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml]}
+                      rehypePlugins={[rehypeRaw, rehypeStripUnsafeHtml, rehypeStripChatTracking]}
                       components={{
                         a: ({node, href, children, ...props}) => {
                           // No conversation id in the href, so "Copy link address" and drag
@@ -2436,10 +2480,10 @@ export default function ChatPage() {
                           const isInternal = transformedHref.startsWith('/library') || transformedHref.startsWith('/document') || transformedHref.startsWith('/regulation');
                           // From the markdown node, so `[*Smith v. Jones*](…)` keeps its text.
                           const childText = hastText(node as HastNode | undefined).trim();
-                          // Storage/signed URLs (uploaded files) always show the filename
+                          // An uploaded file's link always shows the filename
                           // derived from the URL itself, never the model's link text —
                           // the model can paraphrase, the URL can't.
-                          const linkLabel = isStorageOrSignedUrl(transformedHref)
+                          const linkLabel = isUploadedFile(transformedHref)
                             ? labelForStorageUrl(transformedHref)
                             : children;
 
@@ -2469,31 +2513,11 @@ export default function ChatPage() {
                             );
                           }
 
-                          if (isStorageOrSignedUrl(transformedHref)) {
-                            // Same source of truth as linkLabel above: derive from the
-                            // URL, not the model's text, so the tab title always matches
-                            // what the link itself displays.
-                            const fileName = labelForStorageUrl(transformedHref);
-                            let tabId = transformedHref;
-                            try {
-                              tabId = new URL(transformedHref).pathname;
-                            } catch {
-                              // Fall back to the raw href if it isn't a parseable absolute URL.
-                            }
+                          if (isUploadedFile(transformedHref)) {
                             return (
                               <a
                                 href={transformedHref}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  openDocumentTab({
-                                    id: `file:${tabId}`,
-                                    title: fileName,
-                                    kind: 'file',
-                                    fileUrl: transformedHref,
-                                    fileName,
-                                  });
-                                }}
+                                onClick={(e) => openUploadedFile(e, transformedHref)}
                                 className="text-primary hover:text-primary/80 underline underline-offset-2"
                                 {...props}
                               >
@@ -2505,7 +2529,7 @@ export default function ChatPage() {
                           const link = (
                             <a
                               href={transformedHref}
-                              title={isStorageOrSignedUrl(transformedHref) ? undefined : transformedHref}
+                              title={transformedHref}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-primary hover:text-primary/80 underline underline-offset-2"
@@ -2601,15 +2625,16 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     References
                   </summary>
-                  <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground">
+                  <DocumentLinkWrapper className="mt-2 pl-4 border-l-2 border-muted text-xs text-muted-foreground" webLinksInNewTab>
                     {/* Same as Sources below: the href carries no conversation id, so
                         "Copy link address" and drag stay clean, and the click adds it
                         when it navigates (PIP-1399). */}
                     {(() => {
                       const openInAppReference = (e: React.MouseEvent) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         const link = (e.target as HTMLElement).closest('a');
                         const href = link?.getAttribute('href') ?? '';
+                        if (openUploadedFile(e, href)) return;
+                        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                         if (!link || !href.startsWith('/')) return;
                         e.preventDefault();
                         const title = link.textContent?.trim() || href;
@@ -2631,7 +2656,7 @@ export default function ChatPage() {
                           <div
                             onClick={openInAppReference}
                             dangerouslySetInnerHTML={{
-                              __html: normalizeLinksInHTML((message.isStreaming ? message.streamingReferences : message.references) || '')
+                              __html: normalizeLinksInHTML(stripTrackingFromHtml((message.isStreaming ? message.streamingReferences : message.references) || ''))
                             }}
                           />
                         );
@@ -2646,7 +2671,7 @@ export default function ChatPage() {
                               <span key={idx}>
                                 {idx > 0 && <br />}
                                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{title}</a>
-                                {isSaveableLink(href) && !isStorageOrSignedUrl(href) && (
+                                {isSaveableLink(href) && !isUploadedFile(href) && (
                                   <SaveLinkButton url={href} title={title} onSave={setSaveLinkTarget} />
                                 )}
                               </span>
@@ -2663,7 +2688,7 @@ export default function ChatPage() {
                     <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                     Sources ({message.sources!.filter((s: any) => s.type !== 'context_reuse').length})
                   </summary>
-                  <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
+                  <DocumentLinkWrapper className="mt-2 space-y-2 max-h-[300px] overflow-y-auto" webLinksInNewTab>
                     {message.sources!.filter((s: any) => s.type !== 'context_reuse').map((source: any, idx: number) => {
                       const sourceUrl = regulationPathForSource(source);
                       const sourceTitle = source.title || source.document_title || `Source ${idx + 1}`;
@@ -2676,8 +2701,9 @@ export default function ChatPage() {
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           {sourceUrl ? (
                             <a href={normalizeInternalLinks(sourceUrl)} target={sourceUrl.startsWith('/') ? '_self' : '_blank'} rel="noopener noreferrer" className="font-medium text-primary hover:underline flex items-center gap-1" onClick={(e) => {
-                              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                               const transformedUrl = normalizeInternalLinks(sourceUrl) ?? sourceUrl;
+                              if (openUploadedFile(e, transformedUrl)) return;
+                              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                               if (transformedUrl.startsWith('/')) {
                                 e.preventDefault();
                                 const docInfo = extractDocIdFromUrl(transformedUrl);
@@ -2693,20 +2719,28 @@ export default function ChatPage() {
                                 }
                                 return;
                               }
-                              if (isExternalHttpUrl(transformedUrl)) {
-                                e.preventDefault();
-                                openResource({ url: transformedUrl, title: sourceTitle, opener: e.currentTarget });
-                              }
+                              // A web page is left to open in a new tab (PIP-1626).
                             }}>
                               {sourceTitle}
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : <span className="font-medium">{sourceTitle}</span>}
-                          {!message.isStreaming && sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isStorageOrSignedUrl(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
+                          {!message.isStreaming && sourceUrl && isSaveableLink(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && !isUploadedFile(normalizeInternalLinks(sourceUrl) ?? sourceUrl) && (
                             <span className="inline-flex items-center">
                               <SaveLinkButton url={normalizeInternalLinks(sourceUrl) ?? sourceUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
                             </span>
                           )}
+                          {/* Older classic-chat sources copy the stored record's own fields, so
+                              they can carry a session, a repealed flag or a document type (PIP-1641). */}
+                          <NonCurrentBadge
+                            marker={nonCurrentOf({
+                              source: source.metadata?.source || source.source,
+                              title: sourceTitle,
+                              legislativeCycle: source.metadata?.legislative_cycle,
+                              isRepealed: source.metadata?.is_repealed,
+                              documentType: source.metadata?.document_type,
+                            })}
+                          />
                           {dateLabel && (
                             <span className="text-[11px] text-muted-foreground">{dateLabel}</span>
                           )}
@@ -2723,7 +2757,7 @@ export default function ChatPage() {
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           )}
-                          {!message.isStreaming && originalUrl && isSaveableLink(originalUrl) && !isStorageOrSignedUrl(originalUrl) &&
+                          {!message.isStreaming && originalUrl && isSaveableLink(originalUrl) && !isUploadedFile(originalUrl) &&
                             !(sourceUrl && isSameLink(originalUrl, normalizeInternalLinks(sourceUrl) ?? sourceUrl)) && (
                             <span className="inline-flex items-center">
                               <SaveLinkButton url={originalUrl} title={sourceTitle} onSave={setSaveLinkTarget} />
@@ -2895,96 +2929,39 @@ export default function ChatPage() {
         </div>
   );
 
-  const chatPaneWithHeader = (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
-        <h1 className="min-w-0 flex-1 text-sm font-medium text-foreground" title={conversationTitle}>
-          {isEditingConversationTitle && conversationId && !isSharedView ? (
-            <div className="flex max-w-xl items-center gap-1.5">
-              <Input
-                autoFocus
-                value={conversationTitleDraft}
-                onChange={(event) => setConversationTitleDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    saveConversationTitle();
-                  }
-                  if (event.key === "Escape") cancelConversationTitleEdit();
-                }}
-                aria-label="Conversation title"
-                className="h-9 text-sm"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                aria-label="Save conversation title"
-                onClick={saveConversationTitle}
-              >
-                <Check className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                aria-label="Cancel title edit"
-                onClick={cancelConversationTitleEdit}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={!conversationId || isSharedView}
-              onClick={() => {
-                setConversationTitleDraft(conversationTitle);
-                setIsEditingConversationTitle(true);
-              }}
-              className="group flex max-w-full items-center gap-2 text-left disabled:cursor-default"
-              aria-label={conversationId && !isSharedView ? "Rename conversation" : undefined}
-            >
-              <span className="truncate">{conversationTitle || "New conversation"}</span>
-              {conversationId && !isSharedView && (
-                <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-              )}
-            </button>
-          )}
-        </h1>
-        <div className="flex shrink-0 items-center gap-2">
-          {!showWelcomeScreen && searchChatButton("h-9 w-9 p-0")}
-          {conversationId && !isSharedView && (
-            <Button variant="outline" size="sm" className="h-9" onClick={shareConversation}>
-              <Share2 className="mr-1.5 h-4 w-4" />
-              Share
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9"
-            onClick={toggleHistoryPanel}
-            aria-pressed={isHistoryPanelOpen}
-          >
-            History
-          </Button>
-        </div>
-      </header>
-      <div className="relative min-h-0 flex-1">{chatArea}</div>
-    </div>
-  );
-
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      {/* `isolate` keeps the chat's own layers (the z-70 header, the z-75 History
-          backdrop, the z-80 History panel) inside this box, under
+      {/* `isolate` keeps the chat's own layers (the z-70 toolbar, the z-75 search
+          bar and History backdrop, the z-80 History panel) inside this box, under
           panels and dialogs opened in a portal: the toolbar was drawing over the
           resource panel's header (PIP-965). On a phone the bottom nav, outside
           this box, is over it too, so History keeps clear of it. */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden isolate">
+        {!isDocumentPanelOpen && !isHighlightDrawerOpen && (
+          <div className="absolute right-4 top-4 z-[70] flex items-center gap-2">
+            {!showWelcomeScreen && searchChatButton("bg-background/90 shadow-sm backdrop-blur")}
+            {conversationId && !isSharedView && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-background/90 shadow-sm backdrop-blur"
+                onClick={shareConversation}
+              >
+                <Share2 className="h-3.5 w-3.5 mr-1.5" />
+                Share
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-background/90 shadow-sm backdrop-blur"
+              onClick={toggleHistoryPanel}
+            >
+              {isHistoryPanelOpen ? "Close" : "History"}
+            </Button>
+          </div>
+        )}
+
         <div
           className={cn(
             "absolute right-0 top-0 h-full z-[80] transition-transform duration-200 ease-out",
@@ -3019,60 +2996,44 @@ export default function ChatPage() {
           />
         )}
 
-        <div className="flex-1 min-w-0">{chatPaneWithHeader}</div>
+        {isDocumentPanelOpen ? (
+          <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
+            <ResizablePanel defaultSize={55} minSize={35} className="min-w-0">
+              {chatArea}
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={45} minSize={30} className="min-w-0">
+              <div className="h-full flex flex-col border-l border-border min-w-0">
+                <DocumentTabs
+                  tabs={openTabs}
+                  activeTabId={activeTabId}
+                  onTabClick={setActiveTab}
+                  onTabClose={closeDocumentTab}
+                  onCloseAll={closeAllDocumentTabs}
+                />
+                {activeTabId && (
+                  <div className="flex-1 overflow-hidden">
+                    {activeTab?.kind === 'file' ? (
+                      <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
+                    ) : (
+                      <DocumentViewerPanel
+                        docId={activeTabId}
+                        onOpenDocument={openReaderDocument}
+                        onStepDocument={stepTab}
+                        readerScroll={readerScroll}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        ) : (
+          <div className="flex-1 min-w-0">
+            {chatArea}
+          </div>
+        )}
       </div>
-
-      <Dialog
-        open={isDocumentPanelOpen}
-        onOpenChange={(open) => {
-          if (!open) closeAllDocumentTabs();
-        }}
-      >
-        <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-[100] flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl sm:rounded-xl [&>button]:hidden">
-          <DialogTitle className="sr-only">Document viewer</DialogTitle>
-          <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-5">
-            {openTabs.length > 1 ? (
-              <Select value={activeTabId ?? undefined} onValueChange={setActiveTab}>
-                <SelectTrigger className="h-9 w-[min(70vw,420px)] border-0 px-0 text-left text-sm font-medium shadow-none focus:ring-0">
-                  <SelectValue placeholder="Choose a document" />
-                </SelectTrigger>
-                <SelectContent>
-                  {openTabs.map((tab) => (
-                    <SelectItem key={tab.id} value={tab.id}>
-                      {tab.title || (tab.kind === "file" ? tab.fileName : tab.regulationId)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <span className="truncate text-sm font-medium text-foreground">
-                {activeTab?.title || (activeTab?.kind === "file" ? activeTab.fileName : "Document")}
-              </span>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={closeAllDocumentTabs}
-              aria-label="Close document viewer"
-              title="Close document viewer"
-            >
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden">
-            {activeTabId && (activeTab?.kind === 'file' ? (
-              <ChatFileViewerPanel url={activeTab.fileUrl} name={activeTab.fileName} />
-            ) : (
-              <DocumentViewerPanel
-                docId={activeTabId}
-                onOpenDocument={openReaderDocument}
-                onStepDocument={stepTab}
-                readerScroll={readerScroll}
-              />
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <ChatSearch
         ref={chatSearchRef}
@@ -3104,4 +3065,10 @@ export default function ChatPage() {
       />
     </div>
   );
+}
+
+/** Shows the redesign (PIP-1561) while the New UI switch is on. */
+export default function ChatPage() {
+  const { enabled } = useNewUI();
+  return enabled ? <NewChatPage /> : <CurrentChatPage />;
 }

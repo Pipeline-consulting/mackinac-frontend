@@ -11,14 +11,22 @@ import { api, MAC_SOURCE_ID, MCL_SOURCE_ID, DropdownDepartment, DropdownBureau, 
 import { formatLocalDate } from "../utils/dateUtils";
 import { FeedDocumentTable } from "../components/FeedDocumentTable";
 import { useDocumentTabs, type OpenReaderDocument } from "../components/feed/useDocumentTabs";
+import { DocumentTabs } from "../components/feed/DocumentTabs";
 import { DocumentViewerPanel } from "../components/feed/DocumentViewerPanel";
 import { MACNavigation } from "../components/library-v2/MACNavigation";
 import { MCLNavigation } from "../components/library-v2/MCLNavigation";
 import { ModeSelector, LibraryMode } from "../components/library-v2/ModeSelector";
 import { RecentlyViewedTab } from "../components/library-v2/RecentlyViewedTab";
 import { SaveToProjectDialog, type SaveTarget } from "../components/feed/SaveToProjectDialog";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { filterSummary, libraryDocPage, libraryListIds } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
+import { useNewUI } from "@/hooks/useNewUI";
+import NewHomePage from "@/pages/new-ui/HomePage";
 
-export default function HomePage() {
+function CurrentHomePage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -36,7 +44,7 @@ export default function HomePage() {
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
   
   // Document tabs state
-  const { openTabs, activeTabId, openTab, stepTab, closeAllTabs, readerScroll } = useDocumentTabs();
+  const { openTabs, activeTabId, openTab, stepTab, closeTab, closeAllTabs, setActiveTab: setActiveDocTab, readerScroll } = useDocumentTabs();
   
   // MAC Navigation state
   const [macDepartments, setMacDepartments] = useState<DropdownDepartment[]>([]);
@@ -444,6 +452,37 @@ export default function HomePage() {
   );
 
   const hasOpenTabs = openTabs.length > 0;
+
+  // Recently viewed shows neither the reader nor this list.
+  const browsing = libraryMode !== 'recent';
+  const { isOpen: askJackOpen } = useAskJack();
+  const readingTab = browsing ? openTabs.find((tab) => tab.id === activeTabId) : undefined;
+  useAskJackPage("library_doc", readingTab ? libraryDocPage(readingTab.id, readingTab.title) : null);
+  useAskJackPage(
+    "library_list",
+    !browsing || loading
+      ? null
+      : {
+          label: "Library list",
+          item: {
+            kind: "library_list",
+            filters: filterSummary([
+              ["Source", sources.find((source) => source.id === selectedSource)?.name],
+              ["Search", isSearching && searchQuery],
+              // A search covers the whole source, whatever is picked below it.
+              ["Department", !isSearching && isMACSource && selectedDepartment],
+              ["Bureau", !isSearching && isMACSource && selectedBureau],
+              ["Chapter", !isSearching && isMCLSource && selectedChapter],
+              ["Act", !isSearching && isMCLSource && selectedStatute],
+              ["Section", !isSearching && isMCLSource && selectedSection],
+              ["Page", totalPages > 1 && `${currentPage} of ${totalPages}`],
+            ]),
+            // A list that failed to load keeps the last count.
+            total: filteredRegulations.length > 0 ? totalCount : 0,
+            visible_ids: libraryListIds(filteredRegulations.map((doc) => doc.id)),
+          },
+        }
+  );
   
   // Document list with pagination component for reuse
   const DocumentListWithPagination = () => (
@@ -472,129 +511,144 @@ export default function HomePage() {
     />
   );
 
-  // Search remains connected to the same debounced query used by the library list.
-  const HeaderControls = () => (
-    <div className="w-full space-y-1">
-      <label htmlFor="library-search" className="text-xs font-medium text-muted-foreground">
-        Search
-      </label>
-      <div className="relative w-full">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-        <Input
-        id="library-search"
-        placeholder="Search by title, rule number, or keyword"
-        className="h-10 rounded-[10px] bg-card pl-9"
+  // Header controls component for reuse - search only
+  const HeaderControls = ({ vertical = false }: { vertical?: boolean }) => (
+    <div className={cn("relative", vertical ? "w-full" : "w-64")}>
+      <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <Input 
+        placeholder="Search regulations..." 
+        className="pl-9 bg-white border-0 outline-none focus-visible:ring-0" 
         value={search} 
         onChange={e => setSearch(e.target.value)} 
       />
-      </div>
     </div>
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      {!hasOpenTabs && <div className="mx-auto w-full max-w-[1394px] shrink-0 space-y-6 px-6 pb-4 pt-12 md:px-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Library</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isSearching
-                ? `Search results for “${searchQuery}” · ${totalCount.toLocaleString()} results`
-                : `${totalCount.toLocaleString()} administrative rules and the Michigan Compiled Laws, in one place.`}
-            </p>
-          </div>
+    <div className={cn("h-screen flex flex-col bg-background", askJackOpen && "lg:pr-[400px]")}>
+      {/* Header */}
+      <div className="px-6 pt-6 max-w-7xl mx-auto w-full">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-2xl font-bold">{isSearching ? `Search Results for "${searchQuery}"` : 'Library'}</h1>
+          {(browsing || askJackOpen) && <AskJackButton />}
+        </div>
+      </div>
+      <div className="border-b">
+        <div className="px-6 max-w-7xl mx-auto">
           <ModeSelector
             selectedMode={libraryMode}
             onChange={handleLibraryModeChange}
           />
         </div>
-        {libraryMode !== "recent" && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[280px] flex-1">
-              <HeaderControls />
-            </div>
-            {isMACSource && (
-              <MACNavigation
-                compact
-                departments={macDepartments}
-                bureaus={macBureaus}
-                selectedDepartment={selectedDepartment}
-                selectedBureau={selectedBureau}
-                onDepartmentChange={handleMACDepartmentChange}
-                onBureauChange={handleMACBureauChange}
-                isLoading={dropdownLoading}
-                documentCount={totalCount}
-              />
-            )}
-            {isMCLSource && (
-              <MCLNavigation
-                compact
-                chapters={mclChapters}
-                statutes={mclStatutes}
-                sections={mclSections}
-                selectedChapter={selectedChapter}
-                selectedStatute={selectedStatute}
-                selectedSection={selectedSection}
-                onChapterChange={handleMCLChapterChange}
-                onStatuteChange={handleMCLStatuteChange}
-                onSectionChange={handleMCLSectionChange}
-                isLoading={dropdownLoading}
-                documentCount={totalCount}
-                onSaveChapter={() => {
-                  const chapter = mclChapters.find((c) => c.chapter === selectedChapter);
-                  if (!chapter) return;
-                  setBulkSaveTarget({
-                    kind: 'chapter',
-                    chapter: selectedChapter,
-                    title: `MCL Chapter ${selectedChapter}${chapter.description ? ` — ${chapter.description}` : ''}`,
-                    sectionCount: chapter.count,
-                  });
-                  setBulkSaveDialogOpen(true);
-                }}
-                onSaveStatute={() => {
-                  const statute = mclStatutes.find((s) => s.statute === selectedStatute);
-                  if (!statute || !selectedChapter) return;
-                  setBulkSaveTarget({
-                    kind: 'act',
-                    chapter: selectedChapter,
-                    actName: selectedStatute,
-                    title: `${selectedStatute}${statute.description ? ` — ${statute.description}` : ''}`,
-                    sectionCount: statute.count,
-                  });
-                  setBulkSaveDialogOpen(true);
-                }}
-              />
-            )}
-          </div>
-        )}
-      </div>}
+      </div>
       
       {/* Main Content */}
-      {hasOpenTabs && activeTabId ? (
-        <div className="flex w-full flex-1 min-h-0 overflow-hidden">
-          <DocumentViewerPanel
-            docId={activeTabId}
-            searchQuery={searchQuery}
-            onOpenDocument={openReaderDocument}
-            onStepDocument={stepTab}
-            readerScroll={readerScroll}
-            singleDocumentMode
-            onExitReader={closeAllTabs}
-          />
-        </div>
-      ) : (
-        <div className="mx-auto flex w-full max-w-[1394px] flex-1 min-h-0 gap-4 overflow-hidden px-6 pb-6 md:px-12">
-          {libraryMode === 'recent' ? (
-            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-              <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
-            </div>
-          ) : (
-            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-              <DocumentListWithPagination />
-            </div>
-          )}
-        </div>
-      )}
+      <div className="flex-1 flex min-h-0 px-6 py-6 gap-4 overflow-hidden max-w-7xl mx-auto w-full">
+        {libraryMode === 'recent' ? (
+          <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+            <RecentlyViewedTab onBrowseClick={handleLibraryModeChange} />
+          </div>
+        ) : (
+          <>
+            {/* Left Panel - Navigation (+ document list when doc viewer is open) */}
+            {(isMACSource || isMCLSource) && (
+              <div
+                className={cn(
+                  "w-[30%] flex-shrink-0 overflow-y-auto overflow-x-hidden",
+                  // Beside the chat, a smaller screen has room for the document only.
+                  askJackOpen && hasOpenTabs && "hidden min-[1440px]:block"
+                )}
+              >
+                {isMACSource && (
+                  <MACNavigation
+                    departments={macDepartments}
+                    bureaus={macBureaus}
+                    selectedDepartment={selectedDepartment}
+                    selectedBureau={selectedBureau}
+                    onDepartmentChange={handleMACDepartmentChange}
+                    onBureauChange={handleMACBureauChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                  />
+                )}
+                {isMCLSource && (
+                  <MCLNavigation
+                    chapters={mclChapters}
+                    statutes={mclStatutes}
+                    sections={mclSections}
+                    selectedChapter={selectedChapter}
+                    selectedStatute={selectedStatute}
+                    selectedSection={selectedSection}
+                    onChapterChange={handleMCLChapterChange}
+                    onStatuteChange={handleMCLStatuteChange}
+                    onSectionChange={handleMCLSectionChange}
+                    isLoading={dropdownLoading}
+                    documentCount={totalCount}
+                    searchSlot={<HeaderControls vertical />}
+                    onSaveChapter={() => {
+                      const chapter = mclChapters.find((c) => c.chapter === selectedChapter);
+                      if (!chapter) return;
+                      setBulkSaveTarget({
+                        kind: 'chapter',
+                        chapter: selectedChapter,
+                        title: `MCL Chapter ${selectedChapter}${chapter.description ? ` — ${chapter.description}` : ''}`,
+                        sectionCount: chapter.count,
+                      });
+                      setBulkSaveDialogOpen(true);
+                    }}
+                    onSaveStatute={() => {
+                      const statute = mclStatutes.find((s) => s.statute === selectedStatute);
+                      if (!statute || !selectedChapter) return;
+                      setBulkSaveTarget({
+                        kind: 'act',
+                        chapter: selectedChapter,
+                        actName: selectedStatute,
+                        title: `${selectedStatute}${statute.description ? ` — ${statute.description}` : ''}`,
+                        sectionCount: statute.count,
+                      });
+                      setBulkSaveDialogOpen(true);
+                    }}
+                  />
+                )}
+                {hasOpenTabs && (
+                  <div className="mt-4">
+                    <DocumentListWithPagination />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Right Panel - Document list (default) or Document Viewer (when open) */}
+            {hasOpenTabs ? (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden border-l pl-4">
+                <DocumentTabs
+                  tabs={openTabs}
+                  activeTabId={activeTabId}
+                  onTabClick={setActiveDocTab}
+                  onTabClose={closeTab}
+                  onCloseAll={closeAllTabs}
+                />
+                {activeTabId && (
+                  <div className="flex-1 min-h-0 overflow-hidden">
+                    <DocumentViewerPanel
+                      docId={activeTabId}
+                      searchQuery={searchQuery}
+                      onOpenDocument={openReaderDocument}
+                      onStepDocument={stepTab}
+                      readerScroll={readerScroll}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
+                <DocumentListWithPagination />
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {bulkSaveTarget && (
         <SaveToProjectDialog
@@ -607,6 +661,16 @@ export default function HomePage() {
           onSave={() => toast.success('Saved to project')}
         />
       )}
+
+      {askJackOpen && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
+      )}
     </div>
   );
+}
+
+/** Shows the redesign (PIP-1561) while the New UI switch is on. */
+export default function HomePage() {
+  const { enabled } = useNewUI();
+  return enabled ? <NewHomePage /> : <CurrentHomePage />;
 }

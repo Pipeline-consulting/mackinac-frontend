@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { useNewUI } from "@/hooks/useNewUI";
 
 export function CheckForNewBillsButton({
   checking,
@@ -24,8 +25,9 @@ export function CheckForNewBillsButton({
 }
 
 export function RunsLink() {
+  const { enabled: newUI } = useNewUI();
   return (
-    <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
+    <Button variant={newUI ? "outline" : "ghost"} size="sm" className="h-8 text-xs" asChild>
       <Link to="/feed/sync">Runs</Link>
     </Button>
   );
