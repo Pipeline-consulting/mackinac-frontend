@@ -1,11 +1,13 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { useNewUI } from "../hooks/useNewUI";
 import { Calendar, Settings, Home } from "lucide-react";
 
 export function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { enabled: newUI } = useNewUI();
 
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(path + "/");
@@ -20,7 +22,12 @@ export function MobileBottomNav() {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-mine-shaft-900 border-t border-mine-shaft-700 md:hidden safe-area-bottom">
+    <nav
+      className={`fixed bottom-0 left-0 right-0 z-50 border-t md:hidden safe-area-bottom ${
+        // The labels use the sidebar text colour, so the New UI bar uses the sidebar background.
+        newUI ? 'bg-sidebar border-border' : 'bg-mine-shaft-900 border-mine-shaft-700'
+      }`}
+    >
       <div className="flex items-center justify-around h-16 px-2">
         {/* Home button */}
         <button
