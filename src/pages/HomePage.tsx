@@ -36,7 +36,7 @@ export default function HomePage() {
   const [sources, setSources] = useState<any[]>([]);
   const [selectedSource, setSelectedSource] = useState<string>("");
   const [totalCount, setTotalCount] = useState<number>(0);
-  const isSearching = Boolean(searchQuery);
+  const [isSearching, setIsSearching] = useState(false);
   
   // Library mode state (Recently Viewed, Admin Code, Compiled Laws)
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
@@ -239,9 +239,11 @@ export default function HomePage() {
         
         if (searchQuery) {
           // Use search endpoint when there's a search query
+          setIsSearching(true);
           documentsData = await api.searchSourceDocuments(selectedSource, searchQuery, currentPage, itemsPerPage);
         } else if (isMACSource && selectedDepartment) {
           // Use filtered documents API when MAC source with department filter
+          setIsSearching(false);
           documentsData = await api.getFilteredDocuments(MAC_SOURCE_ID, {
             departments: [selectedDepartment],
             bureaus: selectedBureau ? [selectedBureau] : undefined,
@@ -250,6 +252,7 @@ export default function HomePage() {
           });
         } else if (isMCLSource && selectedChapter) {
           // Use filtered documents API when MCL source with chapter filter
+          setIsSearching(false);
           documentsData = await api.getFilteredDocuments(MCL_SOURCE_ID, {
             chapters: [selectedChapter],
             statutes: selectedStatute ? [selectedStatute] : undefined,
@@ -259,6 +262,7 @@ export default function HomePage() {
           });
         } else {
           // Use regular documents endpoint when no search or filters
+          setIsSearching(false);
           documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
         }
         if (cancelled) return;
