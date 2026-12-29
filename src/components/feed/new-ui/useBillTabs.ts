@@ -57,8 +57,10 @@ export function useBillTabs(userId: string | undefined) {
         setTabs(nextTabs);
         write("sessionStorage", tabsKey, nextTabs);
       }
-      const nextRecents = addRecentBill(recentsRef.current, bill);
-      if (nextRecents !== recentsRef.current) {
+      // Read again first: another browser tab may have added to the list.
+      const storedRecents = recentsKey ? read("localStorage", recentsKey) : recentsRef.current;
+      const nextRecents = addRecentBill(storedRecents, bill);
+      if (nextRecents !== storedRecents || storedRecents.length !== recentsRef.current.length) {
         recentsRef.current = nextRecents;
         setRecents(nextRecents);
         write("localStorage", recentsKey, nextRecents);
@@ -82,8 +84,9 @@ export function useBillTabs(userId: string | undefined) {
   const forgetBill = useCallback(
     (billId: string) => {
       closeTab(billId);
-      const nextRecents = closeBillTab(recentsRef.current, billId);
-      if (nextRecents === recentsRef.current) return;
+      const storedRecents = recentsKey ? read("localStorage", recentsKey) : recentsRef.current;
+      const nextRecents = closeBillTab(storedRecents, billId);
+      if (nextRecents === storedRecents) return;
       recentsRef.current = nextRecents;
       setRecents(nextRecents);
       write("localStorage", recentsKey, nextRecents);
