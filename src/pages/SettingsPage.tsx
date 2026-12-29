@@ -740,7 +740,7 @@ export default function SettingsPage() {
         <TabsContent value="account" className="mt-6 space-y-6 max-w-7xl mx-auto px-6">
           {/* PIP-1565: only emails in VITE_NEW_UI_EMAILS see this bar. */}
           {newUI.canSeeToggle && (
-            <div className="flex items-center justify-between gap-4 rounded-lg border border-shakespeare-200 bg-shakespeare-50 px-4 py-3">
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-shakespeare-200 bg-shakespeare-50 px-4 py-3 dark:border-border dark:bg-card">
               <div className="flex items-start gap-3">
                 <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-shakespeare-700" aria-hidden="true" />
                 <div>
