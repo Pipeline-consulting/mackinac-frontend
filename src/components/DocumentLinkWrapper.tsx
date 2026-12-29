@@ -3,6 +3,7 @@ import { LinkActionMenu, type LinkActionTarget } from "@/components/LinkActionMe
 import { useLinkActionsProject } from "@/contexts/LinkActionsContext";
 import { useOptionalResourcePanel } from "@/contexts/ResourcePanelContext";
 import { buildCopyPayload } from "@/utils/chatCopy";
+import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { linkTitle } from "@/utils/linkActions";
 import { openLink } from "@/utils/openLink";
 import { isExternalHttpUrl, isWebsiteUrl } from "@/utils/resourceUrl";
@@ -95,7 +96,8 @@ export function DocumentLinkWrapper({ children, className, webLinksInNewTab = fa
       }
 
       if (resourcePanel) {
-        resourcePanel.openResource({ url: href, title, opener: link });
+        // An app page under another host opens on this one (PIP-1713).
+        resourcePanel.openResource({ url: normalizeInternalLinks(href) ?? href, title, opener: link });
         return;
       }
 

@@ -54,6 +54,13 @@ describe("isWebsiteUrl (PIP-1626)", () => {
     assert.equal(isWebsiteUrl("http://localhost:8080/chat"), false);
   });
 
+  it("is false for a document page on another of the app's hosts (PIP-1713)", () => {
+    assert.equal(isWebsiteUrl("https://staging--mackinac-cen.netlify.app/regulation/69d91f52baa9c886b8b1f972"), false);
+    assert.equal(isWebsiteUrl("https://old-host.example/document/3d60c44e-352d-404d-a739-a6fefeeb1f66"), false);
+    // Not a document id: another site's page.
+    assert.equal(isWebsiteUrl("https://www.federalregister.gov/regulation/2025-01234"), true);
+  });
+
   it("is false for addresses that are not web pages", () => {
     assert.equal(isWebsiteUrl("mailto:someone@example.com"), false);
     assert.equal(isWebsiteUrl("tel:5175551234"), false);

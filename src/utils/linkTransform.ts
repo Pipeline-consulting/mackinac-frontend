@@ -33,11 +33,28 @@ const PUBLIC_SITE_HOST = /(^|\.)mackinac\.org$/i;
 /** App pages an answer may link on the public site's hosts; anything else there is an article. */
 const APP_PATH = /^\/(regulation|document|library|chat)(\/|$)/i;
 
+// shortcut: trusts the id's shape, not the host, so another site's /document/<uuid> page opens in the app; list the app's hosts if one turns up.
+/**
+ * The app's reader page for a document (a Mongo or UUID id), on any host: the
+ * backend writes its own `FRONTEND_URL` into links, and a saved answer keeps the
+ * host it was made on, so the app's other hosts must open it too (PIP-1713).
+ */
+const DOCUMENT_PAGE = /^\/(regulation|document)\/([0-9a-f]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+
+/** The app's reader page for a document, whatever host the link names (PIP-1713). */
+export function isAppDocumentPath(pathname: string): boolean {
+  return DOCUMENT_PAGE.test(pathname);
+}
+
 /** A URL that opens in this app, not a public-site article (PIP-660) or a stored file. */
 function isAppUrl(url: URL): boolean {
   // On the local stack the storage API shares the app's host name (PIP-1626).
   if (url.pathname.startsWith('/storage/v1/')) return false;
-  return isAppHost(url.hostname) || (PUBLIC_SITE_HOST.test(url.hostname) && APP_PATH.test(url.pathname));
+  return (
+    isAppHost(url.hostname) ||
+    isAppDocumentPath(url.pathname) ||
+    (PUBLIC_SITE_HOST.test(url.hostname) && APP_PATH.test(url.pathname))
+  );
 }
 
 /**

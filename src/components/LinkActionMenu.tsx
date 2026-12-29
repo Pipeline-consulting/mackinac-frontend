@@ -7,6 +7,7 @@ import { topFloatingZIndex } from "@/hooks/useFloatingWindows";
 import { useSaveLinkToProject } from "@/hooks/useSaveLinkToProject";
 import { cn } from "@/lib/utils";
 import { menuPosition } from "@/utils/linkActions";
+import { normalizeInternalLinks } from "@/utils/linkTransform";
 import { openLink } from "@/utils/openLink";
 import { findSavedLink, isSaveableLink } from "@/utils/savedLinks";
 
@@ -123,7 +124,9 @@ export function LinkActionMenu({ target, projectId, onClose }: LinkActionMenuPro
   }, []);
 
   const openInNewTab = () => {
-    openLink(target.href);
+    // An app page under another host opens on this one (PIP-1713).
+    const href = normalizeInternalLinks(target.href) ?? target.href;
+    openLink(href.startsWith("/") ? window.location.origin + href : href);
     close(true);
   };
 
