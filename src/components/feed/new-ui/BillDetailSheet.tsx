@@ -63,6 +63,10 @@ import { BillAnalysesPanel } from "@/components/feed/BillAnalysesPanel";
 import { BillUserTags } from "@/components/feed/BillUserTags";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarApplyDialog";
+import { BillRecentList } from "./BillRecentList";
+import { BillTabStrip } from "./BillTabStrip";
+import { useBillTabs } from "./useBillTabs";
+import { tabAfterClose } from "@/lib/billTabs";
 import { TieBarPackageRow } from "@/components/feed/TieBarPackageRow";
 import { PriorBillLinks } from "@/components/feed/PriorBillLinks";
 import { useTieBarApply } from "@/hooks/useTieBarApply";
@@ -169,6 +173,17 @@ export function BillDetailSheet({
     null
   );
   const [noteDraft, setNoteDraft] = useState("");
+  // With bill tabs (PIP-1708), a note being written waits on its bill while
+  // another tab is shown.
+  const noteDraftsRef = useRef(new Map<string, string>());
+  const shownBillIdRef = useRef(billId);
+  shownBillIdRef.current = billId;
+  const changeNoteDraft = (value: string) => {
+    setNoteDraft(value);
+    if (!billId || !onOpenBill) return;
+    if (value) noteDraftsRef.current.set(billId, value);
+    else noteDraftsRef.current.delete(billId);
+  };
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [noteToDelete, setNoteToDelete] = useState<DbBillNote | null>(null);
@@ -185,7 +200,7 @@ export function BillDetailSheet({
     setPreferredDocId(null);
     setOpenAnalysisDocId(null);
     setSelectedAnalysisId(null);
-    setNoteDraft("");
+    setNoteDraft((billId && noteDraftsRef.current.get(billId)) || "");
     setEditingNoteId(null);
     setEditDraft("");
     setNoteToDelete(null);
@@ -253,6 +268,37 @@ export function BillDetailSheet({
   // Header shows the subject; the section list and tie-bar stay under "Full official title".
   const shortTitle = trimFeedCardTitle(bill?.title ?? "");
   const titleIsTrimmed = shortTitle !== (bill?.title ?? "").trim();
+
+  // Recent bills on the left and a tab per open bill (PIP-1708), wherever the
+  // page can open another bill in this view.
+  const showBillTabs = Boolean(onOpenBill);
+  const { tabs: storedTabs, recents, recordBill, closeTab, forgetBill } = useBillTabs(user?.id);
+  const loadedBillId = bill?.id;
+  const loadedBillNumber = bill?.billNumber;
+  useEffect(() => {
+    if (!open || !showBillTabs || !loadedBillId || loadedBillId !== billId) return;
+    recordBill({ id: loadedBillId, billNumber: loadedBillNumber ?? "", title: shortTitle });
+  }, [open, showBillTabs, billId, loadedBillId, loadedBillNumber, shortTitle, recordBill]);
+  // A bill that is gone leaves the lists; its tab stays until closed, to say so.
+  const billMissing = error instanceof BillNotFoundError;
+  useEffect(() => {
+    if (open && showBillTabs && billId && billMissing) forgetBill(billId);
+  }, [open, showBillTabs, billId, billMissing, forgetBill]);
+  // The bill on screen has a tab from the start, before its details load.
+  const billTabs =
+    billId && !storedTabs.some((tab) => tab.id === billId)
+      ? [...storedTabs, { id: billId, billNumber: "", title: "" }]
+      : storedTabs;
+  const selectBill = (id: string) => {
+    if (id !== billId) onOpenBill?.(id);
+  };
+  const closeBillTab = (id: string) => {
+    const next = id === billId ? tabAfterClose(billTabs, id) : null;
+    closeTab(id);
+    if (id !== billId) return;
+    if (next) onOpenBill?.(next);
+    else onOpenChange(false);
+  };
   const history = data?.history ?? [];
   const upcomingHistory = history
     .filter((entry) => isUpcomingActionDate(entry.action_date))
@@ -319,7 +365,11 @@ export function BillDetailSheet({
     addNote.mutate(
       { billId, content: noteDraft },
       {
-        onSuccess: () => setNoteDraft(""),
+        onSuccess: () => {
+          noteDraftsRef.current.delete(billId);
+          // Another tab may be showing by now; its draft stays.
+          if (shownBillIdRef.current === billId) setNoteDraft("");
+        },
         onSettled: () => {
           addingNoteRef.current = false;
         },
@@ -380,8 +430,32 @@ export function BillDetailSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-50 flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-xl border bg-background p-0 shadow-2xl sm:rounded-xl">
+      <DialogContent className="fixed inset-3 !left-3 !top-3 right-3 bottom-3 z-50 flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-xl border bg-background p-0 shadow-2xl outline-none sm:rounded-xl"
+        // With the recent list first in the dialog, opening would put a focus
+        // ring on one of its bills; the dialog itself takes focus instead.
+        onOpenAutoFocus={
+          showBillTabs
+            ? (event) => {
+                event.preventDefault();
+                (event.currentTarget as HTMLElement | null)?.focus();
+              }
+            : undefined
+        }
+      >
         <DialogTitle className="sr-only">{bill?.billNumber ?? "Bill details"}</DialogTitle>
+        {showBillTabs && (
+          <BillRecentList
+            bills={recents}
+            activeId={billId}
+            onSelect={selectBill}
+            // The chat takes 400px on the right; the list waits for a wide screen then.
+            className={askJackOpen ? "hidden 2xl:flex" : "hidden lg:flex"}
+          />
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {showBillTabs && (
+          <BillTabStrip tabs={billTabs} activeId={billId} onSelect={selectBill} onClose={closeBillTab} />
+        )}
         {/* `relative`: the header icons belong to the bill, not to the chat beside it. */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {isLoading && (
@@ -840,7 +914,7 @@ export function BillDetailSheet({
                   <div className="space-y-2">
                     <Textarea
                       value={noteDraft}
-                      onChange={(e) => setNoteDraft(e.target.value)}
+                      onChange={(e) => changeNoteDraft(e.target.value)}
                       placeholder="Add a note…"
                       className="min-h-[80px] text-sm"
                     />
@@ -1260,6 +1334,7 @@ export function BillDetailSheet({
             </div>
           </div>
         )}
+        </div>
         </div>
         {/* Inside the dialog: it is modal, so nothing beside it could be clicked.
             On a small screen the chat covers the bill, the dialog's X included. */}
