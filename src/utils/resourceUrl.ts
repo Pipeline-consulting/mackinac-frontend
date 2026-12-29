@@ -1,4 +1,4 @@
-import { isAppHost } from "./linkTransform.ts";
+import { isAppDocumentPath, isAppHost } from "./linkTransform.ts";
 
 /**
  * Helpers for classifying and parsing resource URLs opened in ResourcePanel.
@@ -41,12 +41,14 @@ export function isSameOriginUrl(url: string): boolean {
  * A page on another website: an http(s) address that is neither this page's
  * origin nor a host that serves the app (PIP-1626). Links to the app's own
  * pages (laws, bills, library documents), also under another host such as
- * production seen from staging, are not websites.
+ * production seen from staging, are not websites; nor is a document page on
+ * any host, as a saved answer keeps the host it was made on (PIP-1713).
  */
 export function isWebsiteUrl(url: string): boolean {
   if (!isExternalHttpUrl(url) || isSameOriginUrl(url)) return false;
   try {
-    return !isAppHost(new URL(url).hostname);
+    const parsed = new URL(url);
+    return !isAppHost(parsed.hostname) && !isAppDocumentPath(parsed.pathname);
   } catch {
     return false;
   }

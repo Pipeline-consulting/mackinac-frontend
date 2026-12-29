@@ -369,6 +369,14 @@ describe("links that point at the wrong document (symptom A)", () => {
     assert.equal(linkMclReferences(text, DOCS), text);
   });
 
+  it("repoints a document link made on another of the app's hosts (PIP-1713)", () => {
+    const docs: MclDocs = new Map([["2.2", found("69d91f52baa9c886b8b1f972")]]);
+    assert.equal(
+      linkMclReferences("[MCL 2.2](https://staging--mackinac-cen.netlify.app/regulation/000000000000000000000abc)", docs),
+      "[MCL 2.2](/regulation/69d91f52baa9c886b8b1f972)"
+    );
+  });
+
   it("repoints a localhost link that opens the wrong document", () => {
     assert.equal(
       linkMclReferences("[MCL 500.3135](http://localhost:8080/regulation/mccormick)", DOCS),
