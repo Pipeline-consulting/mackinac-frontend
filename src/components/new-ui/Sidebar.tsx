@@ -257,7 +257,7 @@ export function Sidebar() {
           <div className="mt-auto flex flex-col items-center pt-3 lg:items-stretch">
             {/* PIP-1565 placeholder until the redesign (PIP-1561) lands. */}
             {newUI.enabled && (
-              <span className="mb-3 rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white">
+              <span className="mb-3 rounded bg-shakespeare-600 px-1 text-[9px] font-semibold leading-4 text-white lg:ml-2 lg:self-start">
                 Preview
               </span>
             )}
