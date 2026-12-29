@@ -588,11 +588,18 @@ export function BillDetailSheet({
               </div>
             )}
 
-            <div className="mx-auto grid w-full max-w-[1760px] grid-cols-1 items-start gap-6 px-6 py-5 lg:grid-cols-4">
+            <div
+              className={cn(
+                "mx-auto grid w-full max-w-[1760px] grid-cols-1 items-start gap-6 px-6 py-5",
+                // The chat takes 400px, so a quarter of what is left is too narrow for
+                // the side column: it keeps a fixed width and the bill gets the rest.
+                askJackOpen ? "xl:grid-cols-[minmax(0,1fr)_17.5rem]" : "lg:grid-cols-4",
+              )}
+            >
               <Tabs
                 value={tab}
                 onValueChange={setTab}
-                className="min-w-0 flex-col lg:col-span-3"
+                className={cn("min-w-0 flex-col", !askJackOpen && "lg:col-span-3")}
               >
               <TabsList
                 className={cn(
@@ -1201,7 +1208,7 @@ export function BillDetailSheet({
               </div>
               </Tabs>
 
-              <aside className="min-w-0 space-y-4 lg:col-span-1">
+              <aside className={cn("min-w-0 space-y-4", !askJackOpen && "lg:col-span-1")}>
                 <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
                   <ControlField
                     label="MCPP Position"
