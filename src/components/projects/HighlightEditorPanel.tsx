@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { TagInput } from "@/components/highlights/TagInput";
 import { useSupabaseProjects } from "@/hooks/useProjects";
+import { useProjectArchives } from "@/hooks/useProjectArchives";
+import { withoutArchived } from "@/lib/projectArchives";
 import { toast } from "sonner";
 import {
   Select,
@@ -44,12 +46,20 @@ export function HighlightEditorPanel({
   hideProjectSelector = false,
   hideHeader = false,
 }: HighlightEditorPanelProps) {
-  const { projects, createProject } = useSupabaseProjects();
+  const { projects: allProjects, createProject } = useSupabaseProjects();
+  const { archivedIds } = useProjectArchives();
   
   const [note, setNote] = useState("");
   const [color, setColor] = useState<Highlight['color']>('yellow');
   const [tags, setTags] = useState<string[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>("");
+  // Archived projects stay out of the picker, except the one selected and the
+  // project this highlight is in, so it can be picked again (PIP-1636).
+  const projects = withoutArchived(
+    allProjects,
+    archivedIds,
+    [selectedProject, highlight?.projectId].filter((id): id is string => Boolean(id))
+  );
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [hasChanges, setHasChanges] = useState(false);

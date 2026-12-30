@@ -9,6 +9,9 @@ export interface ViewHistoryItem {
   department?: string;
   bureau?: string;
   chapter?: string;
+  /** A bill's session and the backend's repealed flag, for the "not current" marker (PIP-1641). */
+  legislativeCycle?: string;
+  isRepealed?: boolean;
   viewedAt: string;
 }
 

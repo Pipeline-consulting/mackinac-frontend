@@ -1,3 +1,4 @@
+import { useNewUI } from "@/hooks/useNewUI";
 import { useState, useEffect } from "react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
@@ -23,6 +24,7 @@ interface ChatAgentDetailProps {
 }
 
 export function ChatAgentDetail({ agent }: ChatAgentDetailProps) {
+  const { enabled: newUI } = useNewUI();
   const { user } = useAuth();
   const availableChatModels = (env.VITE_CHAT_MODELS || "openai/gpt-5.4")
     .split(",")
@@ -599,7 +601,7 @@ Guidelines:
                     <div className="flex justify-between items-center text-xs text-muted-foreground">
                       {qa.lastUpdated && <span>Last updated: {formatLocalDateTime(qa.lastUpdated)}</span>}
                       {qa.systemPromptVersion && (
-                        <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{qa.systemPromptVersion}</span>
+                        <span className={newUI ? "rounded-full bg-primary/10 px-2 py-1 text-xs text-primary" : "px-2 py-1 bg-shakespeare-100 text-shakespeare-700 rounded-full text-xs"}>{qa.systemPromptVersion}</span>
                       )}
                     </div>
                   </CardContent>

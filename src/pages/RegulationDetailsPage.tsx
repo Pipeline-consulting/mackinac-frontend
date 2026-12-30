@@ -25,10 +25,7 @@ import {
   Bookmark,
   BookmarkCheck,
   ChevronDown,
-  MessageCircle,
-  Search,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { ContentParser } from "@/components/ContentParser";
 import { DocumentSearch } from "@/components/DocumentSearch";
 import { SaveToProjectDialog, type SaveTarget } from "@/components/feed/SaveToProjectDialog";
@@ -47,8 +44,14 @@ import { MclSectionFrame } from "@/components/mcl-navigation/MclSectionNav";
 import { mclNavigationSection } from "@/utils/mclNavigation";
 import type { MclSectionRef } from "@/lib/api";
 import { ConstitutionDocumentFormatter } from "@/components/ConstitutionDocumentFormatter";
+import { NonCurrentDocumentBanner } from "@/components/NonCurrentMarker";
 import { MackinacArticleFormatter } from "@/components/MackinacArticleFormatter";
 import { FiscalAnalysisFormatter } from "@/components/FiscalAnalysisFormatter";
+import { AskJackButton } from "@/components/ask-jack/AskJackButton";
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { libraryDocPage } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
 import "@/styles/legal-document.css";
 import { useDocument } from "@/hooks/useDocument";
 import { summaryErrorMessage, useSummary, useWriteDocumentSummary } from "@/hooks/useSummary";
@@ -69,6 +72,8 @@ import {
 import { useSavedRegulations } from "@/contexts/SavedRegulationsContext";
 import { useViewHistory } from "@/contexts/ViewHistoryContext";
 import { useProjects } from "@/contexts/ProjectsContext";
+import { useNewUI } from "@/hooks/useNewUI";
+import NewRegulationDetailsPage from "@/pages/new-ui/RegulationDetailsPage";
 
 interface Regulation {
   id: string;
@@ -116,7 +121,21 @@ function scrollContainerOf(element: HTMLElement | null): Element | null {
  */
 export function RegulationDetailsRoute() {
   const { id } = useParams<{ id: string }>();
-  return <RegulationDetailsPage key={id} />;
+  const { isOpen: askJackOpen } = useAskJack();
+  // The redesign (PIP-1561) shows while the New UI switch is on.
+  const { enabled: newUI } = useNewUI();
+  // The chat is outside the keyed page, so it stays while another section loads.
+  return (
+    <>
+      {/* `h-full`: the redesigned page fills its parent and scrolls on its own. */}
+      <div className={cn(newUI && "h-full", askJackOpen && "lg:pr-[400px]")}>
+        {newUI ? <NewRegulationDetailsPage key={id} /> : <RegulationDetailsPage key={id} />}
+      </div>
+      {askJackOpen && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
+      )}
+    </>
+  );
 }
 
 export default function RegulationDetailsPage() {
@@ -172,10 +191,6 @@ export default function RegulationDetailsPage() {
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
-  const [readerListQuery, setReaderListQuery] = useState("");
-  const [readerList, setReaderList] = useState<Array<{ id: string; title: string; section: string }>>([]);
-  const [readerListCount, setReaderListCount] = useState(0);
-  const [readerListLoading, setReaderListLoading] = useState(false);
 
   // Sync search query when navigating with URL param
   useEffect(() => {
@@ -227,7 +242,9 @@ export default function RegulationDetailsPage() {
         section_number: documentData.section_number || content.section_number,
         department: content.department,
         bureau: documentData.bureau || content.bureau,
-        chapter: content.chapter
+        chapter: content.chapter,
+        legislativeCycle: content.legislative_cycle || undefined,
+        isRepealed: content.is_repealed === true || undefined
       };
       addToHistory(historyItem);
     }
@@ -290,51 +307,6 @@ export default function RegulationDetailsPage() {
 
   const finalRegulation = transformedRegulation;
   const isLoadingRegulationFinal = isLoadingDocument;
-
-  useEffect(() => {
-    const sourceId = documentData?.source_id;
-    if (!sourceId) {
-      setReaderList([]);
-      setReaderListCount(0);
-      return;
-    }
-
-    let cancelled = false;
-    const timeout = window.setTimeout(async () => {
-      setReaderListLoading(true);
-      try {
-        const response = readerListQuery.trim()
-          ? await api.searchSourceDocuments(sourceId, readerListQuery.trim(), 1, 10)
-          : await api.getSourceDocuments(sourceId, 1, 10);
-        if (cancelled) return;
-        const rows = (response.documents || []).map((document: any) => {
-          const content = document.content || {};
-          const id = content._id || document.id;
-          const section = content.section_number || content.start || content._id || document.id;
-          return {
-            id: String(id),
-            section: String(section || ""),
-            title: content.title || (section ? `Section ${section}` : document.title) || "Untitled rule",
-          };
-        }).filter((row: { id: string }) => row.id);
-        setReaderList(rows);
-        setReaderListCount(response.total_count || rows.length);
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Error loading related regulations:", error);
-          setReaderList([]);
-          setReaderListCount(0);
-        }
-      } finally {
-        if (!cancelled) setReaderListLoading(false);
-      }
-    }, readerListQuery.trim() ? 250 : 0);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeout);
-    };
-  }, [documentData?.source_id, readerListQuery]);
 
 
   const formattedDocument = useMemo(() => {
@@ -445,8 +417,10 @@ export default function RegulationDetailsPage() {
     
     const selection = window.getSelection();
     const text = selection?.toString().trim();
+    // Text selected in the Ask JACK panel is not part of the document.
+    const inPage = pageRef.current?.contains(selection?.anchorNode ?? null);
     
-    if (text && text.length > 0) {
+    if (inPage && text && text.length > 0) {
       const range = selection?.getRangeAt(0);
       const rect = range?.getBoundingClientRect();
       
@@ -497,6 +471,8 @@ export default function RegulationDetailsPage() {
     setSelectionPosition(null);
     window.getSelection()?.removeAllRanges();
   };
+
+  useAskJackPage("library_doc", id && finalRegulation ? libraryDocPage(id, finalRegulation.title) : null);
 
   const documentSourceType: 'mcl' | 'mac' =
     finalRegulation?.sourceName?.toLowerCase().includes('administrative') ||
@@ -627,55 +603,10 @@ export default function RegulationDetailsPage() {
   }
 
   return (
-    <div ref={pageRef} className="flex h-full min-h-0 bg-background">
-      {documentData?.source_id && (
-        <aside className="hidden w-[300px] shrink-0 flex-col border-r border-border p-4 lg:flex">
-          <div className="mb-3 flex min-w-0 items-center gap-2 text-sm">
-            <button
-              type="button"
-              onClick={() => navigate("/library")}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              Library
-            </button>
-            <span className="text-muted-foreground">/</span>
-            <span className="truncate font-medium">{finalRegulation?.bureau || finalRegulation?.department || finalRegulation?.sourceName}</span>
-          </div>
-          <div className="relative shrink-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={readerListQuery}
-              onChange={(event) => setReaderListQuery(event.target.value)}
-              placeholder={`Filter ${readerListCount || "rules"} rules`}
-              className="h-9 rounded-[10px] bg-muted pl-9"
-            />
-          </div>
-          <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
-            {readerListLoading && readerList.length === 0 ? (
-              Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-14 w-full rounded-lg" />)
-            ) : readerList.length > 0 ? (
-              readerList.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => navigate(`/regulation/${encodeURIComponent(row.id)}`)}
-                  aria-current={row.id === id ? "page" : undefined}
-                  className={`w-full rounded-xl px-3 py-2 text-left transition-colors ${row.id === id ? "bg-accent text-accent-foreground" : "hover:bg-muted/70"}`}
-                >
-                  <span className="block font-mono text-xs text-primary">{row.section}</span>
-                  <span className="mt-0.5 block text-sm leading-5">{row.title}</span>
-                </button>
-              ))
-            ) : (
-              <p className="px-3 py-4 text-sm text-muted-foreground">No related regulations found.</p>
-            )}
-          </div>
-        </aside>
-      )}
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden px-6 py-5 md:px-8">
+    <div ref={pageRef} className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="mb-4 shrink-0">
+        <div className="mb-8">
           <div className="flex items-center justify-between gap-4 mb-4">
             {/* Left: Back button (icon only) */}
             <Button 
@@ -755,8 +686,9 @@ export default function RegulationDetailsPage() {
               )}
             </div>
 
-            {/* Right: Save and Chat buttons */}
-            <div className="flex items-center gap-2">
+            {/* Right: Ask JACK and Save buttons */}
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+              <AskJackButton />
               {documentSourceType === 'mcl' && (
                 formattedDocument?.raw_data?.chapter ||
                 formattedDocument?.raw_data?.act_info?.act_document
@@ -828,23 +760,12 @@ export default function RegulationDetailsPage() {
                   )}
                 </Button>
               )}
-              <Button
-                size="sm"
-                onClick={() => {
-                  const message = `I have a question about this regulation: ${finalRegulation?.title || "this rule"}`;
-                  navigate(`/chat?message=${encodeURIComponent(message)}&doc_id=${encodeURIComponent(id || "")}&from=regulation`);
-                }}
-                className="h-9 rounded-[10px]"
-              >
-                <MessageCircle className="mr-2 h-4 w-4" />
-                Ask about this rule
-              </Button>
             </div>
           </div>
                     </div>
                     
         {/* Main Content */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-background">
+        <div className="bg-white rounded-xl shadow-sm">
           {/* Search Bar - Works across all tabs */}
           <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-4 px-6 border-b border-border">
               <DocumentSearch
@@ -873,7 +794,7 @@ export default function RegulationDetailsPage() {
               />
             </div>
           
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div>
             <RegulationTabs
               tabs={[
                 {
@@ -886,6 +807,13 @@ export default function RegulationDetailsPage() {
                       onOpenSection={openMclSection}
                       barClassName="mx-auto w-full max-w-[1000px]"
                     >
+                    {/* Outside HighlightedContent: a saved highlight is placed on the first
+                        match of its text there, and must never land on this notice (PIP-1641). */}
+                    {!isLoadingRegulationFinal && formattedDocument && (
+                      <div className="mx-auto w-full max-w-[1000px]">
+                        <NonCurrentDocumentBanner document={formattedDocument} />
+                      </div>
+                    )}
                     <HighlightedContent 
                       documentId={id || ""}
                       onHighlightClick={(highlightId) => {
@@ -903,7 +831,7 @@ export default function RegulationDetailsPage() {
                             <Skeleton className="h-4 w-4/5" />
                           </div>
                         ) : formattedDocument ? (
-                          <div className="mx-auto w-full max-w-[720px]">
+                          <div className="mx-auto w-full max-w-[1000px]">
                             {isFiscalAnalysisDocument(formattedDocument) ? (
                               <FiscalAnalysisFormatter
                                 content={formattedDocument.content}
@@ -1056,7 +984,7 @@ export default function RegulationDetailsPage() {
                               </p>
                             )}
                             {hasSummary ? (
-                              <div className="text-sm text-foreground">
+                              <div className="text-sm text-mine-shaft-800">
                                 <ContentParser
                                   content={summaryData!.summary}
                                   searchQuery={searchQuery}
@@ -1152,7 +1080,6 @@ export default function RegulationDetailsPage() {
           </div>
         </div>
       </div>
-      </main>
 
       {/* Feedback Dialog */}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>

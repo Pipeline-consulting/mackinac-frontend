@@ -28,6 +28,36 @@ describe("normalizeInternalLinks", () => {
     assert.equal(normalizeInternalLinks("https://staging.research.mackinac.org/projects/p1"), "/projects/p1");
   });
 
+  it("makes a document page relative on any host the answer was made on (PIP-1713)", () => {
+    const id = "69d91f52baa9c886b8b1f972";
+    const uuid = "3d60c44e-352d-404d-a739-a6fefeeb1f66";
+    assert.equal(
+      normalizeInternalLinks(`https://staging--mackinac-cen.netlify.app/regulation/${id}`),
+      `/regulation/${id}`
+    );
+    assert.equal(
+      normalizeInternalLinks(`https://frontend-new-ui-staging.up.railway.app/regulation/${uuid}?from=chat`),
+      `/regulation/${uuid}?from=chat`
+    );
+    assert.equal(normalizeInternalLinks(`https://old-host.example/document/${id}`), `/document/${id}`);
+  });
+
+  it("keeps another site's /regulation/ page that is not an app document", () => {
+    for (const url of [
+      "https://www.federalregister.gov/regulation/2025-01234",
+      "https://www.ecfr.gov/regulation/title-21",
+      "https://example.gov/regulation/69d91f52baa9c886b8b1f972/attachment.pdf",
+      "https://www.michigan.gov/lara/bureau-list/regulation/rules",
+    ]) {
+      assert.equal(normalizeInternalLinks(url), url);
+    }
+  });
+
+  it("keeps a storage file on an app host as written: it is not a page (PIP-1626)", () => {
+    const file = "http://127.0.0.1:54331/storage/v1/object/public/chat-attachments/u/a.pdf";
+    assert.equal(normalizeInternalLinks(file), file);
+  });
+
   it("leaves other links as written", () => {
     assert.equal(normalizeInternalLinks("https://notmackinac.org.evil.example/p"), "https://notmackinac.org.evil.example/p");
     assert.equal(normalizeInternalLinks("https://www.legislature.mi.gov/x"), "https://www.legislature.mi.gov/x");

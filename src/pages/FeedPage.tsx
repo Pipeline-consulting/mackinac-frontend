@@ -2,17 +2,31 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Loader2, Circle, SlidersHorizontal } from "lucide-react";
 
+import { AskJackPanel } from "@/components/ask-jack/AskJackPanel";
+import { useAskJack, useAskJackPage } from "@/contexts/AskJackContext";
+import { MAX_VISIBLE_BILLS, filterSummary } from "@/lib/askJack";
+import { cn } from "@/lib/utils";
 import { BillCard } from "@/components/feed/BillCard";
 import { BillSearchBar } from "@/components/feed/BillSearchBar";
 import { BillDetailSheet } from "@/components/feed/BillDetailSheet";
+import { CommitteeFilter } from "@/components/feed/CommitteeFilter";
 import { FeedFilterSidebar } from "@/components/feed/FeedFilterSidebar";
 import { FeedHeader } from "@/components/feed/FeedHeader";
+import { FeedSavedViews } from "@/components/feed/FeedSavedViews";
+import { SponsorFilter } from "@/components/feed/SponsorFilter";
 import { SponsorLink } from "@/components/feed/SponsorLink";
 import {
   SessionStatsStrip,
   type SessionStatKey,
 } from "@/components/feed/SessionStatsStrip";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -66,6 +80,8 @@ import {
   applyFeedQuery,
   canonicalFeedQuery,
 } from "@/lib/billFeedQuery";
+import { useNewUI } from "@/hooks/useNewUI";
+import NewFeedPage from "@/pages/new-ui/FeedPage";
 
 const POSITION_VALUES = new Set<string>([
   "all",
@@ -160,7 +176,7 @@ function setOrDelete(
   else params.set(key, value);
 }
 
-export default function FeedPage() {
+function CurrentFeedPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -409,6 +425,58 @@ export default function FeedPage() {
     };
   }, [bills, sort, allSessions]);
 
+  const { isOpen: askJackOpen } = useAskJack();
+  // An open bill has the chat inside its own window.
+  const askJackDocked = askJackOpen && !detailOpen;
+  const optionLabel = (options: readonly { value: string; label: string }[], value: string) =>
+    options.find((option) => option.value === value)?.label ?? value;
+  const onScreen = groupedBills ? groupedBills.groups.flatMap((group) => group.bills) : bills;
+  useAskJackPage(
+    "bill_list",
+    isLoading || !feedReady || error
+      ? null
+      : {
+          label: "Bill list",
+          item: {
+            kind: "bill_list",
+            filters: filterSummary([
+              ["Session", allSessions ? "all sessions" : cycle],
+              ["Search", debouncedSearch],
+              ["Chamber", chamberFilter !== "all" && chamberFilter],
+              ["Status", statusFilter !== "all" && optionLabel(BILL_STATUS_OPTIONS, statusFilter)],
+              ["Category", impactFilter !== "all" && impactFilter],
+              [
+                "Position",
+                positionFilter === "unset"
+                  ? "not set"
+                  : positionFilter === "positioned"
+                    ? "any position set"
+                    : positionFilter !== "all" && optionLabel(POSITION_OPTIONS, positionFilter),
+              ],
+              ["Priority", priorityFilter !== "all" && optionLabel(PRIORITY_OPTIONS, priorityFilter)],
+              ["Department", departmentFilter.join(", ")],
+              [
+                "Expert",
+                expertFilter === EXPERT_FILTER_ME
+                  ? "me"
+                  : expertFilter !== "all" &&
+                    experts
+                      .filter((expert) => expert.id === expertFilter)
+                      .map((expert) => `${expert.first_name} ${expert.last_name}`)[0],
+              ],
+              ["Watched only", watchFilter && "yes"],
+              ["Skipped committee", skippedCommitteeFilter && "yes"],
+              ["Personal tag", tagFilter !== "all" && userTags.find((tag) => tag.id === tagFilter)?.name],
+              ["Sponsor", sponsorFilter !== "all" && sponsorFilter],
+              ["Committee", committeeFilter !== "all" && committeeFilter],
+              ["Sorted by", sort],
+            ]),
+            total: totalCount,
+            visible_ids: onScreen.slice(0, MAX_VISIBLE_BILLS).map((bill) => bill.id),
+          },
+        }
+  );
+
   const handleSearchSubmit = (query: string) => {
     const q = query.trim();
     updateParams((params) => {
@@ -507,20 +575,33 @@ export default function FeedPage() {
       statusFilter !== "all" ||
       sort !== "newest";
 
-  const hasActiveFeedFilters = sidebarHasActiveFilters || toolbarHasActiveFilters;
-
-  const clearAllFilters = () => {
+  const clearSidebarFilters = () => {
+    // Without a default view this clears only the sidebar; search stays.
     if (hasDefaultView) {
       setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
     }
     updateParams((params) => {
-      if (hasDefaultView) {
-        applyFeedQuery(params, defaultQuery, FEED_QUERY_KEYS);
-      } else {
-        applyFeedQuery(params, "", FEED_SIDEBAR_KEYS);
-        applyFeedQuery(params, "", FEED_TOOLBAR_KEYS);
-      }
       params.delete("visibility");
+      applyFeedQuery(
+        params,
+        defaultQuery,
+        hasDefaultView ? FEED_QUERY_KEYS : FEED_SIDEBAR_KEYS
+      );
+    });
+  };
+
+  const clearToolbarFilters = () => {
+    // Without a default view this clears only sponsor, committee, status and
+    // sort; search stays.
+    if (hasDefaultView) {
+      setSearchQuery(new URLSearchParams(defaultQuery).get("q") ?? "");
+    }
+    updateParams((params) => {
+      applyFeedQuery(
+        params,
+        defaultQuery,
+        hasDefaultView ? FEED_QUERY_KEYS : FEED_TOOLBAR_KEYS
+      );
     });
   };
 
@@ -581,7 +662,7 @@ export default function FeedPage() {
     tagFilter,
     userTags,
     allSessions,
-    hasActiveFilters: hasActiveFeedFilters,
+    hasActiveFilters: sidebarHasActiveFilters,
     onCycleChange: handleCycleChange,
     onPositionChange: (value: PositionFilter) => {
       updateParams((params) => setOrDelete(params, "position", value));
@@ -625,31 +706,9 @@ export default function FeedPage() {
       updateParams((params) => setOrDelete(params, "tag", value));
     },
     impactFilter,
-    sponsorFilter,
-    committeeFilter,
-    statusFilter,
-    sort,
-    currentQuery,
-    savedViews,
     onImpactChange: (value: string) => {
       updateParams((params) => setOrDelete(params, "impact", value));
     },
-    onSponsorChange: (value: string) => {
-      updateParams((params) => setOrDelete(params, "sponsor", value));
-    },
-    onCommitteeChange: (value: string) => {
-      updateParams((params) => setOrDelete(params, "committee", value));
-    },
-    onStatusChange: (value: string) => {
-      updateParams((params) => setOrDelete(params, "status", value));
-    },
-    onSortChange: (value: BillSortOption) => {
-      updateParams((params) => {
-        if (value === "newest") params.delete("sort");
-        else params.set("sort", value);
-      });
-    },
-    onApplyView: handleApplyView,
     onAllSessionsChange: (value: boolean) => {
       updateParams((params) => {
         if (value) {
@@ -665,51 +724,45 @@ export default function FeedPage() {
         }
       });
     },
-    onClearAll: clearAllFilters,
+    onClearAll: clearSidebarFilters,
   };
 
-  const createFeedSearchBar = (id: string) => (
-    <BillSearchBar
-      id={id}
-      value={searchQuery}
-      onValueChange={setSearchQuery}
-      onSelect={(bill) => handleOpenBill(bill.id)}
-      onSubmit={handleSearchSubmit}
-      onClear={handleClearSearch}
-      cycle={allSessions ? null : cycle}
-      placeholder="Search by bill number, title, or sponsor..."
-    />
-  );
-
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <FeedFilterSidebar
-        {...filterSidebarProps}
-        search={createFeedSearchBar("feed-search")}
-        // Full-height and independently scrollable so every filter stays together.
-        className="hidden lg:flex h-full w-72 shrink-0 border-r"
-      />
+    <div className={cn("flex-1 overflow-auto", askJackDocked && "lg:pr-[400px]")}>
+      <div className="px-6 pt-6 max-w-7xl mx-auto w-full space-y-4 mb-4">
+        <FeedHeader
+          cycle={cycle}
+          search={
+            <BillSearchBar
+              id="feed-search"
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              onSelect={(bill) => handleOpenBill(bill.id)}
+              onSubmit={handleSearchSubmit}
+              onClear={handleClearSearch}
+              cycle={allSessions ? null : cycle}
+              placeholder="Search by bill number, title, or sponsor..."
+            />
+          }
+        />
+        <SessionStatsStrip
+          stats={stats}
+          isLoading={statsLoading}
+          active={activeStat}
+          onSelect={handleStatSelect}
+        />
+      </div>
 
-      <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto">
-        <div className="border-b px-6 py-5">
-          <FeedHeader
-            cycle={cycle}
-            search={
-              <div className="lg:hidden">
-                {createFeedSearchBar("feed-search-mobile")}
-              </div>
-            }
+      <div className="px-6 pb-6 max-w-7xl mx-auto w-full">
+        <div className="flex gap-6 items-start">
+          <FeedFilterSidebar
+            {...filterSidebarProps}
+            // Capped at the screen and scrolled on its own, so the last
+            // filters are reachable without reaching the end of the list.
+            className="hidden lg:block w-64 shrink-0 sticky top-4 self-start max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border bg-card p-4"
           />
-        </div>
 
-        <div className="mx-auto w-full max-w-7xl space-y-4 px-6 py-6">
-          <SessionStatsStrip
-            stats={stats}
-            isLoading={statsLoading}
-            active={activeStat}
-            onSelect={handleStatSelect}
-          />
-
+          <div className="flex-1 min-w-0 space-y-4">
             <div className="flex items-center gap-3 flex-wrap">
               <Button
                 type="button"
@@ -720,7 +773,7 @@ export default function FeedPage() {
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Filters
-                {hasActiveFeedFilters && (
+                {sidebarHasActiveFilters && (
                   <span className="ml-0.5 rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary">
                     On
                   </span>
@@ -735,6 +788,95 @@ export default function FeedPage() {
                 bills
               </span>
 
+              <div className="flex items-center gap-2 ml-auto flex-wrap">
+                <FeedSavedViews
+                  currentQuery={currentQuery}
+                  views={savedViews}
+                  onApply={handleApplyView}
+                />
+
+                {/* Next to Saved views, as asked on PIP-1522. */}
+                <SponsorFilter
+                  cycle={cycle}
+                  allSessions={allSessions}
+                  value={sponsorFilter}
+                  onChange={(value) =>
+                    updateParams((params) => setOrDelete(params, "sponsor", value))
+                  }
+                  className="h-8 w-[180px]"
+                />
+
+                {/* Next to Sponsor, as PIP-1535 follows its pattern. */}
+                <CommitteeFilter
+                  cycle={cycle}
+                  allSessions={allSessions}
+                  value={committeeFilter}
+                  onChange={(value) =>
+                    updateParams((params) => setOrDelete(params, "committee", value))
+                  }
+                  className="h-8 w-[180px]"
+                />
+
+                <Select
+                  value={statusFilter}
+                  onValueChange={(v) =>
+                    updateParams((params) =>
+                      setOrDelete(params, "status", v)
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-[150px] h-8 text-xs">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    {BILL_STATUS_OPTIONS.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={sort}
+                  onValueChange={(v) =>
+                    updateParams((params) => {
+                      if (v === "newest") params.delete("sort");
+                      else params.set("sort", v);
+                    })
+                  }
+                >
+                  <SelectTrigger className="w-[150px] h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">Newest First</SelectItem>
+                    <SelectItem value="oldest">Oldest First</SelectItem>
+                    <SelectItem value="introduced_date">
+                      Introduced date
+                    </SelectItem>
+                    <SelectItem value="relevance_desc">
+                      Most relevant first
+                    </SelectItem>
+                    <SelectItem value="relevance_asc">
+                      Least relevant first
+                    </SelectItem>
+                    <SelectItem value="sponsor">Sponsor (A–Z)</SelectItem>
+                    <SelectItem value="committee">Committee (A–Z)</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {toolbarHasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearToolbarFilters}
+                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
 
             {error && (
@@ -838,6 +980,7 @@ export default function FeedPage() {
                 </Button>
               </div>
             )}
+          </div>
         </div>
       </div>
 
@@ -859,6 +1002,16 @@ export default function FeedPage() {
         expanded={detailExpanded}
         onExpandedChange={handleExpandedChange}
       />
+
+      {askJackDocked && (
+        <AskJackPanel className="fixed inset-0 z-50 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l" />
+      )}
     </div>
   );
+}
+
+/** Shows the redesign (PIP-1561) while the New UI switch is on. */
+export default function FeedPage() {
+  const { enabled } = useNewUI();
+  return enabled ? <NewFeedPage /> : <CurrentFeedPage />;
 }

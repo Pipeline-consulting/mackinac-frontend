@@ -104,6 +104,7 @@ const handler = async (req: Request): Promise<Response> => {
         response_position: position,
         response_priority: priority,
         response_reasoning: reasoning,
+        response_source: "form",
         responded_at: new Date().toISOString(),
       })
       .eq("id", request.id)

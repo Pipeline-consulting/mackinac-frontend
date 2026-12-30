@@ -32,6 +32,8 @@ interface BillTextPanelProps {
   hasAnalyses?: boolean;
   /** Switches the sheet to its Documents tab; without it there is no link. */
   onShowDocuments?: () => void;
+  /** Told which version's text is showing. */
+  onVersionShown?: (documentId: string | null) => void;
 }
 
 /** Everything the order and labels read, so a refetch that changes any of it re-sorts. */
@@ -47,6 +49,7 @@ export function BillTextPanel({
   frameClassName,
   hasAnalyses = false,
   onShowDocuments,
+  onVersionShown,
 }: BillTextPanelProps) {
   // Parents may pass a fresh array each render; key on the contents so the
   // chip the user picked is not reset by an unrelated re-render.
@@ -76,6 +79,8 @@ export function BillTextPanel({
     setAutoPicked(!preferred);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preferredDocumentId, defaultDoc?.id, versionsKey]);
+
+  useEffect(() => onVersionShown?.(selectedId), [selectedId, onVersionShown]);
 
   const selectedMeta = versions.find((d) => d.id === selectedId) ?? defaultDoc;
 

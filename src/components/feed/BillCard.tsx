@@ -3,6 +3,8 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RelevanceBadge } from "@/components/feed/RelevanceBadge";
+import { NonCurrentBadge } from "@/components/NonCurrentMarker";
+import { nonCurrentBill } from "@/utils/nonCurrent";
 import { PositionSelect } from "@/components/feed/PositionSelect";
 import { PrioritySelect } from "@/components/feed/PrioritySelect";
 import { TieBarApplyDialog, type TieBarChange } from "@/components/feed/TieBarApplyDialog";
@@ -72,6 +74,8 @@ export function BillCard({
   const borderColor = primaryImpact
     ? labelBorderClass(primaryImpact)
     : "border-l-slate-300";
+  // A bill from a session that has ended is marked wherever it is listed (PIP-1641).
+  const pastSession = nonCurrentBill(bill.legislativeCycle);
   // TODO: replace with real cross_cycle_links when available
   const showReintroduction = isDummyReintroduction(bill.id);
 
@@ -100,13 +104,17 @@ export function BillCard({
             <span className="text-sm font-semibold text-shakespeare-600 shrink-0">
               {bill.billNumber}
             </span>
-            {showSession && (
-              <Badge
-                variant="outline"
-                className="text-[10px] px-1.5 py-0 shrink-0"
-              >
-                {formatCycleLabel(bill.legislativeCycle)}
-              </Badge>
+            {pastSession ? (
+              <NonCurrentBadge marker={pastSession} />
+            ) : (
+              showSession && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 shrink-0"
+                >
+                  {formatCycleLabel(bill.legislativeCycle)}
+                </Badge>
+              )
             )}
             <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
               {bill.chamber}

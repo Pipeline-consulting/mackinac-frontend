@@ -14,15 +14,23 @@ import {
   useIsGeneratingSuggestion,
 } from "@/hooks/useAiPositionSuggestion";
 import type { AiSuggestedPosition } from "@/lib/api";
+import { useNewUI } from "@/hooks/useNewUI";
 import { cn } from "@/lib/utils";
 
 const POSITION_STYLES: Record<
   Exclude<AiSuggestedPosition, "no_position">,
   { label: string; className: string; Icon: typeof ThumbsUp }
 > = {
-  support: { label: "Support", className: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200", Icon: ThumbsUp },
-  oppose: { label: "Oppose", className: "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200", Icon: ThumbsDown },
-  neutral: { label: "Neutral", className: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200", Icon: Minus },
+  support: { label: "Support", className: "bg-emerald-600", Icon: ThumbsUp },
+  oppose: { label: "Oppose", className: "bg-red-600", Icon: ThumbsDown },
+  neutral: { label: "Neutral", className: "bg-amber-600", Icon: Minus },
+};
+
+/** The badge colours in the redesign (PIP-1561). */
+const NEW_UI_POSITION_CLASSES: Record<Exclude<AiSuggestedPosition, "no_position">, string> = {
+  support: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200",
+  oppose: "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200",
+  neutral: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200",
 };
 
 interface AiSuggestionCardProps {
@@ -41,6 +49,7 @@ interface AiSuggestionCardProps {
 export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionCardProps) {
   const { data: suggestion, isLoading } = useAiPositionSuggestion(billId);
   const generate = useGenerateAiPositionSuggestion();
+  const { enabled: newUI } = useNewUI();
 
   const pending = useIsGeneratingSuggestion(billId);
   const generatedMeta = (createdAt: string) => (
@@ -55,12 +64,14 @@ export function AiSuggestionCard({ billId, billLabel, className }: AiSuggestionC
   return (
     <div
       className={cn(
-        "space-y-3 rounded-lg border bg-card p-4",
+        newUI
+          ? "space-y-3 rounded-lg border bg-card p-4"
+          : "rounded-xl border border-sky-200 bg-sky-50/80 p-4 space-y-3",
         className
       )}
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <Sparkles className="h-3.5 w-3.5 text-shakespeare-600" />
+      <div className={cn("flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide", newUI ? "text-muted-foreground" : "text-sky-800")}>
+        <Sparkles className={cn("h-3.5 w-3.5", newUI && "text-shakespeare-600")} />
         AI Suggestion
       </div>
 
@@ -148,12 +159,13 @@ function PositionBadge({
 }: {
   position: Exclude<AiSuggestedPosition, "no_position">;
 }) {
+  const { enabled: newUI } = useNewUI();
   const { label, className, Icon } = POSITION_STYLES[position];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
-        className
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
+        newUI ? ["border", NEW_UI_POSITION_CLASSES[position]] : ["text-white", className]
       )}
     >
       <Icon className="h-3 w-3" />
