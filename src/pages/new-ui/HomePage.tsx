@@ -35,7 +35,7 @@ export default function HomePage() {
   const [sources, setSources] = useState<any[]>([]);
   const [selectedSource, setSelectedSource] = useState<string>("");
   const [totalCount, setTotalCount] = useState<number>(0);
-  const [isSearching, setIsSearching] = useState(false);
+  const isSearching = Boolean(searchQuery);
   
   // Library mode state (Recently Viewed, Admin Code, Compiled Laws)
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('recent');
@@ -226,6 +226,8 @@ export default function HomePage() {
   // Fetch regulations when selected source or search query changes
   useEffect(() => {
     if (!selectedSource) return;
+    // A slower earlier search must not overwrite the results of the latest one.
+    let cancelled = false;
 
     const fetchRegulations = async () => {
       try {
@@ -236,11 +238,9 @@ export default function HomePage() {
         
         if (searchQuery) {
           // Use search endpoint when there's a search query
-          setIsSearching(true);
           documentsData = await api.searchSourceDocuments(selectedSource, searchQuery, currentPage, itemsPerPage);
         } else if (isMACSource && selectedDepartment) {
           // Use filtered documents API when MAC source with department filter
-          setIsSearching(false);
           documentsData = await api.getFilteredDocuments(MAC_SOURCE_ID, {
             departments: [selectedDepartment],
             bureaus: selectedBureau ? [selectedBureau] : undefined,
@@ -249,7 +249,6 @@ export default function HomePage() {
           });
         } else if (isMCLSource && selectedChapter) {
           // Use filtered documents API when MCL source with chapter filter
-          setIsSearching(false);
           documentsData = await api.getFilteredDocuments(MCL_SOURCE_ID, {
             chapters: [selectedChapter],
             statutes: selectedStatute ? [selectedStatute] : undefined,
@@ -259,10 +258,10 @@ export default function HomePage() {
           });
         } else {
           // Use regular documents endpoint when no search or filters
-          setIsSearching(false);
           documentsData = await api.getSourceDocuments(selectedSource, currentPage, itemsPerPage);
         }
-        
+        if (cancelled) return;
+
         // Update total count from API response
         setTotalCount(documentsData.total_count || 0);
         
@@ -329,7 +328,7 @@ export default function HomePage() {
 
             return {
               id: content._id || doc.id || Math.random().toString(),
-              title: title + (isSearching ? searchScore : ''),
+              title: title + (searchQuery ? searchScore : ''),
               description: description,
               regulationId: actDocument || content.section_number || content._id || doc.id,
               department: department,
@@ -350,16 +349,20 @@ export default function HomePage() {
         }
         
       } catch (error) {
+        if (cancelled) return;
         console.error('Error fetching regulations:', error);
         toast.error('Failed to load regulations');
         setRegulations([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchRegulations();
-  }, [selectedSource, currentPage, sources, searchQuery, isSearching, isMACSource, selectedDepartment, selectedBureau, isMCLSource, selectedChapter, selectedStatute, selectedSection]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSource, currentPage, sources, searchQuery, isMACSource, selectedDepartment, selectedBureau, isMCLSource, selectedChapter, selectedStatute, selectedSection]);
 
   // Filter sources for display (hide "Combined MCL and MAC" and "Mackinac Website")
   const displaySources = sources.filter(source => 
@@ -481,8 +484,8 @@ export default function HomePage() {
         }
   );
   
-  // Document list with pagination component for reuse
-  const DocumentListWithPagination = () => (
+  // Plain elements: components declared in render remount on every render and drop input focus (PIP-1666).
+  const documentList = (
     <FeedDocumentTable
       documents={filteredRegulations}
       searchQuery={searchQuery}
@@ -509,7 +512,7 @@ export default function HomePage() {
   );
 
   // Search remains connected to the same debounced query used by the library list.
-  const HeaderControls = () => (
+  const searchBox = (
     <div className="w-full space-y-1">
       <label htmlFor="library-search" className="text-xs font-medium text-muted-foreground">
         Search
@@ -550,7 +553,7 @@ export default function HomePage() {
         {libraryMode !== "recent" && (
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[280px] flex-1">
-              <HeaderControls />
+              {searchBox}
             </div>
             {isMACSource && (
               <MACNavigation
@@ -630,7 +633,7 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
-              <DocumentListWithPagination />
+              {documentList}
             </div>
           )}
         </div>
