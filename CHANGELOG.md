@@ -2,6 +2,36 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.51 (2026-12-30)
+
+### Highlights
+- **The Library search box keeps focus while typing (PIP-1666):** In Compiled Laws and Admin Code, the search box lost focus after every character, so a query like `380.1284` needed a click back into the box for each digit. The search box and the results list were components declared inside `HomePage`, so every state change rebuilt them and React replaced the input. They are now plain elements, and the same input stays focused while typing and after results load. Two more faults on the same page are fixed: each search start or clear was sent twice, and a slower earlier search (`380`) could finish last and replace the results of the newer one (`380.1284`). The results view also no longer resets when a search returns.
+- **Document links in a saved chat answer open in the app (PIP-1713):** A saved answer keeps the host it was made on, so a document link in an older answer could open the Netlify staging site in a new tab. A `/regulation/<id>` or `/document/<id>` link with a Mongo or UUID id now counts as an app page on any host: the chat page opens it in the document tab, and Ask JACK, the side panel and the link menu open it on the current host. A page on another site with a different id shape, such as a Federal Register `/regulation/2025-01234`, is still an outside link and opens in a new tab.
+- **Database functions for document search and the Library in Supabase (PIP-1631, backend-owned, no frontend code):** Three migrations add functions over `research_documents` for the backend's switch of documents, Library and search from Mongo to Supabase. Nothing calls them until the backend sets `CORPUS_STORE` to `dual` or `supabase`, which this release does not do.
+
+### Technical details
+- Full commit range: `v0.3.50..v0.3.51`
+- Diff summary: 11 files changed, 485 insertions(+), 24 deletions(-), plus this CHANGELOG entry. Three migrations, no edge function change.
+- PIP-1666: `src/pages/HomePage.tsx` only. `HeaderControls` and `DocumentListWithPagination` are replaced by the plain elements `searchBox` and `documentList`. `isSearching` is derived from `searchQuery` instead of being set inside the fetch effect it also triggered. The fetch effect ignores a reply from a search that has been replaced.
+- PIP-1713: `src/utils/linkTransform.ts` (new `DOCUMENT_PAGE` pattern and `isAppDocumentPath`, used by `isAppUrl`; the rule trusts the id's shape, not the host), `src/utils/resourceUrl.ts` (`isWebsiteUrl` returns false for a document page on any host), `src/components/DocumentLinkWrapper.tsx` and `src/components/LinkActionMenu.tsx` (app links open as a path on the current host), with tests. No backend change.
+- PIP-1631: `20261224120000_search_research_documents.sql`: `search_research_documents(q, phrases, slop, any_phrase, p_source, p_source_id, p_offset, p_limit, p_candidates)` (ranked full-text search; ranks at most `p_candidates` rows and `total` stops there; quoted phrases are checked against the text), plus `research_documents_head_tsv` and its GIN index over title and citation fields. `20261224120100_library_dropdowns.sql`: `library_dropdowns(p_source_id, p_kind, p_chapter, p_statute, p_department, p_bureau)` returns the Library dropdown lists in one call, in a fixed order. `20261224120200_corpus_helper_functions.sql`: `engaged_mcl_sections(p_source)`, `distinct_act_documents(p_source, p_name)`, and indexes on `article_number` and `chapter`. All are service-role only.
+
+### Commits
+- `48b2b19` - PIP-1631: database functions for document search and Library dropdowns in Supabase
+- `6051488` - PIP-1666: Library search keeps focus while typing, sends each search once, and ignores late results
+- `4f6a61a` - PIP-1666: derive isSearching from searchQuery instead of setting it in the fetch effect
+- `c53ccce` - PIP-1666: derive isSearching from searchQuery instead of setting it in the fetch effect
+- `440dfdf` - PIP-1666: derive isSearching from searchQuery again (c53ccce undid it)
+- `970e779` - PIP-1713: chat document links open in the app whatever host the answer was made on
+- `9484f2c` - PIP-1713: Ask Jack and the side panel open document links from another host in the app
+- `f501f12` - PIP-1713: link menu opens app links from another host on this one
+
+### Deployment notes
+- **Merging to `main` applies the three `202612241200xx` migrations to the production database** ("Deploy Supabase production"). They only add functions and three indexes; no table and no row is changed. They have been on the staging database since 2026-12-24.
+- Pairs with backend v0.3.53. The order does not matter: nothing calls the new functions until the backend's `CORPUS_STORE` is changed, and that is a later, separate step.
+- The same job redeploys the edge functions: boot-check them afterwards (OPTIONS returns 200).
+- No new environment variable.
+
 ## v0.3.50 (2026-12-22)
 
 ### Highlights
