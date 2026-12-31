@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.53 (2026-12-31)
+
+### Highlights
+- **At most one active copy of an article in Supabase (PIP-1631, backend-owned, no frontend code):** `research_documents` keeps the old, inactive copies of an article so that old chat links still open, and one active row. Nothing in the database enforced "only one active", so two RSS runs at the same moment could both insert the same article, and chat and the Library would show it twice. A unique index now makes the second insert fail. This closes the last database item before the backend sets `CORPUS_STORE` to `dual`, which this release does not do.
+
+### Technical details
+- Full commit range: `v0.3.52..v0.3.53`
+- Diff summary: 1 file changed, 39 insertions(+), plus this CHANGELOG entry. One migration, no frontend code, no edge function change.
+- PIP-1631: `20261231120000_one_active_copy_per_article.sql` adds the unique index `research_documents_active_article_unique` on `research_documents (source, article_id)`, partial: `article_id is not null and is_active is not false and stale_marked_for_removal is not true`. Inactive and stale-marked copies are not limited; rows without an `article_id` are not in the index. The same file writes out the service-role-only grants of `search_research_documents` and extends its comment (corpus-wide word weights, the 40-word cap, where the previous body is). The function body is not changed.
+
+### Commits
+- `472b715` - PIP-1631: one active copy per article in research_documents, and search function grants written out
+
+### Deployment notes
+- **Merging to `main` applies `20261231120000_one_active_copy_per_article.sql` to the production database** ("Deploy Supabase production"). It builds one unique index on about 94,000 rows and changes no row. Production holds 0 duplicate active articles (checked 2026-12-31); the index would refuse to build otherwise. It has been on the staging database since 2026-12-31.
+- It must be on production before `CORPUS_STORE` is set to `dual`.
+- The same job redeploys the edge functions: boot-check them afterwards (OPTIONS returns 200).
+- No new environment variable.
+
 ## v0.3.52 (2026-12-30)
 
 ### Highlights
