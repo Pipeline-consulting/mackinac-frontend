@@ -2,6 +2,26 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.52 (2026-12-30)
+
+### Highlights
+- **Supabase keyword search finds the document a full question names (PIP-1631, backend-owned, no frontend code):** One migration replaces the database function `search_research_documents`. For a full chat question, its last step ranked the first rows it happened to find, so a question such as "What does MCL 380.1284 say about the minimum length of the school year?" rarely returned that section. That step now picks its candidates by how rare each word is, and counts a word in the title or citation twice more. Nothing in production calls the function until the backend sets `CORPUS_STORE` to `dual` or `supabase`, which this release does not do.
+
+### Technical details
+- Full commit range: `v0.3.51..v0.3.52`
+- Diff summary: 1 file changed, 244 insertions(+), plus this CHANGELOG entry. One migration, no frontend code, no edge function change.
+- PIP-1631: `20261230120000_search_ranks_rare_words_first.sql` is a `create or replace` of `search_research_documents` with the same arguments, return columns and grants (service role only). The phrase path and the first two steps (all words in the title or citation, then all words anywhere) are unchanged. The any-word step gives each word the weight `ln(1 + 100000 / documents holding it)` (the count stops at 20,001), takes up to 5,000 documents per word from each of the two indexes, and orders by the summed weight, divided by a length factor, plus twice the weight for a word in the title or citation. `rank` and `total` mean the same as before, so the backend needs no change.
+- Measured on the staging database with backend v0.3.53 against Mongo, 50 real past chat questions: Mongo's first result is in the Supabase top 10 for 25 (was 4), the same first result for 11 (was 3). Library search is unchanged (25 of 30 terms). A search takes about 1.4 s (old function about 1.0 s, Mongo about 0.8 s). Ten chat questions answered on both stores cite the same main document.
+
+### Commits
+- `738b260` - PIP-1631: Supabase keyword search picks any-word matches by word rarity, not the first rows found
+
+### Deployment notes
+- **Merging to `main` applies `20261230120000_search_ranks_rare_words_first.sql` to the production database** ("Deploy Supabase production"). It only replaces one function; no table, index or row is changed. It has been on the staging database since 2026-12-30.
+- No backend release is needed. Production does not call the function while `CORPUS_STORE` is unset. Re-run the side-by-side search test on production data before `CORPUS_STORE` is changed.
+- The same job redeploys the edge functions: boot-check them afterwards (OPTIONS returns 200).
+- No new environment variable.
+
 ## v0.3.51 (2026-12-30)
 
 ### Highlights
