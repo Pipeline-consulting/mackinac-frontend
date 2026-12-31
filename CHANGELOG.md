@@ -9,7 +9,7 @@ All notable changes to the Mackinaw Center frontend are documented in this file.
 
 ### Technical details
 - Full commit range: `v0.3.53..v0.3.54`
-- Diff summary: 1 file changed, 276 insertions(+), plus this CHANGELOG entry. One migration, no frontend code, no edge function change.
+- Diff summary: 1 file changed, 242 insertions(+), plus this CHANGELOG entry. One migration, no frontend code, no edge function change.
 - PIP-1631: `20261231130000_search_exact_citation_first.sql` is a `create or replace` of `search_research_documents` with the same arguments, return columns and grants. Only the first step (`head`, rows that hold every query word in the title or a citation field) changes: each row gets a score used before `ts_rank`: 2 when the query equals its `section_number`, `rule_start`, `article_number` or `opinion_label` (case and outer spaces ignored), 1 when every query word is in those fields, 0 for a title match. `chapter` is not used. Which rows are found, `rank` and `total` do not change.
 
 ### Commits
