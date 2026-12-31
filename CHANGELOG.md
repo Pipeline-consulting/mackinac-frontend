@@ -2,6 +2,25 @@
 
 All notable changes to the Mackinaw Center frontend are documented in this file.
 
+## v0.3.54 (2026-12-31)
+
+### Highlights
+- **Searching a section number lists that section first (PIP-1631, backend-owned, no frontend code):** Production reads documents from Supabase since 2026-12-31. In the Library, a Compiled Laws search for `380.1284` listed MCL 388.1760 first, because its title names "MCL 380.1284b", and MCL 380.1284 second. The database search function now puts a document whose own number is the query on top, then documents whose numbers hold every word of the query, then title matches.
+
+### Technical details
+- Full commit range: `v0.3.53..v0.3.54`
+- Diff summary: 1 file changed, 242 insertions(+), plus this CHANGELOG entry. One migration, no frontend code, no edge function change.
+- PIP-1631: `20261231130000_search_exact_citation_first.sql` is a `create or replace` of `search_research_documents` with the same arguments, return columns and grants. Only the first step (`head`, rows that hold every query word in the title or a citation field) changes: each row gets a score used before `ts_rank`: 2 when the query equals its `section_number`, `rule_start`, `article_number` or `opinion_label` (case and outer spaces ignored), 1 when every query word is in those fields, 0 for a title match. `chapter` is not used. Which rows are found, `rank` and `total` do not change.
+
+### Commits
+- `8fa370f` - PIP-1631: search lists the document whose own number is the query first
+
+### Deployment notes
+- **Merging to `main` applies `20261231130000_search_exact_citation_first.sql` to the production database** ("Deploy Supabase production"). Production search (Library and chat keyword search) uses the function, so the order of results changes as soon as it is applied. It replaces one function; no table, index or row is changed. It has been on the staging database since 2026-12-31.
+- To go back, re-apply the function body of `20261230120000_search_ranks_rare_words_first.sql` in a new migration.
+- The same job redeploys the edge functions: boot-check them afterwards (OPTIONS returns 200).
+- No new environment variable.
+
 ## v0.3.53 (2026-12-31)
 
 ### Highlights
